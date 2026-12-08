@@ -1343,6 +1343,200 @@ class WsopScheduleCardTests(unittest.TestCase):
                                                diagnostics=notes), [])
         self.assertIn('no Borgata showcase cards', notes[0])
 
+    def test_wave3_tour_hardening_2027_and_borgata_attr_order_and_reversed_dates(self):
+        # 2027 Seminole & RGPS seasonal schedules match without hardcoded 2026 names
+        self.assertEqual(
+            scraper.seminole_schedule_title("<h1>2027 Lucky Hearts Poker Open Schedule</h1>"),
+            "2027 Lucky Hearts Poker Open Schedule",
+        )
+        # Reversed same-month date typo does not wrap into a 350-day range or crash on leap year
+        bad_html = "<h2>2026 Schedule</h2><h3>Bad Typo Open</h3><p>Oct 20 - Oct 5</p>"
+        self.assertEqual(scraper.extract_stops(bad_html, "https://example.org/schedule", self.TODAY), [])
+        # Borgata card with href before aria-label still matches
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        card = ('<div data-testid="showcase-item-0"><a href="https://assets.contentstack.io/v3/assets/x/y/winter.pdf" '
+                'aria-label="View details for Winter Poker Open">img</a>'
+                '<h3 data-testid="showcase-item-title">Winter Poker Open</h3>'
+                '<p data-testid="showcase-item-subtitle">January 5 - 18</p></div>')
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value=''):
+            scraper.extract_stops(card, url, self.TODAY, 'BORGATA', diagnostics=notes)
+        self.assertTrue(any('Winter Poker Open: schedule PDF unreadable' in n for n in notes), notes)
+
+    def test_borgata_single_two_column_series_weekday_certified_and_unlinked_showcase_not_guessed(self):
+        """Regression for 2026-11-24..12-02 BORGATA 8-day scrape_status='error':
+        Borgata moved December Deep Stack Week into a SingleTwoColumn block with
+        a Contentstack PDF using 'Mon, Dec 7' punctuation while leaving the
+        upcoming Winter Poker Open showcase card without a PDF link yet.
+        """
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        today = date(2026, 12, 2)
+        page = (
+            '<div><h2 data-testid="typography">Bad Beat Jackpot</h2>'
+            '<p>Progressive jackpot.</p>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://static.mgmresorts.com/bad-beat-rules.pdf">View Rules</a></div>'
+            '<div><h2 data-testid="typography">SATURDAY SERIES</h2>'
+            '<p>April 4 | June 6 | August 8 | October 10 | December 12</p>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://assets.contentstack.io/v3/assets/x/y/sat.pdf">View Structure</a></div>'
+            '<div><h2 data-testid="typography"> December Deep Stack Week</h2>'
+            '<div data-testid="markdown-container"><p>$750 Deep Stack: December 7-9<br>'
+            '$1,500 Deep Stack: December 10-12</p></div>'
+            '<a data-testid="single-two-column-primary-cta" '
+            'href="https://assets.contentstack.io/v3/assets/x/y/deepstack_combine.pdf">View Structures</a></div>'
+            '<div data-testid="showcase"><div data-testid="showcase-item-0">'
+            '<h3 data-testid="showcase-item-title">Winter Poker Open</h3>'
+            '<p data-testid="showcase-item-subtitle">January 5 - 21</p></div>'
+            '<div data-testid="showcase-item-1">'
+            '<h3 data-testid="showcase-item-title">Frequently Asked Questions</h3></div></div>'
+        )
+        pdf_text = (
+            'Day 1A: Mon, Dec 7 @ 11:15 AM | Day 1B: Tue, Dec 8 @ 11:15 AM | Day 2: Wed, Dec 9\n'
+            'Day 1A: Thu, Dec 10 @ 11:15 AM | Day 1B: Fri, Dec 11 @ 11:15 AM | Day 2: Sat, Dec 12\n'
+        )
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value=pdf_text) as mock_pdf:
+            stops = scraper.extract_stops(page, url, today, 'BORGATA', diagnostics=notes)
+        self.assertEqual(
+            stops,
+            [{
+                'stop_name': 'December Deep Stack Week',
+                'start': '2026-12-07',
+                'end': '2026-12-12',
+                'source_scope': 'weekday-certified schedule',
+            }],
+        )
+        # Only December Deep Stack Week had multi-day ranges; Bad Beat & Saturday Series were skipped.
+        mock_pdf.assert_called_once_with('https://assets.contentstack.io/v3/assets/x/y/deepstack_combine.pdf')
+        # Yearless Winter Poker Open without a PDF link is NEVER guessed and names why.
+        self.assertTrue(any('Winter Poker Open: schedule PDF link not published yet' in n for n in notes), notes)
+
+    def test_borgata_single_two_column_rejects_conflicting_years_and_missing_boundary_dates(self):
+        url = 'https://borgata.mgmresorts.com/en/casino/poker.html'
+        today = date(2026, 12, 2)
+        block = (
+            '<div><h2 data-testid="typography">December Deep Stack Week</h2>'
+            '<p>$750 Deep Stack: December 7-9<br>$1,500 Deep Stack: December 10-12</p>'
+            '<a href="https://assets.contentstack.io/v3/assets/x/y/deepstack.pdf" '
+            'data-testid="single-two-column-primary-cta">View Structures</a></div>'
+        )
+        # Conflicting weekday years (Mon Dec 7 = 2026, Tue Dec 7 = 2027) must fail closed
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value='Mon, Dec 7\nTue, Dec 7\nSat, Dec 12'):
+            self.assertEqual(scraper.extract_stops(block, url, today, 'BORGATA', diagnostics=notes), [])
+        self.assertTrue(any('certify no single year' in n for n in notes), notes)
+        # Missing end day in PDF must fail closed
+        notes = []
+        with mock.patch.object(scraper, 'schedule_pdf_text', return_value='Mon, Dec 7\nTue, Dec 8\nWed, Dec 9'):
+            self.assertEqual(scraper.extract_stops(block, url, today, 'BORGATA', diagnostics=notes), [])
+        self.assertTrue(any('does not list start/end dates' in n for n in notes), notes)
+
+
+class TourHardeningAndAll21RegistryTests(unittest.TestCase):
+    ALL_21_SCRAPED_CODES = (
+        'AUPT', 'BORGATA', 'BPO', 'CLUBWPTG', 'EASTERNPT', 'LIPS', 'MONEYMAKER',
+        'MSPT', 'PGT', 'PSOPEN', 'RGPS', 'RRPT', 'SEMINOLE', 'TCH', 'VENETIAN',
+        'WPT', 'WPTPRIME', 'WSOP', 'WSOPC', 'WTP', 'WYNN',
+    )
+
+    def test_early_layout_drift_requires_two_consecutive_zero_stop_runs_with_series_keywords(self):
+        html = '<html><body><h2>Winter Poker Open Championship</h2><p>Schedule coming soon</p></body></html>'
+        self.assertFalse(scraper.detect_layout_drift(True, [], html, prior_error_count=0))
+        self.assertTrue(scraper.detect_layout_drift(True, [], html, prior_error_count=1))
+        self.assertFalse(scraper.detect_layout_drift(False, [], html, prior_error_count=3))
+        self.assertFalse(scraper.detect_layout_drift(True, [{'stop_name': 'X'}], html, prior_error_count=3))
+        self.assertFalse(scraper.detect_layout_drift(True, [], '<html><body>404 Not Found</body></html>', prior_error_count=3))
+
+    def test_pending_unlinked_cards_captures_borgata_winter_open_without_guessing(self):
+        notes = ['Winter Poker Open: schedule PDF link not published yet', 'other diagnostic']
+        pending = scraper.extract_pending_unlinked_cards(notes)
+        self.assertEqual(pending, ['Winter Poker Open: schedule PDF link not published yet'])
+
+    def test_sync_tour_source_alerts_emits_episode_scoped_firing_and_resolved_twins_without_recurrence_collision(self):
+        sent = []
+        def fake_opener(req, timeout=15):
+            sent.append(json.loads(req.data.decode()))
+            class Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return b'77'
+            return Resp()
+
+        selectors = {}
+        # Outage 1, first failure -> opens episode 1 stale key
+        ep1_first = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'active', 0, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-02T21:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(ep1_first, [('firing', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')])
+        self.assertEqual(selectors['active_stale_event_key'], 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')
+
+        # Outage 1, second failure (layout drift) -> reuses episode 1 stale key + opens drift key
+        ep1_second = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'error', 1, True,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-02T22:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(ep1_second, [
+            ('firing', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00'),
+            ('firing', 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00'),
+        ])
+        self.assertEqual(sent[0]['p_source'], 'local.tour-scraper-runtime')
+        self.assertEqual(sent[0]['p_alertname'], 'DailyDigest.tour_sources_stale')
+        self.assertEqual(sent[2]['p_alertname'], 'TourLayoutDriftSuspected')
+
+        # Recovery 1 -> resolves exact episode 1 keys and clears them from selectors
+        resolved = scraper.sync_tour_source_alerts(
+            'BORGATA', 'active', 'error', 2, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 1},
+            '2026-12-02T23:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(resolved, [
+            ('resolved', 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00:resolved'),
+            ('resolved', 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00:resolved'),
+        ])
+        self.assertNotIn('active_stale_event_key', selectors)
+        self.assertNotIn('active_drift_event_key', selectors)
+        self.assertEqual(sent[3]['p_status'], 'resolved')
+        self.assertEqual(sent[3]['p_payload']['resolves'], 'tour-source-stale:BORGATA:2026-12-02T21:00:00+00:00')
+        self.assertEqual(sent[3]['p_payload']['resolved_at'], '2026-12-02T23:00:00+00:00')
+        self.assertEqual(sent[4]['p_payload']['resolves'], 'tour-layout-drift:BORGATA:2026-12-02T22:00:00+00:00')
+
+        # Outage 2 a week later -> MUST get a distinct episode key (never collides with Outage 1's :resolved row)
+        ep2 = scraper.sync_tour_source_alerts(
+            'BORGATA', 'error', 'active', 0, False,
+            {'url': 'https://borgata.mgmresorts.com/en/casino/poker.html', 'events_count': 0},
+            '2026-12-10T10:00:00+00:00',
+            selectors=selectors,
+            supabase_url='https://example.supabase.co', service_key='x' * 40, opener=fake_opener,
+        )
+        self.assertEqual(ep2, [('firing', 'tour-source-stale:BORGATA:2026-12-10T10:00:00+00:00')])
+        self.assertNotEqual(ep2[0][1], ep1_first[0][1])
+
+    def test_all_21_scraped_tour_codes_dispatch_safely_and_parse_weekday_commas(self):
+        today = date(2026, 12, 2)
+        self.assertEqual(len(self.ALL_21_SCRAPED_CODES), 21)
+        for code in self.ALL_21_SCRAPED_CODES:
+            with self.subTest(tour_code=code):
+                url = f'https://example.test/{code.lower()}/schedule'
+                repaired = scraper.select_schedule_url(code, url)
+                self.assertTrue(repaired.startswith('https://'))
+                notes = []
+                # Generic empty/benign fixture must never raise for any of the 21 codes.
+                out = scraper.extract_stops('<html><body><p>Poker schedule</p></body></html>', repaired, today, code, diagnostics=notes)
+                self.assertIsInstance(out, list)
+        # Shared weekday-certified parser accepts both punctuated and plain weekdays.
+        self.assertEqual(scraper.weekday_certified_year('Dec', 7, 'Mon', today), 2026)
+        self.assertEqual(scraper.weekday_certified_year('Dec', 12, 'Sat', today), 2026)
+
 
 if __name__ == "__main__":
     unittest.main()

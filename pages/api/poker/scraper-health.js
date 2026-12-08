@@ -20,9 +20,11 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import directorySnapshot from '../../../data/poker-venue-directory-snapshot.json';
 import {
   classifyScraperHealth,
   fetchAllRows,
+  parseScraperStatusReason,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import {
   authorizePokerOpsRead,
@@ -208,7 +210,9 @@ export default async function handler(req, res) {
           records_attempted: latestMetric?.records_attempted ?? null,
           records_saved: latestMetric?.records_saved ?? null,
           records_rejected: latestMetric?.records_rejected ?? null,
-          status_reason: checkpoint.reason,
+          metric_status_reason: latestMetric?.status_reason || null,
+          status_reason: checkpoint.reason || latestMetric?.status_reason || null,
+          coverage: parseScraperStatusReason(latestMetric?.status_reason),
         };
         continue;
       }
@@ -243,37 +247,78 @@ export default async function handler(req, res) {
         issues.push(`${sourceKey}: ${classification.reason}`);
       }
 
-      if (status !== 'dead' && !isHealthyCheckpoint && records < 10) {
+      const activeCatalogCount = typeof totalRecords === 'number' ? totalRecords : records;
+      const lowRowAnomaly = isCatalogSource
+        ? (records < 10 && activeCatalogCount < 10)
+        : (records < 10);
+
+      if (status !== 'dead' && !isHealthyCheckpoint && lowRowAnomaly) {
         // The old rule also fired on `records > 5000`. That ceiling was measured
         // against EVERY live row for the source, so as venue coverage expanded
         // the endpoint would permanently report 'anomaly' and return HTTP 503 —
         // paging whatever external monitor watches it, forever, over growth.
         // Only the low side (a batch that produced almost nothing) is a real
-        // scraper failure signal.
+        // scraper failure signal. For multi-slice catalog sweeps (`pokeratlas`),
+        // Slice #1 of a new sweep_batch_id holds only one slice while prior
+        // slices remain active in `venue_live_tables`, so require the active
+        // catalog itself to be depleted before raising an anomaly.
         status = 'anomaly';
         issues.push(`${sourceKey}: anomaly detected structurally compromised table counts (${records} rows)`);
       } else if (status !== 'dead' && !isHealthyCheckpoint) {
-        // Completeness floor: alert if venues drop below ~60% of trailing median
+        // Completeness floor: for single-batch sources (`bravo_simulator`),
+        // compare `venues` against 60% of trailing `venues_with_data` median;
+        // for multi-slice catalog sources (`pokeratlas`), check active catalog
+        // row count across `venue_live_tables` rather than penalizing a sparse
+        // regional 9-minute slice.
         try {
           const { data: metricsData } = await supabase
             .from('scraper_metrics')
-            .select('venues_scraped')
+            .select('venues_scraped, venues_with_data, records_saved')
             .eq('source', metricSource)
             .lte('cycle_start', nowIso)
             .not('venues_scraped', 'is', null)
             .order('cycle_start', { ascending: false })
             .limit(15);
-          
+
           if (metricsData && metricsData.length > 0) {
-            const trailingVenues = metricsData.map(m => m.venues_scraped).sort((a, b) => a - b);
-            const medianVenues = trailingVenues[Math.floor(trailingVenues.length / 2)];
-            const floor = Math.round(medianVenues * 0.6);
-            if (venues < floor) {
-              status = 'anomaly';
-              issues.push(`${sourceKey}: anomaly detected poor completeness (${venues} venues vs trailing median ${medianVenues})`);
+            if (isCatalogSource) {
+              const trailingSaved = metricsData
+                .map((m) => Number(m.records_saved))
+                .filter((v) => Number.isFinite(v) && v > 0)
+                .sort((a, b) => a - b);
+              if (trailingSaved.length > 0) {
+                const medianSaved = trailingSaved[Math.floor(trailingSaved.length / 2)];
+                if (medianSaved >= 50 && activeCatalogCount < 50) {
+                  status = 'anomaly';
+                  issues.push(`${sourceKey}: anomaly detected poor catalog completeness (${activeCatalogCount} active rows vs trailing slice median ${medianSaved})`);
+                }
+              }
+            } else {
+              const trailingVenues = metricsData
+                .map((m) => {
+                  const withData = Number(m.venues_with_data);
+                  if (Number.isFinite(withData) && withData > 0) return withData;
+                  const scraped = Number(m.venues_scraped);
+                  return Number.isFinite(scraped) && scraped > 0 ? scraped : null;
+                })
+                .filter((v) => v !== null)
+                .sort((a, b) => a - b);
+              if (trailingVenues.length > 0) {
+                const medianVenues = trailingVenues[Math.floor(trailingVenues.length / 2)];
+                const floor = Math.round(medianVenues * 0.6);
+                const venuesWithData = Number.isFinite(Number(latestMetric?.venues_with_data)) && Number(latestMetric.venues_with_data) > 0
+                  ? Math.min(venues, Number(latestMetric.venues_with_data))
+                  : venues;
+                if (venuesWithData < floor) {
+                  status = 'anomaly';
+                  issues.push(`${sourceKey}: anomaly detected poor completeness (${venuesWithData} venues vs trailing median ${medianVenues})`);
+                }
+              }
             }
           }
-        } catch (_) { /* ignore metrics failure */ }
+        } catch (metricsErr) {
+          console.warn('[scraper-health] completeness check failed:', metricsErr?.message || metricsErr);
+        }
       }
 
       health[sourceKey] = {
@@ -296,7 +341,9 @@ export default async function handler(req, res) {
         records_attempted: latestMetric?.records_attempted ?? null,
         records_saved: latestMetric?.records_saved ?? null,
         records_rejected: latestMetric?.records_rejected ?? null,
-        status_reason: classification.reason,
+        metric_status_reason: latestMetric?.status_reason || null,
+        status_reason: classification.reason || latestMetric?.status_reason || null,
+        coverage: parseScraperStatusReason(latestMetric?.status_reason),
       };
     }
 
@@ -316,6 +363,81 @@ export default async function handler(req, res) {
       } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
     }
 
+    // Authenticated ops view also surfaces catalog collector freshness across
+    // daily tournaments, tournament series, and poker tours without altering
+    // the 30-minute live-table critical HTTP 503 contract.
+    let catalogCollectors = null;
+    if (access.authorized) {
+      catalogCollectors = {};
+      try {
+        const [tournRes, seriesRes, toursRes] = await Promise.all([
+          supabase
+            .from('venue_daily_tournaments')
+            .select('scrape_timestamp', { count: 'exact' })
+            .eq('is_active', true)
+            .not('scrape_timestamp', 'is', null)
+            .order('scrape_timestamp', { ascending: false, nullsFirst: false })
+            .limit(1),
+          supabase
+            .from('poker_series')
+            .select('scrape_timestamp', { count: 'exact' })
+            .not('scrape_timestamp', 'is', null)
+            .order('scrape_timestamp', { ascending: false, nullsFirst: false })
+            .limit(1),
+          supabase
+            .from('tour_source_registry')
+            .select('tour_code, scrape_status, last_checked_at, events_count')
+            .eq('is_active', true)
+            .not('last_checked_at', 'is', null)
+            .order('last_checked_at', { ascending: false, nullsFirst: false })
+            .limit(40),
+        ]);
+        if (tournRes?.error) {
+          catalogCollectors.tournaments = { status: 'error', reason: 'query_failed' };
+        } else {
+          const tLast = tournRes?.data?.[0]?.scrape_timestamp || null;
+          const tHours = tLast ? Number(((now - new Date(tLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.tournaments = {
+            status: tHours === null ? 'unknown' : tHours <= 36 ? 'healthy' : tHours <= 72 ? 'stale' : 'dead',
+            last_scrape: tLast,
+            hours_ago: tHours,
+            active_rows: tournRes?.count ?? null,
+          };
+        }
+        if (seriesRes?.error) {
+          catalogCollectors.series = { status: 'error', reason: 'query_failed' };
+        } else {
+          const sLast = seriesRes?.data?.[0]?.scrape_timestamp || null;
+          const sHours = sLast ? Number(((now - new Date(sLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.series = {
+            status: sHours === null ? 'unknown' : sHours <= 24 ? 'healthy' : sHours <= 72 ? 'stale' : 'dead',
+            last_scrape: sLast,
+            hours_ago: sHours,
+            total_series: seriesRes?.count ?? null,
+          };
+        }
+        if (toursRes?.error) {
+          catalogCollectors.tours = { status: 'error', reason: 'query_failed' };
+        } else {
+          const tourRows = Array.isArray(toursRes?.data) ? toursRes.data : [];
+          const activeTours = tourRows.filter((r) => r.scrape_status === 'active').length;
+          const errorTours = tourRows.filter((r) => r.scrape_status === 'error').map((r) => r.tour_code);
+          const tourLast = tourRows.find((r) => r.last_checked_at)?.last_checked_at || null;
+          const tourHours = tourLast ? Number(((now - new Date(tourLast)) / 3600000).toFixed(1)) : null;
+          catalogCollectors.tours = {
+            status: tourHours === null ? 'unknown' : errorTours.length > 3 ? 'stale' : tourHours <= 48 ? 'healthy' : 'stale',
+            last_checked: tourLast,
+            hours_ago: tourHours,
+            tours_tracked: tourRows.length,
+            tours_active: activeTours,
+            tours_in_error: errorTours,
+          };
+        }
+      } catch (_) {
+        catalogCollectors = null;
+      }
+    }
+
     // A source with zero rows is the WORST failure mode (scraper dead long enough
     // that cleanup purged its rows), so it must escalate to critical/503 too.
     const scraperStatuses = Object.values(health).map(item => item.status);
@@ -325,6 +447,22 @@ export default async function handler(req, res) {
         ? 'warning'
         : 'healthy';
 
+    let directoryHygiene = null;
+    if (access.authorized) {
+      const snapVenues = Array.isArray(directorySnapshot)
+        ? directorySnapshot
+        : (directorySnapshot?.venues || []);
+      directoryHygiene = {
+        total_venues: snapVenues.length,
+        missing_logo: snapVenues.filter((v) => !v?.logo_url).length,
+        missing_hours: snapVenues.filter((v) => !(v?.hours_weekday || v?.hours_weekend || v?.hours)).length,
+        missing_stakes: snapVenues.filter((v) => !(Array.isArray(v?.games_offered) && v.games_offered.length > 0) && !v?.stakes_cash).length,
+        missing_phone: snapVenues.filter((v) => !v?.phone).length,
+        missing_website: snapVenues.filter((v) => !v?.website).length,
+        missing_tables: snapVenues.filter((v) => !v?.poker_tables).length,
+      };
+    }
+
     // Return 200 for healthy/stale (operational), 503 only for dead/critical
     // This prevents external monitors from flagging normal staleness as outages
     const httpStatus = overallStatus === 'critical' ? 503 : 200;
@@ -332,6 +470,8 @@ export default async function handler(req, res) {
       status: overallStatus,
       checked_at: now.toISOString(),
       scrapers: health,
+      ...(catalogCollectors ? { catalog_collectors: catalogCollectors } : {}),
+      ...(directoryHygiene ? { directory_hygiene: directoryHygiene } : {}),
       issues,
       alert_history: alertHistory,
       thresholds: {

@@ -1,4 +1,9 @@
-import { classifyScraperMetricOutcome } from './scraperMetrics.js';
+import {
+  classifyScraperMetricOutcome,
+  parseScraperStatusReason,
+} from './scraperMetrics.js';
+
+export { parseScraperStatusReason };
 
 export const DAILY_TOURNAMENT_PAGE_SIZE = 1000;
 export const DAILY_TOURNAMENT_MAX_ROWS = 50000;
@@ -208,7 +213,7 @@ export function hasVerifiedMorningScheduleEvidence(row, nowMs = Date.now()) {
   }
 
   const buyIn = Number(row?.buy_in);
-  return Number.isInteger(buyIn) && buyIn >= 20 && buyIn <= 100000;
+  return Number.isInteger(buyIn) && buyIn >= 5 && buyIn <= 100000;
 }
 
 /**
@@ -348,7 +353,7 @@ export function isValidIsoMonth(value) {
  */
 export async function fetchAllRows(
   buildQuery,
-  { pageSize = DAILY_TOURNAMENT_PAGE_SIZE, maxRows = DAILY_TOURNAMENT_MAX_ROWS } = {},
+  { pageSize = DAILY_TOURNAMENT_PAGE_SIZE, maxRows = DAILY_TOURNAMENT_MAX_ROWS, concurrency = 1 } = {},
 ) {
   if (typeof buildQuery !== 'function') throw new TypeError('buildQuery must be a function');
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) {
@@ -358,18 +363,47 @@ export async function fetchAllRows(
     throw new RangeError('maxRows must be an integer at least as large as pageSize');
   }
 
+  const waveSize = Number.isInteger(concurrency) && concurrency > 1 ? Math.min(concurrency, 6) : 1;
   const rows = [];
   let pagesFetched = 0;
-  for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const upper = Math.min(offset + pageSize, maxRows) - 1;
-    const { data, error } = await buildQuery().range(offset, upper);
-    pagesFetched += 1;
-    if (error) return { rows: [], error, truncated: false, pagesFetched };
 
-    const page = Array.isArray(data) ? data : [];
-    rows.push(...page);
-    if (page.length < upper - offset + 1) {
-      return { rows, error: null, truncated: false, pagesFetched };
+  if (waveSize === 1) {
+    for (let offset = 0; offset < maxRows; offset += pageSize) {
+      const upper = Math.min(offset + pageSize, maxRows) - 1;
+      const { data, error } = await buildQuery().range(offset, upper);
+      pagesFetched += 1;
+      if (error) return { rows: [], error, truncated: false, pagesFetched };
+
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < upper - offset + 1) {
+        return { rows, error: null, truncated: false, pagesFetched };
+      }
+    }
+    return { rows, error: null, truncated: true, pagesFetched };
+  }
+
+  for (let baseOffset = 0; baseOffset < maxRows; baseOffset += pageSize * waveSize) {
+    const waveRanges = [];
+    for (let i = 0; i < waveSize; i += 1) {
+      const offset = baseOffset + i * pageSize;
+      if (offset >= maxRows) break;
+      const upper = Math.min(offset + pageSize, maxRows) - 1;
+      waveRanges.push({ offset, upper, expected: upper - offset + 1 });
+    }
+    const results = await Promise.all(
+      waveRanges.map(({ offset, upper }) => buildQuery().range(offset, upper)),
+    );
+    pagesFetched += results.length;
+
+    for (let i = 0; i < results.length; i += 1) {
+      const { data, error } = results[i] || {};
+      if (error) return { rows: [], error, truncated: false, pagesFetched };
+      const page = Array.isArray(data) ? data : [];
+      rows.push(...page);
+      if (page.length < waveRanges[i].expected) {
+        return { rows, error: null, truncated: false, pagesFetched };
+      }
     }
   }
 
@@ -436,7 +470,7 @@ export function qualifyVenueTournamentRows(rows, nowMs = Date.now()) {
   const today = `${part('year')}-${part('month')}-${part('day')}`;
   return (rows || []).flatMap(row => {
     const name = decodeScrapedTournamentText(row?.tournament_name);
-    if (!name || !['scraped_verified', 'scraped_inferred'].includes(row?.data_quality)
+    if (!name || !['scraped_verified', 'scraped_inferred', 'manual_research'].includes(row?.data_quality)
       || row?.is_active === false || row?.is_suppressed === true
       || !isServableDailyTournamentRow(row, nowMs)
       || !isServableDailyTournamentStartTime(row, nowMs)) return [];
@@ -461,7 +495,9 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
     seen.add(key);
     const schedule = {};
     for (const field of ['start_time', 'tournament_name', 'buy_in', 'rebuy_addon',
-      'starting_stack', 'blind_levels', 'game_type', 'format', 'guaranteed', 'event_date']) {
+      'starting_stack', 'blind_levels', 'level_duration_minutes', 'late_registration',
+      'structure_sheet_url', 'bounty_amount', 'number_of_levels', 'max_entries',
+      'game_type', 'format', 'guaranteed', 'event_date']) {
       schedule[field] = row[field] ?? null;
     }
     schedule.day_of_week = isRecurringScheduleRow(row)
@@ -473,13 +509,29 @@ export function groupVenueDailyTournamentRows(rows, nowMs = Date.now()) {
 
 /** Complete, stably ordered profile/preview source read, never a partial success. */
 export async function readVenueTournamentRows(client, venueIds, options) {
-  const ids = Array.isArray(venueIds) ? venueIds : [venueIds];
-  const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
-    .select('*').in('venue_id', ids).eq('is_active', true)
-    .in('data_quality', ['scraped_verified', 'scraped_inferred'])
-    .or('is_suppressed.is.null,is_suppressed.eq.false')
-    .order('id', { ascending: true }), options);
-  return result.error || result.truncated ? { ...result, rows: [] } : result;
+  const ids = (Array.isArray(venueIds) ? venueIds : [venueIds]).filter((v) => v != null && v !== '');
+  if (ids.length === 0) return { rows: [], error: null, truncated: false };
+  const CHUNK_SIZE = 150;
+  if (ids.length <= CHUNK_SIZE) {
+    const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
+      .select('*').in('venue_id', ids).eq('is_active', true)
+      .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+      .or('is_suppressed.is.null,is_suppressed.eq.false')
+      .order('id', { ascending: true }), options);
+    return result.error || result.truncated ? { ...result, rows: [] } : result;
+  }
+  const allRows = [];
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    const result = await fetchAllRows(() => client.from('venue_daily_tournaments')
+      .select('*').in('venue_id', chunk).eq('is_active', true)
+      .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+      .or('is_suppressed.is.null,is_suppressed.eq.false')
+      .order('id', { ascending: true }), options);
+    if (result.error || result.truncated) return { ...result, rows: [] };
+    allRows.push(...(result.rows || []));
+  }
+  return { rows: allRows, error: null, truncated: false };
 }
 
 /**
@@ -559,10 +611,136 @@ export function classifyScraperHealth({
     }
   }
 
+  const parsedReason = parseScraperStatusReason(heartbeat.status_reason);
+  if (parsedReason.fullSweepOverdueHours > 0) {
+    return {
+      status: 'warning',
+      reason: `Full National Sweep Overdue (${parsedReason.fullSweepOverdueHours}h Since Last Complete Pass)`,
+    };
+  }
+
   return {
     status: 'healthy',
     reason: isHealthyZeroWrite
       ? (heartbeat.status_reason || 'Source explicitly confirmed healthy zero-write progress.')
       : null,
   };
+}
+
+/**
+ * Normalize a tournament guarantee value so legacy buy-in echoes (e.g. buy_in=60,
+ * guaranteed=60 on "$1K Gtd. NLH") are repaired into the stated prize pool.
+ */
+export function normalizeTournamentGuarantee(guaranteed, buyIn, tournamentName = '') {
+  const bi = Number(buyIn);
+  const rawGtd = Number(guaranteed);
+  const name = String(tournamentName || '');
+
+  let parsedNameGtd = null;
+  const kmMatch = name.match(/\$\s*(\d+(?:\.\d+)?)\s*([KkMm])\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
+  if (kmMatch) {
+    const mult = kmMatch[2].toLowerCase() === 'm' ? 1_000_000 : 1_000;
+    parsedNameGtd = Math.round(Number.parseFloat(kmMatch[1]) * mult);
+  } else {
+    const numMatch = name.match(/\$\s*(\d{1,3}(?:,\d{3})+|\d{3,8})\s*\.?\s*(?:GTD|Guaranteed|Guarantee)\b/i);
+    if (numMatch) {
+      parsedNameGtd = Number.parseInt(numMatch[1].replace(/,/g, ''), 10);
+    }
+  }
+
+  let effective = Number.isFinite(rawGtd) && rawGtd >= 100 ? Math.round(rawGtd) : null;
+  if (parsedNameGtd && parsedNameGtd >= 100 && parsedNameGtd <= 50_000_000) {
+    if (effective === null || (Number.isFinite(bi) && effective === bi && effective < parsedNameGtd)) {
+      effective = parsedNameGtd;
+    }
+  } else if (
+    effective !== null
+    && Number.isFinite(bi)
+    && effective === bi
+    && effective < 500
+  ) {
+    effective = null;
+  }
+  return effective;
+}
+
+/**
+ * Parse a tournament entry fee percentage from buy-in + name/fee string
+ * (e.g. "$120+$30" -> 20%, "$350+$50" -> 12.5%). Returns null when fee is
+ * not explicitly published so callers never invent rake estimates.
+ */
+export function parseTournamentFeePct(buyIn, tournamentName = '') {
+  const name = String(tournamentName || '');
+  const split = name.match(/\$\s*(\d{1,5})\s*\+\s*\$?\s*(\d{1,4})(?:\s*\+\s*\$?\s*(\d{1,4}))?/);
+  if (split) {
+    const prize = Number.parseInt(split[1], 10);
+    const fee = Number.parseInt(split[2], 10) + (split[3] ? Number.parseInt(split[3], 10) : 0);
+    const total = prize + fee;
+    if (total > 0 && fee > 0 && fee < total) {
+      return Math.round((fee / total) * 1000) / 10;
+    }
+  }
+  return null;
+}
+
+/**
+ * Classify tournament structure pace from blind level duration, starting stack,
+ * and explicit title/format tokens (Turbo, Hyper-Turbo, Deepstack) without
+ * fabricating speeds for unmarked rows.
+ */
+export function classifyTournamentStructureSpeed(startingStack, levelMinutes, nameOrFormat = '') {
+  const mins = Number(levelMinutes);
+  const stack = Number(startingStack);
+  if (Number.isFinite(mins) && mins > 0) {
+    if (mins <= 12) return 'Hyper-Turbo';
+    if (mins <= 15) return 'Turbo';
+    if (mins >= 30 && (!Number.isFinite(stack) || stack >= 20000)) return 'Deepstack';
+    return 'Standard';
+  }
+  const text = String(nameOrFormat || '').toLowerCase();
+  if (/\bhyper[\s-]?turbo\b|\bhyper\b/.test(text)) return 'Hyper-Turbo';
+  if (/\bturbo\b/.test(text)) return 'Turbo';
+  if (/\b(?:deep\s*stack|deepstack|mega\s*stack|super\s*stack|monster\s*stack)\b/.test(text)) return 'Deepstack';
+  if (Number.isFinite(stack) && stack >= 30000) return 'Deepstack';
+  return null;
+}
+
+/**
+ * Compute lightweight decision-intelligence fields and strip internal scraper
+ * columns from a public daily-tournament API row (including nested flights[]).
+ */
+export function sanitizePublicTournamentRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const {
+    scrape_html_hash: _h,
+    scrape_batch_id: _b,
+    scrape_timestamp: _ts,
+    scrape_source: _ss,
+    human_verified: _hv,
+    data_quality: _dq,
+    ...publicRow
+  } = row;
+  publicRow.guaranteed = normalizeTournamentGuarantee(
+    publicRow.guaranteed,
+    publicRow.buy_in,
+    publicRow.tournament_name,
+  );
+  if (Array.isArray(publicRow.flights)) {
+    publicRow.flights = publicRow.flights.map((f) => sanitizePublicTournamentRow(f));
+  }
+  const bi = Number(publicRow.buy_in);
+  const gtd = Number(publicRow.guaranteed);
+  const entriesToCover = Number.isFinite(bi) && bi > 0 && Number.isFinite(gtd) && gtd > 0
+    ? Math.ceil(gtd / bi)
+    : null;
+  const feePct = parseTournamentFeePct(bi, publicRow.tournament_name);
+  const structureSpeed = classifyTournamentStructureSpeed(
+    publicRow.starting_stack,
+    publicRow.level_duration_minutes,
+    `${publicRow.tournament_name || ''} ${publicRow.format || ''}`,
+  );
+  if (entriesToCover !== null) publicRow.entries_to_cover = entriesToCover;
+  if (feePct !== null) publicRow.fee_pct = feePct;
+  if (structureSpeed !== null) publicRow.structure_speed = structureSpeed;
+  return publicRow;
 }

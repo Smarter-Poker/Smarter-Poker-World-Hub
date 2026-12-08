@@ -1,0 +1,193 @@
+.landing { composes: readable from './AcademyMobileType.module.css'; }
+.landing.landing {
+  gap: clamp(10px, 1.7vw, 20px);
+}
+
+.resume, .overview, .sample, .practice, .directory, .tabLinks {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: clamp(14px, 2.5vw, 28px);
+}
+
+.resume, .overview, .directory, .practice {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.resume h2, .overview h2, .sample h2, .practice h2, .directory h2 {
+  margin: 0;
+  color: var(--sd-text);
+  font: 750 clamp(1.5rem, 3.2vw, 2.15rem)/1.13 var(--font-inter, Inter), system-ui, sans-serif;
+}
+
+.resume h2 { font-size: clamp(1.85rem, 7.4vw, 2.65rem); text-transform: capitalize; }
+.kicker { color: var(--sd-ice); font-size: 1rem; font-weight: 700; }
+.chapterLabel { color: var(--sd-silver); font-weight: 650; }
+.location, .practice p { margin: 0; color: var(--sd-silver); line-height: 1.45; }
+.start.start, .savedLink, .overview h2, .tabLinks, .tabLinks a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.start.start {
+  justify-content: center;
+  width: fit-content;
+  min-height: 48px;
+  padding-inline: clamp(18px, 4vw, 42px);
+  margin-top: 3px;
+  font: 740 clamp(1.05rem, 4.8vw, 1.25rem)/1.15 var(--font-inter, Inter), system-ui, sans-serif;
+}
+
+.savedLink { width: fit-content; min-height: 44px; color: var(--sd-ice); }
+.overview { grid-template-columns: minmax(0, 1fr) minmax(215px, 310px); align-items: start; }
+.overview h2 svg { flex-shrink: 0; color: var(--sd-ice); }
+.jump form { display: grid; grid-template-columns: auto minmax(50px, 1fr) auto; gap: 8px; align-items: center; }
+.jump label { font-weight: 650; }
+.jump input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  background: #061421;
+  color: var(--sd-text);
+  border: 1px solid #68869f;
+  border-radius: 4px;
+  font: inherit;
+}
+.jump input::placeholder { color: #a9bdce; }
+.jump button { min-height: 44px; min-width: 46px; }
+.hint:not(:empty) { display: grid; gap: 2px; margin-top: 5px; font-size: .87rem; color: var(--sd-silver); }
+.hint[data-invalid] { color: #ffc9c9; }
+.hint strong { color: var(--sd-text); }
+
+.chapters {
+  grid-column: 1 / -1;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+.chapters li { min-width: 0; }
+.chapters button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title arrow' 'range arrow';
+  align-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 66px;
+  padding: 10px 12px;
+  background: var(--sd-control);
+  color: var(--sd-text);
+  border: 1px solid #617b91;
+  border-radius: 5px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.chapters button:hover, .chapters button:focus-visible { background: #183950; }
+.chapters button[aria-current='step'] { border-inline-start: 4px solid #42cbff; background: linear-gradient(165deg, #194369, #0a1f34 78%); }
+.chapters strong { grid-area: title; font-size: 1.08rem; }
+.chapters span { grid-area: range; font-size: .86rem; color: var(--sd-silver); white-space: nowrap; }
+.chapters svg { grid-area: arrow; color: #afddfc; }
+
+.sample { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 44px); }
+.sampleCards { width: clamp(96px, 26vw, 138px); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; padding: 5px; }
+.sampleCards img { width: 100%; height: auto; grid-row: 1; grid-column: 1 / 3; transform: rotate(-10deg); border-radius: 3px; }
+.sampleCards img + img { grid-column: 2 / 4; transform: rotate(9deg) translateY(4px); }
+.sampleAction { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sampleAction a { min-height: 44px; text-align: center; }
+.sample h2 { font-style: italic; font-size: clamp(1.6rem, 6.5vw, 2rem); }
+.practice, .directory { scroll-margin-top: calc(var(--sp-header-height, 76px) + 56px); }
+.practice { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; }
+.practice p { margin-top: 6px; }
+.tabLinks { flex-wrap: wrap; }
+.tabLinks a { min-height: 44px; }
+.studyProgress { display: grid; gap: 7px; }
+.studyProgress label { font-weight: 650; }
+.studyProgress progress { width: 100%; height: 7px; accent-color: #36b8f3; }
+
+@media (max-width: 768px) {
+  .overview, .practice, .chapters { grid-template-columns: minmax(0, 1fr); }
+  .start.start { width: 100%; }
+  .chapters { gap: 4px; }
+  .chapters button { min-height: 51px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'title range arrow'; gap: 8px; }
+  .sampleAction { display: grid; justify-content: stretch; }
+  .jump form { grid-template-columns: minmax(0, auto) minmax(60px, 1fr) auto; }
+}
+
+.courseLessons { padding-inline: 12px; }
+.courseLessons summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--sd-ice); }
+.courseLessons ol { list-style: none; margin: 0; padding: 0 0 8px; }
+.courseLessons li :is(a, [aria-disabled='true']) { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 1px solid #344d63; color: var(--sd-text); text-decoration: none; }
+.courseLessons li a:hover, .courseLessons li a:focus-visible { text-decoration: underline; }
+.courseLessons small { color: var(--sd-silver); white-space: nowrap; }
+
+/* Chapter navigation uses the single hairline and cobalt leading edge from
+   the Academy Home design, inside the Training world's shared control rules. */
+.landing .overview ol.chapters li button[type='button'] {
+  border: 1px solid #7290a3 !important;
+  border-radius: 5px !important;
+  background: var(--sd-control) !important;
+  box-shadow: inset 0 1px 1px #ffffff18 !important;
+}
+.landing .overview ol.chapters li button[type='button'][aria-current='step'] {
+  border-color: #80ccff !important;
+  background: linear-gradient(165deg, #204563, #0a1f34 78%) !important;
+  box-shadow: inset 3px 0 #36caff, inset 5px 0 8px #148cde82 !important;
+}
+.landing .overview ol.chapters li button[type='button']:hover,
+.landing .overview ol.chapters li button[type='button']:focus-visible {
+  border-color: #a1e5ff !important;
+}
+/* Keep the Academy's approved wide display type above the Training theme. */
+.landing .resume h2, .landing .overview h2, .landing .sample h2 {
+  --sd-type: var(--font-inter, Inter), system-ui, sans-serif;
+  font-family: var(--sd-type);
+}
+@media screen and (max-width: 768px) {
+  /* The global dock already reserves its full height below the Academy. */
+  .landing.landing {
+    padding-inline: clamp(4px, 1.6vw, 12px);
+    padding-bottom: clamp(12px, 3vw, 20px);
+  }
+  .resume, .overview, .sample, .practice, .directory, .tabLinks {
+    padding: clamp(10px, 3vw, 20px);
+  }
+  .landing .resume h2 { font-size: clamp(2rem, 8.7vw, 2.8rem) !important; }
+  .landing :is(.overview, .sample, .practice, .directory) h2 { font-size: var(--academy-phone-title) !important; }
+  .landing :is(.kicker, .chapterLabel, .location, .hint, .courseLessons small) {
+    font-size: var(--academy-phone-label);
+  }
+  .landing .start.start {
+    min-height: 52px;
+    font-size: clamp(1.2rem, 5.5vw, 1.5rem);
+    white-space: normal;
+    text-align: center;
+  }
+  .landing :is(.jump button, .jump input, .sampleAction a, .tabLinks a, .courseLessons summary) {
+    font-size: var(--academy-phone-body);
+  }
+  .chapters button {
+    min-height: 58px;
+    padding: 7px clamp(6px, 2vw, 12px);
+  }
+  .chapters strong { font-size: var(--academy-phone-body); line-height: 1.2; }
+  .chapters span { font-size: var(--academy-phone-label); }
+  .directory :is(small, summary) { font-size: var(--academy-phone-label); }
+  .studyProgress :is(label, strong), .courseLessons li :is(a, [aria-disabled='true']) { font-size: var(--academy-phone-body); }
+  .landing .sample { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .sampleCards { width: clamp(8rem, 46vw, 13.5rem); }
+  .sampleAction { width: 100%; }
+  .sampleAction a { white-space: normal; }
+}
+
+.courseLessons [aria-disabled='true'] { color: var(--sd-silver); }

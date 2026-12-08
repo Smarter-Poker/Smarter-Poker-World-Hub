@@ -397,6 +397,8 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
 
     return (
         <motion.div
+            role="region"
+            aria-label={`${hand} strategy`}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -429,6 +431,7 @@ function HandDetail({ hand, freqs, onClose, classificationInfo, handEV, actionPr
                     )}
                 </div>
                 <button
+                    aria-label="Close Hand Details"
                     onClick={onClose}
                     style={{
                         background: 'none', border: 'none', color: 'var(--sp-fg-dim)',
@@ -563,7 +566,8 @@ export default function RangeGrid({ gridData, actions = [], cellSize = 30, onHan
                     const pct = freq * scale;            // ≤ 100 per cell sum
                     const combos = (pct / 100) * weight; // ≤ weight per cell
                     actionTotals[action] = (actionTotals[action] || 0) + combos;
-                    if (action !== 'f' && action !== 'fold') activeCombos += combos;
+                    const actLower = String(action || '').toLowerCase();
+                    if (actLower !== 'f' && actLower !== 'fold') activeCombos += combos;
                 });
             }
         }

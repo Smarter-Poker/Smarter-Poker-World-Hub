@@ -11,8 +11,12 @@
  * correct answer - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -29,13 +33,13 @@ import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaD
 import DiamondEngine from '../../../src/services/DiamondEngine';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { playHeartbeat, closeHeartbeatAudio } from '../../../src/lib/heartbeatAudio';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -59,8 +63,18 @@ import {
     isPersistedEndlessHighScoreProjection,
     isTerminalEndlessHighScoreProjection,
 } from '../../../src/lib/trivia/highScoreProjectionPolicy.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
@@ -665,22 +679,9 @@ export default function EndlessModePage() {
         try {
         setLoadError(null);
 
-        // Reset the per-game save pipeline. This is also the "Play Again"
-        // path - a stale phase or settlement from the previous game would
-        // make this game skip its own submit and re-report the old numbers.
-        savePhaseRef.current = 0;
-        serverResultRef.current = null;
-        sessionAnswersRef.current = [];
-        setSaveErrorPayload(null);
-        setSettlementResult(null);
-        setConfirmedNewHighScore(false);
-
-        // Open the server session BEFORE any charge, so a start failure can
-        // never eat an entry fee. The served questions are used VERBATIM -
-        // their options are already permuted into grading order, so
-        // reshuffling them would break the display-index mapping the grader
-        // uses. One session serves the whole run; there are no mid-run
-        // refills any more.
+        // Open the server session BEFORE resetting the prior run's settled
+        // record or charging, so a failed "Play Again" from gameover never
+        // wipes settlementResult into a broken "Retry Record Projection" loop.
         let served;
         setIsLoading(true);
         try {
@@ -708,6 +709,14 @@ export default function EndlessModePage() {
             setLoadError('We Could Not Confirm The Dealt Questions. Retry This Same Entry Request.');
             return;
         }
+
+        // Reset the per-game save pipeline only after the new session is dealt.
+        savePhaseRef.current = 0;
+        serverResultRef.current = null;
+        sessionAnswersRef.current = [];
+        setSaveErrorPayload(null);
+        setSettlementResult(null);
+        setConfirmedNewHighScore(false);
 
         if (Number.isFinite(served.newBalance)) setUserDiamonds(served.newBalance);
         if (served.entryState === 'charged' && served.entryCost > 0) {
@@ -751,61 +760,38 @@ export default function EndlessModePage() {
         }
     }
 
-    // Side-effects of timer tick: haptics, screenShake, heartbeat audio.
-    // useTriviaTimer owns the countdown; this effect only reacts to timer.timeLeft changes.
+    // Side-effects of timer tick: haptics and screenShake.
+    // useTriviaTimer owns the countdown; triviaAudio.clockHeartbeatTick owns the
+    // single global-mute-respecting heartbeat below (never run a duplicate oscillator).
     useEffect(() => {
-        if (!timer.isTimerRunning || trivia.showResult || reduceMotion) {
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+        if (!timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
             setScreenShake(false);
             return;
         }
 
-        const intensityMultiplier = settings.intensity === 'high' ? 1 : settings.intensity === 'medium' ? 0.6 : 0.3;
         const t = timer.timeLeft;
 
-        // Haptic feedback (if enabled)
-        if (!reduceMotion && settings.haptics && 'vibrate' in navigator) {
-            const baseVibration = t <= 3 ? 100 : t <= 8 ? 50 : 20;
-            navigator.vibrate(Math.round(baseVibration * intensityMultiplier));
+        // Haptic feedback routed through triggerTriviaHaptic so global haptics preference is honored
+        if (settings.haptics && t <= 8 && t > 0) {
+            triggerTriviaHaptic(t <= 3 ? 'wrong' : 'tap');
         }
 
         // Screen shake (if enabled)
-        if (!reduceMotion && settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
+        if (settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
         else setScreenShake(false);
+    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
 
-        // Heartbeat audio (if enabled)
-        if (!reduceMotion && settings.audio && t <= 8 && t > 0) {
-            const volume = 0.3 * intensityMultiplier;
-            const speed = Math.max(200, 600 - ((8 - t) * 50));
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-            heartbeatIntervalRef.current = setInterval(() => playHeartbeat(volume), speed);
-            playHeartbeat(volume);
-        } else {
-            if (heartbeatIntervalRef.current) { clearInterval(heartbeatIntervalRef.current); heartbeatIntervalRef.current = null; }
-            closeHeartbeatAudio();
-        }
-
-        return () => {
-            // NOTE: do NOT clear answerTimeoutRef here. This effect re-runs on
-            // every tick, and its cleanup would cancel the just-scheduled
-            // question-advance timeout, soft-locking the game. Unmount cleanup
-            // for that timeout lives in its own effect above.
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-            closeHeartbeatAudio();
-        };
-    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings, reduceMotion]);
-
-    // Rising 5-second Millionaire heartbeat pulse (independent of visual motion preference)
+    // Single rising 5-second Millionaire heartbeat pulse (honors global mute, reduced motion, shot-clock preference & local audio setting)
     useEffect(() => {
         if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
-        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+        if (!reduceMotion && settings.audio && timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft]);
+    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
 
     // Handle timeout - one miss, not instant game over. The timeout is
     // recorded server-side as a skip (displayIndex -1), which session-answer
@@ -815,7 +801,7 @@ export default function EndlessModePage() {
         timer.setIsTimerRunning(false);
         setScreenShake(false);
         if (authLoading) return;
-        if (!reduceMotion && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+        if (!reduceMotion && settings.haptics) triggerTriviaHaptic('wrong');
         gradeAnswer(-1);
     }
 
@@ -1415,10 +1401,17 @@ export default function EndlessModePage() {
             ? { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') }
             : null;
 
+    const sessionShell = useTriviaSessionShell({
+        userId,
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        isPaused,
+        showSettingsPanel,
+        hasBlockingModal: showOutOfDiamonds,
+    });
     useTriviaKeyboardControls({
-        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
-        canSelect: gameState === 'playing' && Boolean(currentQuestion) && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
         canAdvance: false,
         onSelectOption: gradeAnswer,
     });
@@ -1432,7 +1425,7 @@ export default function EndlessModePage() {
         return (
             <TriviaErrorBoundary pageName="Endless Mode">
                 <>
-                    <SEOHead title="Endless Trivia - Keep The Streak Alive" description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt." canonical="/hub/trivia/endless" />
+                    <SEOHead title="Endless Trivia - Keep The Streak Alive" description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt." canonical="/hub/trivia/endless" ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ENDLESS+MODE&title=Endless+Poker+Trivia&subtitle=Three-Miss+Streak+Challenge+%7C+Server-Verified+Runs" />
                     <HubPageSummarySchema page="trivia-endless" />
                     <div className="smarterdesign trivia-challenge-page trivia-challenge-page--endless" data-trivia-family="challenge" data-trivia-surface="endless" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
@@ -1459,6 +1452,7 @@ export default function EndlessModePage() {
                     title="Endless Trivia - Keep The Streak Alive"
                     description="Endless Poker Trivia On Smarter.Poker: enter a server-verified run, answer until the third miss, use limited lifelines, and review the final settlement receipt."
                     canonical="/hub/trivia/endless"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ENDLESS+MODE&title=Endless+Poker+Trivia&subtitle=Three-Miss+Streak+Challenge+%7C+Server-Verified+Runs"
                 />
                 <HubPageSummarySchema page="trivia-endless" />
 
@@ -1834,6 +1828,9 @@ export default function EndlessModePage() {
                                 {gameState === 'gameover' && (
                                     <section className="trivia-challenge-state trivia-challenge-state--results" aria-labelledby="endless-results-title">
                                         <h2 id="endless-results-title">Endless Run Complete</h2>
+                                        {loadError && (
+                                            <p className="trivia-challenge-alert" role="alert">{loadError}</p>
+                                        )}
                                         <dl className="trivia-challenge-stats">
                                             <div className="trivia-challenge-stat">
                                                 <dt>Correct Answers</dt>
@@ -1908,6 +1905,7 @@ export default function EndlessModePage() {
                         </main>
                     </PageTransition>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -19,12 +20,16 @@ import { VALID_CHALLENGE_STAKES } from '../../../src/lib/trivia/socialGrowthHelp
 
 const CHALLENGE_CODE_RE = /^[A-Z0-9]{6,16}$/;
 const PVP_REALTIME_EVENTS = ['match_update', 'ticket_update', 'state_update', 'settlement_update'];
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 
 // The route remains private until both the Phase 5 database contract and its
 // server release flag are enabled. Horse eligibility has its own independent
 // flag and is shown exactly as the server exposes it.
-export function getServerSideProps() {
-    return triviaPvpPageReleaseResult(process.env);
+export function getServerSideProps({ res } = {}) {
+    return triviaPvpPageReleaseResult(process.env, res);
 }
 
 function formatExactElo(value) {
@@ -64,6 +69,14 @@ function PvpEloHeaderBadge({ rating, loading, realtimeActive = false, realtimeCo
                 <span className={`trivia-pvp-elo-badge tc-ink--${tierInk}`}>{rating.tier}</span>
                 {' '}
                 <strong className="trivia-pvp-elo-banner__score">{formatExactElo(rating.elo)} Elo</strong>
+                {Number.isInteger(rating.rank) && rating.rank > 0 ? (
+                    <>
+                        {' '}
+                        <span className="trivia-pvp-elo-banner__detail" data-elo-rank={rating.rank}>
+                            Rank #{formatExactCount(rating.rank)}
+                        </span>
+                    </>
+                ) : null}
                 {' '}
                 <span className="trivia-pvp-elo-banner__detail">Peak {formatExactElo(rating.peakElo)}</span>
                 {' '}
@@ -95,7 +108,11 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
     const [matchActive, setMatchActive] = useState(false);
     const [ratingVersion, setRatingVersion] = useState(0);
     const [viewerRating, setViewerRating] = useState(null);
+    const [preMatchRating, setPreMatchRating] = useState(null);
     const [ratingLoading, setRatingLoading] = useState(false);
+    const [pairedToast, setPairedToast] = useState(null);
+    const viewerRatingRef = useRef(null);
+    const lastPairedToastMatchRef = useRef(null);
     const [syncContext, setSyncContext] = useState({
         active: false,
         state: 'idle',
@@ -161,6 +178,9 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         const active = Boolean(isActive);
         setMatchActive(active);
         if (active) {
+            if (viewerRatingRef.current) {
+                setPreMatchRating(viewerRatingRef.current);
+            }
             setSettledMatch(null);
             setSettledSessionId('');
             setRematchDraft(null);
@@ -180,7 +200,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         if (validStake) {
             setRematchStake(validStake);
         }
-        // Smarter Horse opponents never receive a direct Friend Challenge rematch draft.
+        // House Player opponents never receive a direct Friend Challenge rematch draft.
         if (request.isHorse) {
             setRematchDraft(null);
             return;
@@ -250,6 +270,16 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         }
         if (resolvedMatchId || pvpHandoff?.paired) {
             setRealtimeEventCount((count) => count + 1);
+            const toastKey = resolvedMatchId || nextChallenge.challengeCode || 'paired';
+            if (lastPairedToastMatchRef.current !== toastKey) {
+                lastPairedToastMatchRef.current = toastKey;
+                setPairedToast({
+                    code: nextChallenge.challengeCode || '',
+                    stakeAmount: nextChallenge.stakeAmount ?? pvpHandoff?.stakeAmount ?? null,
+                    matchId: resolvedMatchId,
+                    message: 'Rematch Accepted - Loading Your Live Direct Duel Now.',
+                });
+            }
         }
     }, []);
 
@@ -257,10 +287,12 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         if (challenge || pvpHandoff) {
             const resolvedMatchId = matchId || pvpHandoff?.matchId || challenge?.matchId || null;
             const isPaired = Boolean(pvpHandoff?.paired || resolvedMatchId);
+            const resolvedCode = acceptedCode || challenge?.challengeCode || pvpHandoff?.challengeCode || '';
+            const resolvedStake = stakeAmount ?? challenge?.stakeAmount ?? pvpHandoff?.stakeAmount ?? null;
             setActiveChallenge({
                 ...(challenge || {}),
-                challengeCode: acceptedCode || challenge?.challengeCode || pvpHandoff?.challengeCode || '',
-                stakeAmount: stakeAmount ?? challenge?.stakeAmount ?? pvpHandoff?.stakeAmount ?? null,
+                challengeCode: resolvedCode,
+                stakeAmount: resolvedStake,
                 matchId: resolvedMatchId,
                 pvpHandoff: pvpHandoff || challenge?.pvpHandoff || null,
             });
@@ -269,6 +301,16 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
             }
             if (isPaired) {
                 setRealtimeEventCount((count) => count + 1);
+                const toastKey = resolvedMatchId || resolvedCode || 'paired';
+                if (lastPairedToastMatchRef.current !== toastKey) {
+                    lastPairedToastMatchRef.current = toastKey;
+                    setPairedToast({
+                        code: resolvedCode,
+                        stakeAmount: resolvedStake,
+                        matchId: resolvedMatchId,
+                        message: 'Direct Duel Accepted - Entering Live Match Now.',
+                    });
+                }
             }
         }
     }, []);
@@ -283,14 +325,51 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
     }, [challengeCode, router]);
 
     useEffect(() => {
-        if (!user?.id) {
-            setPairedMatchId(null);
-            setSettledMatch(null);
-            setSettledSessionId('');
-            setRematchDraft(null);
-            setRematchStake(null);
-        }
+        // Unconditionally clear all account-scoped PvP page state on sign-out AND A->B account switch.
+        setActiveChallenge(null);
+        setMatchActive(false);
+        setSyncContext({
+            active: false,
+            state: 'idle',
+            ticketId: null,
+            matchId: null,
+            basePollMs: null,
+            heartbeatSeconds: null,
+        });
+        setPairedMatchId(null);
+        setSettledMatch(null);
+        setSettledSessionId('');
+        setRematchDraft(null);
+        setRematchStake(null);
+        setPreMatchRating(null);
+        setViewerRating(null);
+        setPairedToast(null);
+        viewerRatingRef.current = null;
+        lastPairedToastMatchRef.current = null;
     }, [user?.id]);
+
+    useEffect(() => {
+        if (syncContext.active && syncContext.matchId && (activeChallenge?.challengeCode || pairedMatchId)) {
+            const toastKey = syncContext.matchId;
+            if (lastPairedToastMatchRef.current !== toastKey) {
+                lastPairedToastMatchRef.current = toastKey;
+                setPairedToast({
+                    code: activeChallenge?.challengeCode || '',
+                    stakeAmount: activeChallenge?.stakeAmount ?? null,
+                    matchId: syncContext.matchId,
+                    message: 'Opponent Accepted Your Rematch - Live Match Ready.',
+                });
+            }
+        }
+    }, [activeChallenge?.challengeCode, activeChallenge?.stakeAmount, pairedMatchId, syncContext.active, syncContext.matchId]);
+
+    useEffect(() => {
+        if (!pairedToast) return undefined;
+        const timer = window.setTimeout(() => {
+            setPairedToast(null);
+        }, 8000);
+        return () => window.clearTimeout(timer);
+    }, [pairedToast]);
 
     useEffect(() => {
         if (!user?.id) {
@@ -320,6 +399,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                 const payload = await response.json().catch(() => null);
                 if (cancelled) return;
                 if (response.ok && payload?.success === true && payload.viewer) {
+                    viewerRatingRef.current = payload.viewer;
                     setViewerRating(payload.viewer);
                 }
             } catch (_error) {
@@ -340,6 +420,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                 title="Head To Head Poker Trivia"
                 description="Play Server-Graded Head To Head Poker Trivia With A Server-Quoted Diamond Stake, Human-First Matchmaking, Shared Questions And A Durable Settlement Record."
                 canonical="/hub/trivia/pvp"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=1V1+PVP+BATTLE&title=Head+To+Head+Poker+Trivia&subtitle=Server-Quoted+Diamond+Stakes+%7C+Live+Elo+Ratings"
             />
             <HubPageSummarySchema page="trivia-pvp" />
             <div
@@ -356,9 +437,42 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                             realtimeConnected={realtimeSync.connected}
                         />
                     ) : null}
+                    {pairedToast ? (
+                        <div
+                            className="trivia-pvp-paired-toast"
+                            data-pvp-paired-toast="true"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            <div>
+                                <strong className="tc-ink--green">Server-Synced Rematch Paired</strong>
+                                <p style={{ margin: '4px 0 0', color: '#f2f7ff' }}>
+                                    {pairedToast.message}
+                                    {pairedToast.code ? ` (${pairedToast.code}${pairedToast.stakeAmount ? ` | ${formatExactCount(pairedToast.stakeAmount)} Diamonds` : ''})` : ''}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className="tc-word tc-ink--blue"
+                                style={{
+                                    minHeight: '44px',
+                                    padding: '6px 12px',
+                                    border: '1px solid #86daff',
+                                    borderRadius: '8px',
+                                    background: '#050607',
+                                    color: '#f2f7ff',
+                                    cursor: 'pointer',
+                                }}
+                                onClick={() => setPairedToast(null)}
+                            >
+                                Dismiss
+                            </button>
+                        </div>
+                    ) : null}
                     {challengeCode && !matchActive ? (
                         <div ref={friendChallengeDockRef} className="sd-panel trivia-pvp-challenge-dock" data-challenge-priority="incoming">
                             <FriendChallengePanel
+                                key={`incoming-${user?.id || 'signed-out'}`}
                                 signedIn={Boolean(user?.id)}
                                 onSignIn={handleChallengeSignIn}
                                 initialCode={challengeCode}
@@ -387,6 +501,8 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                         pairedMatchId={pairedMatchId}
                         settledSessionId={settledSessionId}
                         settledMatch={settledMatch}
+                        preMatchRating={preMatchRating}
+                        postMatchRating={viewerRating}
                         headerAction={(
                             <TriviaHelpButton
                                 ariaLabel="Head To Head PvP Help"
@@ -400,6 +516,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                         friendChallengeSlot={!challengeCode && !matchActive ? (
                             <div ref={friendChallengeDockRef} className="sd-panel trivia-pvp-challenge-dock" data-challenge-priority="standard">
                                 <FriendChallengePanel
+                                    key={`standard-${user?.id || 'signed-out'}`}
                                     signedIn={Boolean(user?.id)}
                                     onSignIn={handleChallengeSignIn}
                                     initialCode={challengeCode}
@@ -414,6 +531,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                     />
                 </main>
             </div>
+            <TriviaKeyboardShortcutsModal />
             <style jsx>{`
                 .trivia-pvp-shell {
                     min-height: 540px;
@@ -421,6 +539,18 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
                 .trivia-pvp-challenge-dock {
                     margin: 14px 0;
                     padding: 14px 16px;
+                }
+                .trivia-pvp-paired-toast {
+                    margin: 12px 0;
+                    padding: 12px 14px;
+                    border: 1px solid #86daff;
+                    border-radius: 8px;
+                    background: #0a1829;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    flex-wrap: wrap;
                 }
             `}</style>
         </TriviaErrorBoundary>

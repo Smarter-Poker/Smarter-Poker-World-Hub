@@ -17,6 +17,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   BOARD_TEXTURES,
@@ -35,6 +36,10 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
+  const rawSlug = String(params?.slug || '').trim();
+  if (rawSlug === '[slug]' || /^\[.+\]$/.test(rawSlug)) {
+    return { redirect: { destination: '/learn/board-textures', permanent: true } };
+  }
   const texture = findBoardTexture(params?.slug);
   if (!texture) return { notFound: true };
 
@@ -314,6 +319,7 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
           label={texture.name || texture.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="board-textures" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-board-texture-${texture.slug}`}

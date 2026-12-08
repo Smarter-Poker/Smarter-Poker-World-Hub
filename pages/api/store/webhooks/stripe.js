@@ -1,4 +1,6 @@
 import { settleVipGift, reverseVipGift, expireVipGift } from '../../../../src/lib/store/vipGiftStripe';
+import { commanderEventMetadata, forwardCommanderBillingEvent } from '../../../../src/lib/commanderBilling.mjs';
+import { mintRelayTicket, RELAY_PURPOSE_BILLING_EVENT } from '../../../../src/lib/relayTicket.js';
 /**
  * Stripe Webhook Handler for Diamond Store
  * POST /api/store/webhooks/stripe
@@ -277,7 +279,15 @@ export default async function handler(req, res) {
       // Handle the event
       try {
 
-          switch (event.type) {
+          // Club Commander subscriptions are sold on this Stripe account but
+          // belong to Commander. They are handed over whole and never reach the
+          // diamond store or VIP handlers below. A failed hand-over throws, so
+          // the claim is released and Stripe delivers the event again.
+          if (commanderEventMetadata(event)) {
+              await forwardCommanderBillingEvent(event, {
+                  mint: (secret, payload) => mintRelayTicket(secret, RELAY_PURPOSE_BILLING_EVENT, payload),
+              });
+          } else switch (event.type) {
               case 'checkout.session.completed':
                   await handleCheckoutCompleted(event.data.object);
                   break;

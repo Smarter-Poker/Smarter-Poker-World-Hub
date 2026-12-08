@@ -15,6 +15,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatTriviaDisplayNumber } from '../../lib/trivia/formatTriviaDisplayNumber';
+import { buildSpoilerFreeShareGrid } from '../../lib/trivia/studySpacedRepetition.mjs';
+import {
+    buildTriviaResultCardUrl,
+    downloadResultCardAsPng,
+    sanitizeCardFilenameBase,
+} from '../../lib/trivia/resultCardDownload.mjs';
+import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
 import ShareResultCardModal from './ShareResultCardModal';
 import PostSettlementReviewDrawer from './PostSettlementReviewDrawer';
@@ -112,6 +119,7 @@ export default function TriviaResult({
     const [showReview, setShowReview] = useState(false);
     const [shareCardOpen, setShareCardOpen] = useState(false);
     const [verifiedReviewOpen, setVerifiedReviewOpen] = useState(false);
+    const [gridCopiedNote, setGridCopiedNote] = useState('');
     const canReview = Boolean(Array.isArray(questions) && Array.isArray(answers) && questions.length > 0);
     const canOpenSettledReview = Boolean(sessionId && settled !== false);
 
@@ -119,12 +127,15 @@ export default function TriviaResult({
         if (!Array.isArray(questions) || !Array.isArray(answers) || questions.length === 0) return '';
         return questions.slice(0, 20).map((q, idx) => {
             const ans = answers[idx];
+            if (q?.correct_index === -1) return 'S';
             if (ans === -1 || ans === -2 || ans === undefined || ans === null) return 'S';
             return ans === q?.correct_index ? 'C' : 'W';
         }).join('');
     }, [answers, questions]);
 
-    const baseAwardedDiamonds = Math.max(0, Number(stakePot || diamondsEarned) || 0);
+    const baseAwardedDiamonds = Number.isFinite(Number(diamondsEarned))
+        ? Math.max(0, Number(diamondsEarned))
+        : Math.max(0, Number(stakePot) || 0);
     const shownDailyBonus = showDailyBonusRow ? Math.max(0, Number(dailyBonusDiamonds) || 0) : 0;
     const totalAwardedDiamonds = baseAwardedDiamonds + shownDailyBonus;
 
@@ -145,11 +156,7 @@ export default function TriviaResult({
 
         if (isPerfect) {
             audio.victoryFanfare();
-            try {
-                navigator.vibrate?.([30, 50, 30]);
-            } catch (e) {
-                console.warn('[App] Handled exception:', e?.message || e);
-            }
+            triggerTriviaHaptic('victory');
             flawlessTimer = setTimeout(() => {
                 fireConfetti({
                     particleCount: 100,
@@ -192,6 +199,55 @@ export default function TriviaResult({
     const resolvedModeTitle = modeTitle || MODE_TITLES[mode] || 'Poker Trivia';
     const showPlayAgain = isArcade || mode !== 'daily';
     const settledSessionId = settled !== false ? sessionId : null;
+    const [savingPng, setSavingPng] = useState(false);
+
+    const directResultCardUrl = useMemo(
+        () => buildTriviaResultCardUrl({
+            mode: mode || 'daily',
+            score: safeCorrect,
+            total: safeTotal,
+            diamonds: totalAwardedDiamonds,
+            streak: streak || 0,
+            player: playerName || 'Smarter.Poker Player',
+            grid: shareGrid,
+            sessionId: settledSessionId,
+            settled: settled !== false,
+        }),
+        [mode, playerName, safeCorrect, safeTotal, settled, settledSessionId, shareGrid, streak, totalAwardedDiamonds],
+    );
+
+    const handleSaveResultPng = async () => {
+        if (savingPng) return;
+        setSavingPng(true);
+        try {
+            await downloadResultCardAsPng(directResultCardUrl, sanitizeCardFilenameBase(mode));
+        } catch (_err) {
+            if (typeof window !== 'undefined') window.open(directResultCardUrl, '_blank', 'noopener,noreferrer');
+        } finally {
+            setSavingPng(false);
+        }
+    };
+
+    const handleCopyShareGrid = async () => {
+        const text = buildSpoilerFreeShareGrid({
+            grid: shareGrid,
+            mode: mode || 'daily',
+            modeTitle: resolvedModeTitle,
+            correct: safeCorrect,
+            total: safeTotal,
+            streak: !isArcade && streak > 0 ? streak : 0,
+        });
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setGridCopiedNote('Spoiler-Free Grid Copied! Paste Anywhere To Challenge Friends.');
+                return;
+            }
+        } catch {
+            // Fall back to Share Result Card modal when clipboard is unavailable.
+        }
+        setShareCardOpen(true);
+    };
 
     return (
         <div className="trivia-result">
@@ -236,13 +292,14 @@ export default function TriviaResult({
                     >
                         {showReview ? 'Hide Answers' : 'Review Answers'}
                     </button>
-                ) : canOpenSettledReview ? (
+                ) : null}
+                {canOpenSettledReview ? (
                     <button
                         type="button"
                         className="result-action result-action--verified-review tc-word tc-ink--blue"
                         onClick={() => setVerifiedReviewOpen(true)}
                     >
-                        Review Answers
+                        {canReview ? 'Verified Explanations & Study' : 'Review Answers'}
                     </button>
                 ) : null}
 
@@ -253,6 +310,33 @@ export default function TriviaResult({
                 >
                     Share Result Card
                 </button>
+
+                <button
+                    type="button"
+                    data-save-result-png="true"
+                    className="result-action result-action--save-png tc-word tc-ink--cyan"
+                    onClick={() => void handleSaveResultPng()}
+                    disabled={savingPng}
+                >
+                    {savingPng ? 'Saving Result Card...' : 'Save Result Card (PNG)'}
+                </button>
+
+                {shareGrid ? (
+                    <button
+                        type="button"
+                        className="result-action result-action--share-grid tc-word tc-ink--blue"
+                        data-copy-share-grid="true"
+                        onClick={() => void handleCopyShareGrid()}
+                    >
+                        Copy Spoiler-Free Grid
+                    </button>
+                ) : null}
+
+                {gridCopiedNote ? (
+                    <p className="trivia-console-copy tc-ink--green" role="status" style={{ margin: '4px 0 0', textAlign: 'center' }}>
+                        {gridCopiedNote}
+                    </p>
+                ) : null}
 
                 {safeTotal > safeCorrect ? (
                     <Link
@@ -304,15 +388,16 @@ export default function TriviaResult({
                 <div className="review-list" id="trivia-result-review">
                     {questions.map((q, idx) => {
                         const userAnswer = answers[idx];
-                        const wasSkipped = userAnswer === -1 || userAnswer === -2 || userAnswer === undefined;
-                        const isCorrect = !wasSkipped && userAnswer === q.correct_index;
-                        const reviewClass = wasSkipped ? 'skipped' : (isCorrect ? 'correct' : 'incorrect');
+                        const isVoided = q?.correct_index === -1;
+                        const wasSkipped = !isVoided && (userAnswer === -1 || userAnswer === -2 || userAnswer === undefined);
+                        const isCorrect = !isVoided && !wasSkipped && userAnswer === q.correct_index;
+                        const reviewClass = isVoided ? 'voided' : (wasSkipped ? 'skipped' : (isCorrect ? 'correct' : 'incorrect'));
                         return (
                             <div key={idx} className={`review-item ${reviewClass}`}>
                                 <div className="review-q-header">
                                     <span className="review-q-num tc-label">Question {idx + 1}</span>
-                                    <span className={`review-status ${wasSkipped ? 'tc-ink--muted' : isCorrect ? 'tc-ink--green' : 'tc-ink--red'}`}>
-                                        {wasSkipped ? 'Skipped' : isCorrect ? 'Correct' : 'Incorrect'}
+                                    <span className={`review-status ${isVoided || wasSkipped ? 'tc-ink--muted' : isCorrect ? 'tc-ink--green' : 'tc-ink--red'}`}>
+                                        {isVoided ? 'Voided' : wasSkipped ? 'Skipped' : isCorrect ? 'Correct' : 'Incorrect'}
                                     </span>
                                 </div>
                                 <p className="review-question">{q.question}</p>

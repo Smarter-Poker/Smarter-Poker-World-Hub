@@ -17,8 +17,12 @@
  * daily cap - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -35,13 +39,13 @@ import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaD
 import DiamondEngine from '../../../src/services/DiamondEngine';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { playHeartbeat, closeHeartbeatAudio } from '../../../src/lib/heartbeatAudio';
 import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBoundary';
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS, calculateDiamonds } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -62,7 +66,14 @@ import {
     isStaleAccountOperation,
     shouldGateAccountOwnedRender,
 } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 
@@ -428,59 +439,37 @@ export default function SurvivalGamePage() {
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }, [gameState, timer.isTimerRunning]);
 
-    // Side-effects only — reacts to timer.timeLeft ticks for haptics, screenShake, heartbeat audio.
-    // useTriviaTimer owns the countdown; this effect only drives feedback.
+    // Side-effects only — reacts to timer.timeLeft ticks for haptics and screenShake.
+    // triviaAudio.clockHeartbeatTick below owns the single global-mute-respecting heartbeat.
     useEffect(() => {
-        if (!timer.isTimerRunning || trivia.showResult || reduceMotion) {
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
+        if (!timer.isTimerRunning || trivia.showResult || reduceMotion || isPaused) {
             setScreenShake(false);
             return;
         }
 
         const t = timer.timeLeft;
-        const intensityMultiplier = settings.intensity === 'high' ? 1 : settings.intensity === 'medium' ? 0.6 : 0.3;
 
-        // Haptic feedback every second (if enabled)
-        if (!reduceMotion && settings.haptics && 'vibrate' in navigator) {
-            const baseVibration = t <= 3 ? 100 : t <= 8 ? 50 : 20;
-            navigator.vibrate(Math.round(baseVibration * intensityMultiplier));
+        // Haptic feedback routed through triggerTriviaHaptic so global haptics preference is honored
+        if (settings.haptics && t <= 8 && t > 0) {
+            triggerTriviaHaptic(t <= 3 ? 'wrong' : 'tap');
         }
 
         // Screen shake at 3 seconds (if enabled)
-        if (!reduceMotion && settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
+        if (settings.screenShake && t <= 3 && t > 0) setScreenShake(true);
         else setScreenShake(false);
+    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings.haptics, settings.screenShake, reduceMotion, isPaused]);
 
-        // Heartbeat audio at 8 seconds - speeds up (if enabled)
-        if (!reduceMotion && settings.audio && t <= 8 && t > 0) {
-            const volume = 0.3 * intensityMultiplier;
-            const speed = Math.max(200, 600 - ((8 - t) * 50));
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-            heartbeatIntervalRef.current = setInterval(() => playHeartbeat(volume), speed);
-            playHeartbeat(volume);
-        } else {
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-            closeHeartbeatAudio();
-        }
-
-        return () => {
-            // NOTE: do NOT clear answerTimeoutRef here — this effect re-runs on
-            // every tick and would cancel the just-scheduled advance timeout.
-            // Unmount cleanup for it lives in its own effect above.
-            if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-        };
-    }, [timer.isTimerRunning, trivia.showResult, timer.timeLeft, settings, reduceMotion]);
-
-    // Rising 5-second Millionaire heartbeat pulse (independent of visual motion preference)
+    // Single rising 5-second Millionaire heartbeat pulse (honors global mute, reduced motion, shot-clock preference & local audio setting)
     useEffect(() => {
         if (gameState !== 'playing' || isPaused || !timer.isTimerRunning || trivia.showResult || timer.timeLeft <= 0) {
             lastHeartbeatTickRef.current = null;
             return;
         }
-        if (timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
+        if (!reduceMotion && settings.audio && timer.timeLeft <= 5 && lastHeartbeatTickRef.current !== timer.timeLeft) {
             lastHeartbeatTickRef.current = timer.timeLeft;
             triviaAudio.clockHeartbeatTick(timer.timeLeft);
         }
-    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft]);
+    }, [gameState, isPaused, timer.isTimerRunning, trivia.showResult, timer.timeLeft, reduceMotion, settings.audio]);
 
     // Handle timeout - recorded server-side as a skip (displayIndex -1),
     // which session-answer grades as wrong, so the verdict path counts the
@@ -489,7 +478,7 @@ export default function SurvivalGamePage() {
         timer.setIsTimerRunning(false);
         setScreenShake(false);
         if (authLoading) return;
-        if (!reduceMotion && 'vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+        if (!reduceMotion && settings.haptics) triggerTriviaHaptic('wrong');
         gradeAnswer(-1);
     }
 
@@ -1493,10 +1482,17 @@ export default function SurvivalGamePage() {
                     ? { label: 'Back To Lobby', onClick: backToLobby }
                     : null;
 
+    const sessionShell = useTriviaSessionShell({
+        userId,
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        isPaused,
+        showSettingsPanel,
+        hasBlockingModal: showOutOfDiamonds,
+    });
     useTriviaKeyboardControls({
-        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
-        canSelect: gameState === 'playing' && Boolean(currentQuestion) && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
+        canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
         canAdvance: false,
         onSelectOption: gradeAnswer,
     });
@@ -1510,7 +1506,7 @@ export default function SurvivalGamePage() {
         return (
             <TriviaErrorBoundary pageName="Survival Mode">
                 <>
-                    <SEOHead title="Survival Poker Trivia: One Life" description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger." canonical="/hub/trivia/survival-game" />
+                    <SEOHead title="Survival Poker Trivia: One Life" description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger." canonical="/hub/trivia/survival-game" ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=SURVIVAL+MODE&title=Survival+Poker+Trivia&subtitle=Ten+Rising+Checkpoints+%7C+Protect+Your+Lives" />
                     <HubPageSummarySchema page="trivia-survival" />
                     <div className="smarterdesign trivia-challenge-page trivia-challenge-page--survival" data-trivia-family="challenge" data-trivia-surface="survival-game" data-game-state="loading">
                         <UniversalHeader pageDepth={2} />
@@ -1546,6 +1542,7 @@ export default function SurvivalGamePage() {
                     title="Survival Poker Trivia: One Life"
                     description="Survival Poker Trivia On Smarter.Poker: enter one progressive server-verified run, clear ten rising checkpoints, protect limited lives, and receive a verified level ledger."
                     canonical="/hub/trivia/survival-game"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=SURVIVAL+MODE&title=Survival+Poker+Trivia&subtitle=Ten+Rising+Checkpoints+%7C+Protect+Your+Lives"
                 />
                 <HubPageSummarySchema page="trivia-survival" />
 
@@ -2099,6 +2096,7 @@ export default function SurvivalGamePage() {
                         </main>
                     </PageTransition>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

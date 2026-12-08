@@ -1458,7 +1458,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
     const loadDirectoryPage = async (offset = 0, accumulated = []) => {
       try {
         const response = await fetch(
-          `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}`,
+          `/api/poker/venues?view=directory&limit=${DIRECTORY_PAGE_SIZE}&offset=${offset}&compact=1`,
           { signal: controller.signal }
         );
         if (!response.ok) throw new Error(`Venue directory returned ${response.status}`);
@@ -2868,7 +2868,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
 
   const fetchDailyTournaments = async (dayOverride) => {
     try {
-      const params = new URLSearchParams({ limit: '999' });
+      const params = new URLSearchParams({ limit: '999', compact: '1' });
       params.set('day', dayOverride || filters.selectedDay);
 
       if (selectedCity && selectedCity.state) {
@@ -3484,6 +3484,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             venueMaxGtd={venueMaxGtd}
             promotionVenueIds={promotionVenueIds}
             pnmReviewStatsMap={pnmReviewStatsMap}
+            checkinCounts={checkinCounts}
             setActiveTab={navigateActiveTab}
             router={router}
             openVenueModal={openVenueModal}
@@ -3703,6 +3704,20 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   const closeIframeModal = useCallback(() => setIframeModal((prev) => ({ ...prev, isOpen: false })), []);
   useModalHistory(iframeModal.isOpen, closeIframeModal);
   const anySheetOpen = showGlobalSearch || !!reviewVenue || iframeModal.isOpen || showLocationModal || menuOpen;
+
+  // Global "/" shortcut opens search from anywhere on Poker Near Me tabs when no sheet or field is active
+  useEffect(() => {
+    if (typeof document === 'undefined' || anySheetOpen) return undefined;
+    const onSlash = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const tag = String(e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      setShowGlobalSearch(true);
+    };
+    document.addEventListener('keydown', onSlash);
+    return () => document.removeEventListener('keydown', onSlash);
+  }, [anySheetOpen]);
 
   // ═══ SEO: canonical slug + structured data ═══
   // Both the canonical tag and the deep-link writer read the same slug table.
@@ -4390,7 +4405,7 @@ export default function PokerNearMePage({ initialDirectory = null }) {
           venueId={reviewVenue?.id}
           venueName={reviewVenue?.name}
           userId={userId}
-          userName={user?.display_name || user?.email}
+          userName={user?.display_name || user?.username || 'Player'}
           authToken={user?.access_token || sessionToken || undefined}
           isOpen={!!reviewVenue}
           onClose={closeReviewPanel}
@@ -4409,14 +4424,16 @@ export default function PokerNearMePage({ initialDirectory = null }) {
             requestGpsLocation();
           }}
           onManualEntry={() => {
-            // Focus the search input for manual city entry
+            setShowLocationModal(false);
             setTimeout(() => {
-              const searchEl = document.querySelector('.sidebar-search-input');
+              const searchEl = document.querySelector('input[type="search"], input[aria-label*="Search" i], input[placeholder*="Search" i], input[placeholder*="City" i]');
               if (searchEl) {
                 searchEl.focus();
                 searchEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else if (typeof setShowGlobalSearch === 'function') {
+                setShowGlobalSearch(true);
               }
-            }, 200);
+            }, 150);
           }}
         />
       </HubPageShell>

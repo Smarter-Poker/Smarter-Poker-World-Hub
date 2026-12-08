@@ -1,6 +1,6 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { getAllHands, sanitizeParam, VALID_STREETS, withTiming } from '../../../src/utils/trainingApiUtils';
+import { getAllHands, sanitizeIdentifier, sanitizeParam, VALID_STREETS, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { v2ToAppMatrix } from '../../../src/utils/v2Matrix';
 import {
@@ -166,6 +166,7 @@ export default async function handler(req, res) {
         withTiming(res);
         if (!applyRateLimit(req, res, LIMITS.read)) return;
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
 
@@ -176,7 +177,7 @@ export default async function handler(req, res) {
         // The read rate limit above still bounds every caller.
 
         const spotId = req.query.spotId ? sanitizeParam(req.query.spotId, 180) : null;
-        const scenarioHash = req.query.scenarioHash ? sanitizeParam(req.query.scenarioHash, 200) : null;
+        const scenarioHash = req.query.scenarioHash ? sanitizeIdentifier(req.query.scenarioHash, 200) : null;
 
         if (spotId || scenarioHash) {
             const parsedScenario = scenarioHash ? parseSolverScenarioHash(scenarioHash) : null;
@@ -239,6 +240,7 @@ export default async function handler(req, res) {
                 });
             }
             res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
+            if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
             return res.status(200).json({ success: true, spot: matches[0] });
         }
 
@@ -292,6 +294,7 @@ export default async function handler(req, res) {
         const hasMore = queried.length > limit;
         const spots = queried.slice(0, limit).map(listSpot).filter(Boolean);
         res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
+        if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
         return res.status(200).json({
             success: true,
             spots,

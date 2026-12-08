@@ -24,11 +24,11 @@ export default function StudyStatus({ refreshKey = 0 }) {
                 const token = getAccessToken();
                 if (!token || getAuthUserId() !== ownerId) throw new Error('Sign In Again To Load Study Status.');
                 const response = await fetch(`/api/video-library/study-status?${new URLSearchParams({ ownerId })}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: 'no-store' });
-                const payload = await response.json();
-                if (!response.ok || !payload.success || payload.ownerId !== ownerId || payload.data?.basis !== 'rewarded_video_watch_days'
+                const payload = await response.json().catch(() => null);
+                if (!response.ok || !payload || !payload.success || payload.ownerId !== ownerId || payload.data?.basis !== 'rewarded_video_watch_days'
                     || !Number.isInteger(payload.data.currentStreak) || payload.data.currentStreak < 0 || payload.data.currentStreak > 366
                     || !Number.isFinite(payload.data.diamondsToday) || payload.data.diamondsToday < 0
-                    || typeof payload.data.studiedToday !== 'boolean') throw new Error(payload.error || 'Study Status Could Not Be Verified.');
+                    || typeof payload.data.studiedToday !== 'boolean') throw new Error(payload?.error || 'Study Status Could Not Be Verified.');
                 if (active && scope.current.isCurrent(owner)) setState({ owner, status: 'ready', data: payload.data });
             } catch (error) {
                 if (active && scope.current.isCurrent(owner)) setState({ owner, status: 'error', error: controller.signal.aborted ? 'Study Status Took Too Long To Load.' : error.message });

@@ -1,0 +1,55 @@
+// The Trivia live player proof plays Nightly and 1v1 on production as the
+// existing CI test identity, at phone width, by tapping the real buttons.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const workflow = read('.github/workflows/global-footer-e2e.yml');
+const proof = read('scripts/qualification/triviaLive.mjs');
+
+test('the proof is manual-only and never also runs the footer contract', () => {
+    assert.match(workflow, /trivia_live:\n\s+description:[^\n]+\n\s+type: choice\n\s+default: none\n\s+options: \[none, pvp, nightly\]/);
+    assert.match(workflow, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.trivia_live == 'pvp' \|\| inputs\.trivia_live == 'nightly'\) \}\}/);
+    assert.equal((workflow.match(/\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/g) || []).length, 2);
+});
+
+test('the proof uses only the dedicated CI identity and the publishable key', () => {
+    const job = workflow.slice(workflow.indexOf('  trivia-live:'));
+    assert.match(job, /TEST_USER_EMAIL: \$\{\{ vars\.TEST_USER_EMAIL \|\| secrets\.TEST_USER_EMAIL \}\}/);
+    assert.doesNotMatch(job, /SUPABASE_SERVICE_ROLE_KEY/);
+    assert(proof.indexOf('isDedicatedProbeAccount(email)') < proof.indexOf('signInWithPassword'));
+});
+
+test('the proof plays through real controls at phone width', () => {
+    assert.match(proof, /viewport: \{ width: 390, height: 844 \}/);
+    assert.match(proof, /getByRole\('button', \{ name: \/\^Enter \(For\|Free\)\/ \}\)/);
+    assert.match(proof, /\.tt-options button:not\(\[disabled\]\)/);
+    assert.match(proof, /getByRole\('button', \{ name: \/\^Join For \/ \}\)/);
+    assert.match(proof, /button\.trivia-pvp-answer:not\(\[disabled\]\)/);
+    assert.match(proof, /assert\(answered >= 10/);
+    assert.match(proof, /assert\.equal\(state, 'result'/);
+});
+
+test('nightly mode runs a 100-viewer crowd rehearsal in its own job, off the player\'s address', async () => {
+    const crowd = workflow.slice(workflow.indexOf('  trivia-crowd:'));
+    assert.match(crowd, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.trivia_live == 'nightly' \}\}/);
+    assert.match(crowd, /TRIVIA_CROWD_CLIENTS: '100'/);
+    assert.match(crowd, /TRIVIA_CROWD_MAX_WAIT_MINUTES: '25'/);
+    assert.match(crowd, /run: node scripts\/qualification\/triviaCrowd\.mjs/);
+    const live = workflow.slice(workflow.indexOf('  trivia-live:'), workflow.indexOf('  trivia-crowd:'));
+    assert.doesNotMatch(live, /triviaCrowd/);
+    const { summarize, percentile } = await import('../scripts/qualification/triviaCrowd.mjs');
+    assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
+    const ok = summarize([{ path: '/a', status: 200, ms: 100 }, { path: '/a', status: 429, ms: 5 }], 2, 10);
+    assert.equal(ok.pass, true);
+    assert.equal(ok.throttled, 1);
+    assert.equal(summarize([{ path: '/a', status: 502, ms: 100 }], 1, 10).pass, false);
+    assert.equal(summarize([{ path: '/a', status: 0, ms: 100 }, { path: '/a', status: 200, ms: 1 }], 1, 10).pass, false);
+});
+
+test('the proof waits for the next question, never for a disabled state, after each tap', () => {
+    assert.match(proof, /const before = await counter\.textContent\(\)/);
+    assert.match(proof, /return now !== prev \|\| !document\.querySelector\('\.tt-options button:not\(\[disabled\]\)'\);/);
+    assert.doesNotMatch(proof, /return disabled > 0 \|\| enabled === 0 \|\| n === 0;/);
+});

@@ -22,6 +22,10 @@ import {
     eloTierForRating,
     sanitizeDisplayName,
 } from '../../../../src/lib/trivia/integrityAndElo.mjs';
+import {
+    isTriviaPvpReleased,
+    rejectUnavailableTriviaPvp,
+} from '../../../../src/lib/trivia/pvpReleaseControl.mjs';
 
 let cachedClient = null;
 function serviceClient() {
@@ -43,19 +47,19 @@ function parseLimit(raw) {
 }
 
 export default async function handler(req, res) {
+    const reqStartedAt = Date.now();
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
+    if (!isTriviaPvpReleased(process.env)) {
+        return rejectUnavailableTriviaPvp(res);
+    }
     if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'trivia-pvp-ratings' })) return;
 
     const hasAuthContext = Boolean(req.headers?.authorization || req.headers?.cookie);
-    res.setHeader(
-        'Cache-Control',
-        hasAuthContext
-            ? 'private, no-store, max-age=0'
-            : 'public, s-maxage=30, stale-while-revalidate=60',
-    );
+    res.setHeader('Vary', 'Authorization, Cookie');
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
     const sb = serviceClient();
     if (!sb) {
@@ -88,10 +92,14 @@ export default async function handler(req, res) {
 
         if (userIds.length > 0) {
             for (let offset = 0; offset < userIds.length; offset += 50) {
-                const { data: profiles } = await sb
+                const { data: profiles, error: profilesErr } = await sb
                     .from('profiles')
                     .select('id, display_name, username, is_horse, status')
                     .in('id', userIds.slice(offset, offset + 50));
+                if (profilesErr) {
+                    console.warn('[trivia/pvp/ratings] profiles hydration failed:', profilesErr.code || profilesErr.message);
+                    return res.status(503).json({ success: false, error: 'ratings_unavailable' });
+                }
                 for (const profile of Array.isArray(profiles) ? profiles : []) {
                     profileMap.set(profile.id, profile);
                 }
@@ -150,18 +158,44 @@ export default async function handler(req, res) {
                         .maybeSingle();
                     if (ownRow) {
                         const ownElo = Number.isInteger(ownRow.elo) ? ownRow.elo : DEFAULT_PVP_ELO;
+                        const ownGamesPlayed = Math.max(0, Number(ownRow.games_played) || 0);
+                        let computedRank = null;
+                        // Check if viewer appeared in the already-fetched filtered top window first.
+                        const filteredIdx = filtered.findIndex((row) => row.user_id === user.id);
+                        if (filteredIdx >= 0) {
+                            let rankCursor = 1;
+                            let prevElo = null;
+                            for (let i = 0; i <= filteredIdx; i += 1) {
+                                const rowElo = Number.isInteger(filtered[i].elo) ? filtered[i].elo : DEFAULT_PVP_ELO;
+                                if (prevElo !== rowElo) {
+                                    rankCursor = i + 1;
+                                    prevElo = rowElo;
+                                }
+                            }
+                            computedRank = rankCursor;
+                        } else if (ownGamesPlayed > 0 && includeHorses) {
+                            // Compute competition rank (count of players strictly above ownElo + 1)
+                            // so ?limit=1 header badge requests still show the viewer's live rank.
+                            const { count: higherCount, error: rankErr } = await sb
+                                .from('trivia_pvp_ratings')
+                                .select('user_id', { count: 'exact', head: true })
+                                .gt('elo', ownElo);
+                            if (!rankErr && Number.isInteger(higherCount)) {
+                                computedRank = higherCount + 1;
+                            }
+                        }
                         viewer = {
-                            rank: null,
+                            rank: computedRank,
                             userId: user.id,
                             elo: ownElo,
                             peakElo: Number.isInteger(ownRow.peak_elo) ? ownRow.peak_elo : ownElo,
                             tier: ownRow.tier || eloTierForRating(ownElo),
-                            gamesPlayed: Math.max(0, Number(ownRow.games_played) || 0),
+                            gamesPlayed: ownGamesPlayed,
                             wins: Math.max(0, Number(ownRow.wins) || 0),
                             losses: Math.max(0, Number(ownRow.losses) || 0),
                             ties: Math.max(0, Number(ownRow.ties) || 0),
                             updatedAt: ownRow.updated_at || null,
-                            unrated: (Number(ownRow.games_played) || 0) === 0,
+                            unrated: ownGamesPlayed === 0,
                         };
                     } else {
                         viewer = {
@@ -182,6 +216,11 @@ export default async function handler(req, res) {
             }
         }
 
+        const totalDur = Math.max(0, Date.now() - reqStartedAt);
+        res.setHeader('Server-Timing', `total;dur=${totalDur}`);
+        if (!hasAuthContext) {
+            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+        }
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),

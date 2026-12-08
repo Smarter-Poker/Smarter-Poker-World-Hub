@@ -64,6 +64,26 @@ async function checkFriendship(supabase, userId, otherUserId) {
 }
 
 /**
+ * A player and the agent they are under in a club (club_members.agent_id, in
+ * either direction) are not strangers: Club Arena's Add Chips opens exactly
+ * this thread (owner, 2026-12-05), and a chip request buried in the agent's
+ * Message Requests is a request nobody answers. Unknown is null.
+ */
+async function isClubAgentPair(supabase, userId, otherUserId) {
+    try {
+        const [mine, theirs] = await Promise.all([
+            supabase.from('club_members').select('club_id').eq('user_id', userId).eq('agent_id', otherUserId).limit(1),
+            supabase.from('club_members').select('club_id').eq('user_id', otherUserId).eq('agent_id', userId).limit(1),
+        ]);
+        if (mine.error || theirs.error) return null;
+        return (mine.data?.length || 0) > 0 || (theirs.data?.length || 0) > 0;
+    } catch (e) {
+        console.warn('[start-conversation] Agent relationship check failed:', e?.message || e);
+        return null;
+    }
+}
+
+/**
  * Is this user allowed to send as this social page?
  *
  * Nothing checked this. contextEntityId was read from the body, string-coerced
@@ -144,7 +164,8 @@ export default async function handler(req, res) {
         // friends-so-deliver rather than silently burying a real friend's
         // message in Requests.
         const friendship = await checkFriendship(supabase, user.id, otherUserId);
-        const areFriends = friendship === null ? true : friendship;
+        const agentPair = friendship === true ? false : await isClubAgentPair(supabase, user.id, otherUserId);
+        const areFriends = friendship === null ? true : friendship || agentPair === true;
 
         // Try RPC first (works with service role).
         // CRITICAL: param names are p_user_id / p_other_user_id (verified via

@@ -15,6 +15,15 @@
 
 import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
 
+// Single canonical list of catalog games whose default variant is PLO4.
+// Never duplicate this list in API routes, concept generators, or leak analyzers:
+// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
+export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+
+export function isDefaultPlo4Game(gameId) {
+  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
+}
+
 export const SUPPORTED_VARIANTS = Object.freeze(['nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
 export const SUPPORTED_STRUCTURES = Object.freeze(['no_limit', 'pot_limit', 'fixed_limit']);
 export const SUPPORTED_FORMATS = Object.freeze(['cash', 'mtt', 'spins', 'hu', '9max']);
@@ -576,19 +585,25 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
   }
 
   let basePreset = TRAINING_PRESETS.cash_nlh_6max;
-  if (gameId === 'mtt-015' || gameId === 'spins-004' || /heads[- ]?up/i.test(String(gameObj.name || ''))) {
+  if (gameId === 'mtt-015' || gameId === 'spins-008') {
     basePreset = TRAINING_PRESETS.hu_duel_2max;
   } else if (gameId.startsWith('spins-') || category === 'SPINS') {
     basePreset = TRAINING_PRESETS.spins_hyper_3max;
+  } else if (['psy-005', 'psy-013', 'psy-018'].includes(gameId)) {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, format: 'mtt', title: '9-Max Live Psychology' };
   } else if (gameId === 'mtt-018') {
     basePreset = {
       ...TRAINING_PRESETS.plo4_pot_limit_cash,
       format: 'mtt',
       title: 'PLO4 MTT Button Warfare (9-Max)',
     };
-  } else if (['cash-005', 'cash-015'].includes(gameId)) {
+  } else if (gameId === 'cash-005') {
     basePreset = TRAINING_PRESETS.plo4_pot_limit_cash;
-  } else if (['mtt-001', 'mtt-008', 'mtt-009', 'mtt-016'].includes(gameId)) {
+  } else if (gameId === 'mtt-023') {
+    basePreset = { ...TRAINING_PRESETS.mtt_nlh_icm, title: 'Late-Registration ICM', heroPosition: 'BTN' };
+  } else if (gameId === 'cash-016') {
+    basePreset = { ...TRAINING_PRESETS.cash_nlh_6max, title: 'Multi-way Pot Defense', heroPosition: 'BB', villainPosition: 'CO' };
+  } else if (['mtt-001', 'mtt-005', 'mtt-008', 'mtt-009', 'mtt-011', 'mtt-016'].includes(gameId)) {
     basePreset = TRAINING_PRESETS.mtt_short_push_fold;
   } else if (gameId.startsWith('mtt-') || category === 'MTT' || gameId === 'tournament-prep' || gameId === 'final-table-sim') {
     basePreset = TRAINING_PRESETS.mtt_nlh_icm;
@@ -613,14 +628,14 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
 
 const PREFS_KEY_PREFIX = 'sp-train-prefs-';
 const RESUME_KEY = 'sp-train-last-resumable-session';
+const PREVIOUS_MATH_PRESET_SEATS = Object.freeze({ 'mtt-023': 'CO', 'cash-016': 'BTN' });
 
 export function loadTrainingPreferences(gameId, userId = null) {
   const defaultPreset = resolvePresetForGame(gameId);
   if (typeof window === 'undefined' || !gameId) return defaultPreset;
   try {
-    const scopedKey = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : null;
-    const raw = (scopedKey && window.localStorage.getItem(scopedKey))
-      || window.localStorage.getItem(`${PREFS_KEY_PREFIX}${gameId}`);
+    const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+    const raw = window.localStorage.getItem(key);
     if (!raw) return defaultPreset;
     const parsed = JSON.parse(raw);
     return resolvePresetForGame(gameId, parsed);
@@ -646,10 +661,8 @@ export function saveTrainingPreferences(gameId, prefs = {}, userId = null) {
       handSelection: resolved.handSelection,
       updatedAt: new Date().toISOString(),
     });
-    window.localStorage.setItem(`${PREFS_KEY_PREFIX}${gameId}`, payload);
-    if (userId) {
-      window.localStorage.setItem(`${PREFS_KEY_PREFIX}${userId}-${gameId}`, payload);
-    }
+    const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+    window.localStorage.setItem(key, payload);
   } catch (_) {
     /* ignore storage errors */
   }
@@ -659,10 +672,8 @@ export function saveTrainingPreferences(gameId, prefs = {}, userId = null) {
 export function resetTrainingPreferences(gameId, userId = null) {
   if (typeof window !== 'undefined' && gameId) {
     try {
-      window.localStorage.removeItem(`${PREFS_KEY_PREFIX}${gameId}`);
-      if (userId) {
-        window.localStorage.removeItem(`${PREFS_KEY_PREFIX}${userId}-${gameId}`);
-      }
+      const key = userId ? `${PREFS_KEY_PREFIX}${userId}-${gameId}` : `${PREFS_KEY_PREFIX}${gameId}`;
+      window.localStorage.removeItem(key);
     } catch (_) {
       /* ignore */
     }
@@ -691,9 +702,14 @@ export function saveResumableTrainingSession(sessionInfo = {}, userId = null) {
       summary: preset.summary,
       updatedAt: new Date().toISOString(),
     };
+    if (Object.hasOwn(PREVIOUS_MATH_PRESET_SEATS, sessionInfo.gameId)) {
+      const requested = sessionInfo.targetPositions || sessionInfo.position;
+      const seats = String(requested || '').toUpperCase().split(',').map(seat => seat.trim())
+        .filter(seat => FORMAT_METADATA[preset.format].positions.includes(seat));
+      if (seats.length) record.targetPositions = [...new Set(seats)].join(',');
+    }
     const key = userId ? `${RESUME_KEY}-${userId}` : RESUME_KEY;
     window.localStorage.setItem(key, JSON.stringify(record));
-    window.localStorage.setItem(RESUME_KEY, JSON.stringify(record));
     return record;
   } catch (_) {
     return null;
@@ -704,7 +720,7 @@ export function loadResumableTrainingSession(userId = null) {
   if (typeof window === 'undefined') return null;
   try {
     const key = userId ? `${RESUME_KEY}-${userId}` : RESUME_KEY;
-    const raw = window.localStorage.getItem(key) || window.localStorage.getItem(RESUME_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.gameId) return null;
@@ -721,6 +737,27 @@ export function loadResumableTrainingSession(userId = null) {
   } catch (_) {
     return null;
   }
+}
+
+export function trainingLobbyReplayFocus(lastSession) {
+  const preset = lastSession?.preset;
+  const gameId = lastSession?.gameId;
+  if (!preset || !Object.hasOwn(PREVIOUS_MATH_PRESET_SEATS, gameId)
+    || preset.variant !== 'nlh' || preset.bettingStructure === 'fixed_limit') return preset;
+
+  const focus = { ...preset };
+  if (lastSession.targetPositions) focus.position = lastSession.targetPositions;
+  if (preset.scope !== 'street') {
+    // The preset keeps a street for the setup controls. Sending it as a URL
+    // parameter would convert the next full round into a single-street drill.
+    delete focus.targetStreet;
+    if (!lastSession.targetPositions && preset.heroPosition === PREVIOUS_MATH_PRESET_SEATS[gameId]) {
+      // Older lobby records saved the generic seat even when the player's
+      // actual math hands were all dealt from the game's authored seat.
+      focus.heroPosition = resolvePresetForGame(gameId).heroPosition;
+    }
+  }
+  return focus;
 }
 
 function computeSharedPackChecksum(str = '') {
@@ -1196,7 +1233,7 @@ export function buildSessionStudyDossierMarkdown(input = {}) {
   const leakReceiptHref = String(input.leakReceiptHref || '/hub/training/arena/cash-002?level=1');
 
   const markdown = [
-    `# Smarter.Poker Session Study Dossier — ${gameName}`,
+    `# Smarter.Poker Session Study Dossier - ${gameName}`,
     `- **Format & Variant**: ${format} · ${variant}`,
     `- **Verified Score**: ${gtowScore >= 0 ? `+${gtowScore}` : gtowScore} GTOW Score · ${accuracyPct}% Accuracy (${handsPlayed} Hands)`,
     `- **Top Strength**: ${topStrength}`,
@@ -1309,7 +1346,7 @@ export function evaluateTiltAndDecisionPacingGuard(recentDecisions = []) {
     tiltTriggered,
     fastMistakeCount,
     pacingStatus: tiltTriggered
-      ? 'TILT & PACING ALERT: 2 Fast Suboptimal Snap-Clicks (<2.2s) — Pause 5s & Verify Range Before Acting'
+      ? 'TILT & PACING ALERT: 2 Fast Suboptimal Snap-Clicks (<2.2s) - Pause 5s & Verify Range Before Acting'
       : 'Optimal Decision Cadence: Deliberate GTO Pacing Active',
     recommendedCadenceSeconds: 4.5,
   });

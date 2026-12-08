@@ -3,7 +3,12 @@
  * Route: /hub/trivia/[mode]
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
@@ -42,6 +47,7 @@ import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase
 import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/triviaQuestionLoader';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
+import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
 import {
     createAccountOperationScope,
     isStaleAccountOperation,
@@ -301,6 +307,11 @@ export default function TriviaModePage() {
             setResult(null);
             setSaveErrorPayload(null);
             setWheelPrize(null);
+            setWheelSpun(false);
+            setShowPrizeWheel(false);
+            setIsPerfectScore(false);
+            setWheelError(null);
+            setDailyResumeSeed(null);
             setArcadeInventory({ streakShield: 0, freeEntry: 0, status: 'idle' });
         }
         if (accountChanged && ['playing', 'saving', 'saving_error'].includes(gameStateRef.current)) {
@@ -1191,8 +1202,9 @@ export default function TriviaModePage() {
                 // so only surface the toast and sync the balance.
                 if (savePhaseRef.current < 2) {
                     if (useServerPayout) {
-                        if ((Number(serverResult.diamondsAwarded) || 0) > 0) {
-                            busEmit.diamondsEarned(Number(serverResult.diamondsAwarded) || 0, `Trivia ${mode}`);
+                        const totalCredited = (Number(serverResult.diamondsAwarded) || 0) + dailyBonusDiamonds;
+                        if (totalCredited > 0) {
+                            busEmit.diamondsEarned(totalCredited, `Trivia ${mode}`);
                         }
                         const settledBalance = serverResult.newBalance == null
                             ? null
@@ -1301,6 +1313,7 @@ export default function TriviaModePage() {
         if (personalBest == null || finalScore > personalBest) setPersonalBest(finalScore);
         setResult({
             mode,
+            score: finalScore,
             correctCount: effCorrectCount,
             isPerfect,
             streakMultiplier: streakTier.multiplier,
@@ -1652,12 +1665,6 @@ export default function TriviaModePage() {
                         Math.max(0, Math.round(((dailyLeaderboard.length - 1 - selfIdx) / (dailyLeaderboard.length - 1)) * 100)),
                     );
                 }
-            } else if (dailyLeaderboard.length >= 2 && Number(result.totalQuestions) > 0) {
-                const roundAcc = Math.round(((Number(result.correctCount) || 0) / Number(result.totalQuestions)) * 100);
-                const beaten = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) < roundAcc).length;
-                const above = dailyLeaderboard.filter((entry) => (Number(entry?.accuracy) || 0) > roundAcc).length;
-                resultDailyRank = above + 1;
-                resultBeatPercentile = Math.min(99, Math.max(0, Math.round((beaten / dailyLeaderboard.length) * 100)));
             }
         } else if (mode === 'arcade' && Array.isArray(leaderboard) && leaderboard.length > 0) {
             const selfIdx = userId ? leaderboard.findIndex((entry) => entry?.user_id === userId) : -1;
@@ -1723,12 +1730,53 @@ export default function TriviaModePage() {
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
 
+    const [friendGhost, setFriendGhost] = useState(null);
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
+
+    useEffect(() => {
+        if (!router.isReady || mode !== 'daily') {
+            setFriendGhost(null);
+            return undefined;
+        }
+        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
+        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
+            setFriendGhost(null);
+            return undefined;
+        }
+        const controller = new AbortController();
+        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload) => {
+                if (!controller.signal.aborted && payload?.success && payload.ghost) {
+                    setFriendGhost(payload.ghost);
+                }
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [mode, router.isReady, router.query?.beat]);
+
+    const rawSeoTarget = typeof router.query?.targetScore === 'string'
+        ? Number.parseInt(router.query.targetScore, 10)
+        : NaN;
+    const seoTargetScore = Number.isInteger(rawSeoTarget) && rawSeoTarget > 0 && rawSeoTarget <= 100
+        ? rawSeoTarget
+        : null;
+    const dynamicModeOgImage = seoTargetScore
+        ? `https://smarter.poker/api/og/tool-card?tool=trivia&badge=BEAT+MY+SCORE&title=${encodeURIComponent(`Can You Beat ${seoTargetScore} Correct?`)}&subtitle=${encodeURIComponent(`${modeConfig?.name || 'Daily Poker Trivia'} Challenge On Smarter.Poker`)}`
+        : undefined;
+
     return (
         <TriviaErrorBoundary pageName={`Trivia - ${modeConfig?.name || mode}`}>
             <SEOHead
-                title="Poker Trivia Game"
+                title={seoTargetScore ? `Beat ${seoTargetScore} Correct - Poker Trivia` : 'Poker Trivia Game'}
                 description="Play Poker Trivia On Smarter.Poker. Test Your Knowledge Across Multiple Game Modes."
                 canonical={mode === 'daily' ? '/hub/trivia/daily' : `/hub/trivia/${mode}`}
+                ogImage={dynamicModeOgImage}
                 noindex={true}
             />
 
@@ -1813,6 +1861,38 @@ export default function TriviaModePage() {
 
                     {gameState === 'ready' && (
                         <div className="ready-screen">
+                            {(() => {
+                                const rawTarget = Array.isArray(router.query?.targetScore) ? router.query.targetScore[0] : router.query?.targetScore;
+                                const parsedTarget = Number(rawTarget);
+                                const targetScore = Number.isInteger(parsedTarget) && parsedTarget > 0 && parsedTarget <= 100
+                                    ? parsedTarget
+                                    : null;
+                                if (!targetScore) return null;
+                                return (
+                                    <div
+                                        data-beat-score-banner="true"
+                                        role="status"
+                                        style={{
+                                            marginBottom: '12px',
+                                            padding: '10px 14px',
+                                            border: '1px solid #86daff',
+                                            borderRadius: '8px',
+                                            background: '#0a1829',
+                                            color: '#f2f7ff',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            flexWrap: 'wrap',
+                                        }}
+                                    >
+                                        <span className="tc-label" style={{ color: '#86daff' }}>Friend Score Challenge</span>
+                                        <strong className="tc-ink--green">
+                                            Target To Beat: {formatTriviaDisplayNumber(targetScore)} Correct
+                                        </strong>
+                                    </div>
+                                );
+                            })()}
                             {mode === 'daily' ? (
                                 <DailyTriviaBroadcast
                                     art={modeArt}
@@ -1962,6 +2042,7 @@ export default function TriviaModePage() {
                             enableStakes={mode === 'arcade'}
                             enableGhostOpponent={mode !== 'daily' || dailyResumeSeed.questionIndex === 0}
                             ghostAccuracy={communityAccuracy}
+                            friendGhost={friendGhost}
                             // Per-answer server grading - null keeps the
                             // legacy client-keyed path byte-for-byte.
                             serverGrader={serverGraded ? (args) => serverRun.answer(args) : null}
@@ -1982,7 +2063,7 @@ export default function TriviaModePage() {
                                 surface: 'daily',
                                 retry_kind: retryKind,
                             })}
-                            onInvalidQuestionRefresh={mode === 'daily' ? resumeDailyRun : null}
+                            onInvalidQuestionRefresh={serverGraded ? resumeDailyRun : null}
                             onLeaveAndSave={() => router.push('/hub/trivia')}
                             // onDiamondsChange is deliberately NOT passed. It
                             // existed to settle hint purchases and stake
@@ -2131,6 +2212,7 @@ export default function TriviaModePage() {
                     {celebrations.CelebrationComponents()}
                     </TriviaConsole>
                 </main>
+                <TriviaKeyboardShortcutsModal />
             </div>
         </TriviaErrorBoundary>
     );

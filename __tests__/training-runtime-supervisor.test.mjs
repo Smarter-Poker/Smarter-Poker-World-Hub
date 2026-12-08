@@ -100,7 +100,10 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-batch-canonical-replacement',
     'training-blind-grading-boundary',
     'training-bookmark-authority',
+    'training-browser-attempt-resume',
     'training-campaign-batch-game-matrix',
+    'training-catalog-return',
+    'training-chart-table-view',
     'training-client-endpoint-wiring',
     'training-coach-local-practice-authority',
     'training-coaching-summary-authority',
@@ -123,6 +126,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-hub-outage-honesty',
     'training-jarvis-study-plan-authority',
     'training-jarvis-verified-launchers',
+    'training-journey-telemetry',
     'training-leaderboard-page-authority',
     'training-legacy-authority-boundary',
     'training-legacy-consumer-authority',
@@ -183,6 +187,14 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-tournaments-read-contract',
     'training-verified-leaderboard',
     'training-verified-report-authority',
+    'training-hardening-invariants.law',
+    'training-mega-upgrade',
+    'training-wave7-wave8',
+    'training-wave9-wave10',
+    'training-wave11-wave12',
+    'training-postgres-parity-fuzz',
+    'training-wave13-wave14',
+    'training-wave15-hardening.law',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(
@@ -259,7 +271,11 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'the required authority gate must fail closed on a non-reproducible npm ci failure',
   );
   assert.equal(
-    (safetyGate.match(/run: npm run test:training:phase6-authority/g) || []).length,
+    (
+      safetyGate.match(
+        /run: (?:node scripts\/run-build-tests-clean-env\.mjs -- )?npm run test:training:phase6-authority/g,
+      ) || []
+    ).length,
     1,
     'the required PR safety context must run the authority suite exactly once',
   );

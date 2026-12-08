@@ -1,0 +1,1264 @@
+/**
+ * AcademyPhaseFinalWidgets.jsx
+ * ===========================================================================
+ * Final 4 contextual interactive sandboxes completing 20/20 Zero-To-Hero
+ * Poker Academy course coverage:
+ *   1. InlineDeckAndChipsExplorer - Course 1.1 (52-Card Deck & Casino Chip Color Reference)
+ *   2. InlineTableTalkTranslator  - Course 2.1 (Live Table-Talk Sentence Decoder via ACADEMY_LINGO)
+ *   3. InlineEtiquetteMeter       - Course 2.3 (6-Scenario Live Poker Etiquette Meter)
+ *   4. InlineFacingRaiseMatrix    - Course 3.3 (Facing-A-Raise & Big Blind Defense Matrix via pokerMath)
+ * ===========================================================================
+ */
+
+import AcademyCopy from './AcademyCopy';
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Coins,
+  Layers,
+  MessageSquare,
+  Scale,
+  ShieldAlert,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
+import Card from './AcademyLessonCard';
+import Chip from '../Chip';
+import { ACADEMY_LINGO } from '../../../content/academy/lingo';
+import { pct, requiredEquity } from '../../../lib/learn/pokerMath';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+
+const FINAL_WIDGET_STYLES = `
+  .sp-academy-final-widget button:focus-visible,
+  .sp-academy-final-widget a:focus-visible {
+    outline: 2px solid #00D4FF;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-academy-final-widget *, .sp-academy-final-widget *::before, .sp-academy-final-widget *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+`;
+
+// ============================================================================
+// 1. COURSE 1.1: 52-CARD DECK & CASINO CHIP COLOR REFERENCE
+// ============================================================================
+
+const DECK_SUITS = [
+  { code: 's', name: 'Spades', symbol: '♠', accent: '#E2E8F0', note: 'Look for the spade shape.' },
+  { code: 'h', name: 'Hearts', symbol: '♥', accent: '#F87171', note: 'Look for the heart shape.' },
+  { code: 'd', name: 'Diamonds', symbol: '♦', accent: '#38BDF8', note: 'Look for the diamond shape.' },
+  { code: 'c', name: 'Clubs', symbol: '♣', accent: '#4ADE80', note: 'Look for the club shape.' },
+];
+
+const DECK_RANKS = [
+  { code: 'A', label: 'Ace', detail: 'Highest Card (Also Plays Low As 1 In An A-2-3-4-5 Wheel Straight)' },
+  { code: 'K', label: 'King', detail: 'Second Highest Card - Part Of The 5 Broadway Ranks (A-K-Q-J-T)' },
+  { code: 'Q', label: 'Queen', detail: 'Third Highest Card - Strong Top-Pair & Broadway Card' },
+  { code: 'J', label: 'Jack', detail: 'Fourth Highest Card - Connects Smoothly With Both High & Mid Straights' },
+  { code: 'T', label: 'Ten', detail: 'Lowest Broadway Rank - Crucial For Making The Highest Straight (A-K-Q-J-T)' },
+  { code: '9', label: 'Nine', detail: 'Upper Middle Card - Classic Suited Connector Anchor' },
+  { code: '8', label: 'Eight', detail: 'Middle Card - Connects With 5-6-7-9-T Straight Runs' },
+  { code: '7', label: 'Seven', detail: 'Middle Card - Strong Connector Value When Paired Or Suited' },
+  { code: '6', label: 'Six', detail: 'Lower Middle Card - Bridges Low Wheels And Mid Straights' },
+  { code: '5', label: 'Five', detail: 'Every Straight In Poker Must Contain Either A Five Or A Ten' },
+  { code: '4', label: 'Four', detail: 'Low Card - Plays Inside A-2-3-4-5 Through 4-5-6-7-8 Straights' },
+  { code: '3', label: 'Three', detail: 'Low Card - Valuable Mainly As A Pocket Pair Or Suited Ace Wheel Card' },
+  { code: '2', label: 'Deuce', detail: 'Lowest Individual Rank - Still Beats Any Unpaired Ace When Paired' },
+];
+
+const CASINO_CHIPS = [
+  {
+    denomination: 1,
+    colorName: 'White / Slate',
+    accent: '#E2E8F0',
+    border: 'rgba(226, 232, 240, 0.45)',
+    bg: 'rgba(226, 232, 240, 0.1)',
+    barrelTotal: '20',
+    role: 'Small Blinds, Antes & Dealer Tips In 1/2 And 1/3 Cash Games',
+    stack12: '5 White (5) + 39 Red (195) = 200 Starting Stack (100 BB)',
+    stack13: '10 White (10) + 58 Red (290) = 300 Starting Stack (100 BB)',
+  },
+  {
+    denomination: 5,
+    colorName: 'Red',
+    accent: '#F87171',
+    border: 'rgba(248, 113, 113, 0.45)',
+    bg: 'rgba(248, 113, 113, 0.12)',
+    barrelTotal: '100',
+    role: 'Primary Workhorse Chip Of Every Live 1/2 And 1/3 No-Limit Table',
+    stack12: '2 Full Red Barrels (40 Red) = 200 Standard 100 BB Buy-In',
+    stack13: '3 Full Red Barrels (60 Red) = 300 Standard 100 BB Buy-In',
+  },
+  {
+    denomination: 25,
+    colorName: 'Emerald',
+    accent: '#4ADE80',
+    border: 'rgba(74, 222, 128, 0.45)',
+    bg: 'rgba(74, 222, 128, 0.12)',
+    barrelTotal: '500',
+    role: 'Clean Mid-Size Raises, 3-Bets & Reload Stacks Keep Pots Tidy',
+    stack12: '4 Emerald (100) + 1 Red Barrel (100) = 200 Compact Stack',
+    stack13: '4 Emerald (100) + 2 Red Barrels (200) = 300 Compact Stack',
+  },
+  {
+    denomination: 100,
+    colorName: 'Obsidian / Cyan',
+    accent: '#00D4FF',
+    border: 'rgba(0, 212, 255, 0.45)',
+    bg: 'rgba(0, 212, 255, 0.12)',
+    barrelTotal: '2,000',
+    role: 'High-Denomination Stack Anchor - Always Place Big Chips Clearly In Front',
+    stack12: '1 Obsidian (100) + 1 Red Barrel (100) = 200 Top-Off Mix',
+    stack13: '1 Obsidian (100) + 2 Red Barrels (200) = 300 Top-Off Mix',
+  },
+  {
+    denomination: 500,
+    colorName: 'Brushed Chrome',
+    accent: '#BAE6FD',
+    border: 'rgba(186, 230, 253, 0.45)',
+    bg: 'rgba(186, 230, 253, 0.12)',
+    barrelTotal: '10,000',
+    role: 'Deep-Stack & Higher-Stakes Marker Kept Visible On Top Or In Front',
+    stack12: 'Used For Deep 250 BB+ Reloads Or Table Color-Ups At Cash-Out',
+    stack13: 'Covers Almost Two Full 100 BB Buy-Ins At A 1/3 Play-Credit Table',
+  },
+];
+
+export function InlineDeckAndChipsExplorer() {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
+  const [selectedSuit, setSelectedSuit] = useState('s');
+  const [selectedRank, setSelectedRank] = useState('A');
+  const [selectedDenom, setSelectedDenom] = useState(5);
+  const [buyInGame, setBuyInGame] = useState('1/2');
+
+  const activeSuit = DECK_SUITS.find((s) => s.code === selectedSuit) || DECK_SUITS[0];
+  const activeRank = DECK_RANKS.find((r) => r.code === selectedRank) || DECK_RANKS[0];
+  const activeChip = CASINO_CHIPS.find((c) => c.denomination === selectedDenom) || CASINO_CHIPS[1];
+
+  return (
+    <section
+      className="sp-academy-final-widget"
+      aria-label="52-Card Deck And Casino Chip Color Explorer"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 16,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: FINAL_WIDGET_STYLES }} />
+
+      {/* Header */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Layers size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Explore The Deck And Chips
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(74, 222, 128, 0.14)',
+            border: '1px solid rgba(74, 222, 128, 0.35)',
+            color: '#86EFAC',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          Suits Never Break Ties
+        </span>
+      </div>
+
+      {/* Part 1: Interactive 52-Card Suit & Rank Explorer */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(148, 163, 184, 0.2)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Choose A Suit And A Rank
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {DECK_SUITS.map((suit) => {
+              const active = suit.code === selectedSuit;
+              return (
+                <button
+                  key={suit.code}
+                  type="button"
+                  onClick={() => setSelectedSuit(suit.code)}
+                  aria-pressed={active}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 10px',
+                    borderRadius: 6,
+                    border: active ? `1px solid ${suit.accent}` : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(0, 212, 255, 0.16)' : '#040D18',
+                    color: active ? suit.accent : '#CBD5E1',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {suit.symbol} {suit.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 13 Rank Selector Buttons */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {DECK_RANKS.map((rank) => {
+            const active = rank.code === selectedRank;
+            return (
+              <button
+                key={rank.code}
+                type="button"
+                onClick={() => setSelectedRank(rank.code)}
+                aria-pressed={active}
+                style={{
+                  minWidth: 40,
+                  minHeight: 44,
+                  padding: '0 8px',
+                  borderRadius: 6,
+                  border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
+                  background: active ? 'rgba(0, 212, 255, 0.2)' : '#040D18',
+                  color: active ? '#FFFFFF' : '#CBD5E1',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {rank.code === 'T' ? '10' : rank.code}
+                {activeSuit.symbol}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Featured Card & Tie-Rule Proof */}
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#040D18',
+            border: '1px solid rgba(56, 189, 248, 0.24)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 14,
+          }}
+        >
+          <Card
+            rank={activeRank.code}
+            suit={activeSuit.code}
+            size="medium"
+            animate="none"
+            fourColorDeck={prefs.fourColorDeck}
+            colorBlindDeck={prefs.colorBlindDeck}
+            deckStyle={resolvedDeckStyle}
+          />
+          <div style={{ flex: '1 1 240px', display: 'grid', gap: 4 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>
+              {activeRank.label} Of {activeSuit.name} ({activeRank.code === 'T' ? '10' : activeRank.code}
+              {activeSuit.symbol})
+            </div>
+            <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{activeRank.detail}</div>
+            <div style={{ fontSize: 12.5, color: '#86EFAC', fontWeight: 700 }}>
+              Equal Suit Law: An Ace Of Spades And An Ace Of Hearts Have The Exact Same Value - Suits Never Break Ties In Hold&apos;Em.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Part 2: Interactive Casino Chip Color Reference */}
+      <div
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(148, 163, 184, 0.2)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <Coins size={14} aria-hidden="true" />
+            <span>Part 2: Standard Casino Chip Color &amp; Barrel-Of-20 Reference</span>
+          </div>
+
+          <div role="group" aria-label="Buy-In Stakes Toggle" style={{ display: 'inline-flex', gap: 6 }}>
+            {['1/2', '1/3'].map((stake) => {
+              const active = buyInGame === stake;
+              return (
+                <button
+                  key={stake}
+                  type="button"
+                  onClick={() => setBuyInGame(stake)}
+                  aria-pressed={active}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 10px',
+                    borderRadius: 6,
+                    border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
+                    background: active ? 'rgba(0, 212, 255, 0.18)' : '#040D18',
+                    color: active ? '#00D4FF' : '#CBD5E1',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {stake} Stack
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 5 Chip Denomination Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 8 }}>
+          {CASINO_CHIPS.map((chip) => {
+            const active = chip.denomination === selectedDenom;
+            return (
+              <button
+                key={chip.denomination}
+                type="button"
+                onClick={() => setSelectedDenom(chip.denomination)}
+                aria-pressed={active}
+                style={{
+                  minHeight: 74,
+                  padding: '10px 10px',
+                  borderRadius: 6,
+                  border: active ? `1px solid ${chip.accent}` : '1px solid rgba(148, 163, 184, 0.2)',
+                  background: active ? chip.bg : '#040D18',
+                  color: '#F8FAFC',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  textAlign: 'left',
+                }}
+              >
+                <Chip denomination={chip.denomination} size="medium" animate={false} />
+                <div style={{ display: 'grid', gap: 2 }}>
+                  <span style={{ fontSize: 14, fontWeight: 900, color: chip.accent }}>
+                    {chip.denomination} {chip.denomination === 1 ? 'Chip' : 'Chips'}
+                  </span>
+                  <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>{chip.colorName}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Chip Readout */}
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 6,
+            background: '#040D18',
+            border: `1px solid ${activeChip.border}`,
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+            <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
+              <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Selected Denomination</div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: activeChip.accent, marginTop: 2 }}>
+                {activeChip.denomination} {activeChip.denomination === 1 ? 'Chip' : 'Chips'} ({activeChip.colorName})
+              </div>
+            </div>
+            <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
+              <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
+                1 Barrel ({countLabel(20, 'Chip')})
+              </div>
+              <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80', marginTop: 2 }}>
+                {activeChip.barrelTotal} Total Value
+              </div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
+            <strong style={{ color: '#00D4FF' }}>Table Role:</strong> {activeChip.role}
+          </div>
+          <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
+            <strong style={{ color: '#86EFAC' }}>Standard {buyInGame} Buy-In Example:</strong>{' '}
+            {buyInGame === '1/2' ? activeChip.stack12 : activeChip.stack13}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ============================================================================
+// 2. COURSE 2.1: LIVE TABLE-TALK SENTENCE TRANSLATOR (ACADEMY_LINGO)
+// ============================================================================
+
+const TABLE_TALK_SENTENCES = [
+  {
+    id: 'preflop-pressure',
+    label: 'Sentence 1: Flop & Turn Aggression',
+    parts: [
+      { text: 'The ' },
+      { label: 'Button', slug: 'dealer-button' },
+      { text: ' ' },
+      { label: '3-bet', slug: '3-bet' },
+      { text: ' light, ' },
+      { label: 'c-bet', slug: 'c-bet' },
+      { text: ' a ' },
+      { label: 'dry board', slug: 'dry-board' },
+      { text: ', and ' },
+      { label: 'barreled', slug: 'barrel' },
+      { text: ' a ' },
+      { label: 'blank', slug: 'brick' },
+      { text: ' ' },
+      { label: 'turn', slug: 'turn' },
+      { text: '.' },
+    ],
+  },
+  {
+    id: 'live-rules',
+    label: 'Sentence 2: Live Betting Rules',
+    parts: [
+      { text: 'After ' },
+      { label: 'limping', slug: 'limp' },
+      { text: ' ' },
+      { label: 'under the gun', slug: 'under-the-gun' },
+      { text: ', the ' },
+      { label: 'Villain', slug: 'villain' },
+      { text: ' tried a ' },
+      { label: 'string bet', slug: 'string-bet' },
+      { text: '. In the next hand, a silent oversized chip facing a bet was a call under the ' },
+      { label: 'one-chip rule', slug: 'one-chip-rule' },
+      { text: '.' },
+    ],
+  },
+  {
+    id: 'position-draws',
+    label: 'Sentence 3: Position & Draws',
+    parts: [
+      { text: 'Playing ' },
+      { label: 'in position', slug: 'in-position' },
+      { text: ' with a ' },
+      { label: 'suited connector', slug: 'suited-connector' },
+      { text: ', ' },
+      { label: 'Hero', slug: 'hero' },
+      { text: ' fired a ' },
+      { label: 'semi-bluff', slug: 'semi-bluff' },
+      { text: ' against a ' },
+      { label: 'calling station', slug: 'calling-station' },
+      { text: '.' },
+    ],
+  },
+  {
+    id: 'showdown-table',
+    label: 'Sentence 4: Showdown Protocol',
+    parts: [
+      { text: 'At ' },
+      { label: 'showdown', slug: 'showdown' },
+      { text: ', ' },
+      { label: 'the nuts', slug: 'the-nuts' },
+      { text: ' won the ' },
+      { label: 'main pot', slug: 'side-pot' },
+      { text: ', so never ' },
+      { label: 'slowroll', slug: 'slowroll' },
+      { text: ' or ' },
+      { label: 'muck', slug: 'muck' },
+      { text: ' a winner when ' },
+      { label: 'cards speak', slug: 'cards-speak' },
+      { text: '.' },
+    ],
+  },
+];
+
+export function InlineTableTalkTranslator() {
+  const [sentenceIdx, setSentenceIdx] = useState(0);
+  const [selectedSlug, setSelectedSlug] = useState('dealer-button');
+  const [decodedSlugs, setDecodedSlugs] = useState(['dealer-button']);
+
+  const lingoBySlug = useMemo(() => {
+    const map = new Map();
+    for (const item of ACADEMY_LINGO) {
+      map.set(item.slug, item);
+    }
+    return map;
+  }, []);
+
+  const currentSentence = TABLE_TALK_SENTENCES[sentenceIdx] || TABLE_TALK_SENTENCES[0];
+  const currentTokens = currentSentence.parts.filter((part) => Boolean(part.slug));
+  const activeEntry = lingoBySlug.get(selectedSlug) || lingoBySlug.get(currentTokens[0]?.slug) || null;
+  const decodedInSentence = currentTokens.filter((token) => decodedSlugs.includes(token.slug)).length;
+
+  function handleSelectSentence(idx) {
+    setSentenceIdx(idx);
+    const nextTokens = TABLE_TALK_SENTENCES[idx].parts.filter((part) => Boolean(part.slug));
+    const firstSlug = nextTokens[0]?.slug || '';
+    setSelectedSlug(firstSlug);
+    if (firstSlug && !decodedSlugs.includes(firstSlug)) {
+      setDecodedSlugs((prev) => [...prev, firstSlug]);
+    }
+  }
+
+  function handlePickToken(slug) {
+    setSelectedSlug(slug);
+    if (!decodedSlugs.includes(slug)) {
+      setDecodedSlugs((prev) => [...prev, slug]);
+    }
+  }
+
+  return (
+    <section
+      className="sp-academy-final-widget"
+      aria-label="Live Table-Talk Sentence Translator"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(56, 189, 248, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: FINAL_WIDGET_STYLES }} />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <MessageSquare size={16} color="#38BDF8" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Live Table-Talk Sentence Translator
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(0, 212, 255, 0.14)',
+            border: '1px solid rgba(0, 212, 255, 0.3)',
+            color: '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          Decoded {decodedInSentence}/{countLabel(currentTokens.length, 'Term')}
+        </span>
+      </div>
+
+      {/* 4 Sentence Selector Pills */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {TABLE_TALK_SENTENCES.map((item, idx) => {
+          const active = idx === sentenceIdx;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSelectSentence(idx)}
+              aria-pressed={active}
+              style={{
+                minHeight: 44,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
+                background: active ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                color: active ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Clickable Table-Talk Sentence Box */}
+      <div
+        style={{
+          padding: 16,
+          borderRadius: 8,
+          background: '#0B1220',
+          border: '1px solid rgba(148, 163, 184, 0.22)',
+          fontSize: 16,
+          lineHeight: 1.8,
+          color: '#F8FAFC',
+          fontWeight: 600,
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 8 }}>
+          Tap Any Highlighted Poker Word To Decode It Live
+        </div>
+        <p style={{ margin: 0 }}>
+          &ldquo;
+          {currentSentence.parts.map((part, idx) => {
+            if (!part.slug) {
+              return <React.Fragment key={idx}>{part.text}</React.Fragment>;
+            }
+            const isSelected = activeEntry?.slug === part.slug;
+            return (
+              <button
+                key={`${part.slug}-${idx}`}
+                type="button"
+                onClick={() => handlePickToken(part.slug)}
+                aria-pressed={isSelected}
+                style={{
+                  display: 'inline',
+                  margin: '0 1px',
+                  padding: '2px 7px',
+                  borderRadius: 4,
+                  border: isSelected ? '1px solid #00D4FF' : '1px solid rgba(56, 189, 248, 0.35)',
+                  background: isSelected ? 'rgba(0, 212, 255, 0.22)' : 'rgba(56, 189, 248, 0.1)',
+                  color: isSelected ? '#FFFFFF' : '#BAE6FD',
+                  fontSize: 15,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  lineHeight: 1.4,
+                }}
+              >
+                {part.label}
+              </button>
+            );
+          })}
+          &rdquo;
+        </p>
+      </div>
+
+      {/* Live Decoded Definition Panel */}
+      {activeEntry && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            background: '#040D18',
+            border: '1px solid rgba(0, 212, 255, 0.32)',
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: '#00D4FF' }}>{activeEntry.term}</div>
+            <span
+              style={{
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              {activeEntry.category}
+            </span>
+          </div>
+          <div style={{ fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.6 }}><AcademyCopy text={activeEntry.shortDef} /></div>
+          {activeEntry.example && (
+            <div style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55 }}>
+              <strong style={{ color: '#CBD5E1' }}>Table Example:</strong> {activeEntry.example}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ============================================================================
+// 3. COURSE 2.3: 6-SCENARIO UNWRITTEN LIVE POKER ETIQUETTE METER
+// ============================================================================
+
+const ETIQUETTE_SCENARIOS = [
+  {
+    id: 'showdown-speed',
+    title: 'Fast Showdown vs. Slowrolling',
+    proMove: 'Table Your Winning Hand Face-Up Right Away When Called On The River.',
+    violationMove: 'Pause For 10 Seconds Staring At The Nuts Before Smiling And Rolling Over A Full House.',
+    proVerdict: 'Pro Approval - Keeps Games Friendly, Fast & Respected',
+    violationVerdict: 'Table Friction & Floor Attention - Major Etiquette Violation',
+    explanation:
+      'Slowrolling wastes everyone else\'s time and humiliates the opponent who called. Flipping your hand promptly earns instant respect from regulars and dealers.',
+  },
+  {
+    id: 'multiway-talk',
+    title: 'Talking During A Multiway Pot',
+    proMove: 'Stay Silent About Your Folded Cards And Never Coach Or Speculate While 2+ Players Remain.',
+    violationMove: 'Say "Oh Man, I Folded The King!" Or Discuss Possible Flush Draws Mid-Hand.',
+    proVerdict: 'Pro Approval - Protects One-Player-To-A-Hand Integrity',
+    violationVerdict: 'Floor Warning - Directly Alters Action In An Active Pot',
+    explanation:
+      'Mentioning folded cards or reading the board aloud during a multiway hand violates One Player To A Hand and routinely draws a formal Floor warning.',
+  },
+  {
+    id: 'protect-cards',
+    title: 'Protecting Your Hole Cards',
+    proMove: 'Place A Chip Or Card Protector Directly On Your Cards Every Single Hand.',
+    violationMove: 'Leave Unprotected Cards Near The Betting Line Where The Dealer Can Accidentally Sweep Them.',
+    proVerdict: 'Pro Approval - Bulletproof Hand Security At Busy Live Tables',
+    violationVerdict: 'Preventable Disaster - Mucked Unprotected Hand Is Usually Dead',
+    explanation:
+      'Protecting your hand is 100% the player\'s responsibility. If an unprotected hand touches the muck, the Floor almost never restores it.',
+  },
+  {
+    id: 'out-of-turn',
+    title: 'Acting Out Of Turn',
+    proMove: 'Track Where The Action Button Is And Wait Until The Player On Your Right Finishes.',
+    violationMove: 'Toss In A Call Or Fold Early While Two Seats Ahead Of You Are Still Thinking.',
+    proVerdict: 'Pro Approval - Clean Table Flow & Zero Free Info Leaked',
+    violationVerdict: 'Floor Warning - Binding Action Rule & Unfair Information Leak',
+    explanation:
+      'Acting out of turn gives unfair information to skipped players and can become binding if action checks around to you.',
+  },
+  {
+    id: 'rabbit-hunting',
+    title: 'Rabbit Hunting',
+    proMove: 'Accept The Fold Cleanly, Let The Dealer Clear The Deck, And Move Straight To The Next Hand.',
+    violationMove: 'Repeatedly Ask The Dealer To Flip Unused Turn Or River Cards After Everyone Folded.',
+    proVerdict: 'Pro Approval - Faster Hands Per Hour & Zero Tilt Fuel',
+    violationVerdict: 'Table Friction - Banned In Most Rooms & Slows Down The Game',
+    explanation:
+      'Most casino poker rooms ban rabbit hunting altogether. Seeing the card you "would have hit" only invites emotional tilt and slows the dealer down.',
+  },
+  {
+    id: 'tipping-dealer',
+    title: 'Tipping The Dealer',
+    proMove: 'Toss A 1 White Chip On Standard Won Pots (And 2-5 On Big Pots) With A Quick Thank You.',
+    violationMove: 'Berate The Dealer For Bad River Cards Or Never Acknowledge Good Pace And Clean Pots.',
+    proVerdict: 'Pro Approval - Smooth Room Energy & Great Table Karma',
+    violationVerdict: 'Table Friction - Dealers Control Zero Cards And Keep The Game Fair',
+    explanation:
+      'Dealers do not control deck order. Polite players who tip a modest 1 chip on won pots help create a relaxed table everyone wants to sit at.',
+  },
+];
+
+export function InlineEtiquetteMeter() {
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [stance, setStance] = useState('pro'); // 'pro' | 'violation'
+  const [checkedIds, setCheckedIds] = useState([ETIQUETTE_SCENARIOS[0].id]);
+
+  const activeScenario = ETIQUETTE_SCENARIOS[scenarioIdx] || ETIQUETTE_SCENARIOS[0];
+  const isPro = stance === 'pro';
+
+  function handleSelectScenario(idx) {
+    setScenarioIdx(idx);
+    const nextId = ETIQUETTE_SCENARIOS[idx].id;
+    if (!checkedIds.includes(nextId)) {
+      setCheckedIds((prev) => [...prev, nextId]);
+    }
+  }
+
+  return (
+    <section
+      className="sp-academy-final-widget"
+      aria-label="Unwritten Live Poker Etiquette Meter"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(74, 222, 128, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: FINAL_WIDGET_STYLES }} />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Scale size={16} color="#4ADE80" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Unwritten Live Poker Etiquette Meter (6 Scenarios)
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(74, 222, 128, 0.14)',
+            border: '1px solid rgba(74, 222, 128, 0.32)',
+            color: '#86EFAC',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          Reviewed {checkedIds.length}/{countLabel(ETIQUETTE_SCENARIOS.length, 'Scenario')}
+        </span>
+      </div>
+
+      {/* 6 Scenario Picker Buttons */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 8 }}>
+        {ETIQUETTE_SCENARIOS.map((item, idx) => {
+          const active = idx === scenarioIdx;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSelectScenario(idx)}
+              aria-pressed={active}
+              style={{
+                minHeight: 44,
+                padding: '8px 10px',
+                borderRadius: 6,
+                border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.22)',
+                background: active ? 'rgba(0, 212, 255, 0.16)' : '#0B1220',
+                color: active ? '#FFFFFF' : '#CBD5E1',
+                fontSize: 12.5,
+                fontWeight: 700,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              {idx + 1}. {item.title}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Compare Toggle: Pro Move vs Violation */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <button
+          type="button"
+          onClick={() => setStance('pro')}
+          aria-pressed={isPro}
+          style={{
+            minHeight: 72,
+            padding: 12,
+            borderRadius: 6,
+            border: isPro ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.22)',
+            background: isPro ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
+            color: '#F8FAFC',
+            textAlign: 'left',
+            cursor: 'pointer',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
+            Pro Table Conduct
+          </span>
+          <span style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>{activeScenario.proMove}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStance('violation')}
+          aria-pressed={!isPro}
+          style={{
+            minHeight: 72,
+            padding: 12,
+            borderRadius: 6,
+            border: !isPro ? '1px solid #F87171' : '1px solid rgba(148, 163, 184, 0.22)',
+            background: !isPro ? 'rgba(248, 113, 113, 0.14)' : '#0B1220',
+            color: '#F8FAFC',
+            textAlign: 'left',
+            cursor: 'pointer',
+            display: 'grid',
+            gap: 4,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: '#F87171', textTransform: 'uppercase' }}>
+            Etiquette Violation
+          </span>
+          <span style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>{activeScenario.violationMove}</span>
+        </button>
+      </div>
+
+      {/* Meter Gauge & Verdict */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: isPro ? 'rgba(74, 222, 128, 0.12)' : 'rgba(248, 113, 113, 0.12)',
+          border: isPro ? '1px solid #4ADE80' : '1px solid #F87171',
+          display: 'grid',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800 }}>
+          <span style={{ color: '#FCA5A5' }}>Floor Warning / Friction</span>
+          <span style={{ color: '#86EFAC' }}>Pro Approval</span>
+        </div>
+        <div
+          style={{
+            height: 10,
+            borderRadius: 4,
+            background: '#040D18',
+            border: '1px solid rgba(148, 163, 184, 0.24)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              height: '100%',
+              width: isPro ? '94%' : '18%',
+              background: isPro ? '#4ADE80' : '#F87171',
+            }}
+          />
+        </div>
+
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 14,
+            fontWeight: 900,
+            color: isPro ? '#86EFAC' : '#FCA5A5',
+          }}
+        >
+          {isPro ? <CheckCircle2 size={16} aria-hidden="true" /> : <ShieldAlert size={16} aria-hidden="true" />}
+          <span>{isPro ? activeScenario.proVerdict : activeScenario.violationVerdict}</span>
+        </div>
+
+        <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activeScenario.explanation}</div>
+      </div>
+    </section>
+  );
+}
+
+// ============================================================================
+// 4. COURSE 3.3: FACING-A-RAISE & BIG BLIND DEFENSE MATRIX (pokerMath)
+// ============================================================================
+
+const DEFENSE_HANDS = [
+  { id: 'premiums', label: 'AA / KK / QQ', sample: ['As', 'Ad'], eqVsUtg: 0.78, eqVsBtn: 0.83 },
+  { id: 'big-broadway', label: 'AK / AQs', sample: ['As', 'Ks'], eqVsUtg: 0.56, eqVsBtn: 0.65 },
+  { id: 'mid-broadway', label: 'AJs / KQs', sample: ['Kh', 'Qh'], eqVsUtg: 0.45, eqVsBtn: 0.57 },
+  { id: 'mid-spec', label: '88 / 77 / 76s', sample: ['7d', '6d'], eqVsUtg: 0.37, eqVsBtn: 0.47 },
+  { id: 'offsuit-trap', label: 'KJo / QTo', sample: ['Kd', 'Jc'], eqVsUtg: 0.31, eqVsBtn: 0.43 },
+];
+
+const OPENER_POSITIONS = [
+  { id: 'UTG', label: 'UTG Tight (13% Range)', tightness: 'Tight Early-Position Openers Carry Heavy Premiums And Big Kickers.' },
+  { id: 'BTN', label: 'BTN Wide (45% Range)', tightness: 'Button Openers Steal Wide With Suited Connectors, Low Pairs & Weak Broadways.' },
+];
+
+const RAISE_SIZES = [
+  { id: '2.5x', label: '2.5x Open (Call 1.5 BB)', openBB: 2.5 },
+  { id: '4x', label: '4x Open (Call 3.0 BB)', openBB: 4.0 },
+];
+
+function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq }) {
+  if (handId === 'premiums') {
+    return {
+      verdict: '3-Bet For Value',
+      tone: 'cyan',
+      rationale: `Monster Equity (${pct(rawEq, 1)}) Crushes Both UTG And BTN Ranges. Build The Pot Immediately And Deny Free Flops To Speculative Hands.`,
+    };
+  }
+  if (handId === 'big-broadway') {
+    if (openerId === 'BTN' || raiseId === '2.5x') {
+      return {
+        verdict: '3-Bet For Value',
+        tone: 'cyan',
+        rationale: `Holding ${pct(rawEq, 1)} Equity Against This Range Easily Justifies 3-Betting For Value, Folding Out Weak Equity, And Taking Initiative.`,
+      };
+    }
+    return {
+      verdict: 'Defend Call',
+      tone: 'emerald',
+      rationale: `Facing A Large 4x UTG Open (Needs ${pct(reqEq, 1)} Equity), Calling Protects Your Big Blind Range Without Bloating A Dominated Pot Out Of Position.`,
+    };
+  }
+  if (handId === 'mid-broadway') {
+    if (openerId === 'BTN' && raiseId === '2.5x') {
+      return {
+        verdict: '3-Bet For Value',
+        tone: 'cyan',
+        rationale: `Against A Wide 2.5x Button Steal, AJs/KQs Dominates Many Worse Aces And Kings - 3-Betting For Value Punishes Loose Opens.`,
+      };
+    }
+    if (openerId === 'UTG' && raiseId === '4x') {
+      return {
+        verdict: 'Disciplined Fold',
+        tone: 'rose',
+        rationale: `A 4x UTG Open Demands ${pct(reqEq, 1)} Realized Equity Out Of Position While Risking Domination By AK/AQ/KK/QQ. Save Chips For Cleaner Spots.`,
+      };
+    }
+    return {
+      verdict: 'Defend Call',
+      tone: 'emerald',
+      rationale: `Suited Broadways Realize Equity Well At ${pct(reqEq, 1)} Pot Odds And Flop Strong Top Pairs Plus Nut Flush Draws.`,
+    };
+  }
+  if (handId === 'mid-spec') {
+    if (raiseId === '2.5x') {
+      return {
+        verdict: 'Defend Call',
+        tone: 'emerald',
+        rationale: `Calling 1.5 BB Needs Only ${pct(reqEq, 1)} Break-Even Equity. Medium Pairs & 76s Realize Great Implied Odds When Closing Preflop Action.`,
+      };
+    }
+    if (openerId === 'BTN') {
+      return {
+        verdict: 'Defend Call',
+        tone: 'emerald',
+        rationale: `Even Against A 4x Button Open (${pct(reqEq, 1)} Price), Your Hand Retains Solid Playability Against A Wide Button Range.`,
+      };
+    }
+    return {
+      verdict: 'Disciplined Fold',
+      tone: 'rose',
+      rationale: `Calling 3 BB Out Of Position Against A Tight 4x UTG Range Demands ${pct(reqEq, 1)} Equity And Leaves You Facing Overpairs Too Often.`,
+    };
+  }
+  // KJo / QTo offsuit trap hands
+  if (openerId === 'BTN' && raiseId === '2.5x') {
+    return {
+      verdict: 'Defend Call',
+      tone: 'emerald',
+      rationale: `At A Cheap 2.5x Button Price (${pct(reqEq, 1)} Break-Even), KJo/QTo Has Enough Equity (${pct(rawEq, 1)}) To Defend The Big Blind As A Call.`,
+    };
+  }
+  return {
+    verdict: 'Disciplined Fold',
+    tone: 'rose',
+    rationale: `Classic Reverse-Implied-Odds Trap! Offsuit Medium Broadways Bleed Money Out Of Position Facing Tight UTG Ranges Or Large 4x Raises (${pct(reqEq, 1)} Required).`,
+  };
+}
+
+export function InlineFacingRaiseMatrix() {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
+  const [handId, setHandId] = useState('mid-broadway');
+  const [openerId, setOpenerId] = useState('BTN');
+  const [raiseId, setRaiseId] = useState('2.5x');
+
+  const activeHand = DEFENSE_HANDS.find((h) => h.id === handId) || DEFENSE_HANDS[0];
+  const activeOpener = OPENER_POSITIONS.find((p) => p.id === openerId) || OPENER_POSITIONS[0];
+  const activeRaise = RAISE_SIZES.find((r) => r.id === raiseId) || RAISE_SIZES[0];
+
+  // BB already posted 1 BB (SB 0.5 BB + BB 1.0 BB + opener's matching 1.0 BB = 2.5 BB base)
+  // Calling callBB = openBB - 1 into 2.5 BB base matches exact BB pot odds: callBB / (2.5 + 2 * callBB)
+  const callBB = activeRaise.openBB - 1;
+  const reqEq = requiredEquity(callBB, 2.5);
+  const rawEq = openerId === 'UTG' ? activeHand.eqVsUtg : activeHand.eqVsBtn;
+  const totalPotAfterCall = (2.5 + 2 * callBB).toFixed(1);
+
+  const decision = evaluateBigBlindDecision({
+    handId: activeHand.id,
+    openerId: activeOpener.id,
+    raiseId: activeRaise.id,
+    reqEq,
+    rawEq,
+  });
+
+  const tonePalette = {
+    cyan: { border: '#00D4FF', bg: 'rgba(0, 212, 255, 0.14)', text: '#00D4FF' },
+    emerald: { border: '#4ADE80', bg: 'rgba(74, 222, 128, 0.14)', text: '#86EFAC' },
+    rose: { border: '#F87171', bg: 'rgba(248, 113, 113, 0.14)', text: '#FCA5A5' },
+  }[decision.tone];
+
+  return (
+    <section
+      className="sp-academy-final-widget"
+      aria-label="Facing-A-Raise And Big Blind Defense Matrix"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background: '#06101F',
+        border: '1px solid rgba(0, 212, 255, 0.34)',
+        display: 'grid',
+        gap: 14,
+      }}
+    >
+      <style dangerouslySetInnerHTML={{ __html: FINAL_WIDGET_STYLES }} />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Swords size={16} color="#00D4FF" aria-hidden="true" />
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
+            Facing-A-Raise &amp; Big Blind Defense Matrix
+          </h3>
+        </div>
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: 6,
+            background: 'rgba(56, 189, 248, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.3)',
+            color: '#BAE6FD',
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          Live PokerMath Pot Odds
+        </span>
+      </div>
+
+      {/* Step 1: Pick Your Hand */}
+      <div style={{ display: 'grid', gap: 6 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+          1. Pick Your Big Blind Hand
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {DEFENSE_HANDS.map((hand) => {
+            const active = hand.id === handId;
+            return (
+              <button
+                key={hand.id}
+                type="button"
+                onClick={() => setHandId(hand.id)}
+                aria-pressed={active}
+                style={{
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.24)',
+                  background: active ? 'rgba(0, 212, 255, 0.18)' : '#0B1220',
+                  color: active ? '#FFFFFF' : '#CBD5E1',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {hand.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step 2 & 3: Opener Position & Raise Size */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gap: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+            2. Opener Position
+          </div>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {OPENER_POSITIONS.map((pos) => {
+              const active = pos.id === openerId;
+              return (
+                <button
+                  key={pos.id}
+                  type="button"
+                  onClick={() => setOpenerId(pos.id)}
+                  aria-pressed={active}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: active ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: active ? 'rgba(56, 189, 248, 0.16)' : '#0B1220',
+                    color: active ? '#BAE6FD' : '#CBD5E1',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pos.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
+            3. Open Raise Size
+          </div>
+          <div style={{ display: 'grid', gap: 6 }}>
+            {RAISE_SIZES.map((sz) => {
+              const active = sz.id === raiseId;
+              return (
+                <button
+                  key={sz.id}
+                  type="button"
+                  onClick={() => setRaiseId(sz.id)}
+                  aria-pressed={active}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: active ? '1px solid #4ADE80' : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: active ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
+                    color: active ? '#86EFAC' : '#CBD5E1',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {sz.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Live Math Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10 }}>
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Required Equity To Call</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 2 }}>{pct(reqEq, 1)}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
+            Call {callBB.toFixed(1)} BB Into {totalPotAfterCall} BB Final Pot
+          </div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Raw Equity Vs {openerId}</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8', marginTop: 2 }}>{pct(rawEq, 1)}</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>{activeOpener.id} Range Matchup</div>
+        </div>
+
+        <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          {activeHand.sample.map((code) => (
+            <Card
+              key={code}
+              rank={code[0]}
+              suit={code[1]}
+              size="small"
+              animate="none"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={prefs.colorBlindDeck}
+              deckStyle={resolvedDeckStyle}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Action Verdict */}
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          padding: 14,
+          borderRadius: 8,
+          background: tonePalette.bg,
+          border: `1px solid ${tonePalette.border}`,
+          display: 'grid',
+          gap: 6,
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 900, color: tonePalette.text }}>
+          <Sparkles size={16} aria-hidden="true" />
+          <span>Verdict: {decision.verdict}</span>
+        </div>
+        <div style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.55 }}>{decision.rationale}</div>
+        <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>{activeOpener.tightness}</div>
+      </div>
+    </section>
+  );
+}

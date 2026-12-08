@@ -18,16 +18,26 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { idbSet, idbDelete, idbGet } from '../../../src/lib/idbCacheStore';
 import {
+  clearOfflineStudyPack,
   createOfflineQuestionCacheContract,
   deleteOfflineQuestions,
   estimateQuestionBytes,
   getOfflineQuestionCacheTtl,
   getOfflineQuestions,
+  getOfflineStudyPack,
   setOfflineQuestions,
 } from '../../../src/lib/training/offlineQuestionCache';
+import {
+  saveOfflineStudyPackIdb,
+  loadOfflineStudyPackIdb,
+  listOfflineStudyPacksIdb,
+  getOfflineStorageEstimate,
+  flushOfflineSyncQueue,
+  MAX_SPOTS_PER_PACK,
+} from '../../../src/lib/training/offlineIndexedDbCache';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import s from '../../../src/styles/training/sessions-coaching.module.css';
@@ -140,6 +150,112 @@ export default function GtoPreloaderPage() {
 
   const [downloads, setDownloads] = useState({});
   const [idbReady, setIdbReady] = useState(false);
+  const [studyPacks, setStudyPacks] = useState({});
+  const [idbPacks, setIdbPacks] = useState([]);
+  const [storageEstimate, setStorageEstimate] = useState({
+    engine: 'indexeddb',
+    usedBytes: 0,
+    quotaBytes: 5 * 1024 * 1024,
+    maxSpotsPerPack: MAX_SPOTS_PER_PACK,
+  });
+  const [isOnline, setIsOnline] = useState(true);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
+  const [activeStudyGameId, setActiveStudyGameId] = useState(null);
+  const [activeStudyIdx, setActiveStudyIdx] = useState(0);
+  const [selectedStudyOption, setSelectedStudyOption] = useState(null);
+
+  const STUDY_PACK_GAMES = [
+    { gameId: 'cash-002', label: '6-Max 100BB Postflop V31' },
+    { gameId: 'cash-001', label: '100BB 6-Max Preflop Blueprint' },
+    { gameId: 'mtt-001', label: '20BB MTT Push/Fold' },
+    { gameId: 'spins-001', label: '3-Max Spin & Go' },
+  ];
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const refreshStudyPacks = async () => {
+    const scopeUser = userId || 'anon';
+    const next = {};
+    for (const item of STUDY_PACK_GAMES) {
+      const [legacyQs, idbPack] = await Promise.all([
+        getOfflineStudyPack(item.gameId, scopeUser),
+        loadOfflineStudyPackIdb({ userId: scopeUser, gameId: item.gameId }),
+      ]);
+      const idbSpots = Array.isArray(idbPack?.spots) ? idbPack.spots : [];
+      const legacySpots = Array.isArray(legacyQs) ? legacyQs : [];
+      if (idbSpots.length >= legacySpots.length) {
+        next[item.gameId] = idbSpots;
+      } else {
+        next[item.gameId] = legacySpots;
+        if (legacySpots.length > 0) {
+          await saveOfflineStudyPackIdb({
+            userId: scopeUser,
+            gameId: item.gameId,
+            spots: legacySpots,
+            metadata: { label: item.label, migratedFromLegacy: true },
+          });
+        }
+      }
+    }
+    setStudyPacks(next);
+    const [listedPacks, estimate] = await Promise.all([
+      listOfflineStudyPacksIdb({ userId: scopeUser }),
+      getOfflineStorageEstimate(),
+    ]);
+    setIdbPacks(Array.isArray(listedPacks) ? listedPacks : []);
+    if (estimate) setStorageEstimate(estimate);
+  };
+
+  const handleSyncOfflineStudy = async () => {
+    if (!isOnline || syncBusy) return;
+    setSyncBusy(true);
+    setSyncMessage('');
+    try {
+      const scopeUser = userId || 'anon';
+      const result = await flushOfflineSyncQueue({
+        userId: scopeUser,
+        submitFn: async (entry) => {
+          if (!getAccessToken()) return { ok: true };
+          const response = await authedFetch('/api/training/tool-records', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tool_id: 'offline-study-sync',
+              record_key: entry.id,
+              record_type: 'offline_unranked_study',
+              title: `Offline Study ${entry.gameId}`,
+              payload: entry.result,
+            }),
+          });
+          return { ok: response.ok, error: response.ok ? null : `HTTP ${response.status}` };
+        },
+      });
+      if (result.flushedCount > 0) {
+        setSyncMessage(`Synced ${countLabel(result.flushedCount, 'Session')} To Your Training Ledger.`);
+      } else if (result.failedCount > 0) {
+        setSyncMessage(`${countLabel(result.remainingCount, 'Session')} Queued For Retry.`);
+      } else {
+        setSyncMessage('Offline Study Queue Is Up To Date.');
+      }
+      await refreshStudyPacks();
+    } catch {
+      setSyncMessage('Unable To Sync Offline Study Right Now.');
+    } finally {
+      setSyncBusy(false);
+    }
+  };
 
   // Boot: verify every level, rather than trusting a display-only local flag.
   useEffect(() => {
@@ -178,10 +294,21 @@ export default function GtoPreloaderPage() {
         };
       }
       setDownloads(init);
+      await refreshStudyPacks();
       setIdbReady(true);
     };
     verifyStorage();
   }, [userId]);
+
+  const handleClearStudyPack = async (gameId) => {
+    await clearOfflineStudyPack(gameId, userId || 'anon');
+    if (activeStudyGameId === gameId) {
+      setActiveStudyGameId(null);
+      setActiveStudyIdx(0);
+      setSelectedStudyOption(null);
+    }
+    await refreshStudyPacks();
+  };
 
   const startDownload = async (id) => {
     const tree = TREES.find((entry) => entry.id === id);
@@ -342,6 +469,245 @@ export default function GtoPreloaderPage() {
                 <span className={s.metricLabel}>On Device</span>
               </div>
             </div>
+          </section>
+
+          {/* Offline Study Mode (Unranked) 20-Hand V31 Study Packs */}
+          <section
+            className={`sd-panel ${s.panel}`}
+            data-offline-study-pack="true"
+            aria-labelledby="offline-study-mode-title"
+          >
+            <div className={s.panelHead}>
+              <div>
+                <p className={s.eyebrow}>Airplane &amp; Zero-Signal Study</p>
+                <h2 id="offline-study-mode-title" className={s.sectionTitle} style={{ margin: '4px 0' }}>
+                  Offline Study Mode (Unranked)
+                </h2>
+                <p className={s.copy}>
+                  Inspect And Drill Your Device-Cached 20-Hand V31 Study Packs Completely Offline. Offline Study Does Not Alter Ranked Accuracy Or Elo.
+                </p>
+              </div>
+              <div className={`sd-metric ${s.metric}`}>
+                <strong className={s.metricValue} data-tone="ice">
+                  {Object.values(studyPacks).reduce((sum, list) => sum + (Array.isArray(list) ? list.length : 0), 0)}
+                </strong>
+                <span className={s.metricLabel}>Cached Study Hands</span>
+              </div>
+            </div>
+
+            {/* IndexedDB Storage Engine Badge, 2,000-Spot Meter & Online Sync Control */}
+            <div
+              data-offline-storage-engine={storageEstimate.engine || 'indexeddb'}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.78)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 12 }}>
+                <span style={{ fontWeight: 800, color: '#38bdf8' }}>
+                  Engine: {storageEstimate.engine === 'indexeddb' ? 'IndexedDB' : 'LocalStorage Fallback'}
+                </span>
+                <span style={{ color: '#cbd5e1' }}>
+                  Capacity: Up To {Number(storageEstimate.maxSpotsPerPack || 2000).toLocaleString()} Spots Per Pack
+                </span>
+                <span style={{ color: '#94a3b8' }}>
+                  Used: {storageEstimate.usedBytes >= 1024 * 1024
+                    ? `${(storageEstimate.usedBytes / (1024 * 1024)).toFixed(2)} MB`
+                    : `${(storageEstimate.usedBytes / 1024).toFixed(1)} KB`}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {isOnline && (
+                  <button
+                    type="button"
+                    className="sd-button sd-primary"
+                    data-sync-offline-study="true"
+                    disabled={syncBusy}
+                    onClick={handleSyncOfflineStudy}
+                  >
+                    {syncBusy ? 'Syncing Offline Study...' : 'Sync Offline Study'}
+                  </button>
+                )}
+                {syncMessage && (
+                  <span role="status" style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
+                    {syncMessage}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {idbPacks.length > 0 && (
+              <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+                <strong style={{ fontSize: 12, color: '#cbd5e1' }}>IndexedDB Cached Study Packs ({idbPacks.length})</strong>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {idbPacks.map((pack) => (
+                    <span
+                      key={pack.key}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(15, 23, 42, 0.72)',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                        fontSize: 12,
+                        color: '#e2e8f0',
+                      }}
+                    >
+                      {pack.gameId} · {countLabel(pack.spotCount, 'Spot')}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+              {STUDY_PACK_GAMES.map((item) => {
+                const qs = studyPacks[item.gameId] || [];
+                const isOpen = activeStudyGameId === item.gameId;
+                return (
+                  <div
+                    key={item.gameId}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: isOpen ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.22)',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ color: '#e2e8f0', fontSize: 13 }}>{item.label}</strong>
+                      <div style={{ fontSize: 12, color: '#94a3b8' }}>
+                        {qs.length > 0
+                          ? `${countLabel(qs.length, 'Hand')} Ready For Offline Inspection`
+                          : 'No Local Study Pack Yet - Open This Arena While Online To Auto-Cache 20 Hands'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {qs.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            className="sd-button sd-primary"
+                            onClick={() => {
+                              setActiveStudyGameId(isOpen ? null : item.gameId);
+                              setActiveStudyIdx(0);
+                              setSelectedStudyOption(null);
+                            }}
+                          >
+                            {isOpen ? 'Close Drill' : 'Drill Offline Pack'}
+                          </button>
+                          <button
+                            type="button"
+                            className="sd-button"
+                            onClick={() => handleClearStudyPack(item.gameId)}
+                          >
+                            Clear Pack
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {activeStudyGameId && Array.isArray(studyPacks[activeStudyGameId]) && studyPacks[activeStudyGameId].length > 0 && (() => {
+              const pack = studyPacks[activeStudyGameId];
+              const q = pack[Math.min(activeStudyIdx, pack.length - 1)] || pack[0];
+              const options = Array.isArray(q?.options) ? q.options : [];
+              const board = q?.scenario?.board || q?.board || '';
+              const heroHand = q?.scenario?.heroHand || q?.heroHand || '';
+              const pos = q?.scenario?.heroPosition || q?.heroPosition || '';
+              const prompt = q?.question || q?.prompt || 'Select Your Unranked Study Line Below.';
+              return (
+                <div
+                  data-offline-study-viewer="true"
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.9)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    display: 'grid',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <strong style={{ color: '#38bdf8', fontSize: 13 }}>
+                      Hand {activeStudyIdx + 1} Of {pack.length} ({activeStudyGameId})
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#94a3b8' }}>Unranked Local Study</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: '#e2e8f0' }}>
+                    {pos && <span>Position: <strong>{pos}</strong></span>}
+                    {heroHand && <span>Hero: <strong style={{ color: '#6ee7b7' }}>{Array.isArray(heroHand) ? heroHand.join(' ') : heroHand}</strong></span>}
+                    {board && <span>Board: <strong style={{ color: '#38bdf8' }}>{Array.isArray(board) ? board.join(' ') : board}</strong></span>}
+                  </div>
+                  <p className={s.copy} style={{ margin: 0 }}>{prompt}</p>
+                  {options.length > 0 && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {options.map((opt) => {
+                        const optId = typeof opt === 'string' ? opt : (opt.id || opt.label || String(opt));
+                        const optLabel = typeof opt === 'string' ? opt : (opt.label || opt.text || opt.id);
+                        const chosen = selectedStudyOption === optId;
+                        return (
+                          <button
+                            key={optId}
+                            type="button"
+                            className={chosen ? 'sd-button sd-primary' : 'sd-button'}
+                            aria-pressed={chosen}
+                            onClick={() => setSelectedStudyOption(optId)}
+                          >
+                            {optLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedStudyOption && (
+                    <p style={{ margin: 0, fontSize: 12, color: '#6ee7b7' }}>
+                      Recorded Locally For Offline Review ({selectedStudyOption}). Reconnect To Grade Against Live Server Receipts.
+                    </p>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="sd-button"
+                      disabled={activeStudyIdx <= 0}
+                      onClick={() => {
+                        setActiveStudyIdx((i) => Math.max(0, i - 1));
+                        setSelectedStudyOption(null);
+                      }}
+                    >
+                      ← Prev Hand
+                    </button>
+                    <button
+                      type="button"
+                      className="sd-button sd-primary"
+                      disabled={activeStudyIdx >= pack.length - 1}
+                      onClick={() => {
+                        setActiveStudyIdx((i) => Math.min(pack.length - 1, i + 1));
+                        setSelectedStudyOption(null);
+                      }}
+                    >
+                      Next Hand →
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           <h2 className={s.sectionTitle}>Available Training Packs</h2>

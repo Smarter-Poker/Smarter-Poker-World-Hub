@@ -17,7 +17,9 @@ function serviceClient() {
 }
 
 export default async function handler(req, res) {
+    const reqStartedAt = Date.now();
     res.setHeader('Allow', 'GET');
+    res.setHeader('Vary', 'Authorization, Cookie');
 
     if (req.method !== 'GET') {
         res.setHeader('Cache-Control', 'no-store');
@@ -58,6 +60,7 @@ export default async function handler(req, res) {
     }
 
     try {
+        const rpcStartedAt = Date.now();
         const [standingsRes, eventRes] = await Promise.all([
             client.rpc('trivia_monthly_championship_standings_v1', {
                 p_month: rawMonth || null,
@@ -69,6 +72,7 @@ export default async function handler(req, res) {
                 p_viewer_id: viewerId,
             }),
         ]);
+        const rpcDur = Math.max(0, Date.now() - rpcStartedAt);
 
         if (standingsRes.error || eventRes.error) {
             const err = standingsRes.error || eventRes.error;
@@ -92,6 +96,8 @@ export default async function handler(req, res) {
         } else {
             res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
         }
+        const totalDur = Math.max(0, Date.now() - reqStartedAt);
+        res.setHeader('Server-Timing', `rpc;dur=${rpcDur}, total;dur=${totalDur}`);
 
         return res.status(200).json({
             ...data,

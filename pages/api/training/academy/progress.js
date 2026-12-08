@@ -9,22 +9,30 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
-import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
-import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
+import { createClient } from '../../../../src/lib/supabaseServerClient.js';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import {
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_LESSONS,
+  ALL_COURSES,
   CAPSTONE_EXAM,
   GOAL_TRACKS,
-} from '../../../../src/content/academy/curriculum';
+} from '../../../../src/content/academy/curriculum.js';
 import {
+  buildDays31To60Roadmap,
+  computeBeginnerLeakRadar,
   computeFivePillarReadiness,
   computeNextRecommendedLesson,
-} from '../../../../src/lib/academy/academyEngine.server';
+  summarizeAcademyLabRuns,
+} from '../../../../src/lib/academy/academyEngine.server.js';
+
+import { isCurriculumAttempt, markUnfinishedAwards, recordBestAttempt, loadCurriculumScores, loadReaderEnrollment } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { collectAssessmentResults, summarizeAssessments } from '../../../../src/lib/academy/assessmentSummary.mjs';
+import { addCompletedCourseLabs } from '../../../../src/lib/academy/courseLabResult.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -37,6 +45,7 @@ function getSupabase() {
   return _supabase;
 }
 
+const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
 const VALID_TRACKS = new Set(GOAL_TRACKS.map((t) => t.id));
 
 function isTableMissing(err) {
@@ -45,45 +54,36 @@ function isTableMissing(err) {
 }
 
 export async function loadAcademyProgressSnapshot(supabase, userId) {
-  let { data: enrollment, error: enrollErr } = await supabase
-    .from('academy_enrollments')
-    .select('*')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const enrollment = await loadReaderEnrollment(supabase, userId, ACADEMY_ENROLLMENT_COLUMNS);
+  const snapshotNow = new Date();
+  const snapshotNowIso = snapshotNow.toISOString();
 
-  if (enrollErr) throw enrollErr;
-
-  if (!enrollment) {
-    const { data: inserted, error: insertErr } = await supabase
-      .from('academy_enrollments')
-      .upsert(
-        {
-          user_id: userId,
-          current_phase: 1,
-          current_day: 1,
-          highest_unlocked_phase: 1,
-          goal_track: 'live_cash',
-          streak_shields: 1,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('*')
-      .maybeSingle();
-    if (insertErr) throw insertErr;
-    enrollment = inserted;
-  }
-
-  const [lessonsRes, attemptsRes, milestonesRes, dueReviewRes] = await Promise.all([
+  const [
+    lessonsRes,
+    coreAttemptsRes,
+    recentAttemptsRes,
+    milestonesRes,
+    dueReviewRes,
+    allVaultRes,
+    labRunsRes,
+  ] = await Promise.all([
     supabase
       .from('academy_lesson_progress')
-      .select('phase_id, course_id, lesson_id, status, lab_completed, completed_at')
+      .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at')
       .eq('user_id', userId),
+    supabase
+      .from('academy_assessment_attempts')
+      .select('id, assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+      .eq('user_id', userId)
+      .neq('assessment_type', 'warmup')
+      .order('graded_at', { ascending: false })
+      .limit(500),
     supabase
       .from('academy_assessment_attempts')
       .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
       .eq('user_id', userId)
       .order('graded_at', { ascending: false })
-      .limit(200),
+      .limit(25),
     supabase
       .from('academy_milestones')
       .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
@@ -94,15 +94,31 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
       .eq('user_id', userId)
       .is('mastered_at', null)
-      .lte('next_review_at', new Date().toISOString())
+      .lte('next_review_at', snapshotNowIso)
       .order('next_review_at', { ascending: true })
       .limit(25),
+    supabase
+      .from('academy_review_queue')
+      .select('concept_tag, review_lesson_id, miss_count, mastered_at, next_review_at')
+      .eq('user_id', userId)
+      .order('miss_count', { ascending: false })
+      .order('updated_at', { ascending: false })
+      .limit(400),
+    supabase
+      .from('academy_lab_runs')
+      .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at, metadata')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(200),
   ]);
 
   if (lessonsRes.error) throw lessonsRes.error;
-  if (attemptsRes.error) throw attemptsRes.error;
+  if (coreAttemptsRes.error) throw coreAttemptsRes.error;
+  if (recentAttemptsRes.error) throw recentAttemptsRes.error;
   if (milestonesRes.error) throw milestonesRes.error;
   if (dueReviewRes.error) throw dueReviewRes.error;
+  if (allVaultRes.error) throw allVaultRes.error;
+  if (labRunsRes.error && labRunsRes.error.code !== '42P01') throw labRunsRes.error;
 
   const lessonRows = lessonsRes.data || [];
   const completedLessonIds = new Set(
@@ -112,33 +128,80 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     lessonRows.filter((r) => r.lab_completed).map((r) => r.course_id)
   );
 
-  const bestScoresByTarget = {};
-  for (const row of attemptsRes.data || []) {
-    const prev = bestScoresByTarget[row.target_id];
-    if (!prev || row.score_pct > prev.scorePct || (row.passed && !prev.passed)) {
-      bestScoresByTarget[row.target_id] = {
-        assessmentType: row.assessment_type,
-        targetId: row.target_id,
-        scorePct: row.score_pct,
-        correctCount: row.correct_count,
-        totalCount: row.total_count,
-        passed: Boolean(row.passed),
-        gradedAt: row.graded_at,
-      };
+  const completedCourseLabs = {};
+  const latestRuns = labRunsRes.data || [];
+  addCompletedCourseLabs(completedCourseLabs, latestRuns);
+  if (latestRuns.length === 200) {
+    // A busy player's recent history can contain only standalone Felt Lab runs.
+    // Read course receipts independently so a previously earned checkmark survives.
+    let after = null;
+    for (;;) {
+      let query = supabase.from('academy_lab_runs').select('id, lab_id, metadata')
+        .eq('user_id', userId).contains('metadata', { source: 'course_player' })
+        .order('id', { ascending: true }).limit(500);
+      if (after) query = query.gt('id', after);
+      const { data, error } = await query;
+      if (error) throw error;
+      addCompletedCourseLabs(completedCourseLabs, data);
+      if (data.length < 500) break;
+      after = data[data.length - 1].id;
     }
   }
 
+  for (const course of ALL_COURSES) {
+    if (completedCourseLabs[course.id]?.includes(course.labId)) completedLabCourseIds.add(course.id);
+  }
+
+  // Merge non-warmup core attempts (never evicted by warmup volume) with recent attempts
+  const coreAttempts = coreAttemptsRes.data || [];
+  const recentAttemptsAll = recentAttemptsRes.data || [];
+  const bestScoresByTarget = {};
+  for (const row of [...coreAttempts, ...recentAttemptsAll]) {
+    if (/^(course-|phase-|capstone$)/.test(row.target_id) && !isCurriculumAttempt(row)) continue;
+    recordBestAttempt(bestScoresByTarget, row);
+  }
+
+  const assessmentResults = {};
+  if (coreAttempts.length === 500) {
+    // Unlimited retakes must never replace an older passing mark with a newer
+    // failing score, or lose the original date and number of correct answers.
+    Object.assign(bestScoresByTarget, await loadCurriculumScores(supabase, userId, { passedOnly: false, assessmentResults }));
+  } else {
+    for (const row of coreAttempts) collectAssessmentResults(assessmentResults, row);
+  }
+  markUnfinishedAwards(bestScoresByTarget, enrollment, milestonesRes.data || []);
   const pillars = computeFivePillarReadiness({ completedLessonIds, bestScoresByTarget });
   const nextLesson = computeNextRecommendedLesson({
     completedLessonIds,
     highestUnlockedPhase: enrollment.highest_unlocked_phase || 1,
   });
+  const labSummary = summarizeAcademyLabRuns(
+    labRunsRes.data || [],
+    milestonesRes.data || [],
+    snapshotNow
+  );
+  const allVaultRows = allVaultRes.data || [];
+  const snapshotNowMs = snapshotNow.getTime();
+  const fullDueVaultCount = allVaultRows.filter((row) => {
+    if (!row || row.mastered_at) return false;
+    if (!row.next_review_at) return true;
+    const dueMs = new Date(row.next_review_at).getTime();
+    return Number.isFinite(dueMs) && dueMs <= snapshotNowMs;
+  }).length;
+  const accurateDueWarmupCount = Math.max((dueReviewRes.data || []).length, fullDueVaultCount);
+
+  const beginnerLeakRadar = computeBeginnerLeakRadar({
+    reviewQueueRows: allVaultRows,
+    attempts: coreAttempts,
+  });
+  const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
 
   const totalLessons = ALL_LESSONS.length;
   const completedCount = completedLessonIds.size;
   const overallPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
   return {
+    userId,
     authority: ACADEMY_PROVENANCE.authority,
     enrollment: {
       currentPhase: enrollment.current_phase,
@@ -162,14 +225,32 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       phasesUnlocked: enrollment.highest_unlocked_phase,
       totalPhases: ACADEMY_PHASES.length,
       capstonePassed: Boolean(bestScoresByTarget[CAPSTONE_EXAM.id]?.passed),
-      dueWarmupCount: (dueReviewRes.data || []).length,
+      dueWarmupCount: accurateDueWarmupCount,
+      feltLabTiersClearedCount: labSummary.feltLabTiersCleared.length,
+      feltLabChampion: labSummary.feltLabChampion,
     },
     completedLessonIds: [...completedLessonIds],
+    readerPages: Object.fromEntries(lessonRows.filter(row => row.status === 'in_progress')
+      .map(row => [row.lesson_id, row.reader_page || 1])),
     completedLabCourseIds: [...completedLabCourseIds],
+    completedCourseLabs,
     bestScoresByTarget,
+    assessedMastery: summarizeAssessments(assessmentResults),
+    recentAttempts: recentAttemptsAll.slice(0, 12).map((row) => ({
+      assessmentType: row.assessment_type,
+      targetId: row.target_id,
+      scorePct: row.score_pct,
+      correctCount: row.correct_count,
+      totalCount: row.total_count,
+      passed: Boolean(row.passed),
+      gradedAt: row.graded_at,
+    })),
     pillars,
     milestones: milestonesRes.data || [],
     dueReviews: dueReviewRes.data || [],
+    labSummary,
+    beginnerLeakRadar,
+    days31To60Roadmap,
     nextLesson,
   };
 }
@@ -199,7 +280,8 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'PATCH') {
-      const { goalTrack } = req.body || {};
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const { goalTrack } = body;
       if (!VALID_TRACKS.has(goalTrack)) {
         return res.status(400).json({
           success: false,

@@ -60,17 +60,159 @@ export const PIO_V31_SERVABLE_DATASETS = Object.freeze({
   'horse-v31-public215-cash-r8-20261107': Object.freeze({
     label: 'R8 Cash',
     families: Object.freeze({
-      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([2, 6]), format: 'cash', objective: 'cash_ev' }),
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([2, 6]), format: 'cash', objective: 'cash_ev', objectives: Object.freeze(['cash_ev']) }),
     }),
   }),
-  // The validated r7 run. Its spin and tournament chip-EV solves are the
-  // same arithmetic with no ante, and the question says so.
+  // The validated r7 run. Spin and tournament chip-EV solves carry no ante and
+  // no payout model; ICM solves carry a verified payout and field-stack
+  // snapshot checked by SHA-256 against pioV31IcmModels.mjs.
   'horse-v31-public215-independent-20261030-r7-corrected-r1': Object.freeze({
     label: 'R7',
     families: Object.freeze({
-      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([9]), format: 'cash', objective: 'cash_ev' }),
-      gto_v31_spin: Object.freeze({ tableSizes: Object.freeze([3]), format: 'spins', objective: 'chip_ev' }),
-      gto_v31_tourney_ev: Object.freeze({ tableSizes: Object.freeze([6]), format: 'mtt', objective: 'chip_ev' }),
+      gto_v31_cash: Object.freeze({ tableSizes: Object.freeze([9]), format: 'cash', objective: 'cash_ev', objectives: Object.freeze(['cash_ev']) }),
+      gto_v31_spin: Object.freeze({ tableSizes: Object.freeze([3]), format: 'spins', objective: 'chip_ev', objectives: Object.freeze(['chip_ev', 'icm']) }),
+      gto_v31_tourney_ev: Object.freeze({ tableSizes: Object.freeze([6]), format: 'mtt', objective: 'chip_ev', objectives: Object.freeze(['chip_ev']) }),
+      gto_v31_tourney_icm: Object.freeze({ tableSizes: Object.freeze([4, 5, 6, 7]), format: 'mtt', objective: 'icm', objectives: Object.freeze(['icm']) }),
+    }),
+  }),
+  // Training Wave 2 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability)
+  // for 3-bet pots, 200 BB deep stacks, explicit overbet trees and 2 BB UTG live straddles.
+  'training-wave2-pio380-20261201': Object.freeze({
+    label: 'Wave 2 Cash',
+    families: Object.freeze({
+      gto_v31_training_cash: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'cash_wave2',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev']),
+      }),
+    }),
+  }),
+  // Training Wave 4 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability)
+  // for 3-Max Spin BTN/SB limped pots (20 BB) and Heads-Up Spin 20 BB SRP.
+  'training-wave4-spin-pio380-20261202': Object.freeze({
+    label: 'Wave 4 Spins',
+    families: Object.freeze({
+      gto_v31_training_spin: Object.freeze({
+        tableSizes: Object.freeze([2, 3]),
+        format: 'spins',
+        catalogFormat: 'spins_wave4',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['chip_ev']),
+      }),
+    }),
+  }),
+  // Training Wave 5 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // 6-Max 100 BB 4-Bet Pots (cash-008), 9-Max 12 BB BBA Stop & Go (mtt-019),
+  // Node-Locked Exploitative trees (adv-003, adv-015, adv-016), and 5% 2 BB-cap Raked Cash.
+  'training-wave5-pio380-20261202': Object.freeze({
+    label: 'Wave 5',
+    families: Object.freeze({
+      gto_v31_training_cash: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'cash_wave5',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev']),
+      }),
+      gto_v31_training_mtt: Object.freeze({
+        tableSizes: Object.freeze([9]),
+        format: 'mtt',
+        catalogFormat: 'mtt_wave5',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['chip_ev']),
+      }),
+      gto_v31_training_nodelock: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'nodelock_wave5',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev']),
+      }),
+      gto_v31_training_cash_raked: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'cash_raked_wave5',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev']),
+        allowRake: true,
+      }),
+    }),
+  }),
+  // Training Wave 6 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // 9-Max 30 BB & 40 BB BBA 3-Bet Squeeze Pots (mtt-010 Squeeze Master).
+  'training-wave6-pio380-20261202': Object.freeze({
+    label: 'Wave 6',
+    families: Object.freeze({
+      gto_v31_training_mtt: Object.freeze({
+        tableSizes: Object.freeze([9]),
+        format: 'mtt',
+        catalogFormat: 'mtt_wave6',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['chip_ev']),
+      }),
+    }),
+  }),
+  // Training Wave 8 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // Multi-stakes raked cash tiers, Live Casino 200 BB deep 5x & straddle pots,
+  // Live Casino exploitative node-locks (Calling Station, OMC Nit, Splashy Whale),
+  // and linked Flop->Turn->River multi-street chains.
+  'training-wave8-pio380-20261202': Object.freeze({
+    label: 'Wave 8',
+    families: Object.freeze({
+      gto_v31_training_nodelock: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'nodelock_wave5',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
+      gto_v31_training_cash_live: Object.freeze({
+        tableSizes: Object.freeze([9]),
+        format: 'cash',
+        catalogFormat: 'cash_live_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+        allowRake: true,
+      }),
+      gto_v31_training_cash_raked: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'cash_raked_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+        allowRake: true,
+      }),
+      gto_v31_training_multistreet: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'multistreet_wave8',
+        objective: 'chip_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
+    }),
+  }),
+  // Training Wave 9 PioSOLVER 3.8.0 solves (M1/M2, <= 0.5% pot exploitability):
+  // Native PioSOLVER 3.8.0 ICM Postflop Trees (Bubble 30 BB & Final Table 40 BB)
+  // and Extended 5-Runout-Class Multi-Street Chains.
+  'training-wave9-pio380-20261202': Object.freeze({
+    label: 'Wave 9',
+    families: Object.freeze({
+      gto_v31_training_mtt_icm: Object.freeze({
+        tableSizes: Object.freeze([4, 6]),
+        format: 'mtt',
+        catalogFormat: 'mtt',
+        objective: 'icm',
+        objectives: Object.freeze(['icm']),
+      }),
+      gto_v31_training_multistreet: Object.freeze({
+        tableSizes: Object.freeze([6]),
+        format: 'cash',
+        catalogFormat: 'multistreet_wave8',
+        objective: 'cash_ev',
+        objectives: Object.freeze(['cash_ev', 'chip_ev']),
+      }),
     }),
   }),
 });
@@ -83,7 +225,10 @@ export function pioV31ServableFamily(scenarioHash, gameType) {
 const PREFLOP_ORDER = Object.freeze({
   2: Object.freeze(['SB', 'BB']),
   3: Object.freeze(['BTN', 'SB', 'BB']),
+  4: Object.freeze(['CO', 'BTN', 'SB', 'BB']),
+  5: Object.freeze(['HJ', 'CO', 'BTN', 'SB', 'BB']),
   6: Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
+  7: Object.freeze(['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
   9: Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
 });
 
@@ -98,9 +243,11 @@ function fail(reason) {
   return { ok: false, reason };
 }
 
-/** Best action EV minus the second best, in big blinds. */
+/** Best action EV minus the second best, in big blinds (or BB-eq. ICM). */
 function evGap(actions) {
-  const evs = actions.map((action) => action.chipEvBb).sort((a, b) => b - a);
+  const evs = actions.map((action) => (
+    Number.isFinite(action.chipEvBb) ? action.chipEvBb : action.tournamentUtilityEv
+  )).sort((a, b) => b - a);
   return evs.length > 1 ? evs[0] - evs[1] : 0;
 }
 
@@ -139,22 +286,117 @@ export function reconstructPioV31Preflop(read) {
   if (!read?.ok) return fail('spot_unreadable');
   const { spot, node } = read;
   const state = node.complete_public_state;
-  if (spot.potType !== 'srp') return fail('pot_type_not_single_raised');
-  if (!['cash_ev', 'chip_ev'].includes(spot.objective)) return fail('objective_not_chip_linear');
+  const explicit = spot.explicitPreflop || null;
+  if (spot.potType !== 'srp' && !explicit) return fail('pot_type_not_single_raised');
+  if (!['cash_ev', 'chip_ev', 'icm'].includes(spot.objective)) return fail('objective_not_supported');
+  if (spot.objective === 'icm' && !spot.icmSnapshot) return fail('icm_snapshot_unverified');
   const tableSize = Number(state.table_size);
-  const order = PREFLOP_ORDER[tableSize];
-  if (!order) return fail('table_size_unsupported');
-  const heroIndex = order.indexOf(spot.heroPosition);
-  const villainIndex = order.indexOf(spot.villainPosition);
+  const baseOrder = PREFLOP_ORDER[tableSize];
+  if (!baseOrder) return fail('table_size_unsupported');
+  const heroIndex = baseOrder.indexOf(spot.heroPosition);
+  const villainIndex = baseOrder.indexOf(spot.villainPosition);
   if (heroIndex < 0 || villainIndex < 0) return fail('position_not_at_table');
 
   const chipsPerBb = state.chips_per_bb;
   // The small blind must be a whole number of chips.
   if (!Number.isSafeInteger(chipsPerBb) || chipsPerBb < 2 || chipsPerBb % 2 !== 0) return fail('chips_per_bb_unsupported');
   const smallBlindChips = chipsPerBb / 2;
+  const positions = state.positions;
+  const rootBehind = state.root_behind_chips;
+  if (!Array.isArray(rootBehind) || rootBehind.length !== 2
+    || rootBehind.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
+    return fail('root_stacks_missing');
+  }
+
+  if (explicit) {
+    const straddleChips = explicit.straddleBb > 0 ? explicit.straddleBb * chipsPerBb : 0;
+    const order = explicit.straddleBb > 0 && explicit.straddler && baseOrder[0] === explicit.straddler
+      ? [...baseOrder.slice(1), baseOrder[0]]
+      : baseOrder;
+    const raiseChips = explicit.finalPreflopChips;
+    const startChipsBySolverPlayer = rootBehind.map((behind) => behind + raiseChips);
+    const startChipsBySeat = Object.fromEntries(baseOrder.map((seat) => [seat, Math.max(...startChipsBySolverPlayer)]));
+    startChipsBySeat[positions[0]] = startChipsBySolverPlayer[0];
+    startChipsBySeat[positions[1]] = startChipsBySolverPlayer[1];
+
+    const posted = (seat) => {
+      if (seat === 'SB') return smallBlindChips;
+      if (seat === 'BB') return chipsPerBb;
+      if (straddleChips > 0 && seat === explicit.straddler) return straddleChips;
+      return 0;
+    };
+    const actions = [];
+    if (explicit.potType === '4bet') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
+        else if (seat === explicit.threeBettor) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.threeBetChips });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+      actions.push({ street: 'preflop', actor: explicit.fourBettor, action: 'raise', amountChips: explicit.fourBetChips });
+      actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.fourBetChips });
+    } else if (explicit.potType === 'squeeze') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
+        else if (seat === explicit.flatCaller) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: explicit.openChips });
+        else if (seat === explicit.threeBettor) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.threeBetChips });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+      actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.threeBetChips });
+      actions.push({ street: 'preflop', actor: explicit.flatCaller, action: 'fold', amountChips: null });
+    } else if (explicit.potType === '3bet') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
+        else if (seat === explicit.threeBettor) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.threeBetChips });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+      actions.push({ street: 'preflop', actor: explicit.caller, action: 'call', amountChips: explicit.threeBetChips });
+    } else if (explicit.potType === 'limped') {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: explicit.openChips });
+        else if (seat === explicit.caller) actions.push({ street: 'preflop', actor: seat, action: 'check', amountChips: null });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+    } else {
+      for (const seat of order) {
+        if (seat === explicit.opener) actions.push({ street: 'preflop', actor: seat, action: 'raise', amountChips: explicit.openChips });
+        else if (seat === explicit.caller) actions.push({ street: 'preflop', actor: seat, action: 'call', amountChips: explicit.openChips });
+        else actions.push({ street: 'preflop', actor: seat, action: 'fold', amountChips: null });
+      }
+    }
+    return {
+      ok: true,
+      tableSize,
+      chipsPerBb,
+      smallBlindChips,
+      order: baseOrder,
+      potType: explicit.potType,
+      openerSeat: explicit.opener,
+      openChips: explicit.openChips,
+      openBb: explicit.openChips / chipsPerBb,
+      flatCallerSeat: explicit.flatCaller || null,
+      threeBettorSeat: explicit.threeBettor,
+      threeBetChips: explicit.threeBetChips,
+      threeBetBb: explicit.threeBetChips ? explicit.threeBetChips / chipsPerBb : null,
+      fourBettorSeat: explicit.fourBettor || null,
+      fourBetChips: explicit.fourBetChips || null,
+      fourBetBb: explicit.fourBetChips ? explicit.fourBetChips / chipsPerBb : null,
+      callerSeat: explicit.caller,
+      straddleBb: explicit.straddleBb,
+      straddlerSeat: explicit.straddler,
+      anteChips: explicit.anteChips || 0,
+      anteBb: explicit.anteChips ? explicit.anteChips / chipsPerBb : 0,
+      raiseChips,
+      raiseBb: raiseChips / chipsPerBb,
+      deadChips: explicit.deadChips,
+      startChipsBySeat,
+      postedChipsBySeat: Object.fromEntries(baseOrder.map((seat) => [seat, posted(seat)])),
+      actions,
+    };
+  }
+
+  const order = baseOrder;
   const openerSeat = heroIndex < villainIndex ? spot.heroPosition : spot.villainPosition;
   const callerSeat = openerSeat === spot.heroPosition ? spot.villainPosition : spot.heroPosition;
-  const positions = state.positions;
   const aggressor = node.line_proof?.preflop_aggressor_solver_player;
   if (aggressor !== 0 && aggressor !== 1) return fail('preflop_aggressor_missing');
   if (positions[aggressor] !== openerSeat) return fail('preflop_aggressor_is_not_the_opener');
@@ -170,11 +412,6 @@ export function reconstructPioV31Preflop(read) {
   // An open raise is more than the big blind and well short of a 3-bet.
   if (raiseChips <= chipsPerBb || raiseChips > 6 * chipsPerBb) return fail('raise_size_implausible');
 
-  const rootBehind = state.root_behind_chips;
-  if (!Array.isArray(rootBehind) || rootBehind.length !== 2
-    || rootBehind.some((value) => !Number.isSafeInteger(value) || value <= 0)) {
-    return fail('root_stacks_missing');
-  }
   const startChipsBySolverPlayer = rootBehind.map((behind) => behind + raiseChips);
   const startChipsBySeat = Object.fromEntries(order.map((seat) => [seat, Math.max(...startChipsBySolverPlayer)]));
   startChipsBySeat[positions[0]] = startChipsBySolverPlayer[0];
@@ -195,8 +432,16 @@ export function reconstructPioV31Preflop(read) {
     chipsPerBb,
     smallBlindChips,
     order,
+    potType: 'srp',
     openerSeat,
+    openChips: raiseChips,
+    openBb: raiseChips / chipsPerBb,
+    threeBettorSeat: null,
+    threeBetChips: null,
+    threeBetBb: null,
     callerSeat,
+    straddleBb: 0,
+    straddlerSeat: null,
     raiseChips,
     raiseBb: raiseChips / chipsPerBb,
     deadChips,
@@ -341,12 +586,25 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const { spot, node } = read;
   const state = node.complete_public_state;
   if (spot.servingBlockers.length > 0) return fail(`blocked_${spot.servingBlockers[0]}`);
-  if (spot.objective !== family.objective) return fail('objective_not_servable_for_family');
+  const allowedObjectives = family.objectives || [family.objective];
+  if (!allowedObjectives.includes(spot.objective)) return fail('objective_not_servable_for_family');
+  const isIcm = spot.objective === 'icm';
+  const icmSnap = isIcm ? spot.icmSnapshot : null;
+  if (isIcm && !icmSnap) return fail('icm_snapshot_unverified');
   if (!family.tableSizes.includes(Number(state.table_size))) {
     return fail('table_size_not_servable_for_dataset');
   }
-  if (!Array.isArray(state.utility?.rake) || state.utility.rake.some((value) => Number(value) !== 0)) {
+  const rakeTuple = Array.isArray(state.utility?.rake) && state.utility.rake.length === 2
+    ? [Number(state.utility.rake[0]), Number(state.utility.rake[1])]
+    : null;
+  if (!rakeTuple || rakeTuple.some((v) => !Number.isFinite(v) || v < 0)) {
+    return fail('rake_invalid');
+  }
+  if (!family.allowRake && (rakeTuple[0] !== 0 || rakeTuple[1] !== 0)) {
     return fail('rake_not_zero');
+  }
+  if (family.allowRake && (rakeTuple[0] > 0.15 || rakeTuple[1] > 10000)) {
+    return fail('rake_out_of_bounds');
   }
   const preflop = reconstructPioV31Preflop(read);
   if (!preflop.ok) return preflop;
@@ -400,6 +658,10 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     amountBb: entry.target_chips > 0 ? entry.target_chips / cpb : null,
     allIn: entry.all_in === true,
   }));
+  const straddlerSeatIdx = preflop.straddlerSeat ? order.indexOf(preflop.straddlerSeat) : -1;
+  const straddles = preflop.straddleBb > 0 && straddlerSeatIdx >= 0
+    ? [{ seat: straddlerSeatIdx, amount: preflop.straddleBb * cpb }]
+    : [];
   const key = createSolverPolicyKey({
     variant: 'nlh',
     bettingStructure: 'no_limit',
@@ -412,10 +674,21 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       bigBlind: 'BB',
     },
     stackVector,
-    blinds: { smallBlind: preflop.smallBlindChips, bigBlind: cpb, ante: 0, bigBlindAnte: 0, complete: true },
-    rake: { percent: 0, capChips: 0, capBb: 0, noFlopNoDrop: false, complete: true },
-    tournamentUtility: { mode: 'cash', model: 'chip_ev', complete: true },
-    payouts: [],
+    blinds: { smallBlind: preflop.smallBlindChips, bigBlind: cpb, ante: 0, bigBlindAnte: preflop.anteChips || 0, straddles, complete: true },
+    rake: rakeTuple[0] > 0
+      ? { percent: +(rakeTuple[0] * 100).toFixed(4), capChips: rakeTuple[1], capBb: rakeTuple[1] / cpb, noFlopNoDrop: true, complete: true }
+      : { percent: 0, capChips: 0, capBb: 0, noFlopNoDrop: false, complete: true },
+    tournamentUtility: isIcm
+      ? {
+        mode: family.format === 'spins' ? 'sng' : 'mtt',
+        model: 'icm',
+        playersRemaining: icmSnap.playersRemaining,
+        entrants: null,
+        handForHand: icmSnap.handForHand,
+        complete: true,
+      }
+      : { mode: 'cash', model: 'chip_ev', complete: true },
+    payouts: isIcm ? [...icmSnap.payouts] : [],
     bounties: [],
     street: spot.street,
     board: spot.board,
@@ -465,10 +738,13 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
           potFraction: action.bigBlinds / startPotBb,
           exact: true,
         },
-      chipEvBb: byCode.get(action.code).evBb,
+      chipEvBb: isIcm ? null : byCode.get(action.code).evBb,
+      tournamentUtilityEv: isIcm ? byCode.get(action.code).evBb : null,
     })),
-    chipEv: { measuredByAction: true, policy: answer.policyEvBb },
-    tournamentUtilityEv: { measuredByAction: false },
+    chipEv: isIcm ? { measuredByAction: false } : { measuredByAction: true, policy: answer.policyEvBb },
+    tournamentUtilityEv: isIcm
+      ? { measuredByAction: true, unit: 'bb_equivalent_payout_equity', policy: answer.policyEvBb }
+      : { measuredByAction: false },
     sourceArtifact: {
       system: PIO_V31_SOURCE_SYSTEM,
       artifactId: row.id,
@@ -498,25 +774,98 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const heroHand = handNotation(heroCards);
   const startBb = preflop.startChipsBySeat[heroSeat] / cpb;
   const tableWords = family.format === 'spins'
-    ? `${tableSize}-Handed Spin`
+    ? (tableSize === 2 ? 'Heads-Up Spin' : `${tableSize}-Handed Spin`)
     : family.format === 'mtt'
       ? `${tableSize}-Handed Tournament`
-      : tableSize === 2 ? 'Heads-Up Cash' : `${tableSize}-Handed Cash`;
-  // Spin and tournament chip-EV solves have no ante and no payout model:
-  // every chip is worth the same. The prompt says exactly that.
-  const termsWords = family.format === 'cash' ? 'no rake' : 'chip EV (no ICM), no ante';
-  const openerWords = preflop.openerSeat === heroSeat
-    ? `You raise to ${formatBb(preflop.raiseBb)} BB from the ${seatWords(heroSeat)}`
-    : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.raiseBb)} BB`;
-  const callerWords = preflop.callerSeat === heroSeat
-    ? `you call from the ${seatWords(heroSeat)}`
-    : `the ${seatWords(preflop.callerSeat)} calls`;
+      : tableSize === 2
+        ? 'Heads-Up Cash'
+        : preflop.straddleBb > 0
+          ? `${tableSize}-Handed Cash (${formatBb(preflop.straddleBb)} BB ${preflop.straddlerSeat} Live Straddle)`
+          : `${tableSize}-Handed Cash`;
+  const rakeWords = rakeTuple[0] > 0
+    ? `${formatBb(rakeTuple[0] * 100)}% rake (${formatBb(rakeTuple[1] / cpb)} BB cap)`
+    : 'no rake';
+  const anteWords = preflop.anteBb > 0 ? `${formatBb(preflop.anteBb)} BB ante` : 'no ante';
+  const termsWords = isIcm
+    ? `${icmSnap.label} (${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid: ${icmSnap.payouts.join(' / ')}), ${anteWords}`
+    : family.format === 'cash' ? rakeWords : `chip EV (no ICM), ${anteWords}`;
   const foldedWords = tableSize === 2 ? '' : ', everyone else folds';
-  const preflopLine = `Preflop: ${openerWords}${foldedWords}, and ${callerWords}.`;
+  let preflopLine;
+  if (preflop.potType === '4bet') {
+    const openPart = preflop.openerSeat === heroSeat
+      ? `You raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`
+      : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.openBb)} BB`;
+    const threeBetPart = preflop.threeBettorSeat === heroSeat
+      ? `you 3-bet to ${formatBb(preflop.threeBetBb)} BB from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.threeBettorSeat)} 3-bets to ${formatBb(preflop.threeBetBb)} BB`;
+    const fourBetPart = preflop.fourBettorSeat === heroSeat
+      ? `you 4-bet to ${formatBb(preflop.fourBetBb)} BB`
+      : `the ${seatWords(preflop.fourBettorSeat)} 4-bets to ${formatBb(preflop.fourBetBb)} BB`;
+    const callPart = preflop.callerSeat === heroSeat
+      ? 'you call'
+      : `the ${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${openPart}${foldedWords}, ${threeBetPart}, ${fourBetPart}, and ${callPart}.`;
+  } else if (preflop.potType === 'squeeze') {
+    const openPart = preflop.openerSeat === heroSeat
+      ? `You raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`
+      : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.openBb)} BB`;
+    const flatPart = `the ${seatWords(preflop.flatCallerSeat)} calls`;
+    const squeezePart = preflop.threeBettorSeat === heroSeat
+      ? `you squeeze to ${formatBb(preflop.threeBetBb)} BB from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.threeBettorSeat)} squeezes to ${formatBb(preflop.threeBetBb)} BB`;
+    const callPart = preflop.callerSeat === heroSeat
+      ? 'you call'
+      : `the ${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${openPart}, ${flatPart}, ${squeezePart}, ${callPart}, and the ${seatWords(preflop.flatCallerSeat)} folds.`;
+  } else if (preflop.potType === '3bet') {
+    const openPart = preflop.openerSeat === heroSeat
+      ? `You raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`
+      : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.openBb)} BB`;
+    const threeBetPart = preflop.threeBettorSeat === heroSeat
+      ? `you 3-bet to ${formatBb(preflop.threeBetBb)} BB from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.threeBettorSeat)} 3-bets to ${formatBb(preflop.threeBetBb)} BB`;
+    const callPart = preflop.callerSeat === heroSeat
+      ? 'you call'
+      : `the ${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${openPart}${foldedWords}, ${threeBetPart}, and ${callPart}.`;
+  } else if (preflop.straddleBb > 0) {
+    const straddlePart = preflop.straddlerSeat === heroSeat
+      ? `You post a ${formatBb(preflop.straddleBb)} BB live straddle from ${seatWords(heroSeat)}`
+      : `${seatWords(preflop.straddlerSeat)} posts a ${formatBb(preflop.straddleBb)} BB live straddle`;
+    const openPart = preflop.openerSeat === heroSeat
+      ? `you raise to ${formatBb(preflop.openBb)} BB from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.openBb)} BB`;
+    const callPart = preflop.callerSeat === heroSeat
+      ? `you call from ${seatWords(heroSeat)}`
+      : `${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${straddlePart}, ${openPart}${foldedWords}, and ${callPart}.`;
+  } else if (preflop.potType === 'limped') {
+    const isSbComplete = preflop.openerSeat === 'SB';
+    const limpPart = preflop.openerSeat === heroSeat
+      ? (isSbComplete ? 'you complete to 1 BB from the Small Blind' : `you limp for 1 BB from the ${seatWords(heroSeat)}`)
+      : (isSbComplete ? 'the Small Blind completes to 1 BB' : `the ${seatWords(preflop.openerSeat)} limps for 1 BB`);
+    const checkPart = preflop.callerSeat === heroSeat
+      ? 'you check from the Big Blind'
+      : 'the Big Blind checks';
+    const leadFold = isSbComplete && tableSize === 3 ? 'The Button folds, ' : '';
+    const midFold = !isSbComplete && tableSize === 3 ? ', the Small Blind folds' : '';
+    const capLimp = leadFold ? limpPart : limpPart.charAt(0).toUpperCase() + limpPart.slice(1);
+    preflopLine = `Preflop: ${leadFold}${capLimp}${midFold}, and ${checkPart}.`;
+  } else {
+    const openerWords = preflop.openerSeat === heroSeat
+      ? `You raise to ${formatBb(preflop.raiseBb)} BB from the ${seatWords(heroSeat)}`
+      : `The ${seatWords(preflop.openerSeat)} raises to ${formatBb(preflop.raiseBb)} BB`;
+    const callerWords = preflop.callerSeat === heroSeat
+      ? `you call from the ${seatWords(heroSeat)}`
+      : `the ${seatWords(preflop.callerSeat)} calls`;
+    preflopLine = `Preflop: ${openerWords}${foldedWords}, and ${callerWords}.`;
+  }
   const facingAllIn = facing && actions.length === 2
     && state.remaining_chips[villain] === 0;
+  const nodelockNote = spot.nodelockSummary ? `Exploitative Node-Lock: ${spot.nodelockSummary}` : null;
   const actionLine = [
     `${tableWords}, ${formatBb(startBb)} BB stacks, ${termsWords}.`,
+    ...(nodelockNote ? [nodelockNote] : []),
     preflopLine,
     ...postflop.lines,
     `You hold ${heroCards.join(' ')} (${heroHand}).`,
@@ -537,18 +886,23 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   const percent = (value) => +(value * 100).toFixed(6);
   const gtoFrequencies = Object.fromEntries(policy.actions.map((action) => [action.id, percent(action.frequency)]));
   const frequencies = Object.fromEntries(policy.actions.map((action) => [action.id, action.frequency]));
-  const actionEVs = Object.fromEntries(policy.actions.map((action) => [action.id, +action.chipEvBb.toFixed(4)]));
+  const actionEvOf = (action) => (isIcm ? action.tournamentUtilityEv : action.chipEvBb);
+  const evUnitShort = isIcm ? 'BB eq.' : 'BB';
+  const actionEVs = Object.fromEntries(policy.actions.map((action) => [action.id, +actionEvOf(action).toFixed(4)]));
   const evText = ranked
-    .map((action) => `${action.label} ${Math.round(action.frequency * 100)}% (EV ${action.chipEvBb >= 0 ? '+' : ''}${action.chipEvBb.toFixed(2)} BB)`)
+    .map((action) => `${action.label} ${Math.round(action.frequency * 100)}% (EV ${actionEvOf(action) >= 0 ? '+' : ''}${actionEvOf(action).toFixed(2)} ${evUnitShort})`)
     .join(', ');
-  const bestEv = Math.max(...policy.actions.map((action) => action.chipEvBb));
+  const bestEv = Math.max(...policy.actions.map(actionEvOf));
   const mixed = ranked.filter((action) => action.frequency >= 0.05).length > 1;
+  const fieldStacksBb = isIcm ? icmSnap.fieldStacksChips.map((chips) => +(chips / cpb).toFixed(2)) : null;
   const explanation = [
     `PioSOLVER strategy for ${heroCards.join(' ')} at this exact node: ${evText}.`,
     mixed
-      ? `The solver mixes here; ${best.label} is its most frequent action, and any action it takes at least 20% of the time is graded as best.`
+      ? `The solver mixes here; ${best.label} is its most frequent action, and any action within ${answer.toleranceBb.toFixed(2)} ${evUnitShort} EV of the optimal line (max(0.05 BB, 0.5% pot)) is graded as best.`
       : `${best.label} is the solver's play with this hand.`,
-    `EV is in big blinds, measured for every action against the solved ranges; the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
+    isIcm
+      ? `EV is in BB-equivalent ICM payout equity (${icmSnap.label}: ${icmSnap.playersRemaining} left, ${icmSnap.payouts.length} paid [${icmSnap.payouts.join(' / ')}], field stacks ${fieldStacksBb.join(' / ')} BB); the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB eq.`
+      : `EV is in big blinds, measured for every action against the solved ranges; the best action here is worth ${bestEv >= 0 ? '+' : ''}${bestEv.toFixed(2)} BB.`,
   ].join(' ');
 
   const scenarioHash = row.scenario_hash;
@@ -585,7 +939,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       policyEV: +answer.policyEvBb.toFixed(4),
       actionEVsMeasured: true,
       quality: 'SOLVER_EXACT_ACTION_EV',
-      unit: 'big_blinds',
+      unit: isIcm ? 'bb_equivalent_payout_equity' : 'big_blinds',
     },
     explanation,
     evidenceDisclosure: PIO_V31_EXACT_DISCLOSURE,
@@ -616,8 +970,8 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       street: spot.street,
       format: family.format,
       gameType: family.format === 'cash' ? 'cash' : family.format === 'spins' ? 'sng' : 'tournament',
-      // The solve has no ante; the felt must not add one.
-      ante: 0,
+      // Reflect actual preflop ante when present (e.g. BBA MTT / squeeze); 0 otherwise.
+      ante: preflop.anteBb || 0,
       tableSize,
       solverTableExplicit: true,
       stackDepth: startBb,
@@ -641,19 +995,66 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
         opener: preflop.openerSeat,
         caller: preflop.callerSeat,
         raiseToBb: preflop.raiseBb,
-        potType: 'SRP',
+        ...(preflop.potType === '4bet' ? {
+          threeBettor: preflop.threeBettorSeat,
+          openBb: preflop.openBb,
+          threeBetBb: preflop.threeBetBb,
+          fourBettor: preflop.fourBettorSeat,
+          fourBetBb: preflop.fourBetBb,
+        } : {}),
+        ...(preflop.potType === 'squeeze' ? {
+          flatCaller: preflop.flatCallerSeat,
+          threeBettor: preflop.threeBettorSeat,
+          openBb: preflop.openBb,
+          threeBetBb: preflop.threeBetBb,
+        } : {}),
+        ...(preflop.potType === '3bet' ? { threeBettor: preflop.threeBettorSeat, openBb: preflop.openBb, threeBetBb: preflop.threeBetBb } : {}),
+        ...(preflop.straddleBb > 0 ? { straddleBb: preflop.straddleBb, straddler: preflop.straddlerSeat } : {}),
+        ...(preflop.anteBb > 0 ? { anteBb: preflop.anteBb } : {}),
+        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === 'squeeze' ? 'SQUEEZE' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
       },
       action: actionLine,
+      ...(spot.nodelockProfile ? {
+        nodelockProfile: spot.nodelockProfile,
+        nodelockSummary: spot.nodelockSummary,
+      } : {}),
+      ...(rakeTuple[0] > 0 ? {
+        rake: { percent: +(rakeTuple[0] * 100).toFixed(4), capBb: rakeTuple[1] / cpb },
+      } : {}),
       context: {
-        potType: 'SRP',
+        potType: preflop.potType === '4bet' ? '4BP' : preflop.potType === 'squeeze' ? 'SQUEEZE' : preflop.potType === '3bet' ? '3BP' : preflop.potType === 'limped' ? 'LIMP' : 'SRP',
         // Labels only: verbs here would read as the current street's action.
-        line: `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`,
+        line: preflop.potType === '4bet'
+          ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.threeBettorSeat)} 3-Bet, ${seatWords(preflop.fourBettorSeat)} 4-Bet, ${seatWords(preflop.callerSeat)} Call`
+          : preflop.potType === 'squeeze'
+            ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.flatCallerSeat)} Call, ${seatWords(preflop.threeBettorSeat)} Squeeze, ${seatWords(preflop.callerSeat)} Call`
+            : preflop.potType === '3bet'
+              ? `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.threeBettorSeat)} 3-Bet, ${seatWords(preflop.callerSeat)} Call`
+              : preflop.potType === 'limped'
+                ? `${seatWords(preflop.openerSeat)} Limp, ${seatWords(preflop.callerSeat)} Check`
+                : preflop.straddleBb > 0
+                  ? `${formatBb(preflop.straddleBb)} BB ${preflop.straddlerSeat} Straddle, ${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`
+                  : `${seatWords(preflop.openerSeat)} Open, ${seatWords(preflop.callerSeat)} Call`,
         nodeRole: node.node_context?.node_role || null,
         texture: node.node_context?.texture_class || null,
+        ...(spot.nodelockProfile ? {
+          nodelockProfile: spot.nodelockProfile,
+          nodelockSummary: spot.nodelockSummary,
+        } : {}),
+        ...(isIcm ? {
+          icmModelId: icmSnap.modelId,
+          icmStage: icmSnap.stage,
+          icmLabel: icmSnap.label,
+          payouts: [...icmSnap.payouts],
+          playersRemaining: icmSnap.playersRemaining,
+          fieldStacksBb,
+        } : {}),
       },
       isMixedStrategy: mixed,
     },
   };
+  const effectiveBehindBb = Math.min(startStreetBehind(actor), startStreetBehind(villain)) / cpb;
+  const spr = startPotBb > 0 ? +(effectiveBehindBb / startPotBb).toFixed(2) : null;
   return {
     ok: true,
     question,
@@ -676,6 +1077,10 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
       hasRaise: actions.some((action) => action.family === 'raise' || (facing && action.family === 'all_in')),
       heroCheckedThisStreet: state.public_history.some((entry) => entry.street === spot.street && entry.position === heroSeat && entry.family === 'check'),
       dataset,
+      objective: spot.objective,
+      icmStage: icmSnap?.stage || null,
+      icmModelId: icmSnap?.modelId || null,
+      spr,
     },
   };
 

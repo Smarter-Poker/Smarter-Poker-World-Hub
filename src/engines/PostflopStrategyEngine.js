@@ -19,8 +19,8 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import { analyzeBoard, FLUSH_TEXTURE, PAIR_TEXTURE, CONNECTIVITY, HEIGHT } from './BoardTextureEngine';
-import { classifyMadeHand, classifyDraws, MADE_HANDS, DRAWS, evaluateHand } from './HandStrengthEngine';
+import { analyzeBoard, FLUSH_TEXTURE, PAIR_TEXTURE, CONNECTIVITY, HEIGHT } from './BoardTextureEngine.js';
+import { classifyMadeHand, classifyDraws, MADE_HANDS, DRAWS, evaluateHand } from './HandStrengthEngine.js';
 import {
     FLOP_CBET_MATRIX,
     FLOP_CHECKRAISE_MATRIX,
@@ -35,7 +35,7 @@ import {
     lookupFacingBetStrategy,
     classifyBetSize,
     calculateGeometricSizing,
-} from '../config/postflopSolverData';
+} from '../config/postflopSolverData.js';
 
 /**
  * Authority contract attached to every result from this module.

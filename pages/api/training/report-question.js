@@ -1,7 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const VALID_REASONS = new Set([
@@ -46,21 +46,27 @@ async function canonicalQuestionExists(gameId, questionId) {
 
 export default async function handler(req, res) {
   try {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
     withTiming(res);
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
     if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
+    if (!applyRateLimit(req, res, LIMITS.write)) return;
 
     const token = req.headers.authorization?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ success: false, error: 'Authentication required' });
-    const { user, error: authError } = await getServerUserWithFallback(req, getSupabase());
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
     if (authError || !user) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
     const gameId = sanitizeParam(req.body?.gameId, 100);
-    const questionId = sanitizeParam(req.body?.questionId, 180);
+    const questionId = sanitizeIdentifier(req.body?.questionId, 180);
     const reason = sanitizeParam(req.body?.reason, 40);
     const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 1000) : null;
     if (!gameId || !questionId || !VALID_REASONS.has(reason)) {

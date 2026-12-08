@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 
@@ -46,6 +47,9 @@ import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
@@ -83,6 +87,7 @@ const PAGE_SIZE = 12;
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
 function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
+    const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
         if (!t) return null;
@@ -180,7 +185,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
                     {venue.distance_miles != null && (
                         <span className="hgd-card__distance">
                             <PokerNearMeConsoleIcon name="directions" />
-                            {Math.round(Number(venue.distance_miles))} Mi
+                            {formatDistance(venue.distance_miles, distanceUnit) || `${Math.round(Number(venue.distance_miles))} mi`}
                         </span>
                     )}
                     {onFavorite && (
@@ -305,6 +310,48 @@ export default function HomeGamesPage() {
         gameType: 'all',
         selectedState: 'all',
     });
+    const [urlHydrated, setUrlHydrated] = useState(false);
+
+    // Hydrate shareable filter parameters from URL on initial readiness.
+    // Using React state (not a ref) guarantees the sync effect below runs
+    // ONLY after the hydrated filter state commits, preventing mount clobber.
+    useEffect(() => {
+        if (urlHydrated || !router?.isReady) return;
+        const q = router.query || {};
+        const nextFilters = {
+            radius: typeof q.radius === 'string' && q.radius ? q.radius : 'Any',
+            gameType: typeof q.game === 'string' && q.game ? q.game : 'all',
+            selectedState: typeof q.state === 'string' && /^[A-Za-z]{2}$/.test(q.state.trim())
+                ? q.state.trim().toUpperCase()
+                : 'all',
+        };
+        setFilters(nextFilters);
+        if (typeof q.sort === 'string' && q.sort) setSortBy(q.sort);
+        if (typeof q.q === 'string' && q.q.trim()) setSearchQuery(q.q.trim());
+        setUrlHydrated(true);
+    }, [urlHydrated, router?.isReady, router?.query]);
+
+    // Sync active home-game filters into URL query string (shallow),
+    // preserving unrelated query params (utm_*, ref, etc.).
+    useEffect(() => {
+        if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
+        const OWNED_KEYS = ['state', 'game', 'radius', 'sort', 'q'];
+        const currentQuery = router.query || {};
+        const nextQuery = {};
+        Object.keys(currentQuery).forEach((k) => {
+            if (!OWNED_KEYS.includes(k)) nextQuery[k] = currentQuery[k];
+        });
+        if (filters.selectedState && filters.selectedState !== 'all') nextQuery.state = filters.selectedState;
+        if (filters.gameType && filters.gameType !== 'all') nextQuery.game = filters.gameType;
+        if (filters.radius && filters.radius !== 'Any') nextQuery.radius = filters.radius;
+        if (sortBy && sortBy !== 'default') nextQuery.sort = sortBy;
+        if (searchQuery.trim()) nextQuery.q = searchQuery.trim();
+        const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
+        if (changed) {
+            router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlHydrated, filters.selectedState, filters.gameType, filters.radius, sortBy, searchQuery]);
 
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups
@@ -648,25 +695,59 @@ export default function HomeGamesPage() {
             filtered = filtered.filter(v => v.state === filters.selectedState);
         }
 
+        // Apply game type filter
+        if (filters.gameType && filters.gameType !== 'all') {
+            const targetGame = filters.gameType.toLowerCase();
+            filtered = filtered.filter(v => {
+                const raw = String(v.default_game_type || '').toLowerCase();
+                const offered = Array.isArray(v.games_offered) ? v.games_offered.join(' ').toLowerCase() : '';
+                if (targetGame === 'nlh') return raw === 'nlh' || raw === 'nlhe' || offered.includes('nlh') || offered.includes('hold');
+                if (targetGame === 'plo') return raw.startsWith('plo') || offered.includes('plo') || offered.includes('omaha');
+                if (targetGame === 'mixed') return raw === 'mixed' || offered.includes('mixed') || offered.includes('horse') || offered.includes('dealer');
+                return raw.includes(targetGame) || offered.includes(targetGame);
+            });
+        }
+
         // Calculate distance if we have user location
         if (userLocation) {
-            filtered = filtered.map(v => ({
-                ...v,
-                _distance: (v.latitude && v.longitude)
+            filtered = filtered.map(v => {
+                const apiDist = v.distance_miles != null && Number.isFinite(Number(v.distance_miles))
+                    ? Number(v.distance_miles)
+                    : null;
+                const coordDist = (v.latitude && v.longitude)
                     ? haversineMiles(userLocation.lat, userLocation.lng, v.latitude, v.longitude)
-                    : 99999
-            }));
+                    : null;
+                return {
+                    ...v,
+                    _distance: apiDist ?? coordDist ?? null,
+                };
+            });
 
-            // Apply radius filter
+            // Apply radius filter only against known distances so privacy-omitted
+            // coordinates returned by the geo API are never silently dropped.
             if (filters.radius !== 'Any') {
-                filtered = filtered.filter(v => v._distance <= Number(filters.radius));
+                const maxMiles = Number(filters.radius);
+                filtered = filtered.filter(v => v._distance == null || v._distance <= maxMiles);
             }
         }
 
         // Sort
         switch (sortBy) {
             case 'distance':
-                filtered.sort((a, b) => (a._distance || 99999) - (b._distance || 99999));
+                filtered.sort((a, b) => (a._distance ?? 99999) - (b._distance ?? 99999));
+                break;
+            case 'members-desc':
+                filtered.sort((a, b) => (b.member_count || 0) - (a.member_count || 0) || (a.name || '').localeCompare(b.name || ''));
+                break;
+            case 'next-game':
+                filtered.sort((a, b) => {
+                    const da = a.next_game_date || '9999-12-31';
+                    const db = b.next_game_date || '9999-12-31';
+                    return da.localeCompare(db) || (b.member_count || 0) - (a.member_count || 0);
+                });
+                break;
+            case 'saves-desc':
+                filtered.sort((a, b) => (b.saves_count || 0) - (a.saves_count || 0) || (b.member_count || 0) - (a.member_count || 0));
                 break;
             case 'name-az':
                 filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -674,12 +755,9 @@ export default function HomeGamesPage() {
             case 'name-za':
                 filtered.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
                 break;
-            case 'trust-desc':
-                filtered.sort((a, b) => (b.trust_score || 0) - (a.trust_score || 0));
-                break;
             default:
                 if (userLocation) {
-                    filtered.sort((a, b) => (a._distance || 99999) - (b._distance || 99999));
+                    filtered.sort((a, b) => (a._distance ?? 99999) - (b._distance ?? 99999));
                 }
         }
 
@@ -707,12 +785,14 @@ export default function HomeGamesPage() {
                 title="Poker Home Games Near You: Find Or Host One"
                 description="Find Private Poker Home Games Near You On Smarter.Poker Or Host Your Own With Free Invites, Seating, And Results Tracking. No Real-Money Gambling."
                 canonical="/hub/home-games"
+                ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Poker%20Home%20Games%20Near%20You&statLabel=DIRECTORY&statValue=HOME%20GAMES"
                 jsonLd={HOME_GAMES_SCHEMA}
             />
 
             <div className="hgd-backdrop" aria-hidden="true" />
 
             <div className="hg-page hgd-page" data-pnm-home-games-directory="true">
+                <SkipToMainLink targetId="main-content" />
                 <UniversalHeader
                     pageDepth={1}
                     onMenuClick={() => setMenuOpen(true)}
@@ -727,13 +807,13 @@ export default function HomeGamesPage() {
                     user={user}
                 />
 
-                <main className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
+                <main id="main-content" className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
                     <div className="smarterdesign pnm-sd-top">
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
                     <header className="pnm-map-directory-header">
                         <div>
-                        <p>{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
+                        <p role="status" aria-live="polite">{loading ? 'Searching' : sortedVenues.length + ' Published Games'} · Exact Addresses Stay Private</p></div>
                             <form className="hgd-search-well" role="search" onSubmit={handleSearch}>
                                 <PokerNearMeConsoleIcon name="search" />
                                 <input
@@ -820,6 +900,22 @@ export default function HomeGamesPage() {
                                 </div>
 
                                 <div className="hgd-filter-field">
+                                    <label htmlFor="home-games-game-type">Game Type</label>
+                                    <div className="hgd-select-well">
+                                        <select
+                                            id="home-games-game-type"
+                                            value={filters.gameType}
+                                            onChange={e => setFilters(f => ({ ...f, gameType: e.target.value }))}
+                                        >
+                                            <option value="all">All Games</option>
+                                            <option value="nlh">No-Limit Hold&apos;Em</option>
+                                            <option value="plo">Pot-Limit Omaha (PLO)</option>
+                                            <option value="mixed">Mixed Games</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="hgd-filter-field">
                                     <label htmlFor="home-games-state">State</label>
                                     <div className="hgd-select-well">
                                         <select
@@ -832,6 +928,18 @@ export default function HomeGamesPage() {
                                                 <option key={st} value={st}>{st}</option>
                                             ))}
                                         </select>
+                                    </div>
+                                </div>
+
+                                <div className="hgd-filter-field">
+                                    <span>Browse Directories</span>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                                        <Link href="/hub/home-games/in" className="hgd-painted-button hgd-painted-button--secondary">
+                                            Browse By State
+                                        </Link>
+                                        <Link href="/hub/home-games/near-me" className="hgd-painted-button hgd-painted-button--secondary">
+                                            Near Me Finder
+                                        </Link>
                                     </div>
                                 </div>
                             </div>
@@ -908,7 +1016,9 @@ export default function HomeGamesPage() {
                                                 >
                                                     <option value="default">{userLocation ? 'Nearest First' : 'Default'}</option>
                                                     <option value="distance">Distance (Nearest)</option>
-                                                    <option value="trust-desc">Trust Score (High To Low)</option>
+                                                    <option value="next-game">Next Scheduled Game</option>
+                                                    <option value="members-desc">Most Members</option>
+                                                    <option value="saves-desc">Most Followers</option>
                                                     <option value="name-az">Name (A To Z)</option>
                                                     <option value="name-za">Name (Z To A)</option>
                                                 </select>
@@ -983,7 +1093,81 @@ export default function HomeGamesPage() {
                 />
             </div>
 
-            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px', display: 'grid', gap: 18 }}>
+                <section
+                    aria-label="Home Game Beginner Crash Course Invite Kit"
+                    style={{
+                        padding: '18px 20px',
+                        background: 'linear-gradient(160deg, #0b192c 0%, #050d1a 100%)',
+                        border: '1px solid rgba(56, 189, 248, 0.34)',
+                        borderRadius: 0,
+                        display: 'grid',
+                        gap: 10,
+                    }}
+                >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', letterSpacing: '0.03em' }}>
+                        Free Home-Game Host Onboarding Kit · Zero Paywall
+                    </div>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>
+                        Hosting First-Time Players Tonight? Send The Free 10-Minute Poker Crash Course
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+                        Help Invited Friends Learn Hand Rankings, Betting Order, And Table Etiquette Before Game Night Using The Always-Free Smarter.Poker Zero-To-Hero Academy And Playable 6-Max Felt Lab Table.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                        <Link
+                            href="/hub/poker-academy"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#00d4ff',
+                                color: '#06101f',
+                                fontSize: 13,
+                                fontWeight: 900,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Open Free 10-Minute Beginner Crash Course
+                        </Link>
+                        <Link
+                            href="/hub/training/academy/felt-lab"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                color: '#bae6fd',
+                                fontSize: 13,
+                                fontWeight: 800,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Practice 5 Free Hands At The Felt Lab
+                        </Link>
+                        <Link
+                            href="/hub/poker-academy/lingo"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#06101f',
+                                border: '1px solid rgba(148, 163, 184, 0.3)',
+                                color: '#e2e8f0',
+                                fontSize: 13,
+                                fontWeight: 700,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Bilingual English &amp; Spanish Table Lingo
+                        </Link>
+                    </div>
+                </section>
+
                 <SmarterAccountUnlockGate
                     variant="live-venue-intel"
                     context="hub-home-games"

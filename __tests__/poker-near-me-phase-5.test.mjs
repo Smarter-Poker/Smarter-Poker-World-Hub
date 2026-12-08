@@ -38,7 +38,8 @@ test('daily schedules use complete paged queries, state-first filtering, and tru
   assert.match(api, /rowsScanned: scheduleResult\.rows\.length/);
   assert.doesNotMatch(api, /fetchCeiling/);
   assert.match(api, /schedule_query_timeout/);
-  assert.match(api, /degraded: sourceWarnings\.length > 0/);
+  assert.match(api, /const hasDegradedWarning = sourceWarnings\.some/);
+  assert.match(api, /degraded: hasDegradedWarning/);
   assert.match(api, /generatedAt: new Date\(\)\.toISOString\(\)/);
 
   const page = read('pages/hub/daily-tournaments.js');

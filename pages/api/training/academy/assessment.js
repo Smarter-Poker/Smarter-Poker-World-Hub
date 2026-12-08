@@ -27,6 +27,7 @@ import {
   getPhaseById,
 } from '../../../../src/content/academy/curriculum';
 import {
+  ACADEMY_QUESTION_BANK_VERSION,
   getAssessmentQuestions,
   getQuestionsByIds,
 } from '../../../../src/content/academy/questionBank.server';
@@ -34,6 +35,8 @@ import {
   passThresholdFor,
   sanitizeQuestionForClient,
 } from '../../../../src/lib/academy/academyEngine.server';
+
+import { loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -46,9 +49,17 @@ function getSupabase() {
   return _supabase;
 }
 
-const ALLOWED_TYPES = new Set(['placement', 'course_quiz', 'phase_exam', 'capstone', 'warmup']);
+const ALLOWED_TYPES = new Set([
+  'placement',
+  'course_quiz',
+  'course_testout',
+  'phase_exam',
+  'capstone',
+  'warmup',
+]);
 
-export default async function handler(req, res) {
+export function createAcademyAssessmentHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -59,32 +70,50 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!(deps.rateLimitFn || applyRateLimit)(req, res, LIMITS.read)) return;
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return res.status(401).json({ success: false, error: 'Authentication required' });
     }
 
-    const supabase = getSupabase();
-    const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+    const supabase = deps.supabase || getSupabase();
+    const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
     if (authError || !user?.id) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
     const type = String(req.query.type || '').trim();
-    const targetId = String(req.query.targetId || '').trim();
+    const rawTargetId = String(req.query.targetId || '').trim();
+    const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
 
     if (!ALLOWED_TYPES.has(type)) {
       return res.status(400).json({ success: false, error: 'Invalid assessment type' });
     }
+    if ((type === 'course_quiz' || type === 'course_testout' || type === 'phase_exam') && !targetId) {
+      return res.status(400).json({ success: false, error: 'targetId is required for this assessment type' });
+    }
 
-    // Check enrollment for unlock gates (placement, warmup, and phase 1-2 test-out are always eligible)
-    const { data: enrollment } = await supabase
+    let previousHref = null, nextHref = null, passedBefore = false, recoverPass = false;
+    if (!['placement', 'warmup'].includes(type)) {
+      const { order, scores } = await loadReaderOrder(supabase, user.id);
+      if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
+        const blocked = outOfOrder(order.next);
+        return res.status(blocked.status).json(blocked.data);
+      }
+      const previous = order.previousUnit(targetId);
+      if (previous) previousHref = previous.href + (previous.kind === 'lesson' ? '&step=last' : '?step=last');
+      passedBefore = order.next.id !== targetId;
+      recoverPass = scores[targetId]?.pendingFinalization === true;
+      if (passedBefore) nextHref = order.nextAfter(targetId).href;
+    }
+    // Check enrollment for unlock gates (placement and warmup are always eligible)
+    const { data: enrollment, error: enrollErr } = await supabase
       .from('academy_enrollments')
       .select('highest_unlocked_phase')
       .eq('user_id', user.id)
       .maybeSingle();
+    if (enrollErr) throw enrollErr;
 
     const highestUnlockedPhase = enrollment?.highest_unlocked_phase || 1;
 
@@ -101,14 +130,18 @@ export default async function handler(req, res) {
       if (dueErr) throw dueErr;
       const ids = (dueRows || []).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids);
+      const deliveredWarmup = rawQuestions;
       return res.status(200).json({
         success: true,
         authority: ACADEMY_PROVENANCE.authority,
-        assessmentType: 'warmup',
+        assessmentType: 'warmup', previousHref, nextHref, passedBefore,
         targetId: 'mistake-vault',
         title: '2-Minute Mistake Vault Warm-Up',
         passThreshold: passThresholdFor('warmup'),
-        questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+        totalQuestions: deliveredWarmup.length,
+        shuffled: false,
+      bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+        questions: deliveredWarmup.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
       });
     }
 
@@ -130,12 +163,11 @@ export default async function handler(req, res) {
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
-      // Allow Test-Out on Phase 1 and Phase 2; require prior unlock for Phase 3-5
-      if (phase.number > Math.max(2, highestUnlockedPhase)) {
+      if (phase.number > highestUnlockedPhase) {
         return res.status(403).json({
           success: false,
           code: 'ACADEMY_PHASE_LOCKED',
-          error: `Pass Phase ${phase.number - 1} Boss Exam first to unlock Phase ${phase.number} Exam.`,
+          error: `Pass Chapter ${phase.number - 1} Quiz first to unlock Phase ${phase.number} Exam.`,
         });
       }
       title = phase.examTitle;
@@ -158,12 +190,14 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
-      assessmentType: type,
+      assessmentType: type, previousHref, nextHref, passedBefore, recoverPass,
       targetId: targetId || type,
       title,
       passThreshold: passThresholdFor(type),
       totalQuestions: rawQuestions.length,
-      questions: rawQuestions.map(sanitizeQuestionForClient).filter(Boolean),
+      shuffled: false,
+      bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+      questions: rawQuestions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
     });
   } catch (error) {
     try {
@@ -172,4 +206,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyAssessment] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createAcademyAssessmentHandler();

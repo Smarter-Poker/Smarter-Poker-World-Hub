@@ -24,7 +24,6 @@
  * Author: redesign generated 2026-05-06
  */
 
-import Head from 'next/head';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -63,6 +62,8 @@ import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import TrainingFavoritesNotice from '../../src/components/training/lobby/TrainingFavoritesNotice';
 import { authedFetch } from '../../src/lib/authUtils';
+import { recordTrainingJourney, startTrainingJourney } from '../../src/lib/training/trainingJourney';
+import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../src/lib/training/trainingCatalogReturn.mjs';
 import {
   resolvePresetForGame,
   loadResumableTrainingSession,
@@ -82,6 +83,7 @@ import TrainingLobbyControls from '../../src/components/training/lobby/TrainingL
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
 import AcademyHubBanner from '../../src/components/training/academy/AcademyHubBanner';
+import AcademyTrainingResumeBanner from '../../src/components/training/academy/AcademyTrainingResumeBanner';
 const TrainingFiltersSheet = dynamic(
   () => import('../../src/components/training/lobby/TrainingFiltersSheet'),
   { ssr: false }
@@ -94,7 +96,27 @@ const TrainingGameWizardModal = dynamic(
   () => import('../../src/components/training/lobby/TrainingGameWizardModal'),
   { ssr: false }
 );
+const SmartPracticeBanner = dynamic(
+  () => import('../../src/components/training/SmartPracticeBanner'),
+  { ssr: false }
+);
+const FirstRunPlacementModal = dynamic(
+  () => import('../../src/components/training/FirstRunPlacementModal'),
+  { ssr: false }
+);
+import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/wave13Engines.mjs';
+import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
+
+const TRAINING_WORKSPACES = Object.freeze([
+  { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
+  { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
+  { id: 'ranges-preflop', label: 'Ranges & Preflop', subtitle: '13x13 Charts & Builder', href: '/hub/training/preflop-charts' },
+  { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
+  { id: 'analytics-leaks', label: 'Analytics & Leaks', subtitle: 'BB/100 Diagnostic', href: '/hub/training/diagnostic' },
+  { id: 'pvp-groups', label: 'PvP & Groups', subtitle: 'Blitz Elo & Study Rooms', href: '/hub/training/pvp-lobby' },
+  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/poker-academy' },
+]);
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
@@ -176,8 +198,17 @@ export default function TrainingPage() {
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
   const [viewMode, setViewMode] = useState('grid');
+  useEffect(() => {
+    if (!router.isReady || router.query.resumeCatalog !== '1' || initializing) return;
+    const restored = consumeTrainingCatalog('/hub/training', authUser?.id);
+    if (!restored) return;
+    const { query, category, variant, viewMode: restoredView } = restored;
+    setFilters(current => ({ ...current, query, category, variant }));
+    setViewMode(restoredView);
+  }, [router.isReady, router.query.resumeCatalog, initializing, authUser?.id]);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [placementModalOpen, setPlacementModalOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState(null);
   const libraryHeadingRef = useRef(null);
   const controlsRef = useRef(null);
@@ -318,13 +349,18 @@ export default function TrainingPage() {
       query.position = focus.position || focus.heroPosition || focus.targetPositions;
     }
     if (Number.isInteger(focus?.questionsCount)) query.hands = String(focus.questionsCount);
-    const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
-    if (focus?.replace === true) {
-      router.replace(navTarget);
-    } else {
-      router.push(navTarget);
+    const journeySession = query.source === 'training-home' ? startTrainingJourney(game.id) : null;
+    if (journeySession) query.session = journeySession;
+    if (!query.returnTo && query.source === 'training-home') {
+      const returnTo = rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode });
+      if (returnTo) query.returnTo = returnTo;
     }
-  }, [filters.variant, haptic, paLaunchContext, requireOnline, router]);
+    const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
+    const navigation = focus?.replace === true ? router.replace(navTarget) : router.push(navTarget);
+    void navigation.then((navigated) => {
+      if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
+    }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
+  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, viewMode]);
 
   const heroGame = jarvisPick || TRAINING_LIBRARY[0];
   const continueTarget = useMemo(() => {
@@ -576,6 +612,37 @@ export default function TrainingPage() {
     if (scrollLockCount() === 0) clearBodyScrollLockIfUnheld();
   }, []);
 
+  const adaptiveCurriculum = useMemo(() => {
+    const mappedLeaks = biggestLeak
+      ? [{
+          title: biggestLeak.name,
+          gameId: biggestLeak.recommendedGame?.id || 'cash-002',
+          accuracyPct: biggestLeak.errorRatePct != null ? Math.max(0, 100 - Number(biggestLeak.errorRatePct)) : 62,
+          evLossBb: 0.45,
+        }]
+      : [];
+    const mappedSessions = (Array.isArray(lifetimeSessions) ? lifetimeSessions : [])
+      .slice(0, 12)
+      .map((s) => ({
+        gameId: s.game_id || s.gameId || 'cash-002',
+        accuracyPct: s.accuracy ?? s.accuracy_pct ?? 72,
+      }));
+    return buildAdaptiveStudyCurriculum({
+      leaks: mappedLeaks,
+      recentSessions: mappedSessions,
+      targetMinutes: 15,
+    });
+  }, [biggestLeak, lifetimeSessions]);
+
+  const resolveCurriculumGame = useCallback((gameId) => {
+    const exact = TRAINING_LIBRARY.find((g) => g.id === gameId);
+    if (exact) return exact;
+    if (String(gameId || '').includes('turn') || String(gameId || '').includes('river')) {
+      return TRAINING_LIBRARY.find((g) => g.id === 'cash-004') || heroGame || TRAINING_LIBRARY[0];
+    }
+    return TRAINING_LIBRARY.find((g) => g.id === 'cash-002') || heroGame || TRAINING_LIBRARY[0];
+  }, [heroGame]);
+
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
@@ -583,8 +650,7 @@ export default function TrainingPage() {
         description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
-      />
-      <Head>
+      >
         <link
           rel="preload"
           as="image"
@@ -592,7 +658,7 @@ export default function TrainingPage() {
           imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
           imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
         />
-      </Head>
+      </SEOHead>
 
       <GlobalStyle />
 
@@ -601,7 +667,7 @@ export default function TrainingPage() {
 
           {/* Pull down at the top to re-read the dashboard. Off while a filter
               or preview sheet is open so a drag inside it cannot fire a reload. */}
-          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || Boolean(previewItem)}>
+          <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
             <TrainingLobbyHeader
@@ -611,7 +677,182 @@ export default function TrainingPage() {
               onPlayGame={playGame}
             />
 
-            <AcademyHubBanner authUser={authUser} />
+            {/* Beginner Quick-Entry Escape Hatch */}
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <Link
+                href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+                data-beginner-academy-escape-hatch="true"
+                style={{
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 8,
+                  background:
+                    'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(74, 222, 128, 0.12) 100%)',
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  color: '#F8FAFC',
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <span>New To Poker? Start Zero-To-Hero Day 1 -&gt;</span>
+                <span
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.18)',
+                    border: '1px solid rgba(0, 212, 255, 0.42)',
+                    color: '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  Free 30-Day Beginner Course
+                </span>
+              </Link>
+            </div>
+
+            {/* Consolidated 7-Workspace Navigation Dock */}
+            <nav
+              data-training-workspace-dock="true"
+              aria-label="Training Workspaces"
+              className="sd-panel sp-training-section"
+              style={{ display: 'grid', gap: 10, padding: '14px 16px' }}
+            >
+              <div className="sp-section-head" style={{ marginBottom: 0 }}>
+                <h2 className="sp-section-title" style={{ margin: 0 }}>Training Workspaces</h2>
+                <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>7 Flagship Modules</span>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {TRAINING_WORKSPACES.map((ws) => (
+                  <Link
+                    key={ws.id}
+                    href={ws.href}
+                    className="sd-button"
+                    data-workspace-link={ws.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 2,
+                      padding: '10px 12px',
+                      textDecoration: 'none',
+                      minHeight: 44,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#f8fafc', lineHeight: 1.25 }}>{ws.label}</strong>
+                    <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500, lineHeight: 1.25 }}>{ws.subtitle}</span>
+                  </Link>
+                ))}
+              </div>
+            </nav>
+
+            {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
+            <section
+              data-autopilot-curriculum="true"
+              aria-labelledby="autopilot-curriculum-h"
+              className="sd-panel sp-training-section"
+              style={{ display: 'grid', gap: 12, padding: '16px' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                    Auto-Pilot Study Engine
+                  </span>
+                  <h2 id="autopilot-curriculum-h" className="sp-section-title" style={{ margin: 0 }}>
+                    Adaptive 15-Min Study Curriculum
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+                    Readiness {adaptiveCurriculum.overallReadinessPct}% · {adaptiveCurriculum.totalMinutes} Min Target · {countLabel(adaptiveCurriculum.totalHands, 'Hand')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="sd-button sd-primary"
+                  data-open-placement-modal="true"
+                  onClick={() => setPlacementModalOpen(true)}
+                  style={{ minHeight: 44, fontSize: 13, fontWeight: 700 }}
+                >
+                  60s Skill Placement
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {adaptiveCurriculum.blocks.map((block) => {
+                  const diffLabel = block.recommendedDifficulty === 'exact'
+                    ? 'Exact Mode'
+                    : block.recommendedDifficulty === 'simple'
+                      ? 'Simple Mode'
+                      : 'Grouped Mode';
+                  return (
+                    <article
+                      key={block.id}
+                      style={{
+                        display: 'grid',
+                        gap: 8,
+                        padding: '12px',
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        border: '1px solid rgba(56, 189, 248, 0.25)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>{diffLabel}</span>
+                        <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                          {block.estimatedMinutes} Min · {countLabel(block.targetHands, 'Hand')}
+                        </span>
+                      </div>
+                      <strong style={{ fontSize: 14, color: '#f8fafc', lineHeight: 1.3 }}>{block.title}</strong>
+                      <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>{block.priorityReason}</p>
+                      <button
+                        type="button"
+                        className="sd-button"
+                        onClick={() => playGame(resolveCurriculumGame(block.gameId), {
+                          questionsCount: block.targetHands,
+                          source: 'autopilot-curriculum',
+                        })}
+                        style={{ justifySelf: 'start', fontSize: 12, fontWeight: 700 }}
+                      >
+                        Start Block
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <AcademyTrainingResumeBanner authUser={authUser} />
+              <AcademyHubBanner authUser={authUser} />
+            </div>
+
+            {Boolean(authUser?.id && recommendation) && (
+              <div data-training-smart-practice-banner="true">
+                <SmartPracticeBanner
+                  gameId={heroGame?.id || 'cash-002'}
+                  onStartSmartPractice={(cfg) => {
+                    const targetPos = Array.isArray(cfg?.targetPositions)
+                      ? cfg.targetPositions[0]
+                      : cfg?.targetPositions;
+                    playGame(heroGame || TRAINING_LIBRARY[0], {
+                      targetStreet: cfg?.targetStreet || undefined,
+                      targetPositions: targetPos || undefined,
+                      source: 'smart-practice',
+                    });
+                  }}
+                />
+              </div>
+            )}
 
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls
@@ -660,7 +901,6 @@ export default function TrainingPage() {
                   onStart={handleRowStart}
                   favoritesUnavailable={favoritesUnavailable}
                   onToggleFavorite={toggleFavorite}
-                  onOpenPreview={setPreviewItem}
                   selectedVariant={filters.variant}
                 />
               ) : (
@@ -710,6 +950,21 @@ export default function TrainingPage() {
               onToggleFavorite={toggleFavorite}
               defaultVariant={filters.variant}
             />
+
+            {placementModalOpen && (
+              <FirstRunPlacementModal
+                isOpen={placementModalOpen}
+                open={placementModalOpen}
+                onClose={() => setPlacementModalOpen(false)}
+                onComplete={(result) => {
+                  setPlacementModalOpen(false);
+                  if (result?.recommendedGameId) {
+                    const targetGame = resolveCurriculumGame(result.recommendedGameId);
+                    if (targetGame) playGame(targetGame, { source: 'skill-placement' });
+                  }
+                }}
+              />
+            )}
 
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">
@@ -845,6 +1100,30 @@ export default function TrainingPage() {
                 error={progressError}
                 onRetry={retryProgress}
               />
+            </section>
+
+            <section className="sd-panel sp-training-section" aria-labelledby="pro-labs-h" data-pro-labs-discovery="true">
+              <div className="sp-section-head">
+                <h2 id="pro-labs-h" className="sp-section-title">Pro Solver Labs &amp; Diagnostic</h2>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <Link
+                  href="/hub/training/spot-lab"
+                  className="sp-cta sp-cta-secondary"
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
+                >
+                  <strong>Pro Spot &amp; Range Lab</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>Node-Lock Diffs, Texture Aggregates &amp; 52-Card Runout Matrix</span>
+                </Link>
+                <Link
+                  href="/hub/training/diagnostic"
+                  className="sp-cta sp-cta-secondary"
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textDecoration: 'none', padding: '12px 14px' }}
+                >
+                  <strong>5-Minute GTO Diagnostic</strong>
+                  <span style={{ fontSize: 12, opacity: 0.85 }}>Measure BB/100 Leak Index &amp; Launch Your 14-Day Study Plan</span>
+                </Link>
+              </div>
             </section>
 
             <HubPageSummary page="training" />
@@ -1655,6 +1934,10 @@ function GlobalStyle() {
       }
       .sp-main, .sp-main button, .sp-main input { font-family: var(--font-rajdhani), 'Rajdhani', sans-serif; }
       .sp-main :is(h1, h2, h3, p, span, a, button, input) { text-transform: capitalize; }
+      .sp-main [data-academy-preserve-case="true"],
+      .sp-main [data-academy-preserve-case="true"] :is(h1, h2, h3, p, span, a, button, input) {
+        text-transform: none;
+      }
       .sp-main > section + section { margin-top: 38px; }
 
       .sp-section-head {
@@ -2204,7 +2487,7 @@ function GlobalStyle() {
            drill controls and the bottom navigation. It docks beneath the
            unchanged global header, over the non-interactive hero artwork. */
         body:has(.sp-main) .sp-pwa-install-bar {
-          top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+          top: var(--sp-header-height, 58px) !important;
           bottom: auto !important;
         }
       }

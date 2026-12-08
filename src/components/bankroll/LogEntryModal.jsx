@@ -334,23 +334,49 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
   const [formData, setFormData] = useState(buildInitialFormData);
   const [activeTrip, setActiveTrip] = useState(null);
 
-  // Auto-detect location on mount (a live session already chose its venue)
+  // Sync deep-link category/prefill arriving right after async handleLogClick() opens the sheet.
   useEffect(() => {
-    if (live && live.fields.location_name) return;
+    if (isEditMode || live) return;
+    if (defaultCategory && !category) {
+      setCategory(defaultCategory);
+      setStep('details');
+    }
+    if (defaultPrefillData) {
+      setFormData((prev) => ({
+        ...prev,
+        poker_venue_id: prev.poker_venue_id || defaultPrefillData.poker_venue_id || null,
+        location_name: prev.location_name || defaultPrefillData.vendor || '',
+        gross_in: prev.gross_in || (defaultPrefillData.amount != null ? String(defaultPrefillData.amount) : ''),
+        buy_in_amount: prev.buy_in_amount || (defaultPrefillData.amount != null ? String(defaultPrefillData.amount) : ''),
+        notes: prev.notes || defaultPrefillData.description || '',
+        game_type: prev.game_type || defaultPrefillData.game_type || '',
+        stakes: prev.stakes || defaultPrefillData.stakes || '',
+      }));
+    }
+  }, [defaultCategory, defaultPrefillData, isEditMode, live]);
+
+  // Auto-detect location on mount (skip when editing or when a live session already chose its venue)
+  useEffect(() => {
+    if (isEditMode || (live && live.fields.location_name)) return undefined;
+    let cancelled = false;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
-          const detected = await detectNearbyLocation(
-            userId,
-            position.coords.latitude,
-            position.coords.longitude
-          );
-          if (detected) {
-            setFormData((prev) => ({
-              ...prev,
-              location_id: detected.id,
-              location_name: detected.name,
-            }));
+          try {
+            const detected = await detectNearbyLocation(
+              userId,
+              position.coords.latitude,
+              position.coords.longitude
+            );
+            if (!cancelled && detected) {
+              setFormData((prev) => (
+                prev.location_id || prev.location_name
+                  ? prev
+                  : { ...prev, location_id: detected.id, location_name: detected.name }
+              ));
+            }
+          } catch (err) {
+            console.warn('[LogEntryModal] Nearby venue lookup failed:', err?.message || err);
           }
         },
         () => {
@@ -358,23 +384,36 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
         }
       );
     }
-  }, [userId]);
+    return () => { cancelled = true; };
+  }, [userId, isEditMode]);
+
+  // Dismiss on Escape
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   // Fetch previously saved stakes for dropdown
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) return undefined;
+    let cancelled = false;
     supabase
       .from('bankroll_ledger')
       .select('stakes')
       .eq('user_id', userId)
+      .eq('is_revision', false)
       .eq('category', 'poker_cash')
       .not('stakes', 'is', null)
       .then(({ data }) => {
-        if (data) {
+        if (!cancelled && data) {
           const unique = [...new Set(data.map(d => d.stakes).filter(Boolean))];
           setSavedStakes(unique.sort());
         }
       });
+    return () => { cancelled = true; };
   }, [userId]);
 
   // Load saved swap/staker/slot names from localStorage
@@ -391,38 +430,42 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
 
   // Detect active trip - auto-assign trip_id and location
   useEffect(() => {
-    if (!userId || isEditMode) return;
+    if (!userId || isEditMode) return undefined;
+    let cancelled = false;
     getActiveTrip(userId).then(trip => {
-      if (trip) {
+      if (!cancelled && trip) {
         setActiveTrip(trip);
-        // Auto-fill trip and location from active trip
+        // Auto-fill trip and location from active trip without overwriting an explicit choice
         setFormData(prev => ({
           ...prev,
-          trip_id: trip.id,
-          ...(trip.location_id && !prev.location_id ? {
+          trip_id: prev.trip_id || trip.id,
+          ...(trip.location_id && !prev.location_id && !prev.location_name ? {
             location_id: trip.location_id,
             location_name: trip.location_name || '',
           } : {}),
         }));
       }
     }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    return () => { cancelled = true; };
   }, [userId, isEditMode]);
 
   // Fallback: check for active series if no active trip
   useEffect(() => {
-    if (!userId || isEditMode || activeTrip) return;
+    if (!userId || isEditMode || activeTrip) return undefined;
+    let cancelled = false;
     getActiveSeries(userId).then(series => {
-      if (series) {
+      if (!cancelled && series) {
         setFormData(prev => ({
           ...prev,
           trip_id: prev.trip_id || series.id,
-          ...(series.location_id && !prev.location_id ? {
+          ...(series.location_id && !prev.location_id && !prev.location_name ? {
             location_id: series.location_id,
             location_name: series.location_name || '',
           } : {}),
         }));
       }
     }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
+    return () => { cancelled = true; };
   }, [userId, isEditMode, activeTrip]);
 
   const handleCategorySelect = (cat) => {
@@ -649,7 +692,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
       onSubmit(entry, saved && saved.id ? saved : (isEditMode ? { ...entry, id: editEntry.id } : null));
     } catch (error) {
       console.warn('Error logging entry:', error);
-      toast.error('Failed to log entry. Please try again.');
+      toast.error('Failed To Log Entry. Please Try Again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -694,11 +737,11 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
       for (const file of files) {
         // Validate
         if (!file.type.startsWith('image/')) {
-          toast.error(`Skipped ${file.name} (not an image)`);
+          toast.error(`Skipped ${file.name} (Not An Image)`);
           continue;
         }
         if (file.size > 5 * 1024 * 1024) {
-          toast.error(`Skipped ${file.name} (too large, max 5MB)`);
+          toast.error(`Skipped ${file.name} (Too Large, Max 5MB)`);
           continue;
         }
 
@@ -713,7 +756,7 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
       // Photo upload success toast removed per user request
     } catch (error) {
       console.warn('Upload failed:', error);
-      toast.error('Failed to upload image');
+      toast.error('Failed To Upload Image');
     } finally {
       setUploading(false);
       // Reset input
@@ -788,7 +831,12 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                   step="0.01"
                   value={formData.gross_out}
                   onChange={(e) => handleInputChange('gross_out', e.target.value)}
-                  onFocus={(e) => { if (e.target.value === '0' || e.target.value === '0.00') e.target.value = ''; handleInputChange('gross_out', ''); }}
+                  onFocus={(e) => {
+                    if (e.target.value === '0' || e.target.value === '0.00') {
+                      e.target.value = '';
+                      handleInputChange('gross_out', '');
+                    }
+                  }}
                   onBlur={(e) => { if (!e.target.value) handleInputChange('gross_out', '0'); }}
                   placeholder="0.00"
                   style={styles.input}
@@ -854,8 +902,9 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                   {savedStakes.length > 0 && (
                     <button
                       type="button"
+                      aria-label="Choose From Saved Stakes"
                       onClick={() => setCustomStakes(false)}
-                      style={{ ...styles.input, flex: 'none', width: 40, cursor: 'pointer', textAlign: 'center', padding: 0 }}
+                      style={{ ...styles.input, flex: 'none', width: 44, cursor: 'pointer', textAlign: 'center', padding: 0 }}
                     >↩</button>
                   )}
                 </div>
@@ -1288,8 +1337,9 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 {savedSlotGames.length > 0 && (
                   <button
                     type="button"
+                    aria-label="Choose From Saved Slot Games"
                     onClick={() => setCustomSlotGame(false)}
-                    style={{ ...styles.input, flex: 'none', width: 40, cursor: 'pointer', textAlign: 'center', padding: 0 }}
+                    style={{ ...styles.input, flex: 'none', width: 44, cursor: 'pointer', textAlign: 'center', padding: 0 }}
                   >↩</button>
                 )}
               </div>
@@ -1595,11 +1645,12 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
                 <img src={url} alt="Session" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <button
                   type="button"
+                  aria-label="Remove Photo"
                   onClick={() => removeImage(index)}
                   style={{
-                    position: 'absolute', top: 2, right: 2, background: 'rgba(0,0,0,0.6)', color: 'white',
-                    border: 'none', borderRadius: '50%', width: 20, height: 20, display: 'flex',
-                    alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 14
+                    position: 'absolute', top: 2, right: 2, background: 'rgba(0,0,0,0.75)', color: 'white',
+                    border: 'none', borderRadius: '50%', width: 28, height: 28, display: 'flex',
+                    alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 16
                   }}
                 >
                   ×
@@ -1818,13 +1869,14 @@ const styles = {
   },
   amountRow: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     gap: 12,
   },
   formGroup: {
     display: 'flex',
     flexDirection: 'column',
     gap: 6,
+    minWidth: 0,
   },
   label: {
     fontSize: 14,

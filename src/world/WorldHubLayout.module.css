@@ -1,0 +1,107 @@
+.shell {
+    --hub-recent-card-width: clamp(72px, 8vw, 112px);
+    --hub-recent-gap: clamp(8px, 1.1vw, 16px);
+    --hub-recent-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    --hub-recent-heading-height: 16px;
+    --hub-recent-heading-gap: 12px;
+    --hub-recent-clearance: 24px;
+}
+
+.carouselStage {
+    position: absolute;
+    top: calc(var(--sp-header-height, clamp(58px, 10.2vw, 168px)) + var(--hub-guest-banner-height, 0px) + 8px);
+    right: 0;
+    bottom: calc(var(--hub-recent-bottom) + var(--hub-recent-card-width) * 1.5 + var(--hub-recent-heading-height) + var(--hub-recent-heading-gap) + var(--hub-recent-clearance));
+    left: 0;
+    z-index: 5;
+    overflow: hidden;
+}
+
+.recentRail {
+    position: fixed;
+    bottom: var(--hub-recent-bottom);
+    left: 50%;
+    z-index: 10;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    transform: translateX(-50%);
+}
+
+.recentRail .recentHeading {
+    margin: 0 0 var(--hub-recent-heading-gap);
+    height: var(--hub-recent-heading-height);
+    color: #eef4f8;
+    font: 700 11px/var(--hub-recent-heading-height) Arial, sans-serif;
+    /* The global mobile heading reset uses !important for all h2 elements. */
+    font-size: 11px !important;
+    letter-spacing: 2.5px;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+.recentCards {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--hub-recent-gap);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.recentCards > li {
+    flex: 0 0 var(--hub-recent-card-width);
+    width: var(--hub-recent-card-width);
+}
+
+.recentCard {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 150ms ease;
+}
+
+.recentCard:hover {
+    transform: translateY(-3px);
+}
+
+.recentCard:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 4px;
+}
+
+.recentImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: contain;
+}
+
+@media (max-width: 767px) {
+    .shell {
+        --hub-recent-card-width: min(92px, calc((100vw - 64px) / 4));
+        --hub-recent-gap: 10px;
+    }
+}
+
+@media (max-height: 600px) {
+    .shell {
+        --hub-recent-card-width: min(72px, 12dvh);
+        --hub-recent-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        --hub-recent-heading-gap: 8px;
+        --hub-recent-clearance: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .recentCard {
+        transition: none;
+    }
+}

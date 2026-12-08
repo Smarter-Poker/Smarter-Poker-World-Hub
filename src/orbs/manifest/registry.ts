@@ -72,6 +72,14 @@ export const POKER_IQ_ORBS: OrbConfig[] = [
     description: '100 GAMES TO MASTER - LEVEL UP YOUR POKER IQ ONE DRILL AT A TIME',
   },
   {
+    id: 'poker-academy',
+    color: '#86daff',
+    label: 'Poker Academy',
+    gradient: ['#087cfa', '#002b68'],
+    imageUrl: '/cards/poker-academy.webp?v=graduate-black-chips-v1',
+    description: 'ZERO TO HERO POKER COURSE - 100 LESSONS, 52 CLUB ARENA VIDEOS & LIVE PRACTICE',
+  },
+  {
     id: 'news',
     color: '#ff6600',
     label: 'News',
@@ -147,8 +155,18 @@ export const TOKE_TRACKER_ORB: OrbConfig = {
 // Poker Arena is pinned as well as first (Dan, 2026-10-11: "Poker Arena needs
 // to ALWAYS be first card DISPLAYED INSIDE THE WORLD HUB"), so an old saved
 // "hidden" preference can never take it off the hub. The ordering itself is
-// enforced by pinPokerArenaFirst (./hubCardOrder) at every render point.
-export const PINNED_ORB_IDS: string[] = ['club-arena', 'toke-tracker'];
+// enforced by orderWorldHubCards (./hubCardOrder) after filtering. The four
+// requested neighbors are also pinned so older hidden-card preferences cannot
+// break the opening arrangement. Toke Tracker retains its existing pin.
+export const PINNED_ORB_IDS: string[] = [
+  'club-arena',
+  'social-media',
+  'bankroll-manager',
+  'poker-tools',
+  'training',
+  'poker-academy',
+  'toke-tracker',
+];
 
 // The Poker Arena card, exported so the hub can re-insert it at index 0 of any
 // list that arrives without it.

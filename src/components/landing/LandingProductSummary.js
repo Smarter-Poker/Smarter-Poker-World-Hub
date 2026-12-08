@@ -24,6 +24,13 @@ import Link from 'next/link';
 
 export const LANDING_PRODUCTS = [
   {
+    id: 'poker-academy',
+    name: 'Zero-To-Hero Poker Academy',
+    href: '/hub/poker-academy',
+    summary:
+      'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Texas Holdem Course With 10 Skill Labs, The Playable 6-Max Felt Lab, Bilingual Lingo Vault And Graduate Certificate.',
+  },
+  {
     id: 'freerolls',
     name: 'Daily Freerolls',
     href: '/freerolls',
@@ -243,9 +250,9 @@ export const LANDING_GUIDES = [
 export default function LandingProductSummary() {
   return (
     <section style={styles.section} aria-labelledby="landing-summary-heading">
-      <h1 id="landing-summary-heading" style={styles.h1}>
+      <h2 id="landing-summary-heading" style={styles.h1}>
         Smarter Poker: The Free Online Poker Platform For Training, Private Clubs And Live Games
-      </h1>
+      </h2>
       <p style={styles.lead}>
         Smarter Poker Is A Free Online Poker Platform From Smarter Software Inc. That Combines GTO Training,
         Private Poker Clubs, A Live Poker Room Directory, Bankroll Tracking And Community Features In One

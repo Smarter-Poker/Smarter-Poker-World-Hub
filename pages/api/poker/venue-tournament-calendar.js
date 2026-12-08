@@ -13,6 +13,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { isListedRoom } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { addDaysToIsoDate, venueTodayIso, weekdayOfIsoDate } from '../../../src/lib/poker-near-me/pnmToday.mjs';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -67,8 +68,9 @@ async function handler(req, res) {
     // per-request work above could be repeated freely.
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    // Cache: fresh 5 min, stale 30 min (tournament schedules don't change hourly)
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+    // Default to non-cacheable until validation and DB queries succeed so
+    // 400/404/500 responses can never poison the CDN cache.
+    res.setHeader('Cache-Control', 'private, no-store');
 
     function safeStr(val) {
         if (Array.isArray(val)) return String(val[0]);
@@ -95,12 +97,16 @@ async function handler(req, res) {
         const sb = getSupabase();
 
         // ── 1. Fetch venue info ─────────────────────────────────────────────
-        const { data: venue } = await sb
+        const { data: venue, error: venueError } = await sb
             .from('poker_venues')
             .select('id,name,state,city,timezone,has_tournaments,schedule_scrape_url,schedule_last_scraped_at,is_active,is_suppressed,canonical_venue_id,venue_type')
             .eq('id', venueId)
             .maybeSingle();
 
+        if (venueError) {
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(503).json({ success: false, error: 'Venue schedule temporarily unavailable' });
+        }
         if (!venue) return res.status(404).json({ success: false, error: 'Venue not found' });
         // A room that is closed, suppressed, retired into a canonical row or
         // excluded has no schedule to publish, whatever rows it left behind.
@@ -134,10 +140,12 @@ async function handler(req, res) {
 
         if (error) {
             console.warn('[venue-tournament-calendar] DB error:', error);
-            // [W7 FIX] Return 200 with empty fallback — never 500 (breaks Promise.all callers)
+            res.setHeader('Cache-Control', 'private, no-store');
+            // [W7 FIX] Return 200 with empty fallback — never 500 (breaks Promise.all callers),
+            // and never publicly cache degraded fallback responses or leak raw DB error strings.
             return res.status(200).json({
                 success: false,
-                error: error.message,
+                error: 'Tournament schedule temporarily unavailable',
                 has_data: false,
                 stats: { total_records: 0, recurring_entries: 0, dated_events: 0, active_days: 0 },
                 weekly_schedule: {},
@@ -199,7 +207,9 @@ async function handler(req, res) {
         const maxGtd         = Math.max(0, ...allRows.map(r => r.guaranteed || 0));
         const hasData        = allRows.length > 0;
 
-        return res.status(200).json({
+        // All DB queries succeeded; now emit public CDN cache header.
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+        return sendJsonWithEtag(req, res, {
             success: true,
             venue: {
                 id:                   venue.id,
@@ -233,10 +243,11 @@ async function handler(req, res) {
             calendar_dates: sortedDates,
             // Raw dated events scraped directly
             dated_events: dated.map(enrichRecord),
-        });
+        }, { prefix: 'vtc' });
 
     } catch (err) {
         console.warn('[venue-tournament-calendar] Unhandled error:', err);
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(500).json({ success: false, error: 'Internal server error' });
     }
 }

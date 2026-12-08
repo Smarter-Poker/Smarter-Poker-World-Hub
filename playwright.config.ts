@@ -216,5 +216,77 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Wave B Trivia mobile (390x844) and desktop (1440x900) layout & SEO smoke.
+      name: 'trivia-wave-b-smoke',
+      testMatch: /trivia-wave-b-smoke\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Round 4 Poker Near Me desktop & mobile layout, SSR, and API smoke.
+      name: 'pnm-round4-smoke',
+      testMatch: /pnm-round4-smoke\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Round 5 Poker Near Me compare, embed, payload budget, and filter smoke.
+      name: 'pnm-round5-smoke',
+      testMatch: /pnm-round5-smoke\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Phase 5 Poker Near Me offline cache, embed configurator, compare 2.0, and passport OG smoke.
+      name: 'pnm-offline-recovery',
+      testMatch: /pnm-offline-recovery\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Zero-to-Hero Poker Academy public + mocked-auth Chromium E2E suite.
+      name: 'academy-chromium',
+      testMatch: /(?:training-poker-academy|012-academy-home-first-step|033-academy-felt-lab-mobile-first-step)\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
+      // Zero-to-Hero Poker Academy Mobile Safari / WebKit (iPhone 13) smoke suite.
+      name: 'academy-mobile-webkit',
+      testMatch: /training-poker-academy-mobile-webkit\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: {
+        ...devices['iPhone 13'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });

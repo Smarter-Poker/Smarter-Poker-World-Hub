@@ -432,3 +432,140 @@ assert ep_2 != ep_1, f'new outage must get a fresh episode id, got {ep_2} == {ep
 assert drain_fire2['payload']['jobname'] == DRAIN_JOB, drain_fire2
 assert entry_drain.get('active_episode_id') == ep_2, entry_drain
 print('outbox-drain-recovery: OK')
+
+# 13. COMMANDER LOGIN-BRIDGE-PROBE FAILURE SIGNATURES (wave 2 hardening).
+#
+# Commander's /api/internal/login-bridge-probe puts `failed_checks` first in
+# its HTTP 500 JSON body so OpenClaw's 120-char alert snippet names the exact
+# failing check. _failure_signature() must classify each Commander check before
+# falling back to generic `http_500`, while keeping table-socket-probe outcomes
+# completely unchanged.
+commander_cases = [
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["staff-session/verify accepts the signed session (200) (status=500)"]',
+        'commander_auth_verify',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["settings write round-trip persists venue config (status=500)"]}',
+        'commander_settings_write',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["settings GET returns venue defaults (status=500)"]}',
+        'commander_settings_db',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["system-info reports healthy database (200) (status=500)"]}',
+        'commander_system_info',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["sso-exchange returns a magic-link OTP payload (status=500)"]}',
+        'commander_sso_exchange',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["hub commander-sso issues a bridge URL (status=502)"]}',
+        'commander_sso_exchange',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["pin-verify rejects invalid PIN (status=500)"]}',
+        'commander_pin_verify',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["cross-venue isolation blocks foreign venue_id (status=500)"]}',
+        'commander_tenant_isolation',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["tenant boundary refuses mismatched staff venue (status=500)"]}',
+        'commander_tenant_isolation',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["room heartbeat stays fresh (status=500)"]}',
+        'commander_room_heartbeat',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["check-subscription issues a SIGNED owner staff session (status=500)"]}',
+        'commander_session_issue',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["staff-session/renew re-signs an authentic session (200) (status=500)"]}',
+        'commander_session_renew',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failure_code":"commander_custom_probe_fault","failed_checks":["other check"]}',
+        'commander_custom_probe_fault',
+    ),
+    (
+        # Truncated 120-char response body with explicit failure_code
+        'HTTP 500 {"ok":false,"failed":1,"failure_code":"commander-schema-drift","failed_checks":["something long',
+        'commander_schema_drift',
+    ),
+    (
+        # Exact Commander 500 wire shape with plural failure_codes (full JSON)
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["some check"],"failure_codes":["commander_tenant_isolation"]}',
+        'commander_tenant_isolation',
+    ),
+    (
+        # Truncated 120-char response body with plural failure_codes
+        'HTTP 500 {"ok":false,"failed":1,"failure_codes":["commander_settings_write"],"failed_checks":["truncated',
+        'commander_settings_write',
+    ),
+    (
+        # /api/health & service-role failures map to commander_health
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["/api/health responds 200 (status=503)"]}',
+        'commander_health',
+    ),
+    (
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["service-role key is accepted by Supabase"]}',
+        'commander_health',
+    ),
+    (
+        # Complete JSON where warnings mention "settings" but failed_checks is system-info
+        'HTTP 500 {"ok":false,"failed":1,"failed_checks":["system-info reports healthy database"],"warnings":[{"name":"settings"}]}',
+        'commander_system_info',
+    ),
+    (
+        # Generic 500 without Commander failed_checks still falls back to http_500
+        'HTTP 500 Unregistered API key',
+        'http_500',
+    ),
+]
+for detail_sample, expected_sig in commander_cases:
+    actual_sig = d._failure_signature(detail_sample)
+    assert actual_sig == expected_sig, (
+        f'expected _failure_signature({detail_sample!r}) == {expected_sig!r}, got {actual_sig!r}'
+    )
+
+# Existing table-socket-probe signatures must remain completely untouched.
+table_probe_cases = [
+    ('{"outcome":"handshake_timeout","error":"socket never opened within 15000ms"}', 'handshake_timeout'),
+    ('{"outcome":"no_snapshot"}', 'no_snapshot'),
+    ('{"outcome":"closed_before_snapshot"}', 'closed_before_snapshot'),
+    ('{"outcome":"auth_refused"}', 'auth_refused'),
+    ('{"outcome":"table_not_found"}', 'table_not_found'),
+    ('{"outcome":"rate_limited"}', 'rate_limited'),
+    ('{"outcome":"probe_outdated"}', 'probe_outdated'),
+    ('{"outcome":"construct_failed"}', 'construct_failed'),
+    ('{"outcome":"refused"}', 'refused'),
+    ('{"error":"pick-table: zero rows"}', 'pick_table'),
+    ('TIMEOUT after 120s', 'timeout'),
+    ('HTTP 503 from upstream', 'http_503'),
+    ('something completely unknown', 'other'),
+]
+for detail_sample, expected_sig in table_probe_cases:
+    actual_sig = d._failure_signature(detail_sample)
+    assert actual_sig == expected_sig, (
+        f'table-socket-probe regression for {detail_sample!r}: expected {expected_sig!r}, got {actual_sig!r}'
+    )
+
+# End-to-end check: two consecutive Commander failures page with the Commander signature, not http_500.
+d._send_sms = lambda body, **kwargs: (sent.append(body) or True)
+d._critical_record(PROBE, True)
+sent.clear()
+cmd_fail_detail = (
+    'HTTP 500 {"ok":false,"failed":1,'
+    '"failed_checks":["staff-session/verify accepts the signed session (200) (status=500)"]}'
+)
+d._critical_record(PROBE, False, cmd_fail_detail)
+d._critical_record(PROBE, False, cmd_fail_detail)
+assert len(sent) == 1 and 'mostly commander_auth_verify' in sent[0], sent
+d._critical_record(PROBE, True)
+print('commander-failure-signatures: OK')

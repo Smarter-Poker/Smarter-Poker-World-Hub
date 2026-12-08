@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { reportedSpotLink } from '../../lib/academy/reportedSpot.mjs';
 import ReportBugWidget from '../ui/ReportBugWidget';
 import { authedFetch, getAuthUserId } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
@@ -106,26 +107,53 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
 
     // Live arrival: the recipient is a participant of the report conversation,
     // so the same realtime feed Messenger already uses carries each new report.
+    // Never subscribe to unfiltered social_messages when conversationId is absent.
     useEffect(() => {
         if (!isOwner) return undefined;
-        const channel = supabase
-            .channel(`bug-reports:${conversationId || 'pending'}:${Math.random().toString(36).slice(2, 8)}`)
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'social_messages',
-                ...(conversationId ? { filter: `conversation_id=eq.${conversationId}` } : {}),
-            }, (payload) => {
-                if (conversationId || payload?.new?.media_metadata?.kind === 'bug_report') load();
-            })
-            .subscribe();
-        const onVisible = () => { if (document.visibilityState === 'visible') load(); };
-        document.addEventListener('visibilitychange', onVisible);
-        window.addEventListener('focus', onVisible);
+        let wasHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+        let dirtyWhileHidden = false;
+        let lastWakeAt = 0;
+        const channel = conversationId
+            ? supabase
+                .channel(`bug-reports:${conversationId}:${Math.random().toString(36).slice(2, 8)}`)
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'social_messages',
+                    filter: `conversation_id=eq.${conversationId}`,
+                }, () => {
+                    if (document.visibilityState === 'hidden') {
+                        dirtyWhileHidden = true;
+                        return;
+                    }
+                    load();
+                })
+                .subscribe()
+            : null;
+        const wakeIfReturnedFromHidden = () => {
+            if (document.visibilityState !== 'visible') return;
+            if (!wasHidden && !dirtyWhileHidden) return;
+            wasHidden = false;
+            dirtyWhileHidden = false;
+            const now = Date.now();
+            if (now - lastWakeAt < 1000) return;
+            lastWakeAt = now;
+            load();
+        };
+        const onVisibility = () => {
+            if (document.visibilityState === 'hidden') {
+                wasHidden = true;
+                return;
+            }
+            wakeIfReturnedFromHidden();
+        };
+        const onFocus = () => { wakeIfReturnedFromHidden(); };
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('focus', onFocus);
         return () => {
-            document.removeEventListener('visibilitychange', onVisible);
-            window.removeEventListener('focus', onVisible);
-            supabase.removeChannel(channel);
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('focus', onFocus);
+            if (channel) supabase.removeChannel(channel);
         };
     }, [isOwner, conversationId, load]);
 
@@ -337,6 +365,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                     }}>{selected.description || 'No Description Provided'}</div>
                                     <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                                         {[
+                                            ['Open Reported Academy Spot', reportedSpotLink(selected.page)],
                                             ['Open In Messenger', `/hub/messenger?conversation=${selected.conversationId}`],
                                             ['Open Ticket Queue', selected.queueUrl],
                                             ['Open Reporter Profile', selected.profileUrl],

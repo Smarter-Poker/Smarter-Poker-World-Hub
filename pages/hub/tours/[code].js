@@ -27,6 +27,13 @@ import {
   tourPageSchedule,
   upcomingRegistryEvents,
 } from '../../../src/lib/poker-near-me/tourStopCalendar.mjs';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
+import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
+import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
+import { getItineraryEventKey } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { readPnmOfflineCache, writePnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 
 /**
  * A server read that cannot stall the page: the tour page renders from the
@@ -106,11 +113,8 @@ function formatDateRange(startDate, endDate) {
   return startFormatted + ', ' + start.getFullYear() + ' - ' + endFull;
 }
 
-function formatMoney(amount) {
-  if (!amount && amount !== 0) return '';
-  if (amount >= 1000000) return '$' + (amount / 1000000).toFixed(1) + 'M';
-  if (amount >= 1000) return '$' + (amount / 1000).toFixed(0) + 'K';
-  return '$' + amount.toLocaleString();
+function formatMoney(amount, currency = 'USD') {
+  return formatPokerMoney(amount, { currency, compact: true, freeLabel: 'Free', emptyLabel: '' });
 }
 
 function timeAgo(dateStr) {
@@ -161,6 +165,9 @@ function getBuyInTier(amount) {
  */
 export async function getServerSideProps({ params, req, res, query }) {
   const rawCode = String(params?.code || '').trim().replace(/\.(md|ics)$/i, '');
+  if (rawCode === '[code]' || /^\[.+\]$/.test(rawCode)) {
+    return { redirect: { destination: '/hub/poker-tours', permanent: true } };
+  }
   const code = rawCode.toUpperCase();
   if (!/^[A-Z0-9_-]{1,32}$/.test(code)) return { notFound: true };
 
@@ -244,6 +251,18 @@ export async function getServerSideProps({ params, req, res, query }) {
     };
   }
 
+  const acceptHeader = String(req?.headers?.accept || '');
+  const isMarkdownRequested =
+    acceptHeader.includes('text/markdown') ||
+    query?.format === 'md' ||
+    String(params?.code || '').endsWith('.md') ||
+    req?.url?.includes('format=md');
+  const isCalendarRequested =
+    acceptHeader.includes('text/calendar') ||
+    query?.format === 'ics' ||
+    String(params?.code || '').endsWith('.ics') ||
+    req?.url?.includes('format=ics');
+
   // ONE URL FOR A TOUR (AEO phase 3, 2026-09-18). ROUGHRIDER and RRPT are
   // the same tour under two codes, and both pages declared themselves
   // canonical. The sitemap now offers only the registry code; this hands
@@ -254,6 +273,16 @@ export async function getServerSideProps({ params, req, res, query }) {
     tourSourceRegistry?.tours,
   );
   if (canonicalCode && canonicalCode !== code) seo.canonical = tourCanonical(canonicalCode);
+
+  const canonicalTargetCode = canonicalCode && canonicalCode !== code ? canonicalCode : code;
+  if (!isMarkdownRequested && !isCalendarRequested && rawCode !== canonicalTargetCode) {
+    return {
+      redirect: {
+        destination: `/hub/tours/${encodeURIComponent(canonicalTargetCode)}`,
+        permanent: true,
+      },
+    };
+  }
 
   // THE SCHEDULE ON THE SERVER (2026-11-30). This used to print the bundled
   // stops_2026 list with no date filter and no year: on 2026-11-29 the LIPS
@@ -332,12 +361,6 @@ export async function getServerSideProps({ params, req, res, query }) {
     mainEvent: Number.isFinite(buyins?.main_event) ? buyins.main_event : null,
   };
 
-  const acceptHeader = String(req?.headers?.accept || '');
-  const isMarkdownRequested =
-    acceptHeader.includes('text/markdown') ||
-    query?.format === 'md' ||
-    String(params?.code || '').endsWith('.md') ||
-    req?.url?.includes('format=md');
   if (isMarkdownRequested) {
     const { renderTourMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
     const mdStops = stops.map((stop) => (stop.timing === 'past'
@@ -351,11 +374,6 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
-  const isCalendarRequested =
-    acceptHeader.includes('text/calendar') ||
-    query?.format === 'ics' ||
-    String(params?.code || '').endsWith('.ics') ||
-    req?.url?.includes('format=ics');
   if (isCalendarRequested) {
     const { buildTourIcs } = await import('../../../src/lib/poker-near-me/calendarExport.mjs');
     // A calendar file carries only what is still to come.
@@ -380,6 +398,9 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const [activeTab, setActiveTab] = useState('schedule');
   const [eventFilter, setEventFilter] = useState('');
   const [gameFilter, setGameFilter] = useState('all');
+  const [buyinFilter, setBuyinFilter] = useState('all');
+  const [gtdOnly, setGtdOnly] = useState(false);
+  const [eventSort, setEventSort] = useState('default');
   const [selectedStop, setSelectedStop] = useState(null);
 
 
@@ -446,7 +467,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   const swrKey = code && identity === 'known'
     ? `/api/poker/tours?tour_code=${encodeURIComponent(code)}&include_series=true`
     : null;
-  const { data: swrData, isLoading: loading, error } = useSWR(swrKey, async () => {
+  const { data: swrData, isLoading: loading, error, mutate: mutateTour } = useSWR(swrKey, async () => {
     const [tourRes, activityRes, resultsRes, followRes] = await Promise.all([
       fetch('/api/poker/tours?tour_code=' + encodeURIComponent(code) + '&include_series=true').catch(() => ({ ok: false })),
       fetch('/api/poker/activity?page_type=tour&page_id=' + encodeURIComponent(code) + '&limit=10').catch(() => ({ ok: false })),
@@ -458,21 +479,41 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     const aj = activityRes.ok ? await activityRes.json().catch(() => ({})) : {};
     const rj = resultsRes.ok ? await resultsRes.json().catch(() => ({})) : {};
     const fj = followRes.ok ? await followRes.json().catch(() => ({})) : {};
-    return {
+    const tourPayload = {
       tour: tj.data && tj.data.length > 0 ? tj.data[0] : null,
       activities: aj.success ? (Array.isArray(aj.activities || aj.data) ? (aj.activities || aj.data) : []) : [],
       results: rj.success && Array.isArray(rj.data) ? rj.data : [],
       followerCount: fj.success ? (fj.follower_count || 0) : 0
     };
+    if (tourPayload.tour && code && typeof writePnmOfflineCache === 'function') {
+      writePnmOfflineCache(`tour:${code}`, tourPayload);
+    }
+    return tourPayload;
   });
-  const tour = swrData?.tour || null;
-  const activities = swrData?.activities || [];
-  const results = swrData?.results || [];
+  const [offlineTourFallback, setOfflineTourFallback] = useState(null);
+  useEffect(() => {
+    if (!code || swrData) {
+      if (offlineTourFallback) setOfflineTourFallback(null);
+      return;
+    }
+    if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
+      const cached = typeof readPnmOfflineCache === 'function'
+        ? readPnmOfflineCache(`tour:${code}`, { allowExpiredWhenOffline: true })
+        : null;
+      if (cached?.data) setOfflineTourFallback(cached);
+    }
+  }, [code, swrData, error]);
+  const effectiveTourData = swrData || offlineTourFallback?.data || null;
+  const tour = effectiveTourData?.tour || null;
+  const activities = effectiveTourData?.activities || [];
+  const results = effectiveTourData?.results || [];
   const [localFollowerCount, setFollowerCount] = useState(null);
-  const followerCount = localFollowerCount !== null ? localFollowerCount : (swrData?.followerCount || 0);
+  const followerCount = localFollowerCount !== null ? localFollowerCount : (effectiveTourData?.followerCount || 0);
 
-  // Smarter.Poker Standard: fetch full event schedule
-  const scheduleKey = code ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true` : null;
+  // Smarter.Poker Standard: fetch full event schedule (only when tour identity is known)
+  const scheduleKey = code && identity === 'known'
+    ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(code)}&all_stops=true`
+    : null;
   const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null));
   const allStops = scheduleData?.stops || [];
   const currentStop = allStops.find(s => s.stop_type === 'current') || allStops.find(s => s.stop_type === 'next') || null;
@@ -530,6 +571,25 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
         }
       }
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    const rollbackTourFollow = () => {
+      setIsFollowed(prevState);
+      setFollowerCount(prevCount);
+      try {
+        const tourCode = String(code);
+        const followed = JSON.parse(localStorage.getItem('followed-tours') || '[]');
+        const rolled = prevState
+          ? (followed.includes(tourCode) ? followed : [...followed, tourCode])
+          : followed.filter(t => t !== tourCode);
+        localStorage.setItem('followed-tours', JSON.stringify(rolled));
+      } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    };
+    if (!fetchHeaders['Authorization']) {
+      rollbackTourFollow();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('sp:open-quick-signup', { detail: { source: 'tour_follow' } }));
+      }
+      return;
+    }
     fetch('/api/poker/follow', {
       method: 'POST',
       headers: fetchHeaders,
@@ -542,23 +602,15 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     .then(r => r.json())
     .then(data => {
       if (!data.success && data.error !== undefined) {
-        // API rejected — rollback UI to previous state
-        setIsFollowed(prevState);
-        setFollowerCount(prevCount);
-        // Rollback localStorage
-        try {
-          const tourCode = String(code);
-          const followed = JSON.parse(localStorage.getItem('followed-tours') || '[]');
-          const rolled = prevState
-            ? (followed.includes(tourCode) ? followed : [...followed, tourCode])
-            : followed.filter(t => t !== tourCode);
-          localStorage.setItem('followed-tours', JSON.stringify(rolled));
-        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+        rollbackTourFollow();
+      } else {
+        try { busEmit.socialFollowChanged(code, 'tour-detail', { added: newState }); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
       }
     })
-    .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
-    // Emit EventBus event for cross-page reactivity
-    try { busEmit.socialFollowChanged(code, 'tour-detail', { added: newState }); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+    .catch(e => {
+      console.warn('[App] Handled promise rejection:', e?.message || e);
+      rollbackTourFollow();
+    });
   }
 
   function getAnonymousUserId() {
@@ -572,6 +624,48 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     } catch {
       return 'anon-fallback';
     }
+  }
+
+  const [tourItineraryIds, setTourItineraryIds] = useState([]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !code) return;
+    try {
+      const urlItinerary = new URLSearchParams(window.location.search).get('itinerary');
+      if (urlItinerary) {
+        const parsed = urlItinerary.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40);
+        if (parsed.length > 0) {
+          setTourItineraryIds(parsed);
+          return;
+        }
+      }
+      const saved = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:tour:${code}`) || '[]');
+      if (Array.isArray(saved)) setTourItineraryIds(saved.map(String));
+    } catch { /* ignore */ }
+  }, [code, router.asPath]);
+  function toggleTourPlanEvent(evtId) {
+    const key = String(evtId);
+    setTourItineraryIds((prev) => {
+      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key];
+      try {
+        if (typeof window !== 'undefined' && code) {
+          window.localStorage.setItem(`sp_pnm_itinerary_v1:tour:${code}`, JSON.stringify(next));
+        }
+      } catch { /* ignore */ }
+      return next;
+    });
+  }
+  function clearTourPlan() {
+    setTourItineraryIds([]);
+    try {
+      if (typeof window !== 'undefined' && code) {
+        window.localStorage.removeItem(`sp_pnm_itinerary_v1:tour:${code}`);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('itinerary')) {
+          url.searchParams.delete('itinerary');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+      }
+    } catch { /* ignore */ }
   }
 
   function handleShare() {
@@ -597,7 +691,8 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
   }
 
-  const tourColor = TOUR_COLORS[code] || TOUR_COLORS['default'];
+  const upperCode = String(code || seo?.code || '').trim().toUpperCase();
+  const tourColor = TOUR_COLORS[upperCode] || TOUR_COLORS['default'];
   const tourTypeLabel = tour ? (TOUR_TYPE_LABELS[tour.tour_type] || tour.tour_type) : '';
 
   // NOTHING TRUE TO SHOW (2026-09-29). A code with no tour behind it, or a
@@ -658,6 +753,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
       title={seo.title}
       description={seo.description}
       canonical={seo.canonical}
+      ogImage={`https://smarter.poker/api/og/tool-card?tool=tours&title=${encodeURIComponent(seo.name || seo.code || 'Poker Tour')}&statLabel=POKER%20TOUR&statValue=${encodeURIComponent(stops.length > 0 ? `${stops.length} STOPS` : 'SCHEDULE')}`}
       jsonLd={tourSchema({ ...seo, stops: Array.isArray(schemaStops) ? schemaStops : stops })}
       markdownUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.md` : undefined}
       calendarUrl={seo?.canonical ? `https://smarter.poker${seo.canonical}.ics` : undefined}
@@ -748,6 +844,10 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       <Link href="/hub/poker-near-me/lobby" legacyBehavior><a className="breadcrumb-link">Poker Near Me</a></Link>
                       <span className="breadcrumb-sep">/</span>
                     </li>
+                    <li className="breadcrumb-item">
+                      <Link href="/hub/poker-tours" legacyBehavior><a className="breadcrumb-link">Poker Tours</a></Link>
+                      <span className="breadcrumb-sep">/</span>
+                    </li>
                     <li className="breadcrumb-item breadcrumb-current">
                       {tour.tour_name}
                     </li>
@@ -770,6 +870,16 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                       <PokerNearMeConsoleIcon name="share" className="tour-action__icon" />
                       Share
                     </button>
+                    {seo?.canonical && (
+                      <a
+                        href={`webcal://smarter.poker${seo.canonical}.ics`}
+                        className="tour-action share-btn"
+                        title="Subscribe To Tour Schedule Calendar Feed"
+                      >
+                        <PokerNearMeConsoleIcon name="calendar" className="tour-action__icon" />
+                        Subscribe ICS
+                      </a>
+                    )}
                     {shareMessage && <span className="share-message">{shareMessage}</span>}
                   </div>
                 </div>
@@ -864,26 +974,59 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
 
 
               {/* Filter Bar */}
+              {!swrData && offlineTourFallback && typeof VenueOfflineBanner === 'function' && (
+                <VenueOfflineBanner
+                  cachedAt={offlineTourFallback.cachedAt}
+                  isExpired={offlineTourFallback.isExpired}
+                  entityLabel="Tour Schedule"
+                  onRetry={() => mutateTour()}
+                />
+              )}
               {(() => {
-                const srcEvents = currentStop?.events?.length ? currentStop.events
+                const rawSrcEvents = currentStop?.events?.length ? currentStop.events
                   : allEvents.length ? allEvents
                   : registryEvents.map((s, i) => ({
                       event_number: i+1, event_name: s.name, game_type: s.game || 'NLH',
                       buy_in: s.buyin, start_display: s.dates || 'TBD', data_quality: 'pending'
                     }));
+                // Stamp stable itinerary keys BEFORE filtering/sorting so rows toggle the exact event
+                const srcEvents = rawSrcEvents.map((ev, origIdx) => ({
+                  ...ev,
+                  _itineraryKey: getItineraryEventKey(ev, origIdx),
+                }));
+                const hasActiveTourFilter = Boolean(eventFilter || gameFilter !== 'all' || buyinFilter !== 'all' || gtdOnly);
                 const gameTypes = [...new Set(srcEvents.map(e => e.game_type).filter(Boolean))];
-                const filtered = srcEvents.filter(e => {
-                  const nameMatch = !eventFilter || (e.event_name||'').toLowerCase().includes(eventFilter.toLowerCase());
-                  const gameMatch = gameFilter === 'all' || e.game_type === gameFilter;
-                  return nameMatch && gameMatch;
-                });
+                const filtered = srcEvents
+                  .filter(e => {
+                    const nameMatch = !eventFilter || (e.event_name || '').toLowerCase().includes(eventFilter.toLowerCase());
+                    const gameMatch = gameFilter === 'all' || e.game_type === gameFilter;
+                    const b = Number(e.buy_in || 0);
+                    const buyinMatch = buyinFilter === 'all'
+                      || (buyinFilter === 'under500' && b > 0 && b < 500)
+                      || (buyinFilter === '500-2000' && b >= 500 && b <= 2000)
+                      || (buyinFilter === '2000+' && b > 2000);
+                    const gtdMatch = !gtdOnly || Number(e.guarantee || e.guaranteed || 0) > 0;
+                    return nameMatch && gameMatch && buyinMatch && gtdMatch;
+                  })
+                  .sort((a, b) => {
+                    if (eventSort === 'buyin_asc') return (Number(a.buy_in || 9999999) - Number(b.buy_in || 9999999));
+                    if (eventSort === 'buyin_desc') return (Number(b.buy_in || 0) - Number(a.buy_in || 0));
+                    if (eventSort === 'gtd_desc') return (Number(b.guarantee || b.guaranteed || 0) - Number(a.guarantee || a.guaranteed || 0));
+                    return 0;
+                  });
                 return (
                   <>
-                    {srcEvents.length > 5 && (
+                    {srcEvents.length > 0 && srcEvents.length <= 3 && typeof PrintScheduleButton === 'function' && (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+                        <PrintScheduleButton label="Print Schedule" />
+                      </div>
+                    )}
+                    {srcEvents.length > 3 && (
                       <div className="sp-filter-bar">
                         <input
                           className="sp-filter-input"
                           placeholder="Search Events"
+                          aria-label="Search Tour Events"
                           value={eventFilter}
                           onChange={e => setEventFilter(e.target.value)}
                           id="event-search-input"
@@ -893,11 +1036,41 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           value={gameFilter}
                           onChange={e => setGameFilter(e.target.value)}
                           id="game-type-filter"
+                          aria-label="Filter By Game Type"
                         >
                           <option value="all">All Games</option>
                           {gameTypes.map(g => <option key={g} value={g}>{g}</option>)}
                         </select>
-                        <span className="sp-filter-count">{filtered.length} Events</span>
+                        <select
+                          className="sp-filter-select"
+                          value={buyinFilter}
+                          onChange={e => setBuyinFilter(e.target.value)}
+                          aria-label="Filter By Buy-In"
+                        >
+                          <option value="all">All Buy-Ins</option>
+                          <option value="under500">Under $500</option>
+                          <option value="500-2000">$500 - $2,000</option>
+                          <option value="2000+">$2,000+</option>
+                        </select>
+                        <select
+                          className="sp-filter-select"
+                          value={eventSort}
+                          onChange={e => setEventSort(e.target.value)}
+                          aria-label="Sort Tour Events"
+                        >
+                          <option value="default">Sort: Schedule</option>
+                          <option value="gtd_desc">Sort: Highest GTD</option>
+                          <option value="buyin_asc">Sort: Lowest Buy-In</option>
+                          <option value="buyin_desc">Sort: Highest Buy-In</option>
+                        </select>
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#cbd5e1', cursor: 'pointer' }}>
+                          <input type="checkbox" checked={gtdOnly} onChange={e => setGtdOnly(e.target.checked)} />
+                          <span>GTD Only</span>
+                        </label>
+                        <span className="sp-filter-count" aria-live="polite">{filtered.length} Events</span>
+                        {typeof PrintScheduleButton === 'function' && (
+                          <PrintScheduleButton label="Print Schedule" />
+                        )}
                       </div>
                     )}
 
@@ -905,11 +1078,46 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                     {filtered.length === 0 && (
                       <div className="sp-empty">
                         <PokerNearMeConsoleIcon name="calendar" className="tour-state__icon" />
-                        <p>{eventFilter ? `No Events Found Matching "${eventFilter}".` : 'No Events Found. Schedule Coming Soon.'}</p>
+                        <p>
+                          {hasActiveTourFilter
+                            ? (eventFilter ? `No Events Found Matching "${eventFilter}".` : 'No Events Match Your Active Schedule Filters.')
+                            : 'No Events Found. Schedule Coming Soon.'}
+                        </p>
+                        {hasActiveTourFilter && (
+                          <button
+                            type="button"
+                            onClick={() => { setEventFilter(''); setGameFilter('all'); setBuyinFilter('all'); setGtdOnly(false); setEventSort('default'); }}
+                            style={{
+                              marginTop: '10px',
+                              minHeight: '38px',
+                              padding: '6px 14px',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background: 'rgba(2, 132, 199, 0.16)',
+                              color: '#7dd3fc',
+                              fontSize: '13px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Reset Schedule Filters
+                          </button>
+                        )}
                       </div>
                     )}
 
+                    {srcEvents.length > 0 && (
+                      <FestivalItineraryBuilder
+                        title={tour?.tour_name || code || 'Poker Tour'}
+                        events={srcEvents}
+                        selectedIds={tourItineraryIds}
+                        currency={inferCurrencyForEvent(tour || srcEvents[0] || {})}
+                        surface="tour_detail"
+                        onClear={clearTourPlan}
+                      />
+                    )}
                     {filtered.length > 0 && (
+                      <>
                       <div className="sp-event-table-wrap">
                         {/* Column Headers */}
                         <div className="sp-event-header-row">
@@ -927,6 +1135,7 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                           const tier = getBuyInTier(evt.buy_in);
                           const isMain = evt.is_main_event || (evt.event_name||'').toLowerCase().includes('main event');
                           const isHR = evt.is_high_roller || (evt.buy_in >= 25000);
+                          const stableTourEvtKey = getItineraryEventKey(evt, idx);
                           return (
                             <div key={idx} className={`sp-event-row${isMain ? ' sp-event-main' : ''}${isHR ? ' sp-event-hr' : ''}`}>
                               <div className="sp-col-num">
@@ -946,12 +1155,15 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                                 {isHR && !isMain && <span className="sp-flag-badge sp-flag-hr">High Roller</span>}
                                 {evt.is_ladies_event && <span className="sp-flag-badge sp-flag-ladies">Ladies</span>}
                                 {evt.is_seniors_event && <span className="sp-flag-badge sp-flag-seniors">Seniors</span>}
+                                {typeof TournamentValueBadges === 'function' && (
+                                  <TournamentValueBadges tournament={evt} max={2} />
+                                )}
                               </div>
                               <div className="sp-col-buyin">
                                 <span className="sp-buyin-chip" data-tier={tier}>
-                                  {evt.buy_in ? formatMoney(evt.buy_in) : 'TBD'}
+                                  {evt.buy_in ? formatMoney(evt.buy_in, inferCurrencyForEvent(evt)) : 'TBD'}
                                 </span>
-                                {evt.entry_fee > 0 && <span className="sp-fee">+{formatMoney(evt.entry_fee)}</span>}
+                                {evt.entry_fee > 0 && <span className="sp-fee">+{formatMoney(evt.entry_fee, inferCurrencyForEvent(evt))}</span>}
                               </div>
                               <div className="sp-col-date">
                                 <span className="sp-date-val">{evt.start_display || evt.start_date || 'TBD'}</span>
@@ -960,23 +1172,42 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                                 <span className="sp-time-val">{evt.start_time || 'TBD'}</span>
                               </div>
                               <div className="sp-col-latereg">
-                                <span className="sp-latereg-val">{evt.late_registration || '-'}</span>
+                                <span className="sp-latereg-val">{evt.late_registration || (evt.late_reg_levels ? `Level ${evt.late_reg_levels}` : '-')}</span>
                               </div>
                               <div className="sp-col-chips">
                                 <span className="sp-chips-val">{evt.starting_chips_display || (evt.starting_chips ? evt.starting_chips.toLocaleString() : 'TBD')}</span>
                               </div>
-                              <div className="sp-col-gtd">
+                              <div className="sp-col-gtd" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 {evt.guarantee ? (
-                                  <span className="sp-gtd-chip">{formatMoney(evt.guarantee)}</span>
+                                  <span className="sp-gtd-chip">{formatMoney(evt.guarantee, inferCurrencyForEvent(evt))}</span>
                                 ) : <span className="sp-na">-</span>}
+                                <button
+                                  type="button"
+                                  data-testid={`tour-event-plan-btn-${idx}`}
+                                  aria-pressed={tourItineraryIds.includes(stableTourEvtKey)}
+                                  onClick={() => toggleTourPlanEvent(stableTourEvtKey)}
+                                  style={{
+                                    padding: '3px 8px',
+                                    borderRadius: '6px',
+                                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                                    background: tourItineraryIds.includes(stableTourEvtKey) ? '#2563eb' : 'rgba(15, 23, 42, 0.7)',
+                                    color: '#f8fafc',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {tourItineraryIds.includes(stableTourEvtKey) ? 'In Plan' : '+ Plan'}
+                                </button>
                               </div>
                             </div>
                           );
                         })}
                       </div>
+                      </>
                     )}
                     {srcEvents.length > 0 && srcEvents[0]?.data_quality === 'pending' && (
-                      <p className="sp-data-note"><PokerNearMeConsoleIcon name="alert" className="tour-inline-icon" />Showing Registry Data - Live Schedule Scrape Pending</p>
+                      <p className="sp-data-note"><PokerNearMeConsoleIcon name="alert" className="tour-inline-icon" />Preliminary Tour Dates - Full Event Schedule Pending</p>
                     )}
                   </>
                 );
@@ -1094,6 +1325,29 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                   );
                 })}
               </div>
+              {(() => {
+                const pastStops = (allStops || []).filter((st) => st.stop_type === 'past' || st.timing === 'past');
+                if (pastStops.length === 0) return null;
+                return (
+                  <div className="tour-past-editions" style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(148,163,184,0.2)' }}>
+                    <h3 className="section-title" style={{ fontSize: '15px', marginBottom: '10px' }}>Past Editions ({pastStops.length})</h3>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+                      {pastStops.slice(0, 12).map((ps, pIdx) => (
+                        <li key={'past-' + pIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', fontSize: '13px', color: 'rgba(226,232,240,0.82)' }}>
+                          <span>
+                            <strong>{ps.stop_name || ps.name}</strong>
+                            {ps.stop_city || ps.stop_state ? ` (${[ps.stop_city, ps.stop_state].filter(Boolean).join(', ')})` : ''}
+                          </span>
+                          <span>
+                            {formatDateRange(ps.stop_start_date, ps.stop_end_date) || ps.dates || 'Completed'}
+                            {ps.events?.length > 0 ? ` · ${ps.events.length} Events` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
             </PokerNearMePanelShell>
             )}
 

@@ -44,7 +44,7 @@ function readLocalRevengeMap(userId) {
         if (userId && parsed[userId] && typeof parsed[userId] === 'object') {
             return parsed[userId];
         }
-        return parsed;
+        return {};
     } catch (_err) {
         return {};
     }
@@ -266,22 +266,34 @@ export default function TriviaLobbyMasteryBar({ userId = null, authLoading = fal
                     {summary.primaryLeak ? (
                         <Link
                             href={summary.primaryLeak.route}
+                            prefetch={false}
                             className={`${styles.actionLink} ${styles.actionPrimary}`}
                             data-fix-leak-link="true"
                         >
                             Fix Your Leak
                         </Link>
                     ) : null}
+                    {summary.primaryLeak ? (
+                        <Link
+                            href={`/hub/trivia/study?category=${encodeURIComponent(summary.primaryLeak.category)}&drill=1`}
+                            prefetch={false}
+                            className={styles.actionLink}
+                            data-recommended-next-drill="true"
+                        >
+                            {`Recommended Drill: ${summary.primaryLeak.label}`}
+                        </Link>
+                    ) : null}
                     {summary.revengeCount > 0 ? (
                         <Link
                             href="/hub/trivia/study?queue=revenge"
+                            prefetch={false}
                             className={`${styles.actionLink} ${styles.actionRevenge}`}
                             data-revenge-queue-link="true"
                         >
                             {`Revenge Queue (${formatTriviaDisplayNumber(summary.revengeCount)})`}
                         </Link>
                     ) : null}
-                    <Link href="/hub/trivia/stats" className={styles.actionLink}>
+                    <Link href="/hub/trivia/stats" prefetch={false} className={styles.actionLink}>
                         Full Mastery Report
                     </Link>
                 </div>

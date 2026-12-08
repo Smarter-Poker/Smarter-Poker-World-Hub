@@ -834,6 +834,16 @@ export default function SmarterUnlockedWelcomeBanner() {
               <span style={{ color: '#38bdf8', fontSize: 11 }}>{`· ${link.tag}`}</span>
             </Link>
           ))}
+          <Link
+            href="/hub/poker-academy"
+            className={styles.btnSharpSecondary}
+            data-testid="gravity-link-hub-poker-academy"
+            onClick={() => dismiss('gravity-/hub/poker-academy')}
+            style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+          >
+            <span>Zero-To-Hero Poker Academy</span>
+            <span style={{ color: '#4ade80', fontSize: 11 }}>· Always Free Course</span>
+          </Link>
         </div>
       </div>
 

@@ -146,6 +146,8 @@ try {
             .select('id, status, created_at, user_id')
             .eq('page_type', page_type)
             .eq('page_id', pageIdStr)
+            // in-list: bounded 4 active claim statuses aligned with POST blocking check
+            .in('status', ['pending', 'under_review', 'approved', 'verified'])
             .order('created_at', { ascending: false })
             .limit(1);
 

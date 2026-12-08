@@ -105,7 +105,9 @@ export function filterSeriesForRoute(series, nearbyVenues, startDate, endDate) {
 
 export function travelDayNames(startDate, endDate, dayNames) {
   if (!startDate || !endDate || startDate > endDate) return new Set();
-  const spanDays = Math.floor((endDate.getTime() - startDate.getTime()) / DAY_MS) + 1;
+  const startUtc = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  const endUtc = Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  const spanDays = Math.floor((endUtc - startUtc) / DAY_MS) + 1;
   if (spanDays >= 7) return new Set(dayNames);
   const result = new Set();
   for (let offset = 0; offset < spanDays; offset += 1) {

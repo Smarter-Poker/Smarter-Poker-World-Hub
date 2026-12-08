@@ -11,6 +11,170 @@ import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadca
 import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
 import { requestPushNudge } from '../lib/push/enrollment-nudge.mjs';
+// The dock announces incoming messages with this same-tab event
+// (src/lib/messenger/refreshGate.mjs, MESSENGER_ACTIVITY_EVENT). Spelled here
+// rather than imported: this hook is in pages/_app.js's static module graph,
+// which is capped (otc-tier8 law), and the gate module is the dock's.
+export const MESSENGER_ACTIVITY_EVENT = 'sp:messenger-activity';
+
+// Slow drift check for activity no event reports (see CHANGE-DRIVEN BADGES).
+export const UNREAD_DRIFT_CHECK_MS = 120000;
+// No pointer, key, scroll or touch for this long: stop the drift check until
+// the person is back (their first input runs the check it skipped).
+export const UNREAD_IDLE_AFTER_MS = 10 * 60 * 1000;
+const UNREAD_INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+
+// Waitlist offer recovery: closes the mobile lock-screen / tab-resume gap when
+// a `waitlist_seat_open` notification arrived while the Realtime socket was
+// suspended. Checked on authenticated mount, visibility resume, and focus.
+// Matches Club Arena's 60-second seat hold (`fn_offer_open_seat` uses
+// `p_offer_ttl DEFAULT '00:01:00'`) so mobile players unlocking 36-59s after
+// an offer still recover their live hold.
+export const WAITLIST_OFFER_WINDOW_MS = 60_000;
+export const WAITLIST_OFFER_CHECK_THROTTLE_MS = 5_000;
+export const WAITLIST_OFFER_DEDUP_STORAGE_KEY = 'sp:waitlist-offer-navigated';
+const WAITLIST_OFFER_ID_TTL_MS = 5 * 60 * 1000;
+
+export function extractWaitlistOfferTableId(row) {
+    if (!row || row.type !== 'waitlist_seat_open') return null;
+    const data = row.data && typeof row.data === 'object' ? row.data : {};
+    const metadata = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+    const raw = data.table_id || data.tableId || metadata.table_id || metadata.tableId || null;
+    if (raw === null || raw === undefined) return null;
+    const trimmed = String(raw).trim();
+    return trimmed ? trimmed : null;
+}
+
+function readHandledOffers(storage, now) {
+    const map = {};
+    if (!storage) return map;
+    try {
+        const raw = storage.getItem(WAITLIST_OFFER_DEDUP_STORAGE_KEY);
+        if (!raw) return map;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return map;
+        for (const [k, ts] of Object.entries(parsed)) {
+            if (typeof ts !== 'number') continue;
+            const ttl = k.startsWith('id:') ? WAITLIST_OFFER_ID_TTL_MS : WAITLIST_OFFER_WINDOW_MS;
+            if (now - ts < ttl) map[k] = ts;
+        }
+    } catch (_) {
+        // Ignore storage errors (private browsing / restricted iframes).
+    }
+    return map;
+}
+
+function writeHandledOffers(storage, map) {
+    if (!storage) return;
+    try {
+        storage.setItem(WAITLIST_OFFER_DEDUP_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {
+        // Ignore quota or private-mode errors.
+    }
+}
+
+export function tryNavigateToWaitlistOffer(row, opts = {}) {
+    const win = opts.windowObj ?? (typeof window !== 'undefined' ? window : null);
+    if (!win || !win.location) return false;
+    const pathname = String(win.location.pathname || '');
+    if (pathname.startsWith('/hub/club-arena')) return false;
+    if (!row || row.read === true || row.is_read === true) return false;
+
+    const tid = extractWaitlistOfferTableId(row);
+    if (!tid) return false;
+
+    const now = typeof opts.now === 'number' ? opts.now : Date.now();
+    const storage = opts.storage !== undefined ? opts.storage : (() => {
+        try { return win.sessionStorage || null; } catch (_) { return null; }
+    })();
+    const seenMap = opts.seenRef?.current instanceof Map ? opts.seenRef.current : null;
+
+    const idKey = row.id !== undefined && row.id !== null && String(row.id).trim()
+        ? `id:${String(row.id).trim()}`
+        : null;
+    const tableKey = `table:${tid}`;
+
+    // Check in-memory dedup map first.
+    if (seenMap) {
+        if (idKey && seenMap.has(idKey) && now - seenMap.get(idKey) < WAITLIST_OFFER_ID_TTL_MS) return false;
+        if (seenMap.has(tableKey) && now - seenMap.get(tableKey) < WAITLIST_OFFER_WINDOW_MS) return false;
+    }
+
+    // Check sessionStorage dedup map so a Back navigation cannot re-trigger a redirect loop.
+    const persisted = readHandledOffers(storage, now);
+    if (idKey && persisted[idKey] !== undefined) return false;
+    if (persisted[tableKey] !== undefined) return false;
+
+    if (seenMap) {
+        if (idKey) seenMap.set(idKey, now);
+        seenMap.set(tableKey, now);
+    }
+    if (idKey) persisted[idKey] = now;
+    persisted[tableKey] = now;
+    writeHandledOffers(storage, persisted);
+
+    const targetUrl = `/hub/club-arena/table/${encodeURIComponent(tid)}?buyin=1`;
+    if (typeof opts.navigate === 'function') {
+        opts.navigate(targetUrl);
+    } else if (typeof win.location.assign === 'function') {
+        win.location.assign(targetUrl);
+    }
+    return true;
+}
+
+export async function recoverPendingWaitlistOffer({
+    supabaseClient = supabase,
+    userId,
+    identityRef,
+    seenRef,
+    lastCheckRef,
+    windowObj,
+    documentObj,
+    storage,
+    navigate,
+    now = Date.now(),
+    throttleMs = WAITLIST_OFFER_CHECK_THROTTLE_MS,
+    windowMs = WAITLIST_OFFER_WINDOW_MS,
+} = {}) {
+    if (!userId) return false;
+    const doc = documentObj ?? (typeof document !== 'undefined' ? document : null);
+    if (doc && doc.visibilityState === 'hidden') return false;
+    const win = windowObj ?? (typeof window !== 'undefined' ? window : null);
+    if (!win || !win.location) return false;
+    if (String(win.location.pathname || '').startsWith('/hub/club-arena')) return false;
+
+    if (lastCheckRef && now - (lastCheckRef.current || 0) < throttleMs) return false;
+    if (lastCheckRef) lastCheckRef.current = now;
+
+    try {
+        const cutoffIso = new Date(now - windowMs).toISOString();
+        const { data: rows, error } = await supabaseClient
+            .from('notifications')
+            .select('id, type, data, metadata, created_at, read, is_read')
+            .eq('user_id', userId)
+            .eq('type', 'waitlist_seat_open')
+            .not('read', 'is', true)
+            .not('is_read', 'is', true)
+            .gte('created_at', cutoffIso)
+            .order('created_at', { ascending: false })
+            .limit(1);
+
+        if (error || !Array.isArray(rows) || rows.length === 0) return false;
+        if (identityRef && identityRef.current !== userId) return false;
+
+        const row = rows[0];
+        return tryNavigateToWaitlistOffer(row, {
+            windowObj: win,
+            storage,
+            seenRef,
+            navigate,
+            now,
+        });
+    } catch (err) {
+        console.warn('[UnreadProvider] waitlist offer recovery failed:', err?.message || err);
+        return false;
+    }
+}
 
 
 const UnreadContext = createContext({
@@ -31,6 +195,8 @@ export function UnreadProvider({ children }) {
     const identityRef = useRef(userId);
     identityRef.current = userId;
     const refreshSequence = useRef(0);
+    const handledWaitlistOffersRef = useRef(new Map());
+    const lastWaitlistOfferCheckRef = useRef(0);
 
     // Resolve the current user — and KEEP resolving it.
     // BUGFIX (header-audit #4): this was a single localStorage read on mount.
@@ -91,7 +257,19 @@ export function UnreadProvider({ children }) {
         ++refreshSequence.current;
         invalidateHeaderStats();
         if (userId) {
+            lastWaitlistOfferCheckRef.current = 0;
             refreshNotifications();
+
+            const checkPendingWaitlistOffer = () => {
+                void recoverPendingWaitlistOffer({
+                    supabaseClient: supabase,
+                    userId,
+                    identityRef,
+                    seenRef: handledWaitlistOffersRef,
+                    lastCheckRef: lastWaitlistOfferCheckRef,
+                });
+            };
+            checkPendingWaitlistOffer();
 
             // ── Realtime subscription: notifications ───────────────────────
             // BUG-FIX-LIVE-6: subscribe to notifications inserts for THIS user
@@ -124,6 +302,11 @@ export function UnreadProvider({ children }) {
                         // turned off, blocked, or asked within the last day).
                         if (payload.new && payload.new.type === 'new_message') {
                             requestPushNudge('message_received');
+                        }
+                        if (payload.new && payload.new.type === 'waitlist_seat_open') {
+                            tryNavigateToWaitlistOffer(payload.new, {
+                                seenRef: handledWaitlistOffersRef,
+                            });
                         }
                         if (payload.new && payload.new.type === 'live_invite') {
                             const data = payload.new.data || {};
@@ -188,22 +371,58 @@ export function UnreadProvider({ children }) {
                 refreshCounts({ force: true, invalidate: true });
             });
 
-            // Keep the existing visibility-gated observation interval.
+            // CHANGE-DRIVEN BADGES (2026-12-05). This was a forced full
+            // get-header-stats read every 30 seconds per visible tab - about a
+            // dozen database requests each, the World Hub's largest polling
+            // load (2026-12-05 23:00-23:10 UTC edge logs: ~135 header reads in
+            // ten minutes). The badge now refreshes when something happens:
+            //   - a notification row for this user (direct messages write one;
+            //     the realtime channel above),
+            //   - an incoming message the dock's existing realtime listener saw
+            //     (MESSENGER_ACTIVITY_EVENT, same tab, no new subscription),
+            //   - a cross-tab read or notification broadcast,
+            //   - the tab becoming visible again.
+            // The interval stays only as a slow drift check for activity none of
+            // those sees (an invoice written by a database job, a page without
+            // the dock), and it never runs for a hidden tab or an idle person.
+            const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+            let lastInputAt = Date.now();
+            let missedWhileIdle = false;
             const tick = () => {
-                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                if (isHidden()) return;
+                if (Date.now() - lastInputAt > UNREAD_IDLE_AFTER_MS) { missedWhileIdle = true; return; }
                 // force: a drift-correction tick must never be answered from the
                 // shared short-lived result cache.
                 refreshNotifications({ force: true });
             };
-            const interval = setInterval(tick, 30000);
+            const interval = setInterval(tick, UNREAD_DRIFT_CHECK_MS);
+            const onInput = () => {
+                lastInputAt = Date.now();
+                if (missedWhileIdle) { missedWhileIdle = false; tick(); }
+            };
+            const onActivity = () => { if (!isHidden()) scheduleNotifRefresh(); };
 
-            // Catch-up on return. Without this the badge could be up to 30s stale at
-            // precisely the moment the user looks at it.
+            // Catch-up on return. Without this the badge could be stale at
+            // precisely the moment the user looks at it. Also recover any
+            // `waitlist_seat_open` offer that arrived while the socket slept.
             const onVisibility = () => {
-                if (document.visibilityState === 'visible') tick();
+                if (document.visibilityState === 'visible') {
+                    lastInputAt = Date.now();
+                    missedWhileIdle = false;
+                    tick();
+                    checkPendingWaitlistOffer();
+                }
+            };
+            const onWindowFocus = () => {
+                checkPendingWaitlistOffer();
             };
             if (typeof document !== 'undefined') {
                 document.addEventListener('visibilitychange', onVisibility);
+            }
+            if (typeof window !== 'undefined') {
+                window.addEventListener('focus', onWindowFocus);
+                window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
             }
 
             return () => {
@@ -212,6 +431,11 @@ export function UnreadProvider({ children }) {
                 clearInterval(interval);
                 if (typeof document !== 'undefined') {
                     document.removeEventListener('visibilitychange', onVisibility);
+                }
+                if (typeof window !== 'undefined') {
+                    window.removeEventListener('focus', onWindowFocus);
+                    window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
+                    for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);
                 }
                 cleanupUnreadSync();
                 cleanupNotificationSync();

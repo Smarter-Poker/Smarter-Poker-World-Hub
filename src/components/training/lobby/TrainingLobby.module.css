@@ -268,6 +268,13 @@
   .titleBar h1 { font-size: 32px; }
   .shell.shell.shell .helpButton,
   .helpButton { flex-basis: 44px; width: 44px; height: 44px; min-height: 44px; font-size: 30px; }
+  .searchRow, .categoryGrid, .modeGrid, .cardActions { display: flex; flex-wrap: wrap; }
+  .searchWell { flex: 1 1 9.5rem; min-width: min(100%, 9.5rem); }
+  .filtersButton { max-width: 100%; }
+  .shell.shell.shell .categoryGrid > button,
+  .shell.shell.shell .modeGrid > button,
+  .shell.shell.shell .cardActions > button { flex: 1 1 0; min-width: min-content; max-width: 100%; }
+  .shell.shell.shell .categoryGrid > button { flex-basis: calc((100% - 16px) / 3); }
   .launchActions, .searchRow, .categoryGrid, .modeGrid, .utilityRow { gap: 8px; }
   .quickPlay, .assistantAction { min-height: 66px; }
   .shell.shell.shell .quickPlay,

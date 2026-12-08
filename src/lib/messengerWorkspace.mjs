@@ -1,4 +1,5 @@
 import { enrichMessengerClubRelationships } from './messengerClubRelationships.mjs';
+import { invoiceWeekLabel } from './invoiceDisplay.mjs';
 import { compareConversations, conversationHasCounterpart } from './messengerOrganization.mjs';
 // Server-side workspace selection. A page identity or URL is never membership.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,18 +32,32 @@ async function rows(query, label = 'query') {
     return data;
 }
 
-// Read to exhaustion, including when the server applies a smaller page cap.
+// Read to exhaustion with a keyset cursor.
+//
+// A page shorter than PAGE_ROWS is the last page (2026-12-05). This used to
+// ask again after every page and stop only on an empty answer, so a person in
+// four clubs paid a second, always-empty request for each of club_members,
+// clubs, social_pages, social_conversations and accounting_conversations on
+// every badge poll, dock refresh, read receipt and send: about 1,300 of the
+// World Hub's ~7,100 database requests per ten minutes (edge logs, 2026-12-05
+// 23:00-23:10 UTC) returned nothing. A short page can only end early if the
+// gateway caps rows below PAGE_ROWS; production's PostgREST cap is 1,000
+// (largest Content-Range seen: 0-999), and
+// __tests__/messenger-request-volume.test.mjs pins PAGE_ROWS beneath it.
+export const PAGE_ROWS = 200;
+export const POSTGREST_MAX_ROWS = 1000;
 async function pages(makeQuery, key) {
     const result = [];
     let after = null;
     for (;;) {
-        let query = makeQuery().order(key, { ascending: true }).limit(200);
+        let query = makeQuery().order(key, { ascending: true }).limit(PAGE_ROWS);
         if (after) query = query.gt(key, after);
         const next = await rows(query);
         if (!next.length) return result;
         const cursor = next.at(-1)[key];
         if (!cursor || (after && cursor <= after)) fail(503, 'Messenger Pagination Failed');
         result.push(...next);
+        if (next.length < PAGE_ROWS) return result;
         after = cursor;
     }
 }
@@ -155,7 +170,9 @@ export function selectWorkspaceConversations(conversations, accounting, userId, 
         return !invoice;
     }).map(c => {
         const invoice = accounting.get(c.id);
-        return { ...c, isAccounting: !!invoice, requiresAction: invoice?.requiresAction === true, clubId: club?.id || null,
+        const issuerIsThisClub = invoice?.issuer_type === 'club' && invoice.issuer_id === club?.id;
+        return { ...c, ...(issuerIsThisClub && club.name ? { title: club.name + ' Accounting' } : {}),
+            isAccounting: !!invoice, requiresAction: invoice?.requiresAction === true, clubId: club?.id || null,
             // Who sent the documents in a thread this reader RECEIVED. Used only
             // to merge the same issuer's per-club threads in the combined inbox.
             ...(invoice && invoice.recipient_id === userId && invoice.issuer_id ? { accountingIssuerId: invoice.issuer_id } : {}) };
@@ -355,6 +372,64 @@ async function noticeBoardUnreadMap(db, userId, clubs) {
     }
 }
 
+// Open only an existing, visible delivery. An invoice can have separate private
+// copies for several recipients, even when those copies have the same title.
+async function resolveInvoiceQuestion(db, userId, request, clubs) {
+    const { invoiceId, conversationId } = request;
+    if (typeof invoiceId !== 'string' || !UUID.test(invoiceId) || (conversationId != null && (typeof conversationId !== 'string' || !UUID.test(conversationId)))) {
+        fail(400, 'Invalid Invoice');
+    }
+    const { data: status, error } = await db.rpc('fn_messenger_invoice_payment_status', {
+        p_user: userId, p_invoice: invoiceId,
+    });
+    if (error) fail(error.code === '42501' ? 403 : 503, 'Invoice Unavailable');
+    const invoice = status?.invoice;
+    if (!status?.success || !status.payable || invoice?.id !== invoiceId || !invoice.number) fail(404, 'Invoice Unavailable');
+    const deliveries = await pages(() => db.from('accounting_invoice_deliveries').select('message_id,recipient_id').eq('invoice_id', invoiceId), 'recipient_id');
+    const messages = await byIds(db, 'social_messages', 'id,conversation_id,is_deleted,media_metadata', 'id',
+        deliveries.map(d => d.message_id).filter(Boolean));
+    const visible = messages.filter(m => !m.is_deleted && m.media_metadata?.invoice_id === invoiceId
+        && (!conversationId || conversationId === m.conversation_id));
+    const hidden = new Set();
+    for (const batch of idBatches(visible.map(m => m.id))) {
+        for (const row of await rows(db.from('messenger_hidden_messages').select('message_id').eq('user_id', userId).in('message_id', batch))) {
+            hidden.add(row.message_id);
+        }
+    }
+    const memberOf = new Set();
+    for (const batch of idBatches(visible.map(m => m.conversation_id))) {
+        for (const row of await rows(db.from('social_conversation_participants').select('conversation_id').eq('user_id', userId).in('conversation_id', batch))) {
+            memberOf.add(row.conversation_id);
+        }
+    }
+    const candidates = visible.filter(m => !hidden.has(m.id) && memberOf.has(m.conversation_id));
+    const threads = await accountingMap(db, candidates.map(m => m.conversation_id), userId);
+    const choices = new Map();
+    for (const message of candidates) {
+        const thread = threads.get(message.conversation_id);
+        if (!thread || !clubs.some(c => c.id === thread.scope_id) || !isVisibleInvoiceThread(thread, userId, thread.scope_id)) continue;
+        const delivery = deliveries.find(d => d.message_id === message.id && d.recipient_id === thread.recipient_id);
+        if (delivery) choices.set(message.conversation_id, { thread, message });
+    }
+    const options = [...choices.values()];
+    const personal = options.filter(({ thread }) => thread.recipient_id === userId);
+    const eligible = personal.length ? personal : options;
+    if (!eligible.length) fail(404, 'No Existing Invoice Conversation Is Available To This Account.');
+    if (eligible.length > 1) {
+        const people = await byIds(db, 'profiles', 'id,display_name,username', 'id', eligible.map(({ thread }) => thread.recipient_id));
+        return { success: true, question: { invoiceId, choices: eligible.map(({ thread }) => {
+            const profile = people.find(p => p.id === thread.recipient_id);
+            const club = clubs.find(c => c.id === thread.scope_id);
+            return { id: thread.conversation_id, label: [profile?.display_name || profile?.username, club.name].filter(Boolean).join(' · ') };
+        }) } };
+    }
+    const { message } = eligible[0];
+    const workspace = await getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId: message.conversation_id }, { clubs });
+    const week = invoiceWeekLabel(invoice.period_start, invoice.period_end);
+    return { ...workspace, question: { invoiceId, messageId: message.id,
+        text: 'Question about invoice ' + invoice.number + (week ? ' (' + week + ')' : '') + ':' } };
+}
+
 export async function getMessengerWorkspace(db, userId, request, internal = {}) {
     if (request.workspace === 'club' && request.folder === 'statements') {
         const inbox = await getMessengerWorkspace(db, userId, { ...request, folder: 'invoices' }, { ...internal, countsOnly: true });
@@ -362,16 +437,22 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
     }
     const clubs = internal.clubs || await getMessengerClubs(db, userId);
     const workspace = request.workspace || 'social';
+    if (workspace === 'invoice-question') return resolveInvoiceQuestion(db, userId, request, clubs);
     if (workspace === 'dock' || workspace === 'feed') {
         // Global reconnect/inbox reads must cover each currently authorized
         // workspace, including club discussions missed while offline.
-        const [attention, draftStates] = await Promise.all([
+        // One notice-board count for every club (2026-12-05). Each club's
+        // workspace used to ask fn_club_notice_unread_counts for itself, so a
+        // dock refresh for a member of six clubs made six calls where one
+        // answers all of them (the unread summary already worked this way).
+        const [attention, draftStates, noticeUnreadMap] = await Promise.all([
             workspace === 'feed' ? feedAttentionIds(db, userId, clubs) : Promise.resolve(null),
             rows(db.from('messenger_conversation_state').select('conversation_id,draft_text,updated_at')
                 .eq('user_id', userId).neq('draft_text', '').limit(50), 'draft conversations'),
+            noticeBoardUnreadMap(db, userId, clubs),
         ]);
         const feed = workspace === 'feed' ? { window: feedWindow(request.window), pinned: feedPinnedIds(request.pinnedIds), attention } : null;
-        const options = { clubs, countsOnly: true, bothFolders: true, draftStates,
+        const options = { clubs, countsOnly: true, bothFolders: true, draftStates, noticeUnreadMap,
             ...(feed ? { feed } : { recentLimit: DOCK_RECENT_LIMIT }) };
         const workspaces = [await getMessengerWorkspace(db, userId, { workspace: 'social' }, options)];
         for (let start = 0; start < clubs.length; start += DOCK_CLUBS_AT_ONCE) {
@@ -594,7 +675,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
             ...(draftPreviewMap.has(id) ? { draftPreview: draftPreviewMap.get(id) } : {}),
             unreadCount: Number(c.unread_count || 0), last_read_at: c.last_read_at || null,
             isRequest: !!m.is_request, requestSenderId: m.request_sender_id,
-            otherUser: c.other_user_id ? {
+            otherUser: !c.is_group && c.other_user_id ? {
                 id: c.other_user_id, username: name,
                 display_name: name, full_name: name,
                 avatar_url: brand?.club_avatar || c.other_user_avatar,
@@ -643,7 +724,7 @@ export async function getMessengerWorkspace(db, userId, request, internal = {}) 
                 .select('id,is_group,group_name,is_request,request_sender_id').eq('id', resolvedId).limit(1));
             const empty = metadata[0];
             if (empty && (!empty.is_request || empty.request_sender_id === userId)) {
-                const others = await rows(db.from('social_conversation_participants').select('user_id')
+                const others = empty.is_group ? [] : await rows(db.from('social_conversation_participants').select('user_id')
                     .eq('conversation_id', resolvedId).neq('user_id', userId).limit(1));
                 const profiles = others.length ? await rows(db.from('profiles').select('id,username,display_name,avatar_url')
                     .eq('id', others[0].user_id).limit(1)) : [];
@@ -736,6 +817,25 @@ export async function getMessengerUnreadSummary(db, userId) {
     return summary;
 }
 
+
+// Every conversation this reader could open that still holds unread messages,
+// by the exact inbox visibility rules the badge counts with (Mark All Read).
+export async function listUnreadMessengerConversationIds(db, userId) {
+    const clubs = await getMessengerClubs(db, userId);
+    const options = { clubs, countsOnly: true, unreadOnly: true, noticeUnreadMap: {} };
+    const ids = new Set();
+    const keep = list => { for (const c of list || []) if (Number(c?.unreadCount || 0) > 0 && c.id) ids.add(c.id); };
+    keep((await getMessengerWorkspace(db, userId, { workspace: 'social' }, options)).conversations);
+    for (let start = 0; start < clubs.length; start += 4) {
+        const batch = await Promise.all(clubs.slice(start, start + 4).map(club =>
+            getMessengerWorkspace(db, userId, { workspace: 'club', clubId: club.id, folder: 'messages' }, { ...options, bothFolders: true })));
+        for (const workspace of batch) {
+            keep(workspace.folders?.messages);
+            keep(workspace.folders?.invoices);
+        }
+    }
+    return [...ids];
+}
 
 export async function authorizeMessengerConversation(db, userId, conversationId) {
     return getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId }, { authorizeOnly: true });

@@ -23,6 +23,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/poker-hand-rankings';
 const PAGE_URL = 'https://smarter.poker/learn/poker-hand-rankings';
@@ -297,7 +298,7 @@ export default function PokerHandRankingsPage() {
           <div style={styles.badgeRow}>
             <span style={styles.primaryBadge}>Official 10-Tier Hand Hierarchy</span>
             <span style={styles.cyanBadge}>2,598,960 5-Card &amp; 133,784,560 7-Card Combos</span>
-            <a href="/learn/poker-hand-rankings.md" style={styles.mdBadge}>
+            <a href="/learn/poker-hand-rankings.md" rel="nofollow" style={styles.mdBadge}>
               Raw Markdown (.MD)
             </a>
           </div>
@@ -331,6 +332,14 @@ export default function PokerHandRankingsPage() {
             </Link>
           </div>
         </header>
+
+        <AcademyPublicEntryBanner
+          topic="hand-rankings"
+          title="Practice Hand Rankings With Our Endless Showdown Judge Lab"
+          subtitle="Test Kicker Tie-Breakers, Board Plays, And Five-Card Hand Evaluation Under Live Showdown Scenarios In Our Free Interactive Academy Lab."
+          ctaHref="/hub/training/academy/phase-1/course-1-2?tab=lab"
+          ctaLabel="Drill Hand Rankings Free"
+        />
 
         <section style={styles.sectionPlate}>
           <div style={styles.sectionHeader}>

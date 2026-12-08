@@ -342,6 +342,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Home Games', '/hub/home-games'),
             createMenuItem.navigation('Session History', '/hub/session-history'),
             createMenuItem.navigation('Odds Calculator', '/hub/poker-tools'),
+            createMenuItem.navigation('World Hub Passport', '/hub/daily-rewards', MenuIcons.award),
             createMenuItem.navigation('Daily Freerolls', '/freerolls'),
             createMenuItem.navigation('Software Comparisons', '/compare'),
             createMenuItem.divider(),
@@ -403,6 +404,7 @@ export const MENU_CONFIGS = {
             ),
             createMenuItem.divider(),
             createMenuItem.section('Navigation'),
+            createMenuItem.navigation('Poker Academy', '/hub/poker-academy', MenuIcons.training),
             createMenuItem.navigation('Training Library', '/hub/training', MenuIcons.training),
             createMenuItem.navigation('My Progress', '/hub/training/progress', MenuIcons.chart),
             createMenuItem.navigation('Leaderboard', '/hub/training/leaderboard', MenuIcons.trophy),
@@ -1271,6 +1273,7 @@ export const MENU_CONFIGS = {
             createMenuItem.navigation('Messages', '/hub/club-arena/messages'),
             createMenuItem.navigation('Players', '/hub/club-arena/players'),
             createMenuItem.navigation('Cashier', '/hub/club-arena/cashier'),
+            createMenuItem.navigation('Invite Friends', '/hub/poker-arena', MenuIcons.userPlus),
             createMenuItem.navigation('Leaderboard', '/hub/club-arena/leaderboard'),
             // Route names below must match the club-arena SPA's own router.
             // 'hand-history' is singular there — '/hand-histories' was a dead link.

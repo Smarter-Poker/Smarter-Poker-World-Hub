@@ -1,0 +1,198 @@
+.bridge-site {
+  --bridge-ink: #f4f8fc;
+  --bridge-link: #69e7fc;
+  --bridge-dim: #c3cfd8;
+  --bridge-blue: #0477bd;
+  color: var(--bridge-ink);
+  color-scheme: dark;
+  background: #061016;
+  min-height: 100svh;
+  font-family: var(--font-inter), Arial, sans-serif;
+  line-height: 1.4;
+}
+.bridge-site *, .bridge-site *::before, .bridge-site *::after { box-sizing: border-box; }
+.bridge-site :is(button, input, select, textarea) { font: inherit; }
+.bridge-site :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid #82f1ff;
+  outline-offset: 3px;
+}
+.bridge-header {
+  background: #080d13 url('/images/bridge/black-quilted-leather.webp') repeat center / auto 110%;
+  position: relative;
+  z-index: 1;
+}
+.bridge-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #9faeb5 url('/images/bridge/header-chrome-rail.webp') center / 100% 100%;
+}
+.bridge-header-inner {
+  max-width: 1472px;
+  margin: auto;
+  padding: max(5px, env(safe-area-inset-top)) max(4%, env(safe-area-inset-right)) 5px max(4%, env(safe-area-inset-left));
+  min-height: clamp(48px, 11vw, 80px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bridge-brand { width: min(45%, 275px); display: flex; align-items: center; min-height: 44px; }
+.bridge-brand img { width: 100%; height: auto; display: block; }
+.bridge-header-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em;
+  min-height: 44px; min-width: 78px; padding: .15em 1.05em; border-radius: 12px;
+  border: 1px solid #80d9f7; color: white; text-decoration: none; font-weight: 650;
+  background: linear-gradient(#14739d, #063045 12%, #081c29 55%, #122936 84%, #048cca);
+  box-shadow: inset 0 -1px 2px #76dfff, 0 2px 8px #000b;
+}
+.bridge-metal {
+  background: linear-gradient(175deg, #fff 10%, #e9e9e7 28%, #a0a6ac 48%, #fefefe 53%, #a4adb1 72%, #f0f5f6 90%);
+  background-clip: text; -webkit-background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 #dce3e5) drop-shadow(0 2px 0 #3b5961) drop-shadow(0 2px 1px #052128) drop-shadow(0 4px 4px #000);
+  font-family: Arial, Helvetica, sans-serif; font-weight: 850; font-style: italic;
+}
+.bridge-hero {
+  display: grid;
+  background: radial-gradient(ellipse at 45% 30%, #102532 0%, #08151b 38%, #041018 68%, #03090b);
+}
+.bridge-intro { text-align: center; padding: clamp(18px, 4.5vw, 46px) 3% .35rem; }
+.bridge-home .bridge-intro h1 {
+  font-size: clamp(36px, 10.65vw, 102px) !important;
+  letter-spacing: -.047em; line-height: .99; margin: 0;
+}
+.bridge-intro h1 span { display: block; }
+.bridge-intro p { margin: .64em 0 .72em; font-size: clamp(14px, 4.3vw, 39px); font-weight: 700; line-height: 1.23; }
+.bridge-site .bridge-primary {
+  width: 100%; display: flex; justify-content: center; align-items: center;
+  min-height: 50px; padding: .62em 1.1em .82em; border: 0;
+  background: transparent url('/images/bridge/electric-blue-cta-skin.webp') center / 100% 100% no-repeat;
+  color: white; font-weight: 750; font-size: clamp(18px, 5vw, 25px); line-height: 1.16;
+  text-decoration: none; text-align: center; cursor: pointer; text-shadow: 0 2px 3px #031019;
+}
+.bridge-site .bridge-join {
+  width: 94%; max-width: 640px; margin: 0 auto; aspect-ratio: 4.98;
+  font-size: clamp(22px, 6.7vw, 52px); padding: 0 8% .14em;
+}
+.bridge-primary:hover, .bridge-header-action:hover { filter: brightness(1.12); }
+.bridge-primary:active, .bridge-header-action:active { filter: brightness(.94); }
+.bridge-site :is(button, input, select):disabled { opacity: .65; cursor: default; }
+.bridge-scenery, .bridge-scenery img { display: block; width: 100%; }
+.bridge-scenery img { height: auto; }
+.bridge-directory { background: #0b131b; border-block: 1px solid #314452; }
+.bridge-directory > summary { max-width: 1100px; margin: auto; padding: 18px 24px; cursor: pointer; font-weight: 650; }
+.bridge-footer { padding: 20px 16px max(20px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; font-size: .8rem; color: #c2cdd0; }
+.bridge-footer a, .bridge-panel a, .bridge-site .bridge-link { color: var(--bridge-link); text-decoration: underline; text-underline-offset: .14em; }
+.bridge-auth { background-color: #061016; }
+.bridge-auth-stage {
+  min-height: calc(100svh - 48px); display: flex; flex-direction: column; align-items: center;
+  padding: 0 5.7% max(8vw, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, #08192080, #09182217 56%, #06101c26),
+    url('/images/bridge/glass-bridge-scene-992.webp') center / cover;
+}
+.bridge-masthead {
+  flex: none; align-self: stretch; height: clamp(92px, 31vw, 210px);
+  margin: 0 -6.45%; background: #07131d url('/images/bridge/signin-portal-masthead.webp') 50% 50% / cover no-repeat;
+}
+.bridge-auth--account .bridge-auth-stage {
+  padding-top: clamp(14px, 4.4vw, 32px); padding-bottom: clamp(132px, 37vw, 260px);
+  background: #07131b url('/images/bridge/signup-bridge-floor.webp') bottom center / 100% auto no-repeat;
+}
+.bridge-auth--account .bridge-masthead { display: none; }
+.bridge-auth--profile .bridge-masthead { height: clamp(74px, 24vw, 160px); background-image: url('/images/bridge/profile-portal-masthead.webp'); }
+.bridge-panel {
+  width: 100%; max-width: 570px; padding: clamp(18px, 5vw, 40px);
+  position: relative; border: 2px solid transparent; border-radius: 15px;
+  background: linear-gradient(145deg, #071822f7, #07141afc 70%) padding-box,
+    linear-gradient(145deg,#6a7375 0%,#e2f0f2 9%,#2c697d 17%,#7ac6df 37%,#e3e7e6 61%,#4e5f64 70%,#bbc7c6 92%,#182a37) border-box;
+  box-shadow: inset 0 0 0 1px #050b11, inset 0 0 12px #2e78913b, 0 8px 20px #0009;
+}
+.bridge-auth .bridge-panel h1 { font-size: clamp(29px, 8.4vw, 58px) !important; letter-spacing: -.044em; line-height: 1.06; margin: 0 0 .54em; text-align: center; }
+.bridge-progress { text-align: center; margin: -.25rem 0 1.12rem; }
+.bridge-progress p { margin: 0 0 .4em; font-weight: 650; }
+.bridge-progress > div { display: flex; gap: 5px; margin: auto; max-width: 190px; }
+.bridge-progress i { height: 4px; border-radius: 4px; background: #45555e; flex: 1; }
+.bridge-progress i:first-child, .bridge-progress i.is-current { background: #43dced; box-shadow: 0 0 8px #12ccf08a; }
+.bridge-panel form { display: grid; gap: .82rem; min-width: 0; margin: 0; }
+.bridge-fields, .bridge-row { display: flex; align-items: center; gap: .75rem; }
+.bridge-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+.bridge-row { justify-content: space-between; flex-wrap: wrap; }
+.bridge-field { min-width: 0; display: grid; gap: .25rem; }
+.bridge-panel label { color: var(--bridge-ink); }
+.bridge-field > label, .bridge-panel legend { font-weight: 600; }
+.bridge-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.bridge-panel legend { padding: 0; margin: 0 0 .35rem; }
+.bridge-panel :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) {
+  appearance: auto; display: block; width: 100%; min-width: 0; height: 45px;
+  padding: .45rem .65rem; font-size: 16px; line-height: 1.25;
+  border: 1px solid #8c9da8; border-radius: 5px; background: #091722; color: #f1f6fa;
+}
+.bridge-panel input::placeholder { color: #a9b8c3; }
+.bridge-panel input[type=checkbox], .bridge-panel input[type=radio] { accent-color: #129ed2; width: 18px; height: 18px; flex: none; }
+.bridge-check { display: inline-flex; align-items: center; gap: .5em; }
+.bridge-site .bridge-password { position: relative; }
+.bridge-panel .bridge-password input { padding-right: 46px !important; }
+.bridge-password button { position: absolute; top: 0; bottom: 0; right: 0; width: 44px; background: transparent; color: white; border: 0; cursor: pointer; }
+.bridge-panel .bridge-provider, .bridge-panel .bridge-secondary {
+  display: flex; width: 100%; align-items: center; justify-content: center; gap: .6em;
+  border: 1px solid #7c939e; padding: .55em .6em; min-height: 44px; margin: 0;
+  border-radius: 7px; cursor: pointer; font-weight: 650; line-height: 1.2;
+}
+.bridge-panel .bridge-secondary { background: #122637; color: #e9f6ff; }
+.bridge-providers {
+  display: grid; gap: 14px; margin: 18px 0;
+}
+.bridge-panel .bridge-provider {
+  position: relative; min-height: 50px; padding: 12px 40px; border-radius: 10px;
+  font-weight: 650; font-size: 1rem; line-height: 1.4; text-align: center;
+  box-shadow: 0 3px 6px #0005;
+}
+.bridge-panel .bridge-google { background: #fff; border-color: #aab1ba; color: #1f1f1f; }
+.bridge-panel .bridge-facebook { background: #1059ba; border-color: #659adf; color: #fff; }
+.bridge-provider-mark {
+  pointer-events: none; position: absolute; left: 15px; width: 20px; height: 20px;
+  background: center / contain no-repeat;
+}
+.bridge-google .bridge-provider-mark { background-image: url('/images/bridge/google-g.svg'); }
+.bridge-facebook .bridge-provider-mark { background-image: url('/images/bridge/facebook-f.svg'); }
+.bridge-panel .bridge-provider:enabled:hover { filter: brightness(.95); }
+.bridge-panel .bridge-provider:enabled:active { transform: translateY(1px); }
+@media (max-width: 385px) {
+  .bridge-auth-stage:has(.bridge-verification),
+  .bridge-auth-stage:has(.bridge-lobby-link) { padding-inline: 10px; }
+  .bridge-auth-stage:has(.bridge-verification) .bridge-masthead,
+  .bridge-auth-stage:has(.bridge-lobby-link) .bridge-masthead { margin-inline: -10px; }
+  .bridge-panel:has(.bridge-verification),
+  .bridge-panel:has(.bridge-lobby-link) { padding-inline: 12px; }
+}
+.bridge-panel .bridge-link { border: none; padding: 0; background: transparent; font: inherit; cursor: pointer; }
+.bridge-divider { display: flex; align-items: center; justify-content: center; gap: .8em; margin: .75rem 0; font-size: .9rem; }
+.bridge-divider::before, .bridge-divider::after { content: ''; flex: 1; height: 1px; background: #82949f; }
+.bridge-foot { text-align: center; margin: 1rem 0 0; }
+.bridge-feedback { margin: .55em 0; display: block; color: #e1f9ff; }
+.bridge-panel [role=alert] { color: #ffb7b7; }
+@media (min-width: 820px) {
+  .bridge-hero { grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr); min-height: min(80svh, 940px); border-bottom: 1px solid #38505c; }
+  .bridge-intro { align-self: center; padding: 3vw; }
+  .bridge-home .bridge-intro h1 { font-size: clamp(40px, 5.1vw, 90px) !important; }
+  .bridge-intro p { font-size: clamp(17px, 1.8vw, 31px); }
+  .bridge-site .bridge-join { width: 94%; font-size: clamp(23px, 3vw, 42px); }
+  .bridge-scenery img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 55%; }
+  .bridge-auth-stage, .bridge-auth--account .bridge-auth-stage {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(390px,530px); align-items: center;
+    gap: 4vw; padding: 4vh max(5vw,calc((100vw - 1440px)/2)); min-height: calc(100svh - 80px);
+    background: linear-gradient(90deg,transparent 30%,#05101888 70%,#081219da), #07141d url('/images/bridge/glass-bridge-scene-992.webp') left center / auto 115% no-repeat;
+  }
+  .bridge-auth .bridge-masthead { display: none; }
+  .bridge-panel { grid-column: 2; padding: clamp(24px,2.5vw,38px); }
+  .bridge-auth .bridge-panel h1 { font-size: clamp(37px,3.7vw,54px) !important; }
+}
+@media (forced-colors: active) { .bridge-metal { color: CanvasText; filter:none; } .bridge-primary, .bridge-header-action { border: 1px solid ButtonText; } }
+.bridge-panel .bridge-reddit-offer {
+  margin: 0 0 18px; padding: 11px 14px; border: 1px solid #456979;
+  border-inline-start: 3px solid #66c9ed; border-radius: 8px;
+  color: #e2edf3; font-size: .875rem; line-height: 1.45;
+  background: linear-gradient(120deg, #173544, #0b1b25 85%);
+  box-shadow: inset 0 1px 0 #9cdaf326;
+}

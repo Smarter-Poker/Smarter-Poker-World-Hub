@@ -20,6 +20,8 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export const FORMAT_PROFILES = [
   {
@@ -402,6 +404,7 @@ export default function FormatMigrationGuidePage() {
         />
 
         <HubPageSummary page="learn-format-migration-guide" />
+        <AcademyContextualBridge topic="format-migration-guide" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-format-migration-guide"
@@ -449,6 +452,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

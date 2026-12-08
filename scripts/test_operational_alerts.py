@@ -180,6 +180,37 @@ class RunnerMirror(unittest.TestCase):
         for payload in self.CASES:
             self.assertEqual(outcome(runtime.addressed, payload), outcome(alerts.addressed, payload), payload)
 
+    def test_local_runtime_alert_and_resolved_twin_match_proof_contract(self):
+        sent = []
+        def fake_opener(req, timeout=15):
+            sent.append(json.loads(req.data.decode()))
+            class Resp:
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+                def read(self): return b'101'
+            return Resp()
+
+        rid = alerts.record_local_runtime_alert(
+            'local.tour-scraper-runtime', 'tour-source-stale:BORGATA',
+            'DailyDigest.tour_sources_stale', 'warning', {'tour_code': 'BORGATA'},
+            'https://example.supabase.co', 'k' * 40, opener=fake_opener,
+        )
+        self.assertEqual(rid, 101)
+        self.assertEqual(sent[0]['p_status'], 'firing')
+        self.assertEqual(sent[0]['p_payload']['target_task_id'], FLEET)
+
+        tid = alerts.resolve_local_runtime_alert(
+            'local.tour-scraper-runtime', 'tour-source-stale:BORGATA',
+            'DailyDigest.tour_sources_stale', '2026-12-02T23:00:00Z', {'tour_code': 'BORGATA'},
+            'https://example.supabase.co', 'k' * 40, opener=fake_opener,
+        )
+        self.assertEqual(tid, 101)
+        self.assertEqual(sent[1]['p_event_key'], 'tour-source-stale:BORGATA:resolved')
+        self.assertEqual(sent[1]['p_status'], 'resolved')
+        self.assertEqual(sent[1]['p_payload']['resolves'], 'tour-source-stale:BORGATA')
+        self.assertEqual(sent[1]['p_payload']['resolved_at'], '2026-12-02T23:00:00Z')
+        self.assertEqual(sent[1]['p_payload']['target_task_id'], FLEET)
+
 
 if __name__ == '__main__':
     unittest.main()

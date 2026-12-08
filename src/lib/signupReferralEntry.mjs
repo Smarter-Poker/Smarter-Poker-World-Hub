@@ -1,0 +1,31 @@
+import { refFromRedirect, isReferralInput } from './pendingSignupCodes.mjs';
+import { isSafeRelativePath, normalizeInviteCode } from './clubInvite.js';
+import { isArenaInviteCode } from './growth/arenaReferral.mjs';
+
+const first = value => Array.isArray(value) ? value[0] : value;
+export function linkedSignupReferral(query = {}) {
+    const destination = first(query.redirect) || first(query.next);
+    const nestedPath = isSafeRelativePath(destination) && /^\/hub\/club-arena\/invite\//.test(destination) ? new URL(destination, 'https://smarter.poker') : null;
+    const invite = first(query.invite) || nestedPath?.searchParams.get('i');
+    if (invite) return { code: String(invite).trim().toUpperCase(), kind: normalizeInviteCode(invite) ? 'club' : isArenaInviteCode(invite) ? 'arena' : undefined };
+    const ref = first(query.ref);
+    if (String(ref || '').trim().toLowerCase() === 'kingfish') return { code: 'KINGFISH', kind: 'player' };
+    if (isReferralInput(ref) || normalizeInviteCode(ref) || isArenaInviteCode(ref)) return { code: String(ref).trim().toUpperCase() };
+    const nested = nestedPath ? refFromRedirect(destination) : null;
+    if (nested) return { code: nested, kind: 'player' };
+    if (nestedPath?.searchParams.get('ref')?.trim().toLowerCase() === 'kingfish') return { code: 'KINGFISH', kind: 'player' };
+    const alias = first(query.promo) || first(query.code);
+    if (String(alias || '').trim().toLowerCase() === 'kingfish') return { code: 'KINGFISH', kind: 'player' };
+    if (isReferralInput(alias)) return { code: String(alias).toUpperCase() };
+    if (normalizeInviteCode(alias) || isArenaInviteCode(alias)) return { code: String(alias).toUpperCase(), maybePromo: true };
+    return null;
+}
+
+export const REFERRAL_DRAFT_KEY = 'sp-public-signup-referral';
+export async function requestSignupReferral(mode, code = '', kind) {
+    const response = await fetch('/api/auth/signup-referral', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, code, kind }) });
+    const result = await response.json();
+    if (!response.ok) throw Object.assign(new Error(result.error || 'The Referral Code Could Not Be Verified. Please Try Again.'), { status: response.status });
+    return result;
+}

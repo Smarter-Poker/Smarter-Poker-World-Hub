@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   HUD_STATS,
@@ -30,6 +31,7 @@ import {
   hudStatPath,
   renderHudStatDetailMarkdown,
 } from '../../../src/content/learn/hudStats';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function PokerHudStatDetailPage({ statData, allStats = [] }) {
   if (!statData) return null;
@@ -204,6 +206,7 @@ export default function PokerHudStatDetailPage({ statData, allStats = [] }) {
           label={statData.name || statData.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="hud-stats" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context={`learn-hud-stat-${statData.slug}`}
@@ -300,6 +303,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       statData,

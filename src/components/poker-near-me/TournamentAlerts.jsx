@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { normalizeGameName } from './normalize-game';
 import { haversineMiles } from './pnm-utils';
 import { getAccessToken } from '../../lib/authUtils';
+import { buildWebcalFeedUrl } from '../../lib/poker-near-me/tournamentValue.mjs';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from './PokerNearMeConsole';
 
 const GAME_TYPES = ['NLH', 'PLO', 'Mixed', 'Omaha Hi-Lo', 'Stud'];
@@ -123,19 +124,52 @@ function matchesTournament(prefs, tournament, userLocation, venueCoords) {
     return true;
 }
 
+const DEFAULT_ALERT_PREFS = {
+    enabled: false,
+    gameTypes: [],
+    minBuyin: '',
+    maxBuyin: '',
+    distanceMi: 50,
+    days: [],
+    pushEnabled: false,
+};
+
 export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId, authToken, userLocation = null, venues = EMPTY_LIST, requireOnline }) {
-    const [prefs, setPrefs] = useState(() => {
-        const saved = typeof window !== 'undefined' ? loadPrefs() : null;
-        return saved || {
-            enabled: false,
-            gameTypes: [],
-            minBuyin: '',
-            maxBuyin: '',
-            distanceMi: 50,
-            days: [],
-            pushEnabled: false,
-        };
-    });
+    // Initialize identically on server and client to avoid SSR hydration mismatches,
+    // then load saved device preferences and sync from the server after mount.
+    const [prefs, setPrefs] = useState(DEFAULT_ALERT_PREFS);
+    const hydratedPrefsRef = useRef(false);
+
+    useEffect(() => {
+        const saved = loadPrefs();
+        if (saved) setPrefs(prev => ({ ...prev, ...saved }));
+        hydratedPrefsRef.current = true;
+
+        // Hydrate cross-device server preferences when signed in (was write-only)
+        let token = authToken;
+        if (!token) {
+            try { token = getAccessToken(); } catch { token = null; }
+        }
+        if (!token) return;
+        let cancelled = false;
+        fetch('/api/poker/tournament-alerts', {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+                const sp = json?.prefs || json?.preferences;
+                if (cancelled || !sp) return;
+                setPrefs((prev) => ({
+                    ...prev,
+                    gameTypes: Array.isArray(sp.preferred_formats) && sp.preferred_formats.length > 0 ? sp.preferred_formats : prev.gameTypes,
+                    minBuyin: sp.min_buyin != null ? sp.min_buyin : prev.minBuyin,
+                    maxBuyin: sp.max_buyin != null ? sp.max_buyin : prev.maxBuyin,
+                    pushEnabled: typeof sp.notify_via_push === 'boolean' ? sp.notify_via_push : prev.pushEnabled,
+                }));
+            })
+            .catch(() => { /* keep local device prefs cleanly */ });
+        return () => { cancelled = true; };
+    }, [authToken]);
 
     const [matches, setMatches] = useState([]);
     const [showSetup, setShowSetup] = useState(false);
@@ -345,10 +379,15 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     <div className="ta-pref-group">
                         <label>Distance</label>
                         <div className="ta-chips">
-                            {[25, 50, 100, 250].map(d => (
+                            {[25, 50, 100, 150].map(d => (
                                 <button type="button" key={d} className={'ta-chip' + (prefs.distanceMi === d ? ' active' : '')} aria-pressed={prefs.distanceMi === d} onClick={() => setPrefs(p => ({ ...p, distanceMi: d }))}>{d} Mi</button>
                             ))}
                         </div>
+                        {!userLocation && (
+                            <p className="ta-no-matches__hint">
+                                Enable Location To Filter Alert Matches By Distance.
+                            </p>
+                        )}
                     </div>
 
                     <div className="ta-pref-group">
@@ -376,14 +415,38 @@ export default function TournamentAlerts({ dailyTournaments = EMPTY_LIST, userId
                     {matches.slice(0, 10).map((t, i) => (
                         <div key={i} className="ta-match-card">
                             <div className="ta-match-header">
-                                <span className="ta-match-name">{t.name || t.tournament_name || 'Tournament'}</span>
+                                {t.venue_id ? (
+                                    <a href={`/hub/venues/${encodeURIComponent(String(t.venue_id))}`} className="ta-match-name">
+                                        {t.name || t.tournament_name || 'Tournament'}
+                                    </a>
+                                ) : (
+                                    <span className="ta-match-name">{t.name || t.tournament_name || 'Tournament'}</span>
+                                )}
                                 {t.buy_in > 0 && <span className="ta-match-buyin">${t.buy_in}</span>}
                             </div>
                             <div className="ta-match-details">
-                                {t.venue_name && <span>{t.venue_name}</span>}
-                                {t.game_type && <span> · {t.game_type}</span>}
-                                {t.start_time && <span> · {t.start_time}</span>}
-                                {t.day_of_week && <span> · {t.day_of_week}</span>}
+                                <span>
+                                    {t.venue_name && <span>{t.venue_name}</span>}
+                                    {t.game_type && <span> · {t.game_type}</span>}
+                                    {t.start_time && <span> · {t.start_time}</span>}
+                                    {t.day_of_week && <span> · {t.day_of_week}</span>}
+                                </span>
+                                {t.venue_id && /^\d+$/.test(String(t.venue_id)) && (
+                                    <span className="ta-match-links">
+                                        <a
+                                            href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`}
+                                            className="ta-chip small"
+                                        >
+                                            Calendar (ICS)
+                                        </a>
+                                        <a
+                                            href={buildWebcalFeedUrl(`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(t.venue_id))}`)}
+                                            className="ta-chip small"
+                                        >
+                                            Subscribe Live
+                                        </a>
+                                    </span>
+                                )}
                             </div>
                         </div>
                     ))}

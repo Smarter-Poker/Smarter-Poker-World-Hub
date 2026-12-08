@@ -130,6 +130,7 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
         title="US State Poker Laws, Taxes And Cardrooms"
         description="Live And Online Poker Laws Across All 50 US States & DC: Legal Age (18+ Vs 21+), State Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
         canonical={STATES_BASE_PATH}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=US%20State%20Poker%20Laws%20%26%20Taxes&statLabel=JURISDICTIONS&statValue=50%20STATES%20%2B%20DC"
         jsonLd={jsonLd}
       />
 
@@ -181,6 +182,12 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
             </Link>
             <Link href="/tools/rake-calculator" style={styles.crossBtnOutline}>
               Live Cash Rake Calculator
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms Side-By-Side
+            </Link>
+            <Link href="/hub/daily-tournaments" style={styles.crossBtnOutline}>
+              Daily Tournaments
             </Link>
           </div>
         </header>
@@ -283,7 +290,10 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
                   <Link href={stateGuidePath(s.slug)} style={styles.readGuideLink}>
                     View {s.name} Laws &amp; Tax Guide
                   </Link>
-                  <Link href="/hub/poker-near-me/lobby" style={styles.toolLink}>
+                  <Link
+                    href={listedVenueCount(s.code, byState) > 0 ? `/hub/poker-near-me/in/${s.code.toLowerCase()}` : '/hub/poker-near-me/lobby'}
+                    style={styles.toolLink}
+                  >
                     Live Rooms
                   </Link>
                 </div>
@@ -318,7 +328,7 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
           title="US State Poker Legality, Tax Rates, Rake & Room Directory Hub"
           canonicalUrl={STATES_URL}
           badgeType="research"
-          badgeLabel="15-State Regulatory Index"
+          badgeLabel="51-Jurisdiction Regulatory Index"
           badgeValue="Laws, Taxes & Rake Models"
           summary="Live And Online Poker Laws Across All 50 US States & DC: Legal Age (18+ Vs 21+), State Tax Rates, W-2G Rules, Rake Models, And Active Cardrooms."
           publishedYear="2026"

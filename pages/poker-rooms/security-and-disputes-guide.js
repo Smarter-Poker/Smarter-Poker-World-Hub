@@ -176,6 +176,7 @@ export async function getServerSideProps(context) {
   if (isMarkdownRequested) {
     const mdContent = renderSecurityAndDisputesMarkdown();
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
     res.end();
@@ -239,6 +240,7 @@ export default function PokerSecurityAndDisputesGuidePage() {
         title="Poker Floor Security And Disputes Guide"
         description="Comprehensive Live Poker Reference On Calling The Floor, Surveillance Camera Reviews, $10,000 FinCEN CTR Cage Compliance, Safe Deposit Boxes, And Angle-Shoot Remedies."
         canonical={canonicalPath}
+        ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Live%20Poker%20Security%20%26%20Disputes&statLabel=PROTOCOLS&statValue=TDA%20%2B%20FINCEN"
         jsonLd={jsonLd}
       />
 
@@ -286,6 +288,12 @@ export default function PokerSecurityAndDisputesGuidePage() {
             </Link>
             <Link href="/tools/poker-tax-calculator" style={styles.crossBtnOutline}>
               US Poker Tax &amp; W-2G Calculator
+            </Link>
+            <Link href="/hub/poker-near-me/lobby" style={styles.crossBtnOutline}>
+              Interactive Live Venue Map
+            </Link>
+            <Link href="/hub/poker-near-me/compare" style={styles.crossBtnOutline}>
+              Compare Rooms
             </Link>
           </div>
         </header>
@@ -367,7 +375,7 @@ export default function PokerSecurityAndDisputesGuidePage() {
 
         <GeoCitationCapsule
           title="Live Casino Floor Dispute Escalation, Surveillance Review & FinCEN CTR Standard"
-          claim="Under Poker TDA And Robert Rules Of Poker Standards, Any Floor RulingOr Pot Reconstruction Must Be Requested Before The Next Hand Deal Begins, And Any Cash Transaction Exceeding $10,000 In A Single Gaming Day Triggers Mandatory FinCEN Form 112 Currency Transaction Reporting (CTR)."
+          claim="Under Poker TDA And Robert Rules Of Poker Standards, Any Floor Ruling Or Pot Reconstruction Must Be Requested Before The Next Hand Deal Begins, And Any Cash Transaction Exceeding $10,000 In A Single Gaming Day Triggers Mandatory FinCEN Form 112 Currency Transaction Reporting (CTR)."
           metricLabel="Statutory & Floor Standards"
           metricValue="2024/2026 Poker TDA + RROP v11 + 31 CFR 1021.311"
           formulaText="Dispute Escalation Chain: Table Dealer -> Floor Supervisor -> Poker Room Manager -> State/Tribal Gaming Agent"
@@ -408,7 +416,7 @@ export default function PokerSecurityAndDisputesGuidePage() {
           ]}
         />
 
-        <HubPageSummary page="learn-poker-as-a-business" path={canonicalPath} />
+        <HubPageSummary page="poker-rooms-security-and-disputes-guide" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
           <SmarterAccountUnlockGate
@@ -566,7 +574,7 @@ const styles = {
   tdEmerald: { padding: '12px', color: '#34d399', lineHeight: 1.55 },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(310px, 100%), 1fr))',
     gap: 16,
   },
   colBox: {

@@ -38,7 +38,7 @@ const quote = Object.freeze({
     questionCount: 20,
     humanFirst: true,
     horseWaitSeconds: { min: 20, max: 45 },
-    horseLabel: 'Smarter Horse',
+    horseLabel: 'House Player',
     cancellation: 'search_only_before_match',
     tie: 'stake_refund',
 });
@@ -340,7 +340,7 @@ test('PvP history is bounded, viewer-scoped through the API, horse-disclosed and
     assert.match(pvpExperience, /requestPvp\('history',[\s\S]*?params: \{ offset, limit: 5 \}/);
     assert.match(pvpExperience, /function PvpHistory\(/);
     assert.match(pvpExperience, /<h2 id="pvp-history-title"[\s\S]*?>Match History<\/h2>/);
-    assert.match(pvpExperience, /item\.opponent\?\.isHorse \? 'Smarter Horse'/);
+    assert.match(pvpExperience, /item\.opponent\?\.isHorse \? 'House Player'/);
     assert.match(pvpExperience, /<ResultReceipts result=\{item\}/);
     assert.match(pvpExperience, /label="Older Matches"/);
     assert.match(pvpExperience, /label="Newer Matches"/);

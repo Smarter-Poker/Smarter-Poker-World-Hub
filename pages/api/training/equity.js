@@ -52,10 +52,13 @@ export { calcEquity, normalizeEquityVariant };
 
 export default async function handler(req, res) {
   try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
       withTiming(res);
       if (!applyRateLimit(req, res, LIMITS.write)) return;
 
       if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
           return res.status(405).json({ success: false, error: 'POST only' });
       }
 

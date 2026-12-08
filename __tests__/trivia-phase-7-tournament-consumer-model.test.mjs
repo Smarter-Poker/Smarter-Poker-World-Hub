@@ -222,7 +222,7 @@ test('responsive tournament view selectors use honest native button semantics', 
     const tabsEnd = sections.indexOf('export function TournamentEventLedger', tabsStart);
     assert.ok(tabsStart >= 0 && tabsEnd > tabsStart);
     const tabs = sections.slice(tabsStart, tabsEnd);
-    assert.match(tabs, /<nav className="tt-tabs" aria-label="Nightly Tournament Views">/);
+    assert.match(tabs, /<nav\s+className="tt-tabs"\s+aria-label="Nightly Tournament Views"/);
     assert.match(tabs, /type="button"[\s\S]{0,160}aria-pressed=\{value === tab\.id\}/);
     assert.doesNotMatch(tabs, /role="tab(?:list)?"|aria-controls|aria-selected/,
         'a responsive view switcher must not claim an APG tab relationship that desktop does not render');
@@ -245,9 +245,10 @@ test('history opens the selected event summary and receipt without the eight-day
     assert.doesNotMatch(action, /nightlyRequest\('schedule'/);
 });
 
-test('every horse and current bracket path is disclosed exactly', () => {
-    assert.equal(participantLabel({ displayName: 'RiverBot', participantKind: 'horse' }), 'RiverBot (Smarter Horse)');
-    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'Smarter Horse');
+test('no opponent is ever named or labelled Horse, and the bracket path is exact', () => {
+    assert.equal(participantLabel({ displayName: 'RiverBot', participantKind: 'horse' }), 'RiverBot');
+    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'House Player');
+    assert.equal(participantLabel({ displayName: 'Horse 014', participantKind: 'horse' }), 'House Player');
     assert.deepEqual([...currentPathMatchupIds({ history: [{ matchupId: 'past' }], current: { matchupId: 'now' } })], ['past', 'now']);
     assert.match(sections, /participantLabel\(seat\)/);
     assert.match(sections, /participantLabel\(opponent\)/);

@@ -16,7 +16,7 @@ import { supabase } from '../../../src/lib/supabase';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import PageTransition from '../../../src/components/transitions/PageTransition';
-import { getAuthUser } from '../../../src/lib/authUtils';
+import { getAuthUser, authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
@@ -26,6 +26,7 @@ import { TrainingConsoleSkeleton } from '../../../src/components/training/consol
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
+import AcademyGraduateBadge from '../../../src/components/training/academy/AcademyGraduateBadge';
 
 
 
@@ -120,6 +121,7 @@ export default function TrainingProgress() {
   const requestRef = useRef(null);
   const inFlightRef = useRef(false);
   const [user, setUser] = useState(null);
+  const [academyProgress, setAcademyProgress] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -316,6 +318,223 @@ export default function TrainingProgress() {
     return unsub;
   }, [loadProgress]);
 
+  // Load Zero-To-Hero Poker Academy progress strictly when a verified access token exists.
+  useEffect(() => {
+    let active = true;
+    const token = getAccessToken();
+    if (!token) {
+      setAcademyProgress(null);
+      return undefined;
+    }
+    (async () => {
+      try {
+        const res = await authedFetch('/api/training/academy/progress');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data?.success) {
+          setAcademyProgress(data);
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[progress] academy progress read skipped:', err?.message || err);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const academyCompletedCount = Number(academyProgress?.summary?.completedLessonsCount || 0);
+  const academyTotalLessons = Number(academyProgress?.summary?.totalLessonsCount || 100);
+  const academyCompletionPct = Number(academyProgress?.summary?.overallCompletionPct || 0);
+  const academyCurrentDay = Number(academyProgress?.enrollment?.currentDay || 1);
+  const academyFeltLabCleared = Number(
+    academyProgress?.summary?.feltLabTiersClearedCount ??
+      academyProgress?.labSummary?.feltLabTiersCleared?.length ??
+      0
+  );
+  const hasAcademyProgress = Boolean(
+    user &&
+      (academyCompletedCount > 0 ||
+        academyProgress?.enrollment?.graduatedAt ||
+        academyProgress?.summary?.capstonePassed)
+  );
+
+  const academyProgressCard = (
+    <section
+      aria-label="Zero-To-Hero Poker Academy Progress"
+      style={{
+        padding: 18,
+        borderRadius: 8,
+        background:
+          'linear-gradient(135deg, rgba(0, 212, 255, 0.12) 0%, #0B1220 55%, rgba(56, 189, 248, 0.1) 100%)',
+        border: hasAcademyProgress
+          ? '1px solid rgba(74, 222, 128, 0.36)'
+          : '1px solid rgba(0, 212, 255, 0.32)',
+        display: 'grid',
+        gap: 12,
+        marginBottom: 18,
+      }}
+    >
+      {hasAcademyProgress ? (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'grid', gap: 4 }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: '#00D4FF',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                }}
+              >
+                Zero-To-Hero Poker Academy
+              </span>
+              <strong style={{ fontSize: 17, color: '#F8FAFC' }}>
+                Day {academyCurrentDay} Of 30 - {academyCompletedCount} / {academyTotalLessons} Lessons ({academyCompletionPct}%)
+              </strong>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <AcademyGraduateBadge
+                graduatedAt={academyProgress?.enrollment?.graduatedAt}
+                capstonePassed={academyProgress?.summary?.capstonePassed}
+                certificateCode={academyProgress?.enrollment?.certificateCode}
+              />
+
+              <Link
+                href="/hub/training/academy"
+                style={{
+                  minHeight: 42,
+                  padding: '0 16px',
+                  borderRadius: 6,
+                  background: '#00D4FF',
+                  color: '#06101F',
+                  fontSize: 13,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                Continue Academy
+              </Link>
+            </div>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="Zero-To-Hero Poker Academy Completion"
+            aria-valuenow={academyCompletionPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{
+              height: 8,
+              borderRadius: 4,
+              background: 'rgba(148, 163, 184, 0.2)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${academyCompletionPct}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, #00D4FF 0%, #4ADE80 100%)',
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12.5, color: '#CBD5E1' }}>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: '#06101F',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                color: '#BAE6FD',
+                fontWeight: 700,
+              }}
+            >
+              {countLabel(academyCompletedCount, 'Lesson')} Complete
+            </span>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: '#06101F',
+                border: '1px solid rgba(74, 222, 128, 0.34)',
+                color: '#86EFAC',
+                fontWeight: 700,
+              }}
+            >
+              Felt Lab Tiers Cleared: {academyFeltLabCleared} / 5
+            </span>
+          </div>
+        </>
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'grid', gap: 4 }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: '#00D4FF',
+                textTransform: 'uppercase',
+                letterSpacing: '0.07em',
+              }}
+            >
+              Zero-To-Hero Poker Academy
+            </span>
+            <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
+              New To Poker? Start The Free 30-Day Zero-To-Hero Academy
+            </strong>
+            <span style={{ fontSize: 13, color: '#CBD5E1' }}>
+              Learn Hand Rankings, Live Rules, Pot Odds &amp; Strategy Across 100 Lessons And 10 Interactive Labs.
+            </span>
+          </div>
+
+          <Link
+            href="/hub/training/academy"
+            style={{
+              minHeight: 42,
+              padding: '0 16px',
+              borderRadius: 6,
+              background: '#00D4FF',
+              color: '#06101F',
+              fontSize: 13,
+              fontWeight: 800,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            Start Day 1
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+
   const offlineNotice = !isOnline && (
     <div role="status" data-offline-banner="true" className={sd.notice}>
       Offline. Progress Updates Will Resume After Reconnection.
@@ -352,11 +571,12 @@ export default function TrainingProgress() {
         {frame(
           <>
             {offlineNotice}
+            {academyProgressCard}
             <TrainerEmptyState
               variant="locked"
               title="Sign In To View Your Progress"
               message="Track Your Accuracy, Streaks, And Weak Spots Once You Sign In."
-              cta={{ label: 'Sign In', onClick: () => { try { window.location.href = '/auth/login'; } catch (_) { if (typeof console !== "undefined" && console.warn) console.warn(`[progress] swallowed:`, _); /* TRAIN-CATCH-FIX-1 */ } } }}
+              cta={{ label: 'Sign In', onClick: () => { router.push(`/auth/login?redirect=${encodeURIComponent(router.asPath)}`); } }}
             />
           </>
         )}
@@ -396,6 +616,9 @@ export default function TrainingProgress() {
           <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); setLoading(true); loadProgress(); }} />
 
           {offlineNotice}
+
+          {/* Zero-To-Hero Poker Academy Progress Card */}
+          {academyProgressCard}
 
           {/* Overall Stats */}
           <div className={`sp-journey-stat-grid ${sd.metrics} ${sd.metricsWide}`}>

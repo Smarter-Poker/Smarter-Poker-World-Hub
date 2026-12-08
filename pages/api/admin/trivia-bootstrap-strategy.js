@@ -24,10 +24,10 @@ const RUN_BUDGET_MS = 240000;
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) {
-            throw new Error('SUPABASE_SERVICE_ROLE_KEY missing - bootstrap cannot write to trivia_questions');
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        if (!url || !key) {
+            throw new Error('NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing - bootstrap cannot write to trivia_questions');
         }
         _supabase = createClient(url, key);
     }
@@ -199,6 +199,10 @@ Return ONLY a valid JSON array:
 export default async function handler(req, res) {
   try {
       res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.setHeader('Allow', 'POST');
+      if (req.method !== 'POST') {
+          return res.status(405).json({ success: false, error: 'method_not_allowed' });
+      }
       if (!applyRateLimit(req, res, LIMITS.write)) return;
       // Header-only, fail-closed auth (the old check authenticated the literal
       // header 'Bearer undefined' whenever CRON_SECRET was unset).

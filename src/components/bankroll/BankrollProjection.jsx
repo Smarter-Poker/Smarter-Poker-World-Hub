@@ -4,7 +4,7 @@
  */
 
 import { GRADIENTS, METAL } from './metalStyles';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { motion } from 'framer-motion';
@@ -29,11 +29,16 @@ export default function BankrollProjection({ userId, currentBankroll = 0, bankro
     useModalHistory(true, onClose);
     // Tap outside closes; a drag that merely ends outside does not.
     const scrim = useScrimDismiss(onClose);
+    useEffect(() => {
+        const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
 
     const sessionsValid = Number.isInteger(settings.sessionsPerWeek) && settings.sessionsPerWeek >= 1 && settings.sessionsPerWeek <= 21;
 
     async function runProjection() {
-        if (!userId || !sessionsValid) return;
+        if (!userId || !sessionsValid || isLoading) return;
 
         setIsLoading(true);
         setError(null);
@@ -81,6 +86,7 @@ export default function BankrollProjection({ userId, currentBankroll = 0, bankro
                 className="bankroll-modal"
                 role="dialog"
                 aria-modal="true"
+                aria-labelledby="bankroll-projection-title"
                 initial={{ scale: 0.9, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 style={styles.modal}
@@ -88,7 +94,7 @@ export default function BankrollProjection({ userId, currentBankroll = 0, bankro
             >
                 <div className="bankroll-sheet-handle" aria-hidden="true" />
                 <div className="bankroll-modal-header" style={styles.header}>
-                    <h2 style={styles.title}>Bankroll Projection</h2>
+                    <h2 id="bankroll-projection-title" style={styles.title}>Bankroll Projection</h2>
                     <button type="button" onClick={onClose} aria-label="Close" className="bankroll-modal-close sp-icon-btn" style={styles.closeBtn}>×</button>
                 </div>
                 <div className="bankroll-modal-body" style={styles.body}>

@@ -316,6 +316,11 @@ async function pageSpecificFixes(page: Page, key: string) {
     await expect(toggle).toHaveAttribute('aria-pressed', text === 'On' ? 'true' : 'false');
   }
   if (key === 'more') {
+    // The final calculator is intentionally lazy. At a tall desktop viewport,
+    // its sentinel can sit outside WebKit's observer root after preceding
+    // stacked panels expand. Exercise the actual jump control that mounts it.
+    await page.getByRole('navigation', { name: 'Discovery tools' })
+      .getByRole('button', { name: /Trip Cost/i }).click();
     for (const tool of ['.road-trip-planner', '.trip-calc', '.near-me-feed', '.tournament-alerts', '.social-layer', '.peak-activity-heatmap']) {
       await expect(page.locator(tool).first(), `Discovery Tools mounts ${tool}`).toBeAttached({ timeout: 30_000 });
     }

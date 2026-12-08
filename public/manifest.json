@@ -23,6 +23,18 @@
       "url": "/hub/poker-near-me/lobby"
     },
     {
+      "name": "Tonight's Daily Tournaments",
+      "short_name": "Tournaments",
+      "description": "Live Daily Poker Tournaments And Late-Reg Windows",
+      "url": "/hub/daily-tournaments"
+    },
+    {
+      "name": "Compare Poker Rooms",
+      "short_name": "Compare Rooms",
+      "description": "Compare Live Cash Games, Rake Models, And Schedules Side By Side",
+      "url": "/hub/poker-near-me/compare"
+    },
+    {
       "name": "Poker Odds Calculator",
       "short_name": "Odds Calc",
       "description": "Calculate Exact Equity And Pot Odds",

@@ -8,6 +8,25 @@
  * a villain bet 2.5bb while the pill says the pot is 1.5bb.
  */
 
+/** Pio v31 records the street-opening pot and stacks separately from bets
+ * already on the felt. Only its two postflop players have seat-mapped stacks.
+ */
+export function solverFeltAmounts(scenario) {
+    if (scenario?.solverTableExplicit !== true) return null;
+    const { pot, heroStack, villainStack, heroCommittedTotal, villainCommittedTotal, toCall } = scenario;
+    if (![pot, heroStack, villainStack, heroCommittedTotal, villainCommittedTotal, toCall]
+        .every(value => Number.isFinite(value) && value >= 0) || pot <= 0
+        || heroCommittedTotal > heroStack || villainCommittedTotal > villainStack) return null;
+    const round = value => Math.round(value * 1e6) / 1e6;
+    return {
+        centerPot: pot,
+        livePot: round(pot + heroCommittedTotal + villainCommittedTotal),
+        heroBehind: round(heroStack - heroCommittedTotal),
+        villainBehind: round(villainStack - villainCommittedTotal),
+        toCall,
+    };
+}
+
 /** The blind a seat posts before anyone acts, in big blinds. */
 function postedBlind(name) {
     const n = String(name || '').toUpperCase();

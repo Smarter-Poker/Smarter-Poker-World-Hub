@@ -37,13 +37,19 @@ import {
     currentIssuePeriod,
     formatChipsOnly,
     formatPeriodLabel,
+    isMagazineFallbackImageUrl,
     isValidIssuePeriod,
+    isVanguardPlateImageUrl,
+    isVanguardPlateVaultRecord,
+    magazineImageAssetKey,
     normalizeIssueManifest,
     normalizeSignaturePageCount,
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL } from './imageVault.mjs';
 import { finalizeMagazineIssueManifest } from './magazineArtDirection.mjs';
+import { HAND_OF_MONTH_SOURCE_TYPE, buildHandOfMonthSpot } from './handOfTheMonth.mjs';
+import { hasWeakHeadline, runMagazineQualityGate } from './magazineQualityGate.mjs';
 import { buildCleanNonEchoingDeck, stripScraperBylinePrefix } from './vaultHarvester.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,6 +102,110 @@ function dedupeByKey(list, getKey) {
         out.push(item);
     }
     return out;
+}
+
+/** Vault sections whose pictures are cards, thumbnails or brand art, never story photographs. */
+const NON_STORY_PHOTO_SECTIONS = new Set([
+    'video_highlight',
+    'strategy_spot',
+    'trivia_quiz',
+    'platform_highlight',
+    'poy_snapshot',
+    'tournament_result',
+    'featured_venue',
+    'series_calendar',
+]);
+
+/**
+ * True when a vault row carries a real photograph: a vaulted picture that is
+ * neither the generic fallback nor a generated editorial plate (by row flag,
+ * plate size or `plate-` file name).
+ */
+export function hasRealVaultPhoto(item) {
+    if (!item || typeof item !== 'object') return false;
+    const web = String(item.vaulted_image_url || '').trim();
+    if (!web || isMagazineFallbackImageUrl(web)) return false;
+    if (isVanguardPlateVaultRecord(item)) return false;
+    return !isVanguardPlateImageUrl(web) && !isVanguardPlateImageUrl(item.vaulted_master_url);
+}
+
+/** Stable reorder: rows with a real photo first, plates and photo-less rows after, each group in its given order. */
+export function rankVaultItemsByRealPhoto(items = [], hasReal = hasRealVaultPhoto) {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    return [...list.filter((i) => hasReal(i)), ...list.filter((i) => !hasReal(i))];
+}
+
+/** Identities that tie one story to every vault row about it (its own row, a photo set, a re-harvest). */
+function storyPhotoKeys(item) {
+    if (!item || typeof item !== 'object') return [];
+    const keys = [];
+    const h = normalizeDedupeKey(item.headline);
+    if (h) keys.push(`h:${h}`);
+    if (item.source_type && item.source_id != null && String(item.source_id).trim()) {
+        keys.push(`s:${item.source_type}:${String(item.source_id).trim()}`);
+    }
+    const meta = readItemMeta(item);
+    for (const k of ['setId', 'set_id', 'photoSetId', 'storySourceId', 'story_source_id']) {
+        const v = meta?.[k];
+        if (v != null && String(v).trim()) keys.push(`set:${String(v).trim().toLowerCase()}`);
+    }
+    return keys;
+}
+
+/**
+ * Builds the photo resolver the compiler uses for every photo slot. For a
+ * story it returns that story's real vaulted photograph (its own row first,
+ * else a real photo from another row of the same story or set). A plate is
+ * returned only when `allowPlate` is set and no real photo exists; capture
+ * pages and the front cover never pass it.
+ */
+export function buildVaultPhotoResolver(vaultItems = []) {
+    const rows = (Array.isArray(vaultItems) ? vaultItems : []).filter(
+        (r) => r && typeof r === 'object' && r.is_excluded !== true
+    );
+    const plateKeys = new Set();
+    const realByStory = new Map();
+    for (const row of rows) {
+        const real = hasRealVaultPhoto(row);
+        if (!real) {
+            for (const u of [row.vaulted_image_url, row.vaulted_master_url]) {
+                const key = magazineImageAssetKey(u);
+                if (key && (isVanguardPlateVaultRecord(row) || isVanguardPlateImageUrl(u))) plateKeys.add(key);
+            }
+            continue;
+        }
+        if (NON_STORY_PHOTO_SECTIONS.has(row.section)) continue;
+        const area = Number(row.image_width || 0) * Number(row.image_height || 0);
+        for (const key of storyPhotoKeys(row)) {
+            const prev = realByStory.get(key);
+            if (!prev || area > prev.area) realByStory.set(key, { row, area });
+        }
+    }
+    const toPhoto = (row, plate) => ({
+        web: row.vaulted_image_url,
+        master: row.vaulted_master_url || row.vaulted_image_url,
+        storagePath: row.vaulted_storage_path || null,
+        plate,
+        row,
+    });
+    const resolve = (item, { allowPlate = false } = {}) => {
+        if (!item || typeof item !== 'object') return null;
+        if (hasRealVaultPhoto(item)) return toPhoto(item, false);
+        for (const key of storyPhotoKeys(item)) {
+            const hit = realByStory.get(key);
+            if (hit) return toPhoto(hit.row, false);
+        }
+        if (allowPlate && String(item.vaulted_image_url || '').trim()) return toPhoto(item, true);
+        return null;
+    };
+    const isPlateUrl = (url) => {
+        if (!url) return false;
+        if (isVanguardPlateImageUrl(url)) return true;
+        const key = magazineImageAssetKey(url);
+        return Boolean(key && plateKeys.has(key));
+    };
+    const hasRealPhoto = (item) => Boolean(resolve(item, { allowPlate: false }));
+    return { resolve, isPlateUrl, hasRealPhoto };
 }
 
 function resolvePokerNewsArticleUrl(item, siteOrigin) {
@@ -197,138 +307,26 @@ export function splitParagraphs(bodyText, summaryText, fallbackParagraphs = [], 
     return out;
 }
 
-function buildFallbackNewsBriefs(periodLabel) {
-    return [
-        {
-            headline: `Live Tournament Guarantees Surge Entering ${periodLabel}`,
-            summary: 'Regional mid-major stops and championship main events continue expanding multi-flight fields and deeper Day 2 blind structures across North America.',
-            byline: 'Smarter.Poker Tour Desk',
-            sourceName: 'Smarter.Poker Tour Desk',
-            category: 'Live Circuit',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/news`,
-        },
-        {
-            headline: 'Mixed-Game & Pot-Limit Omaha Action Expands Across US Poker Rooms',
-            summary: 'Four-card and five-card Omaha cash tables alongside dealer-choice rotations record steady table-hour growth in Las Vegas, Texas, and Florida cardrooms.',
-            byline: 'Cardroom Pulse',
-            sourceName: 'Cardroom Pulse',
-            category: 'Cash Games',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/poker-near-me`,
-        },
-        {
-            headline: 'Mystery Bounty & PKO Formats Reshape Final-Table Strategy',
-            summary: 'Modern tournament structures reward players who dynamically recalibrate chip-equivalent bounty odds as Stage 2 envelopes come off the board.',
-            byline: 'Strategy Desk',
-            sourceName: 'Strategy Desk',
-            category: 'Tournaments',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/tools/mystery-bounty-tracker`,
-        },
-        {
-            headline: 'High-Roller Regulars Lean Into Small-Ball Flop Geometry & Turn Overbets',
-            summary: 'Championship stream breakdowns highlight compact 25%-33% flop range c-bets paired with polarized 135%-175% turn and river pressure.',
-            byline: 'Solver Watch',
-            sourceName: 'Solver Watch',
-            category: 'High Stakes',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/training/hand-lab`,
-        },
-        {
-            headline: 'Cardroom Waitlist & Live Tournament Radar Adoption Accelerates',
-            summary: 'Players travelling regional corridors use Poker Near Me to verify active tables, daily tournament guarantees, and series stop dates before arriving.',
-            byline: 'Live Directory Desk',
-            sourceName: 'Live Directory Desk',
-            category: 'Poker Rooms',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/poker-near-me`,
-        },
-        {
-            headline: 'Structured 10-Minute Warmups Outperform Marathon Passive Video Binging',
-            summary: 'Training telemetry shows active EV-graded decision reps before sitting down cut early-session positional mistakes across 6-max and 9-max formats.',
-            byline: 'Training Lab',
-            sourceName: 'Training Lab',
-            category: 'Performance',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/training/quick-warmup`,
-        },
-        {
-            headline: 'Satellite Seat-Lock Discipline Remains Top ROI Edge For Festival Grinders',
-            summary: 'Milestone and survival qualifiers continue offering outsized value for disciplined players who honor steep bubble-factor thresholds near the stone bubble.',
-            byline: 'Tournament Math',
-            sourceName: 'Tournament Math',
-            category: 'Qualifiers',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/tools/satellite-calculator`,
-        },
-        {
-            headline: 'Private Club Arena Heads-Up & Spin Action Grows Around The Clock',
-            summary: 'Kings Club 25450 players launch instant 1v1 Heads-Up matches, 3-handed Spins, and nightly guaranteed tournaments directly in browser.',
-            byline: 'Club Arena Desk',
-            sourceName: 'Club Arena Desk',
-            category: 'Club Arena',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/club-arena/?join=25450`,
-        },
-        {
-            headline: 'Big-Blind Ante Defense Benchmarks Tighten Against Early-Position Opens',
-            summary: 'Solver sweeps confirm trimming dominated offsuit broadways against UTG and UTG+1 raises preserves crucial Day 2 chip utility.',
-            byline: 'GTO Research Desk',
-            sourceName: 'GTO Research Desk',
-            category: 'Strategy',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/training/hand-lab`,
-        },
-        {
-            headline: 'Regional Poker Series Schedules Expand Multi-Day Trophy Stops',
-            summary: 'Weekend multi-flight championship events continue adding mid-tier buy-in main events across Midwest, South, and West Coast venues.',
-            byline: 'Tour Radar Desk',
-            sourceName: 'Tour Radar Desk',
-            category: 'Live Series',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/hub/poker-near-me`,
-        },
-        {
-            headline: 'ICM Chop Negotiations Favor Prepared Players At Live Final Tables',
-            summary: 'Running instant table-side equity splits before agreeing to chip-chop terms protects short and mid-stack payouts under steep top-heavy structures.',
-            byline: 'Calculators Desk',
-            sourceName: 'Calculators Desk',
-            category: 'Pro Tools',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/tools/icm-calculator`,
-        },
-        {
-            headline: 'Five-Card PLO5 Redraw Discipline Separates Winning Cash Regulars',
-            summary: 'Nut flush redraws and backup wheel/broadway wraps anchor profitable multiway pot commitments in high-action 5-card Omaha games.',
-            byline: 'Omaha Lab',
-            sourceName: 'Omaha Lab',
-            category: 'Omaha',
-            imageUrl: IMAGE_VAULT_FALLBACK_URL,
-            masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-            url: `${MAGAZINE_SITE_URL}/tools/plo-outs-calculator`,
-        },
-    ];
-}
-
 export function isEditoriallyLockedIssue(issue) {
     const meta = issue?.manifest_json?.meta;
     return Boolean(meta && meta.editorialLock === true);
 }
 
 const TITLE_WIN_HEADLINE_RE =
-    /\b(wins?|won|seizes|hauls|captures|claims|takes down|denied by|ends\b.*\bdrought|crowned|champion)\b/i;
+    /\b(wins?|won|winning|seizes|hauls|captures|claims|takes down|snags|steamrolls|triumphs?|victory|denied by|ends\b.*\bdrought|crowned|champion|title)\b/i;
+
+/**
+ * Headlines that use a winning word but name no poker champion: previews and
+ * predictions ("Who Is Going To Win..."), podcast episodes, and stories where
+ * "won" is about someone else ("...Tells 357,000 Players They Won...").
+ */
+const NOT_A_TITLE_WIN_RE =
+    /^(?:who|what|how|why|will|can|could|should|is|are|does|do)\b|\brace\b|\bchasing\b|\bpredict|\bpreview|\bfavou?rite\b|\bodds\b|\?|\bpodcast\b|\bepisode\b|\||\bmistakenly\b|\b(?:they|you|we)\s+(?:won|win)\b/i;
+
+export function isTitleWinHeadline(headline) {
+    const h = String(headline || '');
+    return TITLE_WIN_HEADLINE_RE.test(h) && !NOT_A_TITLE_WIN_RE.test(h);
+}
 
 /**
  * Real fallback for the standings pages: one row per title-winning headline in
@@ -341,7 +339,7 @@ export function buildChampionsBoardFromVault(vaultItems = []) {
         if (item?.is_excluded) continue;
         if (item?.source_type !== 'poker_news') continue;
         const headline = stripMagazineDashes(item?.headline || '');
-        if (!headline || !TITLE_WIN_HEADLINE_RE.test(headline)) continue;
+        if (!headline || !isTitleWinHeadline(headline)) continue;
         const key = normalizeDedupeKey(headline);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -501,18 +499,29 @@ export function buildMagazineManifestFromVault({
                     : stripMagazineDashes(rawHeadline);
             return {
                 ...item,
+                weakHeadline: hasWeakHeadline(item),
                 headline: normHeadline || stripMagazineDashes(rawHeadline),
                 summary: stripScraperBylinePrefix(item.deck || item.summary || item.subheadline || ''),
                 source_url: item.canonical_url || item.source_url || '',
             };
         })
+        // A story whose headline was rebuilt from its web address, or cut off,
+        // never prints unless an editor pinned it; the quality gate would hold
+        // the whole draft back for it (MAG LAW 36).
+        .filter((item) => !item.weakHeadline || isItemPinned(item))
         .sort((a, b) => {
             const aPinned = isItemPinned(a);
             const bPinned = isItemPinned(b);
-            return Number(bPinned) - Number(aPinned) || Number(b.editorial_score || 0) - Number(a.editorial_score || 0);
+            return (
+                Number(bPinned) - Number(aPinned) ||
+                Number(b.editorial_score || 0) - Number(a.editorial_score || 0)
+            );
         });
 
     const bySection = (sec) => activeItems.filter((item) => item.section === sec);
+    // Every photo slot reads its picture through this resolver: a story's real
+    // vaulted photo first, a generated plate only where a slot allows one.
+    const photos = buildVaultPhotoResolver(activeItems);
 
     const pinnedNarrative = activeItems.filter(
         (i) => isItemPinned(i) && (!i.section || NARRATIVE_COVER_SECTIONS.has(i.section))
@@ -550,17 +559,34 @@ export function buildMagazineManifestFromVault({
                 normalizeDedupeKey(item?.headline) !== normalizeDedupeKey(secondaryFeatureItem?.headline)
         ),
         (item) => normalizeDedupeKey(item.headline)
-    ).slice(0, 4);
+    )
+        // Final Table is results: stories that name a winner go first, previews last.
+        .map((item, idx) => ({ item, idx, win: isTitleWinHeadline(item.headline) }))
+        .sort((a, b) => Number(b.win) - Number(a.win) || a.idx - b.idx)
+        .map((x) => x.item)
+        .slice(0, 4);
     const finalTableHeadlines = new Set(finalTableItems.map((it) => normalizeDedupeKey(it.headline)));
 
+    // Capture The Moment (pp. 10-11) prints real photographs. Stories with a
+    // real vaulted photo (their own, or one from the same story or photo set)
+    // rank ahead of stories whose only picture is a generated plate; any other
+    // story row with a real photo (a brief, a photo set) comes before a plate.
+    const sectionPhotoCandidates = [
+        ...bySection('photo_essay').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('cover_candidate').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('feature_story').filter((i) => !isPodcastOrVideoStub(i)),
+        ...bySection('photo_essay'),
+        ...bySection('cover_candidate'),
+        ...bySection('feature_story'),
+    ];
+    const otherRealPhotoStories = activeItems.filter(
+        (i) => !NON_STORY_PHOTO_SECTIONS.has(i.section) && !isPodcastOrVideoStub(i) && photos.hasRealPhoto(i)
+    );
     const rawPhotoCandidates = dedupeByKey(
         [
-            ...bySection('photo_essay').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('cover_candidate').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('feature_story').filter((i) => !isPodcastOrVideoStub(i)),
-            ...bySection('photo_essay'),
-            ...bySection('cover_candidate'),
-            ...bySection('feature_story'),
+            ...sectionPhotoCandidates.filter((i) => photos.hasRealPhoto(i)),
+            ...otherRealPhotoStories,
+            ...sectionPhotoCandidates,
         ],
         (item) => normalizeDedupeKey(item.headline) || String(item.id || item.source_id)
     );
@@ -570,8 +596,21 @@ export function buildMagazineManifestFromVault({
             normalizeDedupeKey(item.headline) !== normalizeDedupeKey(secondaryFeatureItem?.headline) &&
             !finalTableHeadlines.has(normalizeDedupeKey(item.headline))
     );
+    // A story that is also a Final Table row may lead a Capture page with its
+    // real photo before a plated story does; the cover and secondary stories
+    // never do, since their headlines already lead their own pages.
+    const coverOrSecondaryKeys = new Set(
+        [leadCoverItem?.headline, secondaryFeatureItem?.headline].map((h) => normalizeDedupeKey(h)).filter(Boolean)
+    );
+    const sharedRealPhotoCandidates = rawPhotoCandidates.filter(
+        (item) => photos.hasRealPhoto(item) && !coverOrSecondaryKeys.has(normalizeDedupeKey(item.headline))
+    );
     const photoEssayItems = dedupeByKey(
-        [...distinctPhotoCandidates, ...rawPhotoCandidates],
+        [
+            // Real photos first (distinct stories, then shared ones), plated stories after.
+            ...rankVaultItemsByRealPhoto([...distinctPhotoCandidates, ...sharedRealPhotoCandidates], photos.hasRealPhoto),
+            ...rawPhotoCandidates,
+        ],
         (item) => normalizeDedupeKey(item.headline)
     ).slice(0, 2);
     const photoEssayHeadlines = new Set(photoEssayItems.map((it) => normalizeDedupeKey(it.headline)));
@@ -591,9 +630,10 @@ export function buildMagazineManifestFromVault({
         })
         .map((item) => {
             const meta = readItemMeta(item);
-            const webImg = ensureFirstPartyMagazineImageUrl(item.vaulted_image_url || item.original_image_url);
+            const briefPhoto = photos.resolve(item, { allowPlate: true });
+            const webImg = ensureFirstPartyMagazineImageUrl(briefPhoto?.web || item.original_image_url);
             const masterImg = ensureFirstPartyMagazineImageUrl(
-                item.vaulted_master_url || item.vaulted_image_url || item.original_image_url
+                briefPhoto?.master || briefPhoto?.web || item.original_image_url
             );
             const byline = stripMagazineDashes(meta.byline || item.author_byline || 'Smarter.Poker News Desk');
             const headline = stripMagazineDashes(item.headline || 'World Poker Report');
@@ -625,20 +665,28 @@ export function buildMagazineManifestFromVault({
         ...vaultNewsBriefs.filter((b) => String(b.summary || '').trim()),
         ...vaultNewsBriefs.filter((b) => !String(b.summary || '').trim()),
     ];
+    // Only real stories from this month's vault: an invented brief is never
+    // printed as news (the quality gate flags a rail page left empty).
     const combinedBriefs = dedupeByKey(
-        [...vaultBriefsByCopy, ...buildFallbackNewsBriefs(periodLabel)],
+        vaultBriefsByCopy,
         (item) => normalizeDedupeKey(item.headline)
     ).slice(0, 12);
 
     // Cover imagery & headlines (clamped <= 240 chars, guaranteed non-echoing subheadline)
+    // The front cover never prints a plate: the lead story's real photo (its own
+    // or one from the same story or set); with none, the fallback lets art
+    // direction place another real photo, and the quality gate blocks a cover
+    // left without one.
+    const leadCoverPhoto = photos.resolve(leadCoverItem, { allowPlate: false });
+    const overrideCoverUrl =
+        overrides?.coverImageUrl && !photos.isPlateUrl(overrides.coverImageUrl) ? overrides.coverImageUrl : '';
     const coverWebImage = ensureFirstPartyMagazineImageUrl(
-        overrides?.coverImageUrl || leadCoverItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL
+        overrideCoverUrl || leadCoverPhoto?.web || IMAGE_VAULT_FALLBACK_URL
     );
-    const coverMasterImage = ensureFirstPartyMagazineImageUrl(
-        leadCoverItem?.vaulted_master_url || leadCoverItem?.vaulted_image_url || coverWebImage
-    );
+    const coverMasterImage = ensureFirstPartyMagazineImageUrl(leadCoverPhoto?.master || coverWebImage);
+    const overrideCoverRejected = Boolean(overrides?.coverImageUrl) && !overrideCoverUrl;
     const coverImageStoragePath =
-        overrides?.coverImageStoragePath || leadCoverItem?.vaulted_storage_path || null;
+        (!overrideCoverRejected && overrides?.coverImageStoragePath) || leadCoverPhoto?.storagePath || null;
 
     const rawCoverHeadline = stripMagazineDashes(
         overrides?.coverHeadline ||
@@ -672,7 +720,7 @@ export function buildMagazineManifestFromVault({
             'Planning to make the trip? Poker Near Me on Smarter.Poker lists US cardrooms, daily tournament structures, and the full schedule for every major series stop on the calendar.',
             'The Live Series Radar beginning on Page 38 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
             'Want to see who is leading the season? The Global Player Of The Year standings on Page 20 rank the Top 25 contenders heading into the final stretch.',
-            'Before your next deep run, drill the exact No-Limit Holdem, Final-Table ICM, and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
+            'Before your next deep run, drill the exact No-Limit Hold\'em, ICM and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
             'Every spot in the Strategy Lab opens in the free Smarter.Poker Hand Lab, where you can replay the decision and compare your line against the solver.',
             'Bankroll planning for a festival run starts on Page 33, with the shot-taking budget and downswing rules our coaching desk recommends.',
             'Kings Club (Club Code 25450) on Club Arena runs nightly online tournaments in Chips, so you can keep your game sharp between live stops.',
@@ -753,10 +801,18 @@ export function buildMagazineManifestFromVault({
               year: Number(s.year || yearNum),
               tour: stripMagazineDashes(s.tour || `${yearNum} Player Of The Year`),
           }))
-        : buildChampionsBoardFromVault(vaultItems);
+        : buildChampionsBoardFromVault(activeItems.filter((item) => !item.weakHeadline));
 
     // Kings Club 25450 Champions (pp. 24-25) - strictly Chips, ZERO `$`
-    const kcVaultItems = bySection('tournament_result').map((item, idx) => {
+    // Hand Of The Month shares the tournament_result section but is printed in
+    // its own box, never as a Kings Club event row.
+    // Each harvest re-picks the hand; the newest pick is the current one.
+    const handOfMonthItem =
+        bySection('tournament_result')
+            .filter((item) => item.source_type === HAND_OF_MONTH_SOURCE_TYPE)
+            .sort((a, b) => String(readItemMeta(b).pickedAt || '').localeCompare(String(readItemMeta(a).pickedAt || '')))[0] || null;
+    const handOfMonthSpot = handOfMonthItem ? buildHandOfMonthSpot(handOfMonthItem, { siteOrigin }) : null;
+    const kcVaultItems = bySection('tournament_result').filter((item) => item.source_type !== HAND_OF_MONTH_SOURCE_TYPE).map((item, idx) => {
         const meta = readItemMeta(item);
         const rawPrize = Number(meta.prizePoolChips ?? meta.prizeChips ?? meta.prize_pool ?? 0);
         const prizeChips = Number.isFinite(rawPrize) && rawPrize > 0 ? Math.round(rawPrize) : 0;
@@ -777,6 +833,8 @@ export function buildMagazineManifestFromVault({
         kcVaultItems.filter((r) => Number(r.prizePoolChips) > 0),
         (r) => normalizeDedupeKey(r.name)
     )
+        // The pages are headed "Biggest Prize Pools", so the rows rank by prize pool.
+        .sort((a, b) => Number(b.prizePoolChips) - Number(a.prizePoolChips))
         .slice(0, 6)
         .map((r, i) => ({
             ...r,
@@ -886,9 +944,14 @@ export function buildMagazineManifestFromVault({
     }));
 
     // Live Series Radar (pp. 38-39) - deduplicated by normalized headline, excluding >90-day year-long recurring placeholders
+    // The issue prints after the month closes, so an event that has already
+    // ended (by the draft date) is left out of the radar.
+    const radarAsOfDate = new Date(Number(overrides?.nowMs) || Date.now()).toISOString().slice(0, 10);
     const seriesItems = bySection('series_calendar')
         .filter((s) => {
             const meta = readItemMeta(s);
+            const lastDay = String(meta.endDate || meta.startDate || '').slice(0, 10);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(lastDay) && lastDay < radarAsOfDate) return false;
             if (meta.startDate && meta.endDate) {
                 const spanDays = (Date.parse(meta.endDate) - Date.parse(meta.startDate)) / 86_400_000;
                 if (Number.isFinite(spanDays) && spanDays > 90) return false;
@@ -922,20 +985,9 @@ export function buildMagazineManifestFromVault({
                 url: `${siteOrigin}/hub/poker-near-me`,
             };
         });
-    const fallbackSeries = [
-        { headline: 'Las Vegas Championship Tour Series', summary: 'Las Vegas, NV • Multi-Flight Main Event & High Rollers', venueName: 'Las Vegas Strip', city: 'Las Vegas', state: 'NV', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'South Florida Deepstack Classic', summary: 'Hollywood, FL • Guaranteed Championship & PLO Series', venueName: 'South Florida Cardroom Corridor', city: 'Hollywood', state: 'FL', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Texas Lone Star Major Open', summary: 'Austin & Houston, TX • Deep-Stack Main Event & Mystery Bounty', venueName: 'Texas Card House Circuit', city: 'Austin', state: 'TX', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Midwest Heartland Poker Championship', summary: 'Chicago Metro & Hammond, IN • Main Event & Senior/PKO Flights', venueName: 'Midwest Corridor', city: 'Chicago', state: 'IL', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'California Coast Classic', summary: 'Los Angeles & San Jose, CA • Quantum & Deepstack Flights', venueName: 'California Cardrooms', city: 'Los Angeles', state: 'CA', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Northeast Atlantic Championship', summary: 'Atlantic City, NJ & Philadelphia, PA • Regional Trophy Series', venueName: 'East Coast Tour', city: 'Atlantic City', state: 'NJ', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Gulf Coast Championship Poker Open', summary: 'Biloxi, MS & New Orleans, LA • Deep-Stack Main Event & PLO Flights', venueName: 'Gulf Coast Corridor', city: 'Biloxi', state: 'MS', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Southwest Desert Poker Classic', summary: 'Scottsdale & Phoenix, AZ • Multi-Flight Championship & Bounty Series', venueName: 'Arizona Cardrooms', city: 'Scottsdale', state: 'AZ', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Pacific Northwest Championship Series', summary: 'Seattle & Portland Metro • Regional Main Event & Mixed-Game Schedule', venueName: 'Northwest Tour', city: 'Seattle', state: 'WA', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Rocky Mountain High-Altitude Open', summary: 'Black Hawk, CO • Championship Deepstack & Pot-Limit Omaha Stops', venueName: 'Colorado Corridor', city: 'Black Hawk', state: 'CO', dates: 'Upcoming 60-Day Window', url: `${siteOrigin}/hub/poker-near-me` },
-    ];
+    // Real verified events only, never placeholder series (MAG LAW 36).
     const combinedSeries = dedupeByKey(
-        [...seriesItems, ...fallbackSeries],
+        seriesItems,
         (s) => normalizeDedupeKey(s.headline)
     ).slice(0, 10);
 
@@ -953,20 +1005,10 @@ export function buildMagazineManifestFromVault({
             qrUrl: vUrl,
         };
     });
-    const fallbackVenues = [
-        { headline: 'Bellagio Poker Room', city: 'Las Vegas', state: 'NV', tables: 37, summary: 'Las Vegas, NV • 37 Tables • NLH, PLO & High-Stakes Mixed Cash', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'ARIA Resort & Casino Poker Room', city: 'Las Vegas', state: 'NV', tables: 24, summary: 'Las Vegas, NV • 24 Tables • Daily MTTs, NLH & Pot-Limit Omaha', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Wynn Las Vegas Poker Room', city: 'Las Vegas', state: 'NV', tables: 28, summary: 'Las Vegas, NV • 28 Tables • Deep-Stack Cash & Signature Series', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Seminole Hard Rock Hollywood', city: 'Hollywood', state: 'FL', tables: 45, summary: 'Hollywood, FL • 45 Tables • Major Tour Host, 24/7 NLH & PLO', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Commerce Casino', city: 'Commerce', state: 'CA', tables: 120, summary: 'Commerce, CA • 120 Tables • Largest Cardroom Spread From Low To High Stakes', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'The Lodge Card Club', city: 'Round Rock', state: 'TX', tables: 70, summary: 'Round Rock, TX • 70 Tables • Time-Collection Cash, PLO & Championship Series', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Borgata Hotel Casino & Spa', city: 'Atlantic City', state: 'NJ', tables: 52, summary: 'Atlantic City, NJ • 52 Tables • East Coast Flagship Cash & Daily Tournaments', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Rivers Casino Des Plaines Poker Room', city: 'Des Plaines', state: 'IL', tables: 22, summary: 'Des Plaines, IL • 22 Tables • Chicagoland Action NLH & PLO Cash', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Parx Casino Poker Room', city: 'Bensalem', state: 'PA', tables: 48, summary: 'Bensalem, PA • 48 Tables • Mid-Atlantic Cash Action & Big Stax Series', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-        { headline: 'Talking Stick Resort Arena Poker Room', city: 'Scottsdale', state: 'AZ', tables: 47, summary: 'Scottsdale, AZ • 47 Tables • Southwest Championship Host & Daily Cash', url: `${siteOrigin}/hub/poker-near-me`, qrUrl: `${siteOrigin}/hub/poker-near-me` },
-    ];
+    // Rooms from the verified venue directory only; a remembered table count
+    // is never printed as fact (MAG LAW 36).
     const combinedVenues = dedupeByKey(
-        [...venueItems, ...fallbackVenues],
+        venueItems,
         (v) => normalizeVenueDedupeKey(v)
     ).slice(0, 10);
 
@@ -998,47 +1040,50 @@ export function buildMagazineManifestFromVault({
         kingsClubList.length
             ? `Kings Club 25450: ${monthName}'s Biggest Prize Pools (p. 24)`
             : `Kings Club 25450: Join The Midway Union Schedule (p. 24)`,
-        `The Strategy Lab: NLH Overbets, Final-Table ICM & PLO Wraps (p. 26)`,
+        `The Strategy Lab: NLH Overbets, ICM Pressure & PLO Wraps (p. 26)`,
     ];
 
+    // Contents entries are short labels in the house style the editors set in
+    // the November issue; the detail lives in each subtitle. Long story
+    // headlines on the contents pages pushed entries off the page.
     const tocEntries = [
-        makeTocEntry({ pageNumber: 3, endPageNumber: 3, title: 'First Hand: From The Editorial Desk', subtitle: 'Monthly telemetry, masthead & state of the game', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'editor_first_hand' }),
-        makeTocEntry({ pageNumber: 6, endPageNumber: 9, title: 'The Rail: Monthly Poker News Digest', subtitle: 'Four pages of industry, tour & high-stakes headlines', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'news_rail' }),
-        makeTocEntry({ pageNumber: 10, endPageNumber: 11, title: 'Capture The Moment: Photo Spread', subtitle: 'Two-page championship photography showcase', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'capture_the_moment_left' }),
+        makeTocEntry({ pageNumber: 3, endPageNumber: 3, title: 'First Hand: A Letter From The Editors', subtitle: 'Monthly telemetry, masthead & state of the game', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'editor_first_hand' }),
+        makeTocEntry({ pageNumber: 6, endPageNumber: 9, title: 'The Rail: The Month In Poker', subtitle: 'Four pages of industry, tour & high-stakes headlines', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'news_rail' }),
+        makeTocEntry({ pageNumber: 10, endPageNumber: 11, title: 'Capture The Moment', subtitle: 'Two-page championship photography showcase', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'capture_the_moment_left' }),
         makeTocEntry({ pageNumber: 12, endPageNumber: 15, title: coverHeadline, subtitle: 'Four-page Cover Story investigation & key numbers', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'cover_feature' }),
         makeTocEntry({ pageNumber: 16, endPageNumber: 17, title: secondaryHeadline, subtitle: 'Live circuit deep dive & field dynamics', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'secondary_feature' }),
-        makeTocEntry({ pageNumber: 18, endPageNumber: 19, title: 'Inside Smarter.Poker: New Upgrades Shipped', subtitle: 'Latest trainers, calculators & Club Arena features', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'platform_feature' }),
-        makeTocEntry({ pageNumber: 20, endPageNumber: 21, title: hasRealPoy ? `${yearNum} Player Of The Year Top 25` : `Champions Board: ${monthName}'s Title Winners`, subtitle: hasRealPoy ? 'Official standings & monthly mover spotlights' : "The month's tournament champions at a glance", group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poy_standings' }),
-        makeTocEntry({ pageNumber: 22, endPageNumber: 23, title: 'Final Table: Major Circuit Results', subtitle: 'Championship storylines & trophy winners', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'final_table_live' }),
-        makeTocEntry({ pageNumber: 24, endPageNumber: 25, title: 'Kings Club 25450 Results', subtitle: 'Completed Club Arena majors & Chips prize pools', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'kings_club_champions' }),
-        makeTocEntry({ pageNumber: 26, endPageNumber: 27, title: `NLH Solver Lab: ${nlhSpot.title}`, subtitle: 'Deep-stack geometry, EVs & community vote split', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_nlh' }),
-        makeTocEntry({ pageNumber: 28, endPageNumber: 29, title: `Tournament ICM Lab: ${icmSpot.title}`, subtitle: 'Pay-jump bubble factors & deal calculator math', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_icm' }),
-        makeTocEntry({ pageNumber: 30, endPageNumber: 31, title: `Pot-Limit Omaha Lab: ${ploSpot.title}`, subtitle: 'PLO4/PLO5 nut blockers, wraps & equity realization', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_plo' }),
-        makeTocEntry({ pageNumber: 32, endPageNumber: 33, title: 'AI Coach Column: Leak-Busting & Bankroll Shield', subtitle: 'Eliminating positional EV leaks & shot-taking discipline', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_ai_coach' }),
-        makeTocEntry({ pageNumber: 34, endPageNumber: 35, title: 'The Smarter.Poker Test: 4-Spot IQ Challenge', subtitle: 'Test your poker math with full answer key', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'the_test_quiz' }),
-        makeTocEntry({ pageNumber: 36, endPageNumber: 37, title: 'Video & Pro Tool Spotlight Of The Month', subtitle: 'Scan-to-watch hand breakdowns & pro utilities', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'video_tool_spotlight' }),
-        makeTocEntry({ pageNumber: 38, endPageNumber: 39, title: '60-Day Coast-To-Coast Live Series Radar', subtitle: 'Upcoming tournament stops & daily guarantees', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'live_series_radar' }),
-        makeTocEntry({ pageNumber: 40, endPageNumber: 41, title: 'Featured Poker Rooms Across America', subtitle: 'Verified cardroom directory & table counts', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poker_rooms_directory' }),
-        makeTocEntry({ pageNumber: 42, endPageNumber: 43, title: 'Cardroom Print Bundle & Weekly Wire Guide', subtitle: 'Stock complimentary monthly print copies in your room', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'cardroom_bundle_cta' }),
+        makeTocEntry({ pageNumber: 18, endPageNumber: 19, title: 'Inside Smarter.Poker', subtitle: 'Latest trainers, calculators & Club Arena features', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'platform_feature' }),
+        makeTocEntry({ pageNumber: 20, endPageNumber: 21, title: hasRealPoy ? `${yearNum} Player Of The Year Top 25` : `Champions Board: ${monthName}'s Winners`, subtitle: hasRealPoy ? 'Official standings & monthly mover spotlights' : "The month's tournament champions at a glance", group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poy_standings' }),
+        makeTocEntry({ pageNumber: 22, endPageNumber: 23, title: 'Final Table', subtitle: 'Championship storylines & trophy winners', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'final_table_live' }),
+        makeTocEntry({ pageNumber: 24, endPageNumber: 25, title: handOfMonthSpot ? 'Kings Club 25450 And The Hand Of The Month' : `Kings Club 25450: ${monthName}'s Biggest Prize Pools`, subtitle: 'Completed Club Arena events & Chips prize pools', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'kings_club_champions' }),
+        makeTocEntry({ pageNumber: 26, endPageNumber: 27, title: 'NLH Solver Lab', subtitle: nlhSpot.title || 'Deep-stack geometry, EVs & community vote split', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_nlh' }),
+        makeTocEntry({ pageNumber: 28, endPageNumber: 29, title: 'ICM Lab', subtitle: icmSpot.title || 'Pay-jump bubble factors & deal calculator math', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_icm' }),
+        makeTocEntry({ pageNumber: 30, endPageNumber: 31, title: 'Omaha Lab', subtitle: ploSpot.title || 'PLO4/PLO5 nut blockers, wraps & equity realization', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_plo' }),
+        makeTocEntry({ pageNumber: 32, endPageNumber: 33, title: 'AI Coach', subtitle: 'Positional leaks & shot-taking discipline', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_ai_coach' }),
+        makeTocEntry({ pageNumber: 34, endPageNumber: 35, title: 'The Smarter.Poker Test', subtitle: 'Four questions with the full answer key', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'the_test_quiz' }),
+        makeTocEntry({ pageNumber: 36, endPageNumber: 37, title: 'Video And Tool Spotlight', subtitle: 'Scan-to-watch hand breakdowns & pro utilities', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'video_tool_spotlight' }),
+        makeTocEntry({ pageNumber: 38, endPageNumber: 39, title: 'Live Series Radar', subtitle: 'Upcoming tournament stops over the next 60 days', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'live_series_radar' }),
+        makeTocEntry({ pageNumber: 40, endPageNumber: 41, title: 'Featured Poker Rooms', subtitle: 'Cardroom directory across America', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poker_rooms_directory' }),
+        makeTocEntry({ pageNumber: 42, endPageNumber: 43, title: 'The Weekly Wire And Our Cardroom Program', subtitle: 'Free Tuesday email & print copies for your room', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'cardroom_bundle_cta' }),
     ];
 
-    const photoLeftImg = ensureFirstPartyMagazineImageUrl(photoEssayItems[0]?.vaulted_image_url || coverWebImage);
-    const photoLeftMaster = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[0]?.vaulted_master_url || photoEssayItems[0]?.vaulted_image_url || coverMasterImage
-    );
-    const photoRightImg = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[1]?.vaulted_image_url || secondaryFeatureItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL
-    );
-    const photoRightMaster = ensureFirstPartyMagazineImageUrl(
-        photoEssayItems[1]?.vaulted_master_url ||
-            photoEssayItems[1]?.vaulted_image_url ||
-            secondaryFeatureItem?.vaulted_master_url ||
-            photoRightImg
-    );
-    const secondaryImg = ensureFirstPartyMagazineImageUrl(secondaryFeatureItem?.vaulted_image_url || IMAGE_VAULT_FALLBACK_URL);
-    const secondaryMaster = ensureFirstPartyMagazineImageUrl(
-        secondaryFeatureItem?.vaulted_master_url || secondaryFeatureItem?.vaulted_image_url || secondaryImg
-    );
+    // Capture The Moment pages print real photographs only, never a plate. A
+    // story without one leaves the slot to art direction, which places a real
+    // relevant photo or prints the page without a picture (the quality gate
+    // then blocks the draft).
+    const photoLeft = photos.resolve(photoEssayItems[0], { allowPlate: false });
+    // The secondary feature's photo stands in only when there is no second
+    // Capture story at all, so a photo never prints under another story's headline.
+    const photoRight = photoEssayItems[1]
+        ? photos.resolve(photoEssayItems[1], { allowPlate: false })
+        : photos.resolve(secondaryFeatureItem, { allowPlate: false });
+    const photoLeftImg = ensureFirstPartyMagazineImageUrl(photoLeft?.web || coverWebImage);
+    const photoLeftMaster = ensureFirstPartyMagazineImageUrl(photoLeft?.master || coverMasterImage);
+    const photoRightImg = ensureFirstPartyMagazineImageUrl(photoRight?.web || IMAGE_VAULT_FALLBACK_URL);
+    const photoRightMaster = ensureFirstPartyMagazineImageUrl(photoRight?.master || photoRightImg);
+    const secondaryPhoto = photos.resolve(secondaryFeatureItem, { allowPlate: true });
+    const secondaryImg = ensureFirstPartyMagazineImageUrl(secondaryPhoto?.web || IMAGE_VAULT_FALLBACK_URL);
+    const secondaryMaster = ensureFirstPartyMagazineImageUrl(secondaryPhoto?.master || secondaryImg);
 
     const rawPages = [
         // p. 1: front_cover
@@ -1158,8 +1203,10 @@ export function buildMagazineManifestFromVault({
                 'The Rail: Tournament Formats & Rules Watch',
                 'The Rail: Online & Ecosystem Intelligence',
             ];
-            const leadImg = slice[0]?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
-            const leadMasterImg = slice[0]?.masterImageUrl || leadImg;
+            // The page's lead picture is the first brief with a real photo; a plate leads only when no brief has one.
+            const leadBrief = slice.find((b) => b?.imageUrl && !isMagazineFallbackImageUrl(b.imageUrl) && !photos.isPlateUrl(b.imageUrl)) || slice[0];
+            const leadImg = leadBrief?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
+            const leadMasterImg = leadBrief?.masterImageUrl || leadImg;
             return {
                 pageNumber: 6 + railIdx,
                 kind: 'news_rail',
@@ -1310,7 +1357,10 @@ export function buildMagazineManifestFromVault({
         // pp. 20-21: poy_standings (2 pages). Real standings when a feed exists,
         // otherwise the Champions Board of real title-winning headlines.
         ...[0, 1].map((idx) => {
-            const rows = poyStandings.slice(idx * 12, idx * 12 + (idx === 0 ? 12 : 13));
+            // A real POY table runs 12 then 13. A Champions Board shares its rows
+            // across both pages so neither page prints empty.
+            const firstPageRows = hasRealPoy ? 12 : Math.min(12, Math.ceil(poyStandings.length / 2));
+            const rows = idx === 0 ? poyStandings.slice(0, firstPageRows) : poyStandings.slice(firstPageRows, firstPageRows + 13);
             const common = {
                 pageNumber: 20 + idx,
                 kind: 'poy_standings',
@@ -1341,7 +1391,7 @@ export function buildMagazineManifestFromVault({
                 standingsLabels: { rank: '#', player: 'Title Winner', value: 'Source' },
                 runningHeader: `Champions Board • Page ${idx + 1} Of 2`,
                 headline: idx === 0 ? `Champions Board: ${monthName}'s Title Winners` : 'Champions Board: More Title Winners',
-                subheadline: idx === 0 ? `Every Major Title Reported In ${periodLabel}` : '',
+                subheadline: idx === 0 ? 'The Latest Major Titles On The Tournament Circuit' : '',
                 byline: 'Tour Results Desk',
                 ctaLabel: 'Read The News Hub',
                 ctaUrl: '/hub/news',
@@ -1356,9 +1406,10 @@ export function buildMagazineManifestFromVault({
                       ? ftSlice.map((f) => {
                             const meta = readItemMeta(f);
                             const byline = stripMagazineDashes(meta.byline || f.author_byline || 'Tournament Results Desk');
-                            const webImg = ensureFirstPartyMagazineImageUrl(f.vaulted_image_url || f.original_image_url);
+                            const ftPhoto = photos.resolve(f, { allowPlate: true });
+                            const webImg = ensureFirstPartyMagazineImageUrl(ftPhoto?.web || f.original_image_url);
                             const masterImg = ensureFirstPartyMagazineImageUrl(
-                                f.vaulted_master_url || f.vaulted_image_url || f.original_image_url
+                                ftPhoto?.master || ftPhoto?.web || f.original_image_url
                             );
                             const headline = stripMagazineDashes(f.headline);
                             const fParas = String(f.body_text || '')
@@ -1383,8 +1434,9 @@ export function buildMagazineManifestFromVault({
                             };
                         })
                       : combinedBriefs.slice(idx * 2, idx * 2 + 2);
-            const leadFtWeb = mappedFt[0]?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
-            const leadFtMaster = mappedFt[0]?.masterImageUrl || leadFtWeb;
+            const leadFt = mappedFt.find((f) => f?.imageUrl && !isMagazineFallbackImageUrl(f.imageUrl) && !photos.isPlateUrl(f.imageUrl)) || mappedFt[0];
+            const leadFtWeb = leadFt?.imageUrl || IMAGE_VAULT_FALLBACK_URL;
+            const leadFtMaster = leadFt?.masterImageUrl || leadFtWeb;
             return {
                 pageNumber: 22 + idx,
                 kind: 'final_table_live',
@@ -1408,7 +1460,10 @@ export function buildMagazineManifestFromVault({
         }),
         // pp. 24-25: kings_club_champions (2 pages, strictly Chips, ZERO `$`)
         ...[0, 1].map((idx) => {
-            const kcSlice = kingsClubList.slice(idx * 3, idx * 3 + 3);
+            // With Hand Of The Month on page 25, that page keeps two results and
+            // gives the rest of its space to the hand.
+            const withHand = idx === 1 && Boolean(handOfMonthSpot);
+            const kcSlice = withHand ? kingsClubList.slice(3, 5) : kingsClubList.slice(idx * 3, idx * 3 + 3);
             return {
                 pageNumber: 24 + idx,
                 kind: 'kings_club_champions',
@@ -1418,7 +1473,11 @@ export function buildMagazineManifestFromVault({
                 headline:
                     idx === 0
                         ? `Kings Club 25450: ${monthName}'s Biggest Prize Pools`
-                        : 'More Completed Majors On The Midway Union Schedule',
+                        : withHand
+                          ? kcSlice.length
+                              ? 'More Kings Club Results And The Hand Of The Month'
+                              : `The Club Arena Hand Of The Month For ${monthName}`
+                          : 'More Completed Majors On The Midway Union Schedule',
                 subheadline:
                     idx === 0
                         ? `Completed Club Arena Events Open To Kings Club Players In ${periodLabel}`
@@ -1427,9 +1486,11 @@ export function buildMagazineManifestFromVault({
                 byline: 'Club Arena Competition Desk',
                 imageUrl: IMAGE_VAULT_FALLBACK_URL,
                 masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-                ctaLabel: 'Enter Kings Club 25450',
-                ctaUrl: '/hub/club-arena/?join=25450',
-                qrUrl: `${siteOrigin}/hub/club-arena/?join=25450`,
+                ctaLabel: withHand ? 'Watch The Full Replay' : 'Enter Kings Club 25450',
+                ctaUrl: withHand ? handOfMonthSpot.replayPath : '/hub/club-arena/?join=25450',
+                // Page 24 prints the join QR; page 25 prints the replay link instead.
+                qrUrl: withHand ? '' : `${siteOrigin}/hub/club-arena/?join=25450`,
+                ...(withHand ? { spot: handOfMonthSpot } : {}),
                 standings: kcSlice,
                 items: kcSlice.map((k) => ({
                     rank: k.rank,
@@ -1447,9 +1508,12 @@ export function buildMagazineManifestFromVault({
                     buyInLabel: k.buyInLabel,
                     players: k.players,
                 })),
-                paragraphs: [
-                    'Every tournament inside Kings Club (Club Code 25450) settles automatically in Chips on the Smarter.Poker Club Arena engine, featuring NLH, PLO4, PLO5, PKO, and Spin formats.',
-                ],
+                paragraphs:
+                    idx === 0
+                        ? [
+                              'Every tournament inside Kings Club (Club Code 25450) settles automatically in Chips on the Smarter.Poker Club Arena engine, featuring NLH, PLO4, PLO5, PKO, and Spin formats.',
+                          ]
+                        : [],
             };
         }),
         // pp. 26-27: strategy_nlh (2 pages: setup vs verdict)
@@ -1503,7 +1567,7 @@ export function buildMagazineManifestFromVault({
             department: 'The Strategy Lab',
             tocGroup: 'strategy',
             runningHeader: 'Tournament ICM Lab • Final Table Pressure',
-            headline: `Final-Table ICM Lab: ${icmSpot.title}`,
+            headline: `Tournament ICM Lab: ${icmSpot.title}`,
             subheadline: `${icmSpot.category} • Navigating Asymmetric Pay-Jump Risk`,
             byline: 'Smarter.Poker Tournament Lab',
             imageUrl: icmSpot.cardImageUrl,
@@ -1792,7 +1856,7 @@ export function buildMagazineManifestFromVault({
                 {
                     title: 'Tuesday 14:00 UTC Intelligence Brief',
                     headline: 'Tuesday 14:00 UTC Intelligence Brief',
-                    summary: 'Curated tournament headlines, live tour storylines, and platform upgrades delivered free every Tuesday.',
+                    summary: 'Curated tournament headlines, live tour storylines and platform upgrades, free every Tuesday.',
                 },
                 {
                     title: 'Interactive Spot Of The Week Voting',
@@ -1802,16 +1866,16 @@ export function buildMagazineManifestFromVault({
                 {
                     title: 'Weekly Poker IQ Challenge & Calculator Tips',
                     headline: 'Weekly Poker IQ Challenge & Calculator Tips',
-                    summary: 'Sharpen pot-odds, ICM, and PLO wrap math in 60 seconds with one-click drills and pro tool walkthroughs.',
+                    summary: 'Sharpen pot odds, ICM and PLO wrap math with one-click drills and pro tool walkthroughs.',
                 },
                 {
                     title: 'Kings Club 25450 Schedule & Geo Tour Radar',
                     headline: 'Kings Club 25450 Schedule & Geo Tour Radar',
-                    summary: 'See completed Club Arena majors in Chips plus upcoming live series and cardroom events near your state.',
+                    summary: 'See completed Club Arena events in Chips plus upcoming live series near your state.',
                 },
             ],
             paragraphs: [
-                'Every Tuesday at 14:00 UTC, thousands of poker players open the Smarter.Poker Weekly Wire for curated tournament news, interactive Spot Of The Week voting, and free pro calculator tips.',
+                'Every Tuesday at 14:00 UTC, the Smarter.Poker Weekly Wire brings curated tournament news, interactive Spot Of The Week voting and free pro calculator tips.',
                 'Scan the QR badge or visit smarter.poker/hub/wire to subscribe in one click.',
             ],
             meta: {
@@ -2054,6 +2118,7 @@ export async function compileMonthlyMagazineIssue(
         pinnedVaultItemId = '',
         siteUrl = MAGAZINE_SITE_URL,
         force = false,
+        nowMs = Date.now(),
     } = {}
 ) {
     const client = await getSupabaseClient(sb);
@@ -2124,15 +2189,32 @@ export async function compileMonthlyMagazineIssue(
             coverImageStoragePath: existingIssue?.cover_image_storage_path || null,
             pinnedVaultItemId,
             siteUrl,
+            nowMs,
         };
 
-        const manifest = buildMagazineManifestFromVault({
+        const builtManifest = buildMagazineManifestFromVault({
             issueNumber,
             volumeNumber,
             issuePeriod: period,
             vaultItems,
             overrides: effectiveOverrides,
         });
+        // Every compile runs the quality gate (MAG LAW 36): copy is fitted to the
+        // page, and the verdict travels with the issue at meta.qualityGate.
+        const { manifest, report: qualityGate } = runMagazineQualityGate(builtManifest, {
+            vaultItems,
+            now: new Date(nowMs),
+        });
+        // A live issue is never replaced by a recompile that fails the gate.
+        if (existingIssue?.status === 'published' && !status && !qualityGate.passed) {
+            return {
+                issue: existingIssue,
+                manifest: existingIssue.manifest_json,
+                vaultItemCount: vaultItems.length,
+                qualityGate,
+                blockedByQualityGate: true,
+            };
+        }
 
         const nextStatus = status
             ? status
@@ -2178,6 +2260,7 @@ export async function compileMonthlyMagazineIssue(
                 },
                 manifest,
                 vaultItemCount: vaultItems.length,
+                qualityGate,
             };
         } catch (err) {
             if (isUniqueViolationError(err) && conflictAttempt < 2) {

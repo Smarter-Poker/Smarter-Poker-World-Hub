@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 
 const ROOT = process.cwd();
 const nodeRequire = createRequire(import.meta.url);
@@ -123,7 +124,16 @@ function loadHandler(captured, {
       reconcileAnswerKey() {},
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
-    '../../../src/lib/training/cacheContract.mjs': { filterCachedRowsForGame: (rows) => rows },
+    '../../../src/lib/training/cacheContract.mjs': {
+      DISTINCT_MATH_CURRICULUM_SIZE,
+      distinctMathCurriculumSuffix,
+      fixedMathSeatError,
+      conceptFitsPokerRules,
+      matchesFiniteMathCampaign,
+      filterCachedRowsForGame: (rows) => rows,
+      isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',
+      isAuditedTournamentChartScenarioHash: (hash) => /^chart\|Tournament_(?:(?:\d+max_)?(?:pko_)?)?bba\|/.test(String(hash || '')),
+    },
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,
       isTrainingQuestionValid: () => true,
@@ -200,6 +210,17 @@ function loadHandler(captured, {
     '../../../src/data/TRAINING_LIBRARY': {
       __esModule: true,
       default: [{ id: 'cash-001' }],
+    },
+    '../../../src/lib/training/drillPackSigner.mjs': {
+      verifyDrillPackToken: () => ({ ok: false, reason: 'not_used' }),
+    },
+    '../../../src/lib/training/pioV31Spot.mjs': {
+      readPioV31Spot: () => ({ ok: false, reason: 'not_used' }),
+      fetchValidatedPioV31SpotById: async () => null,
+    },
+    '../../../src/lib/training/pioV31Question.mjs': {
+      buildPioV31Question: () => ({ ok: false, reason: 'not_used' }),
+      pioV31ReachedHoldings: () => [],
     },
   };
 

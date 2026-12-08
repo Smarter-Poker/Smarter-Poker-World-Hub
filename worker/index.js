@@ -46,6 +46,9 @@ self.addEventListener('install', () => {
 // and asks explicitly. Without this, the very fix for a stuck worker cannot
 // deploy, because it lives inside the worker that is stuck.
 self.addEventListener('message', (event) => {
+    if (event?.data?.type === 'SP_ACADEMY_OFFLINE_READER') {
+        event.ports[0]?.postMessage({ version: 2 });
+    }
     if (event?.data?.type === 'SP_SKIP_WAITING') {
         self.skipWaiting();
     }
@@ -546,7 +549,21 @@ async function handleArenaCacheFirst(request) {
     const cache = await cacheStorage.open(PA_ARENA_ASSET_CACHE);
     const cached = await cache.match(request);
     if (cached) return cached;
-    const response = await fetch(request);
+    let response;
+    try {
+        response = await fetch(request);
+    } catch (error) {
+        if (new URL(request.url).pathname.startsWith('/hub/club-arena/cards/')) {
+            for (const name of await cacheStorage.keys()) {
+                if (!name.startsWith('sp-academy-reader-v2:')) continue;
+                const pack = await cacheStorage.open(name);
+                if (!await pack.match('/__academy_offline_ready__')) continue;
+                const card = await pack.match(request);
+                if (card) return card;
+            }
+        }
+        throw error;
+    }
     if (isCacheableAssetResponse(response)) {
         try {
             await cache.put(request, response.clone());

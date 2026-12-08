@@ -162,7 +162,7 @@ test('all 13 requested worlds use exact approved artwork and unique six-destinat
   );
 });
 
-test('all 210 fixed-footer physical routes resolve to one exact-artwork family', () => {
+test('all 220 fixed-footer physical routes resolve to one exact-artwork family', () => {
   // The five Marketplace store-tab routes are one page component and own a
   // single in-flow commerce footer. They are excluded from the fixed-artwork
   // family for the same reason Page 1 is.
@@ -196,15 +196,21 @@ test('all 210 fixed-footer physical routes resolve to one exact-artwork family',
 
   // 202 including Review My Play (/hub/personal-assistant/review), using the existing Personal Assistant world footer;
   // 205 with the three Poker Near Me search-intent routes (games, tournaments, city weekend; 2026-12-01);
-  // 210 with the five Zero-to-Hero Poker Academy routes under /hub/training/academy (2026-12-01).
-  assert.equal(applicable.length, 210);
+  // 210 with the five Zero-to-Hero Poker Academy routes under /hub/training/academy (2026-12-01);
+  // 211 with the public SEO poker quiz route /hub/trivia/quiz/[topic] (2026-12-02);
+  // 213 with Training Games Wave 7+8 /hub/training/diagnostic and /hub/training/spot-lab (2026-12-02);
+  // 214 with Poker Near Me Round 5 /hub/poker-near-me/compare (2026-12-02);
+  // 215 with the public SEO poker quiz index route /hub/trivia/quiz (2026-12-02);
+  // 216 with the Poker Academy Friend Duel SSR route /hub/training/academy/duel/[code] (2026-12-03);
+  // 220 with the paginated News & Video Library archive hubs (/hub/news/archive, /hub/news/archive/[page], /hub/video-library/archive, /hub/video-library/archive/[page]; 2026-12-05).
+  assert.equal(applicable.length, 220);
   for (const { route, owners } of applicable) {
     assert.equal(owners.length, 1, `${route} resolves to ${owners.map((owner) => owner.id).join(', ')}`);
     assert.ok(owners[0].artwork, `${route} resolved to a legacy footer`);
   }
 
   const matrix = fs.readFileSync(path.join(ROOT, 'docs/world-hub-footer-route-matrix.md'), 'utf8');
-  assert.match(matrix, /\*\*Total applicable physical routes: 210\.\*\*/);
+  assert.match(matrix, /\*\*Total applicable physical routes: 220\.\*\*/);
   for (const { route } of applicable) {
     assert.ok(matrix.includes(`| \`${route}\` |`), `${route} is missing from the route matrix`);
   }
@@ -249,7 +255,7 @@ test('the app shell resolves a world footer, one spacer, and the Club Arena boun
   assert.equal((app.match(/<BottomNavSpacer\b/g) || []).length, 1);
   assert.match(app, /resolveWorldFooter\(resolvedPath\)/);
   assert.match(app, /const routeWorldFooterConfig = isClubArenaRoute \? null : resolveWorldFooter\(resolvedPath\)/);
-  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| null/);
+  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| \(isStandaloneAcademyPage\(resolvedPath\) \? 'training' : null\)/);
   assert.match(app, /const bottomNavConfig = suppressWorldFooterOnMarketplaceStore[\s\S]*?routeWorldFooterConfig \|\| \(bottomNavRouteConfig \? getFallbackFooter\(\) : null\)/);
   assert.match(app, /config=\{bottomNavConfig\}/);
   assert.match(resolver, /path === '\/hub\/club-arena'/);

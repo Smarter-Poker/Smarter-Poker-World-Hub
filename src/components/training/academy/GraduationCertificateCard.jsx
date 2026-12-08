@@ -1,24 +1,73 @@
 /**
  * GraduationCertificateCard.jsx
- * ═══════════════════════════════════════════════════════════════════════════
- * Verifiable Zero-to-Hero Poker Academy Graduate Certificate with copyable
- * verification URL (/hub/training/academy/verify/[code]) and direct graduation
- * bridges into Smarter.Poker's 107 GTO Training Games & Club Arena.
- * ═══════════════════════════════════════════════════════════════════════════
+ * ===========================================================================
+ * Verifiable Zero-To-Hero Poker Academy Graduate Certificate with copyable
+ * verification URL (/hub/training/academy/verify/[code]), Print Diploma
+ * support, and direct graduation bridges into Smarter.Poker's 107 GTO
+ * Training Games & Club Arena.
+ * ===========================================================================
  */
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, Check, Copy, ExternalLink, ShieldCheck, Trophy } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, Printer, ShieldCheck, Trophy } from 'lucide-react';
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { copyAcademyText } from '../../../lib/academy/shareUtils';
+import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import {
+  buildDiamondArenaFirstTwentyHref,
+  prepareClubArenaGraduationHandoff,
+} from '../../../lib/academy/graduationHandoff.mjs';
 
-export default function GraduationCertificateCard({ certificate }) {
+const DIPLOMA_PRINT_CSS = `
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .sp-academy-diploma-card,
+  .sp-academy-diploma-card * {
+    visibility: visible !important;
+  }
+  .sp-academy-diploma-card {
+    position: fixed !important;
+    inset: 24px !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 3px solid #0B1220 !important;
+    box-shadow: none !important;
+    padding: 32px !important;
+  }
+  .sp-academy-diploma-card * {
+    color: #0F172A !important;
+    background: transparent !important;
+    border-color: #CBD5E1 !important;
+  }
+  .sp-academy-diploma-actions {
+    display: none !important;
+  }
+}
+`;
+
+export default function GraduationCertificateCard({
+  certificate,
+  publicReadOnlyView = false,
+  showStandaloneActions = true,
+}) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
+  const [prefs] = useAcademyPrefs();
+  const arenaTheme = useClubArenaTableTheme('NLH');
 
   if (!certificate?.code) return null;
 
   const verifyPath = `/hub/training/academy/verify/${certificate.code}`;
   const track = GOAL_TRACKS.find((t) => t.id === certificate.goalTrack) || GOAL_TRACKS[0];
+  const firstTwentyHref = buildDiamondArenaFirstTwentyHref({
+    goalTrack: track.id,
+    certificateCode: certificate.code,
+  });
   const gradDate = certificate.graduatedAt
     ? new Date(certificate.graduatedAt).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -28,18 +77,22 @@ export default function GraduationCertificateCard({ certificate }) {
     : 'Verified';
 
   async function copyLink() {
-    try {
-      const url = `${window.location.origin}${verifyPath}`;
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCopied(false);
+    const url = `${window.location.origin}${verifyPath}`;
+    const result = await copyAcademyText(url);
+    setCopied(result.ok);
+    setCopyError(result.ok ? '' : 'Open Verify Certificate To Select And Copy The Link.');
+    if (result.ok) setTimeout(() => setCopied(false), 2200);
+  }
+
+  function handlePrintDiploma() {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
     }
   }
 
   return (
     <div
+      className="sp-academy-diploma-card"
       style={{
         padding: '24px 24px',
         borderRadius: 8,
@@ -50,6 +103,8 @@ export default function GraduationCertificateCard({ certificate }) {
         color: '#F8FAFC',
       }}
     >
+      <style dangerouslySetInnerHTML={{ __html: DIPLOMA_PRINT_CSS }} />
+
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#38BDF8', fontWeight: 800, fontSize: 12, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
           <Trophy size={16} aria-hidden="true" />
@@ -57,47 +112,71 @@ export default function GraduationCertificateCard({ certificate }) {
         </div>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4ADE80', fontWeight: 700 }}>
           <ShieldCheck size={15} aria-hidden="true" />
-          <span>Verified ID: {certificate.code}</span>
+          <span>Verified ID: <span data-preserve-case="true">{certificate.code}</span></span>
         </div>
       </div>
 
-      <h2 style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 900 }}>
+      <h2 data-user-content="true" style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 900 }}>
         {certificate.recipientName}
       </h2>
       <p style={{ margin: '0 0 16px', fontSize: 14, color: '#CBD5E1', lineHeight: 1.55 }}>
-        Has Successfully Completed All 5 Phases, 20 Courses, And The Day 30 Graduation Capstone Of the{' '}
+        Has Successfully Completed All 5 Phases, 20 Courses, And The Day 30 Graduation Capstone Of The{' '}
         <strong>Zero-To-Hero Poker Academy</strong> (Rules, Lingo, TDA Casino Etiquette, Preflop &amp; Poker Math, Postflop Tactics, Exploits &amp; Mindset).
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 18 }}>
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>GRADUATED</div>
           <strong style={{ fontSize: 13.5 }}>{gradDate}</strong>
         </div>
         {certificate.capstoneScorePct != null && (
-          <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+          <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
             <div style={{ fontSize: 12, color: '#94A3B8' }}>CAPSTONE SCORE</div>
             <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{certificate.capstoneScorePct}%</strong>
           </div>
         )}
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>GOAL TRACK</div>
           <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{track.name}</strong>
         </div>
-        <div style={{ padding: 10, borderRadius: 10, background: 'rgba(255,255,255,0.04)' }}>
+        <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8' }}>BADGES EARNED</div>
-          <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>{(certificate.badgesEarned || []).length} Badges</strong>
+          <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>
+            {countLabel((certificate.badgesEarned || []).length, 'Badge')}
+          </strong>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <button
+      <div className="sp-academy-diploma-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {showStandaloneActions && <button
+          type="button"
+          onClick={handlePrintDiploma}
+          style={{
+            minHeight: 44,
+            padding: '0 16px',
+            borderRadius: 8,
+            border: '1px solid rgba(0, 212, 255, 0.45)',
+            background: 'rgba(0, 212, 255, 0.14)',
+            color: '#BAE6FD',
+            fontWeight: 800,
+            fontSize: 13,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <Printer size={15} aria-hidden="true" />
+          <span>Print Diploma</span>
+        </button>}
+
+        {showStandaloneActions && <button
           type="button"
           onClick={copyLink}
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             border: '1px solid rgba(56, 189, 248, 0.45)',
             background: 'rgba(56, 189, 248, 0.14)',
             color: '#BAE6FD',
@@ -111,14 +190,15 @@ export default function GraduationCertificateCard({ certificate }) {
         >
           {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
           <span>{copied ? 'Verification Link Copied' : 'Copy Verification Link'}</span>
-        </button>
+        </button>}
+        {copyError && <span role="status">{copyError}</span>}
 
-        <Link
+        {showStandaloneActions && <Link
           href={verifyPath}
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             border: '1px solid rgba(148,163,184,0.3)',
             background: 'rgba(255,255,255,0.05)',
             color: '#E2E8F0',
@@ -132,14 +212,87 @@ export default function GraduationCertificateCard({ certificate }) {
         >
           <Award size={15} aria-hidden="true" />
           <span>Public Certificate Page</span>
-        </Link>
+        </Link>}
+
+        {showStandaloneActions && (
+          <a
+            href={`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(56, 189, 248, 0.5)',
+              background: 'rgba(14, 116, 144, 0.22)',
+              color: '#E0F2FE',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Add To LinkedIn Profile</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+
+        {showStandaloneActions && (
+          <a
+            href={`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 8,
+              border: '1px solid rgba(148,163,184,0.32)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#E2E8F0',
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Share On X</span>
+          </a>
+        )}
+
+        {showStandaloneActions && (
+          <a
+            href={`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              minHeight: 44,
+              padding: '0 14px',
+              borderRadius: 8,
+              border: '1px solid rgba(148,163,184,0.32)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#E2E8F0',
+              fontWeight: 700,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Share To Reddit</span>
+          </a>
+        )}
 
         <Link
           href={`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`}
           style={{
             minHeight: 44,
             padding: '0 16px',
-            borderRadius: 10,
+            borderRadius: 8,
             background: '#00D4FF',
             color: '#06101F',
             fontWeight: 800,
@@ -154,25 +307,56 @@ export default function GraduationCertificateCard({ certificate }) {
           <ExternalLink size={14} aria-hidden="true" />
         </Link>
 
-        <Link
-          href="/hub/club-arena"
-          style={{
-            minHeight: 44,
-            padding: '0 16px',
-            borderRadius: 10,
-            border: '1px solid rgba(74, 222, 128, 0.4)',
-            background: 'rgba(74, 222, 128, 0.12)',
-            color: '#86EFAC',
-            fontWeight: 700,
-            fontSize: 13,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <span>Play Practice Table In Club Arena</span>
-        </Link>
+        {showStandaloneActions && (publicReadOnlyView ? (
+          <Link
+            href="/hub/poker-academy"
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              background: 'rgba(74, 222, 128, 0.14)',
+              color: '#86EFAC',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Start Your Own Free Zero-To-Hero Course</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </Link>
+        ) : (
+          <a
+            href={firstTwentyHref}
+            onClick={() =>
+              prepareClubArenaGraduationHandoff({
+                certificate: { ...certificate, goalTrack: track.id },
+                prefs,
+                arenaTheme,
+              })
+            }
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              background: 'rgba(74, 222, 128, 0.14)',
+              color: '#86EFAC',
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Start First 20 Hands In Club Arena</span>
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        ))}
       </div>
     </div>
   );

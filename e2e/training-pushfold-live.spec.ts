@@ -35,6 +35,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PIO_V31_CATALOG_GAME_IDS } from '../src/lib/training/pioV31GameIds.mjs';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 import {
   APP_ORIGIN,
@@ -46,6 +47,9 @@ import {
   pushfoldQuestionProblems,
   pushfoldResultProblems,
   pushfoldTableProblems,
+  solverTableProblems,
+  solverAccountingProblems,
+  rememberPublicPioDeals,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
@@ -69,7 +73,7 @@ async function readHealth() {
   return { ok: response.ok && body?.status === 'ok', sha: normaliseSha(body?.commitSha), deploymentId: String(body?.deploymentId || '') };
 }
 
-async function guardPage(page: Page): Promise<Guard> {
+async function guardPage(page: Page, gradeGate?: Promise<void>): Promise<Guard> {
   const guard: Guard = { pageErrors: [], trainingPlay: [], spend: [], outsideWrites: [], shell: [], telemetry: 0, sessionRefreshes: 0 };
   await installRealtimeSessionGuard(page.context());
   // The page tutorial prompt is a local-only first-visit card; mark it seen so
@@ -80,13 +84,17 @@ async function guardPage(page: Page): Promise<Guard> {
       localStorage.setItem('training_tutorial_seen_v1:prompt', '1');
     } catch {}
   });
-  await page.context().route('**/*', (route) => {
+  await page.context().route('**/*', async (route) => {
     const request = route.request();
     const kind = classifyTrainingRequest(request.method(), request.url(), request.headers());
     if (kind === 'read') return route.continue();
     if (kind === 'session') { guard.sessionRefreshes += 1; return route.continue(); }
     const label = describeRequest(request.method(), request.url());
-    if (kind === 'training-play') { guard.trainingPlay.push(label); return route.continue(); }
+    if (kind === 'training-play') {
+      guard.trainingPlay.push(label);
+      if (gradeGate && new URL(request.url()).pathname === '/api/training/record-question') await gradeGate;
+      return route.continue();
+    }
     if (kind === 'spend') guard.spend.push(label);
     else if (kind === 'outside-write') guard.outsideWrites.push(label);
     else if (kind === 'shell') guard.shell.push(label);
@@ -204,11 +212,13 @@ async function readQuestion(page: Page) {
     const seats = Array.from(document.querySelectorAll('[data-training-seat]')).map((el) => {
       const plate = el.querySelector('[data-seat-stack-display="true"]');
       const bubble = el.querySelector('[data-training-seat-action="true"]');
+      const chip = table?.querySelector(`[data-training-chip-seat-index="${el.getAttribute('data-training-seat-index')}"]`);
       return {
         position: el.getAttribute('data-training-seat-position') || '',
         hero: el.getAttribute('data-training-seat') === 'hero',
         folded: el.getAttribute('data-training-seat-folded') === 'true',
-        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : NaN,
+        stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : null,
+        committed: chip ? Number(chip.getAttribute('data-training-chip-amount')) : 0,
         actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
       };
     });
@@ -220,7 +230,8 @@ async function readQuestion(page: Page) {
       street: table?.getAttribute('data-training-street') || null,
       playerCount: Number(table?.getAttribute('data-training-player-count')),
       visualState: table?.getAttribute('data-training-visual-state') || null,
-      pot: document.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
+      pot: table?.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot') || null,
+      livePot: table?.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-live-pot') || null,
       actions,
       seats,
       tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
@@ -345,7 +356,9 @@ test('lobby: the push/fold game is labelled Computed Push/Fold and the Question 
 
 for (const game of PUSHFOLD_GAMES) {
   test(`${game.gameId}: the first question is a two-answer push/fold decision and it is graded with an explanation`, async ({ page }, testInfo) => {
-    const guard = await guardPage(page);
+    let releaseGrade = () => {};
+    const gradeGate = game.gameId === 'mtt-001' ? new Promise<void>(resolve => { releaseGrade = resolve; }) : undefined;
+    const guard = await guardPage(page, gradeGate);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -393,7 +406,38 @@ for (const game of PUSHFOLD_GAMES) {
       expect(foldIndex, `no fold answer to click. Found: ${JSON.stringify(question.actions)}`).toBeGreaterThanOrEqual(0);
       const fold = answers.nth(foldIndex);
       await expect(fold, `the fold answer is not enabled. Found: ${JSON.stringify(question.actions)}`).toBeEnabled({ timeout: 15_000 });
+      if (game.gameId === 'mtt-001') {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        for (const answer of await answers.all()) await expect(answer).toBeInViewport({ ratio: 1 });
+        const customize = table.locator('[data-customize-table-toggle]');
+        const units = table.locator('[data-unit-toggle-entry="toolbar"]').first();
+        await expect(customize).toHaveAttribute('aria-expanded', 'false');
+        await expect(units).toBeHidden();
+        await customize.click();
+        await expect(units).toBeVisible();
+        await customize.click();
+        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(0);
+        const definition = page.getByRole('button', { name: 'Define BB', exact: true }).last();
+        await definition.click();
+        await expect(page.locator('[data-training-term-definition]')).toContainText('Big blind');
+        await definition.click();
+        // A short viewport forces the document to scroll even with the compact felt.
+        await page.setViewportSize({ width: 375, height: 420 });
+        await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
+        await expect(fold).not.toBeInViewport({ ratio: 1 });
+        await page.keyboard.press('PageDown');
+        await expect(fold).toBeInViewport({ ratio: 1 });
+        receipt.scrolledToAnswer = true;
+      }
       await fold.click();
+      if (gradeGate) {
+        try {
+          await expect(table.locator('[data-training-answer-status="saving"]')).toBeVisible();
+          for (const answer of await answers.all()) await expect(answer).toBeDisabled();
+        } finally {
+          releaseGrade();
+        }
+      }
 
       const result = page.locator('[data-training-result-popup][data-training-feedback="verdict"]').first();
       const saveError = page.locator('[data-testid="training-answer-save-error"], [data-testid="training-transition-error"]').first();
@@ -421,6 +465,32 @@ for (const game of PUSHFOLD_GAMES) {
       expect(after.rangeInputs, 'a slider appeared with the result').toBe(0);
       expect(after.sizingPresets, 'a sizing preset row appeared with the result').toEqual([]);
 
+      if (game.gameId === 'mtt-001') {
+        await expect(page.locator('[data-startup-prompt="install"]')).toHaveCount(0);
+        await expect(result).toBeFocused();
+        await expect(result.locator('[data-training-takeaway]')).toBeVisible();
+        const body = result.locator('[data-training-feedback-body]');
+        await body.focus();
+        await page.keyboard.press('PageDown');
+        await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+        await result.getByRole('button', { name: 'View This Chart' }).click();
+        const chart = result.locator('[data-training-answered-chart]');
+        await expect(chart.getByRole('button', { name: 'Inspect Q6s', exact: true })).toBeVisible();
+        await chart.getByRole('button', { name: 'Inspect Q6s', exact: true }).click();
+        await expect(chart.getByRole('region', { name: 'Q6s strategy' })).toContainText('%');
+        await result.locator('[data-training-next-decision]').click();
+        await expect(table).toHaveAttribute('data-training-question-number', '2');
+        const nextQuestion = table.locator('[data-training-question-text]').first();
+        await expect(nextQuestion).toBeFocused();
+        await expect(nextQuestion).toBeInViewport({ ratio: 1 });
+        expect(guard.trainingPlay.filter(label => label.includes('/record-question'))).toHaveLength(1);
+        await expect.poll(() => nextQuestion.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + 2));
+        })).toBe(true);
+        receipt.reachedNextQuestion = true;
+      }
+
       expect(guard.pageErrors, `uncaught page errors in ${game.gameId}. ${context(guard)}`).toEqual([]);
       expect(guard.spend, `${game.gameId} attempted a diamond spend or claim (blocked). ${context(guard)}`).toEqual([]);
       expect(guard.outsideWrites, `${game.gameId} attempted a write outside training play (blocked). ${context(guard)}`).toEqual([]);
@@ -438,17 +508,45 @@ for (const game of PUSHFOLD_GAMES) {
 // strategy for the hand. Answering writes ordinary training progress only.
 const SOLVER_GAMES = [
   { gameId: 'cash-025', tableSizes: [2, 6] },
+  { gameId: 'cash-007', tableSizes: [6] },
+  { gameId: 'cash-008', tableSizes: [6] },
   { gameId: 'cash-010', tableSizes: [9] },
+  { gameId: 'cash-015', tableSizes: [6] },
   { gameId: 'cash-004', tableSizes: [2, 6, 9] },
+  { gameId: 'spins-003', tableSizes: [3] },
   { gameId: 'spins-010', tableSizes: [3] },
+  { gameId: 'mtt-003' },
+  { gameId: 'mtt-010', tableSizes: [9] },
+  { gameId: 'mtt-019', tableSizes: [9] },
+  { gameId: 'spins-002', tableSizes: [3] },
+  { gameId: 'adv-003', tableSizes: [6] },
 ];
+const ACTIVE_SOLVER_GAMES = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
+  ? PIO_V31_CATALOG_GAME_IDS.map(gameId => SOLVER_GAMES.find(game => game.gameId === gameId) || { gameId })
+  : SOLVER_GAMES;
 // The answer button appends its key hint and chip amount to the label
-// ("Check2", "Call 7.5 BB17.5 BB"), so only the leading word is read.
-const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no)(?![a-z])/i;
+// ("Check2", "Call 7.5 BB17.5 BB"), and grouped difficulty mode renders
+// sizing-band labels ("Medium Bet · 41-80% Pot", "Large Bet · 81-100% Pot",
+// "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
+const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
-for (const game of SOLVER_GAMES) {
+// Read the existing public delivery once. Only the seat and amount fields
+// used by the felt are kept in memory. No credentials or envelopes enter receipts.
+function observePublicPioDeals(page: Page) {
+  const deals = new Map();
+  page.on('response', async response => {
+    const url = new URL(response.url());
+    if (url.origin !== APP_ORIGIN || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
+    const payload = await response.json().catch(() => null);
+    rememberPublicPioDeals(deals, payload);
+  });
+  return deals;
+}
+
+for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
     const guard = await guardPage(page);
+    const deals = observePublicPioDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -482,12 +580,13 @@ for (const game of SOLVER_GAMES) {
       expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
       const shown = question.actions.filter((action) => action.visible);
-      const problems: string[] = [];
-      if (shown.length < 2 || shown.length > 3) problems.push(`${shown.length} answers shown; a solved node here has two or three`);
+      const questionId = await table.getAttribute('data-training-question-id');
+      await expect.poll(() => deals.has(questionId), { message: 'waiting for the public solver deal displayed on the table' }).toBe(true);
+      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId))];
+      if (shown.length < 2 || shown.length > 4) problems.push(`${shown.length} answers shown; a solved node here has two to four`);
       for (const action of shown) {
         if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
       }
-      if (!game.tableSizes.includes(question.playerCount)) problems.push(`table drawn ${question.playerCount}-handed, solved at ${game.tableSizes.join(' or ')}`);
       if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
       // The arena title-cases the prompt and words "you hold" as "You Have".
       if (!/preflop:/i.test(question.prompt) || !/you (?:hold|have)/i.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);

@@ -17,7 +17,7 @@
  * The campaign tags, click ids, the landing path and the capture time are
  * kept. Values are restricted to a short safe alphabet so nothing a link
  * author types can carry markup or personal data into the account record.
- * utm_* tags are lowercased. fbclid and gclid keep their original case,
+ * utm_* tags are lowercased. fbclid, gclid and rdt_cid (Reddit) keep their original case,
  * because Meta and Google match those strings exactly.
  */
 
@@ -25,7 +25,7 @@ export const FIRST_TOUCH_KEY = 'sp_first_touch_v1';
 export const FIRST_LANDING_KEY = 'sp_first_landing_v1';
 export const UNLOCK_INTENT_KEY = 'sp_unlock_intent_v1';
 const FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
-const CLICK_IDS = ['fbclid', 'gclid'];
+const CLICK_IDS = ['fbclid', 'gclid', 'rdt_cid'];
 const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 const UNLOCK_INTENT_MAX_AGE_MS = 60 * 60 * 1000;
 
@@ -215,7 +215,7 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
     const extras = { ...readCampaignFields(params, ['utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
     if (inferred) {
       record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium, ...extras };
-    } else if (extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid) {
+    } else if (extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid || extras.rdt_cid) {
       record = extras;
     } else {
       return null;
@@ -381,6 +381,7 @@ const ATTRIBUTION_PAYLOAD_KEYS = [
   'acquisition_utm_content',
   'acquisition_fbclid',
   'acquisition_gclid',
+  'acquisition_rdt_cid',
   'acquisition_landing_path',
   'unlock_key',
   'seo_source',

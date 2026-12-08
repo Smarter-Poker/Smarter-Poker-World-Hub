@@ -36,7 +36,22 @@ import { US_POKER_STATES, stateGuidePath } from '../src/content/guides/states';
 import { PLAYER_ARCHETYPES, playerTypePath } from '../src/content/learn/playerTypes';
 import { BOARD_TEXTURES, boardTexturePath } from '../src/content/learn/boardTextures';
 import { INTERNATIONAL_POKER_GUIDES, internationalGuidePath } from '../src/content/guides/internationalMarkets';
+import { ACADEMY_PHASES } from '../src/content/academy/curriculum';
 import { VENUE_COUNT_LABEL } from '../src/lib/venueCount.mjs';
+
+const ACADEMY_COURSE_ITEMS = ACADEMY_PHASES.flatMap((phase) =>
+  (phase.courses || []).map((c) => {
+    const lessonCount = Array.isArray(c.lessons) ? c.lessons.length : 5;
+    const lessonNames = Array.isArray(c.lessons) ? c.lessons.map((l) => l.title).join(', ') : '';
+    return {
+      category: 'Poker Academy',
+      href: `/hub/training/academy/${phase.id}/${c.id}`,
+      title: `Course ${c.number}: ${c.title}`,
+      badge: `Phase ${phase.number}: ${phase.title} (${lessonCount} Lessons)`,
+      summary: `${lessonNames}${c.labTitle ? ` · Hands-On Lab: ${c.labTitle}` : ''} (100% Always Free).`,
+    };
+  })
+);
 
 export const POKER_GAMES = POKER_VARIANTS;
 export const POKER_MARKETS = POKER_MARKET_GUIDES;
@@ -364,6 +379,20 @@ const CALCULATOR_ITEMS = [
 
 const AUTHORITY_HUB_ITEMS = [
   {
+    category: 'Poker Academy',
+    title: 'Zero-To-Hero Poker Academy: Always-Free 100-Lesson Interactive Poker Course',
+    href: '/hub/poker-academy',
+    badge: '100% Free Course',
+    summary: 'One-Of-A-Kind Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Poker Curriculum With 10 Skill Labs, Playable Felt Lab Table, 120+ Bilingual Terms, And Verified Graduation Diploma.',
+  },
+  {
+    category: 'Poker Academy',
+    title: 'The Felt Lab: Playable 6-Max Coaching Practice Table (Play Credits Only)',
+    href: '/hub/training/academy/felt-lab',
+    badge: 'Interactive Felt Lab',
+    summary: 'Play Guided 6-Max Texas Hold\'em Coaching Scenarios With Street-By-Street Tactical Feedback Using Free Play Credits Only.',
+  },
+  {
     category: 'Hand Matchups',
     title: 'Poker Hand Vs Hand Matchup Odds Directory (25 Matchups)',
     href: '/learn/matchups',
@@ -605,6 +634,13 @@ const AUTHORITY_HUB_ITEMS = [
 
 const QUICK_ANSWERS = [
   {
+    keywords: ['poker academy', 'zero to hero', 'free poker course', 'beginner poker course', 'felt lab', 'learn how to play poker'],
+    title: 'Zero-To-Hero Poker Academy (100% Always Free Interactive Course)',
+    answer: '5 Phases, 20 Courses, 100 Plain-English Micro-Lessons, 10 Hands-On Skill Labs, The Playable 6-Max Felt Lab Table, 120+ Bilingual English/Spanish Lingo Terms, And A Verifiable Graduation Certificate (100% Always Free, Play Credits Only).',
+    toolLabel: 'Start Free Poker Academy',
+    toolHref: '/hub/poker-academy',
+  },
+  {
     keywords: ['mdf', 'minimum defense frequency'],
     title: 'Minimum Defense Frequency (MDF) Formula',
     answer: 'MDF = Current Pot / (Current Pot + Opponent Bet). Versus A 50% Half-Pot Bet, MDF = 66.7%; Versus A 100% Pot Bet, MDF = 50.0%.',
@@ -671,6 +707,7 @@ const QUICK_ANSWERS = [
 
 const CATEGORIES = [
   'All Categories',
+  'Poker Academy',
   'Interactive Calculators',
   'GTO Lessons',
   'Glossary',
@@ -707,6 +744,7 @@ export const SEARCH_INDEX = [
     summary: item.summary,
     badge: item.badge,
   })),
+  ...ACADEMY_COURSE_ITEMS,
   ...POKER_POSITIONS.map((p) => ({
     category: 'Table Positions',
     href: positionPath(p.slug),
@@ -839,6 +877,7 @@ export default function UniversalPokerSearchPage() {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All Categories');
+  const [expandedGroups, setExpandedGroups] = useState({});
 
   useEffect(() => {
     if (router.isReady && typeof router.query.q === 'string') {
@@ -875,6 +914,18 @@ export default function UniversalPokerSearchPage() {
       badge: item.badge,
       summary: item.summary,
     }));
+
+    const academyCourses = [
+      ...hubsFor('Poker Academy'),
+      ...ACADEMY_COURSE_ITEMS.filter(
+        (item) => matchText(item.title) || matchText(item.badge) || matchText(item.summary)
+      ).map((item) => ({
+        title: item.title,
+        href: item.href,
+        badge: item.badge,
+        summary: item.summary,
+      })),
+    ];
 
     const matchups = [
       ...hubsFor('Hand Matchups'),
@@ -1102,6 +1153,7 @@ export default function UniversalPokerSearchPage() {
     ];
 
     return [
+      { category: 'Poker Academy', items: academyCourses },
       { category: 'Interactive Calculators', items: calculators },
       { category: 'GTO Lessons', items: lessons },
       { category: 'Glossary', items: glossary },
@@ -1286,7 +1338,11 @@ export default function UniversalPokerSearchPage() {
           )}
         </div>
 
-        {visibleGroups.map((group) => (
+        {visibleGroups.map((group) => {
+          const isUnfilteredOverview = !query.trim() && activeCategory === 'All Categories' && !expandedGroups[group.category];
+          const displayItems = isUnfilteredOverview ? group.items.slice(0, 8) : group.items;
+          const hiddenCount = group.items.length - displayItems.length;
+          return (
           <section key={group.category} style={styles.groupPlate}>
             <div style={styles.groupHeaderRow}>
               <h2 style={styles.h2}>{group.category}</h2>
@@ -1294,7 +1350,7 @@ export default function UniversalPokerSearchPage() {
             </div>
 
             <div style={styles.cardGrid}>
-              {group.items.map((item) => (
+              {displayItems.map((item) => (
                 <Link key={item.href} href={item.href} style={styles.resultCard}>
                   <div style={styles.cardMetaRow}>
                     <span style={styles.itemBadge}>{item.badge}</span>
@@ -1305,8 +1361,34 @@ export default function UniversalPokerSearchPage() {
                 </Link>
               ))}
             </div>
+
+            {hiddenCount > 0 && (
+              <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  data-testid={`search-expand-${group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  onClick={() =>
+                    setExpandedGroups((prev) => ({ ...prev, [group.category]: true }))
+                  }
+                  style={{
+                    minHeight: 40,
+                    padding: '8px 18px',
+                    background: '#0d1f33',
+                    color: '#38bdf8',
+                    border: '1px solid #304d6b',
+                    borderRadius: 0,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Show All {group.items.length} {group.category}
+                </button>
+              </div>
+            )}
           </section>
-        ))}
+          );
+        })}
 
         <div style={{ margin: '28px 0' }}>
           <SmarterAccountUnlockGate

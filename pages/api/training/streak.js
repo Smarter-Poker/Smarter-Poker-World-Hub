@@ -42,14 +42,17 @@ const STREAK_MILESTONES = [
 export default async function handler(req, res) {
   try {
       withTiming(res);
-    if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.write)) return;
-    }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
+      if (!applyRateLimit(req, res, req.method === 'GET' ? (LIMITS.read || LIMITS.write) : LIMITS.write)) return;
 
       const supabase = getSupabase();
 
       // ●● Auth: verify JWT identity (patched server client — local HMAC fast-path, GoTrue fallback) ●●
-      const { user, error: authErr } = await getServerUserWithFallback(req, supabase);
+      const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+      if (authStatus === 503) {
+          return res.status(503).json(trainingPersistenceUnavailableBody());
+      }
       if (!user) {
           if (authErr === 'No token') return res.status(401).json({ success: false, error: 'Auth required' });
           return res.status(401).json({ success: false, error: 'Invalid token' });
@@ -75,7 +78,8 @@ export default async function handler(req, res) {
                       () => supabase
                           .from('training_streak_milestone_claims')
                           .select('milestone_days, diamonds_awarded, entitlement_diamonds, reward_multiplier, claim_count, completed_at, updated_at')
-                          .eq('user_id', userId),
+                          .eq('user_id', userId)
+                          .limit(100),
                       { label: 'Streak:get-claims' },
                   ),
                   runTrainingPersistenceQuery(

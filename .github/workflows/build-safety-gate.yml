@@ -213,9 +213,9 @@ jobs:
           NODE_ENV: production
         run: |
           NODE_ENV=test node scripts/ci/run-in-vercelignore-view.mjs -- bash -euo pipefail -c '
-            node --test __tests__/cinematic-intro-playback.test.mjs
-            npm run test:marketplace
-            node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs __tests__/training-poker-academy.law.test.mjs
+            node scripts/run-build-tests-clean-env.mjs -- node --test __tests__/cinematic-intro-playback.test.mjs
+            node scripts/run-build-tests-clean-env.mjs -- npm run test:marketplace
+            node scripts/run-build-tests-clean-env.mjs -- node --test __tests__/daily-digest.test.mjs __tests__/welcome-back.test.mjs __tests__/training-poker-academy.law.test.mjs
           '
 
       - name: Operational Alert Delivery Contracts
@@ -267,13 +267,28 @@ jobs:
         # tucked 3px inside the rim, and Back To Dashboard sits above the header.
         run: node --test __tests__/image-header-help-icon.law.test.mjs
 
+      - name: A Replaced Function Pins Its Installed Body
+        # 2026-12-06 (incident 46645774): 20261206190500 replaced the training
+        # drift audit from a stale copy and dropped the row cap Club Arena had
+        # installed; the audit went from 2 s to 36 s behind an 8 s limit. Every
+        # migration after 20261206230000 must pin md5(pg_get_functiondef(...))
+        # or prove the function is new before CREATE OR REPLACE FUNCTION.
+        run: node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs
+
       - name: An API Error Names Its Route
         # 2026-11-26: 97 marketplace-health errors a day were logged as
         # route 'unknown' because reportApiError ignored a context's route.
         run: node --test __tests__/an-api-error-names-its-route.law.test.mjs
 
+      - name: A Crash Count Is Players And A Heartbeat Is Recorded
+        # 2026-12-07: 42 of 45 digest crashes were one local build writing to
+        # production, and spin-sweep's heartbeat used a refused status.
+        run: node --test __tests__/a-crash-count-is-players-and-a-heartbeat-is-recorded.law.test.mjs
+
       - name: Poker Near Me Installed Collector Contracts
         run: |
+          python3 scripts/test_scraper_data_truth.py
+          python3 scripts/test_pnm_state_regulator_crosscheck.py
           python3 scripts/test_tour_stealth_scraper.py
           python3 scripts/test_tournament_schedule_daemon.py
           python3 scripts/test_poker_series_scraper.py
@@ -294,6 +309,8 @@ jobs:
           __tests__/messenger-large-inbox-batches.test.mjs
           __tests__/messenger-dock-bounded-load.test.mjs
           __tests__/messenger-feed-bounded-load.test.mjs
+          __tests__/messenger-request-volume.test.mjs
+          __tests__/useUnreadCount-waitlist-recovery.test.mjs
           __tests__/messenger-large-inbox-fixture.test.mjs
           __tests__/messenger-live-reopen.test.mjs
           __tests__/messenger-read-retry.test.mjs
@@ -322,6 +339,10 @@ jobs:
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs
+          __tests__/invoice-mark-paid.test.mjs
+          __tests__/agent-weekly-statement.test.mjs
+          __tests__/union-balance-board.test.mjs
+          __tests__/invoice-reminders.test.mjs
           __tests__/messenger-conversation-link.test.mjs
           __tests__/messenger-search-lifecycle.test.mjs
           __tests__/cashier-accounting-display.test.mjs
@@ -383,7 +404,7 @@ jobs:
           __tests__/message-notification-sender.test.mjs
 
       - name: "CHECK 24: Training server-authority contracts"
-        run: npm run test:training:phase6-authority
+        run: node scripts/run-build-tests-clean-env.mjs -- npm run test:training:phase6-authority
 
       - name: Training Featured Lobby Interactions And Catalog
         run: >-
@@ -391,6 +412,7 @@ jobs:
           __tests__/training-approved-lobby-interactions.test.mjs
           __tests__/training-approved-art.test.mjs
           __tests__/training-casino-realism-catalog.test.mjs
+          __tests__/training-pio-v31-serving.test.mjs
 
       - name: Training Phase 6 Public Certificate Safety
         run: node --test __tests__/training-phase6-public-certificate.test.mjs
@@ -455,6 +477,9 @@ jobs:
           echo "AWARD_V2_POSTGRES_BIN=$postgres_bin" >> "$GITHUB_ENV"
           "$postgres_bin/postgres" --version
 
+      - name: Verify Unlimited Arena Player Invites
+        run: node --test __tests__/arena-invites-postgres.test.mjs
+
       - name: Messenger Statement And Invoice Browser Components
         env:
           CHROME_BIN: /usr/bin/google-chrome
@@ -507,8 +532,14 @@ jobs:
               node scripts/qualify-player-control-pg17.mjs
               node scripts/qualify-operator-export-artifacts-pg17.mjs
 
+          - name: Academy Milestones Grant One Shield Atomically
+            run: node scripts/ci/test-academy-milestone-postgres.mjs
+
           - name: Messenger Saved Statements And Received Payments PostgreSQL
             run: node scripts/ci/test-messenger-accounting-postgres.mjs
+
+          - name: Agent Weekly Statement And Monday Delivery PostgreSQL
+            run: node scripts/ci/test-agent-statement-postgres.mjs
 
           - name: Atomic actual-own-hand publication qualification
             env:
@@ -1009,6 +1040,17 @@ jobs:
           # have watched them go past: the table already exists, so every other
           # gate stays green.
           node scripts/ci/check-migrations-applied.mjs
+
+      - name: "CHECK 17b: Expand-and-contract migration column safety (offline)"
+        run: |
+          # Blocks PR migrations that DROP COLUMN, RENAME COLUMN, or narrow a
+          # column type while pages/api/** still actively references that column
+          # (zero-downtime expand-and-contract law, 2026-12-02).
+          BASE_REF="origin/main"
+          if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+            BASE_REF="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}"
+          fi
+          node scripts/ci/check-migration-column-safety.mjs --base "$BASE_REF"
 
       - name: "CHECK 25: The code is checked against the live database and the live model list"
         env:
@@ -1651,6 +1693,8 @@ jobs:
             __tests__/phase6-content-dispatch.test.mjs \
             __tests__/native-push-fcm.test.mjs \
             __tests__/login-bridge-probe-relay.test.mjs \
+            scripts/ci/test-world-hub-schema-contract.mjs \
+            scripts/ci/test-migration-column-safety.mjs \
             __tests__/revenuecat-webhook.test.mjs \
             __tests__/pull-to-refresh-no-transform-at-rest.test.mjs \
             __tests__/native-app-cors.test.mjs \
@@ -1694,6 +1738,11 @@ jobs:
             __tests__/every-title-fits-a-result-and-every-page-says-what-it-is.law.test.mjs \
             __tests__/the-hub-product-pages-say-what-they-are.law.test.mjs \
             __tests__/hub-without-webgl.test.mjs \
+            __tests__/poker-arena-is-always-first.law.test.mjs \
+            __tests__/owner-only-hub-cards.test.mjs \
+            __tests__/world-hub-connection-hardening.test.mjs \
+            __tests__/world-hub-recent-cards.test.mjs \
+            tests/world-hub-recent-visits.test.mjs \
             __tests__/the-community-pages-say-what-they-are.law.test.mjs \
             __tests__/the-trivia-and-training-pages-say-what-they-are.law.test.mjs \
             __tests__/the-commander-pages-say-what-they-are.law.test.mjs \

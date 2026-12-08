@@ -256,10 +256,13 @@ export default async function handler(req, res) {
 
       } catch (error) {
           console.warn('[Trivia-GTO-Panel] Error:', error);
-          return res.status(500).json({
-              success: false,
-              error: 'render_failed',
-          });
+          if (!res.headersSent) {
+              return res.status(500).json({
+                  success: false,
+                  error: 'render_failed',
+              });
+          }
+          return undefined;
       }
 
   } catch (err) {
@@ -404,7 +407,10 @@ async function checkCachedImage(cacheKey) {
             .from('gto-panels')
             .getPublicUrl(`${cacheKey}.png`);
 
-        const response = await fetch(data.publicUrl, { method: 'HEAD' });
+        const response = await fetch(data.publicUrl, {
+            method: 'HEAD',
+            signal: AbortSignal.timeout(5_000),
+        });
         if (response.ok) {
             return data.publicUrl;
         }
@@ -423,6 +429,7 @@ async function uploadToStorage(cacheKey, buffer) {
         .from('gto-panels')
         .upload(`${cacheKey}.png`, buffer, {
             contentType: 'image/png',
+            cacheControl: '31536000',
             upsert: true,
         });
 

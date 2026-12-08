@@ -7,6 +7,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -33,8 +34,10 @@ export default async function handler(req, res) {
           });
       }
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
 
       const supabase = getSupabase();
 
@@ -57,7 +60,7 @@ export default async function handler(req, res) {
               const [definitionResult, historicalResult] = await Promise.all([
                   supabase
                       .from('training_achievement_definitions')
-                      .select('*')
+                      .select('id, category, name, description, icon_url, threshold, reward_diamonds, created_at, evidence')
                       .order('category', { ascending: true })
                       .limit(100),
                   supabase

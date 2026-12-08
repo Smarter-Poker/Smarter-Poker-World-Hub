@@ -3,6 +3,93 @@ import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
 
 const normalize = (value) => String(value || '').trim().toUpperCase();
 
+// Single canonical list of catalog games whose default variant is PLO4.
+// cash-015 (Overbetting) is NLH PioSOLVER (overbets are illegal in Pot-Limit Omaha).
+export const DEFAULT_PLO4_GAME_IDS = Object.freeze(['cash-005', 'mtt-018']);
+export const PLO4_CASH_MATH_QUESTION_SUFFIX = '_plo4_cash_math_v3';
+
+import { buildFiniteMathDrill, DISTINCT_MATH_CURRICULUM_SIZE } from './deterministicMathGames.mjs';
+export { DISTINCT_MATH_CURRICULUM_SIZE };
+
+export function distinctMathCurriculumSuffix(gameId, variant, { targetStreet, bettingStructure } = {}) {
+  if (targetStreet || bettingStructure === 'fixed_limit') return '';
+  if (gameId === 'cash-005' && variant === 'plo4') return PLO4_CASH_MATH_QUESTION_SUFFIX;
+  if (variant !== 'nlh') return '';
+  if (gameId === 'adv-013') return '_combo_math_v2';
+  if (gameId === 'cash-016') return '_multiway_math_v2';
+  if (gameId === 'mtt-022') return '_clock_math_v2';
+  if (gameId === 'mtt-023') return '_registration_math_v2';
+  return '';
+}
+
+export function distinctMathQuestionId(gameId, level, slot, revision) {
+  // Only this PLO problem changed its choices. Preserve the other 59 ids
+  // so existing seen history still describes exactly the same questions.
+  const optionRevision = gameId === 'cash-005' && slot === 58 && revision === PLO4_CASH_MATH_QUESTION_SUFFIX
+    ? '_stack_options_v2' : '';
+  return `curated_${gameId}_L${level}_math_${slot}${optionRevision}${revision}`;
+}
+
+// Validate a new full-curriculum allocation against the authored problem,
+// including its grading key. History, a cache timestamp or a matching suffix
+// alone cannot establish that a question actually teaches this game.
+export function matchesFiniteMathCampaign(question, gameId, level, revision) {
+  if (!revision) return true;
+  const id = String(question?.id || '');
+  const match = /_math_(\d+)_/.exec(id);
+  const slot = match ? Number(match[1]) : -1;
+  if (slot < 0 || slot >= DISTINCT_MATH_CURRICULUM_SIZE ||
+      id !== distinctMathQuestionId(gameId, level, slot, revision) ||
+      !question.scenario?.exactMathMetrics) return false;
+  const authored = buildFiniteMathDrill(gameId, slot, Number(level));
+  if (!authored || question.question !== authored.question ||
+      question.scenario.heroPosition !== authored.heroPosition ||
+      question.scenario.street !== authored.street) return false;
+  const options = question.options || [];
+  return options.length === authored.options.length &&
+    options.every((option, index) => option.id === authored.options[index].id &&
+      option.text === authored.options[index].text) &&
+    question.correctAnswer === authored.correctAnswer;
+}
+
+export function conceptFitsPokerRules(topic, variant, bettingStructure) {
+  if (topic === 'plo8_scoop' || topic === 'plo8_hilo') return variant === 'plo8';
+  if (topic === 'fixed_limit_cap' || topic === 'fixed_limit') return bettingStructure === 'fixed_limit';
+  return true;
+}
+
+// Each of these curricula always deals the same seat. Explain an incompatible
+// new selection before spending a request rebuilding the same unusable pool.
+export function fixedMathSeatError(revision, targetPositions) {
+  if (!targetPositions?.length) return '';
+  if (revision === '_registration_math_v2' && !targetPositions.includes('BTN')) {
+    return 'Registration Edge is played from the button. Select BTN to start this drill.';
+  }
+  if (revision === '_multiway_math_v2' && !targetPositions.includes('BB')) {
+    return 'Multi-way Pot Defense is played from the big blind. Select BB to start this drill.';
+  }
+  return '';
+}
+
+export function isDefaultPlo4Game(gameId) {
+  return DEFAULT_PLO4_GAME_IDS.includes(String(gameId || '').trim().toLowerCase());
+}
+
+// Audited tournament BBA push/fold & PKO chart families (rejects older no-ante 'Tournament').
+export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze([
+  'Tournament_bba',
+  'Tournament_3max_bba',
+  'Tournament_6max_bba',
+  'Tournament_6max_pko_bba',
+  'Tournament_6max_pko_late_bba',
+  'Tournament_9max_bba',
+]);
+
+export function isAuditedTournamentChartScenarioHash(hash) {
+  const parts = String(hash || '').trim().split('|');
+  return parts[0] === 'chart' && AUDITED_TOURNAMENT_CHART_GAME_TYPES.includes(parts[1]);
+}
+
 /**
  * Questions produced by the deterministic/curated engines still belong to the
  * exact Training game contract that requested them. Preserve authored values,
@@ -39,7 +126,7 @@ function optionFamilies(question) {
   }));
 }
 
-function isChartQuestion(row) {
+function isChartQuestion(row, gameConfig = null) {
   const question = row?.question_data || {};
   const engineType = normalize(row?.engine_type);
   const questionType = normalize(question.type);
@@ -49,10 +136,38 @@ function isChartQuestion(row) {
   const legalDecision = (families.has('PUSH') && families.has('FOLD'))
     || (families.has('YES') && families.has('NO'));
 
-  return (engineType === 'CHART' || questionType === 'CHART')
+  if (!((engineType === 'CHART' || questionType === 'CHART')
     && (!street || street === 'PREFLOP')
     && (!Array.isArray(board) || board.length === 0)
-    && legalDecision;
+    && legalDecision)) {
+    return false;
+  }
+
+  if (gameConfig && typeof gameConfig === 'object') {
+    const scenario = question.scenario || {};
+    if (typeof gameConfig.chartGameType === 'string' && gameConfig.chartGameType.trim().length > 0) {
+      if (String(scenario.chartGameType || '').trim() !== gameConfig.chartGameType.trim()) {
+        return false;
+      }
+    }
+    const minStack = Number(gameConfig.chartMinStack);
+    const maxStack = Number(gameConfig.chartMaxStack);
+    const stackDepth = Number(scenario.stackDepth ?? question.stackDepth);
+    if (Number.isFinite(stackDepth)) {
+      if (Number.isFinite(minStack) && stackDepth < minStack) return false;
+      if (Number.isFinite(maxStack) && stackDepth > maxStack) return false;
+    }
+    if (Array.isArray(gameConfig.chartNodes) && gameConfig.chartNodes.length > 0) {
+      const node = String(scenario.chartNode || '').trim();
+      if (node && !gameConfig.chartNodes.includes(node)) return false;
+    }
+    if (Array.isArray(gameConfig.chartPositions) && gameConfig.chartPositions.length > 0) {
+      const heroPos = normalize(scenario.heroPosition || scenario.position);
+      const allowed = new Set(gameConfig.chartPositions.map((p) => normalize(p)));
+      if (heroPos && !allowed.has(heroPos)) return false;
+    }
+  }
+  return true;
 }
 
 function isScenarioQuestion(row) {
@@ -106,6 +221,18 @@ function pioContractMatches(row, gameConfig, { allowSanitizedLegacyArchive = fal
   const street = normalize(scenario.street || question.street);
   const source = normalize(question.source);
 
+  if (source === 'CURATED_SCENARIO' && !scenario.exactMathMetrics &&
+      !conceptFitsPokerRules(scenario.spotType, scenario.variant, scenario.bettingStructure)) return false;
+
+  // Keep old identities for issued attempts. New allocations for these exact
+  // math curricula use stable slots with a distinct player-visible problem.
+  const mathRevision = distinctMathCurriculumSuffix(gameConfig?.id, scenario.variant);
+  if (mathRevision && source === 'CURATED_SCENARIO' && scenario.exactMathMetrics) {
+    const id = String(row?.question_id || question.id || '');
+    if (!id.endsWith(mathRevision)) return false;
+    if (/^curated_cash-005_L\d+_math_58_plo4_cash_math_v3$/.test(id)) return false;
+  }
+
   // The two declared preflop games use the separately audited local range
   // engine and do not have a solved_spots_gold family hash.
   if (normalize(gameConfig?.pioStreet) === 'PREFLOP') {
@@ -153,7 +280,7 @@ export function filterCachedRowsForGame(rows, gameConfig, options = {}) {
   const streetCompatible = filterRowsToDeclaredStreet(rows, gameConfig);
   const source = normalize(gameConfig?.sourceOfTruth);
 
-  if (source === 'ICMIZER') return streetCompatible.filter(isChartQuestion);
+  if (source === 'ICMIZER') return streetCompatible.filter((row) => isChartQuestion(row, gameConfig));
   if (source === 'SCENARIO') return streetCompatible.filter(isScenarioQuestion);
 
   return streetCompatible.filter((row) => pioContractMatches(row, gameConfig, options));

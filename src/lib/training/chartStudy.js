@@ -56,31 +56,69 @@ export function parseStudyRequest(body) {
  */
 export function createChartStudyHandler({ getSupabase, rateLimit, resolveUser }) {
     return async function chartStudyHandler(req, res) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Vary', 'Authorization');
+
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ ok: false, error: 'Method not allowed' });
         }
         if (!rateLimit(req, res)) return undefined;
 
-        const client = getSupabase();
+        let client;
+        try {
+            client = getSupabase();
+        } catch (err) {
+            console.warn('[api/training/chart-study] supabase client unavailable:', err?.message || err);
+            return res.status(503).json({ ok: false, error: 'Study recording is unavailable right now' });
+        }
+        if (!client) {
+            return res.status(503).json({ ok: false, error: 'Study recording is unavailable right now' });
+        }
+
         const token = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
         if (!token) return res.status(401).json({ ok: false, error: 'Sign in to record study' });
-        const { data: authData, error: authErr } = resolveUser
-            ? await resolveUser(client, token)
-            : await client.auth.getUser(token);
+
+        let authData;
+        let authErr;
+        let authStatus;
+        try {
+            const authResult = resolveUser
+                ? await resolveUser(client, token, req)
+                : await client.auth.getUser(token);
+            authData = authResult?.data;
+            authErr = authResult?.error;
+            authStatus = authResult?.status;
+        } catch (err) {
+            console.warn('[api/training/chart-study] auth lookup failed:', err?.message || err);
+            return res.status(503).json({ ok: false, error: 'Study recording is unavailable right now' });
+        }
+
+        if (authStatus === 503) {
+            return res.status(503).json({ ok: false, error: 'Authentication service is temporarily unavailable' });
+        }
         const userId = authData?.user?.id;
         if (authErr || !userId) return res.status(401).json({ ok: false, error: 'Sign in to record study' });
 
         const parsed = parseStudyRequest(req.body);
         if (parsed.error) return res.status(400).json({ ok: false, error: parsed.error });
 
-        const { data, error } = await client.rpc('fn_chart_study_event', {
-            p_user_id: userId,
-            p_event: parsed.event,
-            p_session_id: parsed.sessionId,
-            p_chart: parsed.chart,
-        });
-        res.setHeader('Cache-Control', 'no-store');
+        let data;
+        let error;
+        try {
+            const rpcRes = await client.rpc('fn_chart_study_event', {
+                p_user_id: userId,
+                p_event: parsed.event,
+                p_session_id: parsed.sessionId,
+                p_chart: parsed.chart,
+            });
+            data = rpcRes?.data;
+            error = rpcRes?.error;
+        } catch (err) {
+            console.warn('[api/training/chart-study] rpc threw:', err?.message || err);
+            return res.status(503).json({ ok: false, error: 'Study recording is unavailable right now' });
+        }
+
         if (error) {
             if (isMissingFunction(error)) return res.status(200).json({ ok: false, available: false });
             console.warn('[api/training/chart-study] rpc failed:', error?.message || error);

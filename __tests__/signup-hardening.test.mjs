@@ -18,6 +18,7 @@
  * If any check fails, signup is at risk of regressing into the
  * silent-failure mode that bricked it from 2026-04-24 to 2026-05-03.
  */
+import * as signupAlias from '../src/lib/signupAlias.mjs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -116,7 +117,8 @@ test('signup.js handleOAuthSignIn handles www → apex pre-flight', () => {
 });
 
 // Production provider and UI agree on exactly six digits.
-const { isEmailVerificationCode, installPromptDelay } = await import('../src/lib/signupExperience.mjs');
+const { isEmailVerificationCode, installPromptDelay, defaultSignupNext } = await import('../src/lib/signupExperience.mjs');
+const passwordStrength = await import('../src/lib/passwordStrength.js');
 test('email verification allows exactly six digits and refuses eight', () => {
     for (const code of ['123456', '000000']) assert.equal(isEmailVerificationCode(code), true);
     for (const code of ['', '1234', '12345', '1234567', '12623502', '00000000', '123456789', '1234ab56']) assert.equal(isEmailVerificationCode(code), false);
@@ -134,7 +136,7 @@ test('install prompt waits three minutes after account creation, across routes a
     const user = { id: 'test-player', created_at: new Date(created).toISOString() };
     assert.equal(installPromptDelay(null, '/hub', created + 999999), null);
     assert.equal(installPromptDelay({ id: 'missing-date' }, '/hub', created), null);
-    for (const route of ['/auth/signup', '/auth/callback', '/auth/login', '/i/abc']) {
+    for (const route of ['/auth/signup', '/auth/callback', '/auth/login', '/i/abc', '/hub/training/arena/[gameId]', '/hub/training/arena/mtt-001/']) {
         assert.equal(installPromptDelay(user, route, created + 999999), null);
     }
     assert.equal(installPromptDelay(user, '/hub', created), 180000);
@@ -223,6 +225,12 @@ test('install availability events cannot bypass account-age gating in the mounte
         for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
     });
     assert.equal(tree.root.findByProps({ 'data-startup-prompt': 'install' }).type, 'div');
+    route = '/hub/training/arena/[gameId]';
+    await act(async () => { tree.update(React.createElement(Component)); installChange(); });
+    assert.equal(tree.toJSON(), null, 'the install prompt must leave the drill and its verdict unobstructed');
+    route = '/hub/training';
+    await act(async () => { tree.update(React.createElement(Component)); });
+    assert.equal(tree.root.findByProps({ 'data-startup-prompt': 'install' }).type, 'div');
     route = '/auth/signup';
     await act(async () => { tree.update(React.createElement(Component)); });
     assert.equal(tree.toJSON(), null, 'route transition must immediately hide the prompt');
@@ -258,13 +266,21 @@ test('the verification screen passes the fresh six digits to Auth and renders re
                 initial === 'info' ? 'email_pending' : initial?.firstName === '' ? { ...initial, email: ' Signup@Example.Invalid ', pokerAlias: 'Test Player' } : initial
             ) };
             if (name === 'react/jsx-runtime' || name === 'lucide-react') return require(name);
+            if (name.endsWith('/useSignupReferral')) return { default: () => ({ hasInput: false, field: null, clearDraft() {} }) };
             if (name === 'next/router') return { useRouter: () => ({ query: {} }) };
             if (name.endsWith('/CinematicIntro')) return { useSignInOpening: () => ({ beginOpening: () => Promise.resolve(), cancelOpening() {}, OpeningComponent: null }) };
             if (name.endsWith('/SEOHead') || name.endsWith('/ExistingAccountDialog') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
             if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => ({}), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
-            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode };
+            if (name.endsWith('/redditWelcome.mjs')) return { isRedditOfferToken: () => false, redditOfferApplies: () => false, redditWelcomeMetadata: () => ({}) };
+            if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
+            if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
+            if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
+            if (name.endsWith('/signupAlias.mjs')) return signupAlias;
+            if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias: () => '' };
+            if (name.endsWith('/passwordStrength')) return passwordStrength;
             if (name.endsWith('/clubInvite')) return { resolveSignupClubPath: async () => invitedClub };
-            if (name.endsWith('/SignupWelcome')) return { default: () => React.createElement('h2', null, 'Welcome To Smarter.Poker!') };
+            if (name.endsWith('/BridgeAuthShell')) return { default: ({ title, children }) => React.createElement('main', null, React.createElement('h1', null, title), children) };
+            if (name.endsWith('/SignupWelcome')) return { default: () => React.createElement('p', null, 'Email Verified') };
             if (name.endsWith('/supabase')) return { supabase: { auth: { verifyOtp: async payload => {
                 submitted.push(payload);
                 return reject ? { error: new Error('Invalid Verification Code') } : { data: {} };
@@ -275,6 +291,7 @@ test('the verification screen passes the fresh six digits to Auth and renders re
     let tree;
     await act(async () => { tree = create(React.createElement(module.exports.default)); });
     const input = () => tree.root.findByProps({ id: 'signup-email-code' });
+    assert.equal(tree.root.findByType('h1').children[0], 'Verify Your Email');
     assert.equal(input().props.maxLength, 6);
     await act(async () => { input().props.onChange({ target: { value: '126 235' } }); });
     assert.equal(input().props.value, '126235');
@@ -287,7 +304,8 @@ test('the verification screen passes the fresh six digits to Auth and renders re
     reject = false;
     await act(async () => { await submit(); });
     assert.equal(tree.root.findAllByProps({ id: 'signup-email-code' }).length, 0);
-    assert.ok(JSON.stringify(tree.toJSON()).includes('Welcome To Smarter.Poker!'));
+    assert.equal(tree.root.findByType('h1').children[0], 'Welcome To Smarter.Poker!');
+    assert.ok(JSON.stringify(tree.toJSON()).includes('Email Verified'));
     assert.equal(redirects.length, 1);
     const destination = new URL(redirects[0], 'https://example.invalid');
     assert.equal(destination.pathname, '/hub/verify-phone', 'a referral must not skip the phone welcome offer');
@@ -311,11 +329,13 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
     const { default: vm } = await import('node:vm');
     const signupOutcome = await import('../src/lib/signupOutcome.mjs');
     const { isExistingSignup } = signupOutcome;
-    const { isEmailVerificationCode } = await import('../src/lib/signupExperience.mjs');
+    const { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias } = await import('../src/lib/signupExperience.mjs');
+    const signupProfile = await import('../src/lib/signupProfileDetails.mjs');
     const { authSwitchHref } = await import('../src/lib/clubInvite.js');
     const pendingSignupCodes = await import('../src/lib/pendingSignupCodes.mjs');
     const authErrors = await import('../src/lib/authErrors.js');
     const firstTouch = await import('../src/lib/acquisition/firstTouch.mjs');
+    const redditWelcome = await import('../src/lib/growth/redditWelcome.mjs');
     const require = createRequire(import.meta.url), ts = require('typescript'), React = require('react');
     const { create, act } = require('react-test-renderer');
     // A visitor who landed from a tagged LinkedIn link earlier (first touch).
@@ -329,6 +349,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
         { data: { user: { id: 'local-new-user', identities: [{ provider: 'email' }] }, session: null }, error: null },
     ]) {
         const mod = { exports: {} }, routes = [], stored = new Map(), writes = [], reported = [], signUpCalls = [];
+        let releaseOldLookup, retryWorking = false;
         vm.runInNewContext(ts.transpileModule(read('pages/auth/signup.js'), {
             compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
         }).outputText, {
@@ -336,20 +357,38 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
             window: { location: { origin: 'https://example.invalid' } },
             sessionStorage: { setItem: (k, v) => stored.set(k, v) },
             localStorage: { setItem: (...args) => writes.push(args) },
+            AbortController, setTimeout, clearTimeout,
+            fetch: async (path, { body }) => {
+                assert.equal(path, '/api/profile/signup-alias');
+                const { pokerAlias } = JSON.parse(body);
+                if (pokerAlias === 'SlowLookup') await new Promise(resolve => { releaseOldLookup = resolve; });
+                if (pokerAlias === 'RetryLookup' && !retryWorking) return { ok: false };
+                return { ok: true, json: async () => ({ available: pokerAlias !== 'TakenName' }) };
+            },
             require: name => {
-                if (name === 'react') return { ...React, useEffect: () => {}, useState: initial => React.useState(initial?.firstName === '' ? {
-                    ...initial, firstName: 'Signup', lastName: 'Test', email: 'PLAYER@example.invalid', password: 'Local-Only-Test-Password', pokerAlias: 'SignupTest', birthMonth: '01', birthDay: '01', birthYear: '1990', city: 'Chicago', state: 'IL',
+                if (name === 'react') return { ...React,
+                    useEffect: (effect, deps) => React.useEffect(effect.name === 'checkAliasAfterEdit' ? effect : () => {}, deps),
+                    useState: initial => React.useState(initial?.firstName === '' ? {
+                    ...initial, firstName: 'Signup', lastName: 'Test', email: 'PLAYER@example.invalid', password: 'Local-Only-Test-Password', pokerAlias: 'SignupTest', birthMonth: '03', birthYear: '1990', city: 'Chicago', state: 'IL',
                 } : initial) };
                 if (name === 'react/jsx-runtime' || name === 'lucide-react') return require(name);
                 if (name === 'next/router') return { useRouter: () => ({ query: { ref: '1253', invite: 'ABC2345', redirect: '/hub/club-arena/invite/shark-club' }, push: href => routes.push(href) }) };
+                if (name.endsWith('/useSignupReferral')) return { default: () => ({ hasInput: true, field: null, clearDraft() {}, verify: async () => ({ code: '1253', kind: 'player', playerNumber: '1253' }) }) };
+                if (name.endsWith('/BridgeAuthShell')) return { default: ({ title, children }) => React.createElement('main', null, React.createElement('h1', null, title), children) };
                 if (name.endsWith('/ExistingAccountDialog')) return { default: ({ open, onSignIn, onClose }) => open ? React.createElement('div', { role: 'alertdialog' }, React.createElement('h2', null, 'You Already Have An Account'), React.createElement('button', { onClick: onSignIn }, 'Sign In'), React.createElement('button', { onClick: onClose }, 'Use A Different Email')) : null };
                 if (name.endsWith('/CinematicIntro')) return { useSignInOpening: () => ({ beginOpening: () => Promise.resolve(), cancelOpening() {}, OpeningComponent: null }) };
             if (name.endsWith('/SEOHead') || name.endsWith('/AuthEntryChoices')) return { default: () => null };
                 if (name.endsWith('/signupOutcome.mjs')) return signupOutcome;
                 if (name.endsWith('/firstTouch.mjs')) return { firstTouchMetadata: () => firstTouch.firstTouchMetadata(touchWin), beginOAuthAttribution: () => null, withAttributionNonce: (url) => url };
-                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode };
+                if (name.endsWith('/redditWelcome.mjs')) return redditWelcome;
+                if (name.endsWith('/arenaReferral.mjs')) return { arenaInviteFromQuery: () => null, isArenaInviteCode: () => false, readArenaInvite: () => null, rememberArenaInvite: () => null };
+                if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
+                if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
+                if (name.endsWith('/signupAlias.mjs')) return signupAlias;
+                if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias };
+                if (name.endsWith('/signupProfileDetails.mjs')) return signupProfile;
                 if (name.endsWith('/clubInvite')) return { authSwitchHref, readPendingInvite: () => null, safeClubArenaPath: () => null };
-                if (name.endsWith('/passwordStrength')) return { validatePassword: async () => ({ ok: true }) };
+                if (name.endsWith('/passwordStrength')) return { ...passwordStrength, validatePassword: async () => ({ ok: true }) };
                 if (name.endsWith('/pendingSignupCodes.mjs')) return pendingSignupCodes;
                 if (name.endsWith('/authErrors')) return { ...authErrors, reportAuthError: (...args) => reported.push(args) };
                 if (name.endsWith('/supabase')) return { supabase: { auth: { signUp: async args => { signUpCalls.push(args); return result; } } } };
@@ -358,13 +397,60 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
         });
         let tree;
         await act(async () => { tree = create(React.createElement(mod.exports.default)); });
-        await act(async () => { tree.root.findAllByProps({ type: 'checkbox' })[0].props.onChange({ target: { checked: true } }); });
+        const submitForm = async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} });
+        assert.equal(tree.root.findByType('h1').children[0], 'Create Free Account');
+        assert.equal(tree.root.findAllByProps({ name: 'birthMonth' }).length, 0);
+        await act(async () => { await submitForm(); });
+        assert.equal(signUpCalls.length, 0, 'Step 1 must not create an account');
+        assert.equal(tree.root.findByType('h1').children[0], 'Profile Details');
+        assert.equal(tree.root.findByProps({ name: 'birthMonth' }).props.value, '03');
+        assert.equal(tree.root.findByProps({ id: 'signup-alias-status' }).props['data-status'], 'checking');
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 450)); });
+        assert.equal(tree.root.findByProps({ id: 'signup-alias-status' }).props['data-status'], 'available');
+        assert.equal(tree.root.findAllByProps({ name: 'birthDay' }).length, 0);
+        await act(async () => { tree.root.findByProps({ id: 'signup-terms' }).props.onChange({ target: { checked: true } }); });
+        if (result.data?.user?.identities?.length === 0) {
+            const status = () => tree.root.findByProps({ id: 'signup-alias-status' }).props['data-status'];
+            const disabled = () => tree.root.findByProps({ type: 'submit' }).props.disabled;
+            const waitForCheck = async () => act(async () => { await new Promise(resolve => setTimeout(resolve, 430)); });
+            const typeAlias = async value => act(async () => {
+                tree.root.findByProps({ id: 'signup-alias' }).props.onChange({ target: { value } });
+            });
+            await typeAlias('SlowLookup');
+            assert.equal(status(), 'checking');
+            assert.equal(disabled(), true);
+            await waitForCheck();
+            await typeAlias('TakenName');
+            await waitForCheck();
+            assert.equal(status(), 'taken');
+            await act(async () => { releaseOldLookup(); });
+            assert.equal(status(), 'taken', 'an obsolete success cannot override the newer negative result');
+            assert.equal(disabled(), true);
+            await typeAlias('RetryLookup');
+            await waitForCheck();
+            assert.equal(status(), 'error');
+            assert.equal(disabled(), true, 'lookup outages must never look available');
+            retryWorking = true;
+            const retry = tree.root.findByProps({ id: 'signup-alias-status' }).findByType('button');
+            await act(async () => { retry.props.onClick(); });
+            await waitForCheck();
+            assert.equal(status(), 'available');
+            await typeAlias('SignupTest');
+            await waitForCheck();
+            assert.equal(disabled(), false);
+        }
         await act(async () => { await tree.root.findAllByType('form')[0].props.onSubmit({ preventDefault() {} }); });
         const duplicate = isExistingSignup(result.data, result.error);
         assert.deepEqual(reported, [], 'a signup submit must not report an auth error');
         // Email sign-up hands the stored first touch to signUp as account metadata.
         assert.equal(signUpCalls.length, 1);
         const sent = signUpCalls[0].options.data;
+        assert.equal(sent.poker_alias, 'SignupTest');
+        assert.equal(sent.signup_exact_alias, true);
+        assert.equal(sent.birth_month, 3);
+        assert.equal(sent.birth_year, 1990);
+        assert.equal(sent.age_18_confirmed, true);
+        assert.equal('birthday' in sent, false);
         assert.equal(sent.acquisition_utm_source, 'linkedin');
         assert.equal(sent.acquisition_utm_medium, 'social');
         assert.equal(sent.acquisition_utm_campaign, 'freerolls');
@@ -383,4 +469,160 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
         }
         await act(async () => { tree.unmount(); });
     }
+});
+
+test('new Google/Facebook signups and unfinished registrations visit Profile Details with their saved destination', async () => {
+    const { isNewSocialSignup } = await import('../src/lib/signupProfileDetails.mjs');
+    const { default: vm } = await import('node:vm');
+    const callback = read('pages/auth/callback.js');
+    const start = callback.indexOf("const pendingSignup = user.app_metadata?.signup_profile_details_pending");
+    const end = callback.indexOf('} catch (err)', start);
+    assert.ok(start >= 0 && end > start);
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    const first = new Date(now - 30_000).toISOString();
+    const tomorrow = new Date(now + 86_400_000).toISOString();
+    const dest = '/hub/verify-phone?welcome=1&next=%2Fhub%2Fclub-arena%2Finvite%2Fking';
+    for (const [provider, marked, signedIn, completed, shouldPrompt, pending] of [
+        ['google', '1', first, false, true], ['facebook', '1', first, false, true],
+        ['google', undefined, first, false, false], ['google', '1', tomorrow, false, false],
+        ['email', '1', first, false, false], ['facebook', '1', first, true, false],
+        ['google', undefined, tomorrow, false, true, true],
+    ]) {
+        const redirects = [];
+        await vm.runInNewContext(`(async () => {${callback.slice(start, end)}})()`, {
+            router: { query: { signup_profile: marked }, replace: path => redirects.push(path) }, dest,
+            user: { created_at: first, last_sign_in_at: signedIn, app_metadata: { provider, signup_profile_details_completed: completed, signup_profile_details_pending: pending, signup_profile_next: '/hub/training' } },
+            isNewSocialSignup: user => isNewSocialSignup(user, now), URLSearchParams, safeClubArenaPath: () => false,
+            isSafeRelativePath: path => typeof path === 'string' && path.startsWith('/'),
+            fetch: async () => ({ ok: true }), session: { access_token: 'local' },
+        });
+        assert.equal(redirects.length, 1);
+        const target = new URL(redirects[0], 'https://example.invalid');
+        if (shouldPrompt) {
+            assert.equal(target.pathname, '/auth/signup');
+            assert.equal(target.searchParams.get('profile'), 'social');
+            assert.equal(target.searchParams.get('next'), pending ? '/hub/training' : dest);
+        } else assert.equal(redirects[0], dest);
+    }
+});
+
+test('social Profile Details only persists an authenticated caller’s validated city, region, birth month and confirmation', async () => {
+    const { createRequire } = await import('node:module');
+    const { default: vm } = await import('node:vm');
+    const require = createRequire(import.meta.url);
+    const ts = require('typescript');
+    const helpers = await import('../src/lib/signupProfileDetails.mjs');
+    const referralAccount = await import('../src/lib/signupReferralAccount.mjs');
+    const id = 'new-social-player';
+    const account = { id, created_at: new Date().toISOString(), last_sign_in_at: new Date().toISOString(), app_metadata: { provider: 'facebook' } };
+    const writes = [];
+    const reads = [];
+    let responseBody;
+    const profileColumns = ['city', 'state', 'country', 'birth_year', 'username'];
+    let authenticated = true;
+    let profileExists = true;
+    let profile = null;
+    let failMetadataOnce = false;
+    let authStatus = null;
+    const db = {
+        auth: { admin: { getUserById: async lookupId => {
+            assert.equal(lookupId, id);
+            reads.push('account');
+            return { data: { user: account } };
+        }, updateUserById: async (id, patch) => {
+            writes.push({ id, patch });
+            if (failMetadataOnce) { failMetadataOnce = false; return { error: 'Temporary Failure' }; }
+            Object.assign(account.app_metadata, patch.app_metadata);
+            return {};
+        } } },
+        rpc: async name => ({ data: name === 'check_username_available' }),
+        from: table => ({
+            update: value => ({ eq: (key, ownerId) => ({ is: (field, empty) => ({ select: columns => ({ maybeSingle: async () => {
+                assert.equal(table, 'profiles');
+                assert.equal(key, 'id');
+                assert.equal(ownerId, id);
+                assert.equal(columns, 'id');
+                assert.equal(field, 'birth_year'); assert.equal(empty, null);
+                writes.push({ table, value, key, id });
+                if (!profileExists || profile) return { data: null };
+                profile = { ...value };
+                return { data: { id } };
+            } }) }) }) }),
+            select: columns => ({ eq: (key, ownerId) => ({ maybeSingle: async () => {
+                assert.equal(table, 'profiles');
+                assert.equal(key, 'id');
+                assert.equal(ownerId, id);
+                assert.deepEqual(columns.split(','), profileColumns);
+                reads.push('own profile');
+                return { data: profile };
+            } }) }),
+        }),
+    };
+    const module = { exports: {} };
+    vm.runInNewContext(ts.transpileModule(read('pages/api/profile/signup-details.js'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    }).outputText, { module, exports: module.exports, require: name => {
+        if (name.endsWith('/supabaseAdmin')) return { getSupabaseAdmin: () => db };
+        if (name.endsWith('/apiRateLimit')) return { applyRateLimit: () => true, LIMITS: {} };
+        if (name.endsWith('/serverAuth')) return { getServerUserWithFallback: async () => ({ user: authenticated ? { id } : null, status: authStatus }) };
+        if (name.endsWith('/clubInvite')) return { isSafeRelativePath: path => path?.startsWith('/') && !path.startsWith('//') };
+        if (name.endsWith('/signupReferralBinding')) return { readSignupReferralBinding: () => null, clearSignupReferralBinding() {} };
+        if (name.endsWith('/signupReferralAccount.mjs')) return referralAccount;
+        if (name.endsWith('/growthServer.mjs')) return {};
+        if (name.endsWith('/signupProfileDetails.mjs')) return helpers;
+        if (name.endsWith('/signupAlias.mjs')) return signupAlias;
+        throw new Error(`Unexpected Import ${name}`);
+    } });
+    const body = { accountId: id, pokerAlias: 'RiverNorth', birthMonth: '02', birthYear: '1990', ageConfirmed: true, outsideUs: true, country: 'Canada', state: 'NY', city: ' Toronto ' };
+    async function post(fields) {
+        const res = {
+            setHeader(key, value) { assert.equal(key, 'Cache-Control'); assert.equal(value, 'no-store'); },
+            status(code) { this.code = code; return this; },
+            json(data) { responseBody = data; },
+        };
+        await module.exports.default({ method: 'POST', body: { ...body, ...fields } }, res);
+        return res.code;
+    }
+    authenticated = false;
+    assert.equal(await post({}), 401);
+    authenticated = true;
+    assert.equal(await post({ accountId: 'different-player' }), 401);
+    assert.deepEqual(reads, [], 'unauthenticated or mismatched callers must never look up any account or profile');
+    assert.deepEqual(Object.keys(responseBody), ['error']);
+    assert.equal(await post({ ageConfirmed: false }), 400);
+    assert.equal(await post({ birthYear: String(new Date().getFullYear() - 12) }), 400);
+    assert.equal(await post({ country: 'Invalid' }), 400);
+    assert.equal(await post({ city: '   ' }), 400);
+    assert.equal(writes.length, 0);
+    authStatus = 503;
+    assert.equal(await post({}), 503);
+    authStatus = null;
+    assert.equal(await post({ action: 'begin', next: '/hub/verify-phone?welcome=1' }), 200);
+    assert.equal(account.app_metadata.signup_profile_details_pending, true);
+    assert.equal(account.app_metadata.signup_profile_next, '/hub/verify-phone?welcome=1');
+    // The first sign-in has long passed. The server-owned pending marker still admits a retry.
+    account.created_at = '2025-01-02T12:00:00Z';
+    profileExists = false;
+    assert.equal(await post({}), 503);
+    assert.equal(account.app_metadata.signup_profile_details_completed, undefined);
+    profileExists = true;
+    failMetadataOnce = true;
+    assert.equal(await post({}), 503);
+    assert.equal(await post({ birthYear: '1991' }), 409);
+    assert.deepEqual(Object.keys(responseBody.prior).sort(), [...profileColumns].sort());
+    assert.deepEqual(Object.keys(responseBody).sort(), ['error', 'prior']);
+    assert.equal(profile.birth_year, 1990, 'competing submit must respect the first saved values');
+    assert.equal(await post({}), 200);
+    assert.equal(profile.city, 'Toronto');
+    assert.equal(profile.username, 'rivernorth');
+    assert.equal(profile.state, null);
+    assert.equal(profile.country, 'Canada');
+    const final = writes.at(-1).patch;
+    assert.equal(final.user_metadata.birth_month, 2);
+    assert.equal(final.user_metadata.birth_year, 1990);
+    assert.equal(final.user_metadata.birthday, undefined);
+    assert.equal(final.app_metadata.signup_profile_details_completed, true);
+    const priorWrites = writes.length;
+    assert.equal(await post({}), 200);
+    assert.equal(writes.length, priorWrites, 'completed retries do not rewrite a profile');
 });

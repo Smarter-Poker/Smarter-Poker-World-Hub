@@ -647,6 +647,7 @@ test('Section 5.2 [All Actionable Guidance Routes]: blocks seated live play, pos
     '../../../src/lib/training/horseBrainTrainingAdapter.js': {
       evaluateTrainingSpotWithHorseBrain: () => ({ recommendedAction: 'Bet 75% Pot', actionEVs: { bet: 1.5, check: 0.5 }, handScore: 80 }),
     },
+    '../../../src/lib/training/wave9Logic.mjs': { matchClubHandToSolverNode: () => null },
   });
 
   try {

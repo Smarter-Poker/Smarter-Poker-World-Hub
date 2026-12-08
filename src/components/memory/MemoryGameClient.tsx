@@ -5,6 +5,7 @@
 
 import { useReducer, useEffect, useCallback, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { buildPublicStorageUrl } from '../../lib/storageUrl';
 import { useWorldStore } from '../../state/worldStore';
 import { DiamondRewardService } from '../../services/DiamondRewardService';
 
@@ -664,7 +665,7 @@ export default function MemoryGameClient({
                                     const position = (gameState.chartData?.hero_position || gameState.chartData?.position || 'utg').toLowerCase();
                                     // Map action to panel filename format (raise is most common for push scenarios)
                                     const action = gameState.currentHand.correctAction?.toLowerCase() || 'raise';
-                                    const panelUrl = `https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/gto-panels/panels/gto_${position}_${action}_100bb.png`;
+                                    const panelUrl = buildPublicStorageUrl('gto-panels', `panels/gto_${position}_${action}_100bb.png`);
                                     console.log('[GTO Panel] Loading:', panelUrl, 'Position:', position, 'Action:', action);
                                     return (
                                         <div className="mb-4">

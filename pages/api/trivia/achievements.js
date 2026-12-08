@@ -32,6 +32,7 @@ function safeReport(error, context) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Allow', 'GET, POST');
 
@@ -47,12 +48,14 @@ export default async function handler(req, res) {
         safeReport(error, { route: 'trivia/achievements', operation: 'service_client' });
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
-    }
-
+    let userId = null;
     try {
+        const { user, error: authError } = await getServerUserWithFallback(req, client);
+        if (authError || !user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
+        userId = user.id;
+
         if (req.method === 'GET') {
             const { data, error } = await client.rpc('trivia_achievements_snapshot_v2', {
                 p_user_id: user.id,
@@ -66,6 +69,7 @@ export default async function handler(req, res) {
                 return res.status(achievementErrorStatus(code)).json({ success: false, error: code });
             }
             const snapshot = normalizeAchievementSnapshot(data);
+            res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
             return res.status(200).json({ success: true, ...snapshot });
         }
 
@@ -95,6 +99,7 @@ export default async function handler(req, res) {
             }
 
             const item = normalizeAchievementItem(data.item);
+            res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
             return res.status(200).json({
                 success: true,
                 contract: ACHIEVEMENT_CONTRACT,
@@ -103,7 +108,10 @@ export default async function handler(req, res) {
             });
         }
     } catch (error) {
-        safeReport(error, { route: 'trivia/achievements', userId: user.id });
-        return res.status(500).json({ success: false, error: 'internal_error' });
+        safeReport(error, { route: 'trivia/achievements', userId });
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'internal_error' });
+        }
+        return undefined;
     }
 }

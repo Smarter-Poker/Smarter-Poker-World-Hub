@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pioSeatRing, positionSeatIndex, TRAINING_SEAT_CONFIGS } from '../src/lib/training/clubArenaTableGeometry.mjs';
+import { solverFeltAmounts } from '../src/components/training/games/potMath.js';
 
 import {
   PIO_V31_ARTIFACT_SCHEMA,
@@ -178,6 +180,33 @@ test('the preflop line of a single-raised pot is proved from the row', () => {
   assert.equal(hu.raiseBb, 2.75);
 });
 
+test('five- and seven-handed solver positions keep their own chair and betting lane', () => {
+  for (const [size, name, ordinary, index] of [[5, 'HJ', 'UTG', 3], [7, 'MP', 'UTG+1', 4]]) {
+    const ring = pioSeatRing(size);
+    assert.equal(positionSeatIndex(name, size, ring), index);
+    assert.equal(ring[index].name, name);
+    assert.deepEqual({ ...ring[index], name: ordinary }, TRAINING_SEAT_CONFIGS[size][index]);
+    assert.equal(positionSeatIndex(ordinary, size), index);
+  }
+});
+
+test('solver felt separates the center pot, live commitments and remaining stacks', () => {
+  const built = buildPioV31Question(turnFacingBetRow(), HERO, { gameId: 'cash-001' });
+  assert.equal(built.ok, true, built.reason);
+  assert.deepEqual(solverFeltAmounts(built.question.scenario), {
+    centerPot: 6.8, livePot: 10.2, heroBehind: 80, villainBehind: 76.6, toCall: 3.4,
+  });
+  const bubble = {
+    solverTableExplicit: true, tableSize: 5, ante: 0, pot: 5,
+    heroStack: 20, villainStack: 20, heroCommittedTotal: 7.5, villainCommittedTotal: 15, toCall: 7.5,
+  };
+  assert.deepEqual(solverFeltAmounts(bubble), {
+    centerPot: 5, livePot: 27.5, heroBehind: 12.5, villainBehind: 5, toCall: 7.5,
+  });
+  assert.equal(solverFeltAmounts({ ...bubble, heroCommittedTotal: null }), null);
+  assert.equal(solverFeltAmounts({ ...bubble, solverTableExplicit: false }), null);
+});
+
 test('a line the row cannot prove is refused', () => {
   const refused = (mutate) => reconstructPioV31Preflop(readPioV31Spot(turnFacingBetRow(mutate))).reason;
   assert.equal(refused((row, node) => { node.line_proof.preflop_aggressor_solver_player = 0; }), 'preflop_aggressor_is_not_the_opener');
@@ -290,7 +319,7 @@ test('a catalog game serves only catalog solver rows; other games never serve th
   const catalogConfig = pioQueryService.getGameConfig('cash-025');
   assert.equal(catalogConfig.validatedPioCatalog, true);
   assert.deepEqual(filterCachedRowsForGame([v31Row, legacyRow], catalogConfig), [v31Row]);
-  const otherConfig = pioQueryService.getGameConfig('cash-007');
+  const otherConfig = pioQueryService.getGameConfig('cash-016');
   assert.equal(otherConfig.validatedPioCatalog, undefined);
   assert.deepEqual(filterCachedRowsForGame([v31Row], otherConfig), []);
 });
@@ -499,8 +528,11 @@ test('a spin chip-EV solve is a 3-handed question with no ante, and the felt dra
   assert.equal(resolveTournamentAnte({ isTournament: true, bbAnte: 1, scenario: question.scenario }), 0);
   assert.equal(resolveTournamentAnte({ isTournament: true, scenario: {} }), 1, 'other tournament hands keep the ante');
   const games = pioV31GamesForSpot(pioV31SpotMeta(spinRow()));
-  // A spin spot goes only to spin lessons.
-  assert.deepEqual(games.sort(), ['spins-005', 'spins-010']);
+  // A spin chip-EV spot goes only to spin / 3-max / all-format solver lessons, never cash lessons.
+  assert.ok(games.includes('spins-005'));
+  assert.ok(games.includes('spins-010'));
+  assert.ok(games.includes('mtt-014'));
+  assert.ok(!games.some((id) => id.startsWith('cash-')));
 });
 
 test('a tournament solve counted in tenth-of-a-big-blind chips is proved and sized the same way', () => {
@@ -561,4 +593,335 @@ test("hand strength is exact showdown equity against the opponent's solved range
   const strength = pioV31HoldingEquity(read, ['Ah', 'As']);
   assert.equal(strength.equity, 0.5, 'beats KQ, loses to the set of sevens');
   assert.equal(strength.opponentCombos, 2);
+});
+
+test('a verified ICM solve builds a sealed SOLVER_EXACT question with payouts, stacks and ICM EV grading', async () => {
+  const { gradeCanonicalPolicyDecision } = await import('../src/lib/training/cacheTruthContract.mjs');
+  const { gradeSolverPolicyAction } = await import('../src/lib/training/godModePolicyGrading.js');
+  const bubbleRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_tourney_icm';
+    row.scenario_hash = `v31:${R7}:icm.bubble:icm.bubble.target:abc`;
+    node.node_context.objective = 'icm';
+    node.node_context.table_size = 5;
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.table_size = 5;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 500;
+    state.pot_chips = 890;
+    state.root_behind_chips = [2000, 2000];
+    state.remaining_chips = [1610, 2000];
+    state.to_call_chips = 390;
+    state.contributions_chips = [390, 0];
+    state.total_spent_chips = [390, 0];
+    state.public_history = state.public_history.map((e) => ({
+      ...e,
+      position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'BB',
+    }));
+    state.utility = {
+      objective: 'icm',
+      utility_context: 'bubble',
+      rake: [0, 0],
+      icm_model: {
+        model_id: 'authored.mtt.bubble.srp.20',
+        oop_stack_chips: 2000,
+        ip_stack_chips: 2000,
+        root_pot_chips: 500,
+        source_snapshot_checksum: '6affb2fe111a9d3855e30e57c5d6e6f22f316e568b2849c196859a6dfecb0410',
+      },
+    };
+  });
+  const built = buildPioV31Question(bubbleRow, HERO, { gameId: 'mtt-003' });
+  assert.equal(built.ok, true, built.reason);
+  const question = enforceTrainingQuestionContract(built.question);
+  assert.equal(question.questionContract.valid, true, question.questionContract.issues.join('; '));
+  assert.equal(validateSolverPolicyAnswer(built.policy).valid, true);
+  assert.equal(trainingQuestionCampaignEligibility(question).eligible, true);
+  assert.equal(built.policy.key.tournamentUtility.model, 'icm');
+  assert.deepEqual(built.policy.key.payouts.map((p) => p.amount), [43.12, 24.76, 17.9, 14.22]);
+  assert.equal(built.policy.chipEv.measuredByAction, false);
+  assert.equal(built.policy.tournamentUtilityEv.measuredByAction, true);
+  assert.match(question.question, /Bubble ICM \(5 left, 4 paid: 43\.12 \/ 24\.76 \/ 17\.9 \/ 14\.22\)/);
+  assert.match(question.explanation, /BB-equivalent ICM payout equity/);
+
+  const truthGrade = gradeCanonicalPolicyDecision(built.policy, 'call');
+  assert.equal(truthGrade.valid, true);
+  assert.equal(truthGrade.evLossMeasured, true);
+  const foldGrade = gradeCanonicalPolicyDecision(built.policy, 'fold');
+  assert.equal(foldGrade.evLossMeasured, true);
+  assert.ok(foldGrade.evLoss > 0);
+  const uiGrade = gradeSolverPolicyAction({ userAction: 'fold', policy: built.policy });
+  assert.ok(uiGrade.evLoss > 0);
+  assert.match(uiGrade.feedback, /BB eq\. ICM/);
+
+  // Tampering the ICM snapshot checksum must fail closed.
+  const tampered = structuredClone(bubbleRow);
+  tampered.strategy_matrix_v2.nodes[0].complete_public_state.utility.icm_model.source_snapshot_checksum = '0'.repeat(64);
+  const refused = buildPioV31Question(tampered, HERO, { gameId: 'mtt-003' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'blocked_icm_payouts_and_field_stacks_not_in_row');
+});
+
+test('blocker sensitivity and river range metrics are measured directly from solver vectors', async () => {
+  const { pioV31BlockerSensitivity, pioV31RangeMetrics } = await import('../src/lib/training/pioV31Equity.mjs');
+  const river = turnFacingBetRow((row, node) => {
+    const state = node.complete_public_state;
+    for (const holder of [state, node.node_context]) holder.board = '2c7d9hJsKc';
+    state.root_board = '2c7d9h';
+    state.street = 'river'; node.node_context.street = 'river'; row.street = 'river';
+    const aqClubs = pioV31ComboIndex(['Ac', 'Qc']);
+    const aqSpades = pioV31ComboIndex(['As', 'Qs']);
+    node.solver_ranges.IP = vector(0, { [aqClubs]: 1, [aqSpades]: 1 });
+    node.solver_ranges.OOP = vector(0, { [pioV31ComboIndex(['7h', '7s'])]: 1, [pioV31ComboIndex(['4d', '3d'])]: 1 });
+    node.frequencies.c[aqClubs] = 0.9; node.frequencies.f[aqClubs] = 0.1; node.frequencies.b1020[aqClubs] = 0;
+    node.frequencies.c[aqSpades] = 0.2; node.frequencies.f[aqSpades] = 0.8; node.frequencies.b1020[aqSpades] = 0;
+    node.action_evs_bb.c[aqClubs] = 1; node.action_evs_bb.f[aqClubs] = 0; node.action_evs_bb.b1020[aqClubs] = -1;
+    node.policy_evs_bb[aqClubs] = 0.9;
+    node.action_evs_bb.c[aqSpades] = -0.2; node.action_evs_bb.f[aqSpades] = 0; node.action_evs_bb.b1020[aqSpades] = -1;
+    node.policy_evs_bb[aqSpades] = -0.04;
+  });
+  const read = readPioV31Spot(river);
+  assert.equal(read.ok, true);
+  const blocker = pioV31BlockerSensitivity(read, ['Ac', 'Qc']);
+  assert.equal(blocker.handClass, 'AQs');
+  assert.ok(Math.abs(blocker.swing - 0.7) < 1e-9);
+  const metrics = pioV31RangeMetrics(read);
+  assert.ok(metrics.heroRangeEquity > 0.45 && metrics.heroRangeEquity < 0.55);
+});
+
+test('Wave 2 explicit 3-bet and 2 BB straddle preflop lines seal cleanly and fail closed when pot math disagrees', () => {
+  const WAVE2 = 'training-wave2-pio380-20261201';
+  const threeBetRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash';
+    row.scenario_hash = `v31:${WAVE2}:3bet_bb_btn_00_AsKd7c:abcd1234:11111111`;
+    node.node_context.pot_type = '3bet';
+    node.node_context.wave2_family = '3bet';
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 2250;
+    state.pot_chips = 2640;
+    state.root_behind_chips = [8900, 8900];
+    state.remaining_chips = [8510, 8900];
+    state.to_call_chips = 390;
+    state.contributions_chips = [390, 0];
+    state.total_spent_chips = [390, 0];
+    state.public_history = state.public_history.map((e) => ({
+      ...e,
+      position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'BB',
+    }));
+    node.line_proof.preflop_aggressor_solver_player = 0;
+    node.line_proof.root_pot_chips = 2250;
+    node.line_proof.effective_stack_chips = 8900;
+    node.line_proof.preflop_line = {
+      pot_type: '3bet',
+      opener: 'BTN',
+      open_chips: 250,
+      three_bettor: 'BB',
+      three_bet_chips: 1100,
+      caller: 'BTN',
+      straddle_bb: 0,
+    };
+  });
+  const built3bp = buildPioV31Question(threeBetRow, HERO, { gameId: 'cash-007' });
+  assert.equal(built3bp.ok, true, built3bp.reason);
+  const q3bp = enforceTrainingQuestionContract(built3bp.question);
+  assert.equal(q3bp.questionContract.valid, true, q3bp.questionContract.issues.join('; '));
+  assert.equal(validateSolverPolicyAnswer(built3bp.policy).valid, true);
+  assert.equal(trainingQuestionCampaignEligibility(q3bp).eligible, true);
+  assert.match(q3bp.question, /3-bets to 11 BB/);
+  assert.equal(q3bp.scenario.context.potType, '3BP');
+
+  const straddleRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash';
+    row.scenario_hash = `v31:${WAVE2}:straddle_btn_utg_00_AsKd7c:abcd5678:11111111`;
+    node.node_context.pot_type = 'srp';
+    node.node_context.wave2_family = 'straddle';
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'UTG';
+    const state = node.complete_public_state;
+    state.positions = ['UTG', 'BTN'];
+    state.root_pot_chips = 1150;
+    state.pot_chips = 1540;
+    state.root_behind_chips = [9500, 9500];
+    state.remaining_chips = [9110, 9500];
+    state.to_call_chips = 390;
+    state.contributions_chips = [390, 0];
+    state.total_spent_chips = [390, 0];
+    state.public_history = state.public_history.map((e) => ({
+      ...e,
+      position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'UTG',
+    }));
+    node.line_proof.preflop_aggressor_solver_player = 1;
+    node.line_proof.root_pot_chips = 1150;
+    node.line_proof.effective_stack_chips = 9500;
+    node.line_proof.preflop_line = {
+      pot_type: 'srp',
+      straddle_bb: 2,
+      straddler: 'UTG',
+      opener: 'BTN',
+      open_chips: 500,
+      caller: 'UTG',
+    };
+  });
+  const builtStraddle = buildPioV31Question(straddleRow, HERO, { gameId: 'cash-019' });
+  assert.equal(builtStraddle.ok, true, builtStraddle.reason);
+  const qStraddle = enforceTrainingQuestionContract(builtStraddle.question);
+  assert.equal(qStraddle.questionContract.valid, true, qStraddle.questionContract.issues.join('; '));
+  assert.match(qStraddle.question, /2 BB UTG Live Straddle/);
+  assert.match(qStraddle.question, /posts a 2 BB live straddle/);
+
+  // Tampering root_pot_chips so preflop_line math disagrees must fail closed.
+  const tampered = structuredClone(threeBetRow);
+  tampered.strategy_matrix_v2.nodes[0].complete_public_state.root_pot_chips = 2500;
+  const refused = buildPioV31Question(tampered, HERO, { gameId: 'cash-007' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'blocked_preflop_line_not_reconstructible');
+});
+
+test('UniversalDynamicTable explanationMatchesScenario does not reject solver explanations containing percentages like 95% or 53%', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../src/components/training/games/UniversalDynamicTable.jsx', import.meta.url), 'utf8');
+  const match = src.match(/function explanationMatchesScenario\(text, scenario\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'explanationMatchesScenario must exist in UniversalDynamicTable.jsx');
+  const explanationMatchesScenario = new Function('text', 'scenario', `${match[0]}\nreturn explanationMatchesScenario(text, scenario);`);
+  const solverExpl = 'PioSOLVER strategy for Qc 7s at this exact node: Bet 8.68 BB (95% Pot) 100% (EV +8.73 BB), Check 0% (EV +2.10 BB), Bet 4.84 BB (53% Pot) 0% (EV +7.10 BB). Against the opponent\'s solved range here, Qc 7s has 91% showdown equity.';
+  assert.equal(
+    explanationMatchesScenario(solverExpl, { heroHand: 'Q7o', board: 'Ks 9d 7c 4h 2s' }),
+    true,
+    'Percentages like 95%, 53%, 91% must never be mistaken for offsuit/pair hand tokens',
+  );
+  // Genuine wrong-hand leakage (e.g. explaining AKo on a Q7o hand) must still be caught.
+  assert.equal(
+    explanationMatchesScenario('With AKo on this river you should check back.', { heroHand: 'Q7o', board: 'Ks 9d 7c 4h 2s' }),
+    false,
+  );
+});
+
+test('Postgres ICM EV grading parity migration supports tournamentUtilityEv in both grading functions', async () => {
+  const fs = await import('node:fs');
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261202020000_training_icm_ev_grade_parity.sql', import.meta.url), 'utf8');
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_training_cache_grade/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.fn_training_grade_delivered_policy_v1/);
+  const matches = sql.match(/tournamentUtilityEv,measuredByAction/g) || [];
+  assert.ok(matches.length >= 2, 'Both Postgres grading functions must recognize tournamentUtilityEv.measuredByAction');
+});
+
+test('Wave 4 Spin explicit limped pots (BTN limp, SB complete) and HU Spin SRP seal cleanly and fail closed on pot mismatch', () => {
+  const WAVE4 = 'training-wave4-spin-pio380-20261202';
+  const btnLimpRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_spin';
+    row.stack_depth = 20;
+    row.scenario_hash = `v31:${WAVE4}:wave4-btnlimp-20bb-f01-AsKd7c:abcd1234:11111111`;
+    node.node_context.game_family = 'spins';
+    node.node_context.objective = 'chip_ev';
+    node.node_context.utility_context = 'chip_ev';
+    node.node_context.pot_type = 'limped';
+    node.node_context.wave4_family = 'btn_limp';
+    node.node_context.table_size = 3;
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.table_size = 3;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 250;
+    state.pot_chips = 350;
+    state.root_behind_chips = [1900, 1900];
+    state.remaining_chips = [1800, 1900];
+    state.to_call_chips = 100;
+    state.contributions_chips = [100, 0];
+    state.total_spent_chips = [100, 0];
+    state.utility = { objective: 'chip_ev', icm_model: null, rake: [0, 0], utility_context: 'chip_ev' };
+    state.public_history = state.public_history.map((e) => ({
+      ...e,
+      position: e.solver_player === 0 ? 'BB' : 'BTN',
+    }));
+    node.line_proof.preflop_aggressor_solver_player = 1;
+    node.line_proof.root_pot_chips = 250;
+    node.line_proof.effective_stack_chips = 1900;
+    node.line_proof.preflop_line = {
+      pot_type: 'limped',
+      limper: 'BTN',
+      checker: 'BB',
+      limp_chips: 100,
+    };
+  });
+  const builtBtnLimp = buildPioV31Question(btnLimpRow, HERO, { gameId: 'spins-003' });
+  assert.equal(builtBtnLimp.ok, true, builtBtnLimp.reason);
+  const qBtn = enforceTrainingQuestionContract(builtBtnLimp.question);
+  assert.equal(qBtn.questionContract.valid, true, qBtn.questionContract.issues.join('; '));
+  assert.match(qBtn.question, /3-Handed Spin, 20 BB stacks, chip EV \(no ICM\), no ante\./);
+  assert.match(qBtn.question, /You limp for 1 BB from the Button, the Small Blind folds, and the Big Blind checks\./);
+
+  const tampered = structuredClone(btnLimpRow);
+  tampered.strategy_matrix_v2.nodes[0].complete_public_state.root_pot_chips = 300;
+  const refused = buildPioV31Question(tampered, HERO, { gameId: 'spins-003' });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'blocked_preflop_line_not_reconstructible');
+});
+
+test('Wave 5 4-bet pots, 12 BB BBA Stop & Go, Node-Locked exploits, and 5% raked cash seal cleanly and fail closed on tampering', () => {
+  const WAVE5 = 'training-wave5-pio380-20261202';
+  const fourBetRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash';
+    row.stack_depth = 100;
+    row.scenario_hash = `v31:${WAVE5}:wave5-4bet-100bb-f01-AsKd7c:abcd1234:11111111`;
+    node.node_context.pot_type = '4bet';
+    node.node_context.wave5_family = 'cash_4bet';
+    node.node_context.hero_position = 'BTN';
+    node.node_context.opponent_position = 'BB';
+    const state = node.complete_public_state;
+    state.positions = ['BB', 'BTN'];
+    state.root_pot_chips = 4850;
+    state.pot_chips = 5240;
+    state.root_behind_chips = [7600, 7600];
+    state.remaining_chips = [7210, 7600];
+    state.to_call_chips = 390;
+    state.contributions_chips = [390, 0];
+    state.total_spent_chips = [390, 0];
+    state.public_history = state.public_history.map((e) => ({ ...e, position: e.solver_player === 0 ? 'BB' : 'BTN' }));
+    node.line_proof.preflop_aggressor_solver_player = 1;
+    node.line_proof.root_pot_chips = 4850;
+    node.line_proof.effective_stack_chips = 7600;
+    node.line_proof.preflop_line = {
+      pot_type: '4bet',
+      opener: 'BTN',
+      open_chips: 250,
+      three_bettor: 'BB',
+      three_bet_chips: 1100,
+      four_bettor: 'BTN',
+      four_bet_chips: 2400,
+      caller: 'BB',
+      dead_chips: 50,
+    };
+  });
+  const built4bp = buildPioV31Question(fourBetRow, HERO, { gameId: 'cash-008' });
+  assert.equal(built4bp.ok, true, built4bp.reason);
+  const q4bp = enforceTrainingQuestionContract(built4bp.question);
+  assert.equal(q4bp.questionContract.valid, true, q4bp.questionContract.issues.join('; '));
+  assert.match(q4bp.question, /you 4-bet to 24 BB/i);
+  assert.equal(q4bp.scenario.context.potType, '4BP');
+
+  const tampered4bp = structuredClone(fourBetRow);
+  tampered4bp.strategy_matrix_v2.nodes[0].complete_public_state.root_pot_chips = 4900;
+  assert.equal(buildPioV31Question(tampered4bp, HERO, { gameId: 'cash-008' }).ok, false);
+
+  const rakedRow = turnFacingBetRow((row, node) => {
+    row.game_type = 'gto_v31_training_cash_raked';
+    row.scenario_hash = `v31:${WAVE5}:wave5-raked5-100bb-f01-AsKd7c:abcd5678:11111111`;
+    node.node_context.wave5_family = 'cash_raked_5pct';
+    node.complete_public_state.utility = { objective: 'cash_ev', icm_model: null, rake: [0.05, 200], utility_context: 'cash_ev' };
+  });
+  const builtRaked = buildPioV31Question(rakedRow, HERO, { gameId: 'cash-025' });
+  assert.equal(builtRaked.ok, true, builtRaked.reason);
+  assert.match(builtRaked.question.question, /5% rake \(2 BB cap\)/);
+  assert.equal(builtRaked.policy.key.rake.percent, 5);
+  assert.equal(builtRaked.policy.key.rake.capBb, 2);
+
+  // Non-raked families must still fail closed on non-zero rake
+  const badRake = structuredClone(fourBetRow);
+  badRake.strategy_matrix_v2.nodes[0].complete_public_state.utility.rake = [0.05, 200];
+  assert.equal(buildPioV31Question(badRake, HERO, { gameId: 'cash-008' }).reason, 'rake_not_zero');
 });

@@ -8,7 +8,8 @@
  */
 
 // TRAIN-CSS-TOKENS-BATCH5-10 — hex sweep batch 5: literals routed to --sp-* tokens
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -21,6 +22,7 @@ import {
   resolveCustomTrainingLaunch,
 } from '../../../src/lib/training/customTrainingLaunchContract.mjs';
 import { encodeSharedDrillPack } from '../../../src/lib/training/trainingPresets.mjs';
+import { authedFetch } from '../../../src/lib/authUtils';
 
 
 
@@ -242,6 +244,8 @@ const STACK_DEPTHS = {
 };
 
 const POSITIONS = ['BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
+const HANDOFF_POSITIONS = new Set(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const HANDOFF_STREETS = new Set(['preflop', 'flop', 'turn', 'river']);
 
 const STREETS = [
   { id: 'preflop', label: 'Preflop' },
@@ -287,6 +291,48 @@ export default function DrillBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [sharedPackCopied, setSharedPackCopied] = useState(false);
+  const [handoffContext, setHandoffContext] = useState(null);
+  const packAbortRef = useRef(null);
+  const drillsAbortRef = useRef(null);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawPosition = typeof router.query.position === 'string'
+      ? router.query.position.trim().toUpperCase()
+      : '';
+    const validPosition = HANDOFF_POSITIONS.has(rawPosition) ? rawPosition : null;
+    const rawStreet = typeof router.query.street === 'string'
+      ? router.query.street.trim().toLowerCase()
+      : '';
+    const validStreet = HANDOFF_STREETS.has(rawStreet) ? rawStreet : null;
+    const rawStack = Number(router.query.stackDepth);
+    const supportedStacks = STACK_DEPTHS.cash;
+    const validStack = Number.isFinite(rawStack) && supportedStacks.includes(rawStack)
+      ? rawStack
+      : null;
+
+    if (validPosition) {
+      setSelectedPositions([validPosition]);
+      setHandoffContext({
+        position: validPosition,
+        street: validStreet,
+        stackDepth: validStack,
+      });
+    } else {
+      setHandoffContext(null);
+    }
+    if (validStreet) {
+      setSelectedStreets([validStreet]);
+    }
+    if (validStack) {
+      setStackDepth(validStack);
+    }
+  }, [router.isReady, router.query.position, router.query.street, router.query.stackDepth]);
+
+  useEffect(() => () => {
+    packAbortRef.current?.abort();
+    drillsAbortRef.current?.abort();
+  }, []);
 
   const sharedDrillPackToken = useMemo(
     () =>
@@ -303,28 +349,70 @@ export default function DrillBuilderPage() {
   );
 
   const copySharedDrillPackLink = async () => {
-    const baseHref = buildCustomTrainingArenaHref(
-      {
-        format,
-        variant,
-        positions: selectedPositions,
-        streets: selectedStreets,
-        stackDepth,
-      },
-      'shared-drill-pack',
-    );
-    const sep = baseHref.includes('?') ? '&' : '?';
-    const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
-    const fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
+    let fullUrl = '';
+    packAbortRef.current?.abort();
+    const controller = new AbortController();
+    packAbortRef.current = controller;
+    try {
+      const res = await authedFetch('/api/training/drill-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          title: drillName.trim() || `${variant.toUpperCase()} ${format.toUpperCase()} Study Pack`,
+          gameId: resolveCustomTrainingLaunch({
+            format,
+            variant,
+            positions: selectedPositions,
+            streets: selectedStreets,
+            stackDepth,
+          })?.gameId || 'cash-002',
+          street: selectedStreets[0] || 'all',
+          position: selectedPositions[0] || 'all',
+          variant,
+          format,
+          stackDepth,
+          handCount: 12,
+        }),
+      });
+      if (controller.signal.aborted) return;
+      const json = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (res.ok && json?.success && json.arenaHref) {
+        fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${json.arenaHref}` : json.shareUrl;
+      }
+    } catch (_) {
+      if (controller.signal.aborted) return;
+      /* fallback to deterministic client link below */
+    }
+    if (!fullUrl) {
+      const baseHref = buildCustomTrainingArenaHref(
+        {
+          format,
+          variant,
+          positions: selectedPositions,
+          streets: selectedStreets,
+          stackDepth,
+        },
+        'shared-drill-pack',
+      );
+      const sep = baseHref.includes('?') ? '&' : '?';
+      const relativeUrl = `${baseHref}${sep}pack=${encodeURIComponent(sharedDrillPackToken)}`;
+      fullUrl = typeof window !== 'undefined' ? `${window.location.origin}${relativeUrl}` : relativeUrl;
+    }
+    let copied = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(fullUrl);
+        copied = true;
       }
     } catch (_) {
-      /* ignore clipboard restrictions */
+      copied = false;
     }
-    setSharedPackCopied(true);
-    setTimeout(() => setSharedPackCopied(false), 2600);
+    if (copied) {
+      setSharedPackCopied(true);
+      setTimeout(() => setSharedPackCopied(false), 2600);
+    }
   };
 
 
@@ -332,6 +420,9 @@ export default function DrillBuilderPage() {
 
   // Load saved drills
   const loadDrills = async () => {
+    drillsAbortRef.current?.abort();
+    const controller = new AbortController();
+    drillsAbortRef.current = controller;
     setLoading(true);
     if (!getSupabase()) {
       setLoading(false);
@@ -339,10 +430,12 @@ export default function DrillBuilderPage() {
     }
     try {
       const { data: sessionData } = await getSupabase().auth.getSession();
+      if (controller.signal.aborted) return;
       if (!sessionData?.session?.user) {
         return;
       }
       const { data: userData, error: userError } = await getSupabase().auth.getUser();
+      if (controller.signal.aborted) return;
       if (userError) {
         if (/session missing/i.test(userError?.message || '')) return;
         throw userError;
@@ -353,17 +446,19 @@ export default function DrillBuilderPage() {
       }
       const { data, error: loadError } = await getSupabase()
         .from('training_custom_drills')
-        .select('*')
+        .select('id, user_id, title, description, drill_type, config, created_at, updated_at')
         .eq('user_id', userData.user.id)
         .order('created_at', { ascending: false })
         .limit(20);
+      if (controller.signal.aborted) return;
       if (loadError) throw loadError;
       if (data) setSavedDrills(data);
     } catch (e) {
+      if (controller.signal.aborted) return;
       console.warn('[DrillBuilder] Load error:', e?.message || e);
       setSaveError('Saved Drills Could Not Be Loaded. Retry The Page Before Editing Them.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -429,7 +524,7 @@ export default function DrillBuilderPage() {
         description: `Focused ${format.toUpperCase()} solver training`,
         drill_type: 'focused_solver',
         config: { ...config, canonicalGameId: launch.gameId },
-      }).select('*').maybeSingle();
+      }).select('id, user_id, title, description, drill_type, config, created_at, updated_at').maybeSingle();
       if (error) throw error;
       if (!saved?.id || saved.user_id !== userData.user.id) {
         throw new Error('The Saved Drill Could Not Be Confirmed.');
@@ -465,6 +560,40 @@ export default function DrillBuilderPage() {
         <TrainingPageHead slug="training-drill-builder" note="Create Focused Practice Sessions" />
 
         <div className={st.page}>
+          {handoffContext && (
+            <section
+              className={`sd-panel ${st.panel}`}
+              data-position-mastery-handoff="true"
+              aria-label="Position Mastery Context"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                borderColor: 'rgba(0, 212, 255, 0.45)',
+                background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.12), rgba(15, 23, 42, 0.92))',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                  Launched From Position Mastery
+                </span>
+                <span style={{ fontSize: 14, color: '#E4E6EB', fontWeight: 600 }}>
+                  Pre-Filtered For {handoffContext.position}
+                  {handoffContext.street ? ` | ${handoffContext.street.toUpperCase()}` : ''}
+                  {handoffContext.stackDepth ? ` | ${handoffContext.stackDepth}BB` : ''}
+                </span>
+              </div>
+              <Link
+                href="/hub/training/position-mastery"
+                className="sd-button"
+                style={{ textDecoration: 'none' }}
+              >
+                Back To Position Mastery
+              </Link>
+            </section>
+          )}
           {saveError && (
             <div role="alert" className={st.error}>
               {saveError}

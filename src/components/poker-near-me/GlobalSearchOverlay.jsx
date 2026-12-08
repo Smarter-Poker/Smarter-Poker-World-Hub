@@ -12,6 +12,9 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { resolveNicknameQuery, parseSmartDiscoveryQuery, suggestDidYouMean } from '../../lib/poker-near-me/smartSearch.mjs';
+import { resolvePokerSearchQuery, findNearestFallbackVenues } from '../../lib/poker-near-me/searchIntelligence.mjs';
+import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -131,12 +134,26 @@ function timeWindowRange(timeWindow) {
       const start = addDays(today, 7 - today.getDay());
       return { start, end: addDays(start, 7) };
     }
-    case 'this_weekend': {
+    case 'this_weekend':
+    case 'weekend': {
       const start = today.getDay() === 0 ? today : addDays(today, (6 - today.getDay() + 7) % 7);
       return { start, end: addDays(start, today.getDay() === 0 ? 1 : 2) };
     }
     case 'next_month': {
       return { start: new Date(now.getFullYear(), now.getMonth() + 1, 1), end: new Date(now.getFullYear(), now.getMonth() + 2, 1) };
+    }
+    case 'sunday':
+    case 'monday':
+    case 'tuesday':
+    case 'wednesday':
+    case 'thursday':
+    case 'friday':
+    case 'saturday': {
+      const weekdayOrder = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+      const targetDay = weekdayOrder.indexOf(timeWindow);
+      const delta = (targetDay - today.getDay() + 7) % 7;
+      const start = addDays(today, delta);
+      return { start, end: addDays(start, 1) };
     }
     default: return null;
   }
@@ -205,9 +222,11 @@ async function collectSearchVenuePages(first, url, readPage, isCurrent) {
   let page = first;
   for (let offset = 0; offset < 10000; offset += 200) {
     if (!isCurrent()) return null;
-    const values = page?.data || page?.venues || (Array.isArray(page) ? page : null);
-    if (page?.success === false || page?.degraded === true || !Array.isArray(values)) throw new Error('Venue Search Unavailable');
+    const commercial = page?.data || page?.venues || (Array.isArray(page) ? page : null);
+    if (page?.success === false || page?.degraded === true || !Array.isArray(commercial)) throw new Error('Venue Search Unavailable');
     if (first?.paging_source && page?.paging_source !== first.paging_source) throw new Error('Venue Search Source Changed');
+    const homeGroups = Array.isArray(page?.home_groups) ? page.home_groups : [];
+    const values = homeGroups.length > 0 ? [...commercial, ...homeGroups] : commercial;
     let added = 0;
     for (const value of values) {
       const key = value?.id == null ? value : String(value.id);
@@ -292,6 +311,8 @@ function parseNaturalLanguageQuery(raw) {
       .replace(/\bbuy[\s-]?ins?\b|\bdaily\b/g, '')
       .replace(/\bnext\s+month\b|\bthis\s+week\b|\bnext\s+week\b|\bthis\s+weekend\b|\bweekend\b|\btoday\b|\btonight\b|\btomorrow\b/g, '')
       .replace(/\$?\d+(?:\.\d+)?\s*\/\s*\$?\d+(?:\.\d+)?/g, '')
+      .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
+      .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
       .replace(/\bplo8?\b|\bomaha\b|\bnlh?\b|\b(?:texas\s+)?hold\s*'?\s*em\b|\bno[\s-]?limit\b|\bmixed\b|\bhorse\b/g, '')
       .replace(/\btournament[s]?\b|\btourneys?\b|\bcash\s+games?\b|\blive\s+games?\b|\bgames?\b/g, '')
       .replace(/\b(in|at|near|around|for|the|show|me|all|find|with)\b/g, '')
@@ -325,7 +346,15 @@ const TIME_WINDOW_LABELS = {
   this_week: 'This Week',
   next_week: 'Next Week',
   this_weekend: 'This Weekend',
+  weekend: 'This Weekend',
   next_month: 'Next Month',
+  sunday: 'Sunday',
+  monday: 'Monday',
+  tuesday: 'Tuesday',
+  wednesday: 'Wednesday',
+  thursday: 'Thursday',
+  friday: 'Friday',
+  saturday: 'Saturday',
 };
 
 // Series date range, built on the file's existing local-date parser.
@@ -452,7 +481,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
           </div>
           <dl className="gso-detail__rows">
             {address && <DetailRow label="Address" value={address} />}
-            {phone && <DetailRow label="Phone" value={phone} href={`tel:${phone}`} />}
+            {phone && <DetailRow label="Phone" value={phone} href={`tel:${String(phone).replace(/[^0-9+]/g, '')}`} />}
             {website && <DetailRow label="Website" value={website.replace(/^https?:\/\//, '')} href={website} />}
             {isVenue && venueHours && <DetailRow label="Hours" value={venueHours} />}
             {isVenue && item.games_offered?.length > 0 && <DetailRow label="Games" value={item.games_offered.slice(0, 6).join(' · ')} />}
@@ -482,7 +511,7 @@ function DetailModal({ item, type, onClose, onNavigate }) {
               {loneAction ? (
                 <button type="button" className="gso-lit-action pnc-ink--white" onClick={loneAction.onClick}>{loneAction.label}</button>
               ) : null}
-              {phone ? <a className="gso-lit-action pnc-ink--green" href={`tel:${phone}`}>Call</a> : null}
+              {phone ? <a className="gso-lit-action pnc-ink--green" href={`tel:${String(phone).replace(/[^0-9+]/g, '')}`}>Call</a> : null}
             </div>
           ) : null}
         </PokerNearMeConsole>
@@ -743,8 +772,10 @@ export default function GlobalSearchOverlay({
     };
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ESC key
+  // ESC key — only listen while the overlay is actually open so pressing
+  // Escape elsewhere on the page never triggers a hidden overlay's onClose.
   useEffect(() => {
+    if (!isOpen) return undefined;
     const handleKey = (e) => {
       // Nested dialogs such as the fullscreen map own the first Escape. Their
       // capture-phase handler prevents the event; do not also dismiss the
@@ -752,11 +783,19 @@ export default function GlobalSearchOverlay({
       if (e.key === 'Escape' && !e.defaultPrevented) {
         if (detailItem) setDetailItem(null);
         else onClose?.();
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !detailItem) {
+        const tag = String(e.target?.tagName || '').toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !e.target?.isContentEditable) {
+          e.preventDefault();
+          inputRef.current?.focus();
+        }
       }
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose, detailItem]);
+  }, [isOpen, onClose, detailItem]);
 
   // Lock body scroll
   useEffect(() => {
@@ -929,10 +968,14 @@ export default function GlobalSearchOverlay({
     }
   }, [onSearchChange, matchTours, matchSeries, cachedFetch, userLocation]);
 
-  // Full search on submit — supports natural language queries
+  // Full search on submit — supports natural language queries and popular room nicknames
   const handleSubmit = useCallback(async (e, overrideQuery) => {
     e?.preventDefault?.();
-    const rawQuery = (overrideQuery ?? localQuery).trim();
+    const submittedRaw = (overrideQuery ?? localQuery).trim();
+    const nicknameResolved = typeof resolveNicknameQuery === 'function'
+      ? resolveNicknameQuery(submittedRaw)
+      : { resolved: submittedRaw };
+    const rawQuery = nicknameResolved.resolved || submittedRaw;
     if (!rawQuery && !savedSearchRef.current) return;
     if (savedSearchRef.current?.invalid) { setSearchError(true); setIsLoading(false); return; }
     inputRef.current?.blur();
@@ -953,9 +996,64 @@ export default function GlobalSearchOverlay({
     setCitySuggestions([]);
     setDetailItem(null);
 
-    // Parse for natural language intent
+    // Parse for natural language intent (enriched by smartSearch corridor/day/game parser)
     const intent = parseNaturalLanguageQuery(rawQuery);
-    const saved = savedSearchRef.current?.query === rawQuery ? savedSearchRef.current : null;
+    const smartParsed = typeof parseSmartDiscoveryQuery === 'function'
+      ? parseSmartDiscoveryQuery(submittedRaw)
+      : null;
+    if (smartParsed) {
+      if (!intent.stateCode && smartParsed.stateCode) {
+        intent.stateCode = smartParsed.stateCode;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.gameType && smartParsed.gameFamily) {
+        const gf = String(smartParsed.gameFamily).toUpperCase();
+        intent.gameType = gf === 'MIXED' ? 'Mixed' : gf === 'BIG_O' ? 'PLO' : gf;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.timeWindow && smartParsed.dayIntent) {
+        const dayKey = String(smartParsed.dayIntent).toLowerCase();
+        intent.timeWindow = dayKey === 'tonight'
+          ? 'today'
+          : dayKey === 'weekend'
+            ? 'this_weekend'
+            : dayKey;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.tournament && smartParsed.tournamentIntent) {
+        intent.tournament = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.buyIn && Number.isFinite(Number(smartParsed.maxBuyin)) && Number(smartParsed.maxBuyin) > 0) {
+        intent.buyIn = { minBuyIn: null, maxBuyIn: Number(smartParsed.maxBuyin) };
+        intent.isNaturalLanguage = true;
+      }
+      if (!intent.minGuaranteed && Number.isFinite(Number(smartParsed.minGuaranteed)) && Number(smartParsed.minGuaranteed) > 0) {
+        intent.minGuaranteed = Number(smartParsed.minGuaranteed);
+        intent.tournament = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (smartParsed.open24h) {
+        intent.open24h = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (smartParsed.openNow) {
+        intent.openNow = true;
+        intent.isNaturalLanguage = true;
+      }
+      if (intent.minGuaranteed || intent.open24h || intent.openNow) {
+        intent.cleanQuery = String(intent.cleanQuery || rawQuery)
+          .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
+          .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
+          .replace(/\btoday\b|\btonight\b|\btomorrow\b/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+    }
+    const saved = (
+      savedSearchRef.current?.query === submittedRaw
+      || savedSearchRef.current?.query === rawQuery
+    ) ? savedSearchRef.current : null;
     if (saved) {
       const filters = saved.filters;
       if (filters.state || saved.location?.state) intent.stateCode = filters.state || saved.location.state;
@@ -979,13 +1077,23 @@ export default function GlobalSearchOverlay({
 
     // Track which detected intents actually shaped the results — only those get a chip,
     // so the header never claims a filter that was never applied.
-    const applied = { stateCode: !!intent.stateCode, timeWindow: false, gameType: false, stakes: false, buyIn: false, dailyWindow: false };
+    const applied = {
+      stateCode: !!intent.stateCode,
+      timeWindow: false,
+      gameType: false,
+      stakes: false,
+      buyIn: false,
+      minGuaranteed: false,
+      openNow: false,
+      open24h: false,
+      dailyWindow: false,
+    };
     // Local tallies for the zero-result record (state updates are async).
     let venueCount = 0;
     let venueScope = null;
 
     // Build venue API URL — inject state filter if detected
-    const params = new URLSearchParams({ limit: '200', offset: '0', sort: 'trust' });
+    const params = new URLSearchParams({ limit: '200', offset: '0', sort: 'trust', compact: '1' });
     if (apiQuery) params.set('search', apiQuery);
     if (intent.stateCode) params.set('state', intent.stateCode);
     if (saved?.location?.city) params.set('city', saved.location.city);
@@ -1034,6 +1142,13 @@ export default function GlobalSearchOverlay({
         venues = fallback.map((venue, index) => ({ venue, index, score: venueNameMatchScore(apiQuery, venue) }))
           .filter(result => Number.isFinite(result.score))
           .sort((a, b) => a.score - b.score || a.index - b.index).map(result => result.venue);
+        if (!venues.length) {
+          const intel = resolvePokerSearchQuery(apiQuery);
+          const geoTarget = intel?.geoHint || (userLocation?.lat && userLocation?.lng ? { lat: userLocation.lat, lng: userLocation.lng } : null);
+          if (geoTarget) {
+            venues = findNearestFallbackVenues(fallback, geoTarget, 12);
+          }
+        }
         setNameMatchFallback(venues.length > 0);
       }
       // Cash games: the live-tables catalog says which rooms list the game
@@ -1089,6 +1204,19 @@ export default function GlobalSearchOverlay({
         list = list.filter(v => v._cashEvidence || venueMatchesStakes(v, intent.stakes));
         applied.stakes = true;
       }
+      if (intent.open24h) {
+        list = list.filter((v) => {
+          const st = getVenueOpenStatus(v);
+          return st.is24Hours || st.state === 'open_24h';
+        });
+        applied.open24h = true;
+      } else if (intent.openNow) {
+        list = list.filter((v) => {
+          const st = getVenueOpenStatus(v);
+          return st.state === 'open' || st.state === 'open_24h' || st.state === 'closing_soon';
+        });
+        applied.openNow = true;
+      }
       if (saved?.filters.type === 'series' || saved?.filters.type === 'tours') list = [];
       if (wantsCash) list = [...list.filter(v => v._cashEvidence), ...list.filter(v => !v._cashEvidence)];
       setVenueResults(list);
@@ -1128,16 +1256,17 @@ export default function GlobalSearchOverlay({
     // read per date in the window (today when none was named), scoped to the
     // named state, or to the rooms around the player for a "near me" search.
     let dailyCount = 0;
-    const wantsDaily = (intent.tournament || !!intent.buyIn) && ['all', 'tournaments'].includes(category);
+    const wantsDaily = (intent.tournament || !!intent.buyIn || !!intent.minGuaranteed) && ['all', 'tournaments'].includes(category);
     if (wantsDaily) {
       const dates = datesForTimeWindow(intent.timeWindow || 'today', viewerTodayIso());
       if (dates.length) {
         try {
           const readDaily = async (date) => {
-            const qs = new URLSearchParams({ exact_date: date, limit: '999' });
+            const qs = new URLSearchParams({ exact_date: date, limit: '999', compact: '1' });
             if (intent.stateCode) qs.set('state', intent.stateCode);
             if (intent.buyIn?.minBuyIn != null) qs.set('minBuyin', String(intent.buyIn.minBuyIn));
             if (intent.buyIn?.maxBuyIn != null) qs.set('maxBuyin', String(intent.buyIn.maxBuyIn));
+            if (intent.minGuaranteed != null) qs.set('minGuaranteed', String(intent.minGuaranteed));
             const url = `/api/poker/daily-tournaments?${qs}`;
             if (cachedFetch) return cachedFetch(url);
             const response = await fetch(url, { signal });
@@ -1150,6 +1279,7 @@ export default function GlobalSearchOverlay({
           const daily = filterDailyTournamentRows(rows, {
             minBuyIn: intent.buyIn?.minBuyIn ?? null,
             maxBuyIn: intent.buyIn?.maxBuyIn ?? null,
+            minGuaranteed: intent.minGuaranteed ?? null,
             gameType: GAME_TYPE_PATTERNS[intent.gameType] ? intent.gameType : null,
             venueIds: venueScope,
           });
@@ -1157,6 +1287,7 @@ export default function GlobalSearchOverlay({
           dailyCount = daily.matches.length;
           applied.dailyWindow = true;
           if (intent.buyIn) applied.buyIn = true;
+          if (intent.minGuaranteed) applied.minGuaranteed = true;
           if (GAME_TYPE_PATTERNS[intent.gameType]) applied.gameType = true;
         } catch (dailyError) {
           if (!isCurrentSubmit()) return;
@@ -1166,7 +1297,7 @@ export default function GlobalSearchOverlay({
     }
 
     const seriesCount = ['all', 'series', 'tournaments'].includes(category) ? matchedSeries.length : 0;
-    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.dailyWindow)
+    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.minGuaranteed || applied.openNow || applied.open24h || applied.dailyWindow)
       ? { ...intent, applied }
       : null);
     if (isCurrentSubmit()) setIsLoading(false);
@@ -1174,7 +1305,8 @@ export default function GlobalSearchOverlay({
     // A search that found nothing is coverage demand: record it with a coarse
     // place only (named state, or the page's "City, ST" label).
     const tourCount = ['all', 'tours'].includes(category) ? matchTours(keyword, Infinity).filter(t => tourMatchesDiscoveryFilters(t, intent.stateCode, range)).length : 0;
-    if (venueCount + seriesCount + tourCount + dailyCount === 0) {
+    const totalMatches = venueCount + seriesCount + tourCount + dailyCount;
+    if (totalMatches === 0) {
       setLastNoResultKind(intent.tournament ? 'tournament' : 'cash');
       const place = splitPlaceLabel(locationLabel);
       recordSearchGap({
@@ -1191,6 +1323,21 @@ export default function GlobalSearchOverlay({
         city: intent.stateCode && intent.stateCode !== place.state ? (saved?.location?.city || '') : (saved?.location?.city || place.city),
         state: intent.stateCode || saved?.location?.state || place.state,
       });
+    }
+
+    // Fire anonymized search analytics telemetry (server scrubs any PII)
+    if (rawQuery && typeof fetch === 'function') {
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_type: totalMatches === 0 ? 'zero_results' : 'search_executed',
+          surface: 'global-search',
+          query_bucket: rawQuery.slice(0, 64),
+          state_code: intent.stateCode || null,
+          result_count: totalMatches,
+        }),
+      }).catch(() => {});
     }
 
     // Save to recents
@@ -1341,6 +1488,9 @@ export default function GlobalSearchOverlay({
       nlIntent.applied?.timeWindow && `Series Dates: ${TIME_WINDOW_LABELS[nlIntent.timeWindow] || nlIntent.timeWindow}`,
       nlIntent.applied?.dailyWindow && `Daily Tournaments: ${TIME_WINDOW_LABELS[nlIntent.timeWindow || 'today'] || 'Today'}`,
       nlIntent.applied?.buyIn && buyInLabel(nlIntent.buyIn),
+      nlIntent.applied?.minGuaranteed && `$${Number(nlIntent.minGuaranteed).toLocaleString('en-US')}+ GTD`,
+      nlIntent.applied?.open24h && 'Open 24/7',
+      nlIntent.applied?.openNow && 'Open Now',
       nlIntent.applied?.stakes && `$${nlIntent.stakes[0]}/$${nlIntent.stakes[1]} Published Stakes`,
       nlIntent.applied?.stateCode && `In ${nlIntent.stateCode}`,
     ].filter(Boolean)
@@ -1420,6 +1570,32 @@ export default function GlobalSearchOverlay({
           {/* INPUT phase — suggestions */}
           {phase === 'input' && (
             <div id="gso-suggestions" className="gso-console-list">
+
+              {/* One-tap quick discovery chips */}
+              {!localQuery.trim() && (
+                <div className="gso-section" data-testid="gso-quick-filter-chips">
+                  <SectionHeader icon="search" label="Quick Filters" count={6} />
+                  <div className="gso-well-list" role="listbox" aria-label="Quick Filters">
+                    {[
+                      'PLO Cash Games',
+                      'Tournaments Under $150',
+                      'Daily Tournaments Today',
+                      'Las Vegas',
+                      'Texas Poker Rooms',
+                      'Florida Poker Rooms',
+                    ].map((chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        className="gso-city-btn"
+                        onClick={() => handleSuggestionClick(chip)}
+                      >
+                        <span className="gso-well-row__text">{chip}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Recent searches */}
               {!localQuery.trim() && recentSearches.length > 0 && (
@@ -1572,23 +1748,42 @@ export default function GlobalSearchOverlay({
               )}
 
               {!isLoading && !searchError && !hasResults && (
-                <div className="gso-empty" role="status">
+                <div className="gso-empty" role="status" aria-live="polite">
                   <PokerNearMeConsoleIcon name="search" className="gso-empty__icon" />
                   <p className="gso-empty__title">No Results Found</p>
                   <p className="gso-empty__copy">Try A Different City, Venue Name, Or Tour. We Log Searches That Find Nothing So We Know Where To Add Coverage.</p>
+                  {(() => {
+                    const didYouMean = suggestDidYouMean(localQuery, POPULAR_CITIES.map((c) => c.label), 3);
+                    if (!didYouMean.length) return null;
+                    return (
+                      <div className="gso-did-you-mean" data-testid="gso-did-you-mean">
+                        <span className="gso-did-you-mean__label">Did You Mean:</span>
+                        {didYouMean.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            className="gso-did-you-mean__chip"
+                            onClick={() => handleSubmit(null, suggestion)}
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <DiscoveryNextSteps kind={lastNoResultKind} context="empty" />
                 </div>
               )}
 
               {!isLoading && !searchError && missingFilterCoverage > 0 && (
-                <div className="gso-empty" role="status">
+                <div className="gso-empty" role="status" aria-live="polite">
                   <p className="gso-empty__title">Incomplete Game Coverage</p>
                   <p className="gso-empty__copy">{missingFilterCoverage} Venues Have Missing Game Or Stakes Information. Unknown Listings Are Not Confirmed Matches. Availability Is Not A Live Table Count.</p>
                 </div>
               )}
 
               {!isLoading && hasResults && (
-                <div className="gso-summary" role="status">
+                <div className="gso-summary" role="status" aria-live="polite">
                   <p className="gso-summary__line">
                     <span className="gso-summary__count">{totalResults} {totalResults === 1 ? 'Result' : 'Results'}</span>
                     {' For '}

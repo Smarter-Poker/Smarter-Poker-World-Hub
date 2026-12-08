@@ -9,6 +9,7 @@ import { buildCustomTrainingArenaHref } from '../../../src/lib/training/customTr
 import { parseStakesToBlinds } from '../../../src/lib/training/clubArenaTableParity.js';
 import { evaluateTrainingSpotWithHorseBrain } from '../../../src/lib/training/horseBrainTrainingAdapter.js';
 import { persistImportedSavedHands } from '../../../src/lib/personal-assistant/importedSavedHands.mjs';
+import { matchClubHandToSolverNode } from '../../../src/lib/training/wave9Logic.mjs';
 
 const HOLE_CARD_COUNT_BY_VARIANT = Object.freeze({
   nlh: 2,
@@ -188,6 +189,32 @@ export function rankImportedHandsByEvLeak(hands = [], defaultVariant = 'nlh') {
 }
 
 let _supabase = null;
+let _solverCandidatesCache = null;
+let _solverCandidatesCacheAt = 0;
+const SOLVER_CANDIDATES_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function attachServerTiming(res) {
+  const start = Date.now();
+  const apply = () => {
+    if (!res.headersSent && typeof res.setHeader === 'function') {
+      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
+    }
+  };
+  if (typeof res.json === 'function') {
+    const origJson = res.json.bind(res);
+    res.json = (...args) => {
+      apply();
+      return origJson(...args);
+    };
+  }
+  if (typeof res.end === 'function') {
+    const origEnd = res.end.bind(res);
+    res.end = (...args) => {
+      apply();
+      return origEnd(...args);
+    };
+  }
+}
 
 function getSupabase() {
   if (!_supabase) {
@@ -320,6 +347,7 @@ function buildDrillHrefForHand(hand, analysis = null, navOptions = {}) {
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } } };
 
 export default async function handler(req, res) {
+  attachServerTiming(res);
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('Vary', 'Authorization');
   try {
@@ -327,7 +355,11 @@ export default async function handler(req, res) {
       res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
+    } else if (!applyRateLimit(req, res, LIMITS.write)) {
+      return;
+    }
 
     const token = req.headers.authorization?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -460,6 +492,7 @@ export default async function handler(req, res) {
         const filter = [
           `players.cs.${JSON.stringify([{ id: user.id }])}`,
           `players.cs.${JSON.stringify([{ userId: user.id }])}`,
+          `players.cs.${JSON.stringify([{ user_id: user.id }])}`,
           `players.cs.${JSON.stringify([{ playerId: user.id }])}`,
         ].join(',');
         const { data: liveRows } = await supabase
@@ -495,7 +528,55 @@ export default async function handler(req, res) {
           item.drillHref = buildDrillHrefForHand(item, null);
           participantHands.push(item);
         }
-      } catch (_) { /* continue to synced tool records */ }
+      } catch (_) { /* continue to ca_hand_facts & synced tool records */ }
+
+      // Enrich with structured Club Arena dealt-hand facts (`ca_hand_facts`),
+      // which guarantees hero hole_cards, position, and net_bb even on non-showdown hands.
+      try {
+        const { data: factRows } = await supabase
+          .from('ca_hand_facts')
+          .select('hand_id, game_variant, big_blind, position, hole_cards, hand_class, net_bb, rake_paid, had_cbet_flop_opp, cbet_flop, faced_three_bet, folded_to_three_bet, saw_flop, played_at')
+          .eq('user_id', user.id)
+          .order('played_at', { ascending: false })
+          .limit(25);
+
+        const existingIds = new Set(participantHands.map((h) => String(h.id)));
+        for (const f of factRows || []) {
+          const hid = String(f.hand_id || '');
+          if (!hid) continue;
+          const cards = Array.isArray(f.hole_cards) ? f.hole_cards : [];
+          if (existingIds.has(hid)) {
+            const match = participantHands.find((h) => String(h.id) === hid);
+            if (match && (!Array.isArray(match.heroCards) || match.heroCards.length === 0) && cards.length > 0) {
+              match.heroCards = cards;
+            }
+            if (match && f.position) match.heroPosition = f.position;
+            if (match && Number.isFinite(Number(f.net_bb))) match.netBb = Number(f.net_bb);
+            continue;
+          }
+          const suggestedGameId = f.faced_three_bet ? 'cash-007'
+            : f.had_cbet_flop_opp ? 'cash-002'
+            : f.saw_flop ? 'cash-025'
+            : 'cash-001';
+          const item = {
+            id: hid,
+            site: 'Club Arena Live Table',
+            gameType: f.game_variant || 'Cash',
+            stakes: f.big_blind ? `${Number(f.big_blind) / 2}/${Number(f.big_blind)}` : '1/2',
+            heroCards: cards,
+            heroHand: f.hand_class || null,
+            board: [],
+            heroPosition: f.position || 'BTN',
+            netBb: Number.isFinite(Number(f.net_bb)) ? Number(f.net_bb) : null,
+            pot: 0,
+            createdAt: f.played_at,
+            participantUserId: user.id,
+            drillHref: `/hub/training/arena/${suggestedGameId}?level=1&source=club-arena-facts&syncedHandId=${encodeURIComponent(hid)}`,
+          };
+          participantHands.push(item);
+          existingIds.add(hid);
+        }
+      } catch (_) { /* ca_hand_facts optional if empty */ }
 
       try {
         const { data: syncedRows } = await supabase
@@ -692,6 +773,57 @@ export default async function handler(req, res) {
     });
 
     const rankedSyncedHands = rankImportedHandsByEvLeak(syncedHands);
+
+    // Match each Club Arena / imported hand to its closest validated PioSOLVER 3.8.0 node
+    // (5-minute module-level cache avoids re-querying 80 full JSONB rows on every POST)
+    let solverCandidates = [];
+    if (_solverCandidatesCache && Date.now() - _solverCandidatesCacheAt < SOLVER_CANDIDATES_CACHE_TTL_MS) {
+      solverCandidates = _solverCandidatesCache;
+    } else {
+      try {
+        const { data: spotRows, error: spotErr } = await getSupabase()
+          .from('solved_spots_gold')
+          .select('id, scenario_hash, stack_depth, street, strategy_matrix_v2')
+          .eq('quality_status', 'validated')
+          .in('game_type', ['gto_v31_training_multistreet', 'gto_v31_training_cash_live', 'gto_v31_training_cash_raked', 'gto_v31_cash'])
+          .order('scenario_hash', { ascending: true })
+          .limit(80);
+        if (!spotErr && Array.isArray(spotRows)) {
+          solverCandidates = spotRows
+            .map((r) => {
+              const node = r?.strategy_matrix_v2?.nodes?.[0];
+              const ctx = node?.node_context;
+              const boardRaw = String(ctx?.board || node?.complete_public_state?.board || '').replace(/[\s,]+/g, '');
+              const boardArr = [];
+              for (let i = 0; i + 1 < boardRaw.length; i += 2) boardArr.push(boardRaw.slice(i, i + 2));
+              return {
+                id: r.id,
+                scenarioHash: r.scenario_hash,
+                street: r.street || ctx?.street || 'flop',
+                stackDepth: Number(r.stack_depth || ctx?.depth_bucket || 100),
+                heroPosition: ctx?.hero_position || null,
+                villainPosition: ctx?.opponent_position || null,
+                textureClass: ctx?.texture_class || null,
+                board: boardArr,
+              };
+            })
+            .filter((c) => c.id && c.board.length >= 3);
+          if (solverCandidates.length > 0) {
+            _solverCandidatesCache = solverCandidates;
+            _solverCandidatesCacheAt = Date.now();
+          }
+        }
+      } catch (_) {
+        solverCandidates = [];
+      }
+    }
+
+    for (const h of rankedSyncedHands) {
+      if (solverCandidates.length > 0 && String(h.variant || 'nlh') === 'nlh') {
+        h.matchedSolverNode = matchClubHandToSolverNode(h, solverCandidates);
+      }
+    }
+
     const rankedById = new Map(rankedSyncedHands.map((h) => [String(h.id), h]));
     for (const analysis of result.analyses || []) {
       const ranked = rankedById.get(String(analysis.handId));
@@ -700,6 +832,7 @@ export default async function handler(req, res) {
         analysis.leakPriorityRank = ranked.leakPriorityRank;
         analysis.recommendedAction = ranked.recommendedAction;
         analysis.brainSource = ranked.brainSource;
+        if (ranked.matchedSolverNode) analysis.matchedSolverNode = ranked.matchedSolverNode;
       }
     }
 
@@ -720,6 +853,47 @@ export default async function handler(req, res) {
           .from('training_tool_records')
           .upsert(toolRecords, { onConflict: 'user_id,tool_id,record_key' });
         if (saveToReviewQueue && syncWrite?.error) throw new Error('Imported Hand Record Write Failed');
+      }
+      // 1-Click Closed Loop: bridge top leaked Club Arena / imported hands into SM-2 Leak Review Queue
+      const leakedHands = rankedSyncedHands
+        .filter((h) => Number(h.estimatedEvLossBb || 0) >= 0.4 || req.body?.queueTopLeaks === true)
+        .slice(0, 5);
+      if (leakedHands.length > 0) {
+        const leakBridgeRows = leakedHands.map((h) => {
+          const hrefMatch = typeof h.drillHref === 'string' ? h.drillHref.match(/\/hub\/training\/arena\/([^/?#]+)/) : null;
+          const resolvedGameId = h.recommendedGameId || (hrefMatch ? decodeURIComponent(hrefMatch[1]) : 'cash-002');
+          const resolvedArenaHref = h.arenaHref || h.drillHref || `/hub/training/arena/${encodeURIComponent(resolvedGameId)}`;
+          const resolvedBoard = Array.isArray(h.boardCards) && h.boardCards.length > 0
+            ? h.boardCards
+            : (Array.isArray(h.board) ? h.board : []);
+          return {
+            user_id: user.id,
+            tool_id: 'sm2-leak-queue-bridge',
+            record_type: 'leak',
+            record_key: `hand:${String(h.id).slice(0, 96)}`,
+            data: {
+              handId: h.id,
+              source: h.source || evidenceScope || 'imported',
+              gameId: resolvedGameId,
+              heroCards: h.heroCards || [],
+              boardCards: resolvedBoard,
+              heroPosition: h.heroPosition || 'BTN',
+              street: h.street || 'flop',
+              estimatedEvLossBb: Number(h.estimatedEvLossBb || 0),
+              recommendedAction: h.recommendedAction || null,
+              arenaHref: resolvedArenaHref,
+              matchedSolverNode: h.matchedSolverNode || null,
+              queuedAt: nowIso,
+            },
+            updated_at: nowIso,
+          };
+        });
+        const bridgeWrite = await getSupabase()
+          .from('training_tool_records')
+          .upsert(leakBridgeRows, { onConflict: 'user_id,tool_id,record_key' });
+        if (bridgeWrite?.error) {
+          console.warn('[HandAudit] SM-2 leak queue bridge write failed:', bridgeWrite.error.message || bridgeWrite.error);
+        }
       }
       if (saveToReviewQueue) {
         reviewQueue = await persistImportedSavedHands(getSupabase(), { userId: user.id, hands, evidenceScope });

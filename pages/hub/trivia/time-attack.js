@@ -7,8 +7,12 @@
  * pays - the client never receives an answer key.
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -39,8 +43,18 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { printPlayerName } from '../../../src/lib/trivia/printPlayerName';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
 
@@ -96,6 +110,8 @@ export default function TimeAttackPage() {
     const sessionAnswersRef = useRef([]);
     const accountLoadRef = useRef(0);
     const accountIdentityRef = useRef(null);
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const streakRef = useRef(0);
@@ -105,25 +121,22 @@ export default function TimeAttackPage() {
 
     useEffect(() => triviaAudio.onMuteChange(setMuted), []);
 
-    // Synchronized 5-second Millionaire heartbeat pulse for the 30-second sprint
+    // Single authoritative 30-second countdown driven by TimeAttackGame via onTimeLeftChange.
+    // Fires the rising 5-second Millionaire heartbeat pulse strictly in lockstep with the visible clock.
+    const handleTimeAttackClockTick = (remaining) => {
+        const clamped = Math.max(0, Math.trunc(Number(remaining) || 0));
+        setUrgentClockSeconds(clamped);
+        if (gameStateRef.current === 'playing' && clamped <= 5 && clamped >= 1 && lastHeartbeatTickRef.current !== clamped) {
+            lastHeartbeatTickRef.current = clamped;
+            triviaAudio.clockHeartbeatTick(clamped);
+        }
+    };
+
     useEffect(() => {
         if (gameState !== 'playing') {
             lastHeartbeatTickRef.current = null;
             setUrgentClockSeconds(30);
-            return undefined;
         }
-        const deadlineMs = Date.now() + 30_000;
-        const syncClock = () => {
-            const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
-            setUrgentClockSeconds(remaining);
-            if (remaining <= 5 && remaining >= 1 && lastHeartbeatTickRef.current !== remaining) {
-                lastHeartbeatTickRef.current = remaining;
-                triviaAudio.clockHeartbeatTick(remaining);
-            }
-        };
-        syncClock();
-        const intervalId = setInterval(syncClock, 250);
-        return () => clearInterval(intervalId);
     }, [gameState]);
 
     useEffect(() => {
@@ -154,7 +167,9 @@ export default function TimeAttackPage() {
             setGameState('lobby');
         }
         setUserId(nextAccountId);
-        setPageLoading(true);
+        const keepActiveRunMounted = !identityChanged
+            && ['playing', 'saving', 'saving_error', 'complete'].includes(gameStateRef.current);
+        if (!keepActiveRunMounted) setPageLoading(true);
         // Phase 56: was missing .catch — if either promise rejected, unhandled
         // rejection propagated up. Now caught + logged with finally still firing.
         Promise.all([loadUserData(user, request, operationScope), loadLeaderboard()])
@@ -254,7 +269,7 @@ export default function TimeAttackPage() {
             .eq('mode', 'time-attack')
             .eq('server_verified', true)
             .order('correct_count', { ascending: false })
-            .limit(10);
+            .limit(50);
 
         if (data) {
             // Dedupe by user, keep best
@@ -362,33 +377,15 @@ export default function TimeAttackPage() {
         // Reset the per-game save pipeline. This is the REAL "Play Again" path
         // (the complete screen's button calls handleStart) - a stale phase or
         // settlement from the previous game would make this game skip its own
-        // submit and re-report the old numbers.
-        savePhaseRef.current = 0;
-        serverResultRef.current = null;
-        sessionAnswersRef.current = [];
-        streakRef.current = 0;
-        setSaveErrorPayload(null);
-        setResult(null);
-        setSettlementResult(null);
-
-        // FIX(audit #3): the `sessionStorage.trivia_paid` short-circuit is gone.
-        // Nothing writes that flag any more (TriviaLobby no longer pre-charges),
-        // so all it could still do was let anyone set the flag in devtools —
-        // `sessionStorage.setItem('trivia_paid','true')` — and play every game
-        // free. This was the one page that still honored it; endless, mixed and
-        // survival removed it long ago. Always charge.
         // Clear any stale legacy flag so an old build's receipt can't linger.
         try {
             sessionStorage.removeItem('trivia_paid');
             sessionStorage.removeItem('trivia_mode');
         } catch (e) { /* storage unavailable — nothing to clear */ }
 
-        // Open the server session BEFORE any charge, so a start failure can
-        // never eat an entry fee (same guarantee the old load-before-charge
-        // order gave, now with the server dealing). The served questions are
-        // used VERBATIM - their options are already permuted into grading
-        // order, so reshuffling them would break the display-index mapping
-        // the grader uses.
+        // Open the server session BEFORE resetting the prior run's result or
+        // charging, so a failed Play Again from the complete screen never
+        // blanks the results view or hides startError.
         let served;
         try {
             served = await serverRun.start({ count: QUESTIONS_PER_SESSION });
@@ -413,6 +410,15 @@ export default function TimeAttackPage() {
             setStartError('We Could Not Confirm The Dealt Questions. Retry This Same Entry Request.');
             return;
         }
+
+        // Reset the per-game save pipeline only after the new session is dealt.
+        savePhaseRef.current = 0;
+        serverResultRef.current = null;
+        sessionAnswersRef.current = [];
+        streakRef.current = 0;
+        setSaveErrorPayload(null);
+        setResult(null);
+        setSettlementResult(null);
 
         if (served.entryState === 'charged' && served.entryCost > 0) {
             busEmit.diamondsSpent(served.entryCost, 'Time Attack entry');
@@ -614,6 +620,7 @@ export default function TimeAttackPage() {
                     title="Time Attack Trivia: Beat The Clock"
                     description="Race the physical 30-second shot clock in server-verified Time Attack poker trivia, track your personal best and daily cap, and receive a verified settlement receipt."
                     canonical="/hub/trivia/time-attack"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=TIME+ATTACK&title=Time+Attack+Poker+Trivia&subtitle=Beat+The+30-Second+Shot+Clock+%7C+Server-Verified+Runs"
                 />
                 <HubPageSummarySchema page="trivia-time-attack" />
 
@@ -777,6 +784,7 @@ export default function TimeAttackPage() {
                                         serverGrader={gradeAnswer}
                                         sessionId={serverRun.sessionId}
                                         accountId={userId}
+                                        onTimeLeftChange={handleTimeAttackClockTick}
                                     />
                                 </section>
                             )}
@@ -799,6 +807,11 @@ export default function TimeAttackPage() {
                             {!pageLoading && gameState === 'complete' && result && (
                                 <section className="trivia-challenge-stage trivia-challenge-stage--results" aria-labelledby="time-attack-results-title">
                                     <h2 id="time-attack-results-title">Time Is Up</h2>
+                                    {startError && (
+                                        <p className="trivia-challenge-state trivia-challenge-state--error" role="alert">
+                                            {startError}
+                                        </p>
+                                    )}
                                     <dl className="trivia-challenge-stats trivia-challenge-stats--results">
                                         <div className="trivia-challenge-stat">
                                             <dt>Correct</dt>
@@ -838,6 +851,7 @@ export default function TimeAttackPage() {
                         </TriviaConsole>
                     </main>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

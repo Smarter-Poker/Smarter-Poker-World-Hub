@@ -8,8 +8,10 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
 // TRAIN-WIRE-EMPTY-5f — adoption: shared empty-state primitive
@@ -41,6 +43,16 @@ export const STUDY_GROUP_ICONS = Object.freeze({
   BackArrowIcon,
 });
 
+function neutralizeCsvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const cleaned = raw.replace(/[\r\n]+/g, ' ').trim();
+  const safe = /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+  if (/[",]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
 export default function StudyGroupRoom() {
   const router = useRouter();
   const { roomId } = router.query;
@@ -55,12 +67,116 @@ export default function StudyGroupRoom() {
   const [inputMsg, setInputMsg] = useState('');
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [inviteStatus, setInviteStatus] = useState(null);
   const [isOnline, setIsOnline] = useState(true);
   const [practiceCopyStatus, setPracticeCopyStatus] = useState(null);
   const shareSpotHref = '/hub/training/arena/cash-002?start=1&source=study-group-share';
+
+  // Coach & Group Drill Assignments state
+  const [assignments, setAssignments] = useState([]);
+  const [assignTitle, setAssignTitle] = useState('Flop C-Bet & Turn Barrel Assignment');
+  const [assignGameId, setAssignGameId] = useState('cash-002');
+  const [assignStreet, setAssignStreet] = useState('flop');
+  const [assignPosition, setAssignPosition] = useState('BTN');
+  const [assignHands, setAssignHands] = useState(15);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignNotice, setAssignNotice] = useState('');
+  const assignAbortRef = useRef(null);
+
+  const loadAssignments = useCallback(async () => {
+    if (!getAccessToken()) return;
+    if (assignAbortRef.current) assignAbortRef.current.abort();
+    const ctrl = new AbortController();
+    assignAbortRef.current = ctrl;
+    try {
+      const res = await authedFetch('/api/training/tool-records?toolId=study-group-assignments', { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      const json = await res.json().catch(() => null);
+      if (ctrl.signal.aborted) return;
+      if (res.ok && json?.success && Array.isArray(json.records)) {
+        const roomKey = roomId ? String(roomId) : 'open-study-room';
+        const filtered = json.records
+          .map((r) => r?.data || r)
+          .filter((item) => item && item.arenaHref && (!item.roomId || item.roomId === roomKey));
+        setAssignments(filtered);
+      }
+    } catch { /* non-blocking for signed-out visitors */ }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadAssignments();
+    return () => {
+      if (assignAbortRef.current) assignAbortRef.current.abort();
+    };
+  }, [loadAssignments]);
+
+  const handleAssignDrillPack = async (e) => {
+    e.preventDefault();
+    setAssignBusy(true);
+    setAssignNotice('');
+    try {
+      const packRes = await authedFetch('/api/training/drill-pack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: assignTitle.trim() || 'Coach Assigned Drill Pack',
+          gameId: assignGameId,
+          street: assignStreet,
+          position: assignPosition,
+          handCount: Number(assignHands) || 15,
+          mode: 'adaptive',
+        }),
+      });
+      const packJson = await packRes.json().catch(() => null);
+      if (!packRes.ok || !packJson?.success || !packJson?.arenaHref) {
+        setAssignNotice(packJson?.error || 'Could Not Mint Signed Drill Pack.');
+        setAssignBusy(false);
+        return;
+      }
+
+      const newAssignment = {
+        id: `assign_${Date.now().toString(36)}`,
+        roomId: roomId ? String(roomId) : 'open-study-room',
+        title: assignTitle.trim() || 'Coach Assigned Drill Pack',
+        gameId: assignGameId,
+        street: assignStreet,
+        position: assignPosition,
+        handCount: Number(assignHands) || 15,
+        arenaHref: packJson.arenaHref,
+        shareUrl: packJson.shareUrl || `${typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker'}${packJson.arenaHref}`,
+        token: packJson.token,
+        createdAt: new Date().toISOString(),
+        memberStatuses: (participants || []).slice(0, 8).map((p) => ({
+          userId: p.user_id,
+          name: p.profile?.display_name || p.profile?.username || 'Member',
+          completed: false,
+          accuracyPct: null,
+        })),
+      };
+
+      setAssignments((prev) => [newAssignment, ...prev]);
+      setAssignNotice('Signed Drill Pack Assigned To Study Group.');
+
+      try {
+        await authedFetch('/api/training/tool-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            toolId: 'study-group-assignments',
+            recordKey: newAssignment.id,
+            data: newAssignment,
+          }),
+        });
+      } catch { /* local state still shows the signed assignment */ }
+    } catch {
+      setAssignNotice('Unable To Create Signed Drill Pack Assignment Right Now.');
+    } finally {
+      setAssignBusy(false);
+    }
+  };
 
   const handleShareSpotToGroup = async () => {
     try {
@@ -69,6 +185,73 @@ export default function StudyGroupRoom() {
     } catch {
       setPracticeCopyStatus('failed');
     }
+  };
+
+  const handleExportWeeklyCoachReport = () => {
+    const header = [
+      'Room',
+      'Assignment Title',
+      'Game ID',
+      'Street',
+      'Position',
+      'Target Hands',
+      'Member',
+      'Completion Status',
+      'Accuracy Pct',
+      'EV Burn-Down (BB/100)',
+      'Created At',
+    ];
+    const rows = [header.map(neutralizeCsvCell).join(',')];
+    const roomName = group?.name || (roomId ? String(roomId) : 'Open Study Room');
+    if (assignments.length === 0) {
+      rows.push([
+        roomName,
+        assignTitle || 'Coach Assigned Drill Pack',
+        assignGameId,
+        assignStreet,
+        assignPosition,
+        assignHands,
+        'Group Summary',
+        'No Assignments Yet',
+        '',
+        '',
+        new Date().toISOString(),
+      ].map(neutralizeCsvCell).join(','));
+    } else {
+      for (const item of assignments) {
+        const statuses = Array.isArray(item.memberStatuses) && item.memberStatuses.length > 0
+          ? item.memberStatuses
+          : [{ name: 'All Group Members', completed: false, accuracyPct: null, evBurnDownBb100: null }];
+        for (const ms of statuses) {
+          rows.push([
+            roomName,
+            item.title || 'Coach Assigned Drill Pack',
+            item.gameId || '',
+            item.street || '',
+            item.position || '',
+            item.handCount || 15,
+            ms.name || 'Member',
+            ms.completed ? 'Completed' : 'Pending',
+            ms.accuracyPct !== null && ms.accuracyPct !== undefined ? ms.accuracyPct : '',
+            ms.evBurnDownBb100 !== null && ms.evBurnDownBb100 !== undefined ? ms.evBurnDownBb100 : '',
+            item.createdAt || '',
+          ].map(neutralizeCsvCell).join(','));
+        }
+      }
+    }
+    const csvContent = `${rows.join('\n')}\n`;
+    if (typeof window !== 'undefined') {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `smarter-poker-weekly-coach-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+    setAssignNotice('Exported Weekly Coach Report (.csv) With Formula Protection.');
   };
 
   useEffect(() => {
@@ -85,6 +268,13 @@ export default function StudyGroupRoom() {
 
   const loadRoom = useCallback(async ({ quiet = false } = {}) => {
     if (!roomId || roomRequestInFlightRef.current) return;
+    if (!getAccessToken()) {
+      if (mountedRef.current) {
+        setNeedsSignIn(true);
+        setLoading(false);
+      }
+      return;
+    }
     const controller = new AbortController();
     roomRequestRef.current = controller;
     roomRequestInFlightRef.current = true;
@@ -99,11 +289,19 @@ export default function StudyGroupRoom() {
         authedFetch(`/api/training/study-groups/${roomId}`, { signal: controller.signal }),
         authedFetch(`/api/training/study-groups/${roomId}/messages`, { signal: controller.signal }),
       ]);
+      if (roomResponse.status === 401 || messageResponse.status === 401) {
+        if (mountedRef.current && !controller.signal.aborted) {
+          setNeedsSignIn(true);
+          setError(null);
+        }
+        return;
+      }
       const roomPayload = await roomResponse.json().catch(() => null);
       const messagePayload = await messageResponse.json().catch(() => null);
       if (!roomResponse.ok || !roomPayload?.group) throw new Error(roomPayload?.error || 'Study room could not be loaded');
       if (!messageResponse.ok || !messagePayload?.success) throw new Error(messagePayload?.error || 'Study room discussion could not be loaded');
       if (mountedRef.current && !controller.signal.aborted) {
+        setNeedsSignIn(false);
         setGroup(roomPayload.group);
         setParticipants(roomPayload.members || []);
         setMessages(messagePayload.messages || []);
@@ -138,8 +336,18 @@ export default function StudyGroupRoom() {
 
   useEffect(() => {
     if (!roomId) return undefined;
+    if (!getAccessToken()) {
+      setNeedsSignIn(true);
+      setLoading(false);
+      return undefined;
+    }
+    if (needsSignIn) return undefined;
     loadRoom();
     const refreshIfVisible = () => {
+      if (!getAccessToken()) {
+        setNeedsSignIn(true);
+        return;
+      }
       if (typeof document === 'undefined' || !document.hidden) loadRoom({ quiet: true });
     };
     const timer = window.setInterval(refreshIfVisible, 5000);
@@ -152,7 +360,7 @@ export default function StudyGroupRoom() {
       roomRequestInFlightRef.current = false;
       activeRequest?.abort();
     };
-  }, [roomId, loadRoom]);
+  }, [roomId, needsSignIn, loadRoom]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -224,6 +432,181 @@ export default function StudyGroupRoom() {
           )}
         </section>
 
+        {/* Coach & Group Drill Assignments */}
+        <section
+          data-coach-assignments="true"
+          aria-labelledby="coach-assignments-title"
+          className={`sd-panel ${st.panel}`}
+        >
+          <h2 id="coach-assignments-title" className={st.title}>Coach &amp; Group Drill Assignments</h2>
+          <p className={st.copy}>
+            Attach A Signed V31 Drill Pack Link For Your Study Group And Track Member Completion Status.
+          </p>
+          <form onSubmit={handleAssignDrillPack} style={{ display: 'grid', gap: 10, marginTop: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+              <label className={st.field}>
+                <span className={st.label}>Assignment Title</span>
+                <input
+                  type="text"
+                  value={assignTitle}
+                  onChange={(e) => setAssignTitle(e.target.value)}
+                  className={st.input}
+                  aria-label="Assignment Title"
+                />
+              </label>
+              <label className={st.field}>
+                <span className={st.label}>Arena Format</span>
+                <select
+                  value={assignGameId}
+                  onChange={(e) => setAssignGameId(e.target.value)}
+                  className={st.input}
+                  aria-label="Arena Format"
+                >
+                  <option value="cash-002">6-Max 100BB Cash Postflop</option>
+                  <option value="cash-001">6-Max Preflop Blueprint</option>
+                  <option value="mtt-001">MTT Short-Stack Push/Fold</option>
+                  <option value="spins-001">3-Max Spin &amp; Go</option>
+                </select>
+              </label>
+              <label className={st.field}>
+                <span className={st.label}>Street Focus</span>
+                <select
+                  value={assignStreet}
+                  onChange={(e) => setAssignStreet(e.target.value)}
+                  className={st.input}
+                  aria-label="Street Focus"
+                >
+                  <option value="preflop">Preflop</option>
+                  <option value="flop">Flop</option>
+                  <option value="turn">Turn</option>
+                  <option value="river">River</option>
+                </select>
+              </label>
+              <label className={st.field}>
+                <span className={st.label}>Position</span>
+                <select
+                  value={assignPosition}
+                  onChange={(e) => setAssignPosition(e.target.value)}
+                  className={st.input}
+                  aria-label="Position Focus"
+                >
+                  <option value="BTN">BTN</option>
+                  <option value="CO">CO</option>
+                  <option value="HJ">HJ</option>
+                  <option value="UTG">UTG</option>
+                  <option value="SB">SB</option>
+                  <option value="BB">BB</option>
+                </select>
+              </label>
+              <label className={st.field}>
+                <span className={st.label}>Target Hands</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={30}
+                  value={assignHands}
+                  onChange={(e) => setAssignHands(Number(e.target.value) || 15)}
+                  className={st.input}
+                  aria-label="Target Hands"
+                />
+              </label>
+            </div>
+            <div className={st.actions}>
+              <button
+                type="submit"
+                className="sd-button sd-primary"
+                disabled={assignBusy}
+                data-assign-drill-pack-btn="true"
+              >
+                {assignBusy ? 'Minting Signed Pack...' : 'Assign Signed Drill Pack'}
+              </button>
+              <button
+                type="button"
+                className="sd-button"
+                data-coach-weekly-report="true"
+                onClick={handleExportWeeklyCoachReport}
+              >
+                Export Weekly Coach Report (CSV)
+              </button>
+              {assignNotice && (
+                <span role="status" className={st.small} style={{ color: '#6ee7b7' }}>
+                  {assignNotice}
+                </span>
+              )}
+            </div>
+          </form>
+
+          {assignments.length > 0 ? (
+            <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+              {assignments.map((item) => (
+                <article
+                  key={item.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    border: '1px solid rgba(56, 189, 248, 0.28)',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div>
+                      <strong style={{ color: '#e2e8f0', fontSize: 13 }}>{item.title}</strong>
+                      <div className={st.small}>
+                        {item.gameId} · {String(item.position || 'BTN').toUpperCase()} {String(item.street || 'flop').toUpperCase()} · {countLabel(item.handCount || 15, 'Hand')}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <a
+                        href={item.arenaHref}
+                        className="sd-button sd-primary"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Start Assigned Drill →
+                      </a>
+                      <button
+                        type="button"
+                        className="sd-button"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                            navigator.clipboard.writeText(item.shareUrl || item.arenaHref).catch(() => {});
+                            setAssignNotice(`Copied Signed Link For "${item.title}".`);
+                          }
+                        }}
+                      >
+                        Copy Signed Link
+                      </button>
+                    </div>
+                  </div>
+                  {Array.isArray(item.memberStatuses) && item.memberStatuses.length > 0 && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
+                      {item.memberStatuses.map((ms) => (
+                        <span
+                          key={ms.userId}
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            background: ms.completed ? 'rgba(34, 197, 94, 0.2)' : 'rgba(30, 41, 59, 0.85)',
+                            color: ms.completed ? '#6ee7b7' : '#94a3b8',
+                            border: '1px solid rgba(148, 163, 184, 0.22)',
+                          }}
+                        >
+                          {ms.name}: {ms.completed ? `${ms.accuracyPct ?? '--'}% Done` : 'Pending'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className={st.small} style={{ marginTop: 10 }}>
+              No Coach Drill Assignments Yet. Mint A Signed Drill Pack Above To Assign Targeted Practice To Your Group.
+            </p>
+          )}
+        </section>
+
         {!roomId ? (
           <motion.section
             className={`sd-panel ${st.panel} ${st.state}`}
@@ -239,6 +622,11 @@ export default function StudyGroupRoom() {
               Open Study Group Finder
             </button>
           </motion.section>
+        ) : needsSignIn ? (
+          <TrainingSignInPrompt
+            returnPath={router.asPath}
+            message="Sign In To Join This Study Group Room And View Live Discussions."
+          />
         ) : loading && !group ? (
           <section className={`sd-panel ${st.panel}`} role="status" aria-label="Loading Study Room">
             <div className={st.skeleton} aria-hidden><span /><span /><span /></div>

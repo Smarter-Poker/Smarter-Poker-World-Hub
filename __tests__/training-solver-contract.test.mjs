@@ -467,11 +467,11 @@ test('Training runtime and strict cache reseeder share one 107-game solver contr
   assert.equal(report.success, true, report.failures.join('\n'));
   assert.deepEqual(report.failures, []);
   assert.equal(report.totals.games, 107);
-  assert.equal(report.totals.pioGames, 81);
-  assert.equal(report.totals.chartGames, 5);
+  assert.equal(report.totals.pioGames, 77);
+  assert.equal(report.totals.chartGames, 9);
   assert.equal(report.totals.scenarioGames, 21);
-  assert.equal(report.totals.pioFamilyStackContracts, 22);
-  assert.equal(report.totals.preflopGames, 2);
+  assert.equal(report.totals.pioFamilyStackContracts, 21); // mtt-009's mtt_6max_chipev@20 family left with it
+  assert.equal(report.totals.preflopGames, 1);
   assert.equal(report.totals.forcedRiverGames, 1);
 });
 

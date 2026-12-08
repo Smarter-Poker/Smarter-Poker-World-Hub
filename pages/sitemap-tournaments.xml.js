@@ -32,7 +32,7 @@ export async function getServerSideProps({ req, res }) {
   ]);
 
   res.setHeader('Content-Type', 'text/xml');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=1800');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
   sendSitemapXmlResponse(req, res, sitemap);
 
   return { props: {} };

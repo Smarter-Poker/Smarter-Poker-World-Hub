@@ -1,0 +1,267 @@
+name: Poker Academy Regression and E2E Contract Gate
+
+# Path-filtered read-only PR verification check for Zero-to-Hero Poker Academy.
+# Runs the full Academy law/unit suite, Safe-Area Top Guard, and Playwright spec syntax check.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pages/hub/poker-academy.js'
+      - 'pages/hub/training/academy/**'
+      - 'pages/learn/roadmaps/**'
+      - 'src/content/learn/roadmaps.js'
+      - 'pages/api/training/academy/**'
+      - 'pages/api/training/tool-records.js'
+      - 'pages/api/cron/signup-welcome-back.js'
+      - 'pages/api/og/academy-certificate.js'
+      - 'pages/admin/academy-analytics.js'
+      - 'pages/api/admin/academy-analytics.js'
+      - 'src/config/diamondRewards.js'
+      - 'src/content/learn/hands.js'
+      - 'src/components/training/academy/**'
+      - 'src/components/seo/AcademyContextualBridge.jsx'
+      - 'src/content/academy/**'
+      - 'public/academy/foundations/**'
+      - 'src/lib/academy/**'
+      - 'pages/api/seo/qr.js'
+      - 'src/lib/seo/qrCodeSvg.js'
+      - 'supabase/migrations/*academy*'
+      - 'scripts/ci/academy-live-smoke.mjs'
+      - 'scripts/ci/check-academy-bundle-budget.mjs'
+      - 'scripts/ci/academy-browser-live.mjs'
+      - 'scripts/ci/academy-mobile-lessons.mjs'
+      - 'scripts/ci/academy-first-table-live.mjs'
+      - 'pages/api/live-help/report-bug.js'
+      - 'src/components/messenger/BugReportInboxWidget.jsx'
+      - 'scripts/qa/academy-mobile-*.mjs'
+      - 'scripts/verify-academy-felt-mobile.mjs'
+      - 'src/components/sandbox/SandboxPokerTable.jsx'
+      - 'src/components/sandbox/TableCard.jsx'
+      - 'src/lib/clubArenaCardUrl.js'
+      - 'src/lib/training/clubArenaTableGeometry.mjs'
+      - '__tests__/*academy*.test.mjs'
+      - '__tests__/training-poker-academy.law.test.mjs'
+      - '__tests__/training-components-smarterdesign-palette.law.test.mjs'
+      - 'e2e/fixtures/academyGuestCheckpoint.ts'
+      - 'e2e/training-poker-academy.spec.ts'
+      - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
+      - 'e2e/012-academy-home-first-step.spec.ts'
+      - 'e2e/033-academy-felt-lab-mobile-first-step.spec.ts'
+      - 'playwright.config.ts'
+      - '.github/workflows/academy-regression-gate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-regression-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  academy-contract-and-laws:
+    name: Poker Academy Law, Bundle, Safe-Area and E2E Spec Gate
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Run Zero-to-Hero Poker Academy Law & Fortress Suite
+        run: >-
+          node --test
+          __tests__/academy-backend-and-telemetry-fortress.test.mjs
+          __tests__/academy-content-accuracy.test.mjs
+          __tests__/academy-curriculum-and-labs-fortress.test.mjs
+          __tests__/academy-deck-and-handoff.test.mjs
+          __tests__/academy-felt-lab-practice-packs.test.mjs
+          __tests__/academy-hand-accuracy.test.mjs
+          __tests__/academy-question-integrity.test.mjs
+          __tests__/academy-reader-coverage.test.mjs
+          __tests__/academy-learner-study.test.mjs
+          __tests__/academy-mobile-practice-progress.test.mjs
+          __tests__/academy-offline-reader.test.mjs
+          __tests__/academy-range-labels.test.mjs
+          __tests__/academy-retention-reminders.test.mjs
+          __tests__/academy-spot-report.test.mjs
+          __tests__/academy-telemetry-queue.test.mjs
+          __tests__/academy-ui-and-laws-fortress.test.mjs
+          __tests__/training-poker-academy.law.test.mjs
+          __tests__/training-phase6-public-certificate.test.mjs
+          __tests__/training-club-arena-geometry.test.mjs
+          __tests__/training-components-smarterdesign-palette.law.test.mjs
+
+      - name: Run Forward-Facing Title Case Gate
+        run: node scripts/ci/check-title-case.mjs
+
+      - name: Run Safe-Area Top Guard
+        run: node scripts/check-safe-area-top.mjs
+
+      - name: Verify Playwright E2E Specs Compile Cleanly
+        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --module esnext --moduleResolution bundler --allowJs --target es2022 e2e/training-poker-academy.spec.ts e2e/training-poker-academy-mobile-webkit.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts
+
+  academy-browser-e2e:
+    name: Poker Academy Live Chromium E2E Gate
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Restore Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-wh-${{ runner.os }}-
+
+      - name: Restore browser system packages
+        id: pw-apt
+        if: ${{ runner.environment != 'self-hosted' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-
+
+      - name: Install Chromium and WebKit
+        run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium webkit
+          else
+            mkdir -p "$HOME/apt-archives/partial"
+            sudo rm -f /etc/apt/apt.conf.d/docker-clean
+            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
+            npx playwright install --with-deps chromium webkit
+            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+          fi
+
+      - name: Save browser system packages
+        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Build production application
+        id: production_build
+        run: npm run build:vercel
+        env:
+          PWA_ENABLED: '1'
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Enforce Poker Academy First-Load JS Bundle Budget
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: node scripts/ci/check-academy-bundle-budget.mjs
+
+      - name: Reserve this runner's port
+        id: port
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          PORT=$(node scripts/ci/e2e-port.mjs 3099)
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+          echo "Academy E2E server port for ${RUNNER_NAME:-local}: $PORT"
+          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
+          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
+
+      - name: Start production server
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          nohup node_modules/.bin/next start -H 127.0.0.1 -p ${{ steps.port.outputs.port }} > /tmp/academy-e2e-next-server.log 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      - name: Wait for /api/health
+        id: server_ready
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          for attempt in $(seq 1 30); do
+            CODE=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${{ steps.port.outputs.port }}/api/health" || echo 000)
+            if [ "$CODE" = "200" ] || [ "$CODE" = "503" ]; then
+              echo "Academy E2E server ready on http://127.0.0.1:${{ steps.port.outputs.port }} (/api/health HTTP $CODE)"
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -100 /tmp/academy-e2e-next-server.log || true
+          exit 1
+
+      - name: Run Poker Academy Live Chromium E2E Suite
+        if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts --project=academy-chromium --workers=2 --output=test-results/academy-chromium
+        env:
+          CI: true
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-chromium
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Run Poker Academy Mobile Safari / WebKit Smoke Suite
+        if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/training-poker-academy-mobile-webkit.spec.ts --project=academy-mobile-webkit --workers=2 --output=test-results/academy-mobile-webkit
+        env:
+          CI: true
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-mobile-webkit
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Stop server and surface log
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+          fi
+          tail -100 /tmp/academy-e2e-next-server.log 2>/dev/null || true
+
+      - name: Upload Poker Academy E2E results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-browser-e2e-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

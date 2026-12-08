@@ -1,16 +1,23 @@
 name: Training Phase 6 Public Certificate
 on:
+  push:
+    branches: [main]
+    paths: ['.github/training-release-verification.json']
   workflow_dispatch:
     inputs:
       verification:
         description: Verification to run
         type: choice
-        options: [authority, catalog, results-mobile, results-desktop]
+        options: [authority, academy, academy-full, catalog, results-mobile, results-desktop, replay-mobile, replay-desktop]
         default: authority
       game_ids:
         description: Optional comma-separated game IDs for a results verification follow-up
         required: false
         type: string
+      verify_recovery:
+        description: Reload after decision 19 and again after Results for explicitly selected 20-hand results games
+        type: boolean
+        default: false
       expected_sha:
         description: Exact protected-main and serving Git SHA
         required: true
@@ -25,20 +32,80 @@ concurrency:
   group: training-phase6-public-certificate
   cancel-in-progress: false
 jobs:
+  plan:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    outputs:
+      eligible: ${{ steps.scope.outputs.eligible }}
+      matrix: ${{ steps.request.outputs.matrix }}
+      expected_sha: ${{ steps.request.outputs.expected_sha }}
+      deployment_url: ${{ steps.request.outputs.deployment_url }}
+    steps:
+      - name: Require protected main before checkout
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_REF_PROTECTED" = true
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Confirm the release request changed in the protected commit
+        id: scope
+        run: |
+          eligible=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            request_file=.github/training-release-verification.json
+            changed=$(git diff --name-only HEAD^1 HEAD -- "$request_file")
+            if [ -z "$changed" ] || [ ! -f "$request_file" ]; then
+              eligible=false
+            elif git cat-file -e "HEAD^1:$request_file" 2>/dev/null; then
+              previous=$(git show "HEAD^1:$request_file" | jq -er '.request')
+              requested=$(jq -er '.request' "$request_file")
+              if [ "$previous" = "$requested" ]; then eligible=false; fi
+            fi
+          fi
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.eligible == 'true'
+        with:
+          node-version: 24.12.0
+          cache: npm
+      - run: npm ci --ignore-scripts
+        if: steps.scope.outputs.eligible == 'true'
+      - name: Resolve the requested verification and serving deployment
+        if: steps.scope.outputs.eligible == 'true'
+        id: request
+        env:
+          REQUESTED_VERIFICATION: ${{ inputs.verification }}
+          REQUESTED_GAME_IDS: ${{ inputs.game_ids }}
+          REQUESTED_VERIFY_RECOVERY: ${{ inputs.verify_recovery }}
+          REQUESTED_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          REQUESTED_DEPLOYMENT_URL: ${{ inputs.deployment_url }}
+        run: node scripts/ci/training-catalog-release-plan.mjs
   collect-public:
+    needs: plan
+    if: needs.plan.outputs.eligible == 'true'
+    name: collect-public${{ matrix.artifact_suffix }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     environment: Production
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
       - name: Require protected source
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_SHA: ${{ needs.plan.outputs.expected_sha }}
         run: |
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.12.0
@@ -47,23 +114,27 @@ jobs:
       - run: node --test __tests__/training-phase6-public-certificate.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Collect public evidence only
+        timeout-minutes: 100
         env:
-          TRAINING_VERIFICATION: ${{ inputs.verification }}
-          TRAINING_GAME_IDS: ${{ inputs.game_ids }}
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-          DEPLOYMENT_URL: ${{ inputs.deployment_url }}
+          TRAINING_VERIFICATION: ${{ matrix.verification }}
+          TRAINING_GAME_IDS: ${{ matrix.game_ids }}
+          TRAINING_VERIFY_RECOVERY: ${{ matrix.verify_recovery }}
+          EXPECTED_SHA: ${{ needs.plan.outputs.expected_sha }}
+          DEPLOYMENT_URL: ${{ needs.plan.outputs.deployment_url }}
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          PUBLIC_EVIDENCE: ${{ runner.temp }}/training-phase6-public.json
-        run: node scripts/ci/training-phase6-public-certificate.mjs
+          PUBLIC_EVIDENCE: ${{ runner.temp }}/training-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.artifact_suffix }}/training-phase6-public.json
+        run: |
+          mkdir -p "$(dirname "$PUBLIC_EVIDENCE")"
+          node scripts/ci/training-phase6-public-certificate.mjs
       - name: Upload public evidence, never sessions
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: training-phase6-public-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/training-phase6-public.json
+          name: training-phase6-public-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.artifact_suffix }}
+          path: ${{ runner.temp }}/training-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.artifact_suffix }}/training-phase6-public.json
           if-no-files-found: warn
           retention-days: 14

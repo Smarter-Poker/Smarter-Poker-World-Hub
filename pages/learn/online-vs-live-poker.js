@@ -17,6 +17,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 
 const COMPARISON_ROWS = [
   {
@@ -255,6 +256,7 @@ export default function OnlineVsLivePokerGuidePage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="online-vs-live-poker" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-online-vs-live-poker"

@@ -14,7 +14,9 @@ import { useRouter } from 'next/router';
 import useSWR, { useSWRConfig } from 'swr';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
-import { getAuthUser, authedFetch } from '../../../src/lib/authUtils';
+import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { ACADEMY_PHASES, CAPSTONE_EXAM } from '../../../src/content/academy/curriculum';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
@@ -22,6 +24,7 @@ import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 import sd from '../../../src/styles/training/training-journey-sd.module.css';
 import TrainingPageHead, { TrainingDailyNav } from '../../../src/components/training/TrainingPageHead';
+import AcademyGraduateBadge from '../../../src/components/training/academy/AcademyGraduateBadge';
 // TRAIN-WIRE-EMPTY-2c - adoption: shared empty-state primitive
 
 
@@ -125,6 +128,7 @@ export default function TrainingAchievements() {
 
   const { mutate } = useSWRConfig();
   const [user, setUser] = useState(null);
+  const [academyProgress, setAcademyProgress] = useState(null);
   const [activeCategory, setActiveCategory] = useState('all');
   const [isOnline, setIsOnline] = useState(true);
 
@@ -148,6 +152,33 @@ export default function TrainingAchievements() {
       setUser(getAuthUser());
     } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
   }, []);
+
+  // Load Zero-To-Hero Poker Academy milestones only when a verified access token exists
+  useEffect(() => {
+    let active = true;
+    const token = getAccessToken();
+    if (!token) {
+      setAcademyProgress(null);
+      return undefined;
+    }
+    (async () => {
+      try {
+        const res = await authedFetch('/api/training/academy/progress');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data?.success) {
+          setAcademyProgress(data);
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[achievements] academy progress read skipped:', err?.message || err);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // SWR-backed achievements fetch - only fires when user is known
   const swrKey = user ? `/api/training/achievements?userId=${user.id}` : null;
@@ -180,6 +211,51 @@ export default function TrainingAchievements() {
 
   const historicalUnlockedCount = achievements.filter((a) => a.historicallyUnlocked).length;
 
+  const unlockedMilestoneSlugs = new Set(
+    (academyProgress?.milestones || []).map((m) => m.badge_slug).filter(Boolean)
+  );
+  const unlockedMilestoneKeys = new Set(
+    (academyProgress?.milestones || []).map((m) => m.milestone_key).filter(Boolean)
+  );
+  const isFeltLabChampion = Boolean(
+    unlockedMilestoneSlugs.has('felt-lab-champion') ||
+      unlockedMilestoneKeys.has('academy_felt_lab_champion') ||
+      academyProgress?.labSummary?.feltLabChampion ||
+      academyProgress?.summary?.feltLabChampion
+  );
+
+  const academyBadges = [
+    ...ACADEMY_PHASES.map((phase) => ({
+      id: phase.badgeSlug,
+      milestoneKey: phase.rewardActionKey,
+      name: phase.badgeName,
+      subtitle: `Phase ${phase.number} Boss Exam (${phase.daysLabel})`,
+      detail: phase.examTitle,
+      unlocked:
+        unlockedMilestoneSlugs.has(phase.badgeSlug) ||
+        unlockedMilestoneKeys.has(phase.rewardActionKey),
+    })),
+    {
+      id: CAPSTONE_EXAM.badgeSlug,
+      milestoneKey: CAPSTONE_EXAM.rewardActionKey,
+      name: CAPSTONE_EXAM.badgeName,
+      subtitle: 'Day 30 Final Certification',
+      detail: CAPSTONE_EXAM.subtitle,
+      unlocked:
+        unlockedMilestoneSlugs.has(CAPSTONE_EXAM.badgeSlug) ||
+        unlockedMilestoneKeys.has(CAPSTONE_EXAM.rewardActionKey),
+    },
+    {
+      id: 'felt-lab-champion',
+      milestoneKey: 'academy_felt_lab_champion',
+      name: 'Felt Lab Champion',
+      subtitle: 'The Felt Lab Tiers 1-5',
+      detail: 'Clear All 5 Guided Training-Wheels Tiers At 80%+ Accuracy',
+      unlocked: isFeltLabChampion,
+    },
+  ];
+  const unlockedAcademyBadgeCount = academyBadges.filter((b) => b.unlocked).length;
+
   return (
     <PageTransition>
       <SEOHead
@@ -199,6 +275,167 @@ export default function TrainingAchievements() {
               Offline. Achievement Ledger Sync Will Resume After Reconnection.
             </div>
           )}
+
+          {/* Zero-To-Hero Poker Academy Lifetime Mastery Badges */}
+          <section
+            aria-labelledby="academy-badges-heading"
+            style={{
+              padding: 18,
+              borderRadius: 8,
+              background: '#0B1220',
+              border: '1px solid rgba(0, 212, 255, 0.3)',
+              display: 'grid',
+              gap: 14,
+              marginBottom: 20,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'grid', gap: 4 }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#00D4FF',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.07em',
+                  }}
+                >
+                  Active Lifetime Mastery Badges
+                </span>
+                <h2
+                  id="academy-badges-heading"
+                  style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}
+                >
+                  Zero-To-Hero Poker Academy Badges
+                </h2>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <AcademyGraduateBadge
+                  graduatedAt={academyProgress?.enrollment?.graduatedAt}
+                  capstonePassed={academyProgress?.summary?.capstonePassed}
+                  certificateCode={academyProgress?.enrollment?.certificateCode}
+                />
+
+                <span
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 6,
+                    background:
+                      unlockedAcademyBadgeCount > 0
+                        ? 'rgba(74, 222, 128, 0.14)'
+                        : '#06101F',
+                    border:
+                      unlockedAcademyBadgeCount > 0
+                        ? '1px solid rgba(74, 222, 128, 0.4)'
+                        : '1px solid rgba(56, 189, 248, 0.28)',
+                    color: unlockedAcademyBadgeCount > 0 ? '#86EFAC' : '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  {countLabel(unlockedAcademyBadgeCount, 'Badge')} Of 7 Unlocked
+                </span>
+
+                <Link
+                  href="/hub/training/academy"
+                  style={{
+                    minHeight: 38,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: '#00D4FF',
+                    color: '#06101F',
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  Open Poker Academy
+                </Link>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 10,
+              }}
+            >
+              {academyBadges.map((badge) => (
+                <Link
+                  key={badge.id}
+                  href="/hub/training/academy"
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    background: badge.unlocked
+                      ? 'rgba(74, 222, 128, 0.12)'
+                      : '#06101F',
+                    border: badge.unlocked
+                      ? '1px solid rgba(74, 222, 128, 0.44)'
+                      : '1px solid rgba(148, 163, 184, 0.2)',
+                    textDecoration: 'none',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: badge.unlocked ? '#4ADE80' : '#38BDF8',
+                      }}
+                    >
+                      {badge.subtitle}
+                    </span>
+                    <span
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: badge.unlocked
+                          ? 'rgba(74, 222, 128, 0.2)'
+                          : 'rgba(148, 163, 184, 0.14)',
+                        color: badge.unlocked ? '#86EFAC' : '#94A3B8',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {badge.unlocked && <CheckIcon size={12} />}
+                      <span>{badge.unlocked ? 'Unlocked' : 'Locked'}</span>
+                    </span>
+                  </div>
+
+                  <strong style={{ fontSize: 14, color: '#F8FAFC' }}>{badge.name}</strong>
+                  <span style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.45 }}>
+                    {badge.detail}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
 
           {/* Stats Overview */}
           <div className={`sp-journey-stat-grid sp-journey-stat-grid--compact ${sd.metrics}`}>

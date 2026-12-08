@@ -1,0 +1,237 @@
+/**
+ * ZERO-TO-HERO POKER ACADEMY - ZERO-PII CLIENT FUNNEL TELEMETRY
+ * ===========================================================================
+ * Lightweight non-blocking funnel event recorder for Poker Academy learning
+ * interactions. Strictly allowlists event types and safe structural IDs;
+ * never collects or transmits PII, emails, tokens, or personal names.
+ * ===========================================================================
+ */
+
+export const ACADEMY_TELEMETRY_SESSION_KEY = 'sp_academy_funnel_session_v1';
+
+export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
+  'lesson_view',
+  'lesson_complete',
+  'lab_complete',
+  'exam_submit',
+  'offline_pack_save',
+  'seo_micro_try',
+  'placement_start',
+  'placement_complete',
+]);
+
+const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
+
+const QUEUE_KEY = 'sp_academy_funnel_queue_v1';
+const MAX_PENDING = 256;
+// The anonymous collector allows 30 writes/minute. Leave room for other writers.
+const SEND_INTERVAL_MS = 2500;
+const MAX_ATTEMPTS = 3;
+const LAB_IDS = new Set([
+  'showdown-judge', 'table-flow', 'position-radar', 'lingo-decoder', 'floor-ruling',
+  'hand-matrix', 'pot-odds-outs', 'board-texture', 'chip-stack-speed', 'felt-lab',
+  'plo-variant-trap', 'villain-story', 'felt-lab-orbit',
+]);
+const STRUCTURAL_FIELDS = {
+  phaseId: /^(?:phase-[1-5]|placement|tier_[1-6]|full_orbit|endless_tier6|pack_(?:nine-max|multiway|plo|bubble|live-rules))$/,
+  courseId: /^course-[1-5]-[1-4]$/,
+  lessonId: /^lesson-[1-5]-[1-4]-[1-5]$/,
+  questionId: /^(?:phase-[1-5]|course-[1-5]-[1-4]|capstone|placement)$/,
+  result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct)$/,
+};
+
+function safePayload(input) {
+  if (!ALLOWED_EVENT_SET.has(input?.eventType)) return null;
+  const payload = { eventType: input.eventType };
+  for (const [key, pattern] of Object.entries(STRUCTURAL_FIELDS)) {
+    if (typeof input[key] === 'string' && pattern.test(input[key])) payload[key] = input[key];
+  }
+  if (LAB_IDS.has(input.labId)) payload.labId = input.labId;
+  const duration = sanitizeDuration(input.durationSec);
+  if (duration !== undefined) payload.durationSec = duration;
+  return payload;
+}
+
+function sanitizeDuration(value) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return undefined;
+  return Math.min(86400, Math.round(num * 10) / 10);
+}
+
+function updateLocalSessionSummary(eventType, ts) {
+  try {
+    if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return;
+    const raw = window.sessionStorage.getItem(ACADEMY_TELEMETRY_SESSION_KEY);
+    let summary = {
+      startedAt: ts,
+      totalEvents: 0,
+      counts: {},
+      lastEventType: null,
+      lastEventAt: null,
+    };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        summary = {
+          startedAt: Number.isFinite(Number(parsed.startedAt)) ? Number(parsed.startedAt) : ts,
+          totalEvents: Number.isFinite(Number(parsed.totalEvents)) ? Number(parsed.totalEvents) : 0,
+          counts: Object.fromEntries(ACADEMY_TELEMETRY_EVENT_TYPES
+            .filter((key) => Number.isSafeInteger(parsed.counts?.[key]) && parsed.counts[key] >= 0)
+            .map((key) => [key, parsed.counts[key]])),
+        };
+      }
+    }
+    summary.totalEvents += 1;
+    summary.counts[eventType] = (Number(summary.counts[eventType]) || 0) + 1;
+    summary.lastEventType = eventType;
+    summary.lastEventAt = ts;
+    window.sessionStorage.setItem(ACADEMY_TELEMETRY_SESSION_KEY, JSON.stringify(summary));
+  } catch {
+    /* ignore sessionStorage unavailability or quota errors */
+  }
+}
+
+export function getAcademyFunnelSessionSummary() {
+  try {
+    if (typeof window === 'undefined' || typeof window.sessionStorage === 'undefined') return null;
+    const raw = window.sessionStorage.getItem(ACADEMY_TELEMETRY_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+let queue = { pending: [], nextAt: 0 };
+let storageAvailable = true;
+let timer = null;
+let sending = false;
+let paused = false;
+
+function refreshQueue() {
+  if (!storageAvailable) return;
+  try {
+    const raw = window.sessionStorage.getItem(QUEUE_KEY);
+    if (!raw) return;
+    const stored = JSON.parse(raw);
+    if (!Array.isArray(stored?.pending)) return;
+    const pending = [];
+    for (const item of stored.pending.slice(0, MAX_PENDING)) {
+      const payload = safePayload(item?.payload);
+      if (payload && Number.isInteger(item.attempts) && item.attempts >= 0 && item.attempts < MAX_ATTEMPTS) {
+        pending.push({ payload, attempts: item.attempts });
+      }
+    }
+    queue = { pending, nextAt: Number.isFinite(stored.nextAt) ? stored.nextAt : 0 };
+  } catch {
+    // Blocked storage and malformed data cannot interfere with the learning UI.
+  }
+}
+
+function saveQueue() {
+  if (!storageAvailable) return;
+  try {
+    window.sessionStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // A stale stored snapshot must never overwrite subsequent in-memory events.
+    storageAvailable = false;
+    try {
+      window.sessionStorage.removeItem(QUEUE_KEY);
+    } catch {
+      /* storage may be disabled entirely */
+    }
+  }
+}
+
+function retryTime(response) {
+  const now = Date.now();
+  const header = response.headers?.get('Retry-After')?.trim();
+  if (header && /^\d+$/.test(header)) {
+    const ms = Number(header) * 1000;
+    if (Number.isSafeInteger(now + ms)) return now + ms;
+  } else if (header) {
+    const date = Date.parse(header);
+    if (Number.isFinite(date)) return date;
+  }
+  return now + 60000;
+}
+
+async function drainQueue() {
+  if (sending || timer !== null || paused || typeof window === 'undefined' || typeof window.fetch !== 'function' || window.navigator?.onLine === false) return;
+  refreshQueue();
+  if (!queue.pending.length) return;
+  const delay = queue.nextAt - Date.now();
+  if (delay > 0) {
+    timer = window.setTimeout(() => {
+      timer = null;
+      void drainQueue();
+    }, Math.min(delay, 2147483647));
+    return;
+  }
+
+  sending = true;
+  // Commit the dispatch before fetch so navigating away cannot replay an uncertain POST.
+  const item = queue.pending.shift();
+  queue.nextAt = Date.now() + SEND_INTERVAL_MS;
+  saveQueue();
+  try {
+    const response = await window.fetch('/api/training/academy/telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item.payload),
+      keepalive: true,
+    });
+    if (response.status === 429) {
+      refreshQueue();
+      queue.nextAt = Math.max(queue.nextAt, retryTime(response));
+      item.attempts++;
+      if (item.attempts < MAX_ATTEMPTS && queue.pending.length < MAX_PENDING) queue.pending.unshift(item);
+      saveQueue();
+    }
+  } catch {
+    // Only an explicit rate-limit rejection proves the server did not record the event.
+  } finally {
+    sending = false;
+    void drainQueue();
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('pagehide', () => {
+    paused = true;
+    window.clearTimeout(timer);
+    timer = null;
+  });
+  window.addEventListener?.('pageshow', () => {
+    paused = false;
+    void drainQueue();
+  });
+  window.addEventListener?.('online', () => { void drainQueue(); });
+  void drainQueue();
+}
+
+/** Record a logical event once. Network delivery is independent of React renders. */
+export function recordAcademyFunnelEvent(input = {}, meta = undefined) {
+  try {
+    const normalizedInput =
+      typeof input === 'string'
+        ? { ...(meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {}), eventType: input }
+        : input;
+    const payload = safePayload(normalizedInput);
+    if (!payload) return false;
+    if (typeof window === 'undefined') return true;
+    updateLocalSessionSummary(payload.eventType, Date.now());
+    refreshQueue();
+    if (queue.pending.length >= MAX_PENDING) return false;
+    queue.pending.push({ payload, attempts: 0 });
+    saveQueue();
+    void drainQueue();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export default recordAcademyFunnelEvent;

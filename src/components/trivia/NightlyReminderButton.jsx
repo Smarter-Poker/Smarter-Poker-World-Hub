@@ -4,6 +4,8 @@ import { authedFetch } from '../../lib/authUtils';
 import {
     enablePush,
     hasLocalSubscription,
+    isIos,
+    isIosStandalonePwa,
     isWebPushSupported,
     notificationPermission,
 } from '../../lib/push-client';
@@ -11,21 +13,36 @@ import {
 export default function NightlyReminderButton({
     tournamentId = null,
     signedIn = false,
+    entered = false,
     onSignIn,
+    // Optional wording for a reminder aimed at a later event (the knocked-out
+    // "Remind Me Tomorrow"); the toggle and its contract are unchanged.
+    offLabel = '',
+    onLabel = '',
 }) {
     const [optedIn, setOptedIn] = useState(false);
     const [loading, setLoading] = useState(false);
     const [pending, setPending] = useState(false);
     const [statusNote, setStatusNote] = useState('');
+    const [statusIsError, setStatusIsError] = useState(false);
     const [pushSupported, setPushSupported] = useState(false);
+    const [needsIosInstall, setNeedsIosInstall] = useState(false);
     const [pushPermission, setPushPermission] = useState('unsupported');
     const [devicePushSubscribed, setDevicePushSubscribed] = useState(false);
     const [pushPending, setPushPending] = useState(false);
     const [pushErrorNote, setPushErrorNote] = useState('');
     const requestIdRef = useRef(0);
+    // Entered Nightly players are automatically enrolled for the 7:57 PM CT
+    // 3-minute reminder and every live-round push (trivia_dispatch_nightly_reminders_v1
+    // and trg_trivia_tournament_round_live_push). Treat entered as armed so the
+    // UI immediately reflects active alerts and surfaces Enable Device Push Alerts.
+    const effectiveOptedIn = Boolean(entered || optedIn);
 
     const loadStatus = useCallback(async (signal) => {
         const requestId = ++requestIdRef.current;
+        setStatusNote('');
+        setStatusIsError(false);
+        setPushErrorNote('');
         if (!signedIn) {
             setOptedIn(false);
             setLoading(false);
@@ -58,13 +75,15 @@ export default function NightlyReminderButton({
 
     // Passive browser push capability inspection only - NEVER prompts permission on mount.
     useEffect(() => {
-        if (!signedIn || !optedIn) {
+        if (!signedIn || !effectiveOptedIn) {
             setDevicePushSubscribed(false);
             setPushErrorNote('');
             return undefined;
         }
         const supported = isWebPushSupported();
+        const iosBrowserOnly = !supported && isIos() && !isIosStandalonePwa();
         setPushSupported(supported);
+        setNeedsIosInstall(iosBrowserOnly);
         if (!supported) {
             setPushPermission('unsupported');
             setDevicePushSubscribed(false);
@@ -87,16 +106,17 @@ export default function NightlyReminderButton({
         return () => {
             cancelled = true;
         };
-    }, [signedIn, optedIn]);
+    }, [signedIn, effectiveOptedIn]);
 
     const handleToggle = async () => {
         if (!signedIn) {
             onSignIn?.();
             return;
         }
-        if (pending) return;
+        if (entered || pending) return;
         setPending(true);
         setStatusNote('');
+        setStatusIsError(false);
         setPushErrorNote('');
         try {
             const response = await authedFetch('/api/trivia/nightly-reminder', {
@@ -113,10 +133,12 @@ export default function NightlyReminderButton({
             }
             const nextState = Boolean(payload.optedIn);
             setOptedIn(nextState);
+            setStatusIsError(false);
             setStatusNote(nextState
                 ? 'Push Alert Set For 7:57 PM CT, 3 Minutes Before The Start.'
                 : 'Nightly Alert Turned Off.');
         } catch {
+            setStatusIsError(true);
             setStatusNote('Could Not Update Nightly Alert Right Now.');
         } finally {
             setPending(false);
@@ -125,7 +147,7 @@ export default function NightlyReminderButton({
 
     // Explicit user-gesture Web Push subscription opt-in.
     const handleEnableDevicePush = async () => {
-        if (!signedIn || !optedIn || pushPending) return;
+        if (!signedIn || !effectiveOptedIn || pushPending) return;
         setPushPending(true);
         setPushErrorNote('');
         try {
@@ -154,12 +176,17 @@ export default function NightlyReminderButton({
         ? 'Sign In For The 7:57 PM CT Alert'
         : pending
             ? 'Updating Alert'
-            : optedIn
-                ? '7:57 PM CT Reminder On'
-                : 'Remind Me At 7:57 PM CT';
+            : effectiveOptedIn
+                ? (onLabel || '7:57 PM CT Reminder On')
+                : (offLabel || 'Remind Me At 7:57 PM CT');
+
+    const effectiveStatusNote = statusNote
+        || (signedIn && entered
+            ? 'Entered Players Automatically Receive The 7:57 PM CT And Live Round Alerts.'
+            : '');
 
     const showDevicePushCta = signedIn
-        && optedIn
+        && effectiveOptedIn
         && pushSupported
         && (pushPermission === 'default' || (pushPermission === 'granted' && !devicePushSubscribed));
 
@@ -167,17 +194,21 @@ export default function NightlyReminderButton({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <TriviaGlassAction
                 label={label}
-                ink={optedIn ? 'green' : 'blue'}
-                disabled={loading || pending}
-                aria-pressed={signedIn ? optedIn : undefined}
+                ink={effectiveOptedIn ? 'green' : 'blue'}
+                disabled={loading || pending || Boolean(signedIn && entered)}
+                aria-pressed={signedIn ? effectiveOptedIn : undefined}
                 onClick={handleToggle}
             />
-            {statusNote ? (
-                <p className={`trivia-console-copy ${optedIn ? 'tc-ink--green' : 'tc-ink--muted'}`} role="status" style={{ margin: 0 }}>
-                    {statusNote}
+            {effectiveStatusNote ? (
+                <p
+                    className={`trivia-console-copy ${statusIsError ? 'tc-ink--red' : (effectiveOptedIn ? 'tc-ink--green' : 'tc-ink--muted')}`}
+                    role={statusIsError ? 'alert' : 'status'}
+                    style={{ margin: 0 }}
+                >
+                    {effectiveStatusNote}
                 </p>
             ) : null}
-            {signedIn && optedIn && pushSupported && pushPermission === 'granted' && devicePushSubscribed ? (
+            {signedIn && effectiveOptedIn && pushSupported && pushPermission === 'granted' && devicePushSubscribed ? (
                 <p
                     className="trivia-console-copy tc-ink--cyan"
                     role="status"
@@ -187,15 +218,61 @@ export default function NightlyReminderButton({
                     Device Push Alerts Active
                 </p>
             ) : null}
-            {signedIn && optedIn && pushSupported && pushPermission === 'denied' ? (
-                <p
-                    className="trivia-console-copy tc-ink--muted"
+            {signedIn && effectiveOptedIn && pushSupported && pushPermission === 'denied' ? (
+                <>
+                    <p
+                        className="trivia-console-copy tc-ink--muted"
+                        role="status"
+                        data-device-push-status="denied"
+                        style={{ margin: 0 }}
+                    >
+                        Browser Push Blocked - In-App Alert Active
+                    </p>
+                    <details
+                        data-push-recovery-guide="true"
+                        style={{
+                            border: '1px solid #445e77',
+                            borderRadius: '8px',
+                            background: '#0a1829',
+                            padding: '6px 10px',
+                        }}
+                    >
+                        <summary
+                            className="tc-ink--blue"
+                            style={{
+                                cursor: 'pointer',
+                                minHeight: '44px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                fontWeight: 700,
+                                fontSize: '0.88rem',
+                            }}
+                        >
+                            How To Re-Enable 7:57 PM CT Device Alerts
+                        </summary>
+                        <ol style={{ margin: '4px 0 8px', paddingLeft: '18px', color: '#bdd0e2', fontSize: '0.84rem', lineHeight: 1.5 }}>
+                            <li>On Apple Mobile Devices: Open Settings, Tap Smarter.Poker (Home Screen App), Tap Notifications, And Turn Allow Notifications On.</li>
+                            <li>On Desktop Chrome Or Edge: Click The Site Icon Left Of Smarter.Poker In The Address Bar, Set Notifications To Allow, Then Reload This Page.</li>
+                        </ol>
+                    </details>
+                </>
+            ) : null}
+            {signedIn && effectiveOptedIn && needsIosInstall ? (
+                <div
+                    data-ios-pwa-push-hint="true"
                     role="status"
-                    data-device-push-status="denied"
-                    style={{ margin: 0 }}
+                    style={{
+                        border: '1px solid #445e77',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                        padding: '8px 10px',
+                        fontSize: '0.84rem',
+                        color: '#bdd0e2',
+                        lineHeight: 1.45,
+                    }}
                 >
-                    Browser Push Blocked - In-App Alert Active
-                </p>
+                    <strong className="tc-ink--blue">Apple Mobile Device Alerts:</strong> Tap Share, Choose Add To Home Screen, Then Open Smarter.Poker From Your Home Screen To Turn On 7:57 PM CT Lock Push Alerts.
+                </div>
             ) : null}
             {showDevicePushCta ? (
                 <button

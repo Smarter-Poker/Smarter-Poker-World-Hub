@@ -9,14 +9,20 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
+- Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Full Sitemap: https://smarter.poker/sitemap.xml
+- Calculators & Preflop Odds Sitemap: https://smarter.poker/sitemap-tools.xml
+- Authority Guides, Rules, Games, Desks & Research Sitemap: https://smarter.poker/sitemap-authority.xml
 - Venues & Home Games Sitemap: https://smarter.poker/sitemap-venues.xml
-- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml
+- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml (2027 Schedules Hub: https://smarter.poker/poker-series/2027 | RunGood 2027: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule | WSOP 2027: https://smarter.poker/poker-series/2027/wsop-2027-schedule)
 - News & Articles Sitemap (Google News): https://smarter.poker/sitemap-news.xml
 - Video Library Sitemap: https://smarter.poker/sitemap-videos.xml
 - Arena Sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
+- RSS / XML Syndication Feed: https://smarter.poker/feed.xml
+- Preflop Hand Matchup Odds Library (150 Matchups): https://smarter.poker/tools/odds/aa-vs-kk | https://smarter.poker/tools/odds/qq-vs-aks | https://smarter.poker/tools/odds/jj-vs-ako
 - Terms of Service: https://smarter.poker/terms
 - Privacy Policy: https://smarter.poker/privacy
 - Daily Freerolls Hub: https://smarter.poker/freerolls
@@ -26,6 +32,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - ChatGPT & AI Plugin Manifest: https://smarter.poker/.well-known/ai-plugin.json
 - Public Model Context Protocol (MCP) Server: https://smarter.poker/api/mcp
 - Public Freerolls Calendar Feed (RFC 5545 iCal): https://smarter.poker/freerolls.ics
+- AI Poker Academy API (Zero-Auth JSON Syllabus, Lingo, Quiz & Felt Lab): https://smarter.poker/api/ai/poker-academy
 - AI Freerolls API: https://smarter.poker/api/ai/freerolls
 - AI Venues API: https://smarter.poker/api/ai/venues
 - AI Series API: https://smarter.poker/api/ai/series
@@ -49,6 +56,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 
 ## High-Intent Public Feature Guides
 
+- Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
 - Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
@@ -88,6 +96,13 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, preflop ranges, and solver-grade strategic education powered by Jarvis and PokerBrain.
 
 ### Core Training Products
+- **Zero-To-Hero Poker Academy (100% Always Free, One-Of-A-Kind Interactive Course)**: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
+  The only 100% free interactive poker course online combining 5 Phases, 20 Courses, 100 plain-English Micro-Lessons, 10 interactive Skill Labs, The Felt Lab playable 6-Max coaching table (https://smarter.poker/hub/training/academy/felt-lab), 120+ Bilingual English/Spanish Lingo terms, 310 Official Questions And 6 Optional Diagnostic Questions, and a publicly verifiable Graduation Certificate, using play credits only with zero paywalls or credit card required.
+  - Phase 1 (Table Foundations): Courses 1.1-1.4 (`/hub/training/academy/phase-1/course-1-1` through `course-1-4`)
+  - Phase 2 (Live Etiquette, TDA Rules & Lingo): Courses 2.1-2.4 (`/hub/training/academy/phase-2/course-2-1` through `course-2-4`)
+  - Phase 3 (Preflop Ranges, Position & Pot Odds): Courses 3.1-3.4 (`/hub/training/academy/phase-3/course-3-1` through `course-3-4`)
+  - Phase 4 (Postflop C-Bets, Board Textures & Bet Sizing): Courses 4.1-4.4 (`/hub/training/academy/phase-4/course-4-1` through `course-4-4`)
+  - Phase 5 (Mental Game, Bankroll Discipline & Goal Tracks): Courses 5.1-5.4 (`/hub/training/academy/phase-5/course-5-1` through `course-5-4`)
 - **Training Hub**: https://smarter.poker/hub/training
   Over 100 scenario-based interactive drills across Multi-Table Tournaments (MTT), Cash Games, Spins & Sit-and-Gos (SNG), and ICM end-game simulations.
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts
@@ -287,7 +302,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
 - **Poker Glossary DefinedTermSet (80 Terms)**: https://smarter.poker/glossary (Raw Markdown Corpus: https://smarter.poker/glossary.md)
   - Individual term Markdown mirrors: `https://smarter.poker/glossary/<slug>.md`
   - AI Glossary Search API: `https://smarter.poker/api/ai/terms?q=straddle`
-- **GTO Strategy Lessons Curriculum (40 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
+- **GTO Strategy Lessons Curriculum (46 Lessons Across 8 Topic Clusters)**: https://smarter.poker/learn (Raw Markdown Curriculum: https://smarter.poker/learn.md)
   - **Preflop Strategy Cluster**: https://smarter.poker/learn/category/preflop (Markdown: https://smarter.poker/learn/category/preflop.md)
   - **Postflop Strategy Cluster**: https://smarter.poker/learn/category/postflop (Markdown: https://smarter.poker/learn/category/postflop.md)
   - **Math Strategy Cluster**: https://smarter.poker/learn/category/math (Markdown: https://smarter.poker/learn/category/math.md)
@@ -337,6 +352,12 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
     - [GTO Versus Exploitative Poker](https://smarter.poker/learn/gto-vs-exploitative) ([Markdown](https://smarter.poker/learn/gto-vs-exploitative.md))
     - [Mixed Strategies And Frequencies](https://smarter.poker/learn/mixed-strategies) ([Markdown](https://smarter.poker/learn/mixed-strategies.md))
     - [Blockers: How Your Cards Change Theirs](https://smarter.poker/learn/blockers) ([Markdown](https://smarter.poker/learn/blockers.md))
+    - [How To Play Ace-Jack Facing A 3-Bet](https://smarter.poker/learn/ace-jack-facing-a-3-bet) ([Markdown](https://smarter.poker/learn/ace-jack-facing-a-3-bet.md))
+    - [Why Limping Loses Money](https://smarter.poker/learn/why-limping-loses-money) ([Markdown](https://smarter.poker/learn/why-limping-loses-money.md))
+    - [C-Betting On Dry Vs Wet Boards](https://smarter.poker/learn/c-betting-dry-vs-wet-boards) ([Markdown](https://smarter.poker/learn/c-betting-dry-vs-wet-boards.md))
+    - [How To Play Pocket Pairs Preflop](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop) ([Markdown](https://smarter.poker/learn/how-to-play-pocket-pairs-preflop.md))
+    - [Bankroll Discipline For Poker Players](https://smarter.poker/learn/bankroll-discipline-for-poker-players) ([Markdown](https://smarter.poker/learn/bankroll-discipline-for-poker-players.md))
+    - [Pot Odds Made Simple](https://smarter.poker/learn/pot-odds-made-simple) ([Markdown](https://smarter.poker/learn/pot-odds-made-simple.md))
   - AI Strategy Lessons API: `https://smarter.poker/api/ai/lessons`
 - **Texas Holdem Starting Hand Encyclopedia (169 Canonical Hand Guides)**: https://smarter.poker/learn/hands (Raw Markdown Index: https://smarter.poker/learn/hands.md)
   - [AA (Pocket Aces)](https://smarter.poker/learn/hands/pocket-aces) ([Markdown](https://smarter.poker/learn/hands/pocket-aces.md))
@@ -799,7 +820,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
 - **Data Provenance & Verification Methodology**: https://smarter.poker/verification-methodology (Markdown: https://smarter.poker/verification-methodology.md)
 - **Unified JSON-LD Knowledge Graph**: https://smarter.poker/knowledge-graph.jsonld
 - **Multilingual AI Grounding Corpus (EN/ES/PT/DE/FR/IT/JA)**: https://smarter.poker/api/ai/corpus (Spanish: https://smarter.poker/llms-es.txt | Portuguese: https://smarter.poker/llms-pt.txt | German: https://smarter.poker/llms-de.txt | French: https://smarter.poker/llms-fr.txt | Italian: https://smarter.poker/llms-it.txt | Japanese: https://smarter.poker/llms-ja.txt)
-- **Topic-Partitioned <20KB Fast-Context Corpora**: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (530+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
+- **Topic-Partitioned <20KB Fast-Context Corpora**: Tools (52 Calculators & Equations): https://smarter.poker/llms-tools.txt | Venues (520+ Rooms & Corridors): https://smarter.poker/llms-venues.txt | GTO (Strategy, HUD, Leaks & Myths): https://smarter.poker/llms-gto.txt | Rules (TDA Rulings & Variants): https://smarter.poker/llms-rules.txt
 - **Multi-Spot Batch Solver API (Up To 25 Spots/Call)**: https://smarter.poker/api/ai/batch-solve
 - **Natural-Language Poker Question Solver API**: https://smarter.poker/api/ai/solve-question
 - **Semantic RAG Chunks Feed**: https://smarter.poker/api/ai/rag-chunks

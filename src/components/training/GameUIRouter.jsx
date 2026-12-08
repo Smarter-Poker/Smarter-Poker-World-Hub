@@ -22,7 +22,7 @@ const GAME_TYPE_MAP = {
     'cash-010': '6max', 'cash-011': '6max', 'cash-012': '6max',
     'cash-013': '6max', 'cash-014': '6max', 'cash-015': '6max',
     'cash-016': '6max', 'cash-017': '6max',
-    'cash-018': 'heads-up', // Blind vs Blind (2-player heads-up cash)
+    'cash-018': '6max', // Blind vs Blind (6-Max Cash SB vs BB)
     'cash-019': '6max', 'cash-020': '6max',
     'cash-021': '6max', 'cash-022': '6max', 'cash-023': '6max',
     'cash-024': '6max', 'cash-025': '6max',
@@ -41,19 +41,21 @@ const GAME_TYPE_MAP = {
     'mtt-024': 'mtt', 'mtt-025': 'mtt',
     'tournament-prep': 'mtt', 'final-table-sim': 'mtt',
 
-    // Spins/SNG Games (3-Max) — 10 games
+    // Spins/SNG Games (3-Max default; spins-008 is Heads-Up Spin) — 10 games
     'spins-001': 'spins', 'spins-002': 'spins', 'spins-003': 'spins',
-    'spins-004': 'heads-up', // SNG Endgame (2-player heads-up)
+    'spins-004': 'spins', // SNG Endgame (3-Max Spin & Go)
     'spins-005': 'spins', 'spins-006': 'spins',
-    'spins-007': 'spins', 'spins-008': 'spins', 'spins-009': 'spins',
+    'spins-007': 'spins',
+    'spins-008': 'heads-up', // Aggression Mode (Heads-Up Spin 2-Max)
+    'spins-009': 'spins',
     'spins-010': 'spins',
 
-    // Psychology / Mental Game (6-Max Cash table stage) — 20 games
+    // Psychology / Mental Game (6-Max Cash / 9-Max Live table stage) — 20 games
     'psy-001': '6max', 'psy-002': '6max', 'psy-003': '6max', 'psy-004': '6max',
-    'psy-005': '6max', 'psy-006': '6max', 'psy-007': '6max', 'psy-008': '6max',
+    'psy-005': 'mtt', 'psy-006': '6max', 'psy-007': '6max', 'psy-008': '6max',
     'psy-009': '6max', 'psy-010': '6max', 'psy-011': '6max', 'psy-012': '6max',
-    'psy-013': '6max', 'psy-014': '6max', 'psy-015': '6max', 'psy-016': '6max',
-    'psy-017': '6max', 'psy-018': '6max', 'psy-019': '6max', 'psy-020': '6max',
+    'psy-013': 'mtt', 'psy-014': '6max', 'psy-015': '6max', 'psy-016': '6max',
+    'psy-017': '6max', 'psy-018': 'mtt', 'psy-019': '6max', 'psy-020': '6max',
 
     // Advanced Games (6-Max Cash) — 20 + 5 special
     'adv-001': '6max', 'adv-002': '6max', 'adv-003': '6max',
@@ -89,6 +91,7 @@ export default function GameUIRouter({
     totalQuestions,
     onAnswer,
     showFeedback,
+    answerSaveState,
     feedbackResult,
     explanation,
     structuredExplanation = null,
@@ -118,6 +121,7 @@ export default function GameUIRouter({
     // Multi-street props
     isMultiStreetActive = false,
     currentStreet = 'flop',
+    dealingNextStreet = false,
     handSummary = null,
     // Quit/Back
     onExit = null,
@@ -126,7 +130,11 @@ export default function GameUIRouter({
     // Settings config
     onConfigClick = null,
     onTableConfigChange = null,
+    onNavigateLinkedNodeInline = null,
     trainerConfig = null,
+    customHotkeys = null,
+    onOpenMultiStreetSim = null,
+    externalModalOpen = false,
     // Phase 261-280: Deep coaching callbacks
     getTeachingPrinciple = null,
     getPositionReminder = null,
@@ -169,9 +177,12 @@ export default function GameUIRouter({
                 totalQuestions={totalQuestions}
                 onAnswer={onAnswer}
                 showFeedback={showFeedback}
+                answerSaveState={answerSaveState}
                 feedbackResult={feedbackResult}
                 explanation={explanation}
                 onNextHand={onNextHand}
+                onExit={onExit}
+                isFocused={isFocused}
             />
         );
     }
@@ -187,6 +198,7 @@ export default function GameUIRouter({
             totalQuestions={totalQuestions}
             onAnswer={onAnswer}
             showFeedback={showFeedback}
+            answerSaveState={answerSaveState}
             feedbackResult={feedbackResult}
             explanation={explanation}
             structuredExplanation={structuredExplanation}
@@ -220,6 +232,7 @@ export default function GameUIRouter({
             // Multi-street props
             isMultiStreetActive={isMultiStreetActive}
             currentStreet={currentStreet}
+            dealingNextStreet={dealingNextStreet}
             handSummary={handSummary}
             // Quit/Back
             onExit={onExit}
@@ -228,7 +241,11 @@ export default function GameUIRouter({
             // Settings config — render gear in scenario area
             onConfigClick={onConfigClick}
             onTableConfigChange={onTableConfigChange}
+            onNavigateLinkedNodeInline={onNavigateLinkedNodeInline}
             trainerConfig={trainerConfig}
+            customHotkeys={customHotkeys}
+            onOpenMultiStreetSim={onOpenMultiStreetSim}
+            externalModalOpen={externalModalOpen}
             // Phase 261-280: Deep coaching
             getTeachingPrinciple={getTeachingPrinciple}
             getPositionReminder={getPositionReminder}

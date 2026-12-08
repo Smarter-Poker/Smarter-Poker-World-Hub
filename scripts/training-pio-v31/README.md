@@ -10,17 +10,33 @@ directory turns them into SOLVER_EXACT Training questions.
 |---|---|---|---|
 | `horse-v31-public215-cash-r8-20261107` | 6,500 | heads-up and 6-handed | 80 BB behind at the flop |
 | `horse-v31-public215-independent-20261030-r7-corrected-r1` (cash, 9-handed) | 780 | 9-handed | 40 BB behind at the flop |
+| `training-wave2-pio380-20261201` (`gto_v31_training_cash`) | 751 | 6-handed cash (3-bet, 200 BB deep, 125%–200% overbet, 2 BB UTG live straddle) | 89–197.5 BB behind at the flop |
+| `training-wave4-spin-pio380-20261202` (`gto_v31_training_spin`) | 555 | 3-handed Spin limped pots (185 BTN limp, 179 SB complete) & Heads-Up Spin 20 BB SRP (191) | 18–19 BB behind at the flop |
+| `training-wave5-pio380-20261202` (`gto_v31_training_cash` / `mtt` / `nodelock` / `cash_raked`) | 568 | 6-max 100 BB 4-Bet Pots (`156`), 9-max 12 BB BBA Stop & Go (`141`), Node-Locked Exploitative trees (`78`), and 5% 2 BB-cap Raked Cash (`193`) | 10–97.5 BB behind at the flop |
 
-From the r7-corrected run the spin solves (3-handed, 20 BB behind, chip EV)
-and the 6-handed tournament chip-EV solves (40 BB behind, counted in tenths of
-a big blind) are served too. They have no ante and no payout model, and their
-questions say so ("chip EV (no ICM), no ante"); the felt draws no ante for
-them (`resolveTournamentAnte` honours the question's stated ante).
+From the r7-corrected run the spin solves (3-handed, 20 BB behind, chip EV),
+the 6-handed tournament chip-EV solves (40 BB behind, counted in tenths of a
+big blind), and all 11 single-raised ICM models (bubble, final table, in the
+money, pay ladder, satellite, spin jackpot ICM and spin top-2 payout ICM) are
+served too. Chip-EV spin/tournament questions carry no ante and no payout
+model and say so ("chip EV (no ICM), no ante"); ICM questions verify the exact
+SHA-256 checksum of their payout and field-stack snapshot in
+`src/lib/training/pioV31IcmModels.mjs`, seal `tournamentUtility` and `payouts`
+into the canonical key, measure every action in `bb_equivalent_payout_equity`,
+and display the exact stage, remaining players, payouts and field stacks.
 
-Only single-raised, zero-rake, chip-linear nodes are served. ICM solves (their
-payouts and field stacks are not in the row), limped and 3-bet pots (the open
-size before a 3-bet cannot be proved from the row), other datasets and other
-table sizes are refused by `src/lib/training/pioV31Question.mjs`.
+From the `training-wave2-pio380-20261201` run (solved on M1/M2 PioSOLVER 3.8.0
+to <= 0.5% pot exploitability under the isolated `gto_v31_training_cash` family),
+3-Bet Pots (`cash-007`), Deep Stack Cash 200 BB (`cash-009`), Overbetting
+(`cash-015`), and Straddle Games (`cash-019`) carry explicit verified
+`line_proof.preflop_line` metadata checked against `root_pot_chips` and
+positions; any row whose preflop pot math disagrees fails closed.
+
+Only zero-rake nodes with a verified preflop line (single-raised reconstruction
+or verified `line_proof.preflop_line`) and verified objective (cash EV, chip EV,
+or cryptographically verified ICM) are served. Unverified ICM rows, limped pots,
+unverified 3-bet pots, other datasets and other table sizes are refused by
+`src/lib/training/pioV31Question.mjs`.
 
 The r8 dataset was rejected at the horse-model stage: the fitted horse
 policy's held-out policy EV error was 0.098 BB against a 0.05 BB gate. That

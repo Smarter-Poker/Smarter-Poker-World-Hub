@@ -9,7 +9,7 @@
  *              `buildMagazineQrMatrixSvg` has zero `<text>`/`<tspan>` tags).
  *   MAG LAW 2: Weekly Wire Tuesday schedule (`('/api/news/digest?days=7', dict(day_of_week='tue', hour=14, minute=0))`)
  *              remains 100% intact alongside `/api/news/magazine-vault` and
- *              `/api/news/magazine?action=monthly_publish` in `scripts/openclaw-cron-dispatcher.py`,
+ *              `/api/news/magazine?action=monthly_draft` in `scripts/openclaw-cron-dispatcher.py`,
  *              with zero net-new files added to `pages/api/cron/`.
  *   MAG LAW 3: `buildMagazineManifestFromVault` produces a complete 44-page Card Player 1:1 issue
  *              (`pageCount % 4 === 0`) containing Cover, House Spread, First Hand, 2-Page TOC,
@@ -203,7 +203,7 @@ test('MAG LAW 1: 4-page saddle-stitch signature invariant, 8.375x10.875 trim + 0
 });
 
 // ── MAG LAW 2: Weekly Wire Tuesday Schedule Intact + Magazine Crons + Zero Net-New /api/cron Files ──
-test('MAG LAW 2: Weekly Wire Tuesday 14:00 schedule remains intact alongside magazine-vault and monthly_publish in OpenClaw, with zero net-new pages/api/cron files', () => {
+test('MAG LAW 2: Weekly Wire Tuesday 14:00 schedule remains intact alongside magazine-vault and monthly_draft in OpenClaw, with zero net-new pages/api/cron files', () => {
     const cronPy = read('scripts/openclaw-cron-dispatcher.py');
     assert.match(
         cronPy,
@@ -213,11 +213,12 @@ test('MAG LAW 2: Weekly Wire Tuesday 14:00 schedule remains intact alongside mag
     assert.match(cronPy, /\/api\/news\/magazine-vault/, 'OpenClaw dispatcher must schedule /api/news/magazine-vault');
     assert.match(
         cronPy,
-        /\/api\/news\/magazine\?action=monthly_publish/,
-        'OpenClaw dispatcher must schedule /api/news/magazine?action=monthly_publish'
+        /\(['"]\/api\/news\/magazine\?action=monthly_draft['"],\s*dict\(day=1,\s*hour=15,\s*minute=0\)\)/,
+        'OpenClaw dispatcher must schedule the monthly draft (never an automatic publish)'
     );
     assert.match(cronPy, /['"]\/api\/news\/magazine-vault['"]\s*:\s*300/);
-    assert.match(cronPy, /['"]\/api\/news\/magazine\?action=monthly_publish['"]\s*:\s*300/);
+    assert.match(cronPy, /['"]\/api\/news\/magazine\?action=monthly_draft['"]\s*:\s*300/);
+    assert.doesNotMatch(cronPy, /action=monthly_publish/, 'The monthly schedule drafts only (MAG LAW 38)');
 
     // Weekly Wire post-send hook banks curated items into magazine vault non-blockingly
     const digestSrc = read('pages/api/news/digest.js');
@@ -655,9 +656,10 @@ test('MAG LAW 8: magazine-rooms.js blocks synthetic domains + gates GET/PATCH be
     assert.match(opsSrc, /from\('magazine_vault_items'\)/);
     assert.match(opsSrc, /from\('magazine_room_subscriptions'\)/);
     assert.match(opsSrc, /totalRequestedCopies/);
+    // Only a narrow JSON path (the stored quality gate report) may be read, never the whole blob.
     assert.doesNotMatch(
         opsSrc,
-        /manifest_json/,
+        /manifest_json(?!->meta->qualityGate)/,
         'operations.js summary query must omit giant manifest_json blobs to keep admin JSON fast'
     );
 
@@ -1265,7 +1267,10 @@ test('MAG LAW 14: pages/api/news/magazine.js honors operator HMAC on compile/har
             sendEmail: false,
             confirmSend: 'PUBLISH_MAGAZINE_ONLINE',
         });
-        assert.equal(onlinePubRes.statusCode, 200, `online publish HMAC failed: ${JSON.stringify(onlinePubRes.jsonBody)}`);
+        // The operator gets past auth, and the empty sample draft is then held back by the
+        // quality gate (MAG LAW 38): a draft that fails its checks never goes public.
+        assert.equal(onlinePubRes.statusCode, 409, `online publish HMAC failed: ${JSON.stringify(onlinePubRes.jsonBody)}`);
+        assert.equal(onlinePubRes.jsonBody?.qualityGate?.passed, false, 'an empty draft is refused with its quality gate report');
 
         const testEmailAuthCheck = await invokeSignedPost({ action: 'test_email', issuePeriod: '2026-11', testEmail: '' });
         assert.equal(testEmailAuthCheck.statusCode, 200, `test_email HMAC failed: ${JSON.stringify(testEmailAuthCheck.jsonBody)}`);
@@ -1975,14 +1980,14 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
         },
     });
 
-    const callPdfApi = async ({ query = {}, issueRow = null }) => {
+    const callPdfApi = async ({ query = {}, issueRow = null, reqHeaders = {} }) => {
         let statusCode = 200;
         let headers = {};
         let bodyOut = null;
         let redirectTarget = null;
         const req = {
             method: 'GET',
-            headers: {},
+            headers: { ...reqHeaders },
             query,
             _rateLimitFn: () => true,
             _fetchImpl: async () => ({ ok: false }),
@@ -2024,10 +2029,14 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     const unauthRefresh = await callPdfApi({ query: { issue: '2026-11', refresh: '1' } });
     assert.equal(unauthRefresh.statusCode, 401);
 
-    // Draft preview generates PDF with private,no-store and NEVER persists pdf_url to DB
+    // Draft preview (an administrator only: drafts stay private until published) generates
+    // PDF with private,no-store and NEVER persists pdf_url to DB
     uploadedBytes = 0;
     dbUpdatedPayload = null;
+    const priorAdminApiKey = process.env.ADMIN_API_KEY;
+    process.env.ADMIN_API_KEY = 'law-test-operator-key';
     const draftRes = await callPdfApi({
+        reqHeaders: { 'x-admin-key': 'law-test-operator-key' },
         query: { issue: '2026-11', preview: '1', download: '1' },
         issueRow: {
             id: 'draft-id-1',
@@ -2045,6 +2054,8 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     assert.equal(draftRes.headers['cache-control'], 'private, no-store');
     assert.equal(uploadedBytes, 0, 'Draft preview must not overwrite published storage PDF');
     assert.equal(dbUpdatedPayload, null, 'Draft preview must not persist pdf_url on review issue');
+    if (priorAdminApiKey === undefined) delete process.env.ADMIN_API_KEY;
+    else process.env.ADMIN_API_KEY = priorAdminApiKey;
 
     // Published issue builds PDF, uploads to magazine-assets, and caches pdf_url
     const pubRes = await callPdfApi({
@@ -2083,6 +2094,7 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
 
     // Re-compiling an issue resets pdf_url: null so stale PDFs are never served after manifest edits
     let persistedIssueRow = null;
+    let existingStatus = 'review';
     const compileMockSb = {
         from(table) {
             const chain = {
@@ -2092,7 +2104,7 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
                 limit: async () => ({
                     data:
                         table === 'magazine_issues'
-                            ? [{ id: 'pub-id-1', issue_number: 1, issue_period: '2026-11', status: 'published', pdf_url: cachedPublicPdfUrl }]
+                            ? [{ id: 'pub-id-1', issue_number: 1, issue_period: '2026-11', status: existingStatus, pdf_url: cachedPublicPdfUrl }]
                             : [],
                     error: null,
                 }),
@@ -2110,6 +2122,14 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     };
     await compileMonthlyMagazineIssue(compileMockSb, { issuePeriod: '2026-11' });
     assert.equal(persistedIssueRow?.pdf_url, null, 'Re-compiling an issue must reset pdf_url to null');
+
+    // A live issue is never replaced by a recompile that fails the quality gate (MAG LAW 36):
+    // the empty vault here fails it, so the published row and its PDF stay as they are.
+    persistedIssueRow = null;
+    existingStatus = 'published';
+    const blockedCompile = await compileMonthlyMagazineIssue(compileMockSb, { issuePeriod: '2026-11' });
+    assert.equal(blockedCompile.blockedByQualityGate, true, 'A failing recompile of a live issue is held back');
+    assert.equal(persistedIssueRow, null, 'A failing recompile never overwrites the live issue');
 
     // 4. Next.js @vercel/nft trace check: magazine-pdf.js must NEVER trace any pages/hub/* static page
     const nftRes = await nextFileTracer.nodeFileTrace(['pages/api/news/magazine-pdf.js'], {
@@ -2826,4 +2846,227 @@ test('MAG LAW 31: the Strategy Lab table art fills the space left on the page an
     assert.doesNotMatch(renderer, /<Figure src=\{spotCard\}[^>]*ratio=/, 'the spot art never forces a fixed ratio that a full page crushes');
     assert.match(css, /\.spm-figure--fill \{[^}]*container-type: size;/, 'a fill figure is a size container');
     assert.match(css, /@container \(min-aspect-ratio: 9 \/ 2\) \{\s*\.spm-figure--fill \.spm-figure__frame \{\s*display: none;/, 'a too-shallow fill figure is hidden instead of printed as a strip');
+});
+
+test('MAG LAW 32: quiz answers sit in a two-column grid so four options always fit on the page, and print ads never repeat a QR as a button', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /<div className="spm-quiz-options">/, 'quiz options render inside the options grid');
+    assert.match(css, /\.spm-quiz-options \{[^}]*display: grid;[^}]*grid-template-columns: 1fr 1fr;/, 'the options grid has two columns');
+    assert.match(css, /\.spm-quiz-options \.spm-option \+ \.spm-option \{[^}]*margin-top: 0;/, 'grid options carry no stacked margin');
+    assert.match(renderer, /page\?\.ctaLabel && !\(isPrint\(mode\) && page\?\.showQr\)/, 'a print ad with a QR drops the on-screen button');
+});
+
+test('MAG LAW 33: cover page references never break across lines and a photo caption keeps its space after the label', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /\\u00a0p\.\\u00a0\$\{l\.pageNumber\}/, 'the coverline page ref uses non-breaking spaces');
+    assert.match(css, /\.spm-coverline__page \{[^}]*white-space: nowrap;/, 'the coverline page ref never wraps');
+    assert.match(renderer, /<b>Photo<\/b> \{caption\}/, 'the Photo label is followed by a space');
+    assert.match(renderer, /\{credit && caption \? ' ' : null\}/, 'a figure credit and caption are separated by a space');
+});
+
+test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow or comparison symbols', async () => {
+    const { SPOT_OF_THE_WEEK_CATALOG } = await import('../src/lib/newsletter/weeklyWireCatalog.mjs');
+    for (const spot of SPOT_OF_THE_WEEK_CATALOG) {
+        for (const option of spot.options || []) {
+            const label = typeof option === 'string' ? option : (option?.label || '');
+            assert.doesNotMatch(label, /[<>~]|->/, `${spot.slug}: answer "${label}" uses a symbol instead of words`);
+        }
+        assert.doesNotMatch(spot.evSummary || '', /->|~/, `${spot.slug}: the EV summary uses a symbol instead of words`);
+    }
+});
+
+test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    const css = read('src/components/magazine/magazine-print.css');
+    assert.match(renderer, /<Figure src=\{pic\} mode=\{mode\} fill=\{allNumbered\} /, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
+    assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
+});
+
+// ── MAG LAW 36 to 38: the monthly autopilot (2026-12-03) ──
+// Each month's issue drafts itself from the vault, passes a layout and fact gate,
+// and goes public only when an administrator publishes a passing draft.
+
+function autopilotVault() {
+    const story = (id, section, headline, extra = {}) => ({
+        id,
+        issue_period: '2026-12',
+        section,
+        source_type: 'poker_news',
+        source_id: id,
+        headline,
+        deck: `${headline}. The story in one sentence.`,
+        body_text: `${headline} opened the month.\n\nA second paragraph with the detail.`,
+        canonical_url: `https://www.pokernews.com/news/2026/12/${id}.htm`,
+        editorial_score: 80,
+        metadata_json: { byline: 'PokerNews' },
+        ...extra,
+    });
+    return [
+        story('c1', 'cover_candidate', 'Iago Botelho Wins BSOP Millions Championship'),
+        story('c2', 'feature_story', 'Laszlo Bujtas Closes Triton Series With A Triumph'),
+        story('c3', 'feature_story', 'Georgiy Klenin Breaks Through For First Triton Victory'),
+        story('n1', 'news_brief', 'GGPoker Announces Return to New Zealand in Early 2027'),
+        story('n2', 'news_brief', 'Nebraska Casino Hit With Third Bomb Threat This Year'),
+        {
+            ...story('slug1', 'news_brief', 'Its Unfair Shaun Deeb Names His Huge Favorite For WSOP POY'),
+            canonical_url: 'https://www.poker.org/latest-news/its-unfair-shaun-deeb-names-his-huge-favorite-for-wsop-poy-agrzl0H8FSSt/',
+            editorial_score: 99,
+        },
+        { id: 'k1', issue_period: '2026-12', section: 'tournament_result', source_type: 'kings_club_tournament', headline: 'Nightly 20K', metadata_json: { name: 'Nightly 20K', gameType: 'NLH', buyInChips: 20, prizePoolChips: 20000, players: 100 } },
+        { id: 'k2', issue_period: '2026-12', section: 'tournament_result', source_type: 'kings_club_tournament', headline: 'Sunday 200 Deep Stack', metadata_json: { name: 'Sunday 200 Deep Stack', gameType: 'NLH', buyInChips: 180, prizePoolChips: 107820, players: 351 } },
+        { id: 's-old', issue_period: '2026-12', section: 'series_calendar', source_type: 'poker_series', source_id: 's-old', headline: 'Ended Series', metadata_json: { name: 'Ended Series', startDate: '2026-11-20', endDate: '2026-11-30', venue: 'Room', city: 'Austin', state: 'TX' } },
+    ];
+}
+
+test('MAG LAW 36: every draft passes a layout and fact gate that repairs what it can and blocks the rest, with no invented filler', async () => {
+    const gate = await import('../src/lib/magazine/magazineQualityGate.mjs');
+    const compiler = await import('../src/lib/magazine/magazineCompiler.mjs');
+    const now = new Date('2026-12-03T18:00:00Z');
+
+    // 1. Clean cuts only: a sentence, else a whole clause, never a random word.
+    assert.equal(gate.clipToSentence('One sentence here. Two sentence here.', 25), 'One sentence here.');
+    assert.equal(
+        gate.clipToClause('You can watch the 2026 WSOP Paradise series, which kicked off on Wednesday from the Bahamas resort hotel.', 70),
+        'You can watch the 2026 WSOP Paradise series.'
+    );
+    assert.equal(gate.clipToClause('If you have access to the internet, a computer or mobile device, and some free time you can watch it all live.', 70), '');
+    assert.equal(gate.fitHeadline('A Very Long Headline: With A Subtitle That Runs On And On Past The Limit Of Eighty Characters'), 'A Very Long Headline');
+
+    // 2. Headlines rebuilt from a web address, and cut-off headlines, are caught.
+    assert.equal(
+        gate.isLinkDerivedHeadline('Its Unfair Shaun Deeb Names His Huge Favorite For WSOP POY', 'https://www.poker.org/latest-news/its-unfair-shaun-deeb-names-his-huge-favorite-for-wsop-poy-agrzl0H8FSSt/'),
+        true
+    );
+    assert.equal(gate.isLinkDerivedHeadline('WSOP Partners With Stake for WSOP Paradise', 'https://www.wsop.com/news/wsop-partners-with-stake-for-wsop-paradise/'), false);
+    assert.equal(gate.isCutHeadline('Main Event #47: Triple Stack NLH (Hard...'), true);
+
+    // 3. A real build: weak headlines never lead, previews never count as wins,
+    //    Kings Club ranks by prize pool, and ended events leave the radar.
+    const vault = autopilotVault();
+    const built = compiler.buildMagazineManifestFromVault({ issueNumber: 2, issuePeriod: '2026-12', vaultItems: vault, overrides: { nowMs: now.getTime() } });
+    const printed = JSON.stringify(built.pages.map((p) => [p.headline, (p.items || []).map((i) => i.headline || i.title || i.playerName)]));
+    assert.ok(!printed.includes('Its Unfair'), 'A headline rebuilt from a link never prints while clean stories remain');
+    const kc = built.pages.find((p) => p.pageNumber === 24).standings;
+    assert.equal(kc[0].name, 'Sunday 200 Deep Stack', 'Biggest Prize Pools rank by prize pool');
+    const radar = built.pages.filter((p) => p.kind === 'live_series_radar').flatMap((p) => p.items || []);
+    assert.ok(!radar.some((r) => /Ended Series/.test(r.headline || r.title || '')), 'Ended events never print on the radar');
+    assert.equal(compiler.isTitleWinHeadline('Who Is Going To Win The 2026 WSOP Player Of The Year'), false);
+    assert.equal(compiler.isTitleWinHeadline("Jason Mercier's Story: STABBED After EPT Win | PokerNews Podcast #1018"), false);
+    assert.equal(compiler.isTitleWinHeadline('Belgian Lottery Mistakenly Tells 357,000 Players They Won A Jackpot'), false);
+    assert.equal(compiler.isTitleWinHeadline('Benjamin Tollerene Snags Sixth Triton Title'), true);
+    const board = built.pages.filter((p) => p.kind === 'poy_standings');
+    assert.ok(board.every((p) => (p.standings || []).length > 0), 'A Champions Board shares its rows so neither page is empty');
+
+    // 4. The gate repairs and audits; the repaired build passes, a broken one does not.
+    const { manifest, report } = gate.runMagazineQualityGate(built, { vaultItems: vault, now });
+    assert.equal(manifest.meta.qualityGate.version, gate.MAGAZINE_GATE_VERSION);
+    assert.ok(Array.isArray(report.blocking) && Array.isArray(report.warnings));
+    const broken = JSON.parse(JSON.stringify(manifest));
+    broken.pages[5].headline = 'Odd \u2014 Headline -> Here';
+    broken.pages[5].items = [];
+    broken.pages[23].items = [{ ...broken.pages[23].items[0], summary: 'Prize Pool: $500' }];
+    const bad = gate.auditMagazineManifest(broken, { vaultItems: vault, now });
+    assert.equal(bad.passed, false);
+    const codes = new Set(bad.blocking.map((b) => b.code));
+    for (const code of ['banned_text', 'empty_page', 'kings_dollar']) assert.ok(codes.has(code), `blocks ${code}`);
+    const fixed = gate.repairMagazineManifest(broken, { now }).manifest;
+    assert.doesNotMatch(fixed.pages[5].headline, /\u2014|->/, 'repair rewrites dashes and arrows in words');
+    assert.equal(
+        gate.auditMagazineManifest({ ...manifest, pages: manifest.pages.slice(0, 40) }, { vaultItems: vault, now }).blocking.some((b) => b.code === 'page_count'),
+        true
+    );
+
+    // 5. No invented filler: the fallback briefs, series and venues are gone.
+    const compilerSrc = read('src/lib/magazine/magazineCompiler.mjs');
+    for (const gone of ['buildFallbackNewsBriefs', 'fallbackSeries', 'fallbackVenues']) {
+        assert.ok(!compilerSrc.includes(gone), `${gone} must not return`);
+    }
+    assert.match(compilerSrc, /runMagazineQualityGate\(builtManifest/, 'every compile runs the gate');
+    assert.doesNotMatch(compilerSrc, /thousands of poker players/, 'house copy makes no audience claim the data does not support');
+});
+
+test('MAG LAW 37: the Hand Of The Month is the biggest shared pot in big blinds, traced to its replay', async () => {
+    const hand = await import('../src/lib/magazine/handOfTheMonth.mjs');
+    const compiler = await import('../src/lib/magazine/magazineCompiler.mjs');
+    const gate = await import('../src/lib/magazine/magazineQualityGate.mjs');
+    const row = (token, sender, pot, stakes, board = 'Ah Kd 7c 2s 9h', extra = {}) => ({
+        token, sender_id: `u-${token}`, created_at: '2026-12-02T01:00:00Z', revoked_at: null, view_count: 1,
+        preview: { pot, board, stakes, variant: 'PLO5', tableName: 'Table', handNumber: '61686960', senderName: sender },
+        ...extra,
+    });
+    const rows = [
+        row('Abcdefgh', 'BigChips', '161,820', '1600/3200'),
+        row('Mg4UKpdz', 'WooWoo', '3,441.3', '1/2'),
+        row('Qrstuvwx', 'test_bot', '9,999,999', '1/2'),
+        row('Zyxwvuts', 'Gone', '9,999,999', '1/2', 'Ah Kd 7c', { revoked_at: '2026-12-02T02:00:00Z' }),
+        row('Hjkmnpqr', 'BadBoard', '9,999,999', '1/2', 'Ah Ah 7c'),
+    ];
+    const pick = hand.pickHandOfTheMonth(rows);
+    assert.equal(pick.token, 'Mg4UKpdz', 'ranked in big blinds, so a deep cash pot beats a bigger tournament number');
+    assert.equal(pick.potBigBlinds, 1720.7);
+    assert.equal(hand.parseBigBlind('6000/12000'), 12000);
+    assert.deepEqual(hand.formatBoardCards('7d Jc 4d 4c 5h'), ['7♦', 'J♣', '4♦', '4♣', '5♥']);
+    assert.match(hand.handOfMonthFactsLine(pick), /1,720\.7 Big Blinds$/);
+
+    const vaultRow = {
+        id: 'h1', issue_period: '2026-12', section: 'tournament_result', source_type: hand.HAND_OF_MONTH_SOURCE_TYPE, source_id: pick.token,
+        headline: 'Hand Of The Month', metadata_json: { ...pick, pickedAt: '2026-12-03T00:00:00Z' },
+    };
+    const spot = hand.buildHandOfMonthSpot(vaultRow);
+    assert.equal(spot.replayPath, '/h/Mg4UKpdz');
+    assert.equal(spot.potChips, 3441.3);
+    assert.doesNotMatch(JSON.stringify(spot), /\$/, 'Chips only');
+
+    const vault = [...autopilotVault(), vaultRow];
+    const now = new Date('2026-12-03T18:00:00Z');
+    const built = compiler.buildMagazineManifestFromVault({ issueNumber: 2, issuePeriod: '2026-12', vaultItems: vault, overrides: { nowMs: now.getTime() } });
+    const p25 = built.pages.find((p) => p.pageNumber === 25);
+    assert.equal(p25.spot.kind, 'hand_of_month');
+    assert.equal(p25.ctaUrl, '/h/Mg4UKpdz', 'page 25 points at the replay');
+    assert.ok(!(p25.standings || []).some((r) => /Hand Of The Month/.test(r.name)), 'the hand is never a Kings Club event row');
+    const report = gate.auditMagazineManifest(gate.repairMagazineManifest(built, { now }).manifest, { vaultItems: vault, now });
+    assert.ok(!report.blocking.some((b) => /^hand_/.test(b.code)), 'the printed hand matches its vault row');
+
+    const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+    assert.match(renderer, /function HandOfTheMonthBox\(/);
+    assert.match(renderer, /isKings && hand \? <HandOfTheMonthBox hand=\{hand\} \/> : null/);
+    const harvester = read('src/lib/magazine/vaultHarvester.mjs');
+    assert.match(harvester, /from\('ca_shared_hands'\)/);
+    assert.match(harvester, /\.is\('revoked_at', null\)/);
+    assert.match(read('src/lib/magazine/handOfTheMonth.mjs'), /horses are players and stay in/, 'horses are never excluded from the pick');
+});
+
+test('MAG LAW 38: the monthly run only drafts, publishing refuses a failing draft, and only an administrator can override', async () => {
+    const api = read('pages/api/news/magazine.js');
+    const monthly = api.slice(api.indexOf("if (action === 'monthly_draft' || action === 'monthly_publish')"));
+    const monthlyBlock = monthly.slice(0, monthly.indexOf('\n        }\n') + 10);
+    assert.match(monthlyBlock, /draftMonthlyIssue\(/);
+    assert.doesNotMatch(monthlyBlock, /publishCompiledIssue|sendEmail|dispatchMagazine/, 'the monthly run never publishes or emails');
+    assert.match(monthlyBlock, /published: false/);
+    assert.match(api, /throw new MagazineQualityGateError\(report\)/, 'publishing a failing draft is refused');
+    assert.match(api, /res\.status\(409\)\.json\(\{[\s\S]{0,200}qualityGate: gateErr\.report/);
+
+    const { isQualityGateOverride } = await import('../pages/api/news/magazine.js');
+    const ok = { overrideQualityGate: true, confirmOverride: 'PUBLISH_DESPITE_QUALITY_GATE' };
+    assert.equal(isQualityGateOverride({ kind: 'admin', userId: 'u1' }, ok), true);
+    assert.equal(isQualityGateOverride({ kind: 'cron', userId: null }, ok), false, 'the scheduler can never override');
+    assert.equal(isQualityGateOverride({ kind: 'operator_test', userId: null }, ok), false);
+    assert.equal(isQualityGateOverride({ kind: 'admin', userId: 'u1' }, { overrideQualityGate: true }), false, 'the override needs its confirmation phrase');
+
+    const { resolveNotificationRoute } = await import('../src/lib/notificationRoute.js').catch(() => ({}));
+    const routeSrc = read('src/lib/notificationRoute.js');
+    assert.match(routeSrc, /monthly_magazine_draft_ready'\)\s*\{?\s*return '\/admin\/newsletter'/);
+    if (typeof resolveNotificationRoute === 'function') {
+        assert.equal(resolveNotificationRoute({ type: 'monthly_magazine_draft_ready' }), '/admin/newsletter');
+    }
+    assert.match(api, /monthly_magazine_draft_ready/);
+    assert.match(api, /_push: 'none'/);
+
+    const studio = read('pages/admin/newsletter.js');
+    assert.match(studio, /disabled=\{Boolean\(running\) \|\| !token \|\| magGateBlocksPublish\}/, 'the studio holds Publish while the gate fails');
+    assert.match(studio, /confirmOverride: 'PUBLISH_DESPITE_QUALITY_GATE'/);
+    assert.match(read('pages/api/news/operations.js'), /quality_gate:manifest_json->meta->qualityGate/);
 });

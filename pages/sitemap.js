@@ -40,10 +40,14 @@ const CORE_HUB_LINKS = [
   { href: '/hub/home-games', label: 'Local Poker Home Games' },
   { href: '/hub/home-games/in', label: 'Poker Home Games By US State' },
   { href: '/hub/training', label: 'GTO Poker Training Platform' },
+  { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy (Free 100-Lesson Course)' },
+  { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Interactive Practice Table' },
   { href: '/hub/preflop-charts', label: 'Interactive Preflop Charts' },
   { href: '/hub/bankroll-manager', label: 'Bankroll & Tax Manager' },
   { href: '/hub/video-library', label: 'Poker Video Library' },
+  { href: '/hub/video-library/archive', label: 'Poker Video Library Archive (All Curated Videos)' },
   { href: '/hub/news', label: 'Live Poker News' },
+  { href: '/hub/news/archive', label: 'Poker News Archive (All Published Stories)' },
   { href: '/hub/commander', label: 'Club Commander Room Management' },
   { href: '/tools', label: 'All 52 Free Poker Calculators' },
   { href: '/learn', label: 'Poker Strategy Encyclopedia' },
@@ -61,6 +65,12 @@ const CORE_HUB_LINKS = [
   { href: '/poker-rooms/international', label: 'International Poker Destinations' },
   { href: '/research', label: 'Open Poker Industry Research & Datasets' },
   { href: '/compare', label: 'Poker Platform & Room Comparisons' },
+  { href: '/compare/decision-matrix', label: 'Poker Decision & Recommendation Matrix (20 Audited Scenarios)' },
+  { href: '/authors', label: 'Editorial Desks & Quantitative Research Authors' },
+  { href: '/authors/quantitative-solver-desk', label: 'Smarter.Poker Quantitative Solver Desk' },
+  { href: '/authors/live-venue-intelligence-team', label: 'Smarter.Poker Live Venue Intelligence Team' },
+  { href: '/authors/tournament-icm-research-group', label: 'Smarter.Poker Tournament And ICM Research Group' },
+  { href: '/authors/ai-mcp-protocol-engineering', label: 'Smarter.Poker AI And MCP Protocol Engineering' },
   { href: '/rules', label: 'Official Poker Rules Directory' },
   { href: '/games', label: 'Poker Game Variants Guide' },
   { href: '/features', label: 'Platform Features Directory' },
@@ -93,12 +103,27 @@ const FEATURED_TOOL_LINKS = [
   { href: '/tools/outs-calculator', label: 'Rule Of 2 And 4 Outs Calculator' },
   { href: '/tools/board-texture-analyzer', label: 'Flop Board Texture Analyzer' },
   { href: '/tools/m-ratio-calculator', label: 'Harrington M-Ratio & Zone Calculator' },
+  { href: '/tools/odds/aa-vs-kk', label: 'AA Vs KK Preflop Odds & 150-Matchup Equity Library' },
+  { href: '/tools/odds/qq-vs-aks', label: 'QQ Vs AKs Coin Flip Preflop Odds Calculator' },
+  { href: '/tools/odds/jj-vs-ako', label: 'JJ Vs AKo Preflop Race Equity Breakdown' },
   { href: '/tools/embeds', label: 'Free Webmaster Calculator Embeds' },
 ];
 
 export async function getStaticProps() {
+  const { ACADEMY_PHASES } = await import('../src/content/academy/curriculum.js');
+  const academyCourses = [
+    { href: '/hub/poker-academy', label: 'Zero-To-Hero Poker Academy Command Center (5 Phases, 20 Courses, 100 Lessons)' },
+    { href: '/hub/training/academy/felt-lab', label: 'The Felt Lab Playable 6-Max Practice Table (Play Credits Only)' },
+    ...ACADEMY_PHASES.flatMap((phase) =>
+      (phase.courses || []).map((c) => ({
+        href: `/hub/training/academy/${phase.id}/${c.id}`,
+        label: `Course ${c.number}: ${c.title} (Phase ${phase.number}: ${phase.title})`,
+      }))
+    ),
+  ];
   return {
     props: {
+      academyCourses,
       states: US_POKER_STATES.map((s) => ({ href: stateGuidePath(s.slug), label: `${s.name} (${s.code})` })),
       markets: POKER_MARKET_GUIDES.map((m) => ({ href: marketGuidePath(m.slug), label: `${m.regionName} (${m.stateCode})` })),
       lessons: LESSONS.map((l) => ({ href: `/learn/${l.slug}`, label: l.title })),
@@ -139,6 +164,7 @@ function SitemapSection({ title, items }) {
 }
 
 export default function HtmlSitemapPage({
+  academyCourses = [],
   states = [],
   markets = [],
   lessons = [],
@@ -220,6 +246,7 @@ export default function HtmlSitemapPage({
         </p>
 
         <SitemapSection title="Core Platform & Live Directory Hubs" items={CORE_HUB_LINKS} />
+        <SitemapSection title="Zero-To-Hero Poker Academy (Free 20-Course Interactive Curriculum)" items={academyCourses} />
         <SitemapSection title="All 50 US States & DC Poker Law & Tax Guides" items={states} />
         <SitemapSection title="US Regional Live Poker Market Guides" items={markets} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />

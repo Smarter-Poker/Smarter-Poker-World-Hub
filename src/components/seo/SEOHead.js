@@ -126,6 +126,24 @@ if (schemas && schemas.organization) {
  * through SEOHead carries an absolute Google Rich Results compliant `image`
  * (defaulting to the page's resolved Open Graph image when omitted).
  */
+/**
+ * Clamp oversized meta descriptions cleanly at a sentence or word boundary so
+ * Google SERP snippets never truncate mid-word (leaving <= 165-char descriptions
+ * untouched and preserving full-length descriptions inside JSON-LD).
+ */
+export function clampMetaDescription(raw, maxLen = 160) {
+  if (typeof raw !== 'string') return raw;
+  const clean = raw.replace(/[—–]/g, '-').replace(/\s+/g, ' ').trim();
+  if (!clean || clean.length <= maxLen + 5) return clean;
+  const candidate = clean.slice(0, maxLen - 3);
+  const lastSentenceEnd = Math.max(candidate.lastIndexOf('. '), candidate.lastIndexOf('! '), candidate.lastIndexOf('? '));
+  if (lastSentenceEnd >= 100) {
+    return candidate.slice(0, lastSentenceEnd + 1).trim();
+  }
+  const wordCut = candidate.replace(/\s+\S*$/, '').replace(/[,;:\-]+$/, '').trim();
+  return `${wordCut || candidate.trim()}...`;
+}
+
 const ARTICLE_SCHEMA_TYPES = new Set(['Article', 'NewsArticle', 'TechArticle', 'BlogPosting']);
 
 function toAbsoluteMediaUrl(url) {
@@ -231,6 +249,229 @@ import Head from 'next/head';
 import { absoluteShareImage, shareImageMetadata } from '../../lib/seo/shareImageMetadata.mjs';
 import { normalizeEventStructuredData } from '../../lib/seo/eventSchemaHelpers.mjs';
 
+const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
+  { prefix: '/tools', tool: 'tools', statLabel: 'POKER TOOL', statValue: '100% FREE' },
+  { prefix: '/learn', tool: 'learn', statLabel: 'STRATEGY GUIDE', statValue: 'GTO AUDITED' },
+  { prefix: '/research', tool: 'research', statLabel: 'EMPIRICAL STUDY', statValue: '2026 DATA' },
+  { prefix: '/rules', tool: 'rules', statLabel: 'OFFICIAL RULES', statValue: 'VERIFIED' },
+  { prefix: '/games', tool: 'games', statLabel: 'POKER VARIANT', statValue: 'FULL GUIDE' },
+  { prefix: '/glossary', tool: 'glossary', statLabel: 'POKER GLOSSARY', statValue: 'DEFINED' },
+  { prefix: '/poker-rooms', tool: 'pnm', statLabel: 'LIVE POKER', statValue: 'VERIFIED' },
+  { prefix: '/poker-series', tool: 'series', statLabel: 'TOURNAMENT GUIDE', statValue: '2026 SERIES' },
+  { prefix: '/compare', tool: 'compare', statLabel: '2026 AUDIT', statValue: 'VERIFIED' },
+  { prefix: '/authors', tool: 'about', statLabel: 'AUDIT DESK', statValue: 'E-E-A-T' },
+  { prefix: '/facts', tool: 'about', statLabel: 'FACT SHEET', statValue: 'VERIFIED' },
+  { prefix: '/press', tool: 'about', statLabel: 'PRESS ROOM', statValue: 'OFFICIAL' },
+  { prefix: '/verification-methodology', tool: 'about', statLabel: 'METHODOLOGY', statValue: 'AUDITED' },
+  { prefix: '/editorial-standards', tool: 'about', statLabel: 'STANDARDS', statValue: 'E-E-A-T' },
+  { prefix: '/search', tool: 'tools', statLabel: 'KNOWLEDGE BASE', statValue: '750+ PAGES' },
+  { prefix: '/hub/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
+  { prefix: '/hub/events-calendar', tool: 'series', statLabel: 'EVENTS CALENDAR', statValue: 'US POKER' },
+  { prefix: '/hub/tours', tool: 'series', statLabel: 'POKER TOUR', statValue: '2026 STOPS' },
+  { prefix: '/hub/video-library', tool: 'learn', statLabel: 'VIDEO LIBRARY', statValue: '1,600+ CLIPS' },
+  { prefix: '/hub/news', tool: 'research', statLabel: 'POKER NEWS', statValue: 'LIVE WIRE' },
+  { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
+  { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
+  { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },
+]);
+
+/**
+ * Synthesize a tailored, Edge-cached 1200x630 /api/og/tool-card URL for public
+ * SEO vertical pages that do not explicitly name an ogImage, replacing the
+ * generic static fallback while leaving homepage, hub, auth, and noindex routes
+ * untouched.
+ */
+export function resolvePublicSeoOgImage({ pathname = '', canonical = '', title = '', description = '', noindex = false } = {}) {
+  if (noindex) return undefined;
+  let routePath = '';
+  if (typeof canonical === 'string' && canonical.trim()) {
+    routePath = canonical.trim().replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+  } else if (typeof pathname === 'string' && pathname.trim()) {
+    routePath = pathname.trim().split(/[?#]/)[0];
+  }
+  if (!routePath || routePath === '/') return undefined;
+  const hit = PUBLIC_DYNAMIC_OG_VERTICALS.find(
+    ({ prefix }) => routePath === prefix || routePath.startsWith(`${prefix}/`)
+  );
+  if (!hit) return undefined;
+  const cleanTitle = String(title || '')
+    .replace(/\s*\|\s*Smarter\.Poker\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 72);
+  if (!cleanTitle) return undefined;
+  const cleanSub = String(description || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110);
+  const params = new URLSearchParams();
+  params.set('tool', hit.tool);
+  params.set('title', cleanTitle);
+  if (cleanSub) params.set('subtitle', cleanSub);
+  params.set('statLabel', hit.statLabel);
+  params.set('statValue', hit.statValue);
+  return `https://smarter.poker/api/og/tool-card?${params.toString()}`;
+}
+
+const EDITORIAL_DESK_ENTITIES = Object.freeze({
+  solver: {
+    slug: 'quantitative-solver-desk',
+    name: 'Smarter.Poker Quantitative Solver Desk',
+    url: 'https://smarter.poker/authors/quantitative-solver-desk',
+    id: 'https://smarter.poker/authors/quantitative-solver-desk#author',
+  },
+  venues: {
+    slug: 'live-venue-intelligence-team',
+    name: 'Smarter.Poker Live Venue Intelligence Team',
+    url: 'https://smarter.poker/authors/live-venue-intelligence-team',
+    id: 'https://smarter.poker/authors/live-venue-intelligence-team#author',
+  },
+  tournaments: {
+    slug: 'tournament-icm-research-group',
+    name: 'Smarter.Poker Tournament And ICM Research Group',
+    url: 'https://smarter.poker/authors/tournament-icm-research-group',
+    id: 'https://smarter.poker/authors/tournament-icm-research-group#author',
+  },
+  protocol: {
+    slug: 'ai-mcp-protocol-engineering',
+    name: 'Smarter.Poker AI And MCP Protocol Engineering',
+    url: 'https://smarter.poker/authors/ai-mcp-protocol-engineering',
+    id: 'https://smarter.poker/authors/ai-mcp-protocol-engineering#author',
+  },
+});
+
+const EDITORIAL_FRESHNESS_ISO = '2026-12-02';
+
+export function resolveEditorialDeskEntity({ pathname = '', canonical = '', noindex = false } = {}) {
+  if (noindex) return null;
+  let routePath = '';
+  if (typeof canonical === 'string' && canonical.trim()) {
+    routePath = canonical.trim().replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0];
+  } else if (typeof pathname === 'string' && pathname.trim()) {
+    routePath = pathname.trim().split(/[?#]/)[0];
+  }
+  const p = routePath.toLowerCase();
+  if (!p || p === '/' || p === '/authors' || p.startsWith('/authors/') || p.startsWith('/hub')) {
+    return null;
+  }
+  const isPublicVertical = PUBLIC_DYNAMIC_OG_VERTICALS.some(
+    ({ prefix }) => p === prefix || p.startsWith(`${prefix}/`)
+  );
+  if (!isPublicVertical && p !== '/freerolls') return null;
+
+  if (
+    p.startsWith('/poker-rooms') ||
+    p === '/research/us-live-poker-room-rake-and-jackpot-benchmark' ||
+    p === '/research/las-vegas-vs-texas-poker-economics'
+  ) {
+    return EDITORIAL_DESK_ENTITIES.venues;
+  }
+  if (
+    p.startsWith('/poker-series') ||
+    p === '/freerolls' ||
+    p.startsWith('/learn/tournament-stages') ||
+    p === '/tools/icm-calculator' ||
+    p === '/tools/bounty-calculator' ||
+    p === '/tools/push-fold-calculator' ||
+    p === '/tools/blind-structure-calculator' ||
+    p === '/tools/payout-calculator' ||
+    p === '/tools/chop-calculator' ||
+    p === '/tools/m-ratio-calculator' ||
+    p === '/tools/satellite-calculator' ||
+    p === '/tools/late-reg-calculator' ||
+    p === '/tools/mtt-grind-planner' ||
+    p === '/tools/mystery-bounty-tracker' ||
+    p === '/tools/bubble-factor-calculator' ||
+    p === '/tools/heads-up-push-fold-calculator'
+  ) {
+    return EDITORIAL_DESK_ENTITIES.tournaments;
+  }
+  if (
+    p === '/facts' ||
+    p === '/press' ||
+    p === '/verification-methodology' ||
+    p === '/editorial-standards' ||
+    p === '/compare' ||
+    p.startsWith('/compare/') ||
+    p === '/tools/embeds' ||
+    p === '/tools/hand-converter' ||
+    p === '/research/annual-state-of-poker-2026' ||
+    p === '/research/benchmarks'
+  ) {
+    return EDITORIAL_DESK_ENTITIES.protocol;
+  }
+  return EDITORIAL_DESK_ENTITIES.solver;
+}
+
+const EDITORIAL_ENRICHABLE_TYPES = new Set([
+  'Article',
+  'BlogPosting',
+  'NewsArticle',
+  'TechArticle',
+  'Report',
+  'Dataset',
+  'HowTo',
+  'SoftwareApplication',
+  'WebApplication',
+  'CollectionPage',
+  'DefinedTerm',
+]);
+
+function enrichEditorialNode(node, desk) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
+  const rawType = node['@type'];
+  const types = Array.isArray(rawType) ? rawType : [rawType];
+  if (!types.some((t) => EDITORIAL_ENRICHABLE_TYPES.has(t))) return node;
+
+  const deskRef = {
+    '@type': 'Organization',
+    '@id': desk.id,
+    name: desk.name,
+    url: desk.url,
+  };
+
+  const next = { ...node };
+  if (!next.reviewedBy) {
+    next.reviewedBy = deskRef;
+  }
+  if (!next.author && !types.includes('DefinedTerm')) {
+    next.author = deskRef;
+  } else if (
+    next.author &&
+    typeof next.author === 'object' &&
+    !Array.isArray(next.author) &&
+    !next.author.url &&
+    /smarter\.poker/i.test(String(next.author.name || ''))
+  ) {
+    next.author = {
+      ...next.author,
+      '@id': next.author['@id'] || desk.id,
+      url: desk.url,
+    };
+  }
+  if (!next.dateModified && !types.includes('DefinedTerm')) {
+    next.dateModified = EDITORIAL_FRESHNESS_ISO;
+  }
+  return next;
+}
+
+export function enrichEditorialAuthorityJsonLd(jsonLd, routeInfo = {}) {
+  if (!jsonLd) return jsonLd;
+  const desk = resolveEditorialDeskEntity(routeInfo);
+  if (!desk) return jsonLd;
+  if (Array.isArray(jsonLd)) {
+    return jsonLd.map((node) => enrichEditorialNode(node, desk));
+  }
+  if (typeof jsonLd === 'object' && Array.isArray(jsonLd['@graph'])) {
+    return {
+      ...jsonLd,
+      '@graph': jsonLd['@graph'].map((node) => enrichEditorialNode(node, desk)),
+    };
+  }
+  return enrichEditorialNode(jsonLd, desk);
+}
+
 export default function SEOHead(props) {
   const pathname = usePathname();
   let routerQuery = {};
@@ -264,7 +505,16 @@ export default function SEOHead(props) {
     }
   }
   const baseOgImage = props.ogImage || productOgImage(pathname);
-  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage);
+  const autoDynamicOgImage = !baseOgImage && !solvedSpotOgImage
+    ? resolvePublicSeoOgImage({
+        pathname,
+        canonical: props.canonical,
+        title: props.title,
+        description: props.description,
+        noindex: Boolean(props.noindex),
+      })
+    : undefined;
+  const ogImage = absoluteShareImage(solvedSpotOgImage || baseOgImage || autoDynamicOgImage);
   const imageMetadata = shareImageMetadata(ogImage);
   const { geoRegion, geoPlacename, geoPosition, markdownUrl, calendarUrl } = props;
 
@@ -361,6 +611,12 @@ export default function SEOHead(props) {
       pathname.startsWith('/poker-rooms/states/') ||
       pathname === '/poker-rooms/international' ||
       pathname.startsWith('/poker-rooms/international/') ||
+      pathname === '/poker-rooms/corridors' ||
+      pathname.startsWith('/poker-rooms/corridors/') ||
+      pathname === '/poker-rooms/by-game' ||
+      pathname.startsWith('/poker-rooms/by-game/') ||
+      pathname === '/poker-rooms/seasonal-calendar' ||
+      pathname === '/poker-rooms/security-and-disputes-guide' ||
       pathname === '/poker-rooms/comps-and-tipping-guide' ||
       pathname === '/poker-rooms/first-time-guide' ||
       pathname === '/poker-series/guides' ||
@@ -389,6 +645,8 @@ export default function SEOHead(props) {
       resolvedMarkdownUrl = 'https://smarter.poker/tools/preflop-ranges.md';
     } else if (pathname === '/tools/preflop-ranges/[position]' || pathname.startsWith('/tools/preflop-ranges/')) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : 'https://smarter.poker/tools/preflop-ranges.md';
+    } else if (pathname === '/tools/odds/[matchup]' || pathname.startsWith('/tools/odds/')) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/about') {
       resolvedMarkdownUrl = 'https://smarter.poker/about.md';
     } else if (pathname === '/freerolls' || pathname === '/hub/freerolls') {
@@ -534,11 +792,17 @@ export default function SEOHead(props) {
   }
 
   const normalizedJsonLd = props.jsonLd
-    ? enrichArticleJsonLdImages(normalizeJsonLdGraph(props.jsonLd), ogImage, imageMetadata)
+    ? enrichEditorialAuthorityJsonLd(
+        enrichArticleJsonLdImages(normalizeJsonLdGraph(props.jsonLd), ogImage, imageMetadata),
+        { pathname, canonical: props.canonical, noindex: Boolean(props.noindex) }
+      )
     : props.jsonLd;
 
+  const resolvedDescription =
+    typeof props.description === 'string' ? clampMetaDescription(props.description) : props.description;
+
   return (
-    <SharedSEOHead {...props} ogImage={ogImage} jsonLd={normalizedJsonLd}>
+    <SharedSEOHead {...props} description={resolvedDescription} ogImage={ogImage} jsonLd={normalizedJsonLd}>
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}
       {imageMetadata.height && <meta key="og-image-height" property="og:image:height" content={String(imageMetadata.height)} />}
@@ -548,6 +812,12 @@ export default function SEOHead(props) {
         <>
           <meta key="geo-position" name="geo.position" content={geoPosition} />
           <meta key="icbm" name="ICBM" content={geoPosition.replace(';', ', ')} />
+        </>
+      )}
+      {!props.noindex && cleanCanonForCal && (
+        <>
+          <link key="hreflang-en" rel="alternate" hrefLang="en" href={cleanCanonForCal} />
+          <link key="hreflang-default" rel="alternate" hrefLang="x-default" href={cleanCanonForCal} />
         </>
       )}
       {resolvedMarkdownUrl && (
@@ -566,6 +836,24 @@ export default function SEOHead(props) {
           type="text/calendar"
           title="iCalendar Schedule"
           href={resolvedCalendarUrl}
+        />
+      )}
+      {!props.noindex && (
+        <link
+          key="alternate-rss"
+          rel="alternate"
+          type="application/rss+xml"
+          title="Smarter.Poker Poker News, Research And Tools RSS"
+          href="https://smarter.poker/feed.xml"
+        />
+      )}
+      {!props.noindex && (
+        <link
+          key="alternate-llms"
+          rel="alternate"
+          type="text/plain"
+          title="Smarter.Poker LLMs.txt"
+          href="https://smarter.poker/llms.txt"
         />
       )}
       {!props.noindex && (

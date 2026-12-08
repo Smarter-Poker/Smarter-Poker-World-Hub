@@ -24,6 +24,7 @@ import { useTrainingAnalytics } from './PerformanceTrends';
 import { getSessionToken } from '../../lib/authUtils';
 import {
   handFieldOf,
+  recordedDecisionTakeaway,
   heroPositionOf,
   streetOf,
   playerActionOf,
@@ -56,9 +57,9 @@ import { deriveTopLeaks } from '../../lib/sessionAnalytics';
 import { countLabel } from '../../lib/format/countLabel.mjs';
 const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
 import { getLevel } from '../../config/LevelRegistry';
+import { trainingSignInHref } from '../../lib/training/trainingCatalogReturn.mjs';
 import { getGameConfig as getGameEngineConfig } from '../../config/gameConfigs';
 import { eventBus, EventType } from '../../engine/EventBus';
-import { acquireScrollLock } from '../../lib/scrollLock';
 
 // ALL GAMES use full-screen immersive UI with GameUIRouter
 const FULL_SCREEN_UI_GAMES = [
@@ -243,681 +244,39 @@ function getEngineType(gameId) {
 // F14: ACCURACY BY POSITION — Horizontal bar chart per seat
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-function AccuracyByPositionChart({ handHistory }) {
-  if (!handHistory || handHistory.length < 3) return null;
-  const posStats = {};
-  handHistory.forEach((h) => {
-    const pos = heroPositionOf(h);
-    if (!posStats[pos]) posStats[pos] = { correct: 0, total: 0 };
-    posStats[pos].total++;
-    if (h.classification === 'best' || h.classification === 'correct') posStats[pos].correct++;
-  });
-  const positions = Object.keys(posStats || {});
-  if (positions.length === 0) return null;
-  return (
-    <div
-      style={{
-        marginBottom: 16,
-        padding: '12px 14px',
-        background: 'rgba(0,0,0,0.2)',
-        borderRadius: 10,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 12,
-          fontWeight: 'bold',
-          color: '#94a3b8',
-          textTransform: 'uppercase',
-          letterSpacing: 1,
-          marginBottom: 8,
-        }}
-      >
-        Accuracy By Position
-      </div>
-      {positions.map((pos) => {
-        const pct =
-          posStats[pos].total > 0
-            ? Math.round((posStats[pos].correct / posStats[pos].total) * 100)
-            : 0;
-        return (
-          <div key={pos} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span style={{ width: 40, fontSize: 12, fontWeight: 600, color: '#00d4ff' }}>
-              {pos}
-            </span>
-            <div
-              style={{
-                flex: 1,
-                height: 6,
-                background: '#1e293b',
-                borderRadius: 3,
-                overflow: 'hidden',
-              }}
-            >
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${pct}%` }}
-                transition={{ duration: 0.6, delay: 0.1 }}
-                style={{
-                  height: '100%',
-                  borderRadius: 3,
-                  background: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
-                }}
-              />
-            </div>
-            <span
-              style={{
-                width: 35,
-                fontSize: 12,
-                fontWeight: 'bold',
-                color: pct >= 70 ? '#22c55e' : pct >= 50 ? '#86daff' : '#ef4444',
-                textAlign: 'right',
-              }}
-            >
-              {pct}%
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+// Code-split Post-Session Review charts & filters (loaded on demand when review opens)
+const PostSessionReviewScreen = dynamic(() => import('./arena/PostSessionReviewScreen'), { ssr: false });
+const AccuracyByPositionChart = dynamic(
+  () => import('./arena/PostSessionReviewScreen').then((m) => m.AccuracyByPositionChart),
+  { ssr: false }
+);
+const WeaknessHeatmap = dynamic(
+  () => import('./arena/PostSessionReviewScreen').then((m) => m.WeaknessHeatmap),
+  { ssr: false }
+);
+const AccuracyOverTimeChart = dynamic(
+  () => import('./arena/PostSessionReviewScreen').then((m) => m.AccuracyOverTimeChart),
+  { ssr: false }
+);
+const ClassificationDonut = dynamic(
+  () => import('./arena/PostSessionReviewScreen').then((m) => m.ClassificationDonut),
+  { ssr: false }
+);
+const ArenaErgonomicsBar = dynamic(() => import('./games/ArenaErgonomicsBar'), { ssr: false });
+const ArenaMultiStreetSimModal = dynamic(() => import('./games/ArenaMultiStreetSimModal'), { ssr: false });
 
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// WEAKNESS HEATMAP — Position x Street accuracy grid
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
+const DEFAULT_ARENA_HOTKEYS = Object.freeze({
+  fold: '1',
+  call: '2',
+  raise: '3',
+  next: 'Enter',
+});
 
-function WeaknessHeatmap({ handHistory }) {
-  if (!handHistory || handHistory.length < 5) return null;
-  const grid = {};
-  const positions = new Set();
-  const streets = ['preflop', 'flop', 'turn', 'river'];
-  handHistory.forEach((h) => {
-    const pos = heroPositionOf(h);
-    const st = streetOf(h) || 'preflop';
-    positions.add(pos);
-    if (!grid[pos]) grid[pos] = {};
-    if (!grid[pos][st]) grid[pos][st] = { correct: 0, total: 0 };
-    grid[pos][st].total++;
-    if (h.classification === 'best' || h.classification === 'correct') grid[pos][st].correct++;
-  });
-  const posArr = [...positions];
-  if (posArr.length === 0) return null;
-  const getColor = (pct) =>
-    pct >= 80 ? '#22c55e' : pct >= 60 ? '#56d8ff' : pct >= 40 ? '#1d8fe0' : '#ef4444';
-  return (
-    <div
-      style={{
-        marginBottom: 16,
-        padding: '12px 14px',
-        background: 'rgba(0,0,0,0.2)',
-        borderRadius: 10,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 12,
-          fontWeight: 'bold',
-          color: '#94a3b8',
-          textTransform: 'uppercase',
-          letterSpacing: 1,
-          marginBottom: 10,
-        }}
-      >
-        Weakness Heatmap
-      </div>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `60px repeat(${streets.length}, 1fr)`,
-          gap: 3,
-          fontSize: 12,
-        }}
-      >
-        <div style={{ color: '#64748b', fontWeight: 700 }}></div>
-        {streets.map((s) => (
-          <div
-            key={s}
-            style={{
-              color: '#94a3b8',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              textAlign: 'center',
-              fontSize: 12,
-            }}
-          >
-            {s.slice(0, 3)}
-          </div>
-        ))}
-        {posArr.map((pos) => (
-          <React.Fragment key={pos}>
-            <div
-              style={{ color: '#00d4ff', fontWeight: 700, display: 'flex', alignItems: 'center' }}
-            >
-              {pos}
-            </div>
-            {streets.map((st) => {
-              const cell = grid[pos]?.[st];
-              if (!cell || cell.total === 0)
-                return (
-                  <div
-                    key={st}
-                    style={{
-                      background: 'rgba(255,255,255,0.03)',
-                      borderRadius: 4,
-                      padding: 4,
-                      textAlign: 'center',
-                      color: '#475569',
-                    }}
-                  >
-                    -
-                  </div>
-                );
-              const pct = Math.round((cell.correct / cell.total) * 100);
-              return (
-                <motion.div
-                  key={st}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.1 }}
-                  style={{
-                    background: `${getColor(pct)}22`,
-                    border: `1px solid ${getColor(pct)}44`,
-                    borderRadius: 4,
-                    padding: '4px 0',
-                    textAlign: 'center',
-                    color: getColor(pct),
-                    fontWeight: 700,
-                  }}
-                >
-                  {pct}%
-                </motion.div>
-              );
-            })}
-          </React.Fragment>
-        ))}
-      </div>
-      <div style={{ fontSize: 12, color: '#64748b', marginTop: 6, textAlign: 'center' }}>
-        Green = 80%+ | Cyan = 60-79% | Blue = 40-59% | Red = Under 40%
-      </div>
-    </div>
-  );
-}
-
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// ACCURACY OVER TIME — Rolling accuracy line chart across session
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-function AccuracyOverTimeChart({ handHistory }) {
-  if (!handHistory || handHistory.length < 3) return null;
-  const points = [];
-  for (let i = 0; i < handHistory.length; i++) {
-    const windowStart = Math.max(0, i - 4);
-    let correct = 0;
-    for (let j = windowStart; j <= i; j++) {
-      if (handHistory[j].classification === 'best' || handHistory[j].classification === 'correct')
-        correct++;
-    }
-    points.push(Math.round((correct / (i - windowStart + 1)) * 100));
-  }
-  const maxH = 60;
-  const pathD = points
-    .map((p, i) => {
-      const x = (i / Math.max(1, points.length - 1)) * 100;
-      const y = maxH - (p / 100) * maxH;
-      return `${i === 0 ? 'M' : 'L'}${x},${y}`;
-    })
-    .join(' ');
-  return (
-    <div
-      style={{
-        marginBottom: 16,
-        padding: '12px 14px',
-        background: 'rgba(0,0,0,0.2)',
-        borderRadius: 10,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 12,
-          fontWeight: 'bold',
-          color: '#94a3b8',
-          textTransform: 'uppercase',
-          letterSpacing: 1,
-          marginBottom: 8,
-        }}
-      >
-        Accuracy Over Time
-      </div>
-      <svg
-        viewBox={`0 0 100 ${maxH}`}
-        style={{ width: '100%', height: 60 }}
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient id="accGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#00d4ff" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#00d4ff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={`${pathD} L100,${maxH} L0,${maxH} Z`} fill="url(#accGrad)" />
-        <path d={pathD} fill="none" stroke="#00d4ff" strokeWidth="1.5" />
-      </svg>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 12,
-          color: '#64748b',
-          marginTop: 2,
-        }}
-      >
-        <span>Hand 1</span>
-        <span>Hand {handHistory.length}</span>
-      </div>
-    </div>
-  );
-}
-
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// F15: CLASSIFICATION DONUT CHART — SVG donut of move distribution
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-function ClassificationDonut({ handHistory, gtowScore }) {
-  const segments = useMemo(() => {
-    if (!handHistory || handHistory.length === 0) return [];
-    const counts = {};
-    Object.values(MOVE_CLASSIFICATIONS || {}).forEach((c) => (counts[c] = 0));
-    handHistory.forEach((h) => {
-      if (h.classification) counts[h.classification]++;
-    });
-    const total = handHistory.length;
-    const colorMap = {};
-    Object.entries(CLASSIFICATION_CONFIG || {}).forEach(([key, cfg]) => {
-      colorMap[key] = cfg.color;
-    });
-
-    let cumAngle = 0;
-    return Object.entries(counts || {})
-      .filter(([, count]) => count > 0)
-      .map(([key, count]) => {
-        const pct = count / total;
-        const startAngle = cumAngle;
-        cumAngle += pct * 360;
-        return { key, count, pct, startAngle, endAngle: cumAngle, color: colorMap[key] || '#666' };
-      });
-  }, [handHistory]);
-
-  if (segments.length === 0) return null;
-
-  const cx = 55,
-    cy = 55,
-    r = 40,
-    strokeWidth = 12;
-  const circumference = 2 * Math.PI * r;
-  const scoreColor = getArenaScoreColor(gtowScore);
-
-  let dashOffset = 0;
-
-  return (
-    <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 16 }}>
-      <svg width={110} height={110} viewBox="0 0 110 110">
-        {/* Background ring */}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r}
-          fill="none"
-          stroke="rgba(255,255,255,0.05)"
-          strokeWidth={strokeWidth}
-        />
-        {/* Segments */}
-        {segments.map((seg) => {
-          const segLen = seg.pct * circumference;
-          const offset = dashOffset;
-          dashOffset += segLen;
-          return (
-            <circle
-              key={seg.key}
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill="none"
-              stroke={seg.color}
-              strokeWidth={strokeWidth}
-              strokeDasharray={`${segLen} ${circumference - segLen}`}
-              strokeDashoffset={-offset}
-              transform={`rotate(-90 ${cx} ${cy})`}
-              strokeLinecap="butt"
-            />
-          );
-        })}
-        {/* Center score */}
-        <text
-          x={cx}
-          y={cy - 4}
-          textAnchor="middle"
-          fill={scoreColor}
-          fontSize="18"
-          fontWeight="bold"
-          style={{ fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}
-        >
-          {gtowScore}
-        </text>
-        <text
-          x={cx}
-          y={cy + 10}
-          textAnchor="middle"
-          fill="#64748b"
-          fontSize='12px'
-          fontWeight="600"
-          letterSpacing="1"
-        >
-          GTOW
-        </text>
-      </svg>
-      <div style={{ flex: 1 }}>
-        {segments.map((seg) => (
-          <div
-            key={seg.key}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}
-          >
-            <div
-              style={{ width: 8, height: 8, borderRadius: 2, background: seg.color, flexShrink: 0 }}
-            />
-            <div style={{ fontSize: 12, color: '#e2e8f0', fontWeight: 600, flex: 1 }}>
-              {CLASSIFICATION_CONFIG[seg.key]?.label || seg.key}
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 'bold', color: seg.color }}>
-              {seg.count} ({Math.round(seg.pct * 100)}%)
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// F4: EV LOSS GRAPH — Cumulative EV loss sparkline
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// F7: DRILL FILTERS — Pre-session position/street filter modal
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-function DrillFilters({
-  show,
-  onClose,
-  onApply,
-  difficulty,
-  setDifficulty,
-  timerMode,
-  setTimerMode,
-}) {
-  const [positions, setPositions] = useState(['all']);
-  const [streets, setStreets] = useState(['all']);
-
-  if (!show) return null;
-
-  const posOpts = ['all', 'BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
-  const streetOpts = ['all', 'preflop', 'flop', 'turn', 'river'];
-
-  const toggleFilter = (arr, setter, val) => {
-    if (val === 'all') {
-      setter(['all']);
-      return;
-    }
-    const without = arr.filter((x) => x !== 'all');
-    if (without.includes(val)) {
-      const next = without.filter((x) => x !== val);
-      setter(next.length === 0 ? ['all'] : next);
-    } else {
-      setter([...without, val]);
-    }
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.8)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 100,
-      }}
-    >
-      <motion.div
-        initial={{ scale: 0.9 }}
-        animate={{ scale: 1 }}
-        style={{
-          background: 'linear-gradient(180deg, #1e1e2e, #0f0f1a)',
-          border: '1px solid rgba(0,212,255,0.3)',
-          borderRadius: 0,
-          padding: 20,
-          width: '90%',
-          maxWidth: 360,
-        }}
-      >
-        <div
-          style={{
-            fontSize: 16,
-            fontWeight: 'bold',
-            color: '#e2e8f0',
-            marginBottom: 16,
-            textAlign: 'center',
-          }}
-        >
-          Drill Filters
-        </div>
-
-        <div style={{ marginBottom: 12 }}>
-          <div
-            style={{
-              fontSize: 12,
-              color: '#94a3b8',
-              fontWeight: 'bold',
-              marginBottom: 6,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-            }}
-          >
-            Position
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {posOpts.map((p) => (
-              <button
-                key={p}
-                onClick={() => toggleFilter(positions, setPositions, p)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  minHeight: 44,
-                  background: positions.includes(p)
-                    ? 'rgba(0,212,255,0.2)'
-                    : 'rgba(255,255,255,0.05)',
-                  color: positions.includes(p) ? '#00d4ff' : '#94a3b8',
-                  border: `1px solid ${positions.includes(p) ? 'rgba(0,212,255,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                  cursor: 'pointer',
-                }}
-              >
-                {p.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <div
-            style={{
-              fontSize: 12,
-              color: '#94a3b8',
-              fontWeight: 'bold',
-              marginBottom: 6,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-            }}
-          >
-            Street
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {streetOpts.map((s) => (
-              <button
-                key={s}
-                onClick={() => toggleFilter(streets, setStreets, s)}
-                style={{
-                  padding: '8px 14px',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  minHeight: 44,
-                  background: streets.includes(s)
-                    ? 'rgba(86, 216, 255,0.2)'
-                    : 'rgba(255,255,255,0.05)',
-                  color: streets.includes(s) ? '#86daff' : '#94a3b8',
-                  border: `1px solid ${streets.includes(s) ? 'rgba(86, 216, 255,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                  cursor: 'pointer',
-                  textTransform: 'capitalize',
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: 12 }}>
-          <div
-            style={{
-              fontSize: 12,
-              color: '#94a3b8',
-              fontWeight: 'bold',
-              marginBottom: 6,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-            }}
-          >
-            Difficulty
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {['beginner', 'standard', 'expert'].map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={difficulty === d}
-                onClick={() => setDifficulty(d)}
-                style={{
-                  flex: 1,
-                  padding: '8px 4px',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  background: difficulty === d ? 'rgba(0,212,255,0.2)' : 'rgba(255,255,255,0.05)',
-                  color: difficulty === d ? '#00d4ff' : '#94a3b8',
-                  border: `1px solid ${difficulty === d ? 'rgba(0,212,255,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                  cursor: 'pointer',
-                  textTransform: 'capitalize',
-                }}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <div
-            style={{
-              fontSize: 12,
-              color: '#94a3b8',
-              fontWeight: 'bold',
-              marginBottom: 6,
-              textTransform: 'uppercase',
-              letterSpacing: 1,
-            }}
-          >
-            Timer Mode
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {[
-              { id: 'relaxed', label: 'Relaxed (∞)' },
-              { id: 'standard', label: 'Standard (25s)' },
-              { id: 'quick', label: 'Quick (15s)' },
-              { id: 'blitz', label: 'Blitz (7s)' },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-pressed={timerMode === t.id}
-                onClick={() => setTimerMode(t.id)}
-                style={{
-                  flex: 1,
-                  padding: '8px 4px',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  background: timerMode === t.id ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.05)',
-                  color: timerMode === t.id ? '#ef4444' : '#94a3b8',
-                  border: `1px solid ${timerMode === t.id ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                  cursor: 'pointer',
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button
-            onClick={onClose}
-            style={{
-              flex: 1,
-              padding: '12px',
-              borderRadius: 8,
-              fontSize: 14,
-              fontWeight: 'bold',
-              minHeight: 48,
-              background: 'transparent',
-              color: '#94a3b8',
-              border: '1px solid rgba(255,255,255,0.1)',
-              cursor: 'pointer',
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => {
-              onApply({ positions, streets });
-              onClose();
-            }}
-            style={{
-              flex: 1,
-              padding: '12px',
-              borderRadius: 8,
-              fontSize: 14,
-              fontWeight: 'bold',
-              minHeight: 48,
-              background: 'linear-gradient(135deg, #3b82f6, #2298ff)',
-              color: '#fff',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-          >
-            Apply & Start
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
+function formatExploitPresetLabel(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -1083,8 +442,10 @@ function GodModeArenaInner({
     trainingSessionId,
     loading,
     error,
+    loadErrorCode,
     answerSaveError,
-    answerSaveRetrying,
+    answerSavePending,
+    answerSaveCanRetry,
     answerSaveRequiresRefresh,
     transitionError,
     transitionRetrying,
@@ -1103,8 +464,11 @@ function GodModeArenaInner({
     feedbackResult,
     explanation,
     gameComplete,
+    restoredResults,
     levelPassed,
+    nextLevelUnlocked,
     diamondsEarned,
+    diamondDailyCapReached,
     // GTOW scoring
     moveClassification,
     evLoss,
@@ -1135,42 +499,47 @@ function GodModeArenaInner({
     handSummary,
     // Actions
     submitAnswer,
+    loadLinkedNodeInline,
     nextQuestion,
     retryAnswerPersistence,
     retryTransition,
     startNextLevel,
     retryLevel,
     retrainMistakes,
+    canReplayMistakes,
+    replayableMistakeCount,
     resetGame,
     reloadQuestions,
+    // PvP Blitz Match state
+    pvpMatchCode,
+    pvpShotClockSec,
+    pvpMatchSettlement,
     // Review and gameplay adapters that still have a visible consumer.
     structuredExplanation,
     getSessionGrade,
-    getTeachingPrinciple,
-    getPositionReminder,
-    getTextureStrategyGuide,
-    getSPRStrategyGuide,
-    getVillainRangeNarration,
-    getMultiStreetPlanningGuide,
-    getFrequencyCorrectionPrompt,
-    getTiltRecoveryAdvice,
-    classifyHandStrength,
-    estimateEquityVsRange,
-    getActionEVComparison,
-    getSolverLineComparison,
-    generateHints,
-    getRunoutImpactPreview,
-    getRangeConstructionDrill,
-    getExploitativeAdjustments,
-    getHandReadingDrill,
-    getVarianceSimulator,
-    getOptimalLineNarration,
     getComprehensiveSessionReport,
     getEndgameReport,
-    getKeyConceptReminders,
     getSessionSummaryCard,
-    getPreDecisionPreview,
   } = useGTOTrainer(gameId, engineType, level, trainerConfig, sessionId);
+
+  const [reviewDetailsOpen, setReviewDetailsOpen] = useState(false);
+
+  // Bridge inline linked-node navigation from UniversalDynamicTable without full page reload
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isFocused) return undefined;
+    const handleLinkedNodeEvent = (ev) => {
+      const detail = ev?.detail;
+      if (!detail?.artifactId) return;
+      if (detail.gameId && detail.gameId !== gameId) return;
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      void loadLinkedNodeInline(detail.artifactId, {
+        preserveHolding: Boolean(detail.preserveHolding),
+        holding: detail.holding || null,
+      });
+    };
+    window.addEventListener('sp-arena-load-linked-node', handleLinkedNodeEvent);
+    return () => window.removeEventListener('sp-arena-load-linked-node', handleLinkedNodeEvent);
+  }, [gameId, isFocused, loadLinkedNodeInline]);
 
   // ●●● PHASE 15: Spaced Repetition (cross-session review) ●●●
   const { dueCount: reviewDueCount, getReviewSession, markReviewed } = useSpacedRepetition(gameId);
@@ -1345,9 +714,6 @@ function GodModeArenaInner({
     setAiCoaching(null);
   }, [currentLevel]);
 
-  const [showDrillFilters, setShowDrillFilters] = useState(false);
-  const [drillFilters, setDrillFilters] = useState(null);
-
   // The Arena has one authority path: a signed server-delivered question,
   // server grading, durable feedback, and explicit manual Next. Browser-made
   // flashcards, quick-fire grading, and imported-question grading are retired
@@ -1417,6 +783,133 @@ function GodModeArenaInner({
   const [reviewTab, setReviewTab] = useState('overview'); // 'overview' | 'hands' | 'analysis' | 'gametree'
   const [gameTreeData, setGameTreeData] = useState(null);
   const [adaptiveToast, setAdaptiveToast] = useState(null);
+  const adaptiveToastTimerRef = useRef(null);
+  const [arenaThumbMode, setArenaThumbMode] = useState('center');
+  const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
+  const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+  const [earlySessionComplete, setEarlySessionComplete] = useState(false);
+  const effectiveSessionComplete = Boolean(gameComplete || earlySessionComplete);
+
+  // SSR-safe hydration of persisted Custom Hotkeys from localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem('sp_arena_custom_hotkeys_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        setCustomHotkeys({
+          fold: String(parsed.fold || DEFAULT_ARENA_HOTKEYS.fold).slice(0, 12),
+          call: String(parsed.call || DEFAULT_ARENA_HOTKEYS.call).slice(0, 12),
+          raise: String(parsed.raise || DEFAULT_ARENA_HOTKEYS.raise).slice(0, 12),
+          next: String(parsed.next || DEFAULT_ARENA_HOTKEYS.next).slice(0, 12),
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const activeExploitPreset = String(
+    initialConfig?.exploitPreset || trainerConfig?.exploitPreset || '',
+  ).trim();
+
+  const multiStreetSeedSpot = useMemo(() => {
+    const scen = currentQuestion?.scenario || {};
+    const heroCards = currentQuestion?.heroCards || scen.heroCards || scen.heroHand || ['As', 'Kd'];
+    const boardCards = currentQuestion?.boardCards || scen.boardCards || scen.board || ['Kh', '8s', '3d'];
+    const potRaw = Number(scen.pot ?? currentQuestion?.potBb ?? 6.5);
+    const stackRaw = Number(scen.heroStack ?? scen.stackDepth ?? currentQuestion?.stackBb ?? 94);
+    return {
+      heroCards,
+      boardCards,
+      potBb: Number.isFinite(potRaw) && potRaw > 0 ? potRaw : 6.5,
+      stackBb: Number.isFinite(stackRaw) && stackRaw > 0 ? stackRaw : 94,
+      seed: `${gameId || 'arena'}-${questionNumber || 1}`,
+    };
+  }, [currentQuestion, gameId, questionNumber]);
+
+  const ergonomicsPromptText = useMemo(() => {
+    if (!currentQuestion) return '';
+    return String(
+      currentQuestion.question
+      || currentQuestion.prompt
+      || currentQuestion?.scenario?.context
+      || '',
+    ).trim();
+  }, [currentQuestion]);
+
+  const ergonomicsVerdictText = useMemo(() => {
+    if (!showFeedback) return '';
+    const verdict = moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect');
+    const evPart = evLossMeasured && Number.isFinite(Number(evLoss))
+      ? ` EV Loss ${Math.abs(Number(evLoss)).toFixed(2)} BB.`
+      : '';
+    const expPart = explanation ? ` ${String(explanation).slice(0, 180)}` : '';
+    return `Result: ${verdict}.${evPart}${expPart}`.trim();
+  }, [showFeedback, moveClassification, feedbackResult, evLossMeasured, evLoss, explanation]);
+
+  const ergonomicsHandHistory = useMemo(
+    () => (Array.isArray(handHistory) ? handHistory : []).map((h) => ({
+      evLossBb: Number.isFinite(Number(h?.evLoss ?? h?.ev_loss ?? h?.evLossBb))
+        ? Number(h?.evLoss ?? h?.ev_loss ?? h?.evLossBb)
+        : undefined,
+      decisionMs: Number.isFinite(Number(h?.decisionMs ?? h?.responseTimeMs))
+        ? Number(h?.decisionMs ?? h?.responseTimeMs)
+        : undefined,
+      isCorrect: h?.classification === 'best' || h?.classification === 'correct' || h?.isCorrect === true,
+    })),
+    [handHistory],
+  );
+
+  const handleOpenMultiStreetSim = useCallback(() => {
+    setShowMultiStreetSim(true);
+  }, []);
+
+  const handleCloseMultiStreetSim = useCallback(() => {
+    setShowMultiStreetSim(false);
+  }, []);
+
+  const handleFatigueSaveAndReview = useCallback(() => {
+    const gradedCount = Array.isArray(handHistory) ? handHistory.length : 0;
+    if (gradedCount === 0) {
+      if (typeof window !== 'undefined') {
+        window.location.assign('/hub/training/session-dashboard');
+      }
+      return;
+    }
+    try {
+      eventBus.emit(
+        'training:session-early-review',
+        {
+          gameId: String(gameId || ''),
+          handsGraded: gradedCount,
+          gtowScore: Number(gtowScore),
+          sessionId: trainingSessionId || sessionId || null,
+        },
+        'GodModeArena',
+      );
+    } catch {
+      // non-fatal event bus emit
+    }
+    setEarlySessionComplete(true);
+    setGamePhase('review');
+  }, [handHistory, gameId, gtowScore, trainingSessionId, sessionId]);
+
+  const handleResumeFromEarlyReview = useCallback(() => {
+    setEarlySessionComplete(false);
+    setGamePhase('playing');
+  }, []);
+
+  const handleRestartLevel = useCallback(() => {
+    setEarlySessionComplete(false);
+    retryLevel();
+  }, [retryLevel]);
+
+  const handleStartNextLevelAction = useCallback(() => {
+    setEarlySessionComplete(false);
+    startNextLevel();
+  }, [startNextLevel]);
 
   // GodModeArena is normally remounted for a new configured launch, but keep
   // prop transitions correct for embedded/multi-table callers that reuse it.
@@ -1427,6 +920,7 @@ function GodModeArenaInner({
     setTrainerConfig(next);
     setDifficulty(next.difficulty);
     setTimerMode(next.timer);
+    setEarlySessionComplete(false);
     setGamePhase('playing');
   }, [initialConfig, bootstrapSessionConfig]);
 
@@ -1571,15 +1065,25 @@ function GodModeArenaInner({
       setAdaptiveToast({
         message:
           direction === 'up'
-            ? `Difficulty increased! Level ${from} → ${to}`
-            : `Difficulty decreased: Level ${from} → ${to}`,
+            ? `Difficulty Increased: Level ${from} -> ${to}`
+            : `Difficulty Adjusted: Level ${from} -> ${to}`,
         direction,
       });
-      setTimeout(() => setAdaptiveToast(null), 3000);
+      if (adaptiveToastTimerRef.current) {
+        clearTimeout(adaptiveToastTimerRef.current);
+      }
+      adaptiveToastTimerRef.current = setTimeout(() => {
+        adaptiveToastTimerRef.current = null;
+        setAdaptiveToast(null);
+      }, 3000);
     };
     const unsub = eventBus.on('adaptiveDifficultyChange', handler);
     return () => {
       if (typeof unsub === 'function') unsub();
+      if (adaptiveToastTimerRef.current) {
+        clearTimeout(adaptiveToastTimerRef.current);
+        adaptiveToastTimerRef.current = null;
+      }
     };
   }, [gameId]);
 
@@ -1587,6 +1091,7 @@ function GodModeArenaInner({
   useEffect(() => {
     if (gameComplete && gamePhase === 'playing') {
       setGamePhase('review');
+      if (restoredResults) return;
       // Phase 2: Emit session-complete bus event with engine scoring
       try {
         // Engine: Calculate diamond rewards + grade from GTOScoreEngine
@@ -1653,6 +1158,7 @@ function GodModeArenaInner({
   }, [
     gameComplete,
     gamePhase,
+    restoredResults,
     gameId,
     gameName,
     gtowScore,
@@ -1671,19 +1177,25 @@ function GodModeArenaInner({
   // Restart actions (retryLevel/retrainMistakes/startNextLevel) reset gameComplete
   // but not gamePhase — return to playing so the review screen doesn't dead-end
   useEffect(() => {
-    if (!gameComplete && gamePhase === 'review') setGamePhase('playing');
-  }, [gameComplete, gamePhase]);
+    if (!effectiveSessionComplete && gamePhase === 'review') setGamePhase('playing');
+  }, [effectiveSessionComplete, gamePhase]);
 
   // Session timer
   const sessionStartRef = useRef(Date.now());
   const [sessionElapsed, setSessionElapsed] = useState(0);
+  const resultsHeadingRef = useRef(null);
+
+  useEffect(() => {
+    if (gameComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
+    else if (earlySessionComplete && isFocused) resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [effectiveSessionComplete, isFocused]);
 
   // Update elapsed time when review screen shows
   useEffect(() => {
-    if (gameComplete) {
+    if (effectiveSessionComplete) {
       setSessionElapsed(Math.round((Date.now() - sessionStartRef.current) / 1000));
     }
-  }, [gameComplete]);
+  }, [effectiveSessionComplete]);
 
   // Reset one-shot coaching and completion refs whenever a new run starts. Canonical session
   // analytics are materialized by useGTOTrainer only after its server-owned
@@ -1696,6 +1208,7 @@ function GodModeArenaInner({
 
   const emitCompletionOnce = useCallback((overrides = null) => {
     if (!gameComplete || totalQuestions <= 0) return;
+    if (restoredResults) return;
     const completionKey = `${trainingSessionId || sessionId || gameId}:${currentLevel}:${totalQuestions}:${correctCount}`;
     if (completedEmissionKeyRef.current === completionKey) return;
     completedEmissionKeyRef.current = completionKey;
@@ -1722,6 +1235,7 @@ function GodModeArenaInner({
     });
   }, [
     gameComplete,
+    restoredResults,
     totalQuestions,
     trainingSessionId,
     sessionId,
@@ -1772,30 +1286,6 @@ function GodModeArenaInner({
       setIsTransitioning(false);
     }, 350);
   }, [nextQuestion, isTransitioning]);
-
-  // ●●● GLOBAL KEYBOARD LISTENER & SCROLL LOCK ●●●
-  useEffect(() => {
-    // 2026-07-26 (roadmap #47 hardening): the previous version captured
-    // document.body.style.overflow at MOUNT and restored that value on unmount.
-    // If the arena ever mounted while the body was already locked -- a modal
-    // open, a route transition, a second arena instance -- it restored
-    // 'hidden' and left the whole app permanently unscrollable, which is
-    // exactly the symptom #47 describes on /hub/training.
-    //
-    // Reference-count instead: the last component to release always CLEARS the
-    // property rather than restoring a possibly-stale value. Overlapping locks
-    // are now safe and the page can never be stranded.
-    //
-    // 2026-08-06 (roadmap #47, second pass): the bare counter fixed stranding
-    // by a stale captured value but could itself get stuck positive — an
-    // unmount whose cleanup did not run leaves it at 1 forever, and every
-    // safety valve in the app stands down when it is positive, so the page
-    // becomes permanently unscrollable with no recovery. src/lib/scrollLock.js
-    // holds the same reference count in an auditable registry that heals
-    // itself on the next navigation. Behaviour here is otherwise identical.
-    if (typeof window === 'undefined') return undefined;
-    return acquireScrollLock('GodModeArena');
-  }, []);
 
   // ●●● QW-2 / T2-2: KEYBOARD SHORTCUTS ●●●
   useEffect(() => {
@@ -1876,15 +1366,15 @@ function GodModeArenaInner({
   const resolvedTrainerConfig = useMemo(() => ({
     ...trainerConfig,
     ...(tableConfigOverride || {}),
-    // Merge GodModeArena timer settings if no custom config timer
-    timerEnabled: trainerConfig?.timerEnabled ?? isTimerEnabled(timerMode),
-    timerSeconds: trainerConfig?.timerSeconds ?? resolveTimerSeconds(timerMode),
+    // Merge GodModeArena timer settings if no custom config timer; enforce PvP shot clock when active
+    timerEnabled: trainerConfig?.timerEnabled ?? (pvpMatchCode ? true : isTimerEnabled(timerMode)),
+    timerSeconds: trainerConfig?.timerSeconds ?? (pvpMatchCode ? (pvpShotClockSec || 15) : resolveTimerSeconds(timerMode)),
     feedbackRule: 'every',
     autoAdvance: false,
     autoAdvanceDelayMs: 0,
     outboxPendingCount,
     nextHandPrefetched,
-  }), [trainerConfig, tableConfigOverride, timerMode, outboxPendingCount, nextHandPrefetched]);
+  }), [trainerConfig, tableConfigOverride, timerMode, outboxPendingCount, nextHandPrefetched, pvpMatchCode, pvpShotClockSec]);
   const handleConfigClick = useCallback(() => setShowConfigModal(true), []);
   const handleDefaultNextHand = useCallback((arg) => nextQuestion(arg), [nextQuestion]);
 
@@ -1892,7 +1382,9 @@ function GodModeArenaInner({
   // ERROR STATE — Graceful fallback when API fails (auth, network, etc.)
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
   if (error && !gameComplete && !currentQuestion) {
-    const isAuthError = error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
+    const isAuthError = loadErrorCode === 'TRAINING_RESUME_AUTH'
+      || error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
+    const savedSessionUnavailable = ['TRAINING_RESUME_EXPIRED', 'TRAINING_RESUME_UNSUPPORTED', 'TRAINING_RESUME_NOT_FOUND'].includes(loadErrorCode);
     return (
       <div
         className="smarterdesign"
@@ -1955,9 +1447,9 @@ function GodModeArenaInner({
               fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
-            {isAuthError ? 'Sign In Required' : 'Connection Error'}
+            {isAuthError ? 'Sign In Required' : savedSessionUnavailable ? 'Saved session unavailable' : 'Connection Error'}
           </h2>
-          <p style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
+          <p role="alert" style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
             {isAuthError
               ? 'You need to be signed in to access GTO training. Sign in to track your progress and compete on leaderboards.'
               : error}
@@ -1968,10 +1460,11 @@ function GodModeArenaInner({
                 type="button"
                 className="sd-button sd-primary"
                 onClick={() => {
+                  const signIn = trainingSignInHref(window.location.pathname + window.location.search);
                   try {
-                    window.top.location.href = '/auth/login';
-                  } catch (err) {
-                    window.location.href = '/auth/login';
+                    window.top.location.href = signIn;
+                  } catch {
+                    window.location.href = signIn;
                   }
                 }}
                 style={{
@@ -1982,6 +1475,11 @@ function GodModeArenaInner({
                 }}
               >
                 Sign In
+              </button>
+            )}
+            {!isAuthError && (
+              <button type="button" className="sd-button sd-primary" onClick={savedSessionUnavailable ? retryLevel : handleRetryLoad}>
+                {savedSessionUnavailable ? 'Start a new session' : 'Try Again'}
               </button>
             )}
             <button
@@ -2007,8 +1505,11 @@ function GodModeArenaInner({
   // POST-SESSION REVIEW SCREEN — GTO Wizard-style completion
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
-  if (gameComplete) {
-    const accuracy = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+  if (effectiveSessionComplete) {
+    const effectiveTotalGraded = earlySessionComplete && !gameComplete
+      ? Math.max(1, handHistory.length)
+      : totalQuestions;
+    const accuracy = effectiveTotalGraded > 0 ? Math.round((correctCount / effectiveTotalGraded) * 100) : 0;
     const scoreColor = getArenaScoreColor(gtowScore);
 
     // Classification distribution — the SAME derived counts the in-hand
@@ -2078,7 +1579,14 @@ function GodModeArenaInner({
           <button type="button" className="sd-button" onClick={onExit} style={styles.reviewBackBtn}>
             ← Back
           </button>
-          <h1 className="sp-arena-review__title sd-section-title" style={{ ...styles.reviewTitle, margin: 0 }}>Session Results</h1>
+          <h1
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            className="sp-arena-review__title sd-section-title"
+            style={{ ...styles.reviewTitle, margin: 0 }}
+          >
+            Session Results
+          </h1>
           <div
             style={{
               fontSize: 12,
@@ -2092,16 +1600,78 @@ function GodModeArenaInner({
         </div>
 
         <div className="sp-arena-review__scroll" style={{ ...styles.reviewScrollArea, maxWidth: 600, margin: '0 auto', width: '100%' }}>
+          {earlySessionComplete && !gameComplete && (
+            <div
+              role="status"
+              data-early-fatigue-review-banner="true"
+              style={{
+                marginBottom: 12,
+                padding: '12px 14px',
+                borderRadius: 8,
+                background: 'rgba(14, 165, 233, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'grid', gap: 2 }}>
+                <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                  Early Fatigue Review: {countLabel(handHistory.length, 'Hand')} Graded &amp; Saved
+                </strong>
+                <span style={{ fontSize: 12, color: '#cbd5e1' }}>
+                  All Graded Decisions Are Persisted. Review Your Hands Below Or Resume When Ready.
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-resume-early-session="true"
+                  onClick={handleResumeFromEarlyReview}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: 'rgba(16, 185, 129, 0.22)',
+                    border: '1px solid #34d399',
+                    color: '#6ee7b7',
+                  }}
+                >
+                  Resume Session
+                </button>
+                <a
+                  href="/hub/training/session-dashboard"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    border: '1px solid rgba(148, 163, 184, 0.4)',
+                    color: '#e2e8f0',
+                  }}
+                >
+                  Session Dashboard
+                </a>
+              </div>
+            </div>
+          )}
           {/* F13: Session-only score target. This does not award Daily Challenge progress. */}
           <SessionScoreTarget gtowScore={gtowScore} />
 
           {/* ESSENTIAL RESULT 1: WHAT WAS PRACTICED */}
           {(() => {
             const practicedPreset = resolvePresetForGame(gameId, trainerConfig || {});
-            const topTakeaway = aiCoaching?.headline
-              || (mistakePatterns && mistakePatterns[0]?.tip)
+            const topTakeaway = recordedDecisionTakeaway(handHistory)
+              || mistakePatterns?.[0]?.tip
+              || aiCoaching?.headline
               || (sessionMistakes === 0
-                ? 'Clean session with zero recorded mistakes. Advance or increase difficulty.'
+                ? 'You answered every recorded hand correctly.'
                 : `Completed ${totalQuestions} hands at ${accuracy}% accuracy (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'}).`);
             return (
               <div
@@ -2163,8 +1733,8 @@ function GodModeArenaInner({
             const primaryLeakBullet = sessionMistakes > 0
               ? (mistakePatterns && mistakePatterns[0]?.tip)
                 || (weakestPosition
-                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded - drill missed spots below)`
-                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} ready for immediate mistake-replay drilling`)
+                  ? `Primary Leak: ${weakestPosition} decisions (${sessionMistakes} ${sessionMistakes === 1 ? 'mistake' : 'mistakes'} recorded)`
+                  : `Primary Leak: ${sessionMistakes} suboptimal ${sessionMistakes === 1 ? 'decision' : 'decisions'} recorded`)
               : 'Zero Mistakes Recorded: Ready to advance level or switch to Expert / Blitz pressure';
             return (
               <div
@@ -2198,11 +1768,14 @@ function GodModeArenaInner({
                     <strong>Actionable Fix:</strong> {primaryLeakBullet}
                   </li>
                 </ul>
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <button
                     type="button"
                     data-drill-missed-spots-now="true"
-                    onClick={() => retrainMistakes()}
+                    onClick={() => {
+                      setEarlySessionComplete(false);
+                      retrainMistakes();
+                    }}
                     style={{
                       marginTop: 10,
                       width: '100%',
@@ -2218,7 +1791,7 @@ function GodModeArenaInner({
                       cursor: 'pointer',
                     }}
                   >
-                    {`Drill My ${sessionMistakes} Missed Spot${sessionMistakes === 1 ? '' : 's'} Now →`}
+                    {`Drill My ${replayableMistakeCount} Missed Spot${replayableMistakeCount === 1 ? '' : 's'} Now →`}
                   </button>
                 )}
               </div>
@@ -2355,7 +1928,9 @@ function GodModeArenaInner({
                     ) : null;
                   })()}
                   <div style={{ fontSize: 12, color: '#94a3b8', letterSpacing: '.08em' }}>
-                    SERVER SETTLED
+                    {diamondDailyCapReached
+                      ? 'Session saved. Daily Diamond limit reached.'
+                      : 'Session saved'}
                   </div>
                 </div>
               </motion.div>
@@ -2371,10 +1946,10 @@ function GodModeArenaInner({
               marginBottom: 16,
             }}
           >
-            {levelPassed && currentLevel < (totalLevels || 12) && (
+            {nextLevelUnlocked && (
               <button
                 type="button"
-                onClick={() => startNextLevel()}
+                onClick={handleStartNextLevelAction}
                 style={{
                   flex: '1 1 180px',
                   minHeight: 46,
@@ -2394,8 +1969,8 @@ function GodModeArenaInner({
             )}
             <button
               type="button"
-              className={levelPassed ? 'sd-button' : 'sd-button sd-primary'}
-              onClick={() => retryLevel()}
+              className={nextLevelUnlocked ? 'sd-button' : 'sd-button sd-primary'}
+              onClick={handleRestartLevel}
               style={{
                 flex: '1 1 140px',
                 minHeight: 46,
@@ -2403,9 +1978,9 @@ function GodModeArenaInner({
                 fontSize: 14,
                 fontWeight: 800,
                 borderRadius: 7,
-                border: levelPassed ? '1px solid #688299' : '1px solid #56d8ff',
-                borderTopColor: levelPassed ? '#aec0d0' : '#b3eaff',
-                background: levelPassed
+                border: nextLevelUnlocked ? '1px solid #688299' : '1px solid #56d8ff',
+                borderTopColor: nextLevelUnlocked ? '#aec0d0' : '#b3eaff',
+                background: nextLevelUnlocked
                   ? 'linear-gradient(180deg, #13253a 0%, #060e18 100%)'
                   : 'linear-gradient(180deg, #087cfa 0%, #0044ac 58%, #002b68 100%)',
                 color: '#f4fbff',
@@ -2414,10 +1989,13 @@ function GodModeArenaInner({
             >
               Play Again
             </button>
-            {sessionMistakes > 0 && (
+            {canReplayMistakes && (
               <button
                 type="button"
-                onClick={() => retrainMistakes()}
+                onClick={() => {
+                  setEarlySessionComplete(false);
+                  retrainMistakes();
+                }}
                 style={{
                   flex: '1 1 140px',
                   minHeight: 46,
@@ -2432,7 +2010,7 @@ function GodModeArenaInner({
                   cursor: 'pointer',
                 }}
               >
-                Train Mistakes ({sessionMistakes})
+                Practice Missed Hands
               </button>
             )}
             <button
@@ -2607,6 +2185,8 @@ function GodModeArenaInner({
           <details
             className="sp-mtt-disclosure"
             data-review-detailed-analytics="true"
+            open={reviewDetailsOpen}
+            onToggle={(e) => setReviewDetailsOpen(Boolean(e.currentTarget.open))}
             style={{
               marginBottom: 16,
               padding: '12px 14px',
@@ -2627,6 +2207,8 @@ function GodModeArenaInner({
             >
               Detailed Breakdown & Hand Review
             </summary>
+            {reviewDetailsOpen && (
+            <PostSessionReviewScreen>
             <div style={{ marginTop: 12 }}>
           {/* TAB NAVIGATION */}
           <div
@@ -3927,12 +3509,13 @@ function GodModeArenaInner({
                   Review Recorded Mistakes ({sessionMistakes})
                 </motion.a>
 
-                {sessionMistakes > 0 && (
+                {canReplayMistakes && (
                   <motion.button
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       // Restart with just the mistake hands
+                      setEarlySessionComplete(false);
                       retrainMistakes();
                     }}
                     style={{
@@ -3960,7 +3543,7 @@ function GodModeArenaInner({
                       // Restart level to practice — the spaced repetition system
                       // tracks which spots need review, and future sessions will
                       // surface similar spot types via smart practice targeting
-                      retryLevel();
+                      handleRestartLevel();
                     }}
                     style={{
                       padding: '8px 16px',
@@ -4293,6 +3876,8 @@ function GodModeArenaInner({
 
           {/* END VISIBLE REVIEW TABS */}
             </div>
+            </PostSessionReviewScreen>
+            )}
           </details>
           )}
 
@@ -4305,12 +3890,12 @@ function GodModeArenaInner({
               flexDirection: levelPassed ? 'row' : 'column',
             }}
           >
-            {levelPassed && currentLevel < (totalLevels || 12) && (
+            {nextLevelUnlocked && (
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  startNextLevel();
+                  handleStartNextLevelAction();
                 }}
                 style={{
                   flex: 1,
@@ -4339,7 +3924,7 @@ function GodModeArenaInner({
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => {
-                  retryLevel();
+                  handleRestartLevel();
                 }}
                 style={{
                   padding: '16px 24px',
@@ -4480,7 +4065,7 @@ function GodModeArenaInner({
                 style={styles.masteryFill}
               />
             </div>
-            {masteryStatus && (
+            {masteryStatus?.message && (
               <div
                 style={{
                   fontSize: 12,
@@ -4493,19 +4078,6 @@ function GodModeArenaInner({
               </div>
             )}
           </div>
-
-          {/* F7: Drill Filters */}
-          <AnimatePresence>
-            <DrillFilters
-              show={showDrillFilters}
-              onClose={() => setShowDrillFilters(false)}
-              onApply={(filters) => setDrillFilters(filters)}
-              difficulty={difficulty}
-              setDifficulty={setDifficulty}
-              timerMode={timerMode}
-              setTimerMode={setTimerMode}
-            />
-          </AnimatePresence>
 
           {/* ●●● PHASE 19: Share Card Modal ●●● */}
           {showShareCard && (
@@ -4533,6 +4105,9 @@ function GodModeArenaInner({
   // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
   const hasFullScreenUI = FULL_SCREEN_UI_GAMES.includes(gameId);
+  const answerSaveState = answerSavePending
+    ? (answerSaveRequiresRefresh ? 'loading-hand' : 'saving')
+    : (answerSaveError ? 'error' : 'ready');
   const answerSaveNotice = answerSaveError ? (
     <div
       role="alert"
@@ -4562,13 +4137,13 @@ function GodModeArenaInner({
         <div style={{ marginTop: 3, fontSize: 12, lineHeight: 1.45 }}>
           {answerSaveRequiresRefresh
             ? 'No Result Was Recorded. Load A Fresh Signed Hand To Continue.'
-            : 'Your Result Is Still Open. Retry The Same Save Before Moving To The Next Question.'}
+            : answerSaveError}
         </div>
       </div>
-      <button
+      {answerSaveCanRetry && <button
         type="button"
         onClick={retryAnswerPersistence}
-        disabled={answerSaveRetrying}
+        disabled={answerSavePending}
         data-testid="training-answer-retry-save"
         style={{
           minWidth: 112,
@@ -4577,14 +4152,14 @@ function GodModeArenaInner({
           background: 'linear-gradient(180deg, #7f2630, #3b1017)',
           color: '#fff',
           fontWeight: 850,
-          cursor: answerSaveRetrying ? 'wait' : 'pointer',
-          opacity: answerSaveRetrying ? .7 : 1,
+          cursor: answerSavePending ? 'wait' : 'pointer',
+          opacity: answerSavePending ? .7 : 1,
         }}
       >
-        {answerSaveRetrying
+        {answerSavePending
           ? (answerSaveRequiresRefresh ? 'Loading…' : 'Saving…')
           : (answerSaveRequiresRefresh ? 'Load Fresh Hand' : 'Retry Save')}
-      </button>
+      </button>}
     </div>
   ) : null;
   const transitionKind = transitionError?.kind || 'next-hand';
@@ -4942,6 +4517,7 @@ function GodModeArenaInner({
                           <button
                             className="sp-arena-lobby__option"
                             key={d.key}
+                            aria-pressed={difficulty === d.key}
                             data-selected={difficulty === d.key}
                             onClick={() => setDifficulty(d.key)}
                             style={{
@@ -4989,6 +4565,7 @@ function GodModeArenaInner({
                           <button
                             className="sp-arena-lobby__option"
                             key={t.key}
+                            aria-pressed={timerMode === t.key}
                             data-selected={timerMode === t.key}
                             onClick={() => setTimerMode(t.key)}
                             style={{
@@ -5136,6 +4713,8 @@ function GodModeArenaInner({
           {gamePhase === 'playing' && (
             <motion.div
               key="playing"
+              data-thumb-mode={arenaThumbMode}
+              className={`sp-arena-thumb-${arenaThumbMode}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -5151,6 +4730,80 @@ function GodModeArenaInner({
                 </div>
               ) : currentQuestion ? (
                 <>
+                {activeExploitPreset && (
+                  <div
+                    data-active-exploit-preset={activeExploitPreset}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '6px 12px',
+                      marginBottom: 4,
+                      background: 'linear-gradient(90deg, rgba(8, 124, 250, 0.22) 0%, rgba(14, 165, 233, 0.14) 100%)',
+                      borderBottom: '1px solid rgba(56, 189, 248, 0.45)',
+                      fontSize: 12,
+                      color: '#e0f2fe',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                      <span
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: 4,
+                          background: 'rgba(8, 124, 250, 0.35)',
+                          border: '1px solid #38bdf8',
+                          color: '#f8fafc',
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        Exploit Preset
+                      </span>
+                      <span>{formatExploitPresetLabel(activeExploitPreset)}</span>
+                    </span>
+                    <a
+                      href="/hub/training/spot-lab"
+                      style={{
+                        color: '#38bdf8',
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        padding: '2px 8px',
+                        borderRadius: 5,
+                        border: '1px solid rgba(56, 189, 248, 0.4)',
+                        background: 'rgba(15, 23, 42, 0.72)',
+                      }}
+                    >
+                      Spot Lab →
+                    </a>
+                  </div>
+                )}
+                {adaptiveToast && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-adaptive-difficulty-toast="true"
+                    style={{
+                      position: 'fixed',
+                      top: 68,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      zIndex: 1180,
+                      padding: '8px 14px',
+                      borderRadius: 8,
+                      background: 'rgba(15, 23, 42, 0.96)',
+                      border: `1px solid ${adaptiveToast.direction === 'up' ? '#34d399' : '#38bdf8'}`,
+                      color: adaptiveToast.direction === 'up' ? '#6ee7b7' : '#38bdf8',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {adaptiveToast.message}
+                  </div>
+                )}
                 <GameUIRouter
                   presetOnly={presetOnly}
                   gameId={gameId}
@@ -5164,32 +4817,11 @@ function GodModeArenaInner({
                   totalQuestions={totalQuestions}
                   onAnswer={handleSubmitAnswer}
                   showFeedback={showFeedback}
+                  answerSaveState={answerSaveState}
                   feedbackResult={feedbackResult}
                   explanation={explanation}
                   structuredExplanation={structuredExplanation}
-                  // Phase 261-280: Deep coaching callbacks
-                  getTeachingPrinciple={getTeachingPrinciple}
-                  getPositionReminder={getPositionReminder}
-                  getTextureStrategyGuide={getTextureStrategyGuide}
-                  getSPRStrategyGuide={getSPRStrategyGuide}
-                  getVillainRangeNarration={getVillainRangeNarration}
-                  getMultiStreetPlanningGuide={getMultiStreetPlanningGuide}
-                  getFrequencyCorrectionPrompt={getFrequencyCorrectionPrompt}
-                  getTiltRecoveryAdvice={getTiltRecoveryAdvice}
-                  classifyHandStrength={classifyHandStrength}
-                  estimateEquityVsRange={estimateEquityVsRange}
-                  getActionEVComparison={getActionEVComparison}
-                  getSolverLineComparison={getSolverLineComparison}
-                  generateHints={generateHints}
-                  getRunoutImpactPreview={getRunoutImpactPreview}
-                  getRangeConstructionDrill={getRangeConstructionDrill}
-                  getHandReadingDrill={getHandReadingDrill}
-                  getExploitativeAdjustments={getExploitativeAdjustments}
-                  getVarianceSimulator={getVarianceSimulator}
-                  getOptimalLineNarration={getOptimalLineNarration}
-                  // Phase 351+: Pre-decision hints & concept reminders
-                  getPreDecisionPreview={getPreDecisionPreview}
-                  getKeyConceptReminders={getKeyConceptReminders}
+                  onNavigateLinkedNodeInline={loadLinkedNodeInline}
                   // GTOW scoring props
                   moveClassification={moveClassification}
                   evLoss={evLoss}
@@ -5221,7 +4853,81 @@ function GodModeArenaInner({
                   onConfigClick={presetOnly ? null : handleConfigClick}
                   onTableConfigChange={handleTableConfigChange}
                   trainerConfig={resolvedTrainerConfig}
+                  customHotkeys={customHotkeys}
+                  onOpenMultiStreetSim={handleOpenMultiStreetSim}
+                  externalModalOpen={showMultiStreetSim}
                 />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  data-arena-live-announcer="true"
+                  style={{
+                    position: 'absolute',
+                    width: 1,
+                    height: 1,
+                    padding: 0,
+                    margin: -1,
+                    overflow: 'hidden',
+                    clip: 'rect(0, 0, 0, 0)',
+                    whiteSpace: 'nowrap',
+                    border: 0,
+                  }}
+                >
+                  {showFeedback
+                    ? `Hand ${questionNumber} of ${totalQuestions}: ${moveClassification || (feedbackResult === 'correct' ? 'Correct' : 'Incorrect')}.${evLossMeasured && Number.isFinite(Number(evLoss)) ? ` EV loss ${Math.abs(Number(evLoss)).toFixed(2)} big blinds.` : ''}`
+                    : `Hand ${questionNumber} of ${totalQuestions}, street ${currentStreet || 'flop'}${pvpMatchCode ? `, PvP match ${pvpMatchCode}` : ''}.`}
+                </div>
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '0 12px 12px',
+                    display: 'grid',
+                    gap: 8,
+                  }}
+                >
+                  {showFeedback && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 }}>
+                      <button
+                        type="button"
+                        data-play-full-hand-pio="true"
+                        onClick={handleOpenMultiStreetSim}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: 6,
+                          fontSize: 13,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          background: 'rgba(14, 165, 233, 0.22)',
+                          border: '1px solid #38bdf8',
+                          color: '#38bdf8',
+                        }}
+                      >
+                        Play Full Hand Vs. Pio
+                      </button>
+                    </div>
+                  )}
+                  <ArenaErgonomicsBar
+                    handHistory={ergonomicsHandHistory}
+                    spotPromptText={ergonomicsPromptText}
+                    verdictText={ergonomicsVerdictText}
+                    showFeedback={showFeedback}
+                    onThumbModeChange={setArenaThumbMode}
+                    onHotkeysChange={setCustomHotkeys}
+                    onSaveAndReview={handleFatigueSaveAndReview}
+                  />
+                </div>
+                {showMultiStreetSim && (
+                  <ArenaMultiStreetSimModal
+                    isOpen={showMultiStreetSim}
+                    onClose={handleCloseMultiStreetSim}
+                    heroCards={multiStreetSeedSpot.heroCards}
+                    boardCards={multiStreetSeedSpot.boardCards}
+                    potBb={multiStreetSeedSpot.potBb}
+                    stackBb={multiStreetSeedSpot.stackBb}
+                    seed={multiStreetSeedSpot.seed}
+                  />
+                )}
                 {answerSaveNotice}
                 {transitionNotice}
                 </>
@@ -5270,8 +4976,10 @@ function GodModeArenaInner({
             totalQuestions={totalQuestions}
             onAnswer={handleSubmitAnswer}
             showFeedback={showFeedback}
+            answerSaveState={answerSaveState}
             feedbackResult={feedbackResult}
             explanation={explanation}
+            structuredExplanation={structuredExplanation}
             moveClassification={moveClassification}
             evLoss={evLoss}
             evLossMeasured={evLossMeasured}
@@ -5298,12 +5006,25 @@ function GodModeArenaInner({
             handSummary={handSummary}
             onExit={onExit}
             difficultyLevel={computedDifficultyLevel}
-            // Phase 351+: Pre-decision hints
-            getPreDecisionPreview={getPreDecisionPreview}
-            getKeyConceptReminders={getKeyConceptReminders}
+            onConfigClick={presetOnly ? null : handleConfigClick}
+            onNavigateLinkedNodeInline={loadLinkedNodeInline}
             onTableConfigChange={handleTableConfigChange}
             trainerConfig={resolvedTrainerConfig}
+            customHotkeys={customHotkeys}
+            onOpenMultiStreetSim={handleOpenMultiStreetSim}
+            externalModalOpen={showMultiStreetSim}
           />
+          {showMultiStreetSim && (
+            <ArenaMultiStreetSimModal
+              isOpen={showMultiStreetSim}
+              onClose={handleCloseMultiStreetSim}
+              heroCards={multiStreetSeedSpot.heroCards}
+              boardCards={multiStreetSeedSpot.boardCards}
+              potBb={multiStreetSeedSpot.potBb}
+              stackBb={multiStreetSeedSpot.stackBb}
+              seed={multiStreetSeedSpot.seed}
+            />
+          )}
           {answerSaveNotice}
           {transitionNotice}
           </>

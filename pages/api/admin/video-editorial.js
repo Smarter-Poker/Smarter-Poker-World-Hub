@@ -1,5 +1,6 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 function clients() {
@@ -79,6 +80,12 @@ export default async function handler(req,res) {
       const result=await c.admin.rpc('fn_apply_video_editorial_action',{p_video_id:id,p_actor_id:user.id,p_action:action,p_expected_version:version,p_changes:req.body?.changes||{},p_reason:req.body?.reason||null});
       if (result.error) return res.status(result.error.message?.includes('version conflict')?409:400).json({error:result.error.message});
       if (action==='replay') await c.admin.rpc('fn_enqueue_video_enrichment',{p_video_id:id,p_generation:version+1});
+      if (action==='approve' || action==='restore') {
+        const ytId=result.data?.youtube_video_id || result.data?.video_id_youtube || null;
+        const urls=['/hub/video-library','/hub/video-library/archive'];
+        if (ytId) urls.push(`/hub/video-library/watch/${encodeURIComponent(String(ytId))}`);
+        await notifyPublishedUrls(urls);
+      }
       return res.status(200).json({record:result.data});
     }
     res.setHeader('Allow','GET, POST, PATCH'); return res.status(405).json({error:'Method not allowed'});

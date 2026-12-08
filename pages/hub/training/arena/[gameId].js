@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import useTrainingBus from '../../../../src/hooks/useTrainingBus';
 import { getAuthUser, getFreshAccessToken } from '../../../../src/lib/authUtils';
+import { authedFetch } from '../../../../src/lib/authUtils.js';
 import { getGameById } from '../../../../src/data/TRAINING_LIBRARY';
 import ErrorBanner from '../../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../../src/components/training/ConnectionToast';
@@ -71,17 +72,22 @@ class ArenaErrorBoundary extends React.Component {
     constructor(props) {
         super(props);
         this.state = { hasError: false, error: null, errorInfo: null };
+        this.handleResetBoundary = this.handleResetBoundary.bind(this);
     }
     static getDerivedStateFromError(error) {
         return { hasError: true, error };
     }
     componentDidCatch(error, errorInfo) {
         this.setState({ errorInfo });
-        console.warn('[ArenaErrorBoundary] Crash:', error?.message, error?.stack);
+        console.warn('[ArenaErrorBoundary] Crash:', error?.message);
+    }
+    handleResetBoundary() {
+        this.setState({ hasError: false, error: null, errorInfo: null });
     }
     render() {
         if (this.state.hasError) {
             const err = this.state.error;
+            const showDevDiagnostics = process.env.NODE_ENV !== 'production';
             return (
                 <div className="smarterdesign" style={{
                     minHeight: '100dvh',
@@ -91,32 +97,47 @@ class ArenaErrorBoundary extends React.Component {
                 }}>
                     <div className="sd-panel" style={{ maxWidth: 600, width: '100%', textAlign: 'center', padding: 24 }}>
                         <div style={{ fontSize: 40, marginBottom: 12, color: '#86daff' }}>▲</div>
-                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>Arena Crash Detected</h2>
+                        <h2 style={{ color: '#f2f7ff', fontSize: 22, marginBottom: 12, fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)" }}>Arena Session Interrupted</h2>
                         <div style={{
                             background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
                             padding: 14, textAlign: 'left', fontSize: 13,
                             whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                             maxHeight: 260, overflow: 'auto', marginBottom: 16,
                         }}>
-                            <div style={{ color: '#fca5a5', fontWeight: 700, marginBottom: 8 }}>
-                                {err?.message || 'Unknown error'}
+                            <div style={{ color: '#fca5a5', fontWeight: 700, marginBottom: showDevDiagnostics ? 8 : 0 }}>
+                                {showDevDiagnostics
+                                    ? (err?.message || 'Unexpected rendering error')
+                                    : 'The training table encountered an unexpected error. Reset the table or reload to resume.'}
                             </div>
-                            <div style={{ color: '#94a3b8', fontSize: 12 }}>
-                                {err?.stack?.substring(0, 800) || 'No stack trace'}
-                            </div>
-                            {this.state.errorInfo?.componentStack && (
-                                <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 8 }}>
-                                    {this.state.errorInfo.componentStack.substring(0, 500)}
-                                </div>
+                            {showDevDiagnostics && (
+                                <>
+                                    <div style={{ color: '#94a3b8', fontSize: 12 }}>
+                                        {err?.stack?.substring(0, 800) || 'No stack trace'}
+                                    </div>
+                                    {this.state.errorInfo?.componentStack && (
+                                        <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 8 }}>
+                                            {this.state.errorInfo.componentStack.substring(0, 500)}
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
-                        <button
-                            type="button"
-                            className="sd-button sd-primary"
-                            onClick={() => window.location.reload()}
-                        >
-                            Reload Arena
-                        </button>
+                        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                className="sd-button sd-primary"
+                                onClick={this.handleResetBoundary}
+                            >
+                                Try Recovering Table
+                            </button>
+                            <button
+                                type="button"
+                                className="sd-button"
+                                onClick={() => window.location.reload()}
+                            >
+                                Reload Arena
+                            </button>
+                        </div>
                     </div>
                 </div>
             );
@@ -156,11 +177,54 @@ export default function TrainingArenaPage() {
         return () => window.removeEventListener('sp-training-synced-hand', onSyncedHand);
     }, []);
 
+    const [serverDrillPack, setServerDrillPack] = useState(null);
+
+    useEffect(() => {
+        if (!router.isReady) {
+            setServerDrillPack(null);
+            return undefined;
+        }
+        const rawPack = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
+        if (!rawPack || rawPack.startsWith('sp1.')) {
+            setServerDrillPack(null);
+            return undefined;
+        }
+        let cancelled = false;
+        authedFetch(`/api/training/drill-pack?pack=${encodeURIComponent(rawPack)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+                if (cancelled) return;
+                if (json?.success && json?.pack) {
+                    const p = json.pack;
+                    setServerDrillPack({
+                        title: p.title || 'Shared GTO Drill Pack',
+                        gameId: p.gameId || null,
+                        variant: p.variant || null,
+                        format: p.format || null,
+                        targetStreet: p.street && p.street !== 'all' ? p.street : null,
+                        heroPosition: p.position && p.position !== 'all' ? p.position : null,
+                        stackDepthBb: Number(p.stackDepth) || 100,
+                        questionsCount: Number(p.handCount) || 12,
+                        studyMode: p.mode && p.mode !== 'standard' ? p.mode : null,
+                        creatorName: p.creatorName || null,
+                        drillPackToken: rawPack,
+                    });
+                } else {
+                    setServerDrillPack(null);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setServerDrillPack(null);
+            });
+        return () => { cancelled = true; };
+    }, [router.isReady, router.query.pack]);
+
     const sharedDrillPack = useMemo(() => {
         if (!router.isReady) return null;
         const rawPack = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
-        return rawPack ? decodeSharedDrillPack(rawPack) : null;
-    }, [router.isReady, router.query.pack]);
+        if (!rawPack) return null;
+        return decodeSharedDrillPack(rawPack) || serverDrillPack;
+    }, [router.isReady, router.query.pack, serverDrillPack]);
 
     const coopStudyRoom = useMemo(() => {
         if (!router.isReady) return null;
@@ -215,7 +279,28 @@ export default function TrainingArenaPage() {
                 : router.query.duelRole === 'challenger'
                     ? 'challenger'
                     : null;
-            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment) {
+            const rawArtifactId = typeof router.query.artifactId === 'string' ? router.query.artifactId.trim() : '';
+            const artifactId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawArtifactId)
+                ? rawArtifactId
+                : null;
+            const holding = typeof router.query.holding === 'string' && router.query.holding.trim()
+                ? router.query.holding.trim()
+                : null;
+            const rawStudyMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
+            const studyMode = ['adaptive', 'strict_rng'].includes(rawStudyMode)
+                ? rawStudyMode
+                : (sharedDrillPack?.studyMode || null);
+            const exploitPreset = typeof router.query.preset === 'string' ? router.query.preset.trim() : '';
+            const rawPackQuery = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
+            const drillPackToken = rawPackQuery && !rawPackQuery.startsWith('sp1.') ? rawPackQuery : (sharedDrillPack?.drillPackToken || null);
+            const matchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
+                ? router.query.matchCode.trim().toUpperCase()
+                : null;
+            const rawShotClock = Number.parseInt(String(router.query.shotClockSec || ''), 10);
+            const shotClockSec = matchCode
+                ? (Number.isFinite(rawShotClock) && rawShotClock >= 5 && rawShotClock <= 60 ? rawShotClock : 15)
+                : null;
+            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !exploitPreset && !drillPackToken && !matchCode) {
                 return { config: null, error: null };
             }
             return {
@@ -249,6 +334,12 @@ export default function TrainingArenaPage() {
                     ...(duelToken ? { duelToken } : {}),
                     ...(duelRole ? { duelRole } : {}),
                     ...(syncedHandId ? { syncedHandId } : {}),
+                    ...(artifactId ? { artifactId } : {}),
+                    ...(holding ? { holding } : {}),
+                    ...(studyMode ? { studyMode } : {}),
+                    ...(exploitPreset ? { exploitPreset } : {}),
+                    ...(drillPackToken ? { drillPackToken } : {}),
+                    ...(matchCode ? { matchCode, shotClockSec: shotClockSec || 15 } : {}),
                 },
                 error: null,
             };
@@ -262,9 +353,22 @@ export default function TrainingArenaPage() {
 
     useEffect(() => {
         if (!router.isReady || !gameId) return;
-        setResolvedSessionId(
-            sessionId || `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-        );
+        if (typeof sessionId === 'string' && sessionId) {
+            setResolvedSessionId(sessionId);
+            return;
+        }
+        const launchId = globalThis.crypto?.randomUUID
+            ? `session-${globalThis.crypto.randomUUID()}`
+            : `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        setResolvedSessionId(launchId);
+        if (router.query.start === '1') {
+            // Anchor this launch to the current history entry so refresh can
+            // recover its exact attempt while a new Play creates a new entry.
+            void router.replace({
+                pathname: router.pathname,
+                query: { ...router.query, session: launchId },
+            }, undefined, { shallow: true, scroll: false }).catch(() => {});
+        }
     }, [router.isReady, gameId, sessionId]);
 
     // Resolve user ID.
@@ -398,7 +502,7 @@ export default function TrainingArenaPage() {
             });
 
             try {
-                const res = await fetch('/api/assistant/leaks/review', {
+                const res = await authedFetch('/api/assistant/leaks/review', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

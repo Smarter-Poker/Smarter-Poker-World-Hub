@@ -183,26 +183,60 @@ const CACHE_TTL_MS = 60000; // 60 seconds
 async function handler(req, res) {
     try {
       if (req.method !== 'GET') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Allow', 'GET');
         return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
+
+      // Include platform CST business day in the cache key using ONLY known query keys
+      // so arbitrary random query parameters cannot evict the 200-entry routeCache.
+      const KNOWN_EC_KEYS = [
+        'date', 'calMonth', 'dateRange', 'type', 'game', 'state', 'city', 'search',
+        'minBuyin', 'maxBuyin', 'minGuaranteed', 'lat', 'lng', 'radius', 'sort',
+        'limit', 'offset', 'compact', 'tour', 'venue_id',
+      ];
+      const cacheDayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+      const sortedQuery = KNOWN_EC_KEYS
+        .filter((k) => req.query && req.query[k] !== undefined && req.query[k] !== '')
+        .map((k) => [k, req.query[k]]);
+      const routeCacheKey = `${cacheDayKey}:${JSON.stringify(sortedQuery)}`;
+
+      const computeWeakEtag = (obj) => {
+        const rawStr = JSON.stringify(obj);
+        let h1 = 0x811c9dc5;
+        let h2 = 5381;
+        for (let i = 0; i < rawStr.length; i += 1) {
+          const c = rawStr.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193);
+          h2 = ((h2 << 5) + h2) ^ c;
+        }
+        return `W/"ec-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}-${rawStr.length}"`;
+      };
+
       // CDN cache: Dynamic real-time capability override
+      res.setHeader('Vary', 'Accept-Encoding');
       if (req.query._rt) {
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
       } else {
-        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=1800');
         
         // Memory Cache Check
-        const cacheKey = JSON.stringify(req.query);
-        if (routeCache.has(cacheKey)) {
-          const cached = routeCache.get(cacheKey);
+        if (routeCache.has(routeCacheKey)) {
+          const cached = routeCache.get(routeCacheKey);
           if (Date.now() - cached.time < CACHE_TTL_MS) {
+            if (cached.etag) {
+              res.setHeader('ETag', cached.etag);
+              const inm = String(req.headers?.['if-none-match'] || '').trim();
+              if (inm && inm === cached.etag && typeof res.end === 'function') {
+                return res.status(304).end();
+              }
+            }
             return res.status(200).json(cached.data);
           }
         }
       }
-
-      if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     let {
       day,
@@ -212,6 +246,8 @@ async function handler(req, res) {
       city,
       lat, lng, radius = '100',
       minBuyin, maxBuyin,
+      minGuaranteed,
+      compact,
       gameType,
       eventType = 'all',
       search,
@@ -242,12 +278,15 @@ async function handler(req, res) {
     calMonth = safeString(calMonth);
 
     if (date && !isValidIsoDate(date)) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'date must be a valid YYYY-MM-DD date' });
     }
     if (calMonth && !isValidIsoMonth(calMonth)) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'calMonth must be a valid YYYY-MM month' });
     }
     if (date && calMonth) {
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ success: false, error: 'Use either date or calMonth, not both' });
     }
 
@@ -264,9 +303,10 @@ async function handler(req, res) {
     const parsedLimit = Math.max(1, Math.min(parseInt(limit) || 200, responseLimit));
     const userLat = parseFloat(lat);
     const userLng = parseFloat(lng);
-    const hasGps = !isNaN(userLat) && !isNaN(userLng);
+    const hasGps = Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 90 && Math.abs(userLng) <= 180;
     const hasExplicitRadius = hasGps && req.query.radius != null;
-    const maxRadius = parseFloat(radius) || 100;
+    const rawRad = parseFloat(radius);
+    const maxRadius = Number.isFinite(rawRad) && rawRad > 0 ? Math.min(rawRad, 500) : 100;
 
     // Determine date range for projection (server-local midnight of the
     // platform date; getDateKey reads the same local fields back).
@@ -356,17 +396,118 @@ async function handler(req, res) {
     // only `{ data }`, so an error produced `undefined`, the loop broke, and the
     // response still said success:true / total:0.
     const sourceDegraded = { venues: false, daily: false, series: false, tour: false, home: false };
+
+    // Fetch all independent calendar tables concurrently (venues + active event
+    // sources) rather than sequentially. Five sequential paginated PostgREST scans
+    // previously exceeded 4.7s on cold misses and tripped SSR's deadline into an
+    // empty uncached fallback.
+    const includeDaily = eventType === 'all' || eventType === 'daily';
+    const includeSeries = eventType === 'all' || eventType === 'series';
+    const includeTour = eventType === 'all' || eventType === 'tour';
+    const includeHome = eventType === 'all' || eventType === 'home_game';
+    const runSafeFetch = (fn) =>
+      Promise.resolve()
+        .then(fn)
+        .catch((err) => ({ __threw: err }));
+
+    const buildVenueQuery = () => {
+      let query = sb.from('poker_venues')
+        .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id')
+        .eq('is_active', true)
+        .order('id', { ascending: true });
+      if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
+      if (safeCity) query = query.ilike('city', `%${safeCity}%`);
+      return query;
+    };
+    const buildDailyQuery = () => {
+      let query = sb.from('venue_daily_tournaments')
+        // Keep `is_recurring`: expanded child rows have concrete dates but
+        // still depend on the freshness of their weekly source template.
+        .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
+        .eq('is_active', true)
+        .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .order('id', { ascending: true });
+      const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+      const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+      if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
+      if (search) {
+        const s = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
+        if (s) query = query.or(`venue_name.ilike.%${s}%,tournament_name.ilike.%${s}%`);
+      }
+      return query;
+    };
+    const buildSeriesQuery = () => {
+      let query = sb.from('poker_series')
+        .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, series_type, events_count, is_featured, short_name, logo_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
+        .not('start_date', 'is', null)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .in('data_quality', SERVABLE_SERIES_QUALITIES)
+        .order('id', { ascending: true });
+      if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
+      if (safeCity) query = query.ilike('city', `%${safeCity}%`);
+      if (safeGameType && safeGameType !== 'all') query = query.ilike('series_type', `%${safeGameType}%`);
+      if (search) {
+        const ss = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
+        if (ss) query = query.or(`series_name.ilike.%${ss}%,venue_name.ilike.%${ss}%`);
+      }
+      return query;
+    };
+    const buildTourQuery = () => {
+      let query = sb.from('tour_stop_events')
+        .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_name, start_date, start_time, buy_in, game_type, guarantee, is_main_event, is_high_roller, scrape_timestamp')
+        .in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES)
+        // A calendar row must be bound to a source-owned event date.
+        // Undated stop summaries belong on the tour detail surface; if
+        // admitted here they appear in every requested calendar window.
+        .not('start_date', 'is', null)
+        .order('id', { ascending: true });
+      if (safeState) query = query.ilike('stop_state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
+      const parsedMinBuyin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+      const parsedMaxBuyin = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+      if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+      if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+      if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
+      if (search) {
+        const ts = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
+        if (ts) query = query.or(`event_name.ilike.%${ts}%,stop_name.ilike.%${ts}%,stop_venue.ilike.%${ts}%`);
+      }
+      return query;
+    };
+    const buildHomeGameQuery = () => sb
+      .from('commander_home_games')
+      .select(`id, title, game_type, stakes, buyin_min, buyin_max, scheduled_date, start_time,
+               max_players, rsvp_yes, status, format,
+               group:commander_home_groups!inner ( id, club_code, name, city, state, latitude, longitude,
+                 profile_photo_url, is_private, is_active, last_activity_at, created_at,
+                 visibility_override_until )`)
+      .eq('format', 'tournament')
+      .in('status', ['scheduled', 'confirmed', 'in_progress'])
+      .gte('scheduled_date', rangeStartKey)
+      .lte('scheduled_date', rangeEndKey)
+      .eq('group.is_private', false)
+      .eq('group.is_active', true)
+      .order('id', { ascending: true });
+
+    const [
+      prefetchedVenueResult,
+      prefetchedDailyResult,
+      prefetchedSeriesResult,
+      prefetchedTourResult,
+      prefetchedHomeResult,
+    ] = await Promise.all([
+      runSafeFetch(() => fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })),
+      includeDaily ? runSafeFetch(() => fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 4 })) : Promise.resolve(null),
+      includeSeries ? runSafeFetch(() => fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
+      includeTour ? runSafeFetch(() => fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 3 })) : Promise.resolve(null),
+      includeHome ? runSafeFetch(() => fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS, concurrency: 2 })) : Promise.resolve(null),
+    ]);
+
     try {
-      const buildVenueQuery = () => {
-        let query = sb.from('poker_venues')
-          .select('id, name, city, state, latitude, longitude, logo_url, venue_type, timezone, is_active, is_suppressed, canonical_venue_id')
-          .eq('is_active', true)
-          .order('id', { ascending: true });
-        if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
-        if (safeCity) query = query.ilike('city', `%${safeCity}%`);
-        return query;
-      };
-      const venueResult = await fetchAllRows(buildVenueQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS });
+      if (prefetchedVenueResult?.__threw) throw prefetchedVenueResult.__threw;
+      const venueResult = prefetchedVenueResult;
       if (venueResult.error || venueResult.truncated) {
         sourceDegraded.venues = true;
         console.warn('[events-calendar] poker_venues incomplete:', venueResult.error?.message || `exceeded ${CALENDAR_SOURCE_MAX_ROWS} rows`);
@@ -426,27 +567,10 @@ async function handler(req, res) {
     // SOURCE 1: Daily Tournaments (recurring + dated)
     // ──────────────────────────────────────────────────────────────
     let dailyEvents = [];
-    if (eventType === 'all' || eventType === 'daily') {
+    if (includeDaily) {
       try {
-        const buildDailyQuery = () => {
-          let query = sb.from('venue_daily_tournaments')
-            // Keep `is_recurring`: expanded child rows have concrete dates but
-            // still depend on the freshness of their weekly source template.
-            .select('id, venue_id, venue_name, day_of_week, start_time, buy_in, game_type, tournament_name, guaranteed, starting_stack, format, event_date, source_url, scrape_source, scrape_html_hash, scrape_batch_id, scrape_timestamp, last_scraped, data_quality, human_verified, is_recurring, flags')
-            .eq('is_active', true)
-            .in('data_quality', ['scraped_verified', 'scraped_inferred', 'manual_research'])
-            .or('is_suppressed.is.null,is_suppressed.eq.false')
-            .order('id', { ascending: true });
-          if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin));
-          if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin));
-          if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
-          if (search) {
-            const s = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
-            if (s) query = query.or(`venue_name.ilike.%${s}%,tournament_name.ilike.%${s}%`);
-          }
-          return query;
-        };
-        const dailyResult = await fetchAllRows(buildDailyQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS });
+        if (prefetchedDailyResult?.__threw) throw prefetchedDailyResult.__threw;
+        const dailyResult = prefetchedDailyResult;
         const dtRows = dailyResult.error || dailyResult.truncated ? [] : dailyResult.rows;
         if (dailyResult.error || dailyResult.truncated) {
           sourceDegraded.daily = true;
@@ -550,25 +674,10 @@ async function handler(req, res) {
     // SOURCE 2: Poker Series
     // ──────────────────────────────────────────────────────────────
     let seriesEvents = [];
-    if (eventType === 'all' || eventType === 'series') {
+    if (includeSeries) {
       try {
-        const buildSeriesQuery = () => {
-          let query = sb.from('poker_series')
-            .select('id, series_name, venue_name, venue_id, city, state, start_date, end_date, buy_in_min, buy_in_max, main_event_buyin, total_guaranteed, main_event_guaranteed, tour_code, series_type, events_count, is_featured, short_name, logo_url, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id, data_quality, is_suppressed')
-            .not('start_date', 'is', null)
-            .or('is_suppressed.is.null,is_suppressed.eq.false')
-            .in('data_quality', SERVABLE_SERIES_QUALITIES)
-            .order('id', { ascending: true });
-          if (safeState) query = query.ilike('state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
-          if (safeCity) query = query.ilike('city', `%${safeCity}%`);
-          if (safeGameType && safeGameType !== 'all') query = query.ilike('series_type', `%${safeGameType}%`);
-          if (search) {
-            const ss = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
-            if (ss) query = query.or(`series_name.ilike.%${ss}%,venue_name.ilike.%${ss}%`);
-          }
-          return query;
-        };
-        const seriesResult = await fetchAllRows(buildSeriesQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS });
+        if (prefetchedSeriesResult?.__threw) throw prefetchedSeriesResult.__threw;
+        const seriesResult = prefetchedSeriesResult;
         const seriesRows = seriesResult.error || seriesResult.truncated ? [] : seriesResult.rows;
         if (seriesResult.error || seriesResult.truncated) {
           sourceDegraded.series = true;
@@ -665,28 +774,10 @@ async function handler(req, res) {
     // SOURCE 3: Tour Stop Events
     // ──────────────────────────────────────────────────────────────
     let tourEvents = [];
-    if (eventType === 'all' || eventType === 'tour') {
+    if (includeTour) {
       try {
-        const buildTourQuery = () => {
-          let query = sb.from('tour_stop_events')
-            .select('id, tour_code, stop_name, stop_venue, stop_city, stop_state, event_name, start_date, start_time, buy_in, game_type, guarantee, is_main_event, is_high_roller, scrape_timestamp')
-            .in('data_quality', SERVABLE_TOUR_EVENT_QUALITIES)
-            // A calendar row must be bound to a source-owned event date.
-            // Undated stop summaries belong on the tour detail surface; if
-            // admitted here they appear in every requested calendar window.
-            .not('start_date', 'is', null)
-            .order('id', { ascending: true });
-          if (safeState) query = query.ilike('stop_state', safeState.length === 2 ? safeState.toUpperCase() : `%${safeState}%`);
-          if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin));
-          if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin));
-          if (safeGameType && safeGameType !== 'all') query = query.ilike('game_type', `%${safeGameType}%`);
-          if (search) {
-            const ts = search.replace(/[()'"`,;%_\\]/g, '').trim().slice(0, 200);
-            if (ts) query = query.or(`event_name.ilike.%${ts}%,stop_name.ilike.%${ts}%,stop_venue.ilike.%${ts}%`);
-          }
-          return query;
-        };
-        const tourResult = await fetchAllRows(buildTourQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS });
+        if (prefetchedTourResult?.__threw) throw prefetchedTourResult.__threw;
+        const tourResult = prefetchedTourResult;
         const tourRows = tourResult.error || tourResult.truncated ? [] : tourResult.rows;
         if (tourResult.error || tourResult.truncated) {
           sourceDegraded.tour = true;
@@ -760,24 +851,11 @@ async function handler(req, res) {
     // grid-protected coordinates and whole-mile public distances.
     // ──────────────────────────────────────────────────────────────
     let homeEvents = [];
-    if (eventType === 'all' || eventType === 'home_game') {
+    if (includeHome) {
       try {
         const HG_INACTIVITY_MS = 45 * 24 * 60 * 60 * 1000;
-        const buildHomeGameQuery = () => sb
-          .from('commander_home_games')
-          .select(`id, title, game_type, stakes, buyin_min, buyin_max, scheduled_date, start_time,
-                   max_players, rsvp_yes, status, format,
-                   group:commander_home_groups!inner ( id, club_code, name, city, state, latitude, longitude,
-                     profile_photo_url, is_private, is_active, last_activity_at, created_at,
-                     visibility_override_until )`)
-          .eq('format', 'tournament')
-          .in('status', ['scheduled', 'confirmed'])
-          .gte('scheduled_date', rangeStartKey)
-          .lte('scheduled_date', rangeEndKey)
-          .eq('group.is_private', false)
-          .eq('group.is_active', true)
-          .order('id', { ascending: true });
-        const homeResult = await fetchAllRows(buildHomeGameQuery, { maxRows: CALENDAR_SOURCE_MAX_ROWS });
+        if (prefetchedHomeResult?.__threw) throw prefetchedHomeResult.__threw;
+        const homeResult = prefetchedHomeResult;
         const hgRows = homeResult.error || homeResult.truncated ? [] : homeResult.rows;
         if (homeResult.error || homeResult.truncated) {
           sourceDegraded.home = true;
@@ -815,8 +893,16 @@ async function handler(req, res) {
             } else if (hasExplicitRadius && (publicGeo.lat == null || publicGeo.lng == null)) {
               continue;
             }
-            if (minBuyin && !(hg.buyin_min >= parseInt(minBuyin))) continue;
-            if (maxBuyin && hg.buyin_min != null && hg.buyin_min > parseInt(maxBuyin)) continue;
+            const parsedHgMin = minBuyin != null && minBuyin !== '' ? parseInt(minBuyin, 10) : NaN;
+            const parsedHgMax = maxBuyin != null && maxBuyin !== '' ? parseInt(maxBuyin, 10) : NaN;
+            if (Number.isFinite(parsedHgMin) && !(hg.buyin_min >= parsedHgMin)) continue;
+            if (Number.isFinite(parsedHgMax) && hg.buyin_min != null && hg.buyin_min > parsedHgMax) continue;
+            const hgNormGame = normalizeGameType(hg.game_type);
+            if (safeGameType && safeGameType !== 'all' && !String(hgNormGame || '').toLowerCase().includes(safeGameType.toLowerCase())) continue;
+            if (search) {
+              const hs = String(search).trim().toLowerCase();
+              if (hs && !homeEventName.toLowerCase().includes(hs) && !homeVenueName.toLowerCase().includes(hs) && !String(g.city || '').toLowerCase().includes(hs)) continue;
+            }
 
             homeEvents.push({
               source: 'home_game',
@@ -854,6 +940,15 @@ async function handler(req, res) {
     }
 
     let allEvents = [...dailyEvents, ...seriesEvents, ...tourEvents, ...homeEvents];
+
+    // Optional minimum guaranteed prize pool filter (?minGuaranteed=10000)
+    const minGtdNum = Number(safeString(minGuaranteed));
+    if (Number.isFinite(minGtdNum) && minGtdNum > 0) {
+      allEvents = allEvents.filter((e) => {
+        const g = Number(e.guaranteed ?? e.guarantee ?? 0);
+        return Number.isFinite(g) && g >= minGtdNum;
+      });
+    }
 
     // [EC-DAY FIX] The documented ?day= filter was parsed but never applied —
     // callers asking for Monday got every weekday back. Filter the projected
@@ -959,9 +1054,17 @@ async function handler(req, res) {
       }
     }
 
+    const compactMode = safeString(compact) === '1';
+    const outputEvents = compactMode
+      ? paginatedEvents.map((e) => {
+          const { last_verified, source_event_id, ...rest } = e;
+          return rest;
+        })
+      : paginatedEvents;
+
     const responsePayload = {
       success: true,
-      events: paginatedEvents,
+      events: outputEvents,
       total: totalCount,
       offset: parsedOffset,
       limit: parsedLimit,
@@ -979,7 +1082,7 @@ async function handler(req, res) {
         avgBuyin: buyInCount > 0 ? Math.round(buyInSum / buyInCount) : 0,
         minBuyin: buyInCount > 0 ? buyInMin : 0,
         maxBuyin: buyInCount > 0 ? buyInMax : 0,
-        byGameType: gameTypes,
+        byGameType: compactMode ? undefined : gameTypes,
       },
     };
 
@@ -990,15 +1093,21 @@ async function handler(req, res) {
       res.setHeader('Cache-Control', 'no-store');
     }
 
-    // Store in node-memory cache if not explicitly avoiding it
+    let etag = null;
     if (!req.query._rt && !isDegraded) {
-      const cacheKey = JSON.stringify(req.query);
-      routeCache.set(cacheKey, { time: Date.now(), data: responsePayload });
+      etag = computeWeakEtag(responsePayload);
+      res.setHeader('ETag', etag);
+      routeCache.set(routeCacheKey, { time: Date.now(), data: responsePayload, etag });
       
       // Cleanup cache if it grows too large (prevent memory leak)
       if (routeCache.size > 200) {
         const oldestKey = routeCache.keys().next().value;
         routeCache.delete(oldestKey);
+      }
+
+      const inm = String(req.headers?.['if-none-match'] || '').trim();
+      if (inm && inm === etag && typeof res.end === 'function') {
+        return res.status(304).end();
       }
     }
 

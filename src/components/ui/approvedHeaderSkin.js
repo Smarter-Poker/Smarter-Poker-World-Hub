@@ -31,7 +31,13 @@ export const approvedHeaderCss = `
   --sp-header-surface-height: ${approvedHeaderSurfaceHeight};
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 32fr) minmax(0, 28fr) minmax(0, 40fr);
+  /* The side tracks are equal, so the wordmark's centre is the header's
+     centre at every width (owner, 2026-12-02: "Smarter.Poker should be
+     directly in the middle", with larger left controls). */
+  /* Each side track also never shrinks below the room its action buttons
+     need, so narrow widths give up wordmark width, never touch targets or
+     the centre line. */
+  grid-template-columns: minmax(calc(var(--sp-header-action-count) * 44px + 16px), 100fr) minmax(0, 78fr) minmax(calc(var(--sp-header-action-count) * 44px + 16px), 100fr);
   grid-template-rows: minmax(44px, 1fr);
   align-items: center;
   width: 100%;
@@ -40,13 +46,14 @@ export const approvedHeaderCss = `
   box-sizing: border-box;
   overflow: hidden;
   isolation: isolate;
+  --sp-header-rim: linear-gradient(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a);
   border: 3px solid transparent;
   border-radius: clamp(14px, 2vw, 30px);
   background: url('${approvedHeaderAssets.leather.webp}') center / 360px 360px padding-box,
-    linear-gradient(180deg, #fff 0%, #8c9195 8%, #202427 18%, #dce0e3 32%, #3b4043 52%, #fff 82%, #6c7479 91%, #e0e4e7 100%) border-box;
-  box-shadow: inset 0 0 0 1px #13181b, inset 0 0 0 3px #6a6e70, inset 0 0 0 4px #000;
+    var(--sp-header-rim) border-box;
+  box-shadow: inset 0 0 0 1px #484848, inset 0 0 0 3px #131313, inset 0 0 0 4px #000;
   background-image: ${imageSet(approvedHeaderAssets.leather)},
-    linear-gradient(180deg, #fff 0%, #8c9195 8%, #202427 18%, #dce0e3 32%, #3b4043 52%, #fff 82%, #6c7479 91%, #e0e4e7 100%);
+    var(--sp-header-rim);
   color: #fff;
   line-height: 1;
 }
@@ -216,7 +223,7 @@ export const approvedHeaderCss = `
 }
 @media (max-width: 599px) {
   .sp-header-frame {
-    grid-template-columns: minmax(0, 30fr) minmax(0, 26fr) minmax(0, 44fr);
+    grid-template-columns: minmax(calc(var(--sp-header-action-count) * 24px + 6px), 100fr) minmax(0, 63fr) minmax(calc(var(--sp-header-action-count) * 24px + 6px), 100fr);
     border-radius: 14px;
     background-size: 240px 240px, auto;
   }
@@ -225,7 +232,7 @@ export const approvedHeaderCss = `
     padding-right: 2px;
     gap: 1px;
   }
-  .sp-header-brand { padding: 0 8%; height: 72%; }
+  .sp-header-brand { padding: 0 7%; height: 72%; }
   .sp-header-brand::before { width: 3px; left: 2%; }
   .sp-header-brand::after { width: 3px; right: 2%; }
   .sp-header-actions { padding-left: 2px; gap: 1px; }

@@ -12,6 +12,7 @@ import { useModalHistory } from '../../hooks/useModalHistory';
 import { useScrimDismiss } from '../../hooks/useScrimDismiss';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabase';
+import toast from '../../stores/toastStore';
 import { filterPlayers, playerNoteRecord } from '../../lib/bankroll/playerNotesSearch.mjs';
 
 const PLAYER_TYPE_LABELS = {
@@ -38,7 +39,11 @@ export default function PlayerNotes({ userId }) {
     const [loadError, setLoadError] = useState(null);
 
     useEffect(() => {
-        if (userId) loadPlayers();
+        if (!userId) {
+            setIsLoading(false);
+            return;
+        }
+        loadPlayers();
     }, [userId]);
 
     async function loadPlayers() {
@@ -222,6 +227,7 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
                     .from('bankroll_ledger')
                     .select('stakes')
                     .eq('user_id', userId)
+                    .eq('is_revision', false)
                     .not('stakes', 'is', null);
                 if (stakesData) {
                     const unique = [...new Set(stakesData.map(d => d.stakes).filter(Boolean))].sort();
@@ -262,11 +268,11 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
 
         // Validate file
         if (!file.type.startsWith('image/')) {
-            alert('Please select an image file');
+            toast.error('Please Select An Image File');
             return;
         }
         if (file.size > 5 * 1024 * 1024) {
-            alert('Image must be under 5MB');
+            toast.error('Image Must Be Under 5MB');
             return;
         }
 
@@ -278,7 +284,7 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
             const { data, error } = await supabase.storage
                 .from('player-photos')
                 .upload(fileName, file, {
-                    cacheControl: '3600',
+                    cacheControl: '31536000',
                     upsert: false,
                 });
 
@@ -291,7 +297,7 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
             setFormData(prev => ({ ...prev, photo_url: urlData.publicUrl }));
         } catch (err) {
             console.warn('[PlayerModal] Upload error:', err);
-            alert('Upload failed: ' + (err.message || 'Unknown error'));
+            toast.error('Upload Failed: ' + (err.message || 'Unknown Error'));
         }
         setIsUploading(false);
         // Reset file input so same file can be re-selected
@@ -302,6 +308,7 @@ function PlayerModal({ player, userId, onClose, onSave, onDelete }) {
     // used to log the error, close the sheet and reload, so the notes were
     // simply gone with nothing on screen to say so.
     async function handleSave() {
+        if (isSaving) return;
         const { record, error: invalid } = playerNoteRecord(formData);
         if (invalid) { setSaveError(invalid); return; }
 

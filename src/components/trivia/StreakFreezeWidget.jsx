@@ -634,7 +634,7 @@ export default function StreakFreezeWidget({
                             <button
                                 type="button"
                                 className={styles.actionButton}
-                                disabled={!online || loading || submitting || atMaxCapacity || knownInsufficientBalance}
+                                disabled={!online || loading || submitting || atMaxCapacity || knownInsufficientBalance || Boolean(readError && !inventory)}
                                 onClick={beginConfirmation}
                             >
                                 {atMaxCapacity

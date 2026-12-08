@@ -20,6 +20,7 @@
  * be New York's clock for every viewer and venue, so after 9 PM Pacific a
  * West Coast "today" was tomorrow, and on Saturday "Friday" meant next week.
  */
+import crypto from 'node:crypto';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import tournamentVenues from '../../../data/tournament-venues.json';
@@ -35,6 +36,8 @@ import {
   isServableDailyTournamentRow,
   isServableDailyTournamentStartTime,
   matchesHomeGameTournamentFilters,
+  normalizeTournamentGuarantee,
+  sanitizePublicTournamentRow,
 } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { applyListedRoomFilter } from '../../../src/lib/poker-near-me/listedRooms.mjs';
 import { redactPublicVenue } from '../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
@@ -129,12 +132,18 @@ async function handler(req, res) {
               venue_ids: _venue_ids,
               starts_after_min: _starts_after_min,
               starts_before_min: _starts_before_min,
+              include_groups: _include_groups,
+              compact: _compact,
               limit: _limit = 999
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?day[]=A&day[]=B as an array.
           // Pass to ilike as [object Array] which silently breaks the filter.
           const safeStr = (v) => Array.isArray(v) ? v[0] : v;
+          const includeGroupsRaw = String(safeStr(_include_groups) || '').toLowerCase();
+          const includeGroups = includeGroupsRaw === '1' || includeGroupsRaw === 'true';
+          const compactRaw = String(safeStr(_compact) || '').toLowerCase();
+          const compactMode = compactRaw === '1' || compactRaw === 'true';
           const day = safeStr(_day);
           const exact_date = safeStr(_exact_date);
           const state = safeStr(_state);
@@ -216,6 +225,7 @@ async function handler(req, res) {
                       },
                       tournaments: [],
                       byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                      stateCounts: {},
                       byState: {},
                       stats: { total: 0 },
                   });
@@ -323,9 +333,18 @@ async function handler(req, res) {
               }
               if (safeVenue) query = query.ilike('venue_name', `%${safeVenue}%`);
               if (safeGameType) query = query.ilike('game_type', `%${safeGameType}%`);
-              if (minGuaranteed) query = query.gte('guaranteed', parseInt(minGuaranteed, 10) || 0);
-              if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin, 10) || 0);
-              if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin, 10) || 100000);
+              if (minGuaranteed) {
+                  const parsedMinGtd = parseInt(minGuaranteed, 10);
+                  if (Number.isFinite(parsedMinGtd) && parsedMinGtd >= 0) query = query.gte('guaranteed', parsedMinGtd);
+              }
+              if (minBuyin !== undefined && minBuyin !== '') {
+                  const parsedMinBuyin = parseInt(minBuyin, 10);
+                  if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+              }
+              if (maxBuyin !== undefined && maxBuyin !== '') {
+                  const parsedMaxBuyin = parseInt(maxBuyin, 10);
+                  if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+              }
               return query.order('buy_in', { ascending: true }).order('id', { ascending: true });
           };
 
@@ -361,6 +380,7 @@ async function handler(req, res) {
                   },
                   tournaments: [],
                   byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                  stateCounts: {},
                   byState: {},
                   stats: { total: 0 },
               });
@@ -400,7 +420,7 @@ async function handler(req, res) {
               for (let i = 0; i < scheduleVenueIds.length; i += CHUNK) {
                   const { data: pvRows, error: pvError } = await applyListedRoomFilter(getSupabase()
                       .from('poker_venues')
-                      .select('id, state, city, timezone, address, zip, source, data_quality'))
+                      .select('id, state, city, timezone, address, zip, source, data_quality, logo_url, profile_photo_url'))
                       .in('id', scheduleVenueIds.slice(i, i + CHUNK));
                   if (pvError) throw pvError;
                   // The room's street address and ZIP travel with its rows so
@@ -424,6 +444,7 @@ async function handler(req, res) {
                   },
                   tournaments: [],
                   byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+                  stateCounts: {},
                   byState: {},
                   stats: { total: 0 },
               });
@@ -567,6 +588,10 @@ async function handler(req, res) {
                       pokerAtlasUrl: venueInfo.pokerAtlasUrl || t.source_url
                   };
               }).filter(Boolean);
+              tournaments = tournaments.map((t) => ({
+                  ...t,
+                  guaranteed: normalizeTournamentGuarantee(t.guaranteed, t.buy_in, t.tournament_name),
+              }));
           }
           if (error) {
               sourceWarnings.push(error.code === '57014' ? 'schedule_query_timeout' : 'schedule_query_unavailable');
@@ -698,7 +723,7 @@ async function handler(req, res) {
                           )
                       `)
                       .eq('format', 'tournament')
-                      .in('status', ['scheduled', 'in_progress'])
+                      .in('status', ['scheduled', 'confirmed', 'in_progress'])
                       .eq('group.is_private', false)
                       .eq('group.is_active', true);
                   // `day=all` means all scheduled dates. A concrete weekday or
@@ -855,47 +880,45 @@ async function handler(req, res) {
           }
 
           // ═══════════════════════════════════════════════════════════
-          // VENUE LOGO ENRICHMENT: Batch-fetch logo_url from poker_venues
-          // Attach to each tournament so the frontend can render venue logos
+          // VENUE LOGO ENRICHMENT: Reuse already-fetched chunked poker_venues rows
+          // and only query any remaining uncached numeric IDs in bounded chunks.
           // ═══════════════════════════════════════════════════════════
-          const numericVenueIds = [...new Set(
+          const logoMap = new Map();
+          dbVenueInfoById.forEach((v, id) => {
+              const img = safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null;
+              if (img) logoMap.set(id, img);
+          });
+          const missingLogoVenueIds = [...new Set(
               tournaments
                   .map(t => t.venue_id)
                   .filter(id => id && !isNaN(Number(id)) && Number(id) > 0)
                   .map(id => Number(id))
+                  .filter(id => !dbVenueInfoById.has(id))
           )];
-          if (numericVenueIds.length > 0) {
+          if (missingLogoVenueIds.length > 0) {
               try {
-                  const { data: venueLogos, error: venueLogoError } = await getSupabase()
-                      .from('poker_venues')
-                      .select('id, logo_url, profile_photo_url')
-                      .in('id', numericVenueIds);
-                  if (venueLogoError) throw venueLogoError;
-                  if (venueLogos && venueLogos.length > 0) {
-                      const logoMap = new Map();
-                      // A FIELD NAMED logo_url MUST HOLD A LOGO WE CAN SERVE (2026-09-30).
-                      //
-                      // This fell back to profile_photo_url, which is a casino's own
-                      // domain for 185 of the 194 venues that carry one, and then
-                      // emitted it under the logo_url key. Every reader downstream
-                      // trusted that name, so an unmirrored URL travelled as though
-                      // it were mirrored art. Unservable candidates are dropped here
-                      // and the card draws its monogram instead.
-                      venueLogos.forEach(v => logoMap.set(
-                          v.id,
+                  const LOGO_CHUNK = 200;
+                  for (let i = 0; i < missingLogoVenueIds.length; i += LOGO_CHUNK) {
+                      const { data: venueLogos, error: venueLogoError } = await getSupabase()
+                          .from('poker_venues')
+                          .select('id, logo_url, profile_photo_url')
+                          .in('id', missingLogoVenueIds.slice(i, i + LOGO_CHUNK));
+                      if (venueLogoError) throw venueLogoError;
+                      (venueLogos || []).forEach(v => logoMap.set(
+                          Number(v.id),
                           safeImageUrl(v.logo_url) || safeImageUrl(v.profile_photo_url) || null,
                       ));
-                      tournaments = tournaments.map(t => ({
-                          ...t,
-                          // Keep any logo already set (home games carry the group's photo);
-                          // Number('home_game_<uuid>') is NaN, which used to null them out.
-                          logo_url: logoMap.get(Number(t.venue_id)) || safeImageUrl(t.logo_url) || null,
-                      }));
                   }
               } catch (logoErr) {
                   sourceWarnings.push('venue_logo_enrichment_unavailable');
                   console.warn('[daily-tournaments] Logo batch-fetch failed (non-fatal):', logoErr.message);
               }
+          }
+          if (logoMap.size > 0) {
+              tournaments = tournaments.map(t => ({
+                  ...t,
+                  logo_url: logoMap.get(Number(t.venue_id)) || safeImageUrl(t.logo_url) || null,
+              }));
           }
 
           // Sort by chosen field
@@ -922,9 +945,6 @@ async function handler(req, res) {
           // reported a number the paginating client could never reach.
           tournaments = tournaments.slice(0, parsedLimit);
 
-          // Group by time slot
-          const byTimeSlot = groupByTimeSlot(tournaments);
-
           // Coverage stats derived from the data actually being served, rather
           // than from constants frozen inside data/tournament-venues.json (which
           // under-reported the venue count by a third and advertised a
@@ -937,14 +957,64 @@ async function handler(req, res) {
               if (t.last_scraped && (!lastUpdated || t.last_scraped > lastUpdated)) lastUpdated = t.last_scraped;
           }
 
-          if (sourceWarnings.length > 0) {
+          // Strip internal scraper columns and attach decision-intelligence fields
+          // (fee_pct, entries_to_cover, structure_speed) before serializing.
+          const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
+          const publicTournaments = compactMode
+              ? sanitizedTournaments.map((t) => ({
+                  id: t.id,
+                  venue_id: t.venue_id,
+                  venue_name: t.venue_name,
+                  city: t.city,
+                  state: t.state,
+                  day_of_week: t.day_of_week,
+                  event_date: t.event_date,
+                  start_time: t.start_time,
+                  buy_in: t.buy_in,
+                  game_type: t.game_type,
+                  format: t.format,
+                  guaranteed: t.guaranteed,
+                  tournament_name: t.tournament_name,
+                  starting_stack: t.starting_stack ?? null,
+                  level_duration_minutes: t.level_duration_minutes ?? null,
+                  late_registration: t.late_registration ?? null,
+                  rebuy_addon: t.rebuy_addon ?? null,
+                  structure_sheet_url: t.structure_sheet_url ?? null,
+                  structure_speed: t.structure_speed ?? null,
+                  entries_to_cover: t.entries_to_cover ?? null,
+                  fee_pct: t.fee_pct ?? null,
+                  venueType: t.venueType,
+                  timezone: t.timezone ?? null,
+                  latitude: t.latitude ?? null,
+                  longitude: t.longitude ?? null,
+                  logo_url: t.logo_url ?? null,
+                  is_home_game: Boolean(t.is_home_game),
+                  club_code: t.club_code ?? null,
+                  slug: t.slug ?? null,
+                  venue_slug: t.venue_slug ?? null,
+                  pokerAtlasUrl: t.pokerAtlasUrl ?? null,
+              }))
+              : sanitizedTournaments;
+          const stateCounts = countByField(publicTournaments, 'state');
+
+          // Routine data-hygiene suppression counts stay in meta.warnings for
+          // observability, but only real source failures or scan truncations
+          // mark the response degraded and disable CDN caching.
+          const ROUTINE_HYGIENE_WARNINGS = new Set([
+              'stale_recurring_schedules_suppressed',
+              'unverified_morning_schedules_suppressed',
+              'unsafe_tournament_text_suppressed',
+          ]);
+          const hasDegradedWarning = sourceWarnings.some(w => !ROUTINE_HYGIENE_WARNINGS.has(w));
+          if (hasDegradedWarning) {
               res.setHeader('Cache-Control', 'private, no-store');
           }
-          return res.status(200).json({
+          const payload = {
               success: true,
               meta: {
                   generatedAt: new Date().toISOString(),
-                  degraded: sourceWarnings.length > 0,
+                  degraded: hasDegradedWarning,
+                  compact: compactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -958,17 +1028,19 @@ async function handler(req, res) {
               dateBasis: anchor.kind === 'date' ? 'viewer_date' : anchor.kind === 'all' ? 'all_current_dates' : 'venue_local',
               totalVenues: distinctVenues,
               lastUpdated,
-              tournaments,
-              byTimeSlot,
-              byState: groupByState(tournaments),
+              tournaments: publicTournaments,
+              stateCounts,
+              // Compact state-key map by default (eliminates 3x payload triplication;
+              // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
+              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
-                  total: tournaments.length,
-                  venueCount: new Set(tournaments.map(t => t.venue_name)).size,
-                  avgBuyin: tournaments.length > 0
-                      ? Math.round(tournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / tournaments.length)
+                  total: publicTournaments.length,
+                  venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
+                  avgBuyin: publicTournaments.length > 0
+                      ? Math.round(publicTournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / publicTournaments.length)
                       : 0,
-                  byType: countByField(tournaments, 'venueType'),
-                  byGameType: countByField(tournaments, 'game_type'),
+                  byType: countByField(publicTournaments, 'venueType'),
+                  byGameType: countByField(publicTournaments, 'game_type'),
                   dedup: {
                       raw_db_rows: rawCount,
                       duplicates_removed: dedupedCount,
@@ -982,7 +1054,32 @@ async function handler(req, res) {
                       tour_events: (dbToursEvents || []).length,
                   }
               }
-          });
+          };
+          if (includeGroups && !compactMode) {
+              payload.byTimeSlot = groupByTimeSlot(publicTournaments);
+          }
+          if (!hasDegradedWarning && !req.query._rt) {
+              const etagHash = crypto
+                  .createHash('sha256')
+                  .update(JSON.stringify({
+                      day: payload.day,
+                      date: payload.date,
+                      totalVenues: payload.totalVenues,
+                      lastUpdated: payload.lastUpdated,
+                      compact: compactMode,
+                      includeGroups,
+                      tournaments: publicTournaments,
+                  }))
+                  .digest('hex')
+                  .slice(0, 24);
+              const etag = `W/"dt-${etagHash}"`;
+              res.setHeader('ETag', etag);
+              res.setHeader('Vary', 'Accept-Encoding');
+              if (req.headers['if-none-match'] === etag) {
+                  return res.status(304).end();
+              }
+          }
+          return res.status(200).json(payload);
 
       } catch (error) {
           console.warn('Daily tournaments API error:', error);
@@ -995,6 +1092,7 @@ async function handler(req, res) {
               meta: { generatedAt: new Date().toISOString(), degraded: true, source: 'unavailable', warnings: ['request_failed'] },
               tournaments: [],
               byTimeSlot: { morning: [], afternoon: [], evening: [], tbd: [] },
+              stateCounts: {},
               byState: {},
               stats: { total: 0 }
           });

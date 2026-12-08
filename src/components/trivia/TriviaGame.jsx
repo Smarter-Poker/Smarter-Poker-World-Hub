@@ -18,6 +18,7 @@ import { useState, useEffect, useRef } from 'react';
 import { busEmit } from '../../engine/EventBus';
 import HintButtons, { applyHint } from './HintButtons';
 import GhostOpponent from './GhostOpponent';
+import TriviaFormulaPill from './TriviaFormulaPill';
 import TriviaAnswerOption from './TriviaAnswerOption';
 import TriviaCardText from './TriviaCardText';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
@@ -33,10 +34,8 @@ import useVIP from '../../hooks/useVIP';
 import useTriviaTimer from '../../hooks/useTriviaTimer';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
 import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { CASH_OUT_MIN_ANSWERED, STAKE_VALUES, computeStakePot } from '../../lib/trivia/arcadeStakes';
 
-
-// ══ Escalating stake values per question ══
-const STAKE_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // 55 total possible
 const POST_ADVANCE_TAP_GUARD_MS = 220;
 const FINAL_ANSWER_LOCK_MS = 350;
 
@@ -91,6 +90,7 @@ export default function TriviaGame({
     enableStakes = false,     // Escalating diamond stakes
     enableGhostOpponent = true, // Show ghost opponent
     ghostAccuracy = null,        // Community accuracy for ghost opponent (0-1 or null)
+    friendGhost = null,          // Optional real friend-ghost Daily run splits
     // Optional: called with the hint the player could not afford, so the page
     // can open its own out-of-diamonds / store modal instead of leaving
     // HintButtons' inline toast as the only feedback.
@@ -133,6 +133,18 @@ export default function TriviaGame({
         : {};
     const recoveredCorrectCount = Math.max(0, Math.floor(Number(initialCorrectCount) || 0));
     const recoveredStreak = Math.max(0, Math.floor(Number(initialStreak) || 0));
+    const recoveredStakePot = enableStakes
+        ? computeStakePot(
+            Object.entries(recoveredVerdicts)
+                .map(([idxKey, v]) => ({ idx: Number(idxKey), v }))
+                .filter(({ idx, v }) => Number.isInteger(idx) && idx >= 0 && v)
+                .sort((a, b) => a.idx - b.idx)
+                .map(({ idx, v }) => ({
+                    questionIndex: idx,
+                    result: v.skipped ? 'skip' : v.wasCorrect ? 'correct' : 'wrong',
+                })),
+        ).pot
+        : 0;
     const [currentIndex, setCurrentIndex] = useState(recoveredIndex);
     const [selectedAnswer, setSelectedAnswer] = useState(null);
     const [lockingAnswerIndex, setLockingAnswerIndex] = useState(null);
@@ -170,7 +182,7 @@ export default function TriviaGame({
     const [showBust, setShowBust] = useState(false);
 
     // ══ NEW: Stakes state ══
-    const [stakePot, setStakePot] = useState(0);
+    const [stakePot, setStakePot] = useState(recoveredStakePot);
     const [cashedOut, setCashedOut] = useState(false);
 
     // ══ NEW: Game active state for ghost opponent ══
@@ -193,7 +205,7 @@ export default function TriviaGame({
     const startTimeRef = useRef(Date.now());
     const gameContainerRef = useRef(null);
     const opponentDataRef = useRef({ score: null, name: null });
-    const stakePotRef = useRef(0); // Ref to avoid stale closure in advanceQuestion
+    const stakePotRef = useRef(recoveredStakePot); // Ref to avoid stale closure in advanceQuestion
     const confettiRef = useRef(null); // Lazy-loaded canvas-confetti
     const answersRef = useRef(answers); // Ref mirror of answers - avoids stale closure in auto-complete
     const streakRef = useRef(recoveredStreak); // Ref mirror of streak
@@ -370,7 +382,7 @@ export default function TriviaGame({
     // fires onComplete. Parent would record the score / award diamonds
     // twice. The ref ensures onComplete fires at most once per mount.
     useEffect(() => {
-        if (!timeLimit || timeRemaining > 0 || isGameActive) return;
+        if (!timeLimit || timeRemaining > 0 || isGameActive || isAnswerPending) return;
         if (completedRef.current) return;
         completedRef.current = true;
         audio.bustDrop();
@@ -388,7 +400,7 @@ export default function TriviaGame({
         });
     // questions, onComplete, enableStakes are stable props - safe to omit from deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [timeRemaining, isGameActive, timeLimit]);
+    }, [timeRemaining, isGameActive, timeLimit, isAnswerPending]);
 
     // ── Spawn floating diamond ──
     const spawnFloatingDiamond = (value) => {
@@ -778,6 +790,9 @@ export default function TriviaGame({
     useEffect(() => {
         if (!isCorrectReveal || !isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]:not([data-reveal-dialog="true"])')) {
+                return;
+            }
             advanceQuestion();
         }, 1100);
         return () => window.clearTimeout(timer);
@@ -839,7 +854,13 @@ export default function TriviaGame({
     }
 
     const multiplier = getMultiplier();
-    const canCashOut = enableStakes && currentIndex >= 5 && stakePot > 0 && selectedAnswer === null;
+    const answeredCount = serverGrader
+        ? Object.keys(verdicts).length
+        : answers.filter((a) => a !== undefined && a !== null && !SKIP_SENTINELS.has(a)).length;
+    const canCashOut = enableStakes
+        && answeredCount >= CASH_OUT_MIN_ANSWERED
+        && stakePot > 0
+        && selectedAnswer === null;
 
     const stakeForQuestion = STAKE_VALUES[Math.min(currentIndex, STAKE_VALUES.length - 1)] * multiplier;
     const clockInk = timeRemaining <= 10 ? 'tc-ink--red' : 'tc-ink--cyan';
@@ -924,6 +945,7 @@ export default function TriviaGame({
                     playerCorrectCount={correctCount}
                     isGameActive={isGameActive}
                     realAccuracy={ghostAccuracy}
+                    friendGhost={friendGhost}
                     // Ghost "thinking" time scales with question difficulty -
                     // without this it always used the flat 1-4s fallback.
                     questionDifficulty={currentQuestion?.difficulty}
@@ -1090,6 +1112,7 @@ export default function TriviaGame({
                             open={true}
                             onClose={() => advanceQuestion()}
                             closeOnBackdrop={false}
+                            isRevealDialog={true}
                             eyebrow={getCategoryName(currentQuestion?.category)}
                             title={wasCorrect ? 'Correct!' : 'Incorrect'}
                             subtitle={`Question ${currentIndex + 1} Of ${questions.length}`}
@@ -1129,6 +1152,11 @@ export default function TriviaGame({
                                         <p className="trivia-console-copy trivia-reveal-explanation">
                                             <TriviaCardText text={currentExplanation} formatText={toTitleCase} cardStyle="mini" />
                                         </p>
+                                        <TriviaFormulaPill
+                                            question={currentQuestion?.question || ''}
+                                            explanation={currentExplanation}
+                                            category={currentQuestion?.category || mode || ''}
+                                        />
                                     </div>
                                 )}
                                 {enableReport && currentQuestion?.id ? (

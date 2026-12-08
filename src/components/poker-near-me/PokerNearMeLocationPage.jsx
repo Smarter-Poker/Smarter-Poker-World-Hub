@@ -247,9 +247,13 @@ export default function PokerNearMeLocationPage({
     : 'Checked during this request';
 
   useEffect(() => {
+    if (!Array.isArray(venues) || venues.length === 0) return undefined;
     let active = true;
     const controller = new AbortController();
-    const load = () => fetch('/api/poker/live-tables', { signal: controller.signal })
+    const ltPath = stateCode
+      ? `/api/poker/live-tables?state=${encodeURIComponent(stateCode)}`
+      : '/api/poker/live-tables';
+    const load = () => fetch(ltPath, { signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(`Cash game feed returned ${response.status}`)))
       .then((payload) => { if (active) setLiveCashIndex(buildLiveCashGameIndex(payload)); })
       .catch((error) => {
@@ -262,7 +266,7 @@ export default function PokerNearMeLocationPage({
       controller.abort();
       clearInterval(timer);
     };
-  }, []);
+  }, [venues, stateCode]);
 
   const venuesWithCashGames = useMemo(() => venues.map((venue) => ({
     ...venue,
@@ -615,10 +619,14 @@ export default function PokerNearMeLocationPage({
         </section>
 
         {directoryCount === 0 && (
-          <section className="pnm-empty-state" aria-labelledby="pnm-empty-title">
+          <section className="pnm-empty-state" aria-labelledby="pnm-empty-title" data-testid="pnm-location-zero-room-fallback">
             <h2 id="pnm-empty-title">No Venue Profiles Found Yet</h2>
-            <p>Try The Live Map Or A Nearby State While The Directory Expands.</p>
-            <Link href="/hub/poker-near-me/map">Explore The Map</Link>
+            <p>Try The Live Map, Browse Local Home Games, Or Play Online In Club Arena While The Directory Expands.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '12px' }}>
+              <Link href="/hub/poker-near-me/map">Explore The Map</Link>
+              <Link href="/hub/home-games">Browse Home Games</Link>
+              <a href="/hub/club-arena">Play Online In Club Arena</a>
+            </div>
           </section>
         )}
       </main>

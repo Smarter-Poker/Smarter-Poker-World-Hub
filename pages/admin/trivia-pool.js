@@ -6,12 +6,22 @@
  * Batch Curation Queue, and Empirical Difficulty Calibration.
  */
 import crypto from 'node:crypto';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAccessToken } from '../../src/lib/authUtils';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../src/lib/serverAuth';
 import { formatQualityIssueLabel } from '../../src/lib/trivia/questionQualityAudit.mjs';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+
+const AdminPlayerReportsPanel = dynamic(
+    () => import('../../src/components/trivia/admin/AdminPlayerReportsPanel'),
+    { ssr: false },
+);
+const AdminPreflightAndLinterPanel = dynamic(
+    () => import('../../src/components/trivia/admin/AdminPreflightAndLinterPanel'),
+    { ssr: false },
+);
 
 const ADMIN_POOL_PATH = '/admin/trivia-pool';
 
@@ -105,6 +115,8 @@ const WORKBENCH_TABS = [
     { id: 'overview', label: 'Pool Overview' },
     { id: 'curation', label: 'Batch Curation Queue' },
     { id: 'calibration', label: 'Empirical Difficulty Calibration' },
+    { id: 'reports', label: 'Player Reports' },
+    { id: 'watchdog', label: 'Ops Watchdog' },
 ];
 
 const THIN_CATEGORY_PILLS = [
@@ -152,11 +164,13 @@ export async function getServerSideProps({ req }) {
             return { props: { requiresClientAuth: true } };
         }
         const [{ data: profile }, { data: opContext }] = await Promise.all([
-            adm.from('profiles').select('is_admin').eq('id', user.id).maybeSingle(),
+            adm.from('profiles').select('is_admin, role').eq('id', user.id).maybeSingle(),
             adm.rpc('trivia_operator_context_v1', { p_operator_id: user.id }),
         ]);
+        const normalizedRole = String(profile?.role || '').trim().toLowerCase();
+        const isRoleAdmin = ['admin', 'superadmin', 'god'].includes(normalizedRole);
         const isOperator = opContext && opContext.allowed === true;
-        if (!profile?.is_admin && !isOperator) return { props: { error: 'Forbidden - admin only' } };
+        if (!profile?.is_admin && !isRoleAdmin && !isOperator) return { props: { error: 'Forbidden - admin only' } };
     }
 
     // Servable supply only: a row counts when trivia_eligible_question_pool_v1 serves it
@@ -321,6 +335,8 @@ export default function TriviaPoolDashboard({
     const [queueMode, setQueueMode] = useState('review_queue');
     const [queueCategory, setQueueCategory] = useState('all');
     const [thinCategoriesFirst, setThinCategoriesFirst] = useState(true);
+    const [mobileCompactOnly, setMobileCompactOnly] = useState(false);
+    const [opsSnapshotCopied, setOpsSnapshotCopied] = useState(false);
     const [minShown, setMinShown] = useState(initialCalibration?.minShown || 15);
     const [poolByCat, setPoolByCat] = useState(() => byCat || null);
     const [poolSources] = useState(() => (Array.isArray(sources) ? sources : null));
@@ -348,6 +364,11 @@ export default function TriviaPoolDashboard({
     const [workbenchError, setWorkbenchError] = useState('');
     const [workbenchAttempted, setWorkbenchAttempted] = useState(false);
     const workbenchAttemptedRef = useRef(false);
+    const [watchdogData, setWatchdogData] = useState(null);
+    const [watchdogLoading, setWatchdogLoading] = useState(false);
+    const [watchdogError, setWatchdogError] = useState('');
+    const [watchdogAttempted, setWatchdogAttempted] = useState(false);
+    const watchdogAttemptedRef = useRef(false);
     const [selectedIds, setSelectedIds] = useState([]);
     const [focusedQueueIndex, setFocusedQueueIndex] = useState(0);
     const [curationReason, setCurationReason] = useState('');
@@ -357,6 +378,25 @@ export default function TriviaPoolDashboard({
     const reasonInputRef = useRef(null);
     const approveBtnRef = useRef(null);
     const quarantineBtnRef = useRef(null);
+    const [clientNowIso, setClientNowIso] = useState('');
+
+    useEffect(() => {
+        setClientNowIso(new Date().toISOString());
+    }, []);
+
+    const refreshPoolStatus = useCallback(async () => {
+        try {
+            const { response: statusRes } = await fetchPoolWithTokenRefresh('/api/admin/trivia-pool-status');
+            if (!statusRes?.ok) return;
+            const statusPayload = await statusRes.json().catch(() => null);
+            if (!statusPayload?.categories) return;
+            setPoolByCat(buildCategoryCounts(statusPayload.categories, null));
+            setPoolRecommendations(Array.isArray(statusPayload.recommendations) ? statusPayload.recommendations : []);
+            setPoolGeneratedAt(new Date().toISOString());
+        } catch (_err) {
+            // Non-blocking refresh: confirmed mutation receipt stays visible.
+        }
+    }, []);
 
     useEffect(() => {
         if (!requiresClientAuth || byCat || error) return undefined;
@@ -463,6 +503,30 @@ export default function TriviaPoolDashboard({
         }
     }, [minShown, queueCategory, queueMode, thinCategoriesFirst]);
 
+    const loadWatchdog = useCallback(async () => {
+        watchdogAttemptedRef.current = true;
+        setWatchdogAttempted(true);
+        setWatchdogLoading(true);
+        setWatchdogError('');
+        try {
+            const { response: resp, unauthenticated } = await fetchPoolWithTokenRefresh('/api/admin/trivia-ops-watchdog');
+            if (unauthenticated || !resp) {
+                redirectToPoolLogin();
+                return;
+            }
+            const payload = await resp.json().catch(() => null);
+            if (!resp.ok || !payload?.success) {
+                setWatchdogError(payload?.error || 'Unable To Load Trivia Ops Watchdog');
+                return;
+            }
+            setWatchdogData(payload);
+        } catch (_err) {
+            setWatchdogError('Unable To Load Trivia Ops Watchdog');
+        } finally {
+            setWatchdogLoading(false);
+        }
+    }, []);
+
     useEffect(() => {
         if ((activeTab === 'curation' || activeTab === 'calibration') && !queueLoaded && !workbenchAttempted && !workbenchAttemptedRef.current) {
             workbenchAttemptedRef.current = true;
@@ -470,6 +534,14 @@ export default function TriviaPoolDashboard({
             loadWorkbench();
         }
     }, [activeTab, loadWorkbench, queueLoaded, workbenchAttempted]);
+
+    useEffect(() => {
+        if (activeTab === 'watchdog' && !watchdogData && !watchdogAttempted && !watchdogAttemptedRef.current) {
+            watchdogAttemptedRef.current = true;
+            setWatchdogAttempted(true);
+            loadWatchdog();
+        }
+    }, [activeTab, loadWatchdog, watchdogAttempted, watchdogData]);
 
     const runBatchCurate = async ({ questionIds, action, reason }) => {
         const trimmedReason = String(reason || '').trim();
@@ -532,6 +604,8 @@ export default function TriviaPoolDashboard({
             } catch (_refreshError) {
                 // Keep the confirmed curation receipt visible even if the follow-up workbench refresh fails.
             }
+            void refreshPoolStatus();
+            if (watchdogData) void loadWatchdog();
         } catch (_err) {
             setActionFeedback({ kind: 'error', text: 'Batch Curation Request Failed.' });
         } finally {
@@ -540,33 +614,131 @@ export default function TriviaPoolDashboard({
     };
 
     const queueItems = useMemo(() => workbenchData?.queue?.items || [], [workbenchData]);
+    const visibleQueueItems = useMemo(
+        () => (mobileCompactOnly
+            ? queueItems.filter((item) => item?.mobileReadability?.compact !== false)
+            : queueItems),
+        [mobileCompactOnly, queueItems]
+    );
     const calibrationOutliers = useMemo(() => workbenchData?.calibration?.outliers || [], [workbenchData]);
     const calibrationSummary = useMemo(() => workbenchData?.calibration?.summary || {}, [workbenchData]);
     const categoryDepthAlerts = useMemo(() => workbenchData?.categoryDepthAlerts || [], [workbenchData]);
     const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+    const highConfidenceReTiers = useMemo(
+        () => calibrationOutliers.filter((row) => (
+            row?.question_id
+            && Number(row.shown_count) >= 100
+            && ['easy', 'medium', 'hard'].includes(row.suggested_difficulty)
+            && row.suggested_difficulty !== row.difficulty
+        )),
+        [calibrationOutliers]
+    );
+
+    const runHighConfidenceReTiers = async () => {
+        if (highConfidenceReTiers.length === 0) {
+            setActionFeedback({ kind: 'error', text: 'No High-Confidence Re-Tiers (Shown >= 100) Are Available.' });
+            return;
+        }
+        const trimmedReason = String(calibrationReason || '').trim() || 'Empirical High-Confidence Difficulty Re-Tier (Shown >= 100)';
+        if (trimmedReason.length < 8) {
+            setActionFeedback({ kind: 'error', text: 'Enter An Audit Reason Of At Least 8 Characters.' });
+            return;
+        }
+        setActionBusy(true);
+        setActionFeedback(null);
+        try {
+            const grouped = { easy: [], medium: [], hard: [] };
+            for (const row of highConfidenceReTiers) {
+                grouped[row.suggested_difficulty].push(row.question_id);
+            }
+            let totalUpdated = 0;
+            const receipts = [];
+            for (const [tier, ids] of Object.entries(grouped)) {
+                if (ids.length === 0) continue;
+                const action = `set_difficulty_${tier}`;
+                const { response: resp, unauthenticated } = await fetchPoolWithTokenRefresh('/api/admin/trivia-pool-curate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ questionIds: ids.slice(0, 100), action, reason: trimmedReason }),
+                });
+                if (unauthenticated || !resp) {
+                    redirectToPoolLogin();
+                    return;
+                }
+                const payload = await resp.json().catch(() => null);
+                if (resp.status === 403 && payload?.requiresMfa === true) {
+                    setActionFeedback({
+                        kind: 'mfa',
+                        text: payload.requiresEnrollment
+                            ? 'Admin MFA Enrollment Is Required Before Bulk Re-Tiers.'
+                            : 'Verify Your Admin MFA Session Before Bulk Re-Tiers.',
+                        requiresEnrollment: payload.requiresEnrollment === true,
+                        stepUpUrl: payload.stepUpUrl || (payload.requiresEnrollment === true
+                            ? '/auth/mfa?enroll=1&next=%2Fadmin%2Ftrivia-pool'
+                            : '/auth/mfa?stepup=1&next=%2Fadmin%2Ftrivia-pool'),
+                    });
+                    return;
+                }
+                if (!resp.ok || !payload?.success) {
+                    setActionFeedback({ kind: 'error', text: payload?.error || `Bulk Re-Tier (${tier}) Failed` });
+                    return;
+                }
+                totalUpdated += Number(payload.affectedCount ?? payload.updatedCount ?? 0);
+                if (payload.receiptId) receipts.push(String(payload.receiptId));
+            }
+            setActionFeedback({
+                kind: 'success',
+                text: `Re-Tiered ${totalUpdated} High-Confidence Questions. Receipts: ${receipts.join(', ') || 'Recorded'}`,
+            });
+            try {
+                await Promise.all([
+                    loadWorkbench(),
+                    refreshPoolStatus(),
+                    watchdogData ? loadWatchdog() : Promise.resolve(),
+                ]);
+            } catch (_refreshError) {
+                // Keep confirmed bulk re-tier receipt visible even if refresh fails.
+            }
+        } catch (_err) {
+            setActionFeedback({ kind: 'error', text: 'Bulk High-Confidence Re-Tier Request Failed.' });
+        } finally {
+            setActionBusy(false);
+        }
+    };
+
     const toggleSelectId = useCallback((id) => {
         setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
     }, []);
 
+    const visibleQueueIdSet = useMemo(
+        () => new Set(visibleQueueItems.map((item) => item.questionId)),
+        [visibleQueueItems]
+    );
+
+    const visibleSelectedCount = useMemo(
+        () => selectedIds.filter((id) => visibleQueueIdSet.has(id)).length,
+        [selectedIds, visibleQueueIdSet]
+    );
+
     const toggleSelectAll = () => {
-        if (selectedIds.length === queueItems.length && queueItems.length > 0) {
+        if (visibleSelectedCount === visibleQueueItems.length && visibleQueueItems.length > 0) {
             setSelectedIds([]);
         } else {
-            setSelectedIds(queueItems.map((item) => item.questionId));
+            setSelectedIds(visibleQueueItems.map((item) => item.questionId));
         }
     };
 
     const selectReadyOnly = () => {
         setSelectedIds(
-            queueItems
+            visibleQueueItems
                 .filter((item) => isQualityAuditPass(item.qualityAudit))
                 .map((item) => item.questionId)
         );
     };
 
     const selectTop10Clean = () => {
-        const cleanIds = queueItems
+        const cleanIds = visibleQueueItems
             .filter((item) => isCleanPerfectAudit(item.qualityAudit))
             .slice(0, 10)
             .map((item) => item.questionId);
@@ -577,17 +749,17 @@ export default function TriviaPoolDashboard({
     };
 
     const readyQueueCount = useMemo(
-        () => queueItems.filter((item) => isQualityAuditPass(item.qualityAudit)).length,
-        [queueItems]
+        () => visibleQueueItems.filter((item) => isQualityAuditPass(item.qualityAudit)).length,
+        [visibleQueueItems]
     );
 
     const clean100Count = useMemo(
-        () => queueItems.filter((item) => isCleanPerfectAudit(item.qualityAudit)).length,
-        [queueItems]
+        () => visibleQueueItems.filter((item) => isCleanPerfectAudit(item.qualityAudit)).length,
+        [visibleQueueItems]
     );
 
-    const safeFocusedIndex = queueItems.length > 0
-        ? Math.min(Math.max(focusedQueueIndex, 0), queueItems.length - 1)
+    const safeFocusedIndex = visibleQueueItems.length > 0
+        ? Math.min(Math.max(focusedQueueIndex, 0), visibleQueueItems.length - 1)
         : 0;
 
     useEffect(() => {
@@ -596,14 +768,14 @@ export default function TriviaPoolDashboard({
         const handleCurationKeyDown = (event) => {
             if (event.metaKey || event.ctrlKey || event.altKey) return;
             if (isEditableElement(document.activeElement) || isEditableElement(event.target)) return;
-            if (queueItems.length === 0) return;
+            if (visibleQueueItems.length === 0) return;
 
             const key = String(event.key || '');
             const lower = key.toLowerCase();
 
             if (lower === 'j') {
                 event.preventDefault();
-                setFocusedQueueIndex((prev) => Math.min(queueItems.length - 1, prev + 1));
+                setFocusedQueueIndex((prev) => Math.min(visibleQueueItems.length - 1, prev + 1));
                 return;
             }
             if (lower === 'k') {
@@ -613,7 +785,7 @@ export default function TriviaPoolDashboard({
             }
             if (key === ' ' || event.code === 'Space') {
                 event.preventDefault();
-                const focusedItem = queueItems[safeFocusedIndex];
+                const focusedItem = visibleQueueItems[safeFocusedIndex];
                 if (focusedItem?.questionId) {
                     toggleSelectId(focusedItem.questionId);
                 }
@@ -659,7 +831,7 @@ export default function TriviaPoolDashboard({
 
         window.addEventListener('keydown', handleCurationKeyDown);
         return () => window.removeEventListener('keydown', handleCurationKeyDown);
-    }, [actionBusy, activeTab, curationReason, queueItems, safeFocusedIndex, selectedIds, toggleSelectId]);
+    }, [actionBusy, activeTab, curationReason, visibleQueueItems, safeFocusedIndex, selectedIds, toggleSelectId]);
 
     if (clientLoading) {
         return <main className={`smarterdesign ${consoleStyles.surface}`}><div className={consoleStyles.state} role="status" style={{ padding: 24 }}>Loading Trivia Pool Dashboard...</div></main>;
@@ -676,7 +848,7 @@ export default function TriviaPoolDashboard({
     const overallPct = Math.round((totalCount / targetTotal) * 100);
     const trackATotal = TRACK_A.reduce((s, c) => s + (activeByCat[c]?.total || 0), 0);
     const trackBTotal = TRACK_B.reduce((s, c) => s + (activeByCat[c]?.total || 0), 0);
-    const displayGeneratedAt = poolGeneratedAt || new Date().toISOString();
+    const displayGeneratedAt = poolGeneratedAt || clientNowIso;
 
     return (
         <main className={`smarterdesign ${consoleStyles.surface}`} style={{ background: '#040d18', minHeight: '100vh', color: '#f2f7ff', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
@@ -684,7 +856,7 @@ export default function TriviaPoolDashboard({
                 <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'baseline', gap: 12, marginBottom: 8 }}>
                     <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, color: '#f2f7ff' }}>Trivia Pool Dashboard</h1>
                     <div style={{ fontSize: 12, color: '#bdd0e2' }}>
-                        Generated {new Date(displayGeneratedAt).toLocaleString()} · <a href="/admin/trivia-pool" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: '0 8px' }}>Reload</a>
+                        {displayGeneratedAt ? `Generated ${new Date(displayGeneratedAt).toLocaleString()}` : 'Generated Live'} · <a href="/admin/trivia-pool" style={{ color: '#86daff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: '0 8px' }}>Reload</a>
                     </div>
                 </div>
                 <div style={{ color: '#bdd0e2', fontSize: 14, marginBottom: 18 }}>
@@ -980,7 +1152,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: 'review_queue', category: queueCategory, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         border: '1px solid rgba(255,255,255,0.22)',
                                         background: queueMode === 'review_queue' ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
                                         color: '#fff',
@@ -996,7 +1168,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: 'unaudited', category: queueCategory, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         border: '1px solid rgba(255,255,255,0.22)',
                                         background: queueMode === 'unaudited' ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
                                         color: '#fff',
@@ -1021,6 +1193,20 @@ export default function TriviaPoolDashboard({
                                 >
                                     Thin Categories First
                                 </button>
+                                <button
+                                    type="button"
+                                    aria-pressed={mobileCompactOnly}
+                                    data-mobile-compact-filter="true"
+                                    onClick={() => setMobileCompactOnly((prev) => !prev)}
+                                    style={{
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        border: mobileCompactOnly ? '1px solid #4ade80' : '1px solid rgba(255,255,255,0.22)',
+                                        background: mobileCompactOnly ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: mobileCompactOnly ? '#bbf7d0' : '#bdd0e2',
+                                    }}
+                                >
+                                    Mobile-Compact Only
+                                </button>
                                 <select
                                     aria-label="Filter Curation Category"
                                     value={queueCategory}
@@ -1030,7 +1216,7 @@ export default function TriviaPoolDashboard({
                                         loadWorkbench({ mode: queueMode, category: nextCat, min: minShown, thinFirst: thinCategoriesFirst });
                                     }}
                                     style={{
-                                        padding: '8px 10px', borderRadius: 6, fontSize: 12,
+                                        minHeight: 44, padding: '8px 10px', borderRadius: 6, fontSize: 12,
                                         background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,0.22)',
                                     }}
                                 >
@@ -1044,7 +1230,7 @@ export default function TriviaPoolDashboard({
                                     onClick={() => loadWorkbench()}
                                     disabled={workbenchLoading}
                                     style={{
-                                        padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                                        minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
                                         background: 'rgba(255,255,255,0.09)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)',
                                     }}
                                 >
@@ -1111,7 +1297,7 @@ export default function TriviaPoolDashboard({
                         {/* Batch action controls */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 12, marginBottom: 12, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)' }}>
                             <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
-                                Selected: {selectedIds.length} / {queueItems.length} · Ready: {readyQueueCount} · Clean 100/100: {clean100Count}
+                                Selected: {visibleSelectedCount} / {visibleQueueItems.length} · Ready: {readyQueueCount} · Clean 100/100: {clean100Count}
                             </span>
                             <button
                                 type="button"
@@ -1214,7 +1400,7 @@ export default function TriviaPoolDashboard({
 
                         {workbenchLoading ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>Loading Curation Queue</div>
-                        ) : queueItems.length === 0 ? (
+                        ) : visibleQueueItems.length === 0 ? (
                             <div role="status" style={{ padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.72)' }}>No Questions Match The Selected Queue Filter.</div>
                         ) : (
                             <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Curation Queue Questions">
@@ -1225,7 +1411,7 @@ export default function TriviaPoolDashboard({
                                                 <button
                                                     type="button"
                                                     role="checkbox"
-                                                    aria-checked={queueItems.length > 0 && selectedIds.length === queueItems.length}
+                                                    aria-checked={visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length}
                                                     aria-label="Select All Questions"
                                                     className="sd-button"
                                                     onClick={toggleSelectAll}
@@ -1239,8 +1425,8 @@ export default function TriviaPoolDashboard({
                                                         height: 44,
                                                         padding: 0,
                                                         borderRadius: 8,
-                                                        background: queueItems.length > 0 && selectedIds.length === queueItems.length ? 'rgba(25, 129, 236, 0.36)' : 'rgba(10, 24, 41, 0.9)',
-                                                        border: queueItems.length > 0 && selectedIds.length === queueItems.length ? '1px solid #86daff' : '1px solid rgba(189, 208, 226, 0.35)',
+                                                        background: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length ? 'rgba(25, 129, 236, 0.36)' : 'rgba(10, 24, 41, 0.9)',
+                                                        border: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length ? '1px solid #86daff' : '1px solid rgba(189, 208, 226, 0.35)',
                                                         color: '#f2f7ff',
                                                         fontSize: 16,
                                                         fontWeight: 700,
@@ -1254,13 +1440,13 @@ export default function TriviaPoolDashboard({
                                                             width: 16,
                                                             height: 16,
                                                             borderRadius: 4,
-                                                            border: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            border: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? '2px solid #86daff'
                                                                 : '2px solid rgba(189, 208, 226, 0.55)',
-                                                            background: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            background: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? '#1981ec'
                                                                 : 'transparent',
-                                                            boxShadow: queueItems.length > 0 && selectedIds.length === queueItems.length
+                                                            boxShadow: visibleQueueItems.length > 0 && visibleSelectedCount === visibleQueueItems.length
                                                                 ? 'inset 0 0 0 2px #0a1829'
                                                                 : 'none',
                                                         }}
@@ -1275,7 +1461,7 @@ export default function TriviaPoolDashboard({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {queueItems.map((item, idx) => {
+                                        {visibleQueueItems.map((item, idx) => {
                                             const isFocused = idx === safeFocusedIndex;
                                             const auditPass = isQualityAuditPass(item.qualityAudit);
                                             const auditScore = item.qualityAudit ? Number(item.qualityAudit.score ?? 0) : null;
@@ -1379,6 +1565,27 @@ export default function TriviaPoolDashboard({
                                                         ) : (
                                                             <span style={{ fontSize: 12, color: '#bdd0e2' }}>Pending Check</span>
                                                         )}
+                                                        {item.mobileReadability ? (
+                                                            <div style={{ marginTop: 6 }}>
+                                                                <span
+                                                                    data-mobile-readability-badge="true"
+                                                                    style={{
+                                                                        display: 'inline-block',
+                                                                        padding: '2px 8px',
+                                                                        borderRadius: 999,
+                                                                        background: item.mobileReadability.compact ? 'rgba(74, 222, 128, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                                                        border: item.mobileReadability.compact ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
+                                                                        color: item.mobileReadability.compact ? '#bbf7d0' : '#fecaca',
+                                                                        fontSize: 12,
+                                                                        fontWeight: 600,
+                                                                    }}
+                                                                >
+                                                                    {item.mobileReadability.compact
+                                                                        ? 'Mobile Ready'
+                                                                        : `Verbose (${item.mobileReadability.questionLength}c)`}
+                                                                </span>
+                                                            </div>
+                                                        ) : null}
                                                     </td>
                                                     <td style={{ padding: '10px 10px', fontSize: 13, lineHeight: 1.45 }}>
                                                         <div>{item.question}</div>
@@ -1417,9 +1624,28 @@ export default function TriviaPoolDashboard({
                                     type="button"
                                     onClick={() => loadWorkbench({ mode: queueMode, category: queueCategory, min: minShown })}
                                     disabled={workbenchLoading}
-                                    style={{ padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(56,189,248,0.22)', color: '#e0f2fe', border: '1px solid #38bdf8' }}
+                                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: 'rgba(56,189,248,0.22)', color: '#e0f2fe', border: '1px solid #38bdf8' }}
                                 >
                                     {workbenchLoading ? 'Analyzing' : 'Run Calibration Report'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-approve-high-confidence-retiers="true"
+                                    onClick={runHighConfidenceReTiers}
+                                    disabled={actionBusy || workbenchLoading || highConfidenceReTiers.length === 0}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 12px',
+                                        borderRadius: 6,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: highConfidenceReTiers.length > 0 ? 'pointer' : 'default',
+                                        background: highConfidenceReTiers.length > 0 ? 'rgba(74, 222, 128, 0.2)' : 'rgba(255,255,255,0.06)',
+                                        color: highConfidenceReTiers.length > 0 ? '#bbf7d0' : '#bdd0e2',
+                                        border: highConfidenceReTiers.length > 0 ? '1px solid #4ade80' : '1px solid rgba(189, 208, 226, 0.28)',
+                                    }}
+                                >
+                                    Approve All High-Confidence Re-Tiers ({highConfidenceReTiers.length})
                                 </button>
                             </div>
                         </div>
@@ -1530,6 +1756,600 @@ export default function TriviaPoolDashboard({
                                 </table>
                             </div>
                         )}
+                    </section>
+                )}
+
+                {/* Ops Watchdog, Push Outbox, Empirical Outliers & Post-Nightly Scorecard Tab */}
+                {activeTab === 'watchdog' && (
+                    <section
+                        className={consoleStyles.panel}
+                        data-trivia-ops-watchdog="true"
+                        style={{ padding: 20 }}
+                        aria-label="Trivia Ops Watchdog"
+                    >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 16 }}>
+                            <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Ops Watchdog And Post-Nightly Scorecard</h2>
+                            <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
+                                {watchdogData?.generatedAt ? (
+                                    <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                        Updated {new Date(watchdogData.generatedAt).toLocaleTimeString()}
+                                    </span>
+                                ) : null}
+                                {watchdogData ? (
+                                    <button
+                                        type="button"
+                                        data-copy-ops-snapshot="true"
+                                        onClick={async () => {
+                                            const snapshot = {
+                                                generatedAt: watchdogData.generatedAt || new Date().toISOString(),
+                                                preflightReady: Boolean(watchdogData.preflight?.ready),
+                                                preflightPassed: `${watchdogData.preflight?.passCount ?? 0}/${watchdogData.preflight?.totalChecks ?? 0}`,
+                                                cronStatus: watchdogData.crons?.status || 'unknown',
+                                                push24h: {
+                                                    sent: watchdogData.pushOutbox?.sent || 0,
+                                                    pending: watchdogData.pushOutbox?.pending || 0,
+                                                    failed: watchdogData.pushOutbox?.failed || 0,
+                                                },
+                                                burnRateCritical: watchdogData.burnRateForecast?.criticalCount || 0,
+                                                thinCoverageBuckets: ALL.flatMap((cat) =>
+                                                    ['easy', 'medium', 'hard']
+                                                        .map((diff) => ({ category: cat, difficulty: diff, count: Number(activeByCat?.[cat]?.[diff]) || 0 }))
+                                                        .filter((bucket) => bucket.count < 25)
+                                                ),
+                                                horseRealism: watchdogData.horseAndFunnel?.horseRealism || null,
+                                                funnel7d: watchdogData.horseAndFunnel?.funnel7d || null,
+                                            };
+                                            try {
+                                                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                    await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+                                                    setOpsSnapshotCopied(true);
+                                                    window.setTimeout(() => setOpsSnapshotCopied(false), 2400);
+                                                }
+                                            } catch (_err) {
+                                                setOpsSnapshotCopied(false);
+                                            }
+                                        }}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '8px 14px',
+                                            borderRadius: 6,
+                                            fontSize: 12,
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                            background: '#050607',
+                                            color: opsSnapshotCopied ? '#4ade80' : '#f2f7ff',
+                                            border: opsSnapshotCopied ? '1px solid #4ade80' : '1px solid #445e77',
+                                        }}
+                                    >
+                                        {opsSnapshotCopied ? 'Ops Snapshot Copied' : 'Copy Ops Snapshot'}
+                                    </button>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    onClick={() => loadWatchdog()}
+                                    disabled={watchdogLoading}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '8px 14px',
+                                        borderRadius: 6,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        background: 'rgba(134, 218, 255, 0.16)',
+                                        color: '#f2f7ff',
+                                        border: '1px solid #86daff',
+                                    }}
+                                >
+                                    {watchdogLoading ? 'Refreshing' : 'Refresh Watchdog'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {watchdogError ? (
+                            <div role="alert" style={{ padding: 12, marginBottom: 16, borderRadius: 8, background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.45)', color: '#fecaca', fontSize: 13 }}>
+                                {watchdogError}
+                            </div>
+                        ) : null}
+
+                        <div
+                            data-admin-coverage-matrix="true"
+                            style={{
+                                marginBottom: 16,
+                                padding: 14,
+                                borderRadius: 8,
+                                background: '#0a1829',
+                                border: '1px solid #445e77',
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                                <strong style={{ fontSize: 13, color: '#f2f7ff' }}>
+                                    Servable Pool Coverage Matrix (Category By Difficulty, Floor 25)
+                                </strong>
+                                <span style={{ fontSize: 12, color: '#86daff' }}>
+                                    {`${ALL.flatMap((cat) => ['easy', 'medium', 'hard'].filter((d) => (Number(activeByCat?.[cat]?.[d]) || 0) < 25)).length} Thin Buckets (<25)`}
+                                </span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                                {ALL.map((cat) => {
+                                    const row = activeByCat?.[cat] || { easy: 0, medium: 0, hard: 0, total: 0 };
+                                    const hasThin = row.easy < 25 || row.medium < 25 || row.hard < 25;
+                                    return (
+                                        <div
+                                            key={cat}
+                                            style={{
+                                                padding: '8px 10px',
+                                                borderRadius: 6,
+                                                background: '#050607',
+                                                border: `1px solid ${hasThin ? '#ef4444' : '#445e77'}`,
+                                                fontSize: 12,
+                                            }}
+                                        >
+                                            <div style={{ fontWeight: 700, color: '#f2f7ff', marginBottom: 4 }}>
+                                                {PRETTY[cat] || cat}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: 8, color: '#bdd0e2' }}>
+                                                <span style={{ color: row.easy < 25 ? '#ef4444' : '#4ade80' }}>E:{row.easy}</span>
+                                                <span style={{ color: row.medium < 25 ? '#ef4444' : '#4ade80' }}>M:{row.medium}</span>
+                                                <span style={{ color: row.hard < 25 ? '#ef4444' : '#4ade80' }}>H:{row.hard}</span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {watchdogLoading && !watchdogData ? (
+                            <div role="status" style={{ padding: 20, fontSize: 13, color: '#bdd0e2' }}>
+                                Loading Trivia Ops Watchdog Telemetry
+                            </div>
+                        ) : watchdogData ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                                <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                                    <Card
+                                        title="Cron Watchdog"
+                                        value={watchdogData.crons?.status === 'healthy'
+                                            ? 'Healthy'
+                                            : watchdogData.crons?.status === 'no_telemetry'
+                                                ? 'No Telemetry'
+                                                : `${watchdogData.crons?.alertCount || 0} Alerts`}
+                                        subtitle={`${watchdogData.crons?.healthyCount || 0} Active Jobs Healthy`}
+                                        color={watchdogData.crons?.status === 'alert' ? '#ef4444' : watchdogData.crons?.status === 'healthy' ? '#4ade80' : '#86daff'}
+                                    />
+                                    <Card
+                                        title="Push Outbox (24h)"
+                                        value={`${watchdogData.pushOutbox?.sent || 0} Sent`}
+                                        subtitle={`Pending ${watchdogData.pushOutbox?.pending || 0} | Failed ${watchdogData.pushOutbox?.failed || 0}`}
+                                        color={(watchdogData.pushOutbox?.failed || 0) > 0 || (watchdogData.pushOutbox?.stalePending || 0) > 0 ? '#ef4444' : '#4ade80'}
+                                    />
+                                    <Card
+                                        title="Empirical Outliers"
+                                        value={String(watchdogData.empiricalOutliers?.outlierCount || 0)}
+                                        subtitle={`Too Hard ${watchdogData.empiricalOutliers?.tooHardCount || 0} | Too Easy ${watchdogData.empiricalOutliers?.tooEasyCount || 0}`}
+                                        color={(watchdogData.empiricalOutliers?.outlierCount || 0) > 0 ? '#86daff' : '#4ade80'}
+                                    />
+                                    <Card
+                                        title="Latest Settled Nightly"
+                                        value={watchdogData.nightlyScorecard?.latestSettled
+                                            ? `${watchdogData.nightlyScorecard.latestSettled.prizePool.toLocaleString()} Pool`
+                                            : 'No Settled Event'}
+                                        subtitle={watchdogData.nightlyScorecard?.latestSettled
+                                            ? `${watchdogData.nightlyScorecard.latestSettled.localDate} | ${watchdogData.nightlyScorecard.latestSettled.humansEntered} Humans | ${watchdogData.nightlyScorecard.latestSettled.horsesEntered} Horses`
+                                            : 'Awaiting Settled Nightly Record'}
+                                        color="#45adff"
+                                    />
+                                </div>
+
+                                {(watchdogData.nightlyScorecard?.alerts || []).length > 0 ? (
+                                    <div
+                                        role="status"
+                                        style={{
+                                            padding: 14,
+                                            borderRadius: 8,
+                                            background: 'rgba(239, 68, 68, 0.14)',
+                                            border: '1px solid rgba(239, 68, 68, 0.45)',
+                                            color: '#fecaca',
+                                            fontSize: 13,
+                                        }}
+                                    >
+                                        <div style={{ fontWeight: 700, marginBottom: 6 }}>Operational Alerts</div>
+                                        <ul style={{ margin: 0, paddingLeft: 18 }}>
+                                            {watchdogData.nightlyScorecard.alerts.map((alertText) => (
+                                                <li key={alertText}>{alertText}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : null}
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Active Trivia Cron Watchdog">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Active Trivia Cron Jobs
+                                    </div>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Job</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Status</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Age (Min)</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Max Window</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Last Detail</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {(watchdogData.crons?.jobs || []).map((job) => (
+                                                <tr key={job.name} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                    <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>
+                                                        <div>{job.label}</div>
+                                                        <div style={{ fontSize: 12, color: '#bdd0e2' }}>{job.name}</div>
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: job.status === 'healthy' ? '#4ade80' : job.status === 'error' ? '#ef4444' : '#86daff' }}>
+                                                        {job.status === 'healthy'
+                                                            ? 'Healthy'
+                                                            : job.status === 'error'
+                                                                ? 'Error'
+                                                                : job.status === 'overdue'
+                                                                    ? 'Overdue'
+                                                                    : job.status === 'missing'
+                                                                        ? 'Missing'
+                                                                        : 'No Telemetry'}
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#f2f7ff' }}>
+                                                        {job.ageMinutes !== null ? `${job.ageMinutes}m` : 'Unavailable'}
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                        {job.maxAgeMinutes}m
+                                                    </td>
+                                                    <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                        {job.errorSummary || (job.lastRunAt ? new Date(job.lastRunAt).toLocaleString() : 'No Run Logged')}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Trivia Push Outbox Health">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Push Outbox Delivery (Last 24 Hours)
+                                    </div>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Event</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Sent</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Pending</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Failed</th>
+                                                <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Skipped</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {Object.entries(watchdogData.pushOutbox?.byEvent || {}).map(([eventName, counts]) => (
+                                                <tr key={eventName} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                    <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{eventName}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#4ade80' }}>{counts.sent}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#86daff' }}>{counts.pending}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: counts.failed > 0 ? '#ef4444' : '#bdd0e2' }}>{counts.failed}</td>
+                                                    <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>{counts.skipped}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Empirical Accuracy Outlier Questions">
+                                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                        Empirical Answer Accuracy Outliers (30+ Human Answers)
+                                    </div>
+                                    {(watchdogData.empiricalOutliers?.outliers || []).length === 0 ? (
+                                        <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                            No Questions Currently Fall Outside The 15% To 96% Empirical Human Accuracy Band.
+                                        </div>
+                                    ) : (
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <thead>
+                                                <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Question</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Band</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Accuracy</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {watchdogData.empiricalOutliers.outliers.map((item) => (
+                                                    <tr key={item.questionId} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>
+                                                            <div>{item.questionPreview || item.questionId}</div>
+                                                            <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 4 }}>
+                                                                {PRETTY[item.category] || item.category || 'Uncategorized'} | ID {String(item.questionId).slice(0, 8)} | {item.humanAnswers} Human Answers
+                                                            </div>
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: item.kind === 'too_hard' ? '#ef4444' : '#86daff' }}>
+                                                            {item.kind === 'too_hard' ? 'Below 15%' : 'Above 96%'}
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#f2f7ff' }}>
+                                                            {item.accuracyPct}% ({item.humanCorrect}/{item.humanAnswers})
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right' }}>
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [item.questionId],
+                                                                    action: 'quarantine',
+                                                                    reason: `Empirical Accuracy Outlier (${item.accuracyPct}% Over ${item.humanAnswers} Human Answers)`,
+                                                                })}
+                                                                style={{
+                                                                    minHeight: 44,
+                                                                    padding: '6px 10px',
+                                                                    borderRadius: 6,
+                                                                    fontSize: 12,
+                                                                    fontWeight: 700,
+                                                                    cursor: 'pointer',
+                                                                    background: '#991b1b',
+                                                                    color: '#f2f7ff',
+                                                                    border: '1px solid #ef4444',
+                                                                }}
+                                                            >
+                                                                Quarantine
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </div>
+
+                                {watchdogData.preflight ? (
+                                    <div className={consoleStyles.tableWell} data-ops-preflight="true" tabIndex={0} role="region" aria-label="7:45 PM CT Nightly Pre-Flight Readiness">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                7:45 PM CT Nightly Pre-Flight Readiness
+                                            </span>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.preflight.ready ? '#4ade80' : '#ef4444' }}>
+                                                {watchdogData.preflight.ready
+                                                    ? `All ${watchdogData.preflight.totalChecks} Gates Passed`
+                                                    : `${watchdogData.preflight.passCount} Of ${watchdogData.preflight.totalChecks} Gates Passed`}
+                                            </span>
+                                        </div>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <tbody>
+                                                {(watchdogData.preflight.checks || []).map((chk) => (
+                                                    <tr key={chk.id} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{chk.label}</td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, fontWeight: 700, color: chk.passed ? '#4ade80' : '#ef4444' }}>
+                                                            {chk.passed ? 'Ready' : 'Action Needed'}
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>{chk.detail}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.burnRateForecast?.categories?.length > 0 ? (
+                                    <div className={consoleStyles.tableWell} data-ops-burn-rate="true" tabIndex={0} role="region" aria-label="90-Day Category Burn-Rate Forecast">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                            90-Day Category Burn-Rate Forecast ({watchdogData.burnRateForecast.dailyBurnRate} Questions Per Day)
+                                        </div>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                            <thead>
+                                                <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Category</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Eligible</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Days Of Runway</th>
+                                                    <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>90-Day Shortfall</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {watchdogData.burnRateForecast.categories.map((cat) => (
+                                                    <tr key={cat.category} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                        <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{PRETTY[cat.category] || cat.category}</td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#f2f7ff' }}>{cat.eligibleCount.toLocaleString()}</td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: cat.status === 'critical' ? '#ef4444' : cat.status === 'warning' ? '#86daff' : '#4ade80' }}>
+                                                            {cat.daysUntilExhaustion} Days
+                                                        </td>
+                                                        <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: cat.shortfall > 0 ? '#fecaca' : '#bdd0e2' }}>
+                                                            {cat.shortfall > 0 ? `${cat.shortfall.toLocaleString()} Needed` : 'Target Met'}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.fairPlayQueue ? (
+                                    <div className={consoleStyles.tableWell} data-ops-fair-play="true" tabIndex={0} role="region" aria-label="Fair Play Review Queue">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Fair Play Review Queue (Human-Reviewed Only)
+                                            </span>
+                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                                Signals {watchdogData.fairPlayQueue.totalSignals} | Flagged {watchdogData.fairPlayQueue.flaggedSignals} | High Risk {watchdogData.fairPlayQueue.highRiskSignals}
+                                            </span>
+                                        </div>
+                                        {(watchdogData.fairPlayQueue.flaggedSessions || []).length === 0 ? (
+                                            <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                                Zero Flagged Fair Play Integrity Signals In The Review Queue.
+                                            </div>
+                                        ) : (
+                                            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                                <thead>
+                                                    <tr style={{ background: 'rgba(255,255,255,0.05)' }}>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Player</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Mode</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, color: '#bdd0e2' }}>Risk</th>
+                                                        <th style={{ padding: '10px 10px', textAlign: 'left', fontSize: 12, color: '#bdd0e2' }}>Signals</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {watchdogData.fairPlayQueue.flaggedSessions.map((sess, idx) => (
+                                                        <tr key={sess.sessionId || idx} style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                                                            <td style={{ padding: '10px 10px', fontSize: 13, color: '#f2f7ff' }}>{sess.displayName}</td>
+                                                            <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>{sess.mode}</td>
+                                                            <td style={{ padding: '10px 10px', textAlign: 'right', fontSize: 12, fontWeight: 700, color: sess.riskScore >= 70 ? '#ef4444' : '#86daff' }}>
+                                                                {sess.riskScore}/100
+                                                            </td>
+                                                            <td style={{ padding: '10px 10px', fontSize: 12, color: '#bdd0e2' }}>
+                                                                {(sess.riskFlags || []).join(', ') || 'Telemetry Review'}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        )}
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.freshnessAudit ? (
+                                    <div className={consoleStyles.tableWell} data-ops-freshness="true" tabIndex={0} role="region" aria-label="Annual Staleness And Near-Duplicate Audit">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Annual Staleness And Near-Duplicate Audit
+                                            </span>
+                                            <span style={{ fontSize: 12, color: '#bdd0e2' }}>
+                                                Scanned {watchdogData.freshnessAudit.scannedCount} | Stale Facts {watchdogData.freshnessAudit.staleCount} | Near Duplicates {watchdogData.freshnessAudit.nearDuplicateCount}
+                                            </span>
+                                        </div>
+                                        {(watchdogData.freshnessAudit.staleItems || []).length === 0 && (watchdogData.freshnessAudit.nearDuplicates || []).length === 0 ? (
+                                            <div role="status" style={{ padding: 16, fontSize: 13, color: '#bdd0e2' }}>
+                                                No Aged Mutable Facts Or Near-Duplicate Prompts Detected In The Current Audit Sample.
+                                            </div>
+                                        ) : (
+                                            <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                                {(watchdogData.freshnessAudit.staleItems || []).map((item) => (
+                                                    <div key={item.questionId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(134, 218, 255, 0.25)' }}>
+                                                        <div style={{ fontSize: 12, color: '#f2f7ff' }}>
+                                                            <div>{item.questionPreview}</div>
+                                                            <div style={{ color: '#bdd0e2', marginTop: 2 }}>
+                                                                Age {item.ageDays} Days | {PRETTY[item.category] || item.category || 'History'}
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={actionBusy}
+                                                            onClick={() => runBatchCurate({
+                                                                questionIds: [item.questionId],
+                                                                action: 'quarantine',
+                                                                reason: `Annual Staleness Audit (${item.ageDays} Days Old Mutable Fact)`,
+                                                            })}
+                                                            style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                        >
+                                                            Quarantine
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                                {(watchdogData.freshnessAudit.nearDuplicates || []).map((pair) => (
+                                                    <div key={`${pair.questionIdA}-${pair.questionIdB}`} style={{ padding: '8px 10px', borderRadius: 6, background: '#050607', border: '1px solid rgba(239, 68, 68, 0.35)', fontSize: 12, color: '#bdd0e2', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                        <div style={{ fontWeight: 700, color: '#fecaca' }}>
+                                                            Near Duplicate Pair ({pair.similarityPct}% Similarity)
+                                                        </div>
+                                                        <div>A: {pair.previewA}</div>
+                                                        <div>B: {pair.previewB}</div>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }} data-quarantine-duplicate="true">
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [pair.questionIdA],
+                                                                    action: 'quarantine',
+                                                                    reason: `Near Duplicate Cleanup (${pair.similarityPct}% Match With ${String(pair.questionIdB).slice(0, 8)})`,
+                                                                })}
+                                                                style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                            >
+                                                                Quarantine A (Keep B)
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={actionBusy}
+                                                                onClick={() => runBatchCurate({
+                                                                    questionIds: [pair.questionIdB],
+                                                                    action: 'quarantine',
+                                                                    reason: `Near Duplicate Cleanup (${pair.similarityPct}% Match With ${String(pair.questionIdA).slice(0, 8)})`,
+                                                                })}
+                                                                style={{ minHeight: 44, padding: '6px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', background: '#991b1b', color: '#f2f7ff', border: '1px solid #ef4444' }}
+                                                            >
+                                                                Quarantine B (Keep A)
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : null}
+
+                                {watchdogData.horseAndFunnel ? (
+                                    <div className={consoleStyles.tableWell} data-ops-horse-funnel="true" tabIndex={0} role="region" aria-label="Smarter Horse Realism And 7-Day Conversion Funnel">
+                                        <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: 14, fontWeight: 700, color: '#f2f7ff' }}>
+                                                Smarter Horse Realism And 7-Day Conversion Funnel
+                                            </span>
+                                            <span style={{ fontSize: 12, fontWeight: 700, color: watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80' }}>
+                                                {watchdogData.horseAndFunnel.horseRealism?.status === 'review'
+                                                    ? 'Calibration Review Suggested'
+                                                    : watchdogData.horseAndFunnel.horseRealism?.status === 'healthy'
+                                                        ? 'Realism Balanced'
+                                                        : 'Awaiting 7-Day PvP Sample'}
+                                            </span>
+                                        </div>
+                                        <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, padding: 12 }}>
+                                            <Card
+                                                title="Avg PvP Elo (Human Vs Horse)"
+                                                value={watchdogData.horseAndFunnel.horseRealism?.humanAvgElo !== null
+                                                    ? `${watchdogData.horseAndFunnel.horseRealism.humanAvgElo} / ${watchdogData.horseAndFunnel.horseRealism.horseAvgElo ?? 'N/A'}`
+                                                    : 'No Sample'}
+                                                subtitle={`${watchdogData.horseAndFunnel.horseRealism?.humanRatedCount || 0} Humans | ${watchdogData.horseAndFunnel.horseRealism?.horseRatedCount || 0} Smarter Horses`}
+                                                color="#86daff"
+                                            />
+                                            <Card
+                                                title="Human Win Rate Vs Horses (7d)"
+                                                value={watchdogData.horseAndFunnel.horseRealism?.humanWinRateVsHorsesPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.horseRealism.humanWinRateVsHorsesPct}%`
+                                                    : 'No Matches'}
+                                                subtitle={`${watchdogData.horseAndFunnel.horseRealism?.humanWinsVsHorse7d || 0} Of ${watchdogData.horseAndFunnel.horseRealism?.humanVsHorseSettled7d || 0} Settled | ${watchdogData.horseAndFunnel.horseRealism?.humanVsHumanSettled7d || 0} Human Vs Human`}
+                                                color={watchdogData.horseAndFunnel.horseRealism?.status === 'review' ? '#ef4444' : '#4ade80'}
+                                            />
+                                            <Card
+                                                title="7-Day Daily To PvP Funnel"
+                                                value={watchdogData.horseAndFunnel.funnel7d?.dailyToPvpPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.funnel7d.dailyToPvpPct}%`
+                                                    : '0%'}
+                                                subtitle={`${watchdogData.horseAndFunnel.funnel7d?.dailyToPvpOverlap || 0} Of ${watchdogData.horseAndFunnel.funnel7d?.dailyHumanPlayers || 0} Daily Humans Played PvP (${watchdogData.horseAndFunnel.funnel7d?.pvpHumanPlayers || 0} Total PvP Humans)`}
+                                                color="#45adff"
+                                            />
+                                            <Card
+                                                title="7-Day Daily To Nightly Funnel"
+                                                value={watchdogData.horseAndFunnel.funnel7d?.dailyToNightlyPct !== null
+                                                    ? `${watchdogData.horseAndFunnel.funnel7d.dailyToNightlyPct}%`
+                                                    : '0%'}
+                                                subtitle={`${watchdogData.horseAndFunnel.funnel7d?.dailyToNightlyOverlap || 0} Of ${watchdogData.horseAndFunnel.funnel7d?.dailyHumanPlayers || 0} Daily Humans Entered Nightly (${watchdogData.horseAndFunnel.funnel7d?.nightlyHumanPlayers || 0} Humans | ${watchdogData.horseAndFunnel.funnel7d?.nightlyHorseEntries || 0} Horse Entries)`}
+                                                color="#4ade80"
+                                            />
+                                        </div>
+                                    </div>
+                                ) : null}
+                            </div>
+                        ) : null}
+                        <AdminPreflightAndLinterPanel
+                            fetchWithAuth={async (url, init) => {
+                                const { response } = await fetchPoolWithTokenRefresh(url, init);
+                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
+                            }}
+                        />
+                    </section>
+                )}
+
+                {activeTab === 'reports' && (
+                    <section className="sd-panel" style={{ padding: 20 }}>
+                        <AdminPlayerReportsPanel
+                            fetchWithAuth={async (url, init) => {
+                                const { response } = await fetchPoolWithTokenRefresh(url, init);
+                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
+                            }}
+                            onTriaged={() => { void refreshPoolStatus(); }}
+                        />
                     </section>
                 )}
             </div>

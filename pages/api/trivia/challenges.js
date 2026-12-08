@@ -3,6 +3,10 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
+import {
+    isTriviaPvpReleased,
+    rejectUnavailableTriviaPvp,
+} from '../../../src/lib/trivia/pvpReleaseControl.mjs';
 
 const CODE_RE = /^[A-Z0-9]{6,16}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,7 +96,11 @@ export default async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') {
         return res.status(405).json({ success: false, error: 'method_not_allowed' });
     }
-    if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return undefined;
+    if (!isTriviaPvpReleased(process.env)) {
+        return rejectUnavailableTriviaPvp(res);
+    }
+    const limitConfig = req.method === 'GET' ? LIMITS.read : LIMITS.write;
+    if (!applyRateLimit(req, res, { ...limitConfig, scope: 'trivia-challenges' })) return undefined;
 
     let client;
     try {
@@ -102,9 +110,11 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-
+    let user = null;
     try {
+        const authResult = await getServerUserWithFallback(req, client);
+        user = authResult?.user || null;
+        const authError = authResult?.error || null;
         if (req.method === 'GET') {
             const rawCode = typeof req.query?.code === 'string' ? req.query.code.trim().toUpperCase() : '';
             if (rawCode) {

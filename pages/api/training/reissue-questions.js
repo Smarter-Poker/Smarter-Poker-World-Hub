@@ -55,6 +55,7 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
 
     if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
     if (JSON.stringify(req.body || {}).length > 24_576) {
@@ -69,11 +70,15 @@ export default async function handler(req, res) {
     }
 
     const gameId = sanitizeParam(req.body?.gameId, 100);
-    const requestedIds = Array.from(new Set(
-      (Array.isArray(req.body?.questionIds) ? req.body.questionIds : [])
-        .map((value) => sanitizeParam(String(value || ''), 180))
-        .filter(Boolean),
-    ));
+    // Canonical question identifiers are opaque. In particular, solver ids
+    // include colons. Retain exact selectors for the server-owned manifest.
+    const questionIds = req.body?.questionIds;
+    if (!Array.isArray(questionIds) || questionIds.length < 1 || questionIds.length > 100
+      || questionIds.some((id) => typeof id !== 'string' || id.length < 1
+        || id.length > 180 || /[\u0000-\u001f\u007f-\u009f]/u.test(id))) {
+      return res.status(400).json({ success: false, error: 'Supply 1 to 100 exact canonical questionIds.' });
+    }
+    const requestedIds = Array.from(new Set(questionIds));
     const level = Math.min(12, Math.max(1, Number.parseInt(req.body?.level, 10) || 1));
     const sessionId = sanitizeParam(req.body?.sessionId, 180);
     const attemptId = sanitizeParam(req.body?.attemptId, 64) || null;

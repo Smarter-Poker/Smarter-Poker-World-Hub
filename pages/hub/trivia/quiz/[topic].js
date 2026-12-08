@@ -1,0 +1,584 @@
+/**
+ * Public SEO/AEO Poker Quiz Landing Page: /hub/trivia/quiz/[topic]
+ *
+ * Server-rendered interactive 5-question poker quiz preview with Schema.org
+ * Quiz structured data, Vercel Edge CDN caching, and honest free-vs-paid
+ * funnel links into Daily Trivia and the Nightly Trivia Tournament.
+ * Zero DB writes, zero Diamond mutations.
+ */
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import SEOHead from '../../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
+import TriviaFormulaPill from '../../../../src/components/trivia/TriviaFormulaPill';
+import TriviaCardText from '../../../../src/components/trivia/TriviaCardText';
+import { buildQuizSchema } from '../../../../src/lib/seo/quizStructuredData.mjs';
+import { setPublicSeoHtmlCache } from '../../../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+    formatQuizTopicMarkdown,
+    getPublicQuizTopic,
+    listPublicQuizTopics,
+} from '../../../../src/lib/trivia/publicQuizTopics.mjs';
+
+export async function getServerSideProps({ params, query, req, res }) {
+    const topic = getPublicQuizTopic(params?.topic);
+    if (!topic) {
+        return { notFound: true };
+    }
+
+    const acceptHeader = String(req?.headers?.accept || '');
+    const isMarkdown =
+        acceptHeader.includes('text/markdown') ||
+        query?.format === 'md' ||
+        String(req?.url || '').includes('format=md');
+    if (isMarkdown) {
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+        res.setHeader('Vary', 'Accept');
+        res.write(formatQuizTopicMarkdown(topic));
+        res.end();
+        return { props: {} };
+    }
+
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400, varyAccept: true });
+    const allTopics = listPublicQuizTopics();
+    const currentIdx = allTopics.findIndex((entry) => entry.slug === topic.slug);
+    const orderedOthers = [
+        ...allTopics.slice(currentIdx + 1),
+        ...allTopics.slice(0, Math.max(0, currentIdx)),
+    ];
+    const nextTopics = orderedOthers.slice(0, 3).map((entry) => ({
+        slug: entry.slug,
+        title: entry.title,
+        eyebrow: entry.eyebrow,
+        educationalLevel: entry.educationalLevel || 'Intermediate',
+    }));
+    const otherTopics = orderedOthers.map((entry) => ({ slug: entry.slug, title: entry.title }));
+    const rawTarget = Number.parseInt(String(query?.targetScore ?? ''), 10);
+    const targetScore = Number.isInteger(rawTarget) && rawTarget >= 1 && rawTarget <= topic.questions.length
+        ? rawTarget
+        : null;
+
+    return {
+        props: {
+            topic,
+            nextTopics,
+            otherTopics,
+            targetScore,
+        },
+    };
+}
+
+export default function PublicPokerQuizTopicPage({ topic, nextTopics = [], otherTopics = [], targetScore = null }) {
+    const [answers, setAnswers] = useState({});
+    const [shareMessage, setShareMessage] = useState('');
+    const [embedCopied, setEmbedCopied] = useState(false);
+
+    useEffect(() => {
+        setAnswers({});
+        setShareMessage('');
+        setEmbedCopied(false);
+    }, [topic?.slug]);
+
+    if (!topic) return null;
+
+    const schemaQuestions = topic.questions.map((q) => ({
+        question: q.question,
+        answers: q.options.map((text, idx) => ({
+            text,
+            isCorrect: idx === q.correctIndex,
+        })),
+        explanation: q.explanation,
+    }));
+
+    const quizJsonLd = buildQuizSchema({
+        path: `/hub/trivia/quiz/${topic.slug}`,
+        name: topic.heading,
+        description: topic.description,
+        questions: schemaQuestions,
+        trail: [
+            ['Hub', '/hub'],
+            ['Poker Trivia', '/hub/trivia'],
+            ['Free Poker Quizzes', '/hub/trivia/quiz'],
+            [topic.heading, `/hub/trivia/quiz/${topic.slug}`],
+        ],
+    });
+
+    const answeredCount = topic.questions.filter((q) => answers[q.id] !== undefined).length;
+    const correctCount = topic.questions.reduce(
+        (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
+        0,
+    );
+    const allAnswered = answeredCount === topic.questions.length;
+
+    const ogTitle = targetScore !== null
+        ? `Can You Beat ${targetScore}/${topic.questions.length} On ${topic.title}?`
+        : topic.title;
+    const ogSubtitle = targetScore !== null
+        ? 'Friend Score Challenge | Free 5-Question Poker Quiz'
+        : 'Free 5-Question Interactive Preview';
+    const ogImageUrl = `https://smarter.poker/api/og/tool-card?tool=trivia&badge=POKER+QUIZ&title=${encodeURIComponent(ogTitle)}&subtitle=${encodeURIComponent(ogSubtitle)}`;
+
+    const handleChallengeFriend = async () => {
+        const shareUrl = `https://smarter.poker/hub/trivia/quiz/${topic.slug}?targetScore=${correctCount}&ref=trivia_seo_quiz`;
+        const text = `I Scored ${correctCount}/${topic.questions.length} On The ${topic.title} On Smarter.Poker. Can You Beat It? ${shareUrl}`;
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({ title: topic.title, text, url: shareUrl });
+                setShareMessage('Challenge Shared!');
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+                setShareMessage('Challenge Link Copied!');
+                return;
+            }
+        } catch (_err) {
+            // Fall through to gentle status hint
+        }
+        setShareMessage('Copy URL From Address Bar To Challenge A Friend');
+    };
+
+    return (
+        <>
+            <SEOHead
+                title={topic.title}
+                description={topic.description}
+                canonical={`/hub/trivia/quiz/${topic.slug}`}
+                ogImage={ogImageUrl}
+                jsonLd={quizJsonLd}
+            />
+            <UniversalHeader pageDepth={2} />
+            <main
+                data-public-quiz-topic={topic.slug}
+                style={{
+                    minHeight: '100vh',
+                    background: '#040d18',
+                    color: '#f2f7ff',
+                    padding: '24px 16px 120px',
+                    fontFamily: 'system-ui, -apple-system, sans-serif',
+                }}
+            >
+                <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                    <nav aria-label="Breadcrumb" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 13, color: '#bdd0e2' }}>
+                        <Link href="/hub" style={{ color: '#86daff', textDecoration: 'none' }}>Hub</Link>
+                        <span>/</span>
+                        <Link href="/hub/trivia" style={{ color: '#86daff', textDecoration: 'none' }}>Poker Trivia</Link>
+                        <span>/</span>
+                        <Link href="/hub/trivia/quiz" style={{ color: '#86daff', textDecoration: 'none' }}>Free Poker Quizzes</Link>
+                        <span>/</span>
+                        <span style={{ color: '#f2f7ff' }}>{topic.heading}</span>
+                    </nav>
+
+                    <header
+                        style={{
+                            padding: 20,
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #445e77',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>{topic.eyebrow}</div>
+                        <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.2, color: '#f2f7ff' }}>{topic.heading}</h1>
+                        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#bdd0e2' }}>{topic.description}</p>
+                        {targetScore !== null ? (
+                            <div
+                                data-quiz-target-challenge="true"
+                                style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    background: '#050607',
+                                    border: '1px solid #86daff',
+                                    color: '#f2f7ff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                }}
+                            >
+                                Friend Score Challenge: Beat {targetScore} / {topic.questions.length} On This Quiz!
+                            </div>
+                        ) : null}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13, color: '#86daff' }}>
+                            <span>Free Interactive Preview (5 Questions)</span>
+                            <span>|</span>
+                            <span>Score: {correctCount} / {topic.questions.length}</span>
+                            {answeredCount > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setAnswers({})}
+                                    style={{
+                                        marginLeft: 'auto',
+                                        minHeight: 44,
+                                        padding: '6px 12px',
+                                        borderRadius: 8,
+                                        border: '1px solid #86daff',
+                                        background: '#050607',
+                                        color: '#f2f7ff',
+                                        fontSize: 13,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Reset Quiz
+                                </button>
+                            ) : null}
+                        </div>
+                    </header>
+
+                    <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        {topic.questions.map((q, qIdx) => {
+                            const selected = answers[q.id];
+                            const hasAnswered = selected !== undefined;
+                            const isCorrect = selected === q.correctIndex;
+                            return (
+                                <li
+                                    key={q.id}
+                                    data-quiz-question={q.id}
+                                    style={{
+                                        padding: 18,
+                                        borderRadius: 12,
+                                        background: '#0a1829',
+                                        border: '1px solid #445e77',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 12,
+                                    }}
+                                >
+                                    <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
+                                        Question {qIdx + 1} Of {topic.questions.length}
+                                    </div>
+                                    <h2 style={{ margin: 0, fontSize: 17, lineHeight: 1.4, color: '#f2f7ff' }}>
+                                        {q.question}
+                                    </h2>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        {q.options.map((optionText, optIdx) => {
+                                            const picked = selected === optIdx;
+                                            const showRight = hasAnswered && optIdx === q.correctIndex;
+                                            const showWrong = hasAnswered && picked && !showRight;
+                                            return (
+                                                <button
+                                                    key={`${q.id}-${optIdx}`}
+                                                    type="button"
+                                                    data-quiz-option={`${q.id}-${optIdx}`}
+                                                    disabled={hasAnswered}
+                                                    onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                                                    style={{
+                                                        minHeight: 44,
+                                                        padding: '10px 14px',
+                                                        borderRadius: 8,
+                                                        textAlign: 'left',
+                                                        fontSize: 14,
+                                                        lineHeight: 1.4,
+                                                        cursor: hasAnswered ? 'default' : 'pointer',
+                                                        color: '#f2f7ff',
+                                                        background: showRight
+                                                            ? 'rgba(74, 222, 128, 0.16)'
+                                                            : showWrong
+                                                                ? 'rgba(239, 68, 68, 0.16)'
+                                                                : '#050607',
+                                                        border: showRight
+                                                            ? '1px solid #4ade80'
+                                                            : showWrong
+                                                                ? '1px solid #ef4444'
+                                                                : '1px solid #445e77',
+                                                    }}
+                                                >
+                                                    <strong style={{ marginRight: 8, color: '#86daff' }}>
+                                                        {String.fromCharCode(65 + optIdx)}.
+                                                    </strong>
+                                                    <TriviaCardText text={optionText} cardStyle="pill" />
+                                                    {showRight ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#4ade80' }}>[Correct]</span> : null}
+                                                    {showWrong ? <span style={{ marginLeft: 8, fontWeight: 700, color: '#ef4444' }}>[Miss]</span> : null}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    {hasAnswered ? (
+                                        <div
+                                            role="status"
+                                            data-quiz-explanation={q.id}
+                                            style={{
+                                                padding: '10px 12px',
+                                                borderRadius: 8,
+                                                background: '#050607',
+                                                border: `1px solid ${isCorrect ? '#4ade80' : '#ef4444'}`,
+                                                fontSize: 13,
+                                                lineHeight: 1.5,
+                                                color: '#bdd0e2',
+                                            }}
+                                        >
+                                            <strong style={{ color: isCorrect ? '#4ade80' : '#ef4444', marginRight: 6 }}>
+                                                {isCorrect ? 'Correct:' : 'Incorrect:'}
+                                            </strong>
+                                            {q.explanation}
+                                            <TriviaFormulaPill
+                                                question={q.question}
+                                                explanation={q.explanation}
+                                                category={topic.slug}
+                                            />
+                                        </div>
+                                    ) : null}
+                                </li>
+                            );
+                        })}
+                    </ol>
+
+                    <section
+                        aria-label="Play Live Poker Trivia"
+                        style={{
+                            padding: 20,
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #86daff',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 12,
+                        }}
+                    >
+                        <h2 style={{ margin: 0, fontSize: 20, color: '#f2f7ff' }}>
+                            {allAnswered
+                                ? `Preview Complete: ${correctCount} Of ${topic.questions.length} Correct`
+                                : 'Ready For The Full Poker Trivia Arena?'}
+                        </h2>
+                        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: '#bdd0e2' }}>
+                            Play The Free Daily Poker Trivia Challenge Every Day, Or Enter The 8 PM CT Nightly Trivia Tournament (First Nightly Free For New Accounts, Then 100 Diamonds Per Entry).
+                        </p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                            <Link
+                                href="/hub/trivia/tournaments?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="nightly"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '10px 16px',
+                                    borderRadius: 8,
+                                    background: '#0c55c0',
+                                    border: '1px solid #86daff',
+                                    color: '#f2f7ff',
+                                    fontWeight: 700,
+                                    fontSize: 14,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Enter Nightly Trivia Tournament
+                            </Link>
+                            <Link
+                                href="/hub/trivia/daily?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="daily"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '10px 16px',
+                                    borderRadius: 8,
+                                    background: '#050607',
+                                    border: '1px solid #86daff',
+                                    color: '#86daff',
+                                    fontWeight: 700,
+                                    fontSize: 14,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Play Free Daily Trivia
+                            </Link>
+                            <Link
+                                href="/hub/trivia?ref=trivia_seo_quiz"
+                                data-seo-quiz-cta="lobby"
+                                style={{
+                                    minHeight: 44,
+                                    padding: '10px 16px',
+                                    borderRadius: 8,
+                                    background: '#050607',
+                                    border: '1px solid #445e77',
+                                    color: '#f2f7ff',
+                                    fontWeight: 700,
+                                    fontSize: 14,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                Open Trivia Lobby
+                            </Link>
+                            {allAnswered ? (
+                                <button
+                                    type="button"
+                                    data-quiz-challenge-friend="true"
+                                    onClick={handleChallengeFriend}
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '10px 16px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #4ade80',
+                                        color: '#4ade80',
+                                        fontWeight: 700,
+                                        fontSize: 14,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {shareMessage || `Challenge A Friend To Beat ${correctCount}/${topic.questions.length}`}
+                                </button>
+                            ) : null}
+                            {topic.relatedTrainingHref ? (
+                                <Link
+                                    href={topic.relatedTrainingHref}
+                                    prefetch={false}
+                                    data-quiz-related-tool="true"
+                                    style={{
+                                        minHeight: 44,
+                                        padding: '10px 16px',
+                                        borderRadius: 8,
+                                        background: '#050607',
+                                        border: '1px solid #445e77',
+                                        color: '#86daff',
+                                        fontWeight: 700,
+                                        fontSize: 14,
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    Practice With Interactive Tool
+                                </Link>
+                            ) : null}
+                        </div>
+                    </section>
+
+                    <section
+                        aria-label="Embed This Poker Quiz"
+                        data-embed-quiz-panel="true"
+                        style={{
+                            padding: 18,
+                            borderRadius: 12,
+                            background: '#0a1829',
+                            border: '1px solid #445e77',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 10,
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <div>
+                                <h2 style={{ margin: 0, fontSize: 17, color: '#f2f7ff' }}>Embed This Quiz On Your Site Or Newsletter</h2>
+                                <p style={{ margin: '4px 0 0', fontSize: 13, color: '#bdd0e2' }}>
+                                    Drop A Lightweight 3-Question Interactive Preview Onto Any Poker Blog, Substack, Or Coaching Page.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                data-copy-embed-snippet="true"
+                                onClick={() => {
+                                    const snippet = `<iframe src="https://smarter.poker/embed/trivia-quiz/${topic.slug}" title="${topic.title}" width="100%" height="620" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                        void navigator.clipboard.writeText(snippet).then(() => setEmbedCopied(true)).catch(() => setEmbedCopied(false));
+                                    }
+                                }}
+                                style={{
+                                    minHeight: 44,
+                                    padding: '8px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #86daff',
+                                    background: '#050607',
+                                    color: '#86daff',
+                                    fontSize: 13,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {embedCopied ? 'Embed Code Copied' : 'Copy Embed Code'}
+                            </button>
+                        </div>
+                        <code
+                            style={{
+                                display: 'block',
+                                padding: '10px 12px',
+                                borderRadius: 8,
+                                background: '#050607',
+                                border: '1px solid rgba(148, 163, 184, 0.25)',
+                                color: '#cbd5e1',
+                                fontSize: 12,
+                                overflowX: 'auto',
+                                whiteSpace: 'pre-wrap',
+                                wordBreak: 'break-all',
+                            }}
+                        >
+                            {`<iframe src="https://smarter.poker/embed/trivia-quiz/${topic.slug}" title="${topic.title}" width="100%" height="620" style="border:0;border-radius:12px;" loading="lazy"></iframe>`}
+                        </code>
+                    </section>
+
+                    {nextTopics.length > 0 ? (
+                        <section
+                            aria-label="Continue With Next Quiz"
+                            data-quiz-next-recommended="true"
+                            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                        >
+                            <h2 style={{ margin: 0, fontSize: 18, color: '#f2f7ff' }}>Continue With Next Quiz</h2>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                                {nextTopics.map((entry) => (
+                                    <Link
+                                        key={entry.slug}
+                                        href={`/hub/trivia/quiz/${entry.slug}`}
+                                        prefetch={false}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '14px 16px',
+                                            borderRadius: 10,
+                                            background: '#0a1829',
+                                            border: '1px solid #86daff',
+                                            color: '#f2f7ff',
+                                            textDecoration: 'none',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 6,
+                                        }}
+                                    >
+                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#86daff' }}>
+                                            {entry.educationalLevel} | 5 Questions
+                                        </span>
+                                        <span style={{ fontSize: 15, fontWeight: 700, color: '#f2f7ff' }}>
+                                            {entry.title}
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
+
+                    {otherTopics.length > 0 ? (
+                        <section aria-label="More Poker Quizzes" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <h2 style={{ margin: 0, fontSize: 16, color: '#bdd0e2' }}>More Poker Quizzes</h2>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                                {otherTopics.map((entry) => (
+                                    <Link
+                                        key={entry.slug}
+                                        href={`/hub/trivia/quiz/${entry.slug}`}
+                                        prefetch={false}
+                                        style={{
+                                            minHeight: 44,
+                                            padding: '10px 14px',
+                                            borderRadius: 8,
+                                            background: '#0a1829',
+                                            border: '1px solid #445e77',
+                                            color: '#86daff',
+                                            fontSize: 14,
+                                            fontWeight: 600,
+                                            textDecoration: 'none',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        {entry.title}
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
+                </div>
+            </main>
+        </>
+    );
+}

@@ -37,7 +37,12 @@ import {
     alignQuestionToCanonicalPolicy,
     gradeCanonicalPolicyDecision,
 } from '../src/lib/training/cacheTruthContract.mjs';
-import { SolverPolicyService } from '../src/services/SolverPolicyService.js';
+import {
+    CHART_RAISE_OPEN_BB,
+    SolverPolicyService,
+    TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE,
+    chartRaiseOpenerSeat,
+} from '../src/services/SolverPolicyService.js';
 import { chartScenarioFields, deriveChartTable } from '../src/lib/training/chartTableView.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,14 +62,21 @@ function loadChartBuilder() {
         + slice('buildChartQuestion(chart, level) {', '\n    }').slice('buildChartQuestion'.length) + '\n}';
     const buildE = 'function buildChartExplanation'
         + slice('buildChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false) {', '\n    }').slice('buildChartExplanation'.length) + '\n}';
-    // The builder's one import: the real chart-table module.
+    const buildR = 'function buildRaiseChartExplanation'
+        + slice('buildRaiseChartExplanation(heroHand, chart, opener, yesFreq, correctAction) {', '\n    }').slice('buildRaiseChartExplanation'.length) + '\n}';
+    const buildP = 'function buildPkoChartExplanation'
+        + slice('buildPkoChartExplanation(heroHand, chart, yesFreq, correctAction, isCallNode = false, jamOpener = null) {', '\n    }').slice('buildPkoChartExplanation'.length) + '\n}';
+    // The builder's imports: the real chart-table module and the re-jam/PKO
+    // chart nodes of SolverPolicyService.
     const factory = new Function(
-        'deriveChartTable', 'chartScenarioFields',
-        parseFn + '\n' + buildE + '\n'
+        'deriveChartTable', 'chartScenarioFields', 'chartRaiseOpenerSeat', 'CHART_RAISE_OPEN_BB', 'TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE',
+        parseFn + '\n' + buildE + '\n' + buildR + '\n' + buildP + '\n'
         + buildQ.replace('this.buildChartExplanation', 'buildChartExplanation')
+            .replace('this.buildRaiseChartExplanation', 'buildRaiseChartExplanation')
+            .replace('this.buildPkoChartExplanation', 'buildPkoChartExplanation')
         + '\nreturn { buildChartQuestion };'
     );
-    return factory(deriveChartTable, chartScenarioFields).buildChartQuestion;
+    return factory(deriveChartTable, chartScenarioFields, chartRaiseOpenerSeat, CHART_RAISE_OPEN_BB, TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE).buildChartQuestion;
 }
 
 const PUSH_CHART = {
@@ -274,7 +286,7 @@ test('nine-handed first-in charts are a valid chart artifact and are read beside
 test('short-stack all-in games deal computed charts for their own table size', async () => {
     const { pioQueryService } = await import('../src/services/PIOQueryService.js');
     const { TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE, CHART_GAME_TYPES } = await import('../src/services/SolverPolicyService.js');
-    for (const id of ['mtt-001', 'mtt-008', 'mtt-016', 'spins-004', 'spins-007']) {
+    for (const id of ['mtt-001', 'mtt-005', 'mtt-008', 'mtt-011', 'mtt-016', 'spins-004', 'spins-007']) {
         const cfg = pioQueryService.getGameConfig(id);
         assert.equal(cfg.sourceOfTruth, 'ICMIZER', `${id} must read the push/fold charts`);
         assert.ok(cfg.chartMaxStack <= 13, `${id}: jam-or-fold is only a fair stand-in for real play at short stacks`);

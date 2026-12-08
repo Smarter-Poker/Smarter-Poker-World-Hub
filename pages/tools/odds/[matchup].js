@@ -16,6 +16,7 @@ import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import SmarterCalculatorSaveBar from '../../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterHandPasteTeaser from '../../../src/components/seo/SmarterHandPasteTeaser';
+import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { resolveMatchupLinkMesh } from '../../../src/lib/seo/internalLinkMesh.mjs';
 import { computeMatchupMathInsights } from '../../../src/lib/seo/matchupMathInsights.mjs';
 import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
@@ -717,6 +718,11 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
               </div>
             </section>
           )}
+
+          <CitationBacklinkBox
+            title={`${matchup.handA} Vs ${matchup.handB} Preflop Odds`}
+            canonicalPath={canonicalPath}
+          />
         </div>
       </main>
     </>

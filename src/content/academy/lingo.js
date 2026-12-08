@@ -1,8 +1,8 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - COMPLETE POKER LINGO & LIVE ETIQUETTE LEXICON
  * ═══════════════════════════════════════════════════════════════════════════
- * 120 distinct poker lingo, table-shorthand, and live-room etiquette terms
- * organized into 7 clear beginner-to-regular categories.
+ * 143 distinct poker lingo, table-shorthand, strategy, math, and live-room
+ * etiquette terms organized into 7 clear beginner-to-regular categories.
  *
  * Plain JS, NO JSX - safe to import in Next.js pages, API routes, and Node tests.
  * Every non-null `glossarySlug` matches an authoritative slug in
@@ -25,8 +25,35 @@ export const LINGO_CATEGORIES = Object.freeze([
 export const ACADEMY_LINGO = Object.freeze([
   // ─── 1. HAND NOTATION (17) ────────────────────────────────────────────────
   {
+    slug: 'rank',
+    term: 'Rank',
+    aliases: ['ranks'],
+    category: 'Hand Notation',
+    shortDef: 'A card’s rank is its value, from two through ace.',
+    example: 'The queen of hearts and the queen of clubs have the same rank.',
+    glossarySlug: null,
+  },
+  {
+    slug: 'suit',
+    term: 'Suit',
+    aliases: ['suits'],
+    category: 'Hand Notation',
+    shortDef: 'A card’s suit is the shape on it: a heart, diamond, club or spade.',
+    example: 'Two hearts share a suit even when their ranks differ.',
+    glossarySlug: null,
+  },
+  {
+    slug: 'position',
+    term: 'Position',
+    category: 'Preflop Actions',
+    shortDef: 'Your position is where you sit relative to the dealer button and when that makes you act.',
+    example: 'On the flop, the button acts after the other players still in the hand.',
+    glossarySlug: null,
+  },
+  {
     slug: 'suited',
-    term: 'Suited (s)',
+    term: 'Suited (AKs)',
+    aliases: ['Suited (s)'],
     category: 'Hand Notation',
     shortDef: 'Two hole cards that share the exact same suit (spades, hearts, diamonds, or clubs), written with a lowercase "s" like AKs or 87s.',
     example: '"I picked up QJs on the button" means Queen-Jack of the same suit, such as Q♠ J♠.',
@@ -34,7 +61,8 @@ export const ACADEMY_LINGO = Object.freeze([
   },
   {
     slug: 'offsuit',
-    term: 'Offsuit (o)',
+    term: 'Offsuit (AKo)',
+    aliases: ['Offsuit (o)'],
     category: 'Hand Notation',
     shortDef: 'Two hole cards of different suits, written with a lowercase "o" like AKo or KQo.',
     example: '"QJo looks pretty, but offsuit hands miss flushes far more often than QJs."',
@@ -271,7 +299,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Isolation Raise (Iso)',
     category: 'Preflop Actions',
     shortDef: 'Raising over one or more limpers specifically to narrow the pot down to heads-up (ideally in position) against a weaker range.',
-    example: '"Two players limped in a 1/2 game, so I iso-raised to 12 chips (3 BB + 1 BB per limper) with AJo."',
+    example: '"Two players limped in a 1/2 game, so I iso-raised to 10 chips (3 BB + 1 BB per limper) with AJo."',
     glossarySlug: 'isolation-raise',
   },
   {
@@ -571,7 +599,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Counterfeited',
     category: 'Board & Outcomes',
     shortDef: 'When a new community card duplicates or improves the board in a way that erases the value of your pocket pair or small two-pair.',
-    example: '"Holding A♦ 2♦ on K♣ 7♠ 2♥ gives you two-pair, but a K♠ turn counterfeits your twos into K-K-7-7-A on a K-K-7-7-2 board!"',
+    example: '"Holding A♦ 2♦ on 7♠ 7♣ 2♥ gives you Two Pair (Sevens and Twos), but a K♠ turn and K♥ river counterfeit your Twos into K-K-7-7-A on a K-K-7-7-2 board!"',
     glossarySlug: null,
   },
   {
@@ -756,9 +784,10 @@ export const ACADEMY_LINGO = Object.freeze([
   },
   {
     slug: 'showdown',
-    term: 'Showdown & Showdown Order',
+    term: 'Showdown',
+    aliases: ['showdown order'],
     category: 'Live Rules & Etiquette',
-    shortDef: 'Revealing remaining hands after river betting ends: the last aggressor on the river shows first; if the river checked through, the first live player clockwise from the Button shows first.',
+    shortDef: 'At showdown, the remaining players compare their cards to decide who wins the pot.',
     example: '"Never stall at showdown - if you were the last river bettor and got called, turn both cards face-up cleanly right away."',
     glossarySlug: 'showdown',
   },
@@ -913,7 +942,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Waitlist',
     category: 'Formats & Stakes',
     shortDef: 'The live queue maintained by a cardroom brush desk (and visible on Poker Near Me / Club Commander) that calls players in order as open seats become available.',
-    example: '"Check the waitlist on Poker Near Me before driving so you can register early and skip a long lobby wait."',
+    example: '"The room added my name to its waitlist until a seat in the game opens up."',
     glossarySlug: 'waitlist',
   },
   {
@@ -996,6 +1025,193 @@ export const ACADEMY_LINGO = Object.freeze([
     example: '"Check your room\'s posted Bad Beat Jackpot rules - talking about the jackpot during a live hand can disqualify the payout!"',
     glossarySlug: 'bad-beat-jackpot',
   },
+
+  // ─── 8. CORE STRATEGY, MATH & RANGE CONCEPTS (23) ─────────────────────────
+  {
+    slug: 'blinds',
+    term: 'Blinds',
+    aliases: ['blind'],
+    category: 'Preflop Actions',
+    shortDef: 'A blind is a required bet posted before the deal. In Hold’em the small blind and big blind start the pot.',
+    example: '"In a 1/2 game, the blinds rotate clockwise every hand so everyone pays their fair share."',
+    glossarySlug: 'blinds',
+  },
+  {
+    slug: 'outs',
+    term: 'Outs',
+    category: 'Board & Outcomes',
+    shortDef: 'The exact unseen cards remaining in the deck that will improve your incomplete draw into a likely winning hand.',
+    example: '"Two hearts in your hand and two on the flop leave nine unseen hearts that can complete your flush. An opponent could still make a higher flush or a full house."',
+    glossarySlug: 'outs',
+  },
+  {
+    slug: 'equity',
+    term: 'Equity',
+    category: 'Board & Outcomes',
+    shortDef: 'Your percentage share of the pot based on how often your hand would win if the remaining board cards were dealt all the way to showdown.',
+    example: '"A 9-out flush draw on the flop has roughly 35% equity against top pair with two cards left to come."',
+    glossarySlug: 'equity',
+  },
+  {
+    slug: 'pot-odds',
+    term: 'Pot Odds',
+    category: 'Postflop Actions',
+    shortDef: 'The ratio comparing the chips you must call right now to the total final pot you stand to win, telling you the minimum equity needed to break even.',
+    example: '"Facing a 50-chip bet into a 100-chip pot, you risk 50 to win a 200 total pot, so you need 25% equity to call."',
+    glossarySlug: 'pot-odds',
+  },
+  {
+    slug: 'implied-odds',
+    term: 'Implied Odds',
+    category: 'Postflop Actions',
+    shortDef: 'Extra chips you expect to win on later streets AFTER you hit a disguised draw or set, justifying a call even when immediate pot odds look slightly too thin.',
+    example: '"Calling preflop with 55 against a deep-stacked player relies on implied odds: when you flop a hidden set, you can win their whole stack."',
+    glossarySlug: 'implied-odds',
+  },
+  {
+    slug: 'reverse-implied-odds',
+    term: 'Reverse Implied Odds',
+    category: 'Postflop Actions',
+    shortDef: 'The danger of losing a big pot when you make a second-best hand (such as top pair with a weak kicker or a low flush) that pays off a stronger opponent.',
+    example: '"A5o has heavy reverse implied odds against an early-position raiser because hitting an Ace often loses big to AK, AQ, or AJ."',
+    glossarySlug: 'reverse-implied-odds',
+  },
+  {
+    slug: 'expected-value',
+    term: 'Expected Value (EV)',
+    category: 'Formats & Stakes',
+    shortDef: 'The long-run average chip profit (+EV) or loss (-EV) of a poker decision if you repeated the exact same spot thousands of times.',
+    example: '"Calling with 35% equity when pot odds only require 25% is a clear +EV play, even when you happen to miss this one time."',
+    glossarySlug: 'expected-value',
+  },
+  {
+    slug: 'spr',
+    term: 'SPR (Stack-To-Pot Ratio)',
+    category: 'Postflop Actions',
+    shortDef: 'Effective remaining stack divided by the pot size on the flop; low SPR (under 4) commits top pair easily, while high SPR (9+) demands two pair or better to stack off.',
+    example: '"With 150 chips behind and a 50-chip flop pot, the SPR is 3, meaning the effective stack is three times the pot."',
+    glossarySlug: 'spr',
+  },
+  {
+    slug: 'board-texture',
+    term: 'Board Texture',
+    category: 'Board & Outcomes',
+    shortDef: 'The combined rank, connectedness, and suit pattern of the community cards (dry/static vs. wet/dynamic, paired, or monotone), which dictates bet sizes and frequencies.',
+    example: '"K-7-2 rainbow is a dry board texture that favors small c-bets, whereas J-T-8 with two spades is wet and draw-heavy."',
+    glossarySlug: 'board-texture',
+  },
+  {
+    slug: 'range-advantage',
+    term: 'Range Advantage',
+    category: 'Postflop Actions',
+    shortDef: 'When one player\'s overall collection of possible hands connects more strongly on average with the current board than their opponent\'s range does.',
+    example: '"After raising preflop, an A-K-4 flop gives the preflop raiser a huge range advantage because they hold far more Aces and Kings."',
+    glossarySlug: 'range-advantage',
+  },
+  {
+    slug: 'nut-advantage',
+    term: 'Nut Advantage',
+    category: 'Postflop Actions',
+    shortDef: 'When one player can hold significantly more of the very strongest possible hands (sets, straights, flushes, top two pair) on a specific board than their opponent.',
+    example: '"On a 7-6-5 flop after a Big Blind call, the Big Blind often has the nut advantage because they hold more 9-8, 8-4, and low sets."',
+    glossarySlug: 'nut-advantage',
+  },
+  {
+    slug: 'polarized-range',
+    term: 'Polarized Range',
+    category: 'Postflop Actions',
+    shortDef: 'A betting range made up of very strong value hands and bluffs, while medium-strength hands are mostly checked to control the pot.',
+    example: '"Facing a big pot-sized river bet, a good opponent is polarized: they either have a monster like a flush or a busted draw bluff."',
+    glossarySlug: 'polarized-range',
+  },
+  {
+    slug: 'linear-range',
+    term: 'Linear Range',
+    category: 'Preflop Actions',
+    shortDef: 'A merged range built straight down from your strongest hands through good medium-strength hands, with few or no pure bluffs mixed in.',
+    example: '"Against a loose calling station who never folds, 3-bet a linear value range like TT+, AQ+, and KQs instead of light bluffs."',
+    glossarySlug: 'linear-range',
+  },
+  {
+    slug: 'geometric-sizing',
+    term: 'Geometric Sizing',
+    category: 'Postflop Actions',
+    shortDef: 'Picking the same percentage-of-pot bet size across remaining streets so your final river bet lands cleanly all-in with zero awkward leftover chips.',
+    example: '"Betting roughly 75% pot on the flop, turn, and river sets up a smooth geometric all-in at medium SPR."',
+    glossarySlug: 'geometric-sizing',
+  },
+  {
+    slug: 'mdf',
+    term: 'MDF (Minimum Defense Frequency)',
+    category: 'Postflop Actions',
+    shortDef: 'The baseline percentage of your range you should continue (call or raise) against a bet so an opponent cannot automatically profit by bluffing with any two cards.',
+    example: '"Against a half-pot bet, MDF is 67% (Pot divided by Pot plus Bet); folding far more than 33% lets bluffs print chips."',
+    glossarySlug: 'mdf',
+  },
+  {
+    slug: 'under-defense',
+    term: 'Under-Defense',
+    category: 'Player Types',
+    shortDef: 'Folding significantly more often than pot odds and MDF require against bets or steals, allowing observant opponents to profit with frequent bluffs.',
+    example: '"When a tight Big Blind folds 80% to Button opens, that under-defense lets you profitably steal wider from the Button."',
+    glossarySlug: 'under-defense',
+  },
+  {
+    slug: 'trap',
+    term: 'Trap (Slow-Play Trap)',
+    category: 'Postflop Actions',
+    shortDef: 'Checking or smooth-calling with a very strong disguised hand on purpose to induce an aggressive opponent to keep betting or bluffing into you.',
+    example: '"Against a hyper-aggressive maniac on a dry A-7-2 flop, checking top set can set a profitable trap."',
+    glossarySlug: 'trap',
+  },
+  {
+    slug: 'sizing-tell',
+    term: 'Sizing Tell',
+    category: 'Player Types',
+    shortDef: 'A repeatable habit where a player accidentally reveals their hand strength through the bet size they choose, such as betting tiny with weak draws and huge with monsters.',
+    example: '"Many casual players show a sizing tell by min-betting medium pairs and suddenly potting the river only when they hit a flush."',
+    glossarySlug: 'sizing-tell',
+  },
+  {
+    slug: 'exploitative-play',
+    term: 'Exploitative Play',
+    category: 'Player Types',
+    shortDef: 'Deliberately adjusting your strategy away from balanced defaults to target a specific opponent\'s predictable mistakes, such as never bluffing a calling station.',
+    example: '"Value-betting thinner against a loose caller and stealing blinds relentlessly from a tight nit are classic exploitative plays."',
+    glossarySlug: 'exploitative-play',
+  },
+  {
+    slug: 'gto',
+    term: 'GTO (Game Theory Optimal)',
+    category: 'Formats & Stakes',
+    shortDef: 'A mathematically balanced baseline strategy designed so no opponent can exploit you over the long run, serving as your compass before you make exploitative adjustments.',
+    example: '"Learning GTO opening ranges gives you a rock-solid foundation so you know exactly how and when to deviate against live leaks."',
+    glossarySlug: 'gto',
+  },
+  {
+    slug: 'nash-equilibrium',
+    term: 'Nash Equilibrium',
+    category: 'Formats & Stakes',
+    shortDef: 'A game-theory balance point where neither player can increase their expected value by unilaterally changing strategy, most famous in short-stack tournament push/fold charts.',
+    example: '"With 10 BB left in a tournament, Nash Equilibrium push/fold ranges show which hands profitably shove all-in."',
+    glossarySlug: 'nash-equilibrium',
+  },
+  {
+    slug: 'icm',
+    term: 'ICM (Independent Chip Model)',
+    category: 'Formats & Stakes',
+    shortDef: 'A tournament math model showing that every chip you lose near pay jumps costs more payout equity than the same chip you win, rewarding survival on the bubble and final table.',
+    example: '"On the tournament money bubble with a medium stack, ICM says to fold marginal flips against the chip leader while tiny stacks bust."',
+    glossarySlug: 'icm',
+  },
+  {
+    slug: 'variance',
+    term: 'Variance',
+    category: 'Formats & Stakes',
+    shortDef: 'The natural short-term statistical upswings and downswings caused by random card runouts, explaining why even correct +EV decisions still lose individual hands.',
+    example: '"Pocket Aces loses to Pocket Kings nearly 1 out of 5 times all-in - keeping 25-30 buy-ins absorbs normal poker variance."',
+    glossarySlug: 'variance',
+  },
 ]);
 
 export function getLingoBySlug(slug) {
@@ -1004,14 +1220,28 @@ export function getLingoBySlug(slug) {
   return ACADEMY_LINGO.find((item) => item.slug === key) || null;
 }
 
+// Match names and aliases before searching definitions. Keep catalog order for ties.
+export function rankLingoResults(items, query, translations = {}) {
+  const normalize = value => String(value || '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  const needle = normalize(query);
+  if (!needle) return items;
+  const ranked = [];
+  for (const item of items) {
+    const languages = Object.values(translations[item.slug] || {});
+    const names = [item.term, item.slug, ...(item.aliases || []), ...languages.map(entry => entry.label)].map(normalize);
+    const descriptions = [item.shortDef, item.category, item.example, ...languages.map(entry => entry.shortDef)];
+    let rank;
+    if (names.includes(needle)) rank = 0;
+    else if (names.some(name => name.startsWith(needle))) rank = 1;
+    else if (names.some(name => name.includes(needle))) rank = 2;
+    else if (descriptions.some(value => normalize(value).includes(needle))) rank = 3;
+    else continue;
+    ranked.push({ rank, item });
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map(entry => entry.item);
+}
+
 export function getLingoByTerm(term) {
-  if (!term) return null;
-  const needle = String(term).trim().toLowerCase();
-  return (
-    ACADEMY_LINGO.find(
-      (item) =>
-        item.term.toLowerCase() === needle ||
-        item.term.toLowerCase().includes(needle)
-    ) || null
-  );
+  if (!String(term || '').trim()) return null;
+  return rankLingoResults(ACADEMY_LINGO, term)[0] || null;
 }

@@ -94,4 +94,12 @@ ALTER TABLE public.staging_tmp ENABLE ROW LEVEL SECURITY;`;
   assert.equal(auditMigration(createdWithRls, { laterSql: 'DROP TABLE public.staging_tmp; CREATE TABLE public.staging_tmp(id int);' }).length, 4);
   // A DROP inside a comment does not count.
   assert.equal(auditMigration(createdWithRls, { laterSql: '-- DROP TABLE public.staging_tmp;' }).length, 4);
+  // Multi-target DROP without trailing semicolon still waives every dropped staging table.
+  const twoTables = `CREATE TABLE public.stage_a(id int); ALTER TABLE public.stage_a ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.stage_b(id int); ALTER TABLE public.stage_b ENABLE ROW LEVEL SECURITY;`;
+  assert.deepEqual(auditMigration(twoTables, { laterSql: 'DROP TABLE IF EXISTS public.stage_a, "public"."stage_b" CASCADE' }), []);
+  // Creating a TEMP table with the same name after dropping public.staging_tmp does not recreate public.staging_tmp.
+  assert.deepEqual(auditMigration(createdWithRls, { laterSql: 'DROP TABLE public.staging_tmp; CREATE TEMP TABLE staging_tmp(id int);' }), []);
+  // A final REVOKE statement at EOF without a trailing semicolon still satisfies explicit revocation.
+  assert.deepEqual(auditMigration(`${createdWithRls}\nREVOKE ALL ON TABLE public.staging_tmp FROM PUBLIC, anon, authenticated, service_role`), []);
 });

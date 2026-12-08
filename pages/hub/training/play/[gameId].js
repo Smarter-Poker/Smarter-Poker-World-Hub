@@ -70,8 +70,9 @@ export default function TrainingPlayPage() {
         return (
             <>
                 <SEOHead
-                    title="Play Training Game"
+                    title={headingTitle}
                     description="Interactive Smarter.Poker GTO Training Level Selector."
+                    canonical={redirectTarget}
                     noindex={true}
                 />
                 <main className="smarterdesign" style={{
@@ -172,8 +173,9 @@ export default function TrainingPlayPage() {
     return (
         <>
             <SEOHead
-                title="Play Training Game"
+                title={headingTitle}
                 description="Smarter.Poker - The Future Of The Game."
+                canonical={redirectTarget}
                 noindex={true}
             />
             <div className="training-play-page" style={{ background: '#040d18', minHeight: '100dvh' }}>

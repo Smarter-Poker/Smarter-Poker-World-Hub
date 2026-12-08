@@ -18,7 +18,7 @@ import { useAvatar } from '../../src/contexts/AvatarContext';
 import { supabase } from '../../src/lib/supabase';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 
-const UniversalHeader = dynamic(() => import('../../src/components/ui/UniversalHeader'), { ssr: false });
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 
 // God-Mode Stack

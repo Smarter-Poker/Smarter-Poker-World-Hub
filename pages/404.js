@@ -1,9 +1,28 @@
+import { academyCounts } from '../src/content/academy/publicCounts.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../src/components/seo/SEOHead';
 
 const RECOVERY_ROUTES = [
+    {
+        title: 'Zero-To-Hero Poker Academy',
+        subtitle: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course & Certificate',
+        href: '/hub/poker-academy',
+        badge: 'Always Free',
+    },
+    {
+        title: 'The Felt Lab 6-Max Practice Table',
+        subtitle: 'Playable 6-Max Coaching Table With Step-By-Step Training Wheels',
+        href: '/hub/training/academy/felt-lab',
+        badge: 'Playable Lab',
+    },
+    {
+        title: 'Bilingual Poker Lingo Dictionary',
+        subtitle: `${academyCounts.glossary} Poker Terms & Hand Rankings In English, Spanish & Portuguese`,
+        href: '/hub/poker-academy/lingo',
+        badge: 'EN · ES · PT',
+    },
     {
         title: 'Universal Search Directory',
         subtitle: 'Instant Search Across All 400+ Calculators, Hands, Rules & Guides',

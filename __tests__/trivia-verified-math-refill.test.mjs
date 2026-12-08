@@ -293,11 +293,11 @@ const phaseV = cron.slice(cron.indexOf('async function refillVerifiedMath'), cro
 const phaseD = cron.slice(cron.indexOf('async function selfAuditQuestions'), cron.indexOf('// HANDLER'));
 const coldAnswer = cron.slice(cron.indexOf('async function coldAnswerQuestion'), cron.indexOf('async function selfAuditQuestions'));
 
-test('Phase V runs first, then the screen, then model writing', () => {
+test('Phase V runs first, then the screen, then model writing, then the v3 Daily check', () => {
     const v = handler.indexOf('await refillVerifiedMath(');
     const d = handler.indexOf('await selfAuditQuestions(');
     const a = handler.indexOf('await generateForCategory(');
-    const b = handler.indexOf('await tagRosterForDay(');
+    const b = handler.indexOf('await checkV3DailyRoster(');
     assert.ok(v > 0 && v < d && d < a && a < b, `order V ${v} D ${d} A ${a} B ${b}`);
     assert.equal((handler.match(/await selfAuditQuestions\(/g) || []).length, 1, 'the screen runs once, before generation');
 });

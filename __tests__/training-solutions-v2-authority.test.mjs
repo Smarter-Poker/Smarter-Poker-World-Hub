@@ -24,11 +24,11 @@ function exposedStackDepths(source) {
   ]));
 }
 
-test('Solutions exposes only real Training family/stack contracts and requests flop explicitly', () => {
+test('Solutions exposes only real Training family/stack contracts and validates requested street explicitly', () => {
   assert.deepEqual(exposedGameTypes(page), Object.keys(EXPECTED_EXPOSED_CONTRACTS));
   assert.deepEqual(exposedStackDepths(page), EXPECTED_EXPOSED_CONTRACTS);
   assert.match(page, /const BROWSE_STREET = 'flop'/);
-  assert.match(page, /street: BROWSE_STREET/);
+  assert.match(page, /const BROWSE_STREETS = \[/);
   assert.doesNotMatch(page, /_icm/,
     'the chip-EV Solutions catalog must not expose unsealed ICM filters');
 
@@ -87,7 +87,7 @@ test('Solutions fails closed unless list and detail provenance contracts validat
   assert.match(page, /data\.total === null/);
   assert.match(page, /data\.totalIsExact === false/);
   assert.match(page, /typeof data\.hasMore === 'boolean'/);
-  assert.match(page, /!isAuditedListResponse\(data, \{ gameType, stackDepth, page \}\)/);
+  assert.match(page, /!isAuditedListResponse\(data, \{ gameType, stackDepth, street, page \}\)/);
   assert.match(page, /const requestId = \+\+listRequestId\.current/);
   assert.match(page, /requestId !== listRequestId\.current/);
   assert.doesNotMatch(page, /setTotalSpots|setTotalPages|totalSpots|totalPages|data\.total \|\|/);

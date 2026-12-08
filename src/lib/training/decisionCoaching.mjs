@@ -39,6 +39,18 @@ export function trainingActionPrompt(scenario) {
 // seat with players behind is a jam-or-fold model, and is called one.
 export function chartAnswerSource(question) {
   const gameType = String(question?.scenario?.chartGameType || '');
+  if (gameType === 'Tournament_6max_pko_bba') {
+    return {
+      subject: 'The computed 6-handed PKO push/fold equilibrium (1 BB ante, equal stacks, +0.25x stack cash bounty per knockout)',
+      caveat: 'It is a jam-or-fold PKO equilibrium for equal stacks with starting bounties, not a full-game postflop solve.',
+    };
+  }
+  if (gameType === 'Tournament_6max_pko_late_bba') {
+    return {
+      subject: 'The computed 6-handed late-stage multi-way PKO push/fold equilibrium (1 BB ante, equal stacks, +0.50x accumulated cash bounty per knockout)',
+      caveat: 'It is a jam-or-fold late-stage PKO equilibrium for equal stacks with doubled accumulated bounties, not a full-game postflop solve.',
+    };
+  }
   const firstIn = /^Tournament_(\d+)max_bba$/.exec(gameType);
   if (firstIn) {
     return {
@@ -88,4 +100,41 @@ export function coachingForServedAnswer(question, verified, mix) {
     explanation: question.explanation || '',
     structuredExplanation: question.structuredExplanation || null,
   };
+}
+
+// Reveal only for a durably acknowledged decision. A signed blind question omits this branch.
+export function revealedTrainingContinuation(servedQuestion, fallbackMembers = {}) {
+  const continuationSourceAction = String(
+    servedQuestion?.scenario?.nextStreetContinuationAction || '',
+  );
+  const continuationPolicyMatches = (servedQuestion.solverPolicy?.actions || [])
+    .filter((action) => (
+      action?.legal !== false
+      && String(action?.sourceCode || '') === continuationSourceAction
+    ));
+  const continuationPolicyAction = continuationPolicyMatches.length === 1
+    ? continuationPolicyMatches[0]
+    : null;
+  const difficultyMembers = servedQuestion?._difficultyMembers || fallbackMembers;
+  const continuationPublicOwners = continuationPolicyAction
+    ? (servedQuestion.options || []).filter((option) => {
+        const optionId = String(option?.id ?? option);
+        const members = Array.isArray(difficultyMembers?.[optionId])
+          ? [...new Set(difficultyMembers[optionId].map(String))]
+          : [optionId];
+        return members.includes(String(continuationPolicyAction.id));
+      })
+    : [];
+  const revealedContinuationAction = continuationPolicyAction
+    && /^b[1-9]\d*$/.test(continuationSourceAction)
+    && continuationPolicyAction.family === 'bet'
+    && continuationPublicOwners.length === 1
+    ? String(continuationPublicOwners[0]?.id ?? continuationPublicOwners[0])
+    : null;
+
+  if (!revealedContinuationAction) return null;
+  const size = continuationPolicyAction.size;
+  const incrementBb = size?.exact === true && Number.isFinite(size.bigBlinds) && size.bigBlinds > 0
+    ? size.bigBlinds : null;
+  return { actionId: revealedContinuationAction, sourceAction: continuationSourceAction, incrementBb };
 }

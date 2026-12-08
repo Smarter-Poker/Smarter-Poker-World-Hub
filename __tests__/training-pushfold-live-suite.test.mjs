@@ -16,9 +16,13 @@ import {
   pushfoldAnswerKind,
   promptDepthBb,
   promptOpenerSeat,
+  promptRaiserSeat,
   pushfoldQuestionProblems,
   pushfoldResultProblems,
   pushfoldTableProblems,
+  solverTableProblems,
+  solverAccountingProblems,
+  rememberPublicPioDeals,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
@@ -96,7 +100,7 @@ test('an answer button is read by its label: Fold, an all-in, or Yes and No', ()
 const goodQuestion = (overrides = {}) => ({
   street: 'preflop',
   playerCount: 9,
-  actions: [{ action: 'allin', label: '1Push' }, { action: 'fold', label: '2Fold' }],
+  actions: [{ action: 'allin', label: '1All-in' }, { action: 'fold', label: '2Fold' }],
   rangeInputs: 0,
   sizingPresets: [],
   heroStackBb: 10,
@@ -110,8 +114,11 @@ test('a push/fold question is two answers, no sizing controls and a short stack'
   assert.deepEqual([mtt.gameId, mtt.minStackBb, mtt.maxStackBb, mtt.playerCount, mtt.tableChip], ['mtt-001', 8, 13, 9, '9-Max']);
   assert.deepEqual([spins.gameId, spins.minStackBb, spins.maxStackBb, spins.playerCount, spins.tableChip], ['spins-004', 6, 12, 3, '3-Max']);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion(), mtt), []);
-  assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt), []);
-  assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: 'Yes1' }, { action: 'bet', label: 'No2' }] }), mtt), []);
+  assert.match(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'bet', label: '1Yes' }, { action: 'bet', label: '2No' }] }), mtt).join(' '), /explicit call action with its price/);
+  for (const label of ['1Call $800', 'Call 800 CHIPS1', 'Call 8 BB2']) {
+    assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'call', label }, { action: 'fold', label: 'Fold2' }] }), mtt), []);
+  }
+  assert.match(pushfoldQuestionProblems(goodQuestion({ actions: [{ action: 'call', label: 'Call' }, { action: 'fold', label: 'Fold2' }] }), mtt).join(' '), /explicit call action with its price/);
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({ playerCount: 3, heroStackBb: 6 }), spins), []);
   // A hidden button is not an answer the player can see.
   assert.deepEqual(pushfoldQuestionProblems(goodQuestion({
@@ -231,12 +238,17 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.match(spec, /expect\(guard\.spend/);
   assert.match(spec, /expect\(guard\.outsideWrites/);
   assert.match(spec, /TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA/);
-  // One answer per game, and nothing that moves on, buys or claims.
+  // One answer per game, and only the scoped mobile drill advances once.
   assert.equal((spec.match(/await fold\.click\(\)/g) || []).length, 1);
-  assert.equal((spec.match(/\.click\(\)/g) || []).length, 7, 'filters, option, show games, start, fold, then start and one answer per Pio game');
+  assert.equal((spec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
   // The Pio games answer exactly one question each, the first answer shown.
   assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
-  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\];/);
+  assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003' \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
+  assert.match(spec, /solverTableProblems\(question, game\)/);
+  assert.match(spec, /solverAccountingProblems\(question, deals\.get\(questionId\)\)/);
+  for (const attribute of ['data-training-question-id', 'data-training-live-pot', 'data-training-chip-seat-index', 'data-training-chip-amount']) {
+    assert.ok(table.includes(attribute) && spec.includes(attribute), attribute);
+  }
   assert.match(spec, /toHaveText\('Solver Spots'\)/);
   assert.match(spec, /toMatch\(\/solver\/i\)/);
   // The intro is optional: the arena may go straight to the first question.
@@ -247,7 +259,7 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
     assert.ok(spec.includes(hook), `spec no longer reads ${hook}`);
     assert.ok(table.includes(hook), `${hook} is no longer on the table`);
   }
-  assert.doesNotMatch(spec, /TEST_USER_PASSWORD|console\.log|data-training-next-decision|fullPage: true/);
+  assert.doesNotMatch(spec, /TEST_USER_PASSWORD|console\.log|fullPage: true/);
 });
 
 // What the two live screens of 2026-11-30 showed, as the spec reads them.
@@ -264,6 +276,7 @@ const goodJamTable = (overrides = {}) => ({
   pot: '14.5',
   chartDepth: 12,
   chartOpener: 'UTG',
+  chartNode: 'facing_jam',
   tableText: '1 BB ANTE',
   ...overrides,
 });
@@ -285,6 +298,13 @@ test('the prompt is read for who moved all-in and how deep the stacks are', () =
 test('the table must be the chart: size chip, equal stacks, the named all-in seat, a pot with the all-in in it', () => {
   const [mtt, spins] = PUSHFOLD_GAMES;
   assert.deepEqual(pushfoldTableProblems(goodJamTable(), mtt), []);
+  const compact = goodJamTable({
+    prompt: 'UTG moves all-in. You hold A♠ K♠ (small blind). Call or fold?',
+    subtitle: '9-handed · 12 BB stacks · 1 BB ante',
+    actions: [{ action: 'call', label: 'Call 1,150 CHIPS' }, { action: 'fold', label: 'Fold' }],
+  });
+  assert.deepEqual(pushfoldTableProblems(compact, mtt), []);
+  assert.match(pushfoldTableProblems({ ...compact, subtitle: '9-handed · 11 BB stacks · 1 BB ante' }, mtt).join(' '), /drawn for 12 BB but the prompt says 11 BB/);
   const problem = (overrides, game = mtt) => pushfoldTableProblems(goodJamTable(overrides), game).join(' | ');
 
   // The live nine-handed screen: made-up stacks, "ALL-IN 9 BB", a 2.5 BB pot, SPR and ICM REF.
@@ -346,4 +366,123 @@ test('the table must be the chart: size chip, equal stacks, the named all-in sea
   });
   assert.deepEqual(pushfoldTableProblems(firstIn, mtt), []);
   assert.match(pushfoldTableProblems({ ...firstIn, pot: '14.5' }, mtt).join(' | '), /first in, the pot is the blinds plus the 1 BB ante \(2\.5 BB\), found 14\.5/);
+});
+
+test('Resteal Wars: the table shows the named raiser at 2 BB, nobody all-in, and the blinds, ante and raise in the pot', () => {
+  const resteal = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-009');
+  assert.deepEqual([resteal.minStackBb, resteal.maxStackBb, resteal.playerCount, resteal.tableChip, resteal.facingRaise], [12, 25, 6, '6-Max', true]);
+  const prompt = '6-handed, 1 BB ante, 15 BB stacks. Folds to the Cutoff, who raises to 2 BB. You are in the Button. You hold A5s. Every reply to the raise is all-in or fold: Push or Fold?';
+  assert.equal(promptRaiserSeat(prompt), 'CO');
+  assert.equal(promptRaiserSeat('6-handed, 1 BB ante, 12 BB stacks. Under The Gun raises to 2 BB first to act. You are in the Big Blind.'), 'UTG');
+  assert.equal(promptOpenerSeat(prompt), '', 'a raise is not an all-in');
+  const seats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((position) => ({
+    position, hero: position === 'BTN', folded: ['UTG', 'HJ'].includes(position), stackBb: 15,
+    actionText: position === 'CO' ? 'RAISE 2 BB' : '',
+  }));
+  const good = {
+    tableChip: 'NLH · 6-Max · 15 BB', seats, pot: '4.5', chartNode: 'facing_raise', chartDepth: 15, chartOpener: 'CO',
+    prompt, subtitle: 'BUTTON • VS CUTOFF RAISE TO 2 BB • 15 BB • PREFLOP', tableText: '1 BB ANTE',
+  };
+  assert.deepEqual(pushfoldTableProblems(good, resteal), []);
+  const bad = pushfoldTableProblems({
+    ...good, pot: '2.5', chartNode: 'first_in', chartOpener: 'HJ',
+    seats: seats.map((seat) => (seat.position === 'CO' ? { ...seat, actionText: 'ALL-IN 15 BB' } : seat)),
+  }, resteal).join(' | ');
+  assert.match(bad, /not facing a raise/);
+  assert.match(bad, /CO is shown all-in/);
+  assert.match(bad, /expected exactly one raising seat, found 0/);
+  assert.match(bad, /names HJ as the raiser, the prompt names CO/);
+  assert.match(bad, /pot must be 4\.5 BB, found 2\.5/);
+  // The small blind's raise already holds his 0.5 blind: the pot is 4 BB.
+  const sbPrompt = '6-handed, 1 BB ante, 20 BB stacks. Folds to the Small Blind, who raises to 2 BB. You are in the Big Blind. You hold K9o. Every reply to the raise is all-in or fold: Push or Fold?';
+  const sbSeats = seats.map((seat) => ({ ...seat, hero: seat.position === 'BB', folded: !['SB', 'BB'].includes(seat.position), stackBb: 20, actionText: seat.position === 'SB' ? 'RAISE 2 BB' : '' }));
+  assert.deepEqual(pushfoldTableProblems({
+    ...good, prompt: sbPrompt, seats: sbSeats, pot: '4', chartDepth: 20, chartOpener: 'SB',
+    subtitle: 'BIG BLIND • VS SMALL BLIND RAISE TO 2 BB • 20 BB • PREFLOP',
+  }, resteal), []);
+});
+
+test('PKO Bounty Hunter (mtt-005) and Ante Theft (mtt-011) are checked by the live push/fold guard', () => {
+  const pko = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-005');
+  assert.deepEqual([pko.minStackBb, pko.maxStackBb, pko.playerCount, pko.tableChip], [6, 12, 6, '6-Max']);
+  const pkoSeats = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((position) => ({
+    position, hero: position === 'BB', folded: ['UTG', 'HJ', 'BTN', 'SB'].includes(position), stackBb: 10,
+    actionText: position === 'CO' ? 'ALL-IN 10 BB' : '',
+  }));
+  const pkoCall = {
+    tableChip: 'NLH · 6-Max · 10 BB', seats: pkoSeats, pot: '12.5', chartNode: 'facing_jam', chartDepth: 10, chartOpener: 'CO',
+    prompt: '6-handed, 1 BB ante, 10 BB stacks. PKO (+2.5 BB cash bounty per knockout). Folds to the Cutoff, who moves all-in. Everyone folds to you in the Big Blind, and you close the action. You hold KTs. Should you call?',
+    subtitle: 'BIG BLIND • VS CUTOFF ALL-IN • 10 BB • PREFLOP', tableText: '1 BB ANTE Bounty: 2.5 BB (Scenario)',
+    actions: [{ action: 'call', label: 'Yes', visible: true }, { action: 'fold', label: 'No', visible: true }],
+  };
+  assert.deepEqual(pushfoldTableProblems(pkoCall, pko), []);
+
+  const ante = PUSHFOLD_GAMES.find((game) => game.gameId === 'mtt-011');
+  assert.deepEqual([ante.minStackBb, ante.maxStackBb, ante.playerCount, ante.tableChip], [8, 13, 9, '9-Max']);
+});
+
+
+test('the Pio felt must match the specific dealt table, including the five-handed Bubble ICM solve', () => {
+  const game = { gameId: 'mtt-003' };
+  const bubble = { prompt: '5-Handed Tournament, 22.25 BB Stacks, Bubble ICM (5 Left, 4 Paid: 43.12 / 24.76 / 17.9 / 14.22), No Ante.',
+    playerCount: 5, seats: Array(5).fill({}) };
+  assert.deepEqual(solverTableProblems(bubble, game), []);
+  assert.match(solverTableProblems({ ...bubble, playerCount: 6, seats: Array(6) }, game).join(' '), /prompt says 5-handed/);
+  assert.match(solverTableProblems({ ...bubble, seats: Array(4) }, game).join(' '), /draws 4 seats/);
+  assert.match(solverTableProblems({ ...bubble, prompt: 'Bubble ICM (5 Left, 4 Paid)' }, game).join(' '), /does not state/);
+  assert.match(solverTableProblems({ prompt: '9-Handed Tournament', playerCount: 9, seats: Array(9) }, game).join(' '), /no eligible/);
+  assert.match(solverTableProblems({ prompt: '5-Handed Cash', playerCount: 5, seats: Array(5) }, game).join(' '), /no eligible/);
+  const headsUp = { prompt: 'Heads-Up Cash, 82.75 BB Stacks, No Rake.', playerCount: 2, seats: Array(2) };
+  assert.deepEqual(solverTableProblems(headsUp, { gameId: 'cash-004' }), []);
+  assert.match(solverTableProblems(headsUp, { gameId: 'cash-010', tableSizes: [9] }).join(' '), /no eligible/);
+});
+
+
+test('the Bubble ICM public deal owns the felt pot, raise totals, call odds and both remaining stacks', () => {
+  const deal = { street: 'flop', tableSize: 5, pot: 5, toCall: 7.5, heroPosition: 'BTN', heroStack: 20,
+    heroCommittedTotal: 7.5, villainPosition: 'BB', villainStack: 20, villainCommittedTotal: 15 };
+  const felt = { street: 'flop', playerCount: 5, pot: '5', livePot: '27.5', tableText: 'Odds: 21%',
+    prompt: '5-Handed Tournament. Flop Qs Td 2c (5 BB Pot): The Big Blind Bets 2.5 BB, You Raise To 7.5 BB, The Big Blind Raises To 15 BB.',
+    seats: [{ hero: true, position: 'BTN', folded: false, stackBb: 12.5, committed: 7.5 },
+      { hero: false, position: 'BB', folded: false, stackBb: 5, committed: 15 }] };
+  assert.deepEqual(solverAccountingProblems(felt, deal), []);
+  const bad = solverAccountingProblems({ ...felt, pot: '6', livePot: null, tableText: 'Odds: 56%',
+    seats: [{ ...felt.seats[0], stackBb: 20, committed: 0 }, { ...felt.seats[1], stackBb: 45, committed: 2.5 }] }, deal);
+  for (const label of ['center pot', 'pot including current bets', 'call pot odds', 'BTN chips behind', 'BB chips behind', 'BB chips committed']) {
+    assert.ok(bad.some(problem => problem.startsWith(label)), label);
+  }
+  const jam = { ...deal, villainCommittedTotal: 20, toCall: 12.5 };
+  assert.deepEqual(solverAccountingProblems({ ...felt, livePot: '32.5', tableText: 'Odds: 28%', seats: [
+    felt.seats[0], { ...felt.seats[1], stackBb: 0, committed: 20 },
+  ] }, jam), []);
+});
+
+
+test('the heads-up button posts the small blind and the three-handed button has its own seat', () => {
+  for (const [tableSize, heroPosition, heroSeat, villainPosition, villainSeat] of [
+    [2, 'SB', 'BTN/SB', 'BB', 'BB'], [2, 'BB', 'BB', 'BTN', 'BTN/SB'], [2, 'BTN/SB', 'BTN/SB', 'BB', 'BB'],
+    [3, 'SB', 'SB', 'BTN', 'BTN'], [3, 'BTN', 'BTN', 'BB', 'BB'], [3, 'BTN/SB', 'BTN', 'SB', 'SB'],
+  ]) {
+    const deal = { tableSize, street: 'turn', heroPosition, villainPosition, heroStack: 9, villainStack: 13, heroCommittedTotal: 0, villainCommittedTotal: 0, pot: 4.5, toCall: 0 };
+    const felt = { playerCount: tableSize, street: 'turn', prompt: 'Turn 5s (4.5 BB Pot).', pot: '4.5', livePot: '4.5', tableText: '', seats: [
+      { hero: true, position: heroSeat, stackBb: 9, committed: 0 }, { hero: false, position: villainSeat, stackBb: 13, committed: 0 },
+    ] };
+    assert.deepEqual(solverAccountingProblems(felt, deal), []);
+    assert.match(solverAccountingProblems({ ...felt, seats: [{ ...felt.seats[0], position: villainSeat }, felt.seats[1]] }, deal).join(' '), /missing active/);
+  }
+});
+
+
+test('single, batch and reissued public deals use the canonical question ID and only retain felt inputs', () => {
+  const scenario = { solverTableExplicit: true, street: 'flop', pot: 5, heroPosition: 'BB', villainPosition: 'SB', tableSize: 2,
+    heroStack: 20, villainStack: 20, heroCommittedTotal: 0, villainCommittedTotal: 4, toCall: 4 };
+  const deal = { id: 'public-question', _gradingContext: { submissionId: 'different-id' }, scenario };
+  const remembered = new Map();
+  for (const envelope of [{ question: deal }, { questions: [deal] }]) {
+    remembered.clear();
+    rememberPublicPioDeals(remembered, envelope);
+    assert.deepEqual([...remembered.keys()], ['public-question']);
+    const { solverTableExplicit, ...expected } = scenario;
+    assert.deepEqual(remembered.get(deal.id), expected);
+  }
 });

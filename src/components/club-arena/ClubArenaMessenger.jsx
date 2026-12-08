@@ -1452,7 +1452,7 @@ export const ChatWindow = ({
 
             const { error } = await sb.storage
                 .from(bucketName)
-                .upload(fileName, uploadFile, { cacheControl: '3600', upsert: false });
+                .upload(fileName, uploadFile, { cacheControl: '31536000', upsert: false });
 
             if (error) {
                 console.warn('[Messenger] File upload failed:', error.message);

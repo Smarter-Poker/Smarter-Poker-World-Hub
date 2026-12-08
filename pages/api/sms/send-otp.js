@@ -17,6 +17,18 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { durableAllow } from '../../../src/lib/mfaSmsCode';
+import {
+    normalizePhone,
+    isValidPhoneE164,
+    normalizeChannel,
+    buildVoiceOtpTwiml,
+    toWhatsAppAddress,
+    otpDeliveryRoute,
+    describeOtpDeliveryError,
+    sendPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from '../../../src/lib/phoneVerification.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -37,9 +49,17 @@ function getSupabase() {
 // call in prod, and because signup REQUIRED phone verification at the time,
 // NOBODY could complete the full signup form. (Since 2026-10-07 the phone is
 // verified after login on /hub/verify-phone, which is this route's only caller.)
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
+const preludeWhatsAppEnabled = (process.env.PRELUDE_WHATSAPP_ENABLED || '').trim().toLowerCase() === 'true';
 const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
+const twilioWhatsAppPhone = (process.env.TWILIO_WHATSAPP_NUMBER || '').trim();
+// Verify carries WhatsApp only once the account's own WhatsApp sender is
+// registered; a Verify service alone answers 68008 (otpDeliveryRoute).
+const verifyWhatsAppEnabled = (process.env.TWILIO_VERIFY_WHATSAPP_ENABLED || '').trim().toLowerCase() === 'true';
+const whatsappContentSid = (process.env.TWILIO_WHATSAPP_CONTENT_SID || '').trim();
 
 let _twilioClient = null;
 function getTwilioClient() {
@@ -47,17 +67,6 @@ function getTwilioClient() {
         _twilioClient = twilio(accountSid, authToken);
     }
     return _twilioClient;
-}
-
-
-
-
-/* ── Shared utility: normalise any phone input to E.164 ────────────────── */
-function normalizePhone(raw) {
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length === 10) return '+1' + digits;   // US 10-digit
-    if (digits.length === 11 && digits.startsWith('1')) return '+' + digits; // US with leading 1
-    return '+' + digits;                               // passthrough
 }
 
 /* ── Durable send log (2026-10-23) ─────────────────────────────────────────
@@ -83,8 +92,37 @@ async function logSendAttempt(supabase, outcome, providerErrorCode = null, twili
     }
 }
 
-/* ── Rate limit: max OTP requests per phone per hour ───────────────────── */
+/* ── Identity: from the bearer token only (2026-12-03) ─────────────────────
+   This route places texts and phone calls that cost money, and since
+   2026-12-03 it reaches numbers in 45 countries. Its only caller,
+   /hub/verify-phone, is a signed-in page and already sends the session
+   token; verify-otp has required one since 2026-10-08. A caller with no
+   session could ask for a code to any number in the world, five an hour for
+   each number, so a send now needs a signed-in account as well. */
+async function resolveAuthedUser(req, supabase) {
+    const raw = req.headers.authorization || '';
+    if (!raw.startsWith('Bearer ')) return { userId: null };
+    const token = raw.slice(7).trim();
+    if (!token) return { userId: null };
+    try {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (error || !data?.user?.id) return { userId: null, error: 'Invalid or expired session' };
+        return { userId: data.user.id };
+    } catch (err) {
+        console.warn('[send-otp] auth.getUser threw:', err?.message || err);
+        return { userId: null, error: 'Invalid or expired session' };
+    }
+}
+
+/* ── Rate limit: max OTP requests per phone per hour ─────────────────────
+   2026-12-08 (review F2.5): the row count below cannot hold this cap alone,
+   because verify-otp deletes a row on use and every request purges expired
+   rows. The durable counters (check_rate_limit_strict, never decremented)
+   are the authority: per number and per account, and a counter that cannot
+   be read refuses the send. The account cap is a little higher than the
+   number cap so a mistyped number does not use up a new player's hour. */
 const MAX_CODES_PER_HOUR = 5;
+const MAX_CODES_PER_ACCOUNT_PER_HOUR = 8;
 
 export default async function handler(req, res) {
   try {
@@ -92,17 +130,44 @@ export default async function handler(req, res) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
     }
 
+      if (req.method === 'GET') {
+          const hasPrelude = Boolean(preludeApiKey);
+          const hasTwilioDirect = Boolean(accountSid && authToken && twilioPhone);
+          return res.status(200).json({
+              success: true,
+              international: true,
+              provider: hasPrelude ? 'prelude' : 'twilio',
+              channels: {
+                  sms: hasPrelude || hasTwilioDirect,
+                  call: hasPrelude || hasTwilioDirect,
+                  whatsapp: otpDeliveryRoute({
+                      channel: 'whatsapp', preludeApiKey, preludeWhatsAppEnabled, verifyServiceSid, verifyWhatsAppEnabled, whatsappNumber: twilioWhatsAppPhone,
+                  }) !== 'unavailable' && (hasPrelude || Boolean(accountSid && authToken)),
+                  internationalSms: hasPrelude || Boolean(accountSid && authToken && verifyServiceSid),
+              },
+          });
+      }
+
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
       // ── Guard: environment variables ──────────────────────────────────────
-      if (!accountSid || !authToken || !twilioPhone) {
-          console.warn('[send-otp] Twilio credentials not configured');
+      if (!preludeApiKey && (!accountSid || !authToken || !twilioPhone)) {
+          console.warn('[send-otp] SMS credentials not configured (neither Prelude nor Twilio)');
           return res.status(500).json({ success: false, error: 'SMS service not configured' });
       }
 
       const supabase = getSupabase();
+
+      // ── Guard: a signed-in account (see resolveAuthedUser) ───────────────
+      const { userId: authedUserId, error: authError } = await resolveAuthedUser(req, supabase);
+      if (authError) {
+          return res.status(401).json({ success: false, error: authError });
+      }
+      if (!authedUserId) {
+          return res.status(401).json({ success: false, error: 'Sign in to verify your phone number' });
+      }
 
       // [2026-08-04] Rollback bookkeeping for the Twilio-failure branch below.
       // The OTP row is written BEFORE the SMS is handed to Twilio (we must not
@@ -112,20 +177,50 @@ export default async function handler(req, res) {
       // sends and the user is locked out of signup for a full hour by codes
       // that never existed. We undo the insert when the send fails.
       let persistedOtp = null;
+      let requestedChannel = 'sms';
 
       try {
-          const { phone } = req.body;
+          const { phone, countryCode, channel: rawChannel } = req.body || {};
+
+          // ── Guard: delivery channel ('sms' | 'call' | 'whatsapp') ────────
+          const channel = normalizeChannel(rawChannel || 'sms');
+          if (!channel) {
+              return res.status(400).json({ success: false, error: 'Invalid verification method. Choose SMS, Phone Call, or WhatsApp.' });
+          }
+          requestedChannel = channel;
 
           // ── Guard: phone required ────────────────────────────────────────
           if (!phone) {
               return res.status(400).json({ success: false, error: 'Phone number is required' });
           }
 
-          const cleanPhone = normalizePhone(phone);
+          const cleanPhone = normalizePhone(phone, countryCode || '+1');
 
-          // ── Guard: must look like a valid US phone (+1 + 10 digits) ──────
-          if (!/^\+1\d{10}$/.test(cleanPhone)) {
-              return res.status(400).json({ success: false, error: 'Please enter a valid 10-digit US phone number' });
+          // ── Guard: valid US/Canada (+1 + 10 digits) or international E.164 ─
+          if (!isValidPhoneE164(cleanPhone)) {
+              return res.status(400).json({
+                  success: false,
+                  error: 'Please enter a valid phone number (select your country code for international numbers)',
+              });
+          }
+
+          // ── Guard: channel availability before persisting OTP ────────────
+          const deliveryRoute = otpDeliveryRoute({
+              channel,
+              phone: cleanPhone,
+              preludeApiKey,
+              preludeWhatsAppEnabled,
+              verifyServiceSid,
+              verifyWhatsAppEnabled,
+              whatsappNumber: twilioWhatsAppPhone,
+          });
+          if (deliveryRoute === 'unavailable') {
+              return res.status(503).json({
+                  success: false,
+                  error: 'WhatsApp verification is not enabled yet. Please use SMS Text or Phone Call instead.',
+                  channelUnavailable: 'whatsapp',
+                  suggestedChannel: 'call',
+              });
           }
 
           // ── [Phase 6.1.19] Phone Uniqueness — MOVED downstream ──────────
@@ -169,6 +264,26 @@ export default async function handler(req, res) {
               });
           }
 
+          // ── Durable caps: this number, then this account ─────────────────
+          for (const [limitKey, limit] of [
+              [`sms-code-send:phone-verify:${cleanPhone}`, MAX_CODES_PER_HOUR],
+              [`sms-code-send:phone-verify-user:${authedUserId}`, MAX_CODES_PER_ACCOUNT_PER_HOUR],
+          ]) {
+              const verdict = await durableAllow(supabase, limitKey, limit, 3600);
+              if (verdict === 'unavailable') {
+                  return res.status(503).json({
+                      success: false, error: 'Unable To Send A Code Right Now. Please Try Again.',
+                  });
+              }
+              if (verdict !== 'ok') {
+                  await logSendAttempt(supabase, 'rate_limited');
+                  return res.status(429).json({
+                      success: false, error: 'Too many verification requests. Please try again later.',
+                      retryAfter: 3600
+                  });
+              }
+          }
+
           // [2026-07-25] REMOVED the per-phone delete-all that used to run here.
           // It wiped the rows the rate-limit count (above) depends on, so the
           // MAX_CODES_PER_HOUR cap was dead code — a phone could be SMS-pumped
@@ -177,7 +292,16 @@ export default async function handler(req, res) {
           // is safe: they can't be verified, they just make the cap functional.
 
           // ── Generate & store new 4-digit OTP (crypto-strong, not Math.random) ──
-          const otpCode = crypto.randomInt(1000, 10000).toString();
+          // Prelude Verify v2 (primary when PRELUDE_API_KEY is set) or Twilio
+          // Verify owns the code when carrying the send; verify-otp asks the
+          // corresponding Verify API to check it when it sees the marker.
+          const usePreludeVerify = deliveryRoute === 'prelude';
+          const useTwilioVerify = deliveryRoute === 'verify';
+          const otpCode = usePreludeVerify
+              ? PRELUDE_VERIFY_MARKER
+              : useTwilioVerify
+                  ? '__TWILIO_VERIFY__'
+                  : crypto.randomInt(1000, 10000).toString();
 
           const { error: insertError } = await supabase
               .from('sms_otp_codes')
@@ -196,8 +320,88 @@ export default async function handler(req, res) {
           // Row is live from here on — anything that throws below must undo it.
           persistedOtp = { phone: cleanPhone, code: otpCode };
 
-          // ── Send SMS via Twilio ──────────────────────────────────────────
+          // ── Deliver OTP via selected channel (Prelude Verify v2 / Twilio) ─
+          if (usePreludeVerify) {
+              const forwardedFor = req.headers['x-forwarded-for'];
+              const clientIp = typeof forwardedFor === 'string'
+                  ? forwardedFor.split(',')[0].trim()
+                  : req.socket?.remoteAddress || null;
+              const preludeVerification = await sendPreludeVerification({
+                  apiKey: preludeApiKey,
+                  phone: cleanPhone,
+                  channel,
+                  codeSize: 4,
+                  ip: clientIp,
+                  userAgent: req.headers['user-agent'] || null,
+              });
+              await logSendAttempt(supabase, 'sent', null, preludeVerification?.id);
+              return res.status(200).json({
+                  success: true,
+                  channel,
+                  phone: cleanPhone,
+                  message: channel === 'call'
+                      ? 'Verification phone call placed'
+                      : channel === 'whatsapp'
+                          ? 'Verification code sent via WhatsApp'
+                          : 'Verification code sent',
+                  messageId: null,
+              });
+          }
+
           const client = getTwilioClient();
+
+          if (channel === 'call') {
+              const call = await client.calls.create({
+                  to: cleanPhone,
+                  from: twilioPhone,
+                  twiml: buildVoiceOtpTwiml(otpCode),
+              });
+              await logSendAttempt(supabase, 'sent', null, call?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'call',
+                  phone: cleanPhone,
+                  message: 'Verification phone call placed',
+                  messageId: null,
+              });
+          }
+
+          if (useTwilioVerify) {
+              const verification = await client.verify.v2
+                  .services(verifyServiceSid)
+                  .verifications.create({
+                      to: cleanPhone,
+                      channel: channel === 'whatsapp' ? 'whatsapp' : 'sms',
+                  });
+              await logSendAttempt(supabase, 'sent', null, verification?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel,
+                  phone: cleanPhone,
+                  message: channel === 'whatsapp' ? 'Verification code sent via WhatsApp' : 'Verification code sent',
+                  messageId: null,
+              });
+          }
+
+          if (channel === 'whatsapp') {
+              const waPayload = {
+                  from: toWhatsAppAddress(twilioWhatsAppPhone),
+                  to: toWhatsAppAddress(cleanPhone),
+                  statusCallback: smsStatusCallbackUrl(),
+                  ...(whatsappContentSid
+                      ? { contentSid: whatsappContentSid, contentVariables: JSON.stringify({ '1': otpCode }) }
+                      : { body: `Your Smarter.Poker verification code is: ${otpCode}. Expires in 10 min.` }),
+              };
+              const waMessage = await client.messages.create(waPayload);
+              await logSendAttempt(supabase, 'sent', null, waMessage?.sid);
+              return res.status(200).json({
+                  success: true,
+                  channel: 'whatsapp',
+                  phone: cleanPhone,
+                  message: 'Verification code sent via WhatsApp',
+                  messageId: waMessage?.sid || null,
+              });
+          }
 
           // statusCallback (2026-11-06): "sent" only ever meant Twilio accepted
           // the code. A new player asked for a code 42 s after signing up on
@@ -215,6 +419,8 @@ export default async function handler(req, res) {
 
           return res.status(200).json({
               success: true,
+              channel: 'sms',
+              phone: cleanPhone,
               message: 'Verification code sent',
               // The verify screen asks /api/sms/otp-status for its carrier answer.
               messageId: message?.sid || null,
@@ -245,10 +451,14 @@ export default async function handler(req, res) {
 
           if (persistedOtp) await logSendAttempt(supabase, 'failed', error?.code ?? null);
 
-          // ── Twilio-specific error codes ──────────────────────────────────
-          if (error.code === 21211) return res.status(400).json({ success: false, error: 'Invalid phone number format' });
-          if (error.code === 21614) return res.status(400).json({ success: false, error: 'Phone number is not a valid mobile number' });
-          if (error.code === 21608) return res.status(400).json({ success: false, error: 'Cannot send SMS to this phone number' });
+          // ── Provider-specific error codes (Prelude & Twilio) ─────────────
+          const described = describeOtpDeliveryError(error?.code, requestedChannel);
+          if (!described || described.status >= 500) {
+              try { reportApiError(error, req); } catch (_reportError) { console.warn('[send-otp] reportApiError failed:', _reportError?.message || _reportError); }
+          }
+          if (described) {
+              return res.status(described.status).json({ success: false, ...described.body });
+          }
 
           return res.status(500).json({
               success: false, error: 'Failed to send verification code',

@@ -45,7 +45,8 @@ export const PUBLIC_VENUE_SELECT = PUBLIC_VENUE_COLUMNS.join(',');
 export const PUBLIC_VENUE_DERIVED_FIELDS = Object.freeze([
   'distance_km', 'distance_mi', 'location_quality', 'contact_quality',
   'canonical_redirect_from', 'detailUrl',
-  'is_social_page', 'social_page_id',
+  'is_social_page', 'social_page_id', 'social_page_slug',
+  'live_summary', 'address_redacted', 'neighborhood',
   'daily_tournaments', 'daily_tournaments_source', 'schedule_unavailable',
   'schedule_read_error', 'schedule_freshness', 'venue_news', 'game_schedule',
   'next_tournament_preview', 'today_event', 'next_event',

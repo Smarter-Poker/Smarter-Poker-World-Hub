@@ -2,7 +2,7 @@
  * Trivia PvP v2 (Phase 5) transport policy.
  *
  * The database owns every PvP rule: the queue ticket, the stable 15-30 second
- * Smarter Horse deadline, human-first matching, escrow, sessions and
+ * House Player deadline, human-first matching, escrow, sessions and
  * settlement all live in the trivia_pvp_*_v2/v3 service RPCs. This module only
  * validates transport shapes and re-sanitizes the database DTO through an
  * allowlist, so a column added later can never reach a browser by accident.
@@ -112,9 +112,11 @@ function sanitizeMatch(m) {
         opponent: {
             kind: isHorse ? 'horse' : 'human',
             isHorse,
-            // Every Smarter Horse is disclosed, whatever the database sent.
-            label: isHorse ? 'Smarter Horse' : 'Player',
-            displayName: str(o.display_name) || (isHorse ? 'Smarter Horse' : 'Player'),
+            // Every House Player is disclosed, whatever the database sent.
+            label: isHorse ? 'House Player' : 'Player',
+            // The database still labels this seat with its legacy literal; a
+            // player never sees the word (owner law, 2026-12-02).
+            displayName: (/horse/i.test(str(o.display_name) || '') ? '' : str(o.display_name)) || (isHorse ? 'House Player' : 'Player'),
             avatarUrl: str(o.avatar_url),
             answered: int(o.answered) ?? 0,
             finished: bool(o.finished),
@@ -157,8 +159,8 @@ function sanitizeHistoryItem(value) {
         opponent: {
             kind: isHorse ? 'horse' : 'human',
             isHorse,
-            label: isHorse ? 'Smarter Horse' : 'Player',
-            displayName: isHorse ? 'Smarter Horse' : (str(opponent.display_name) || 'Player'),
+            label: isHorse ? 'House Player' : 'Player',
+            displayName: isHorse ? 'House Player' : (str(opponent.display_name) || 'Player'),
         },
         outcome: str(value.outcome),
         decision: str(value.decision),
@@ -249,7 +251,7 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
             min: int(d.horseWaitSeconds?.min),
             max: int(d.horseWaitSeconds?.max),
         },
-        horseLabel: 'Smarter Horse',
+        horseLabel: 'House Player',
         cancellation: d.cancellation === 'search_only_before_match' ? d.cancellation : null,
         tie: d.tie === 'stake_refund' ? d.tie : null,
     };
@@ -293,7 +295,7 @@ export function pvpErrorStatus(code) {
 }
 
 /**
- * Milliseconds a status poll should wait server-side so the Smarter Horse
+ * Milliseconds a status poll should wait server-side so the House Player
  * claim happens at the stored deadline rather than at the next client poll.
  * Only for a live searching ticket with horse fallback enabled.
  */

@@ -1,0 +1,541 @@
+{
+  "deal-to-pot": {
+    "titleEs": "Una Mano Del Reparto Al Bote",
+    "transcriptEs": [
+      "En una mesa de tres jugadores, encuentra primero el botón del repartidor. En sentido horario, los dos asientos siguientes",
+      "ponen la ciega pequeña de uno y la ciega grande de dos.",
+      "Tienes As de picas y Rey de corazones en el botón. Igualas dos, la ciega pequeña agrega",
+      "uno y la ciega grande pasa. Hay seis fichas en el bote.",
+      "El flop trae tres cartas comunitarias: As de diamantes, Siete de picas y Dos de tréboles.",
+      "Tu As empareja el tablero y los tres jugadores pasan.",
+      "El turn agrega el Cuatro de corazones y todos pasan. El river final trae",
+      "el Nueve de tréboles y los tres jugadores vuelven a pasar.",
+      "En el enfrentamiento, tu par de Ases con Rey de desempate vence a par de cincos y a Siete-Seis.",
+      "Ganas las seis fichas.",
+      "Repite ese flop: apuesta cuatro en un bote de seis y ambos rivales se retiran. Tus cuatro fichas no igualadas regresan,",
+      "y ganas el bote de seis fichas sin necesidad de mostrar."
+    ]
+  },
+  "your-turn": {
+    "titleEs": "Tu Turno Y Tu Precio",
+    "transcriptEs": [
+      "En la ciega grande con dos fichas puestas, ambos rivales igualan dos para un bote de seis fichas.",
+      "Sin subida, pasar cuesta cero fichas adicionales.",
+      "Repite la mano frente a una subida: el botón abre a seis y la ciega pequeña se retira, dejando nueve",
+      "fichas en el centro con tus dos ya puestas.",
+      "Retirarte cuesta cero más y cede tus dos fichas. Igualar empata seis agregando cuatro fichas más,",
+      "llevando el bote a trece.",
+      "El botón subió de dos a seis, un salto de cuatro. Así que una resubida mínima agrega cuatro más",
+      "hasta diez en total, poniendo ocho fichas nuevas.",
+      "En mano a mano el orden cambia: el botón pone la ciega pequeña y actúa primero antes del flop,",
+      "y luego actúa último después del flop."
+    ]
+  },
+  "best-five": {
+    "titleEs": "¿Cuáles Cinco Cartas Ganan?",
+    "transcriptEs": [
+      "En el enfrentamiento de Hold'em dispones de siete cartas, dos privadas más cinco del tablero,",
+      "y solo cuenta tu mejor combinación de cinco cartas.",
+      "En Rey, Rey, Siete, Cinco, Dos, As-Dama enfrenta a As-Jota. Ambos comparten par de Reyes y",
+      "un As, así que tu Dama como segunda carta de desempate gana.",
+      "En un tablero con escalera del Diez al As de palos mixtos, ni Nueve-Ocho ni Seis-Cuatro la mejoran,",
+      "así que ambos juegan el tablero y dividen veinte fichas, diez cada uno.",
+      "En un tablero doble emparejado de Rey, Rey, Siete, Siete, As, no existe el triple par, así que par de",
+      "cincos queda anulado en Reyes y Sietes.",
+      "Contra As-Dos en ese tablero, su As empareja el river para Ases y Reyes, venciendo",
+      "a tu par de cincos anulado."
+    ]
+  },
+  "poker-formats-and-goals": {
+    "titleEs": "Mesas De Efectivo, Torneos Y Buenas Decisiones",
+    "transcriptEs": [
+      "Una baraja de póker tiene cincuenta y dos cartas en cuatro palos iguales: picas, corazones,",
+      "diamantes y tréboles. Ningún palo supera a otro.",
+      "En una partida de efectivo, las ciegas son fijas y puedes retirarte cuando quieras. En un",
+      "torneo, las ciegas suben hasta que un jugador gana todas las fichas.",
+      "Las apuestas de mesa significan que solo arriesgas las fichas sobre el tapete. Evalúa tu juego por",
+      "buenas decisiones, no por una carta de suerte o mala suerte en el river."
+    ]
+  },
+  "chips-and-side-pots": {
+    "titleEs": "Contar Fichas Y Formar Un Bote Secundario",
+    "transcriptEs": [
+      "Las fichas blancas valen uno, las rojas valen cinco y las verdes valen",
+      "veinticinco. Tres rojas más dos blancas suman al instante diecisiete.",
+      "El asiento dos va con todo por diez, el asiento tres pone treinta y tú cubres con",
+      "cincuenta. Nadie puede ganar más de lo que iguala de cada rival.",
+      "Diez de los tres forman un bote principal de treinta fichas. Veinte más de dos",
+      "jugadores forman un bote secundario de cuarenta fichas, y tus veinte sobrantes regresan",
+      "de inmediato."
+    ]
+  },
+  "hand-rankings-ladder": {
+    "titleEs": "Las Diez Manos De Póker Y Tableros Que Anulan",
+    "transcriptEs": [
+      "Cada enfrentamiento se ordena en una escalera de diez niveles. Carta alta pierde ante un par, luego",
+      "doble par y luego trío.",
+      "Después viene escalera, luego color porque cinco cartas del mismo palo son más raras que",
+      "cinco seguidas, luego full house, póker y escalera de color.",
+      "El As juega bajo en As-Dos-Tres-Cuatro-Cinco o alto en",
+      "Diez-Jota-Dama-Rey-As, pero nunca da la vuelta en Dama-Rey-As-Dos-Tres."
+    ]
+  },
+  "six-max-positions": {
+    "titleEs": "Seis Asientos Y El Poder De Actuar Último",
+    "transcriptEs": [
+      "En sentido horario desde el botón se sientan ciega pequeña, ciega grande, primera posición,",
+      "hijack y cutoff. En cada mano, el botón avanza un asiento en sentido horario.",
+      "La primera posición actúa primero antes del flop con cinco manos ocultas detrás, así que",
+      "juega solo tus manos iniciales más fuertes desde posiciones tempranas.",
+      "Después del flop, la ciega pequeña actúa primero y el botón actúa último en",
+      "cada calle, convirtiendo la información extra en más botes ganados."
+    ]
+  },
+  "table-talk-decoded": {
+    "titleEs": "Jerga De Mesa Explicada Del Reparto Al River",
+    "transcriptEs": [
+      "Las manos del mismo palo terminan en “s” minúscula y las de distinto palo en “o”. Igualar la ciega es",
+      "limpear, subir primero es abrir y resube quien hace un three-bet.",
+      "Rey-Siete-Dos arcoíris es seco y con pocos proyectos. Jota-Diez-Ocho con dos corazones",
+      "es húmedo. Apostar como agresor preflop es una apuesta de continuación.",
+      "Tirar las cartas boca abajo sin mostrar es muck. Un cooler ocurre cuando chocan dos manos",
+      "monstruo y perder fichas era inevitable."
+    ]
+  },
+  "first-live-table": {
+    "titleEs": "Tu Primera Mesa En Vivo",
+    "transcriptEs": [
+      "Da tu nombre en el podio, compra fichas en caja, siéntate y dile al",
+      "repartidor que esperarás la ciega grande para entrar gratis.",
+      "Lanzar una sola ficha grande de veinticinco en silencio es siempre igualar. Siempre",
+      "anuncia subida con claridad antes de mover fichas en un solo movimiento.",
+      "Mantén tus cartas planas sobre el tapete, levanta solo las esquinas cercanas para mirar, coloca",
+      "un protector encima y muestra ambas cartas boca arriba en el enfrentamiento."
+    ]
+  },
+  "etiquette-and-floor-safety": {
+    "titleEs": "Buena Etiqueta, Straddles Y Llamar Al Supervisor",
+    "transcriptEs": [
+      "Espera hasta que la acción llegue a tu asiento, mantén tus fichas de mayor valor visibles al",
+      "frente de tu pila y guarda silencio en las manos que ya tiraste.",
+      "Un straddle en vivo es una subida a ciegas opcional de dos ciegas grandes desde primera posición",
+      "antes de repartir cartas. Nunca estás obligado a hacerlo.",
+      "Si un rival finge lanzar fichas o discute una acción verbal, quita tus manos",
+      "de las cartas y di supervisor, por favor, para un fallo imparcial."
+    ]
+  },
+  "price-a-draw": {
+    "titleEs": "Calcular El Precio De Un Proyecto En El Turn",
+    "transcriptEs": [
+      "Tienes A-5 de corazones. La mesa es K-9-3-2 con dos corazones.",
+      "Quedan nueve corazones y tres cuatros de otro palo: doce cartas ganadoras.",
+      "El rival apuesta 20 en un bote de 20. Si pagas 20, el bote final será de 60.",
+      "Veinte dividido entre sesenta: necesitas un 33,3 % de equidad.",
+      "Tu equidad ronda el 26 %, menos del 33,3 % necesario.",
+      "Retirarte aquí ahorra fichas a largo plazo. El precio del proyecto importa."
+    ]
+  },
+  "omaha-two-cards": {
+    "titleEs": "La Regla De Dos Cartas En Omaha",
+    "transcriptEs": [
+      "En Omaha con límite de bote recibes cuatro cartas propias.",
+      "Usas dos de tu mano y tres de la mesa. Con una sola pica en la mano no haces color de picas.",
+      "Cambia el rey de diamantes por el rey de picas. Ahora tienes el as y el rey de picas.",
+      "Con tres picas de la mesa, formas el mejor color posible."
+    ]
+  },
+  "starting-hand-chart-and-dominance": {
+    "titleEs": "Leer La Tabla 13x13 Y Evitar Trampas Dominadas",
+    "transcriptEs": [
+      "En la tabla trece por trece, los pares de mano bajan por la diagonal,",
+      "las manos del mismo palo van arriba a la derecha y las de distinto palo abajo a la izquierda.",
+      "As-Siete de distinto palo parece tentador, pero contra As-Dama estás dominado",
+      "con solo tres sietes para ganar. Tira ases débiles de distinto palo desde asientos tempranos.",
+      "Manos conectadas del mismo palo como Nueve-Ocho de picas conectan escaleras, colores",
+      "y proyectos fuertes, mientras Nueve-Tres separado rara vez conecta."
+    ]
+  },
+  "open-raising-by-position": {
+    "titleEs": "Abrir Primero: Ampliar Rangos De UTG Al Botón",
+    "transcriptEs": [
+      "Cuando todos se retiran hasta ti, abre subiendo en vez de limpear. Desde primera posición, abre",
+      "solo tu mejor quince por ciento porque quedan cinco jugadores detrás.",
+      "Cuando la acción llega limpia al botón, solo quedan dos ciegas. Amplía con soltura al",
+      "cuarenta y cinco por ciento, robando ciegas y jugando con posición tras el flop.",
+      "Abre a dos punto cinco ciegas grandes en línea o tres ciegas grandes en vivo, sumando",
+      "una ciega grande extra por cada jugador que ya limpeó."
+    ]
+  },
+  "facing-raises-3bets-and-squeezes": {
+    "titleEs": "Frente A Una Subida: Retirar, Igualar En Posición, 3-Bet O Squeeze",
+    "transcriptEs": [
+      "Las ciegas son la primera apuesta, abrir subiendo es la segunda y",
+      "resubir a ese abridor es un three-bet. Haz three-bet con tus manos premium por",
+      "valor.",
+      "Cuando un abridor recibe alguien que iguala, resubir sobre ambos es un squeeze. Usa un tamaño",
+      "de cuatro veces la apertura más una apertura extra por cada igualador para llevarte las fichas muertas.",
+      "Ajusta tu rango frente a una subida temprana y prefiere igualar en",
+      "posición con cartas altas del mismo palo y pares de mano jugables."
+    ]
+  },
+  "stack-to-pot-ratio-commitment": {
+    "titleEs": "Relación Pila-Bote (SPR): Cuando Un Par Está Comprometido",
+    "transcriptEs": [
+      "Para calcular el SPR, divide el menor de los stacks que quedan por el bote del flop.",
+      "Con 40 fichas detrás y un bote de 20, el SPR es 2. La pareja más alta puede jugar por todo el stack.",
+      "Con la misma pareja, 200 fichas detrás y un bote de 20, el SPR es 10.",
+      "Cuidado con las subidas grandes: con stacks profundos, un trío o una doble pareja puede costarte más."
+    ]
+  },
+  "flop-textures-and-range-advantage": {
+    "titleEs": "Flops Secos Vs Húmedos, Ventaja De Rango Y Categorías De Mano",
+    "transcriptEs": [
+      "Clasifica cada mano en el flop en cuatro grupos: valor fuerte, valor medio, proyecto",
+      "o aire. Conocer tu grupo te indica al instante si apostar o pasar.",
+      "Rey-Siete-Dos arcoíris es seco y favorece el rango del agresor preflop.",
+      "Nueve-Ocho-Seis con dos del mismo palo es húmedo y golpea con fuerza las cartas medias de la ciega grande.",
+      "Nunca adivines una sola mano exacta. Imagina todo el grupo de manos que tu rival",
+      "puede tener y estrecha ese rango con cada paso, igualada o subida."
+    ]
+  },
+  "continuation-betting-and-multiway": {
+    "titleEs": "Apuesta De Continuación: Pequeña Por Rango, Grande Polarizada Y Multijugador",
+    "transcriptEs": [
+      "En As-Ocho-Tres arcoíris seco, tu rango de apertura domina el tablero. Apuesta",
+      "un tercio del bote con alta frecuencia para presionar manos débiles de forma económica.",
+      "En Jota-Diez-Seis húmedo con dos corazones, pasa manos medias y apuesta setenta",
+      "por ciento del bote con valor fuerte y proyectos de color para cobrar caro.",
+      "Cuando dos o más rivales ven el flop, reduce mucho los faroles y apuesta",
+      "sobre todo manos de valor real, porque alguien suele haber conectado."
+    ]
+  },
+  "value-betting-pot-control-and-raises": {
+    "titleEs": "Cada Apuesta Tiene Un Objetivo: Valor, Control De Bote Y Subidas",
+    "transcriptEs": [
+      "Antes de empujar fichas, haz dos preguntas: ¿puede igualar una mano peor por",
+      "valor? ¿Puede retirarse una mano mejor ante un farol? Si ninguna aplica, pasa.",
+      "Con Rey-Dama en Rey-Nueve-Cinco-Dos-Cuatro tras pasar tu rival en el",
+      "turn, apuesta cuarenta por ciento en el river para cobrar de Reyes y Nueves peores.",
+      "Cuando un rival pasivo hace check-raise grande en un turn seco, un solo par suele estar",
+      "vencido por doble par o trío. Protege tu pila y retírate con calma."
+    ]
+  },
+  "semi-bluffs-blockers-and-river-reads": {
+    "titleEs": "Semi-Faroles, Bloqueadores, Cambios En El Turn Y Lecturas De River",
+    "transcriptEs": [
+      "Apostar Dama-Jota de corazones en Diez-Cuatro-Dos con dos corazones gana de inmediato",
+      "si el rival se retira, o conecta uno de nueve corazones si iguala.",
+      "Tener el As de picas en un river con tres picas garantiza que tu rival",
+      "no tiene el color máximo, convirtiéndolo en tu mejor candidato a farol.",
+      "Nunca hagas faroles contra un jugador que iguala todo. Frente a regulares agresivos, comprueba si",
+      "su historia del flop, turn y river tiene sentido antes de pagar en el river."
+    ]
+  },
+  "player-archetypes-and-exploits": {
+    "titleEs": "Identificar Tipos De Jugadores Y Ajustar Con Precisión",
+    "transcriptEs": [
+      "Todo rival entra en cuatro estilos base: el pasivo iguala demasiado,",
+      "el cerrado se retira demasiado, el maníaco farolea demasiado y el sólido juega",
+      "equilibrado.",
+      "Contra un maníaco hiperagresivo que dispara en cada calle, deja de tirar",
+      "pares mayores fuertes. Deja que sus faroles choquen contra tus manos de valor.",
+      "Siempre que puedas, siéntate a la izquierda inmediata de jugadores sueltos y activos para",
+      "actuar con posición después de ellos en cada calle."
+    ]
+  },
+  "tournament-stacks-and-push-fold": {
+    "titleEs": "Pilas De Torneo En Ciegas Grandes Y Push-Fold Con Menos De 15 BB",
+    "transcriptEs": [
+      "En un torneo, quince mil fichas son treinta ciegas grandes en nivel quinientos,",
+      "luego quince ciegas en mil y luego diez ciegas grandes",
+      "sin haber perdido una sola mano.",
+      "Con doce ciegas grandes, subir a tres y retirarte desperdicia un cuarto de tu",
+      "pila. Ir con todo maximiza la presión de retiro y roba la ciega grande con ante."
+    ]
+  },
+  "icm-money-bubble-and-final-tables": {
+    "titleEs": "Supervivencia ICM: Dominar La Burbuja Y Las Mesas Finales",
+    "transcriptEs": [
+      "Con diez jugadores restantes y nueve premios, caer décimo gana cero mientras",
+      "duplicarte suma mucha menos equidad de premio. Esa asimetría es el ICM.",
+      "Cuando una micropila de cuatro ciegas grandes está por caer en mesa final,",
+      "tira manos marginales contra el líder en fichas y asegura el salto de premio garantizado."
+    ]
+  },
+  "play-budget-variance-and-ev-review": {
+    "titleEs": "Disciplina De Banca, Varianza Y Revisión Centrada En Decisiones",
+    "transcriptEs": [
+      "Mantén al menos veinte entradas para mesas de efectivo y cincuenta entradas para",
+      "torneos para que los altibajos normales nunca te saquen de tu mejor juego.",
+      "Ir con todo antes del flop con par de Ases contra par de Reyes es favorito",
+      "en ochenta y dos por ciento. Aunque salga un Rey en el river, tu jugada fue",
+      "cien por ciento correcta."
+    ]
+  },
+  "tilt-reset-and-session-ritual": {
+    "titleEs": "Detectar El Tilt Temprano, Pausas Y Juego Responsable",
+    "transcriptEs": [
+      "Apurar los clics, igualar por frustración o querer recuperarte rápido son",
+      "alarmas tempranas de tilt. Activa ausentarte en la próxima ciega grande antes de regalar fichas.",
+      "Inhala cuatro segundos, sostén cuatro segundos, exhala cuatro segundos y sostén cuatro",
+      "segundos. Mantén el póker divertido y equilibrado, y recuerda que 1-800-GAMBLER está siempre",
+      "disponible para ayuda."
+    ]
+  },
+  "four-step-hand-checklist-and-logging": {
+    "titleEs": "Lista De Decisión En 4 Pasos Y Registro De Mano En 15 Segundos",
+    "transcriptEs": [
+      "Antes de cada decisión difícil revisa cuatro puntos rápidos: posición y pila,",
+      "rango del rival, tu equidad frente al precio y si apostar es por valor,",
+      "farol o control de bote.",
+      "Anota cinco datos justo después de cualquier bote grande: ciegas, pila efectiva,",
+      "posición, acción y tablero. Revísalo luego en el Historial de Manos de Smarter.Poker."
+    ]
+  },
+  "ten-graduation-spot-rehearsals": {
+    "titleEs": "Ensayo Final: Cinco Situaciones Comunes Y Cinco Variaciones Difíciles",
+    "transcriptEs": [
+      "Domina las cinco situaciones de cada sesión: robar desde el botón,",
+      "apuestas de continuación pequeñas en tableros secos, valorar proyectos de color, valor fino en el river y",
+      "retirarte ante tres barriles de rivales cerrados.",
+      "Mantente alerta ante cinco curvas difíciles: pasar botes multijugador húmedos, detectar",
+      "tableros que anulan tu mano, empujar con menos de quince ciegas, respetar burbujas ICM",
+      "y atrapar faroles fallidos."
+    ]
+  },
+  "academy-welcome-zero-to-hero": {
+    "titleEs": "Bienvenido A Zero-To-Hero: Póker Ganador En 30 Días",
+    "transcriptEs": [
+      "¿Nunca jugaste una mano de póker en tu vida? Bienvenido a la Academia",
+      "Zero-To-Hero de Smarter.Poker, creada para llevar a principiantes completos a jugadores ganadores seguros",
+      "en treinta días.",
+      "Con cinco fases estructuradas, cien lecciones breves, ocho",
+      "mini-laboratorios interactivos y nuestra mesa de práctica con ruedas de entrenamiento, aprendes",
+      "jugando de verdad.",
+      "Aprueba cada examen final de fase, gana tu diploma verificado y lleva",
+      "tu juego directo a veinte manos guiadas con créditos de práctica en Kings Club."
+    ]
+  },
+  "phase-1-intro-absolute-basics": {
+    "titleEs": "Inicio Fase 1: Cartas, Jerarquía De Manos, Acciones Y Asientos",
+    "transcriptEs": [
+      "Bienvenido a la Fase Uno. En los próximos cinco días dominarás la",
+      "baraja de cincuenta y dos cartas, las diez manos de póker y cómo los desempates",
+      "deciden cada empate.",
+      "Practicarás ciegas, pasar, apostar, igualar, subir y retirarte en nuestra mesa",
+      "de enseñanza de Club Arena hasta que cada turno se sienta natural."
+    ]
+  },
+  "phase-2-intro-lingo-and-live-etiquette": {
+    "titleEs": "Inicio Fase 2: Habla El Idioma Y Entra A Cualquier Sala",
+    "transcriptEs": [
+      "Bienvenido a la Fase Dos. Descifrarás la jerga real de mesa como del mismo palo,",
+      "apertura, three-bet y c-bet para nunca sentirte perdido en ninguna mesa.",
+      "Pon a prueba tu instinto en el modo Reglas En Vivo de Felt Lab y aprende a entrar a una",
+      "lista de espera real mediante Poker Near Me en Smarter.Poker."
+    ]
+  },
+  "phase-3-intro-preflop-and-math": {
+    "titleEs": "Inicio Fase 3: Rangos Iniciales, Probabilidades Del Bote Y Regla Del 4 Y 2",
+    "transcriptEs": [
+      "¡Bienvenido a la fase tres! Aprende a elegir tus manos iniciales.",
+      "Juega menos manos en primera posición y amplía tu rango en el botón.",
+      "Aprende a contar las cartas que te dan la victoria y a multiplicar por cuatro o por dos.",
+      "Compara tu equidad con el precio del bote en nuestro panel de cálculo."
+    ]
+  },
+  "phase-4-intro-postflop-mastery": {
+    "titleEs": "Inicio Fase 4: Texturas De Tablero, Valor, Control De Bote Y Faroles",
+    "transcriptEs": [
+      "Bienvenido a la Fase Cuatro. Aprende a leer tableros secos, húmedos, emparejados y monocolores",
+      "al instante, elegir el tamaño correcto de c-bet y darle a cada apuesta un objetivo claro.",
+      "Combina apuestas por valor, control de bote, semi-faroles y lecturas de bloqueadores en el river",
+      "para superar a tus rivales en las tres calles postflop."
+    ]
+  },
+  "phase-5-intro-exploits-tournaments-mindset": {
+    "titleEs": "Inicio Fase 5: Ajustes, Torneos, Control Del Tilt Y Graduación",
+    "transcriptEs": [
+      "Bienvenido a la Fase Final. Ajusta con limpieza contra jugadores que igualan todo, cerrados",
+      "y maníacos, domina push-fold con pila corta y burbujas ICM, y blinda",
+      "tu mentalidad.",
+      "Gradúate con un reto de diez manos en Felt Lab sin ruedas de entrenamiento y desbloquea tu",
+      "diploma verificable Zero-To-Hero de Smarter.Poker."
+    ]
+  },
+  "graduation-bridge-first-20-hands": {
+    "titleEs": "Graduación Día 30: Tus Primeras 20 Manos Con Créditos De Práctica",
+    "transcriptEs": [
+      "Completaste las cien lecciones y aprobaste cada examen jefe de fase. Tu",
+      "diploma verificado de Smarter.Poker y tu insignia permanente de perfil están desbloqueados.",
+      "Toca Jugar Tus Primeras Veinte Manos para abrir Kings Club en Club Arena con",
+      "tu lista de control en vivo de veinte manos y luego avanza a los ejercicios GTO."
+    ]
+  },
+  "live-cam-shielded-peek-and-card-protector": {
+    "titleEs": "Procedimiento En Vivo: Mirada Protegida Y Protector De Cartas",
+    "transcriptEs": [
+      "Nunca levantes tus cartas privadas de la mesa donde tus vecinos puedan verlas. Cubre",
+      "las cartas con ambas manos y dobla solo las esquinas cercanas ligeramente hacia",
+      "tus ojos.",
+      "Al retirarte, desliza ambas cartas boca abajo con suavidad hacia el repartidor sobre el",
+      "tapete para que ninguna carta se voltee ni se muestre a jugadores activos."
+    ]
+  },
+  "live-cam-oversized-chip-call-vs-raise": {
+    "titleEs": "Regla En Vivo: Ficha Grande Para Igualar Vs Subida Verbal",
+    "transcriptEs": [
+      "Ante una apuesta de cinco, pones una ficha verde de veinticinco en silencio.",
+      "Eso cuenta como igualar cinco. El crupier te devuelve veinte de cambio.",
+      "Para subir a veinticinco, di «subo a veinticinco»",
+      "antes de adelantar la ficha. Tu declaración verbal fija la apuesta."
+    ]
+  },
+  "live-cam-one-motion-vs-string-bet": {
+    "titleEs": "Regla En Vivo: Un Solo Movimiento Vs Apuesta Encadenada",
+    "transcriptEs": [
+      "Pones cinco fichas para igualar. Luego vuelves a tu pila por diez más.",
+      "Si antes no anunciaste la subida, es una apuesta en dos tiempos. Solo cuenta la igualada.",
+      "Para apostar quince, reúne las quince fichas en la mano",
+      "y adelántalas juntas en un solo movimiento."
+    ]
+  },
+  "live-cam-twenty-chip-barrels-and-big-chips-front": {
+    "titleEs": "Procedimiento En Vivo: Torres De Veinte Fichas Y Fichas Grandes Al Frente",
+    "transcriptEs": [
+      "Mantén tus fichas apiladas en torres limpias de veinte para que tú, el repartidor y",
+      "cada rival puedan leer el tamaño de tu pila de un solo vistazo.",
+      "Mantener tus denominaciones mayores visibles arriba o al frente evita",
+      "disputas y permite a cada jugador tomar decisiones justas."
+    ]
+  },
+  "live-cam-burn-and-turn-dealer-procedure": {
+    "titleEs": "Procedimiento Del Repartidor: Cartas Quemadas, Flop Y Exceso No Igualado",
+    "transcriptEs": [
+      "Antes de repartir el flop de tres cartas, el turn y el river, el repartidor",
+      "coloca una carta quemada boca abajo junto al bote para proteger la baraja contra",
+      "reversos marcados.",
+      "Cuando una apuesta no es igualada, el repartidor devuelve primero el exceso al",
+      "apostador antes de empujar el resto del bote al ganador."
+    ]
+  },
+  "live-cam-prompt-showdown-vs-slowroll": {
+    "titleEs": "Enfrentamiento En Vivo: Mostrar Ambas Cartas Rápido Y Regla De Ficha Impar",
+    "transcriptEs": [
+      "Cuando igualan tu apuesta en el river, voltea ambas cartas boca arriba de inmediato.",
+      "Nunca demores con una mano monstruo: hacer slowroll rompe la regla no escrita número uno del póker.",
+      "En un bote dividido impar como veintiuna fichas, ambos jugadores reciben diez y",
+      "la ficha impar va al jugador más cercano a la izquierda del botón",
+      "en sentido horario."
+    ]
+  },
+  "live-cam-calling-floor-calmly": {
+    "titleEs": "Protección En Vivo: Detectar Trampas Y Llamar Al Supervisor",
+    "transcriptEs": [
+      "Un jugador amaga con apostar, esconde fichas grandes",
+      "o quiere que muestres fuera de turno. Deja las cartas y di: «Supervisor, por favor».",
+      "El supervisor aplica las reglas de la sala. Mantén la calma",
+      "y deja que el crupier custodie el bote mientras se aclara la situación."
+    ]
+  },
+  "live-cam-cardroom-arrival-to-first-big-blind": {
+    "titleEs": "Llegada A La Sala: De Poker Near Me A Tu Primera Ciega Grande",
+    "transcriptEs": [
+      "Abre Poker Near Me en Smarter.Poker para ver mesas activas, límites y",
+      "listas de espera antes de conducir hasta la sala.",
+      "Compra cien ciegas grandes en caja, toma tu asiento asignado y dile",
+      "al repartidor que esperarás la ciega grande. Ahora relájate y juega tu mejor póker."
+    ]
+  },
+  "lab-demo-felt-lab-training-wheels": {
+    "titleEs": "Inicio Rápido Felt Lab: Cinco Niveles De Ruedas De Entrenamiento",
+    "transcriptEs": [
+      "Nuestro Felt Lab jugable te permite practicar manos reales de Club Arena contra cuatro",
+      "estilos de IA con ayudas que desaparecen de la Fase Uno a la Fase Cinco.",
+      "Empieza con nombres de mano en vivo y pistas de probabilidades del bote, y gradúate con un reto",
+      "completo de diez manos sin ayudas en la Academia Smarter.Poker."
+    ]
+  },
+  "lab-demo-showdown-judge-speed-arena": {
+    "titleEs": "Arena Rápida Juez De Enfrentamiento: ¿Puedes Lograr 3 De 3?",
+    "transcriptEs": [
+      "¿Puedes vencer la Arena Rápida Juez De Enfrentamiento? En Rey-Rey-Siete-Siete-As,",
+      "¿el par de cincos vence a As-Dos? Piensa rápido.",
+      "As-Dos gana con Ases y Reyes. Entrena desempates, tableros que anulan y botes",
+      "divididos gratis dentro de la Academia Smarter.Poker."
+    ]
+  },
+  "lab-demo-chip-stack-five-second-count": {
+    "titleEs": "Reto De Conteo En Cinco Segundos: Lee El Bote Rápido",
+    "transcriptEs": [
+      "¿Puedes contar una verde de veinticinco, tres rojas de cinco y cuatro blancas de uno",
+      "antes de que el reloj de cinco segundos llegue a cero?",
+      "Cuarenta y cuatro fichas. Desarrolla velocidad instantánea de conteo en vivo dentro del",
+      "Laboratorio De Velocidad De Fichas de Smarter.Poker Academy."
+    ]
+  },
+  "lab-demo-six-max-orbit-simulator": {
+    "titleEs": "Simulador De Órbita 6-Max: Juega Los Seis Asientos",
+    "transcriptEs": [
+      "Juega una órbita completa de seis manos desde primera posición hasta el botón, viendo cómo",
+      "tu rango de apertura se amplía con cada asiento que avanzas en sentido horario.",
+      "Revisa tu puntaje de decisión en los seis asientos y convierte la ventaja de",
+      "posición tardía en tu mayor fortaleza."
+    ]
+  },
+  "lab-demo-position-radar-drill": {
+    "titleEs": "Ejercicio Radar De Posición: ¿Quién Actúa Primero Preflop Vs Postflop?",
+    "transcriptEs": [
+      "Prueba rápida. En una mesa de seis jugadores, ¿quién actúa primero antes del flop y quién",
+      "actúa primero después del flop?",
+      "Primera posición actúa primero preflop y la ciega pequeña actúa primero después del flop.",
+      "Domina cada turno de asiento en segundos con Radar De Posición."
+    ]
+  },
+  "lab-demo-lingo-decoder-challenge": {
+    "titleEs": "Reto Decodificador De Jerga: Traduce Charla Real En 15s",
+    "transcriptEs": [
+      "Abren a tres ciegas. El botón resube. Apuesta de continuación en flop seco de tres palos.",
+      "¿Te perdiste? Vamos a descifrarlo.",
+      "Aprende términos como «limp» y «cooler» con el laboratorio de jerga",
+      "de Smarter.Poker."
+    ]
+  },
+  "lab-demo-floor-director-ruling-quiz": {
+    "titleEs": "Quiz Del Director De Sala: Ficha Silenciosa De 100 Ante Apuesta De 10",
+    "transcriptEs": [
+      "Ante una apuesta de diez fichas, un jugador suelta en silencio una ficha negra de cien",
+      "cruzando la línea sin decir palabra. ¿Igualar o subir?",
+      "Fallo oficial de sala: igualar diez. Una ficha grande sin subida verbal",
+      "siempre es igualar. Practica diez fallos reales de casino gratis en la Academia."
+    ]
+  },
+  "lab-demo-hand-matrix-snap-drill": {
+    "titleEs": "Ejercicio Rápido Matriz De Manos: Rey-Jota Offsuit UTG Vs Botón",
+    "transcriptEs": [
+      "Miras Rey-Jota de distinto palo. En primera posición con cinco jugadores detrás,",
+      "es un retiro disciplinado. En el botón, es una apertura clara subiendo.",
+      "Construye memoria muscular preflop al instante en los seis asientos gratis dentro",
+      "del Laboratorio Matriz De Manos de Smarter.Poker."
+    ]
+  },
+  "lab-demo-pot-odds-rule-of-4-and-2": {
+    "titleEs": "Ejercicio Probabilidades Del Bote: Proyecto De Color De Nueve Outs Ante Bote",
+    "transcriptEs": [
+      "En el turn con un proyecto de color de nueve outs, multiplica nueve por dos para dieciocho",
+      "por ciento de equidad. Ante una apuesta del tamaño del bote, necesitas treinta y tres por ciento",
+      "para igualar.",
+      "Dieciocho por ciento queda muy lejos de treinta y tres por ciento: retírate al instante y protege",
+      "tu pila. Practica probabilidades del bote gratis en la Academia Smarter.Poker."
+    ]
+  },
+  "reel-challenge-a-friend-five-hand-duel": {
+    "titleEs": "Reta A Un Amigo: Duelo De Póker De Cinco Manos",
+    "transcriptEs": [
+      "¿Crees que tu amigo domina las reglas y los enfrentamientos de póker? Envíale un",
+      "duelo de cinco manos con un toque directo desde la Academia Smarter.Poker.",
+      "Comparen puntajes lado a lado, pulsen revancha y empiecen juntos gratis la Academia",
+      "Zero-To-Hero de Póker en Smarter.Poker."
+    ]
+  }
+}

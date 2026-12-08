@@ -20,7 +20,15 @@ export default function PodSeries({
   let filteredSeries = series;
   if (seriesSearch) {
     const lower = seriesSearch.toLowerCase();
-    filteredSeries = filteredSeries.filter(s => (s.name || '').toLowerCase().includes(lower) || (s.city || '').toLowerCase().includes(lower) || (s.state || '').toLowerCase().includes(lower));
+    filteredSeries = filteredSeries.filter(s => (
+      (s.name || '').toLowerCase().includes(lower) ||
+      (s.series_name || '').toLowerCase().includes(lower) ||
+      (s.venue_name || '').toLowerCase().includes(lower) ||
+      (s.venue || '').toLowerCase().includes(lower) ||
+      (s.tour_code || '').toLowerCase().includes(lower) ||
+      (s.city || '').toLowerCase().includes(lower) ||
+      (s.state || '').toLowerCase().includes(lower)
+    ));
   }
   if (seriesState !== 'all') {
     filteredSeries = filteredSeries.filter(s => s.state === seriesState);

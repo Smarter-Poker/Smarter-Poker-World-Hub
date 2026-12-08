@@ -42,6 +42,63 @@ function getSupabase() {
 // ●● Position and street config ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 const POSITIONS = ['BTN', 'CO', 'HJ', 'MP', 'UTG', 'SB', 'BB'];
 const STREETS = ['PREFLOP', 'FLOP', 'TURN', 'RIVER'];
+const SM2_INTERVAL_DAYS = [0, 1, 3, 7, 21];
+const SM2_EV_LEAK_THRESHOLD_BB = 0.15;
+const SM2_GRADUATION_STREAK = 2;
+
+function countSm2DueSpots(answers, bridgedLeakRows, gameIdFilter = null, nowMs = Date.now()) {
+    const byKey = new Map();
+    const chronological = [...(Array.isArray(answers) ? answers : [])].sort((a, b) => (
+        (Date.parse(a?.answered_at || '') || 0) - (Date.parse(b?.answered_at || '') || 0)
+    ));
+    for (const row of chronological) {
+        if (!row?.question_id || !row?.game_id) continue;
+        const key = `${row.game_id}::${row.question_id}`;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push(row);
+    }
+
+    let dueCount = 0;
+    for (const history of byKey.values()) {
+        let everLeaked = false;
+        let consecutiveClean = 0;
+        let intervalStep = 0;
+        let lastSeenMs = 0;
+        for (const row of history) {
+            const ts = Date.parse(row.answered_at || '') || nowMs;
+            const rawMeasuredEv = row.solver_verified === true
+                && row.ev_loss_measured === true
+                && row.ev_loss != null
+                && row.ev_loss !== ''
+                ? Number(row.ev_loss)
+                : NaN;
+            const measuredEvLoss = Number.isFinite(rawMeasuredEv) ? Math.max(0, rawMeasuredEv) : 0;
+            const isLeak = row.is_correct === false
+                || ['blunder', 'mistake', 'wrong', 'inaccuracy'].includes(String(row.classification || '').toLowerCase())
+                || measuredEvLoss >= SM2_EV_LEAK_THRESHOLD_BB;
+            lastSeenMs = Math.max(lastSeenMs, ts);
+            if (isLeak) {
+                everLeaked = true;
+                consecutiveClean = 0;
+                intervalStep = 0;
+            } else if (everLeaked) {
+                consecutiveClean += 1;
+                intervalStep = Math.min(SM2_INTERVAL_DAYS.length - 1, intervalStep + 1);
+            }
+        }
+        if (!everLeaked || consecutiveClean >= SM2_GRADUATION_STREAK) continue;
+        const intervalDays = SM2_INTERVAL_DAYS[intervalStep] ?? 1;
+        if (nowMs >= lastSeenMs + intervalDays * 86_400_000) {
+            dueCount += 1;
+        }
+    }
+
+    const bridgedDue = (Array.isArray(bridgedLeakRows) ? bridgedLeakRows : [])
+        .map((r) => r?.data)
+        .filter((d) => d && (!gameIdFilter || String(d.gameId || '') === String(gameIdFilter)));
+
+    return dueCount + bridgedDue.length;
+}
 
 function measuredSolverEvLoss(answer) {
     const rawValue = answer?.ev_loss;
@@ -73,7 +130,7 @@ function buildRecommendations(sessions, answers, spacedRepDue) {
             targetPositions: [],
             targetStreet: null,
             priority: spacedRepDue >= 5 ? 5 : spacedRepDue >= 2 ? 4 : 3,
-            config: { mode: 'spaced_review' },
+            config: { mode: 'adaptive', focus: 'spaced_review' },
             reason: 'spaced_repetition_due',
         });
     }
@@ -118,7 +175,7 @@ function buildRecommendations(sessions, answers, spacedRepDue) {
                 targetPositions: [weakest.pos],
                 targetStreet: null,
                 priority: weakest.accuracy < 40 ? 5 : weakest.accuracy < 55 ? 4 : 3,
-                config: { targetPositions: [weakest.pos] },
+                config: { mode: 'adaptive', targetPositions: [weakest.pos] },
                 reason: 'low_position_accuracy',
                 stats: { accuracy: weakest.accuracy, avgEvLoss: weakest.avgEvLoss, hands: weakest.total },
             });
@@ -161,7 +218,7 @@ function buildRecommendations(sessions, answers, spacedRepDue) {
                 targetPositions: [],
                 targetStreet: weakest.street.toLowerCase(),
                 priority: weakest.accuracy < 45 ? 5 : 3,
-                config: { targetStreet: weakest.street.toLowerCase() },
+                config: { mode: 'adaptive', targetStreet: weakest.street.toLowerCase() },
                 reason: 'low_street_accuracy',
                 stats: { accuracy: weakest.accuracy, avgEvLoss: weakest.avgEvLoss, hands: weakest.total },
             });
@@ -208,7 +265,7 @@ function buildRecommendations(sessions, answers, spacedRepDue) {
             targetPositions: [topPattern.position],
             targetStreet: null,
             priority: topPattern.count >= 5 ? 5 : 3,
-            config: { targetPositions: [topPattern.position], spotType: topPattern.spotType },
+            config: { mode: 'adaptive', targetPositions: [topPattern.position], spotType: topPattern.spotType },
             reason: 'recurring_mistake_pattern',
             stats: {
                 count: topPattern.count,
@@ -258,7 +315,7 @@ function buildRecommendations(sessions, answers, spacedRepDue) {
             targetPositions: [],
             targetStreet: null,
             priority: 1,
-            config: {},
+            config: { mode: 'adaptive' },
             reason: answers.length < 50 ? 'insufficient_data' : 'balanced_performance',
         });
     }
@@ -272,15 +329,22 @@ export default async function handler(req, res) {
         withTiming(res);
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
         res.setHeader('Vary', 'Authorization');
-        if (!applyRateLimit(req, res, LIMITS.read)) return;
-
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
+        if (!applyRateLimit(req, res, LIMITS.read)) return;
 
         const token = req.headers.authorization?.replace('Bearer ', '');
         if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-        const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
+        const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+        if (authStatus === 503) {
+            return res.status(503).json({
+                success: false,
+                unavailable: true,
+                error: 'Authentication service is temporarily unavailable',
+            });
+        }
         const user = authUser;
         if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
@@ -309,7 +373,7 @@ export default async function handler(req, res) {
             const buildAnswerQuery = () => {
                 let query = getSupabase()
                     .from('training_answers')
-                    .select('attempt_id, is_correct, hero_position, street, classification, ev_loss, ev_loss_measured, solver_verified, spot_type, training_attempts!training_answers_attempt_fk!inner(id, user_id, status, practice_only)')
+                    .select('attempt_id, game_id, question_id, answered_at, is_correct, hero_position, street, classification, ev_loss, ev_loss_measured, solver_verified, spot_type, training_attempts!training_answers_attempt_fk!inner(id, user_id, status, practice_only)')
                     .eq('user_id', user.id)
                     .eq('training_attempts.user_id', user.id)
                     .eq('training_attempts.status', 'completed')
@@ -321,20 +385,23 @@ export default async function handler(req, res) {
                 return query;
             };
 
-            // Spaced repetition due count
-            const buildSpacedRepetitionQuery = () => getSupabase()
-                .from('training_spaced_repetition')
-                .select('id', { count: 'exact', head: true })
+            // Live SM-2 leak bridge records from imported/Club Arena hands
+            // (replaces retired training_spaced_repetition table, matching leak-review-queue.js)
+            const buildSm2BridgeQuery = () => getSupabase()
+                .from('training_tool_records')
+                .select('record_key, data, updated_at')
                 .eq('user_id', user.id)
-                .lte('next_review_at', new Date().toISOString());
+                .eq('tool_id', 'sm2-leak-queue-bridge')
+                .order('updated_at', { ascending: false })
+                .limit(20);
 
-            const [sessResult, ansResult, srResult] = await Promise.all([
+            const [sessResult, ansResult, bridgeResult] = await Promise.all([
                 runTrainingPersistenceQuery(buildSessionQuery, { label: 'SmartPractice.sessions' }),
                 runTrainingPersistenceQuery(buildAnswerQuery, { label: 'SmartPractice.answers' }),
-                runTrainingPersistenceQuery(buildSpacedRepetitionQuery, { label: 'SmartPractice.spaced-repetition' }),
+                runTrainingPersistenceQuery(buildSm2BridgeQuery, { label: 'SmartPractice.sm2-bridge' }),
             ]);
 
-            const failedQuery = [sessResult, ansResult, srResult].find((result) => result?.error);
+            const failedQuery = [sessResult, ansResult, bridgeResult].find((result) => result?.error);
             if (failedQuery) {
                 console.warn('[SmartPractice] Canonical data query failed:', failedQuery.error.message);
                 return res.status(503).json({
@@ -347,7 +414,7 @@ export default async function handler(req, res) {
 
             const sessions = sessResult.data || [];
             const answers = ansResult.data || [];
-            const spacedRepDue = srResult.count || 0;
+            const spacedRepDue = countSm2DueSpots(answers, bridgeResult.data || [], rawGameId);
 
             const recommendations = buildRecommendations(sessions, answers, spacedRepDue);
 

@@ -18,93 +18,176 @@
 // ●● Malmuth-Harville ICM Model ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 /**
+ * Deterministic 32-bit seeded PRNG (Mulberry32) for Monte-Carlo Malmuth-Harville
+ * fallback on large fields (> 12 active players). Never touches Math.random().
+ */
+function createDeterministicIcmRng(stacks, payouts) {
+    let hash = 2166136261;
+    const mix = (val) => {
+        const s = String(val);
+        for (let i = 0; i < s.length; i += 1) {
+            hash ^= s.charCodeAt(i);
+            hash = Math.imul(hash, 16777619);
+        }
+    };
+    for (let i = 0; i < stacks.length; i += 1) mix(stacks[i]);
+    mix('|');
+    for (let i = 0; i < payouts.length; i += 1) mix(payouts[i]);
+    let state = (hash >>> 0) || 1;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/**
+ * Exact Malmuth-Harville ICM via level-by-level bitmask DP for k <= 12 active
+ * players. Complexity: O(k * 2^k) (~24K ops at k=12, <1ms) instead of O(k!).
+ */
+function calculateICMExactBitmaskDP(activeStacks, activeIndices, payouts, equities) {
+    const k = activeStacks.length;
+    const paidSpots = Math.min(payouts.length, k);
+    const fullMask = (1 << k) - 1;
+
+    // Precompute remaining-chips sum for every bitmask in O(2^k)
+    const maskChipSum = new Float64Array(1 << k);
+    for (let bit = 0; bit < k; bit += 1) {
+        const flag = 1 << bit;
+        const s = activeStacks[bit];
+        for (let m = 0; m < flag; m += 1) {
+            maskChipSum[m | flag] = maskChipSum[m] + s;
+        }
+    }
+
+    // Layer-by-layer probability propagation across depth = 0 .. paidSpots - 1
+    let currentLayer = new Map([[fullMask, 1.0]]);
+    for (let place = 0; place < paidSpots; place += 1) {
+        const prize = payouts[place];
+        const needNext = place + 1 < paidSpots;
+        const nextLayer = needNext ? new Map() : null;
+
+        for (const [mask, prob] of currentLayer.entries()) {
+            if (prob <= 0) continue;
+            const totalRem = maskChipSum[mask];
+            if (totalRem <= 0) continue;
+
+            for (let i = 0; i < k; i += 1) {
+                const bit = 1 << i;
+                if ((mask & bit) === 0) continue;
+                const pWin = prob * (activeStacks[i] / totalRem);
+                equities[activeIndices[i]] += pWin * prize;
+                if (needNext) {
+                    const nextMask = mask ^ bit;
+                    nextLayer.set(nextMask, (nextLayer.get(nextMask) || 0) + pWin);
+                }
+            }
+        }
+        if (needNext) currentLayer = nextLayer;
+    }
+}
+
+/**
+ * Deterministic seeded Malmuth-Harville Monte-Carlo sampler for k > 12 active
+ * players using exact exponential order statistics:
+ *   If E_i ~ Exp(stack_i) independently, sorting by ascending E_i draws from
+ *   the exact Malmuth-Harville finish-order distribution in O(k * paidSpots).
+ */
+function calculateICMMonteCarlo(activeStacks, activeIndices, payouts, equities, trials = 4000) {
+    const k = activeStacks.length;
+    const paidSpots = Math.min(payouts.length, k);
+
+    // Exact symmetry shortcut when all active stacks are identical
+    const first = activeStacks[0];
+    let allEqual = true;
+    for (let i = 1; i < k; i += 1) {
+        if (Math.abs(activeStacks[i] - first) > 1e-9) {
+            allEqual = false;
+            break;
+        }
+    }
+    if (allEqual) {
+        let totalPool = 0;
+        for (let d = 0; d < paidSpots; d += 1) totalPool += payouts[d];
+        const share = totalPool / k;
+        for (let i = 0; i < k; i += 1) equities[activeIndices[i]] = share;
+        return;
+    }
+
+    const rng = createDeterministicIcmRng(activeStacks, payouts);
+    const invStacks = new Float64Array(k);
+    for (let i = 0; i < k; i += 1) invStacks[i] = 1 / activeStacks[i];
+
+    const topIdx = new Int32Array(paidSpots);
+    const topVal = new Float64Array(paidSpots);
+    const acc = new Float64Array(k);
+
+    for (let t = 0; t < trials; t += 1) {
+        for (let d = 0; d < paidSpots; d += 1) {
+            topIdx[d] = -1;
+            topVal[d] = Infinity;
+        }
+        // Maintain the `paidSpots` smallest exponential arrival times E_i = -ln(U_i) / stack_i
+        for (let i = 0; i < k; i += 1) {
+            const u = rng();
+            const key = -Math.log(u > 1e-12 ? u : 1e-12) * invStacks[i];
+            if (key < topVal[paidSpots - 1]) {
+                let pos = paidSpots - 1;
+                while (pos > 0 && key < topVal[pos - 1]) {
+                    topVal[pos] = topVal[pos - 1];
+                    topIdx[pos] = topIdx[pos - 1];
+                    pos -= 1;
+                }
+                topVal[pos] = key;
+                topIdx[pos] = i;
+            }
+        }
+        for (let d = 0; d < paidSpots; d += 1) {
+            if (topIdx[d] >= 0) acc[topIdx[d]] += payouts[d];
+        }
+    }
+
+    for (let i = 0; i < k; i += 1) {
+        equities[activeIndices[i]] = acc[i] / trials;
+    }
+}
+
+/**
  * Calculate ICM equity for each player given stack sizes and payout structure.
- * Uses Malmuth-Harville probability model.
+ * Uses exact bitmask DP Malmuth-Harville for up to 12 active players, and
+ * deterministic seeded Malmuth-Harville Monte-Carlo for larger fields.
  *
  * @param {number[]} stacks - Array of stack sizes (chips)
  * @param {number[]} payouts - Array of payouts (e.g., [0.5, 0.3, 0.2])
  * @returns {number[]} ICM equity for each player (in same units as payouts)
  */
 export function calculateICM(stacks, payouts) {
+    if (!Array.isArray(stacks) || stacks.length === 0) return [];
     const n = stacks.length;
-    const totalChips = stacks.reduce((a, b) => a + b, 0);
-    if (totalChips === 0) return stacks.map(() => 0);
-
     const equities = new Array(n).fill(0);
+    if (!Array.isArray(payouts) || payouts.length === 0) return equities;
 
-    // Calculate probability of each player finishing in each position
-    function calcPlaceProbs(playerIdx, remainingPlayers, depth) {
-        if (depth >= payouts.length || remainingPlayers.length === 0) return;
-
-        const totalRemaining = remainingPlayers.reduce((a, i) => a + stacks[i], 0);
-        if (totalRemaining === 0) return;
-
-        for (const p of remainingPlayers) {
-            // Probability of player p finishing in this position
-            const probFirst = stacks[p] / totalRemaining;
-
-            if (depth < payouts.length) {
-                equities[p] += probFirst * payouts[depth];
-            }
-
-            // Recursively calculate remaining positions
-            if (depth + 1 < payouts.length) {
-                const nextRemaining = remainingPlayers.filter(i => i !== p);
-                if (nextRemaining.length > 0) {
-                    calcPlaceProbs(p, nextRemaining, depth + 1);
-                }
-            }
+    const activeStacks = [];
+    const activeIndices = [];
+    let totalChips = 0;
+    for (let i = 0; i < n; i += 1) {
+        const s = Number(stacks[i]);
+        if (Number.isFinite(s) && s > 0) {
+            activeStacks.push(s);
+            activeIndices.push(i);
+            totalChips += s;
         }
     }
+    if (totalChips <= 0 || activeStacks.length === 0) return equities;
 
-    // Simplified for performance: use direct probability model for up to 9 players
-    if (n <= 9) {
-        const allPlayers = stacks.map((_, i) => i);
-
-        for (let place = 0; place < Math.min(payouts.length, n); place++) {
-            calculatePlaceProbabilities(stacks, allPlayers, payouts, equities, place, [], 1.0);
-        }
+    if (activeStacks.length <= 12) {
+        calculateICMExactBitmaskDP(activeStacks, activeIndices, payouts, equities);
     } else {
-        // Fallback: proportional for large fields
-        for (let i = 0; i < n; i++) {
-            equities[i] = (stacks[i] / totalChips) * payouts.reduce((a, b) => a + b, 0);
-        }
+        calculateICMMonteCarlo(activeStacks, activeIndices, payouts, equities);
     }
 
     return equities;
-}
-
-/**
- * Recursive Malmuth-Harville place probability calculation.
- */
-function calculatePlaceProbabilities(stacks, remaining, payouts, equities, targetPlace, eliminated, prob) {
-    if (prob <= 0) return;
-    if (eliminated.length === targetPlace) {
-        // Calculate probability of each remaining player winning this place
-        const totalRemaining = remaining.reduce((a, i) => a + stacks[i], 0);
-        if (totalRemaining === 0) return;
-
-        for (const p of remaining) {
-            const winProb = stacks[p] / totalRemaining;
-            equities[p] += prob * winProb * payouts[targetPlace];
-        }
-        return;
-    }
-
-    if (remaining.length === 0) return;
-
-    // Choose who was eliminated before this place
-    const totalRemaining = remaining.reduce((a, i) => a + stacks[i], 0);
-    if (totalRemaining === 0) return;
-
-    for (const p of remaining) {
-        const elimProb = stacks[p] / totalRemaining;
-        const nextRemaining = remaining.filter(i => i !== p);
-        calculatePlaceProbabilities(
-            stacks, nextRemaining, payouts, equities,
-            targetPlace, [...eliminated, p], prob * elimProb
-        );
-    }
 }
 
 // ●● ICM Pressure ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -123,7 +206,17 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
     if (!allStacks || allStacks.length === 0) {
         return { pressure: 0, riskPremium: 0, bubbleFactor: 1.0, description: "No ICM pressure" };
     }
-    const totalChips = allStacks.reduce((a, b) => a + b, 0);
+    const totalChips = allStacks.reduce((a, b) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0), 0);
+    if (!Array.isArray(allStacks) || allStacks.length === 0 || totalChips <= 0) {
+        return {
+            pressure: 0,
+            riskPremium: 0,
+            bubbleFactor: 1.0,
+            description: 'Minimal ICM - chip EV decisions are fine',
+            onBubble: false,
+            nearBubble: false,
+        };
+    }
     const avgStack = totalChips / allStacks.length;
     const heroRatio = heroStack / avgStack;
 
@@ -135,12 +228,30 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
 
     // ICM equity before and after a hypothetical all-in
     const heroIdx = allStacks.indexOf(heroStack);
+    if (heroIdx < 0) {
+        return {
+            pressure: 0,
+            riskPremium: 0,
+            bubbleFactor: 1.0,
+            description: 'Minimal ICM - chip EV decisions are fine',
+            onBubble,
+            nearBubble,
+        };
+    }
     const currentEquity = calculateICM(allStacks, payouts);
     const heroCurrentEq = heroIdx >= 0 ? currentEquity[heroIdx] : 0;
 
-    // If hero doubles up against the covering / largest stack
+    // If hero doubles up against the covering / largest non-hero opponent stack
     const doubledStacks = [...allStacks];
-    const loserIdx = allStacks.findIndex((s, i) => i !== heroIdx && s > 0);
+    let loserIdx = -1;
+    let largestOpponentStack = -1;
+    for (let i = 0; i < allStacks.length; i += 1) {
+        if (i === heroIdx) continue;
+        if (allStacks[i] > 0 && allStacks[i] > largestOpponentStack) {
+            largestOpponentStack = allStacks[i];
+            loserIdx = i;
+        }
+    }
     if (heroIdx >= 0 && loserIdx >= 0) {
         const transfer = Math.min(heroStack, allStacks[loserIdx]);
         doubledStacks[heroIdx] = heroStack + transfer;
@@ -269,7 +380,7 @@ export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0, bbAnte
     const effectiveStack = Math.min(stackBB, villainStackBB);
     const anteBB = Number.isFinite(Number(bbAnte)) && Number(bbAnte) >= 0 ? Number(bbAnte) : 1;
     const startingPot = 1.5 + anteBB; // 0.5 SB + 1.0 BB + 1.0 BB Ante = 2.5 BB in tournaments
-    const potOdds = effectiveStack / (effectiveStack + startingPot);
+    void startingPot;
 
     // Call ranges are tighter than push ranges
     let threshold;
@@ -299,20 +410,6 @@ export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0, bbAnte
     };
 }
 
-// ●● cEV vs $EV Comparison ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-/**
- * Compare chip EV vs dollar EV for a given decision.
- *
- * @param {Object} params
- * @param {number[]} currentStacks - Current stack distribution
- * @param {number[]} payouts - Payout structure
- * @param {number} heroIdx - Hero's index in stacks array
- * @param {number} potChips - Chips in the pot
- * @param {number} equity - Hero's hand equity (0-1) in the pot
- * @returns {{ cEV: number, dollarEV: number, icmTax: number, shouldCall: boolean }}
- */
-
 // ●● Standard Payout Structures ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 export const PAYOUT_STRUCTURES = {
@@ -326,14 +423,15 @@ export const PAYOUT_STRUCTURES = {
         if (players <= 9) return [pool * 0.5, pool * 0.3, pool * 0.2];
         if (players <= 18) return [pool * 0.4, pool * 0.25, pool * 0.15, pool * 0.1, pool * 0.05, pool * 0.05];
         const paid = Math.max(3, Math.floor(players * 0.15));
-        const payouts = [];
-        let remaining = pool;
+        const rawPayouts = [];
+        let remaining = 1;
         for (let i = 0; i < paid; i++) {
             const share = remaining * 0.3;
-            payouts.push(share);
+            rawPayouts.push(share);
             remaining -= share;
         }
-        return payouts;
+        const rawSum = rawPayouts.reduce((a, b) => a + b, 0) || 1;
+        return rawPayouts.map((share) => (share / rawSum) * pool);
     },
     satellite: (buyIn, players, seats) => {
         const seatValue = (buyIn * players) / seats;

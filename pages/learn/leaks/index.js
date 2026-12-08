@@ -18,6 +18,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import {
   POKER_LEAKS,
   LEAK_CATEGORIES,
@@ -28,6 +29,7 @@ import {
   leakPath,
   renderLeaksIndexMarkdown,
 } from '../../../src/content/learn/leaks';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const INDEX_FAQS = [
   {
@@ -276,6 +278,7 @@ export default function PokerLeaksIndexPage() {
             ))}
           </div>
         </section>
+        <AcademyContextualBridge topic="leaks" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-leaks-index"
@@ -368,6 +371,7 @@ export async function getServerSideProps({ req, res, query }) {
     res.end();
     return { props: {} };
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

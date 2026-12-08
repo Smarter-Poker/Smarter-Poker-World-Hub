@@ -5,6 +5,8 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from './PokerNearMeConsole';
+import PokerPassportCard from './PokerPassportCard';
+import { readPnmOfflineCache, writePnmOfflineCache } from '../../lib/poker-near-me/offlineCache';
 
 const VenueCard = dynamic(() => import('./VenueCard'), { ssr: false });
 const FollowAlertsPanel = dynamic(() => import('./FollowAlertsPanel'), { ssr: false });
@@ -42,22 +44,52 @@ export default function FavoritesTabPanel({
         const ids = keys
             .filter(k => k.startsWith('venue-') && favorites[k])
             .map(k => k.slice('venue-'.length))
-            .filter(Boolean);
+            .filter(id => Boolean(id) && !String(id).startsWith('tour-stop-'));
         return Array.from(new Set(ids));
     }, [favorites]);
 
-    // Saved series (the series heart) live in the same map as `series-<id>`.
-    // They have no card here, but they can take alerts like a saved room.
+    // Saved series (`series-<id>`) and saved tours (`tour-<code>`) live in the
+    // same favorites map so they should render as clickable saved items here too.
     const savedSeriesIds = React.useMemo(() => Array.from(new Set(
         Object.keys(favorites || {})
             .filter(k => k.startsWith('series-') && favorites[k])
             .map(k => k.slice('series-'.length))
             .filter(id => /^[1-9]\d*$/.test(id))
     )), [favorites]);
+    const savedTourCodes = React.useMemo(() => Array.from(new Set(
+        Object.keys(favorites || {})
+            .filter(k => (k.startsWith('tour-') || k.startsWith('venue-tour-stop-')) && favorites[k])
+            .map(k => k.startsWith('venue-tour-stop-') ? k.slice('venue-tour-stop-'.length) : k.slice('tour-'.length))
+            .filter(Boolean)
+    )), [favorites]);
     const alertVenueIds = React.useMemo(() => favIds.filter(id => /^[1-9]\d*$/.test(String(id))), [favIds]);
     const alertsPanel = (alertVenueIds.length > 0 || savedSeriesIds.length > 0)
         ? <FollowAlertsPanel venueIds={alertVenueIds} seriesIds={savedSeriesIds} />
         : null;
+    const savedSeriesAndToursPanel = (savedSeriesIds.length > 0 || savedTourCodes.length > 0) ? (
+        <div className="saved-series-tours-strip" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
+            {savedSeriesIds.map(sid => (
+                <a
+                    key={`saved-series-${sid}`}
+                    href={`/hub/series/${encodeURIComponent(sid)}`}
+                    className="pnm-console-cta"
+                    style={{ textDecoration: 'none', fontSize: 13 }}
+                >
+                    Saved Series #{sid}
+                </a>
+            ))}
+            {savedTourCodes.map(code => (
+                <a
+                    key={`saved-tour-${code}`}
+                    href={`/hub/tours/${encodeURIComponent(code)}`}
+                    className="pnm-console-cta"
+                    style={{ textDecoration: 'none', fontSize: 13 }}
+                >
+                    Saved Tour: {String(code).toUpperCase()}
+                </a>
+            ))}
+        </div>
+    ) : null;
 
     const pool = React.useMemo(() => {
         const byId = new Map();
@@ -114,9 +146,24 @@ export default function FavoritesTabPanel({
         };
     }, [missingIds]);
 
+    const cachedFavMap = React.useMemo(() => {
+        const cached = readPnmOfflineCache('favorites_venues', { allowExpiredWhenOffline: true });
+        const map = new Map();
+        if (Array.isArray(cached?.data)) {
+            cached.data.forEach((v) => { if (v?.id != null) map.set(String(v.id), v); });
+        }
+        return map;
+    }, [favIds]);
+
     const favVenues = favIds
-        .map(id => pool.get(String(id)) || hydrated[String(id)])
+        .map(id => pool.get(String(id)) || hydrated[String(id)] || cachedFavMap.get(String(id)))
         .filter(Boolean);
+
+    React.useEffect(() => {
+        if (favVenues.length > 0) {
+            writePnmOfflineCache('favorites_venues', favVenues.slice(0, 50));
+        }
+    }, [favVenues]);
 
     // Still resolving saved venues that are outside the current search — do not claim
     // the user has saved nothing while the lookups are in flight. `hydrating` only flips
@@ -134,7 +181,7 @@ export default function FavoritesTabPanel({
         );
     }
 
-    if (favVenues.length === 0) {
+    if (favVenues.length === 0 && savedSeriesIds.length === 0 && savedTourCodes.length === 0) {
         return (
             <>
             {alertsPanel}
@@ -157,8 +204,19 @@ export default function FavoritesTabPanel({
     return (
         <>
             {alertsPanel}
-            <div className="results-bar">
-                <span className="results-count">{favVenues.length} Saved {favVenues.length !== 1 ? 'venues' : 'venue'}</span>
+            {savedSeriesAndToursPanel}
+            <PokerPassportCard venues={favVenues} />
+            <div className="results-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span className="results-count">{favVenues.length} Saved {favVenues.length !== 1 ? 'Venues' : 'Venue'}</span>
+                {favVenues.length >= 2 && (
+                    <a
+                        href={`/hub/poker-near-me/lobby?pod=compare&compareIds=${encodeURIComponent(favVenues.slice(0, 3).map(v => v.id).join(','))}`}
+                        className="pnm-console-cta"
+                        style={{ textDecoration: 'none', fontSize: 12, padding: '6px 12px' }}
+                    >
+                        Compare Saved Rooms
+                    </a>
+                )}
             </div>
             <div className="card-grid">
                 {favVenues.map((venue, i) => {

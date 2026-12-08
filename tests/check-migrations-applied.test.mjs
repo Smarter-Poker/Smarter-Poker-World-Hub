@@ -455,4 +455,14 @@ test('CHECK 17 excludes a staging table created in an earlier PR migration and d
   ]);
   assert.deepEqual(recreated[2].declared.tables, ['staging_multi_v1']);
   assert.deepEqual(unappliedObjects(recreated[2].declared, emptyLiveSchema()), [['table/view', 'staging_multi_v1']]);
+
+  // Comma-separated multi-target DROP, quoted identifiers, UNLOGGED, and TEMP tables are handled cleanly.
+  const multiCreate = 'CREATE TABLE public.stage_a (id int); CREATE UNLOGGED TABLE public.stage_b (id int);';
+  const multiDrop = 'DROP TABLE IF EXISTS public.stage_a, "public"."stage_b" CASCADE; CREATE TEMP TABLE stage_a (id int);';
+  const multiFiltered = filterCrossFileDroppedRelations([
+    { file: '20261128171000_multi1.sql', sql: multiCreate, declared: declaredObjects(multiCreate) },
+    { file: '20261128172000_multi2.sql', sql: multiDrop, declared: declaredObjects(multiDrop) },
+  ]);
+  assert.deepEqual(multiFiltered[0].declared.tables, []);
+  assert.deepEqual(unappliedObjects(multiFiltered[0].declared, emptyLiveSchema()), []);
 });

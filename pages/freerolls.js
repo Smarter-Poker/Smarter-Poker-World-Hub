@@ -265,7 +265,7 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
         <span>{countdown.seconds}s</span>
       </div>
 
-      <Link
+      <a
         href="/hub/club-arena?mode=tournament"
         style={{
           display: 'inline-flex',
@@ -282,7 +282,7 @@ function NextFreerollCountdown({ onRemindNext, remindedNext }) {
       >
         <span>Register In Lobby</span>
         <ExternalLink size={14} />
-      </Link>
+      </a>
 
       {typeof onRemindNext === 'function' && (
         <button
@@ -439,7 +439,7 @@ export default function FreerollsPage() {
           </p>
 
           <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link
+            <a
               href="/hub/club-arena?mode=tournament"
               style={{
                 display: 'inline-flex',
@@ -458,7 +458,7 @@ export default function FreerollsPage() {
             >
               <Trophy size={18} />
               <span>Enter Freeroll Lobby Now</span>
-            </Link>
+            </a>
 
             <a
               href="#schedule"
@@ -758,7 +758,7 @@ export default function FreerollsPage() {
                 <span>Download ICal (.Ics)</span>
               </a>
 
-              <Link
+              <a
                 href="/hub/club-arena?mode=tournament"
                 style={{
                   display: 'inline-flex',
@@ -775,7 +775,7 @@ export default function FreerollsPage() {
               >
                 <span>Launch Live Tournament Lobby</span>
                 <ExternalLink size={14} />
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -855,7 +855,7 @@ export default function FreerollsPage() {
                             <Bell size={13} />
                             <span>{remindedIds[`row-${idx}`] ? 'Saved' : 'Remind Me'}</span>
                           </button>
-                          <Link
+                          <a
                             href="/hub/club-arena?mode=tournament"
                             style={{
                               display: 'inline-flex',
@@ -871,7 +871,7 @@ export default function FreerollsPage() {
                             }}
                           >
                             Register Free
-                          </Link>
+                          </a>
                         </div>
                       </td>
                     </tr>
@@ -936,7 +936,7 @@ export default function FreerollsPage() {
                 </ul>
               </div>
 
-              <Link
+              <a
                 href="/hub/club-arena"
                 style={{
                   display: 'block',
@@ -951,7 +951,7 @@ export default function FreerollsPage() {
                 }}
               >
                 Join Open Daily Freerolls
-              </Link>
+              </a>
             </div>
 
           </div>
@@ -1190,7 +1190,7 @@ export default function FreerollsPage() {
             Join Thousands Of Active Poker Players Competing Every Single Day. Registration Is 100% Free And Takes Less Than A Minute.
           </p>
 
-          <Link
+          <a
             href="/hub/club-arena?mode=tournament"
             style={{
               display: 'inline-flex',
@@ -1208,7 +1208,7 @@ export default function FreerollsPage() {
           >
             <Trophy size={20} />
             <span>Play Daily Freerolls Now</span>
-          </Link>
+          </a>
         </section>
 
         <div style={{ margin: '28px 0' }}>

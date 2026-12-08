@@ -241,7 +241,11 @@ export function alignQuestionToCanonicalPolicy(question) {
     throw new Error('Question options do not match the canonical policy action set');
   }
   const best = actions.reduce((winner, action) => (
-    !winner || action.frequency > winner.frequency ? action : winner
+    !winner
+    || action.frequency > winner.frequency
+    || (action.frequency === winner.frequency && upper(action.id) < upper(winner.id))
+      ? action
+      : winner
   ), null);
   const bestOption = optionByPolicyId.get(upper(best?.id));
   const gtoFrequencies = Object.fromEntries(actions.map((action) => {
@@ -264,6 +268,36 @@ export function alignQuestionToCanonicalPolicy(question) {
   });
 }
 
+function decimalShiftBy(value, shift) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return 0;
+  const [m, e = '0'] = String(n).toLowerCase().split('e');
+  const s = Number(`${m}e${Number(e) + shift}`);
+  return Object.is(s, -0) ? 0 : s;
+}
+
+export function roundHalfAwayFromZero(value, decimals = 2) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return 0;
+  const dec = Math.max(0, Math.trunc(Number(decimals) || 0));
+  const [m, e = '0'] = String(Math.abs(n)).toLowerCase().split('e');
+  const [w, f = ''] = m.split('.');
+  const d = (w + f).replace(/^0+/, '') || '0';
+  if (d === '0') return 0;
+  const shift = Number(e) - f.length + dec;
+  let u;
+  if (shift >= 0) {
+    u = BigInt(d) * (10n ** BigInt(shift));
+  } else {
+    const div = 10n ** BigInt(-shift);
+    const v = BigInt(d);
+    u = (v / div) + ((v % div) >= (div / 2n) ? 1n : 0n);
+  }
+  if (u === 0n) return 0;
+  const r = Number(`${n < 0 ? '-' : ''}${u}e-${dec}`);
+  return Object.is(r, -0) ? 0 : r;
+}
+
 function policyDistribution(policy) {
   if (!policy || typeof policy !== 'object') return {};
   const actionIds = new Set((policy.actions || []).filter((action) => action?.legal !== false)
@@ -273,9 +307,29 @@ function policyDistribution(policy) {
     const key = upper(id);
     const frequency = finite(value);
     if (!key || !actionIds.has(key) || frequency === null || frequency < 0) continue;
-    normalized[key] = frequency * 100;
+    normalized[key] = decimalShiftBy(frequency, 2);
   }
   return normalized;
+}
+
+function decimalParts(value) {
+  const [mantissa, exponent = '0'] = String(value).toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  return { units: BigInt(whole + fraction), scale: fraction.length - Number(exponent) };
+}
+
+// The database subtracts decimal EVs before rounding to three places.
+// Preserve the JSON decimal values so a binary midpoint cannot flip the grade.
+export function roundMeasuredEvLoss(optimal, selected) {
+  if (optimal <= selected) return 0;
+  const high = decimalParts(optimal);
+  const low = decimalParts(selected);
+  const scale = Math.max(3, high.scale, low.scale);
+  const difference = high.units * (10n ** BigInt(scale - high.scale))
+    - low.units * (10n ** BigInt(scale - low.scale));
+  const divisor = 10n ** BigInt(scale - 3);
+  const rounded = (difference + divisor / 2n) / divisor;
+  return Number(`${rounded}e-3`);
 }
 
 /**
@@ -302,7 +356,9 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
   }
 
   const optimal = entries.reduce((best, [id, frequency]) => (
-    !best || frequency > best.frequency ? { id, frequency } : best
+    !best || frequency > best.frequency || (frequency === best.frequency && id < best.id)
+      ? { id, frequency }
+      : best
   ), null);
   let classification;
   if (selectedFrequency >= optimal.frequency - 1e-9) classification = 'best';
@@ -316,13 +372,15 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
 
   const byAction = policy?.chipEv?.measuredByAction === true
     ? policy.chipEv.byAction || {}
-    : {};
+    : policy?.tournamentUtilityEv?.measuredByAction === true
+      ? policy.tournamentUtilityEv.byAction || {}
+      : {};
   const selectedEvEntry = Object.entries(byAction)
     .find(([id]) => upper(id) === selected);
   const finiteEvs = Object.values(byAction).map(finite).filter((value) => value !== null);
   const selectedEv = finite(selectedEvEntry?.[1]);
   const measuredEVLoss = selectedEv !== null && finiteEvs.length === entries.length
-    ? Math.max(0, Math.max(...finiteEvs) - selectedEv)
+    ? roundMeasuredEvLoss(Math.max(...finiteEvs), selectedEv)
     : null;
   const sourceClassification = POLICY_SEAL_TO_CLASSIFICATION[policy.qualitySeal]
     || TRAINING_SOURCE_CLASSIFICATION.LEGACY_UNVERIFIED;
@@ -334,10 +392,10 @@ export function gradeCanonicalPolicyDecision(policy, selectedAnswer) {
     solverSource: policy?.sourceArtifact?.system || null,
     classification,
     isCorrect: classification === 'best' || classification === 'correct',
-    selectedFrequency: +selectedFrequency.toFixed(2),
-    optimalFrequency: +optimal.frequency.toFixed(2),
+    selectedFrequency: roundHalfAwayFromZero(selectedFrequency, 2),
+    optimalFrequency: roundHalfAwayFromZero(optimal.frequency, 2),
     optimalAction: optimal.id.toLowerCase(),
-    evLoss: measuredEVLoss === null ? null : +measuredEVLoss.toFixed(3),
+    evLoss: measuredEVLoss,
     evLossMeasured: measuredEVLoss !== null,
     policyVersion: policy.policyVersion,
     sourceChecksum: policy?.sourceArtifact?.sourceArtifactChecksum || null,
@@ -352,6 +410,7 @@ export default {
   gradeCanonicalPolicyDecision,
   isAuditableTrainingDistribution,
   isSolverEvidenceClassification,
+  roundHalfAwayFromZero,
   sourceClassificationForQuestion,
   trainingSourcePresentation,
   withTrainingSourceClassification,

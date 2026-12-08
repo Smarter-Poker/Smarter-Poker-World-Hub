@@ -19,6 +19,7 @@ import GeoFollowUpChain from '../../../src/components/seo/GeoFollowUpChain';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../../src/components/seo/AcademyContextualBridge';
 import SmarterLearnBridgeCard from '../../../src/components/seo/SmarterLearnBridgeCard';
 import {
   TOURNAMENT_STAGES,
@@ -30,6 +31,7 @@ import {
   tournamentStagePath,
   renderTournamentStageDetailMarkdown,
 } from '../../../src/content/learn/tournamentStages';
+import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 
 export default function TournamentStageDetailPage({ stageData, allStages = [] }) {
   if (!stageData) return null;
@@ -197,6 +199,7 @@ export default function TournamentStageDetailPage({ stageData, allStages = [] })
           label={stageData.name || stageData.h1}
           redirectPath={canonicalPath}
         />
+        <AcademyContextualBridge topic="tournament-stages" />
         <SmarterAccountUnlockGate
           variant="solver-matrix"
           context={`learn-tournament-stage-${stageData.slug}`}
@@ -294,6 +297,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     return { props: {} };
   }
 
+  setPublicSeoHtmlCache(res);
   return {
     props: {
       stageData,

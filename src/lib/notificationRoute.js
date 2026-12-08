@@ -161,6 +161,16 @@ export function resolveNotificationRoute(n) {
         return '/hub/messenger';
     }
 
+    // Unpaid invoice reminders (fn_send_invoice_reminders) always store an
+    // action_url; this is only the fallback for a row that lost it.
+    if (t === 'invoice_reminder') {
+        const clubId = pick(d, 'club_id', 'clubId');
+        if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
+        const conversationId = pick(d, 'conversation_id', 'conversationId');
+        if (conversationId) return `/hub/messenger?conversation=${seg(conversationId)}`;
+        return '/hub/messenger';
+    }
+
     if (t === 'cashout_prebreach_warning') {
         const clubId = pick(d, 'club_id', 'clubId');
         if (clubId) return `/hub/messenger?clubId=${seg(clubId)}&folder=invoices`;
@@ -222,7 +232,7 @@ export function resolveNotificationRoute(n) {
     // the current account and club membership, so a deleted conversation or
     // revoked invoice never becomes access through an old notification.
     if (t === 'message' || t === 'messenger_message' || t === 'direct_message'
-        || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice') {
+        || t === 'new_message' || t === 'missed_call' || t === 'accounting_invoice' || t === 'agent_weekly_statement') {
         const convo = pick(d, 'conversation_id', 'conversationId', 'thread_id');
         if (convo) return `/hub/messenger?conversation=${convo}`;
         if (t === 'accounting_invoice') {
@@ -240,6 +250,11 @@ export function resolveNotificationRoute(n) {
     if (t === 'monthly_magazine_published') {
         const issueSlug = pick(d, 'slug', 'issuePeriod', 'issue_period', 'issue', 'issueNumber');
         return issueSlug && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(issueSlug) ? `/hub/magazine/${seg(issueSlug)}` : '/hub/magazine';
+    }
+
+    // A monthly magazine draft waiting for its final check opens the studio (admins only receive it).
+    if (t === 'monthly_magazine_draft_ready') {
+        return '/admin/newsletter';
     }
 
     // ── 8. Generic payload shapes, for types we do not know by name ────

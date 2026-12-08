@@ -36,11 +36,26 @@ class TrainingSounds {
      * Play a sound effect
      */
     play(soundName) {
-        if (!this.enabled || !this.initialized) return;
+        if (!this.enabled || typeof window === 'undefined') return;
+
+        if (!this.initialized) {
+            this.init();
+        }
+        if (!this.initialized || !this.audioContext) return;
 
         const soundConfig = this.getSoundConfig(soundName);
         if (!soundConfig) {
             console.warn(`[TrainingSounds] Unknown sound: ${soundName}`);
+            return;
+        }
+
+        if (this.audioContext.state === 'suspended' && typeof this.audioContext.resume === 'function') {
+            this.audioContext
+                .resume()
+                .then(() => {
+                    this.playTone(soundConfig);
+                })
+                .catch(() => {});
             return;
         }
 

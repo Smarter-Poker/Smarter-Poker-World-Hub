@@ -17,13 +17,15 @@ export default function PreflopChartStats({ stats, position, scenario, actions =
     const {
         totalCombos = 0,
         maxCombos = 1326,
-        rfiPct = 0,
+        rfiPct: rawRfiPct,
+        activePct,
         pairCombos = 0,
         suitedCombos = 0,
         offsuitCombos = 0,
         pureHands = 0,
         mixedHands = 0,
     } = stats;
+    const rfiPct = rawRfiPct ?? activePct ?? 0;
 
     const scenarioLabels = {
         rfi: 'Raise First In',

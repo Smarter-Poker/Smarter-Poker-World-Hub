@@ -51,6 +51,19 @@ async function fetchProfilesIntoMap(supabase, ids, profilesMap) {
     }
 }
 
+let _rateLimitModulePromise = null;
+async function enforceLeaderboardRateLimit(req, res) {
+    if (!_rateLimitModulePromise) {
+        _rateLimitModulePromise = import('../../../src/lib/apiRateLimit').catch(() => null);
+    }
+    const mod = await _rateLimitModulePromise;
+    if (mod && typeof mod.applyRateLimit === 'function') {
+        const limit = req.method === 'GET' ? mod.LIMITS?.read : mod.LIMITS?.write;
+        return mod.applyRateLimit(req, res, limit || { max: 120, windowMs: 60_000 });
+    }
+    return true;
+}
+
 export default async function handler(req, res) {
   try {
       res.setHeader('Vary', 'Authorization');
@@ -65,8 +78,11 @@ export default async function handler(req, res) {
       }
 
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
+
+      if (!(await enforceLeaderboardRateLimit(req, res))) return;
 
       const supabase = getSupabase();
       const hasAuthorization = typeof req.headers?.authorization === 'string'

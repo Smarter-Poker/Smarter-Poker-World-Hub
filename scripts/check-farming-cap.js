@@ -33,6 +33,8 @@ const pool = new Pool({
     user: `postgres.${projectRef}`,
     password: pw,
     database: 'postgres',
+    max: 1,
+    idleTimeoutMillis: 5000,
     ssl: { rejectUnauthorized: false }
 });
 

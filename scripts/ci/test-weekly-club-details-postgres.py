@@ -41,6 +41,7 @@ try:
  sql('UPDATE settlement_invoices SET breakdown='+lit(json.dumps(original))+' WHERE id='+lit(I)+';')
  source=(R/'supabase/migrations/20261117212500_weekly_club_statement_complete_details.sql').read_text()
  sql(source)
+ sql((R/'supabase/migrations/20261203204858_messenger_collectible_statement_basis.sql').read_text())
  sql('INSERT INTO settlement_periods VALUES('+','.join(map(lit,[uid(50),C,UN,a,b]))+'); UPDATE settlement_invoices SET period_id='+lit(uid(50))+' WHERE id='+lit(I)+';')
  sql("CREATE FUNCTION fn_union_week_start(t timestamptz) RETURNS timestamptz LANGUAGE sql AS $$ SELECT date_trunc('week',t AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles' $$;")
  sql("CREATE FUNCTION fn_resolve_accounting_routing_scope(k text,u uuid,a timestamptz,b timestamptz) RETURNS TABLE(union_id uuid,standalone_club_id uuid) LANGUAGE sql AS $$ SELECT u,NULL::uuid $$;")
@@ -60,6 +61,18 @@ try:
  assert got['weekly_player_results']['eco_charge']==1253.62 and got['timezone']=='America/Los_Angeles'
  saved=json.loads(sql('SET ROLE service_role; SELECT fn_messenger_saved_statements('+lit(U)+','+lit(C)+');'))
  assert saved['documents'][0]['payload']['weekly_club_details']==got
+ assert 'weekly_collection' not in got['settlement']
+ # Issue a second period pair in the fixture using the signed player result and rakeback.
+ collection=dict(version=1,basis='player_result_plus_rakeback',player_win_loss=-236896.42,rakeback_credit=197480.26,net_before_advances=39416.16,prior_advance_to_union=0,net_after_advances=39416.16)
+ new_i,new_q=uid(91),uid(92)
+ for old,new,extra in [(I,new_i,{}),(Q,new_q,{'weekly_collection':{**collection,'private_source':'not visible'}})]:
+  sql("INSERT INTO settlement_invoices SELECT "+lit(new)+",club_id,invoice_type,invoice_number,breakdown||"+lit(json.dumps({**extra,'period_start':'2026-11-16T08:00Z','period_end':'2026-11-23T08:00Z'}))+"::jsonb,status,39416.16,source_credit_invoice_id,adjusts_invoice_id,period_id,message_sent FROM settlement_invoices WHERE id="+lit(old)+";")
+  sql("INSERT INTO accounting_invoice_deliveries SELECT "+lit(new)+",recipient_id,message_id,delivery_mode,notification_id FROM accounting_invoice_deliveries WHERE invoice_id="+lit(old)+";")
+ prospective=json.loads(sql('SET ROLE service_role; SELECT fn_messenger_weekly_club_details('+lit(U)+','+lit(new_i)+');'))
+ assert prospective['settlement']['weekly_collection']==collection and prospective['settlement']['remaining']==39416.16,prospective
+ saved=json.loads(sql('SET ROLE service_role; SELECT fn_messenger_saved_statements('+lit(U)+','+lit(C)+');'))
+ assert any(d['payload']['weekly_club_details']==prospective for d in saved['documents'])
+ sql('DELETE FROM accounting_invoice_deliveries WHERE invoice_id IN ('+lit(new_i)+','+lit(new_q)+'); DELETE FROM settlement_invoices WHERE id IN ('+lit(new_i)+','+lit(new_q)+');')
  sql('SET ROLE service_role; SELECT fn_messenger_weekly_club_details('+lit(uid(99))+','+lit(I)+');',error='Not Authorized')
  for role in ['anon','authenticated']:sql('SET ROLE '+role+'; SELECT fn_messenger_weekly_club_details('+lit(U)+','+lit(I)+');',error='permission denied')
  sql("UPDATE accounting_payable_earning_sources SET source_id='e6470000-0000-4000-8000-000000000042' WHERE source_type='cash_rake_accrual';")

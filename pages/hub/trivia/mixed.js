@@ -4,8 +4,12 @@
  * Cycles through: History → Rules → Pro → History → ...
  */
 
+import dynamic from 'next/dynamic';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { VipUpgradePrompt } from '../../../src/components/vip/VipKit';
+const VipUpgradePrompt = dynamic(
+    () => import('../../../src/components/vip/VipKit').then((m) => m.VipUpgradePrompt),
+    { ssr: false },
+);
 import { useRouter } from 'next/router';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../../src/lib/supabase';
@@ -25,6 +29,7 @@ import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
+import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
@@ -36,12 +41,23 @@ import { calculateDiamonds, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/t
 import * as triviaAudio from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
+import TriviaNetworkBanner from '../../../src/components/trivia/TriviaNetworkBanner';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { HubPageSummarySchema } from '../../../src/components/seo/HubPageSummary';
 import { readOwnProfile } from '../../../src/lib/ownProfile';
 import { createAccountOperationScope, isStaleAccountOperation } from '../../../src/lib/trivia/accountOperationScope.mjs';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
-import Phase9RunReview from '../../../src/components/trivia/phase9/Phase9RunReview';
+const Phase9SettlementReceipt = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9SettlementReceipt'),
+    { ssr: false },
+);
+const Phase9RunReview = dynamic(
+    () => import('../../../src/components/trivia/phase9/Phase9RunReview'),
+    { ssr: false },
+);
+const TriviaKeyboardShortcutsModal = dynamic(
+    () => import('../../../src/components/trivia/TriviaKeyboardShortcutsModal'),
+    { ssr: false },
+);
 import { orderDealerChoiceQuestions, projectPhase9Recovery } from '../../../src/components/trivia/phase9/phase9RunModel.mjs';
 import usePhase9ReducedMotion from '../../../src/components/trivia/phase9/usePhase9ReducedMotion';
 import { startErrorMessage } from '../../../src/lib/trivia/noRepeatPolicy.mjs';
@@ -153,12 +169,23 @@ export default function MixedModePage() {
     const isStartingRef = useRef(false); // Prevent double-click race
     const initRequestRef = useRef(0); // Retires stale account reads after an auth boundary
     const accountIdentityRef = useRef(null);
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
     const startOperationRef = useRef(null);
     const forceNewStartRef = useRef(false);
     const answerOperationRef = useRef(null);
+    const pendingAnswerRef = useRef(null);
+    const advanceTimeoutRef = useRef(null);
     const streakRef = useRef(0);
     const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
+
+    useEffect(() => () => {
+        if (advanceTimeoutRef.current) {
+            clearTimeout(advanceTimeoutRef.current);
+            advanceTimeoutRef.current = null;
+        }
+    }, []);
 
     useEffect(() => triviaAudio.onMuteChange(setMuted), []);
 
@@ -277,9 +304,12 @@ export default function MixedModePage() {
             } catch (e) { console.warn('[Mixed] Cap fetch failed:', e); }
 
             // Questions are dealt by the server when a game starts - nothing
-            // to preload here.
+            // to preload here. Never kick an active or settled run back to ready
+            // when a same-identity auth refresh completes in the background.
             if (!isCurrent()) return;
-            setGameState('ready');
+            if (identityChanged || gameStateRef.current === 'loading') {
+                setGameState('ready');
+            }
         }
 
         initialize();
@@ -317,34 +347,45 @@ export default function MixedModePage() {
         if (answerLockRef.current || trivia.showResult) return;
         const q = questions[currentQuestionIndex];
         if (!q || typeof q.id !== 'string') return;
+        const pending = pendingAnswerRef.current;
+        const lockedDisplayIndex = (pending && pending.questionId === q.id && Number.isInteger(pending.displayIndex))
+            ? pending.displayIndex
+            : displayIndex;
         const answerOperation = { operationScope, questionId: q.id };
         answerLockRef.current = true;
         answerOperationRef.current = answerOperation;
+        timer.setIsTimerRunning(false);
         setAnswerError(null);
-        trivia.setSelectedAnswer(displayIndex); // instant visual lock on the tap
-        if (displayIndex >= 0) {
+        trivia.setSelectedAnswer(lockedDisplayIndex); // instant visual lock on the tap
+        if (lockedDisplayIndex >= 0) {
+            pendingAnswerRef.current = { questionId: q.id, displayIndex: lockedDisplayIndex };
             triviaAudio.finalAnswerLock();
             triggerTriviaHaptic('lock');
         }
         try {
-            const v = await serverRun.answer({ questionId: q.id, displayIndex });
+            const v = await serverRun.answer({ questionId: q.id, displayIndex: lockedDisplayIndex });
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
-            applyVerdict(q, displayIndex, v, operationScope);
+            pendingAnswerRef.current = null;
+            const authoritativeIndex = Number.isInteger(v?.storedDisplayIndex) ? v.storedDisplayIndex : lockedDisplayIndex;
+            trivia.setSelectedAnswer(authoritativeIndex);
+            applyVerdict(q, authoritativeIndex, v, operationScope);
         } catch (e) {
             console.warn('[Mixed] Answer grading failed:', e?.message || e);
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
                 || isStaleAccountOperation(e)) return;
-            if (displayIndex < 0) {
+            if (lockedDisplayIndex < 0) {
+                pendingAnswerRef.current = null;
                 // Timeout skip that could not reach the server: no re-tap is
                 // possible, so record it locally (session-submit still grades
                 // it server-side) and advance without a reveal.
                 recordAnswer(q, -1, false);
                 advanceOrFinish(operationScope);
             } else {
-                // Unlock and let the player re-tap.
+                // Keep pendingAnswerRef locked to the originally tapped option so retries stay binding.
                 trivia.setSelectedAnswer(null);
                 answerLockRef.current = false;
-                setAnswerError('Could Not Submit That Answer. Tap The Same Answer Again.');
+                if (timer.timeLeft > 0) timer.setIsTimerRunning(true);
+                setAnswerError('Could Not Submit That Answer. Tap Again To Retry Your Locked Choice.');
             }
         } finally {
             if (answerOperationRef.current === answerOperation) answerOperationRef.current = null;
@@ -395,13 +436,16 @@ export default function MixedModePage() {
     }
 
     function advanceOrFinish(operationScope) {
-        setTimeout(() => {
+        if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
+        advanceTimeoutRef.current = setTimeout(() => {
+            advanceTimeoutRef.current = null;
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
             if (currentQuestionIndex + 1 >= questions.length) {
                 finishGame();
             } else {
                 triviaAudio.questionSpotlightDeal();
                 triggerTriviaHaptic('deal');
+                pendingAnswerRef.current = null;
                 setCurrentQuestionIndex(prev => prev + 1);
                 setVerdict(null);
                 trivia.reset();
@@ -705,10 +749,15 @@ export default function MixedModePage() {
             preloadTriviaDeckAhead(questions, currentQuestionIndex, 2);
         }
     }, [gameState, questions, currentQuestionIndex]);
+    const sessionShell = useTriviaSessionShell({
+        userId,
+        enabled: gameState === 'playing' && Boolean(currentQuestion),
+        hasBlockingModal: showOutOfDiamonds,
+    });
     useTriviaKeyboardControls({
-        enabled: gameState === 'playing' && Boolean(currentQuestion) && !showOutOfDiamonds,
+        enabled: sessionShell.keyboardActive,
         optionCount: currentQuestion?.options?.length || 0,
-        canSelect: gameState === 'playing' && Boolean(currentQuestion) && selectedAnswer === null && !showResult,
+        canSelect: sessionShell.keyboardActive && selectedAnswer === null && !showResult,
         canAdvance: false,
         onSelectOption: gradeAnswer,
     });
@@ -760,6 +809,7 @@ export default function MixedModePage() {
                     title="Mixed Trivia - All Categories"
                     description="Mixed Poker Trivia On Smarter.Poker: enter a server-verified Dealer's Choice rotation across seven poker disciplines with category breakdowns and a verified receipt."
                     canonical="/hub/trivia/mixed"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=MIXED+MODE&title=Mixed+Poker+Trivia&subtitle=Dealer%27s+Choice+Rotation+Across+Seven+Disciplines"
                 />
                 <HubPageSummarySchema page="trivia-mixed" />
 
@@ -901,6 +951,7 @@ export default function MixedModePage() {
 
                             {gameState === 'playing' && currentQuestion && (
                                 <section className="trivia-challenge-stage" aria-labelledby="mixed-question-title">
+                                    <TriviaNetworkBanner />
                                     {answerError && <p className="trivia-challenge-alert" role="alert">{answerError}</p>}
                                     <dl className="trivia-challenge-stats trivia-challenge-stats--compact">
                                         <div className="trivia-challenge-stat">
@@ -1103,6 +1154,7 @@ export default function MixedModePage() {
                         </TriviaConsole>
                     </main>
                 </div>
+                <TriviaKeyboardShortcutsModal />
             </>
         </TriviaErrorBoundary>
     );

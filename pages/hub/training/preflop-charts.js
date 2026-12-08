@@ -43,6 +43,16 @@ const MOTION = { fast: 0.12, standard: 0.2, slow: 0.32, glacial: 0.52 };
 const SUPPORTED_GAME_TYPE = 'cash_6max';
 const SUPPORTED_STACK_DEPTH = 100;
 
+const MULTI_STACK_OPTIONS = Object.freeze([
+  { key: 'cash_6max_40', gameType: 'cash_6max', stackDepth: 40, label: '6-Max 40BB' },
+  { key: 'cash_6max_60', gameType: 'cash_6max', stackDepth: 60, label: '6-Max 60BB' },
+  { key: 'cash_6max_100', gameType: 'cash_6max', stackDepth: 100, label: '6-Max 100BB' },
+  { key: 'cash_6max_200', gameType: 'cash_6max', stackDepth: 200, label: '6-Max 200BB' },
+  { key: 'cash_9max_live_200', gameType: 'cash_9max_live', stackDepth: 200, label: '9-Max Live 200BB' },
+  { key: 'mtt_bba_30', gameType: 'mtt_bba', stackDepth: 30, label: 'MTT 30BB (BBA)' },
+  { key: 'mtt_bba_50', gameType: 'mtt_bba', stackDepth: 50, label: 'MTT 50BB (BBA)' },
+]);
+
 const CALIBRATION_HERO_CARDS_BY_VARIANT = Object.freeze({
   nlh: ['As', 'Ks'],
   plo4: ['As', 'Ks', 'Qh', 'Jh'],
@@ -80,8 +90,13 @@ export default function PreflopCharts() {
   const { allowed, showUpgradeModal, upgradeModalVisible, hideUpgradeModal } = useVIPGate('gto-training');
   const [scenario, setScenario] = useState('rfi');
   const [position, setPosition] = useState('BTN');
-  const gameType = SUPPORTED_GAME_TYPE;
-  const stackDepth = SUPPORTED_STACK_DEPTH;
+  const [selectedStackKey, setSelectedStackKey] = useState('cash_6max_100');
+  const activeStackOption = useMemo(
+    () => MULTI_STACK_OPTIONS.find((opt) => opt.key === selectedStackKey) || MULTI_STACK_OPTIONS[2],
+    [selectedStackKey],
+  );
+  const gameType = activeStackOption.gameType;
+  const stackDepth = activeStackOption.stackDepth;
 
   // Data
   const [rangeData, setRangeData] = useState(null);
@@ -92,6 +107,13 @@ export default function PreflopCharts() {
   const [rangeError, setRangeError] = useState('');
   const primaryRequestId = useRef(0);
   const compareRequestId = useRef(0);
+  const primaryAbortRef = useRef(null);
+  const compareAbortRef = useRef(null);
+
+  useEffect(() => () => {
+    primaryAbortRef.current?.abort();
+    compareAbortRef.current?.abort();
+  }, []);
 
   // Compare mode
   const [compareMode, setCompareMode] = useState(false);
@@ -100,6 +122,72 @@ export default function PreflopCharts() {
   const [compareStats, setCompareStats] = useState(null);
   const [compareActions, setCompareActions] = useState([]);
   const [loadingCompare, setLoadingCompare] = useState(false);
+
+  // Live audited tournament & PKO chart library from memory_charts_gold
+  const [auditedChartFamily, setAuditedChartFamily] = useState('Tournament_9max_bba');
+  const [auditedCharts, setAuditedCharts] = useState([]);
+  const [selectedAuditedChartId, setSelectedAuditedChartId] = useState(null);
+  const [auditedChartsLoading, setAuditedChartsLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAuditedChartsLoading(true);
+    authedFetch(`/api/training/pushfold-chart-library?gameType=${encodeURIComponent(auditedChartFamily)}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.success && Array.isArray(data.charts)) {
+          setAuditedCharts(data.charts);
+          setSelectedAuditedChartId(data.charts[0]?.chart_id || null);
+        } else {
+          setAuditedCharts([]);
+          setSelectedAuditedChartId(null);
+        }
+      })
+      .catch(() => { /* non-blocking audited chart library preview */ })
+      .finally(() => setAuditedChartsLoading(false));
+    return () => controller.abort();
+  }, [auditedChartFamily]);
+
+  const selectedAuditedChart = useMemo(() => {
+    if (!Array.isArray(auditedCharts) || auditedCharts.length === 0) return null;
+    return auditedCharts.find((c) => c.chart_id === selectedAuditedChartId) || auditedCharts[0];
+  }, [auditedCharts, selectedAuditedChartId]);
+
+  const auditedChartSummary = useMemo(() => {
+    if (!selectedAuditedChart) return null;
+    const rawMatrix = selectedAuditedChart.hand_matrix;
+    const pushHands = [];
+    const callHands = [];
+    if (Array.isArray(rawMatrix)) {
+      rawMatrix.forEach((h) => {
+        if (typeof h === 'string') pushHands.push(h);
+        else if (h && typeof h === 'object' && h.hand) pushHands.push(h.hand);
+      });
+    } else if (rawMatrix && typeof rawMatrix === 'object') {
+      if (Array.isArray(rawMatrix.push)) pushHands.push(...rawMatrix.push);
+      else if (Array.isArray(rawMatrix.shove)) pushHands.push(...rawMatrix.shove);
+      else {
+        Object.entries(rawMatrix).forEach(([hand, val]) => {
+          if (typeof val === 'number' && val > 0) {
+            pushHands.push(hand);
+          } else if (typeof val === 'string') {
+            if (/push|shove|all|jam|raise/i.test(val)) pushHands.push(hand);
+            else if (/call/i.test(val)) callHands.push(hand);
+          } else if (val && typeof val === 'object') {
+            const pFreq = Number(val.push ?? val.shove ?? val.allin ?? val.raise ?? val.freq ?? 0);
+            const cFreq = Number(val.call ?? 0);
+            if (pFreq > 0) pushHands.push(hand);
+            else if (cFreq > 0) callHands.push(hand);
+          }
+        });
+      }
+    }
+    return {
+      pushHands,
+      callHands,
+      totalActive: pushHands.length + callHands.length,
+    };
+  }, [selectedAuditedChart]);
 
   // Horse Brain Calibration Panel state
 
@@ -135,6 +223,10 @@ export default function PreflopCharts() {
   const fetchRange = useCallback(
     async (pos, isCompare = false) => {
       const requestRef = isCompare ? compareRequestId : primaryRequestId;
+      const abortRef = isCompare ? compareAbortRef : primaryAbortRef;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       const requestId = requestRef.current + 1;
       requestRef.current = requestId;
 
@@ -158,32 +250,42 @@ export default function PreflopCharts() {
           scenario,
         });
 
-        const res = await authedFetch(`/api/training/preflop-ranges?${params}`);
+        const isBaseline100 = gameType === SUPPORTED_GAME_TYPE && stackDepth === SUPPORTED_STACK_DEPTH;
+        const endpoint = isBaseline100 ? '/api/training/preflop-ranges' : '/api/training/preflop-multistack';
+        const res = await authedFetch(`${endpoint}?${params}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const data = await res.json().catch(() => null);
-        if (requestRef.current !== requestId) return;
+        if (controller.signal.aborted || requestRef.current !== requestId) return;
         if (!res.ok || !data?.success) {
           throw new Error(data?.error || `Request failed (${res.status})`);
         }
 
-        if (data.success && data.range) {
+        const resolvedRange = data.range || (data.gridData ? {
+          gridData: data.gridData,
+          stats: data.stats,
+          actions: data.actions,
+          provenance: data.provenance,
+        } : null);
+        if (data.success && resolvedRange) {
           if (isCompare) {
-            setCompareData(data.range.gridData || null);
-            setCompareStats(data.range.stats || null);
-            setCompareActions(Array.isArray(data.range.actions) ? data.range.actions : []);
+            setCompareData(resolvedRange.gridData || null);
+            setCompareStats(resolvedRange.stats || null);
+            setCompareActions(Array.isArray(resolvedRange.actions) ? resolvedRange.actions : []);
           } else {
-            setRangeData(data.range.gridData || null);
-            setStats(data.range.stats || null);
-            setActions(Array.isArray(data.range.actions) ? data.range.actions : []);
-            setProvenance(data.range.provenance || null);
+            setRangeData(resolvedRange.gridData || null);
+            setStats(resolvedRange.stats || null);
+            setActions(Array.isArray(resolvedRange.actions) ? resolvedRange.actions : []);
+            setProvenance(resolvedRange.provenance || null);
           }
         }
       } catch (err) {
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
         console.warn('[PreflopCharts] Fetch error:', err);
         if (!isCompare && requestRef.current === requestId) {
           setRangeError(err?.message || 'Reference range unavailable.');
         }
       } finally {
-        if (requestRef.current === requestId) {
+        if (!controller.signal.aborted && requestRef.current === requestId) {
           if (isCompare) setLoadingCompare(false);
           else setLoading(false);
         }
@@ -223,7 +325,7 @@ export default function PreflopCharts() {
       <div className={at.shell}>
         <TrainingPageHead
           slug="training-range-browser"
-          note="Cash 6-Max · 100BB Only"
+          note={activeStackOption?.label || 'Multi-Stack Preflop Ranges'}
           helpContent={(
             <>
               <p>
@@ -276,9 +378,24 @@ export default function PreflopCharts() {
               </div>
             </div>
 
-            <div className={at.panelHead}>
-              <span className={at.label}>Stack Depth</span>
-              <span className={at.tag}>100BB</span>
+            <div className={at.field} data-multistack-selector="true">
+              <div className={at.panelHead}>
+                <span className={at.label}>Format &amp; Stack Depth</span>
+                <span className={at.tag}>{activeStackOption.label}</span>
+              </div>
+              <div className={at.chips} role="group" aria-label="Format And Stack Depth">
+                {MULTI_STACK_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className="sd-button"
+                    aria-pressed={selectedStackKey === opt.key}
+                    onClick={() => setSelectedStackKey(opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <hr className={at.rule} />
@@ -356,7 +473,7 @@ export default function PreflopCharts() {
             <strong>Authored Reference · Not Solver-Exact</strong>
             <br />
             {provenance?.disclosure ||
-              'This 6-Max Cash 100BB teaching corpus has no attached solver checksum, tree identity, or audited source artifact.'}
+              `This ${activeStackOption.label} (${stackDepth}BB) teaching corpus has no attached solver checksum, tree identity, or audited source artifact.`}
           </div>
 
           {rangeError && (
@@ -455,6 +572,95 @@ export default function PreflopCharts() {
           {/* Chart study reward (gto_chart_study): server-recorded, signed-in only */}
           <ChartStudyProgress chartKey={chartKeyFor(scenario, position)} />
 
+          {/* Live Audited Nash Push/Fold & PKO Charts from public.memory_charts_gold */}
+          <section className={`sd-panel ${at.panel} ${at.tight}`} aria-labelledby="pc-audited-library-title" data-training-audited-chart-library="true">
+            <h2 id="pc-audited-library-title" className={at.sectionTitle}>Live Audited Tournament &amp; PKO Push/Fold Charts</h2>
+            <div className={at.segmented} style={{ marginBottom: 10 }}>
+              {[
+                { id: 'Tournament_9max_bba', label: '9-Max BBA' },
+                { id: 'Tournament_6max_bba', label: '6-Max BBA' },
+                { id: 'Tournament_6max_pko_bba', label: '6-Max PKO' },
+                { id: 'Tournament_6max_pko_late_bba', label: '6-Max PKO Late' },
+                { id: 'Tournament_3max_bba', label: '3-Max Spin' },
+              ].map((fam) => (
+                <button
+                  key={fam.id}
+                  type="button"
+                  className="sd-button"
+                  aria-pressed={auditedChartFamily === fam.id}
+                  onClick={() => setAuditedChartFamily(fam.id)}
+                >
+                  {fam.label}
+                </button>
+              ))}
+            </div>
+            {auditedChartsLoading ? (
+              <p className={at.copy}>Loading Audited Nash Charts From Live Database...</p>
+            ) : auditedCharts.length === 0 ? (
+              <p className={at.copy}>No Audited Push/Fold Charts Available For {auditedChartFamily}.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 12 }}>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Select A Live Nash Equilibrium Chart ({auditedCharts.length} Verified Spots In <strong>{auditedChartFamily}</strong>):
+                </p>
+                <div
+                  role="group"
+                  aria-label="Audited Push/Fold Chart Selector"
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+                >
+                  {auditedCharts.slice(0, 16).map((chart) => {
+                    const isSelected = selectedAuditedChart?.chart_id === chart.chart_id;
+                    return (
+                      <button
+                        key={chart.chart_id}
+                        type="button"
+                        className="sd-button"
+                        aria-pressed={isSelected}
+                        data-audited-chart-pill={chart.chart_id}
+                        onClick={() => setSelectedAuditedChartId(chart.chart_id)}
+                        style={{
+                          padding: '6px 10px',
+                          fontSize: 12,
+                          borderColor: isSelected ? '#00D4FF' : undefined,
+                          color: isSelected ? '#00D4FF' : undefined,
+                        }}
+                      >
+                        {chart.hero_position || 'BTN'} · {chart.stack_depth}BB
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedAuditedChart && auditedChartSummary && (
+                  <div
+                    data-audited-chart-preview="true"
+                    className={`sd-metric ${at.panel} ${at.tight}`}
+                    style={{
+                      textAlign: 'left',
+                      borderColor: 'rgba(0, 212, 255, 0.35)',
+                      background: 'rgba(15, 23, 42, 0.78)',
+                    }}
+                  >
+                    <div className={at.panelHead} style={{ marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
+                      <strong className={at.white}>
+                        {selectedAuditedChart.hero_position || 'Hero'} · {selectedAuditedChart.stack_depth}BB
+                        {selectedAuditedChart.villain_action ? ` (${selectedAuditedChart.villain_action})` : ''}
+                      </strong>
+                      <span className={at.tag}>
+                        {auditedChartSummary.pushHands.length} Push Hands
+                        {auditedChartSummary.callHands.length > 0 ? ` | ${auditedChartSummary.callHands.length} Call Hands` : ''}
+                      </span>
+                    </div>
+                    <p className={at.small} style={{ margin: 0, color: '#E4E6EB', lineHeight: 1.5 }}>
+                      {auditedChartSummary.pushHands.length > 0
+                        ? `Shove Range Preview: ${auditedChartSummary.pushHands.slice(0, 24).join(', ')}${auditedChartSummary.pushHands.length > 24 ? ` (+${auditedChartSummary.pushHands.length - 24} More)` : ''}`
+                        : 'Verified Chart Metadata Loaded. Open Full Spot Matrix For Detailed Combos.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
           {/* ●●● Scenario Description ●●●●●●●●●●●●●●●●●●●●●●●●●●●● */}
           <section className={`sd-panel ${at.panel} ${at.tight}`} aria-labelledby="pc-about-title">
             <h2 id="pc-about-title" className={at.sectionTitle}>About This Chart</h2>
@@ -463,7 +669,7 @@ export default function PreflopCharts() {
                 <>
                   Open-Raising Range (RFI) Shows Which Hands To Raise With When Folded To You In
                   This Position. Pure Raise (100%) Hands Are Always Opened. Mixed Frequency Hands
-                  Are Sometimes Raised, Sometimes Folded In This Authored 100BB Reference Mix.
+                  Are Sometimes Raised, Sometimes Folded In This Authored {activeStackOption.label} Reference Mix.
                 </>
               )}
               {scenario === 'vs3bet' && (

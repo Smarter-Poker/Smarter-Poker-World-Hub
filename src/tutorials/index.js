@@ -51,8 +51,9 @@ const REGISTRY = [
   { prefix: '/hub/memory-games', tutorial: PREFLOP_TUTORIAL, exact: true },
   { prefix: '/hub/poker-near-me', tutorial: POKER_NEAR_ME_TUTORIAL },
   { prefix: '/hub/personal-assistant', tutorial: PERSONAL_ASSISTANT_TUTORIAL },
-  // Training is a PREFIX row (mobile phase 5): the hub and its 94 subpages
-  // are one product; steps whose element is off-page still read.
+  // Academy owns its lesson flow and help. Its pages have none of the
+  // Training Games spotlight targets.
+  { prefix: '/hub/training/academy', tutorial: null },
   { prefix: '/hub/training', tutorial: TRAINING_TUTORIAL },
 ];
 

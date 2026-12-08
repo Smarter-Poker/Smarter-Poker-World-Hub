@@ -118,7 +118,9 @@ export default function PeakActivityHeatmap({ venueFilter, gameType }) {
           <h3 id="pnm-peak-activity-title">Verified Activity Patterns</h3>
         </div>
         <div className="pah-state" role="status">
-          {data?.message || 'Not enough data yet. Heatmap populates within 24-48 hours.'}
+          {error
+            ? 'Activity Data Temporarily Unavailable. Please Try Again Shortly.'
+            : (data?.message || 'Not Enough Data Yet. Activity Patterns Populate After Multi-Day Table Observations.')}
         </div>
       </PokerNearMePanelShell>
     );

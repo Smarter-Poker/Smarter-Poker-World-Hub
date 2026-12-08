@@ -13,6 +13,7 @@ import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
+import { busEmit } from '../../../src/engine/EventBus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import {
     ACHIEVEMENT_CONTRACT,
@@ -199,7 +200,9 @@ export default function TriviaAchievements() {
             }
             return () => { cancelled = true; };
         }
-        setIsLoading(true);
+        if (!hasAuthoritativeRead.current) {
+            setIsLoading(true);
+        }
         setLoadError('');
         async function load() {
             try {
@@ -236,6 +239,9 @@ export default function TriviaAchievements() {
         };
     }, [avatarLoading, avatarUser?.id, online, reloadKey]);
 
+    const [filterMode, setFilterMode] = useState('all');
+    const [claimingAll, setClaimingAll] = useState(false);
+
     const summary = useMemo(() => {
         const credited = items.filter(hasSettledReceipt);
         return {
@@ -246,14 +252,39 @@ export default function TriviaAchievements() {
         };
     }, [items]);
 
+    const nextClosestUnlock = useMemo(() => {
+        let best = null;
+        let bestRatio = -1;
+        for (const item of items) {
+            if (!item || hasSettledReceipt(item) || item.state === 'eligible' || item.state === 'awarded') continue;
+            const target = Math.max(1, Number(item.progressTarget) || 1);
+            const prog = Math.max(0, Number(item.progressCurrent) || 0);
+            const ratio = Math.min(1, prog / target);
+            if (prog > 0 && ratio > bestRatio) {
+                bestRatio = ratio;
+                best = { ...item, pct: Math.round(ratio * 100) };
+            }
+        }
+        return best;
+    }, [items]);
+
+    const filteredItems = useMemo(() => {
+        if (filterMode === 'claimable') return items.filter((item) => item.state === 'eligible');
+        if (filterMode === 'in_progress') {
+            return items.filter((item) => !hasSettledReceipt(item) && item.state !== 'eligible' && item.state !== 'awarded');
+        }
+        if (filterMode === 'unlocked') return items.filter(hasSettledReceipt);
+        return items;
+    }, [filterMode, items]);
+
     const categories = useMemo(() => {
         const grouped = new Map();
-        for (const item of items) {
+        for (const item of filteredItems) {
             if (!grouped.has(item.category)) grouped.set(item.category, []);
             grouped.get(item.category).push(item);
         }
         return Array.from(grouped.entries()).sort(([left], [right]) => left.localeCompare(right));
-    }, [items]);
+    }, [filteredItems]);
 
     const claim = async (achievementId) => {
         if (!online || claimState[achievementId] === 'pending') return;
@@ -283,6 +314,11 @@ export default function TriviaAchievements() {
             setItems((current) => current.map((item) => item.id === achievementId ? authoritative : item));
             setClaimState((state) => ({ ...state, [achievementId]: authoritative.state === 'error' ? 'error' : 'complete' }));
             setClaimError((state) => ({ ...state, [achievementId]: authoritative.state === 'error' ? ERROR_COPY[authoritative.errorCode] || 'The Award Was Not Settled.' : '' }));
+            if (hasSettledReceipt(authoritative) && authoritative.settledDiamonds > 0) {
+                try {
+                    busEmit.diamondsEarned(authoritative.settledDiamonds, 'Trivia Achievement');
+                } catch (_err) { /* best effort bus emit */ }
+            }
         } catch (error) {
             if (!isCurrent()) return;
             console.warn('[TriviaAchievements] Claim Failed:', error?.message || error);
@@ -294,6 +330,20 @@ export default function TriviaAchievements() {
             setClaimError((state) => ({ ...state, [achievementId]: ERROR_COPY[error?.code] || 'The Award Was Not Settled. Retry Uses The Same Server Claim.' }));
         } finally {
             requestScopeRef.current.endMutation(mutation);
+        }
+    };
+
+    const claimAllEligible = async () => {
+        if (!online || claimingAll) return;
+        const eligibleIds = items.filter((item) => item.state === 'eligible').map((item) => item.id);
+        if (eligibleIds.length === 0) return;
+        setClaimingAll(true);
+        try {
+            for (const achievementId of eligibleIds) {
+                await claim(achievementId);
+            }
+        } finally {
+            setClaimingAll(false);
         }
     };
 
@@ -312,7 +362,13 @@ export default function TriviaAchievements() {
     return (
         <TriviaErrorBoundary pageName="Achievements">
             <>
-                <SEOHead title="Trivia Achievements - Verified Awards" description="Track Server-Verified Poker Trivia Achievements And Settled Award Receipts." canonical="/hub/trivia/achievements" noindex />
+                <SEOHead
+                    title="Trivia Achievements - Verified Awards"
+                    description="Track Server-Verified Poker Trivia Achievements And Settled Award Receipts."
+                    canonical="/hub/trivia/achievements"
+                    ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=ACHIEVEMENTS&title=Poker+Trivia+Achievements&subtitle=Server-Verified+Milestones+%7C+Instant+Diamond+Rewards"
+                    noindex
+                />
                 <PageTransition>
                     <div className="smarterdesign trivia-progress-page trivia-progress-page--achievements" data-trivia-family="progress" data-trivia-surface="achievements">
                         <UniversalHeader pageDepth={2} />
@@ -363,7 +419,100 @@ export default function TriviaAchievements() {
                                             userId={userId}
                                             className="trivia-progress-section trivia-progress-streak-freeze"
                                         />
-                                        {items.length === 0 ? <section className="trivia-progress-empty"><p className="trivia-progress-empty-copy">No Achievement Definitions Are Available From The Server.</p></section> : categories.map(([category, categoryItems]) => (
+                                        {nextClosestUnlock ? (
+                                            <section
+                                                className="trivia-progress-section"
+                                                data-achievement-next-unlock="true"
+                                                aria-label="Next Closest Achievement Unlock"
+                                                style={{
+                                                    padding: '12px 14px',
+                                                    borderRadius: 8,
+                                                    background: '#050607',
+                                                    border: '1px solid #86daff',
+                                                    display: 'flex',
+                                                    justifyContent: 'space-between',
+                                                    alignItems: 'center',
+                                                    flexWrap: 'wrap',
+                                                    gap: 10,
+                                                }}
+                                            >
+                                                <div>
+                                                    <span className="tc-label tc-ink--blue">Next Closest Unlock ({nextClosestUnlock.pct}%)</span>
+                                                    <p style={{ margin: '4px 0 0', color: '#f2f7ff', fontWeight: 700 }}>{printTitle(nextClosestUnlock.title)}</p>
+                                                    <p style={{ margin: '2px 0 0', color: '#bdd0e2', fontSize: '0.84rem' }}>
+                                                        {formatTriviaDisplayNumber(nextClosestUnlock.progressCurrent)} Of {formatTriviaDisplayNumber(nextClosestUnlock.progressTarget)} ({nextClosestUnlock.pct}% Complete)
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="tc-word tc-ink--blue"
+                                                    onClick={() => router.push('/hub/trivia/daily')}
+                                                    style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: '1px solid #86daff', background: '#0a1829', cursor: 'pointer' }}
+                                                >
+                                                    Play Trivia Now
+                                                </button>
+                                            </section>
+                                        ) : null}
+                                        <div
+                                            data-achievement-filters="true"
+                                            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}
+                                        >
+                                            <div className="trivia-progress-filter__options" role="group" aria-label="Filter Achievements">
+                                                {[
+                                                    { id: 'all', label: `All (${items.length})` },
+                                                    { id: 'claimable', label: `Claimable (${summary.eligible})` },
+                                                    { id: 'in_progress', label: 'In Progress' },
+                                                    { id: 'unlocked', label: `Unlocked (${summary.credited})` },
+                                                ].map((tab) => (
+                                                    <button
+                                                        key={tab.id}
+                                                        type="button"
+                                                        className="tc-word trivia-progress-filter__option"
+                                                        aria-pressed={filterMode === tab.id}
+                                                        onClick={() => setFilterMode(tab.id)}
+                                                    >
+                                                        {tab.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            {summary.eligible > 0 ? (
+                                                <button
+                                                    type="button"
+                                                    data-claim-all-achievements="true"
+                                                    disabled={!online || claimingAll}
+                                                    className="tc-word tc-ink--green"
+                                                    onClick={() => void claimAllEligible()}
+                                                    style={{
+                                                        minHeight: 44,
+                                                        padding: '8px 14px',
+                                                        borderRadius: 8,
+                                                        border: '1px solid #4ade80',
+                                                        background: '#050607',
+                                                        fontWeight: 700,
+                                                        cursor: online && !claimingAll ? 'pointer' : 'default',
+                                                    }}
+                                                >
+                                                    {claimingAll ? 'Claiming All Ready' : `Claim All Ready (${summary.eligible})`}
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                        {items.length === 0 ? (
+                                            <section className="trivia-progress-empty">
+                                                <p className="trivia-progress-empty-copy">No Achievement Definitions Are Available From The Server.</p>
+                                            </section>
+                                        ) : categories.length === 0 ? (
+                                            <section className="trivia-progress-empty" data-achievement-empty-cta="true">
+                                                <p className="trivia-progress-empty-copy">
+                                                    {filterMode === 'claimable'
+                                                        ? 'No Unclaimed Achievements Ready Right Now. Play Daily Trivia Or Tonight At 8 PM CT To Unlock Your Next Reward.'
+                                                        : 'No Achievements Match This Filter Yet.'}
+                                                </p>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 10 }}>
+                                                    <button type="button" className="tc-word tc-ink--blue" onClick={() => setFilterMode('all')}>Show All Achievements</button>
+                                                    <button type="button" className="tc-word tc-ink--green" onClick={() => router.push('/hub/trivia/daily')}>Play Daily Trivia</button>
+                                                </div>
+                                            </section>
+                                        ) : categories.map(([category, categoryItems]) => (
                                             <section className="trivia-progress-section trivia-progress-achievement-category" key={category} aria-labelledby={`trivia-achievement-${category}`}>
                                                 <h2 id={`trivia-achievement-${category}`} className="trivia-progress-heading">{printTitle(category)}</h2>
                                                 <ul className="trivia-progress-list">{categoryItems.map((item) => <AchievementItem key={`${item.id}:${item.version}`} item={item} claimState={claimState[item.id]} claimError={claimError[item.id]} online={online} onClaim={claim} />)}</ul>

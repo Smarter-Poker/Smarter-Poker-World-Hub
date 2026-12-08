@@ -55,6 +55,7 @@ import {
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { IMAGE_VAULT_FALLBACK_URL, vaultMagazineImage } from './imageVault.mjs';
+import { HAND_OF_MONTH_SOURCE_TYPE, handOfMonthFactsLine, pickHandOfTheMonth } from './handOfTheMonth.mjs';
 
 const DEFAULT_EXTERNAL_BUDGET_MS = 20_000;
 const MAX_ARTICLE_HTML_BYTES = 1_500_000;
@@ -88,6 +89,8 @@ export function stripScraperBylinePrefix(text) {
             /^[\s\S]{0,90}?\bPosted\s+on:\s*[A-Za-z]+\s+\d{1,2},\s*\d{4}(?:\s+\d{1,2}:\d{2}(?:\s*[A-Z]{2,4})?)?\s*(?:Link\s+copied\s*)?(?:Add\s+as\s+a\s+preferred\s+source\s+on\s+Google\s*)?/i,
             ''
         )
+        // CardPlayer: "by Sean Chaffin | Published: Dec 02, 2026 | E-mail Author".
+        .replace(/^\s*by\s+[^|]{2,60}\|\s*Published:\s*[A-Za-z]{3,9}\.?\s+\d{1,2},\s*\d{4}\s*(?:\|\s*E-?mail(?:\s+Author)?\s*)?/i, '')
         .replace(/^Link\s+copied\s*/i, '')
         .replace(/^Add\s+as\s+a\s+preferred\s+source\s+on\s+Google\s*/i, '')
         .replace(/^\d+\s+min(?:ute)?s?\s+read\s*[•·|-]?\s*/i, '');
@@ -962,6 +965,82 @@ export async function harvestMonthlyMagazineVault(
         /* non-blocking */
     }
 
+    // 3b. Hand Of The Month: the biggest pot (in big blinds) a Club Arena player
+    // shared this month from `ca_shared_hands`. The preview is what the whole
+    // table saw, never hole cards. Horses are players and are never left out.
+    try {
+        const sharedRows = [];
+        for (let pageIdx = 0; pageIdx < 5; pageIdx += 1) {
+            const from = pageIdx * 1000;
+            let hq = client
+                .from('ca_shared_hands')
+                .select('token, sender_id, preview, created_at, revoked_at, view_count')
+                .gte('created_at', bounds.startIso)
+                .lt('created_at', bounds.endIso);
+            if (typeof hq.is === 'function') hq = hq.is('revoked_at', null);
+            if (typeof hq.order === 'function') hq = hq.order('created_at', { ascending: true });
+            const { data: chunk, error: chunkErr } =
+                typeof hq.range === 'function' ? await hq.range(from, from + 999) : await hq;
+            if (chunkErr) {
+                // Optional section: the issue still builds, but a refused read is
+                // not "nobody shared a hand this month".
+                console.warn('[magazine-vault] shared hands read failed:', chunkErr.message);
+                break;
+            }
+            const rowsChunk = Array.isArray(chunk) ? chunk : [];
+            sharedRows.push(...rowsChunk);
+            if (rowsChunk.length < 1000 || typeof hq.range !== 'function') break;
+        }
+        const hand = pickHandOfTheMonth(sharedRows);
+        if (hand) {
+            stagedRows.push(
+                mergePreservedFlags(
+                    {
+                        issue_period: period,
+                        section: 'tournament_result',
+                        source_type: HAND_OF_MONTH_SOURCE_TYPE,
+                        source_id: hand.token,
+                        headline: `Hand Of The Month: ${hand.senderName}, ${hand.potLabel} Chips`.slice(0, 500),
+                        summary: handOfMonthFactsLine(hand),
+                        body_text: null,
+                        source_url: `${MAGAZINE_SITE_URL}/h/${hand.token}`,
+                        original_image_url: '',
+                        vaulted_image_url: IMAGE_VAULT_FALLBACK_URL,
+                        vaulted_master_url: IMAGE_VAULT_FALLBACK_URL,
+                        vaulted_storage_path: null,
+                        image_width: 960,
+                        image_height: 540,
+                        editorial_score: 83,
+                        is_pinned: false,
+                        is_excluded: false,
+                        metadata: {
+                            token: hand.token,
+                            senderName: hand.senderName,
+                            variant: hand.variant,
+                            stakes: hand.stakes,
+                            tableName: hand.tableName,
+                            handNumber: hand.handNumber,
+                            potChips: hand.potChips,
+                            potLabel: hand.potLabel,
+                            bigBlind: hand.bigBlind,
+                            potBigBlinds: hand.potBigBlinds,
+                            board: hand.board,
+                            rawBoard: hand.rawBoard,
+                            sharedAt: hand.createdAt,
+                            sharedHandsConsidered: sharedRows.length,
+                            // The newest pick wins in the compiler, so a hand revoked
+                            // after an earlier harvest never prints.
+                            pickedAt: new Date(nowMs).toISOString(),
+                        },
+                    },
+                    existingMap
+                )
+            );
+        }
+    } catch {
+        /* non-blocking */
+    }
+
     // 4. Strategy Spots (`SPOT_OF_THE_WEEK_CATALOG`: NLH, ICM/Tournament, PLO4/PLO5) + real `[SPOT-VOTE]` tallies
     const spotVotesMap = await loadSpotVotesMap(client);
     const nlhSpots = SPOT_OF_THE_WEEK_CATALOG.filter(
@@ -1587,16 +1666,33 @@ export async function harvestWeeklyWireEditionToVault(
         const cleanTitle = stripMagazineDashes(normalizeEditorialTitle(a.title)).slice(0, 500);
         if (!cleanTitle) continue;
         const allowNet = Date.now() < deadlineMs - 500;
-        const vaultImg = await vaultMagazineImage(client, {
-            sourceUrl: allowNet ? a.image_url || '' : '',
-            issuePeriod: period,
-            hintKey: `wire-art:${a.id}`,
-            fallbackHeadline: cleanTitle,
-            fallbackTag: 'Weekly Wire Pick',
-            fetchImpl,
-            assertFetchableFn,
-            timeoutMs: Math.min(3500, Math.max(400, deadlineMs - Date.now())),
-        });
+        // A story already vaulted with a real photo keeps it: banking the wire
+        // must never replace a real photograph with an editorial plate when
+        // this run's download fails.
+        const existingArt = existingMap.get(`poker_news::${String(a.id)}`);
+        const vaultImg =
+            existingArt?.vaulted_image_url &&
+            existingArt.vaulted_image_url !== IMAGE_VAULT_FALLBACK_URL &&
+            existingArt?.vaulted_master_url &&
+            !isVanguardPlateVaultRecord(existingArt)
+                ? {
+                      vaultedImageUrl: existingArt.vaulted_image_url,
+                      vaultedMasterUrl: existingArt.vaulted_master_url,
+                      storagePath: existingArt.vaulted_storage_path || null,
+                      width: Number(existingArt.image_width || 1200),
+                      height: Number(existingArt.image_height || 800),
+                      usedFallback: false,
+                  }
+                : await vaultMagazineImage(client, {
+                      sourceUrl: allowNet ? a.image_url || '' : '',
+                      issuePeriod: period,
+                      hintKey: `wire-art:${a.id}`,
+                      fallbackHeadline: cleanTitle,
+                      fallbackTag: 'Weekly Wire Pick',
+                      fetchImpl,
+                      assertFetchableFn,
+                      timeoutMs: Math.min(3500, Math.max(400, deadlineMs - Date.now())),
+                  });
 
         let bodyParagraphs = [];
         if (allowNet && a.source_url && i < 2) {
@@ -1641,6 +1737,7 @@ export async function harvestWeeklyWireEditionToVault(
                         byline: stripMagazineDashes(a.source_name || 'Weekly Wire'),
                         wireEditionNumber: edition.editionNumber || null,
                         campaignId: campaignId || null,
+                        usedFallbackImage: Boolean(vaultImg.usedFallback),
                     },
                 },
                 existingMap

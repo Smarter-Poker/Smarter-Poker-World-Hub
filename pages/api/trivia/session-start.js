@@ -356,7 +356,7 @@ async function startOrResumeSoloV3(res, sb, userId, mode, sessionId, parentSessi
             .map(q => q?.id)
             .filter(id => typeof id === 'string');
         if (servedIds.length > 0) {
-            recordQuestionsSeen(sb, userId, servedIds, mode)
+            await recordQuestionsSeen(sb, userId, servedIds, mode)
                 .catch(e => console.warn('[trivia session-start] v3 history record failed:', e?.message || e));
         }
     }
@@ -910,8 +910,9 @@ async function startPvpSession(req, res, sb, userId) {
     }
 
     if (!creationReceipt.duplicate) {
-        // Feed the 60-day no-repeat window. Fire-and-forget.
-        recordQuestionsSeen(sb, userId, picked.map(q => q.id), 'pvp')
+        // Feed the 60-day no-repeat window before flushing the serverless response
+        // so Vercel does not freeze the lambda before the write commits.
+        await recordQuestionsSeen(sb, userId, picked.map(q => q.id), 'pvp')
             .catch(e => console.warn('[trivia session-start] pvp history record failed:', e?.message || e));
     }
 
@@ -942,6 +943,15 @@ function resolveCategories(mode, raw) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+    if (typeof res.json === 'function') {
+        const origJson = res.json.bind(res);
+        res.json = (payload) => {
+            if (!res.headersSent) res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
+            return origJson(payload);
+        };
+    }
     try {
         if (req.method !== 'POST') {
             res.setHeader('Allow', 'POST');
@@ -997,9 +1007,12 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'session_resume_failed' });
         }
         if (existing) {
+            if (existing.user_id !== userId) {
+                return res.status(409).json({ success: false, error: 'session_not_resumable' });
+            }
             if (existing.mode !== mode) return res.status(409).json({ success: false, error: 'session_mode_conflict' });
             if (existing.engine_version) {
-                if (existing.user_id !== userId || existing.status !== 'open') {
+                if (existing.status !== 'open') {
                     return res.status(409).json({ success: false, error: 'session_not_resumable' });
                 }
                 const deadline = validateTriviaSessionDeadline(existing.expires_at, {

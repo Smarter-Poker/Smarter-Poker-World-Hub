@@ -56,7 +56,7 @@ export async function uploadBankrollImage(supabase, userId, blob, contentType = 
 
     const { error } = await supabase.storage
         .from(BANKROLL_BUCKET)
-        .upload(path, blob, { contentType, upsert: false });
+        .upload(path, blob, { contentType, cacheControl: '31536000', upsert: false });
 
     if (error) throw error;
 
@@ -103,8 +103,27 @@ function extensionFor(contentType) {
  */
 export const BANKROLL_MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
+const MIME_BY_EXTENSION = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    pdf: 'application/pdf',
+};
+
+function inferMimeType(file) {
+    const raw = String((file && file.type) || '').trim().toLowerCase();
+    if (raw) return raw;
+    const name = String((file && file.name) || '').trim().toLowerCase();
+    const match = name.match(/\.([a-z0-9]+)$/);
+    if (match && MIME_BY_EXTENSION[match[1]]) return MIME_BY_EXTENSION[match[1]];
+    return 'image/jpeg';
+}
+
 export async function uploadBankrollFile(supabase, userId, file) {
-    const type = String((file && file.type) || 'image/jpeg').toLowerCase();
+    const type = inferMimeType(file);
     if (file && Number(file.size) > BANKROLL_MAX_UPLOAD_BYTES) {
         throw new Error('That File Is Too Large. The Limit Is 25 MB.');
     }

@@ -22,6 +22,16 @@ import { renderWithLiveVenueStats } from '../src/lib/server/venueStats.mjs';
 
 const FEATURE_ITEMS = [
     {
+        title: 'Zero-To-Hero Poker Academy: Free 100-Lesson Interactive Course & Playable 6-Max Felt Lab',
+        link: `${SITE_URL}/hub/poker-academy`,
+        description: 'One-Of-A-Kind Always-Free 30-Day Interactive Texas Holdem Course Featuring 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, 120+ Bilingual Terms, And A Verifiable Diploma.',
+    },
+    {
+        title: 'The Felt Lab Playable 6-Max Poker Practice Table',
+        link: `${SITE_URL}/hub/training/academy/felt-lab`,
+        description: 'Practice Full 6-Max Poker Hands Free With Step-By-Step Coaching Overlays, Named AI Archetypes, And 5 Specialized Live & Tournament Practice Packs.',
+    },
+    {
         title: 'Smarter.Poker Platform Features & Tools Directory',
         link: `${SITE_URL}/features`,
         description: 'Explore Smarter.Poker Free Platform Verticals: Form W-2G Tax Ledger, Dealer Toke Tracker, Jarvis AI Coach, Virtual Sandbox, Club Commander, FaceTime Calls, And Solvers.',
@@ -908,9 +918,9 @@ export async function getServerSideProps({ req, res }) {
         new Date(`${COMPARE_AS_OF}T00:00:00Z`).getTime()
     );
     res.setHeader('Content-Type', 'text/xml');
-    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
     sendSitemapXmlResponse(req, res, xml, {
-        cacheControl: 'public, s-maxage=3600, stale-while-revalidate=86400',
+        cacheControl: 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
         lastModified: new Date(latestTime).toUTCString(),
     });
     return { props: {} };

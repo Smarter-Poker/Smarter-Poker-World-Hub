@@ -200,7 +200,7 @@ test('verify-legacy-observation CLI script defaults to read-only and supports --
     assert.match(formatted, /active until folded/);
 });
 
-test('standing invariant: src/config/ownerOnlyHubCards.js keeps trivia owner-only', () => {
+test('standing invariant: the Trivia card is public for every account (Dan, 2026-12-02)', () => {
     const ownerOnly = read('src/config/ownerOnlyHubCards.js');
-    assert.match(ownerOnly, /'trivia'/);
+    assert.match(ownerOnly, /OWNER_ONLY_HUB_CARD_IDS = Object\.freeze\(\[\]\)/);
 });

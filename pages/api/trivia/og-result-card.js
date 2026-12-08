@@ -15,7 +15,7 @@ function serviceClient() {
 }
 
 export function resolveOgPlayerLabel(profile) {
-    if (profile?.is_horse === true) return 'Smarter Horse';
+    if (profile?.is_horse === true) return 'House Player';
     return String(profile?.display_name || profile?.username || 'Smarter.Poker Player').trim() || 'Smarter.Poker Player';
 }
 
@@ -35,15 +35,33 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, LIMITS.read)) return undefined;
 
-    const rawSessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
-    const rawMatchId = typeof req.query?.matchId === 'string' ? req.query.matchId.trim() : '';
-
-    if ((rawSessionId && !isValidTriviaUuid(rawSessionId)) || (rawMatchId && !isValidTriviaUuid(rawMatchId))) {
+    if (
+        Array.isArray(req.query?.sessionId)
+        || Array.isArray(req.query?.matchId)
+        || Array.isArray(req.query?.tournamentId)
+        || Array.isArray(req.query?.entryId)
+    ) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ success: false, error: 'invalid_record_id' });
     }
 
-    if (rawSessionId || rawMatchId) {
+    const rawSessionId = typeof req.query?.sessionId === 'string' ? req.query.sessionId.trim() : '';
+    const rawMatchId = typeof req.query?.matchId === 'string' ? req.query.matchId.trim() : '';
+    const rawTournamentId = typeof req.query?.tournamentId === 'string' ? req.query.tournamentId.trim() : '';
+    const rawEntryId = typeof req.query?.entryId === 'string' ? req.query.entryId.trim() : '';
+
+    if (
+        (rawSessionId && !isValidTriviaUuid(rawSessionId))
+        || (rawMatchId && !isValidTriviaUuid(rawMatchId))
+        || (rawTournamentId && !isValidTriviaUuid(rawTournamentId))
+        || (rawEntryId && !isValidTriviaUuid(rawEntryId))
+        || (Boolean(rawTournamentId) !== Boolean(rawEntryId))
+    ) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(400).json({ success: false, error: 'invalid_record_id' });
+    }
+
+    if (rawSessionId || rawMatchId || (rawTournamentId && rawEntryId)) {
         let client;
         try {
             client = serviceClient();
@@ -57,9 +75,9 @@ export default async function handler(req, res) {
             if (rawSessionId) {
                 const { data: session, error: sessionErr } = await client
                     .from('trivia_sessions')
-                    .select('id, user_id, mode, status, score, correct_count, diamonds_awarded, question_ids, submitted_at')
+                    .select('id, user_id, mode, status, score, correct_count, diamonds_awarded, question_ids, submitted_at, settlement_result')
                     .eq('id', rawSessionId)
-                    .eq('status', 'submitted')
+                    .in('status', ['submitted', 'completed', 'expired'])
                     .maybeSingle();
 
                 if (sessionErr) {
@@ -90,7 +108,16 @@ export default async function handler(req, res) {
                         : Promise.resolve({ data: null }),
                 ]);
 
-                const totalQuestions = Array.isArray(session.question_ids) ? session.question_ids.length : 0;
+                const sr = session.settlement_result && typeof session.settlement_result === 'object'
+                    ? session.settlement_result
+                    : null;
+                const gradedFromSettlement = Number(
+                    sr?.gradedTotal ?? sr?.graded_total ?? sr?.totalQuestions ?? sr?.total_questions ?? sr?.answeredCount,
+                );
+                const rawTotal = Array.isArray(session.question_ids) ? session.question_ids.length : 0;
+                const totalQuestions = Number.isFinite(gradedFromSettlement) && gradedFromSettlement > 0
+                    ? Math.trunc(gradedFromSettlement)
+                    : rawTotal;
                 const correctCount = Math.max(0, Number(session.correct_count) || 0);
                 const diamondsAwarded = Math.max(0, Number(session.diamonds_awarded) || 0);
                 const currentStreak = Math.max(0, Number(streakRes?.data?.current_streak) || 0);
@@ -106,6 +133,73 @@ export default async function handler(req, res) {
                     player: playerLabel,
                     verified: true,
                     verificationId: session.id.slice(0, 8),
+                });
+                return sendSvg(res, svg);
+            }
+
+            if (rawTournamentId && rawEntryId) {
+                const [entryRes, tournamentRes] = await Promise.all([
+                    client
+                        .from('trivia_tournament_entrants')
+                        .select('id, tournament_id, participant_id, participant_kind, display_name, entry_state, eliminated_round, final_rank, final_payout')
+                        .eq('id', rawEntryId)
+                        .eq('tournament_id', rawTournamentId)
+                        .maybeSingle(),
+                    client
+                        .from('trivia_tournaments')
+                        .select('id, name, total_rounds, bracket_capacity, lifecycle_state')
+                        .eq('id', rawTournamentId)
+                        .maybeSingle(),
+                ]);
+
+                if (entryRes.error || tournamentRes.error) {
+                    try { reportApiError(entryRes.error || tournamentRes.error, { route: 'trivia/og-result-card', tournamentId: rawTournamentId, entryId: rawEntryId }); } catch (_) {}
+                    res.setHeader('Cache-Control', 'no-store');
+                    return res.status(500).json({ success: false, error: 'verified_result_lookup_failed' });
+                }
+
+                const entry = entryRes.data;
+                const tourney = tournamentRes.data;
+                if (!entry || !tourney) {
+                    res.setHeader('Cache-Control', 'no-store');
+                    return res.status(404).json({ success: false, error: 'verified_result_not_found' });
+                }
+
+                let playerLabel = entry.participant_kind === 'horse'
+                    ? 'House Player'
+                    : (String(entry.display_name || '').trim() || 'Smarter.Poker Finalist');
+                if (entry.participant_kind !== 'horse' && entry.participant_id) {
+                    const { data: profile } = await client
+                        .from('profiles')
+                        .select('display_name, username, is_horse')
+                        .eq('id', entry.participant_id)
+                        .maybeSingle();
+                    if (profile) playerLabel = resolveOgPlayerLabel(profile);
+                }
+
+                const rank = Number(entry.final_rank);
+                const fieldSize = Math.max(2, Number(tourney.bracket_capacity) || 2);
+                const totalRounds = Math.max(1, Number(tourney.total_rounds) || 4);
+                const eliminatedRound = Number(entry.eliminated_round);
+                const roundsSurvived = Number.isFinite(rank) && rank === 1
+                    ? totalRounds
+                    : (Number.isFinite(eliminatedRound) && eliminatedRound >= 1
+                        ? Math.max(0, Math.min(totalRounds, Math.trunc(eliminatedRound) - 1))
+                        : 0);
+                const payout = Math.max(0, Number(entry.final_payout) || 0);
+                const rankLabel = Number.isFinite(rank) && rank > 0
+                    ? `${playerLabel} | #${Math.trunc(rank)} Of ${fieldSize}`
+                    : `${playerLabel} | ${fieldSize}-Player Field`;
+
+                const svg = buildResultCardSvg({
+                    mode: 'tournament',
+                    score: roundsSurvived,
+                    total: totalRounds,
+                    diamonds: payout,
+                    streak: 0,
+                    player: rankLabel,
+                    verified: true,
+                    verificationId: entry.id.slice(0, 8),
                 });
                 return sendSvg(res, svg);
             }

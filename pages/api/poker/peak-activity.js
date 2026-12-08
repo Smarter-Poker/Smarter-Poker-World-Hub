@@ -7,6 +7,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { normalizeGameName } from '../../../src/components/poker-near-me/normalize-game';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import {
   PNM_TRUTH_CONTRACT_VERSION,
   QUALIFIED_OBSERVED_SOURCES,
@@ -124,8 +125,9 @@ export default async function handler(req, res) {
   const safeVenueId = venue_id ? venue_id.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 100) : null;
   const safeGameType = game_type ? game_type.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
   
-  // CDN cache: fresh for 5min, serve stale up to 10min
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  // Default to non-cacheable until DB queries succeed so error/degraded
+  // responses can never poison the CDN cache.
+  res.setHeader('Cache-Control', 'private, no-store');
   
   try {
     const supabase = getSupabase();
@@ -223,6 +225,7 @@ export default async function handler(req, res) {
     }
     
     if (error) {
+      res.setHeader('Cache-Control', 'private, no-store');
       // Handle missing table gracefully
       if (error.code === '42P01' || error.code === '42703') {
         console.warn('Peak activity: table not ready yet:', error.message);
@@ -342,7 +345,7 @@ export default async function handler(req, res) {
       .filter((cell) => cell.samples > 0)
       .sort((a, b) => b.avg_tables - a.avg_tables || b.samples - a.samples)[0] || null;
     
-    res.status(200).json({
+    const peakPayload = {
       venue_filter: resolvedVenueName || safeVenueId || 'all',
       data_points: data.length,
       // true when the 5,000-snapshot page ceiling was hit — the aggregate covers
@@ -359,10 +362,14 @@ export default async function handler(req, res) {
       heatmap: heatmapGrid,
       best_time: bestSlot ? `${bestSlot.day_label} at ${bestSlot.hour_label}` : null,
       analyzed_at: new Date().toISOString(),
-    });
+    };
+    const { analyzed_at: _omitPeakTs, ...peakHashBase } = peakPayload;
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    return sendJsonWithEtag(req, res, peakPayload, { prefix: 'peak', hashSource: peakHashBase });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Peak activity error:', err);
+    res.setHeader('Cache-Control', 'private, no-store');
     // Never echo the raw DB/driver message back to the client.
     res.status(500).json({ error: 'Internal server error' });
   }

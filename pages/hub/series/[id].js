@@ -17,6 +17,14 @@ import {
   buildSeriesIcs,
   buildGoogleCalendarUrl,
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
+import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
+import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
+import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
+import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
+import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
+import { getItineraryEventKey } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { readPnmOfflineCache, writePnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import {
   fetchSeries,
   formatRange,
@@ -124,10 +132,17 @@ function formatDateRange(startDate, endDate) {
   return startMonth + ' ' + startDay + ', ' + startYear + ' - ' + endMonth + ' ' + endDay + ', ' + endYear;
 }
 
-function formatMoney(amount) {
+function formatMoney(amount, currency = 'USD') {
+  if (typeof formatPokerMoney === 'function') {
+    return formatPokerMoney(amount, { currency, freeLabel: 'Free', emptyLabel: 'N/A' });
+  }
   if (amount === null || amount === undefined) return 'N/A';
-  if (amount === 0) return 'Free'; // BUG FIX: freerolls show 'Free' not '$0'
+  if (amount === 0) return 'Free';
   return '$' + Number(amount).toLocaleString('en-US');
+}
+
+function safeSeriesCurrency(item, fallback = 'USD') {
+  return typeof inferCurrencyForEvent === 'function' ? inferCurrencyForEvent(item) : fallback;
 }
 
 function formatEventDate(dateStr) {
@@ -383,6 +398,9 @@ async function stateDirectoryPathFor(state) {
 
 export async function getServerSideProps({ params, req, res }) {
   const requestedId = String(params?.id ?? '');
+  if (requestedId === '[id]' || /^\[.+\]$/.test(requestedId.trim())) {
+    return { redirect: { destination: '/hub/poker-series', permanent: true } };
+  }
   const canonicalId = canonicalSeriesRouteId(requestedId);
   if (canonicalId && canonicalId !== requestedId) {
     return {
@@ -447,12 +465,15 @@ export async function getServerSideProps({ params, req, res }) {
       reqUrl.includes('.md');
     if (isMarkdownRequested && isPublicSeries(seoSeries)) {
       const { renderSeriesMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
+      const canonicalSeriesUrl = `https://smarter.poker/hub/series/${encodeURIComponent(String(seoSeries.id || requestedId))}`;
       const mdContent = renderSeriesMarkdown(seoSeries, {
         venueName: seoSeries.venueName || '',
         dateRange: formatRange(seoSeries.startDate, seoSeries.endDate),
-        canonicalUrl: `https://smarter.poker/hub/series/${encodeURIComponent(String(seoSeries.id || requestedId))}`,
+        canonicalUrl: canonicalSeriesUrl,
       });
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
+      res.setHeader('Link', `<${canonicalSeriesUrl}>; rel="canonical"`);
       res.setHeader('Vary', 'Accept');
       res.write(mdContent);
       res.end();
@@ -467,6 +488,51 @@ export async function getServerSideProps({ params, req, res }) {
  * the server HTML whether the browser data has arrived or not. A series with
  * nothing to index (missing, or no name) stays out of the index.
  */
+function SeriesStopDossierPanel({ record, eventCount = 0 }) {
+  if (!record || !record.name) return null;
+  const stopCode = String(record.id || '').trim();
+  const tourLabel = String(record.tour || record.tour_code || record.tourCode || '').trim().toUpperCase();
+  const hostVenue = record.venue || record.venueName || '';
+  const placeLabel = [record.city, record.state].filter(Boolean).join(', ');
+  const rangeLabel = formatDateRange(record.start_date || record.startDate, record.end_date || record.endDate);
+  return (
+    <PokerNearMePanelShell className="section-card" bodyClassName="section-card__body">
+      <h2 className="section-title">Series Stop Dossier &amp; Tournament Readiness</h2>
+      <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.65, color: '#cbd5e1' }}>
+        <strong>{record.name}</strong>
+        {stopCode ? ` (Smarter.Poker Verified Stop #${stopCode})` : ''}
+        {tourLabel ? ` On The ${tourLabel} Circuit` : ''}
+        {hostVenue ? ` Hosted At ${hostVenue}` : ''}
+        {placeLabel ? ` In ${placeLabel}` : ''}
+        {rangeLabel ? ` (${rangeLabel})` : ''}
+        .{' '}
+        {eventCount > 0
+          ? `This Stop Tracks ${eventCount} Scheduled Tournament Flights And Trophy Events With Verified Structure Metadata And Live Alert Reminders.`
+          : 'This Stop Record Remains Permanently Archived In The Smarter.Poker Live Tournament Series Ledger So Players Can Benchmark Historical Tour Stops, Host Cardroom Locations, And Upcoming Circuit Dates.'}
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+        <Link href="/hub/poker-academy" className="back-link-btn">
+          Free Tournament &amp; ICM Poker Academy
+        </Link>
+        <Link href="/hub/training/academy/phase-5/course-5-3" className="back-link-btn">
+          Study MTT Push/Fold &amp; Bubble ICM Free
+        </Link>
+        <Link href="/tools/icm-calculator" className="back-link-btn">
+          Free ICM Pay-Jump Calculator
+        </Link>
+        <Link href="/hub/poker-series" className="back-link-btn">
+          Browse All Active Poker Series
+        </Link>
+        {record.stateDirectoryPath && (
+          <Link href={record.stateDirectoryPath} className="back-link-btn">
+            Explore {String(record.state || '').toUpperCase()} Live Poker Rooms
+          </Link>
+        )}
+      </div>
+    </PokerNearMePanelShell>
+  );
+}
+
 function SeriesHead({ series, liveEvents = null }) {
   if (!isPublicSeries(series)) {
     return (
@@ -670,12 +736,26 @@ export default function SeriesDetailPage({ seoSeries = null }) {
   }, []);
   const [isFollowing, setIsFollowing] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
+  const [embedMessage, setEmbedMessage] = useState('');
+  const [embedTheme, setEmbedTheme] = useState('dark');
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventGameFilter, setEventGameFilter] = useState('all');
+  const [eventBuyinFilter, setEventBuyinFilter] = useState('all');
+  const [eventGtdOnly, setEventGtdOnly] = useState(false);
   const [expandedEvent, setExpandedEvent] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: 'event_number', direction: 'asc' });
   const [followPending, setFollowPending] = useState(false); // double-click guard
   const shareTimeoutRef = useRef(null); // for cleanup on unmount
+  const embedTimeoutRef = useRef(null);
   const isMountedRef = useRef(true);
-  useEffect(() => { isMountedRef.current = true; return () => { isMountedRef.current = false; if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current); }; }, []);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+      if (embedTimeoutRef.current) clearTimeout(embedTimeoutRef.current);
+    };
+  }, []);
 
   const handleSort = (key) => {
     let direction = 'asc';
@@ -721,13 +801,17 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     const payload = rj.success ? (rj.data || {}) : {};
     const res = payload.results && Array.isArray(payload.results) ? payload.results : (Array.isArray(payload) ? payload : []);
     const lb = payload.leaderboard && Array.isArray(payload.leaderboard) ? payload.leaderboard : (Array.isArray(rj.leaderboard) ? rj.leaderboard : []);
-    return {
+    const resultPayload = {
       series: seriesObj,
       results: res,
       leaderboard: lb,
       followerCount: fj.success ? (fj.follower_count || 0) : 0,
       activities: aj.success ? (Array.isArray(aj.activities || aj.data) ? (aj.activities || aj.data) : []) : []
     };
+    if (seriesObj && safeId && typeof writePnmOfflineCache === 'function') {
+      writePnmOfflineCache(`series:${safeId}`, resultPayload);
+    }
+    return resultPayload;
   }, {
     // Bug Fix: Don't Retry 404s Or 410s (Series Not Found / Gone): Stops Hammering The API
     onErrorRetry: (error, key, config, revalidate, { retryCount }) => {
@@ -736,6 +820,20 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       setTimeout(() => revalidate({ retryCount }), Math.min(1000 * 2 ** retryCount, 30000));
     },
   });
+
+  const [offlineSeriesFallback, setOfflineSeriesFallback] = useState(null);
+  useEffect(() => {
+    if (!safeId || swrData) {
+      if (offlineSeriesFallback) setOfflineSeriesFallback(null);
+      return;
+    }
+    if (error || (typeof isBrowserOffline === 'function' && isBrowserOffline())) {
+      const cached = typeof readPnmOfflineCache === 'function'
+        ? readPnmOfflineCache(`series:${safeId}`, { allowExpiredWhenOffline: true })
+        : null;
+      if (cached?.data) setOfflineSeriesFallback(cached);
+    }
+  }, [safeId, swrData, error]);
 
   // Bind realtime venue and series updates to cache invalidation
   // BUG FIX: Prevent global DDOS vector where ANY poker_series or poker_venue updated anywhere
@@ -749,11 +847,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     // Note: changes to poker_venues or venue_daily_tournaments do not immediately mutate specific series detail caches unless they impact all venues, in which case a hard refresh is preferred or the DB trigger should touch poker_series.
   });
 
-  const series = swrData?.series || null;
-  const results = swrData?.results || [];
-  const leaderboard = swrData?.leaderboard || [];
-  const followerCount = swrData?.followerCount || 0;
-  const activities = swrData?.activities || [];
+  const effectiveSwrData = swrData || offlineSeriesFallback?.data || null;
+  const series = effectiveSwrData?.series || null;
+  const results = effectiveSwrData?.results || [];
+  const leaderboard = effectiveSwrData?.leaderboard || [];
+  const followerCount = effectiveSwrData?.followerCount || 0;
+  const activities = effectiveSwrData?.activities || [];
 
   // Load follow state from localStorage instantly and sync across tabs
   useEffect(() => {
@@ -785,6 +884,49 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       eventBus.off('series:unfavorite', handleBusAction);
     };
   }, [id, router.isReady, swrKey, mutate]);
+
+  const [itineraryIds, setItineraryIds] = useState([]);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !id) return;
+    try {
+      const urlItinerary = new URLSearchParams(window.location.search).get('itinerary');
+      if (urlItinerary) {
+        const parsed = urlItinerary.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 40);
+        if (parsed.length > 0) {
+          setItineraryIds(parsed);
+          return;
+        }
+      }
+      const stored = JSON.parse(window.localStorage.getItem(`sp_pnm_itinerary_v1:series:${id}`) || '[]');
+      if (Array.isArray(stored)) setItineraryIds(stored.map(String));
+    } catch { /* ignore */ }
+  }, [id, router.asPath]);
+  const toggleItineraryEvent = useCallback((evtId, e) => {
+    e?.stopPropagation?.();
+    const key = String(evtId);
+    setItineraryIds((prev) => {
+      const next = prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key];
+      try {
+        if (typeof window !== 'undefined' && id) {
+          window.localStorage.setItem(`sp_pnm_itinerary_v1:series:${id}`, JSON.stringify(next));
+        }
+      } catch { /* ignore */ }
+      return next;
+    });
+  }, [id]);
+  const clearItinerary = useCallback(() => {
+    setItineraryIds([]);
+    try {
+      if (typeof window !== 'undefined' && id) {
+        window.localStorage.removeItem(`sp_pnm_itinerary_v1:series:${id}`);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('itinerary')) {
+          url.searchParams.delete('itinerary');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+      }
+    } catch { /* ignore */ }
+  }, [id]);
 
   const toggleFollow = useCallback(() => {
     if (followPending) return; // guard: block double-click
@@ -819,15 +961,37 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       // ignore
     }
 
-    // BUG FIX: Read token from all known Supabase storage key patterns
-    const tokenKey = Object.keys(localStorage || {}).find(k =>
-      k.includes('auth-token') || k.includes('supabase.auth.token') || k.startsWith('sb-')
-    );
+    // Read canonical smarter-poker-auth token first, then fall back to sb-* keys
     let storedToken = null;
-    if (tokenKey) {
-      try { storedToken = JSON.parse(localStorage.getItem(tokenKey) || '{}')?.access_token; } catch (e) { console.warn('[App] Handled exception:', e); }
-    }
+    try {
+      storedToken = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}')?.access_token || null;
+      if (!storedToken) {
+        const tokenKey = Object.keys(localStorage || {}).find(k =>
+          k.includes('auth-token') || k.includes('supabase.auth.token') || k.startsWith('sb-')
+        );
+        if (tokenKey) {
+          storedToken = JSON.parse(localStorage.getItem(tokenKey) || '{}')?.access_token || null;
+        }
+      }
+    } catch (e) { console.warn('[App] Handled exception:', e); }
     const token = typeof window !== 'undefined' && (window.__supabaseToken || storedToken);
+
+    const rollbackFollow = (message) => {
+      if (!isMountedRef.current) return;
+      setIsFollowing(!newState);
+      if (swrData) mutate({ ...swrData, followerCount: countAtCall }, false);
+      try {
+        const followed = JSON.parse(localStorage.getItem('followed-series') || '[]');
+        const reverted = !newState
+          ? (followed.includes(sid) ? followed : [...followed, sid])
+          : followed.filter(x => x !== sid);
+        localStorage.setItem('followed-series', JSON.stringify(reverted));
+      } catch (e) { console.warn('[App] Handled exception:', e); }
+      if (message) {
+        setShareMessage(message);
+        if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+      }
+    };
 
     if (token) {
       fetch('/api/poker/follow', {
@@ -843,26 +1007,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
       .then(data => {
         if (!data.success) throw new Error(data.error || 'Failed to update follow status');
       })
-      .catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); })
+      .catch(e => {
+        console.warn('[App] Handled promise rejection:', e?.message || e);
+        rollbackFollow('Could Not Update Follow Status. Please Try Again.');
+      })
       .finally(() => { if (isMountedRef.current) setFollowPending(false); });
     } else {
-      // BUG FIX: silently dropped before — now show clear sign-in prompt
-      // localStorage follow saved for this session, but alert user server won't persist
       if (isMountedRef.current) {
         setFollowPending(false);
-        // Rollback the optimistic update so UI reflects truth (not saved to server)
-        setIsFollowing(!newState);
-        if (swrData) mutate({ ...swrData, followerCount: countAtCall }, false);
-        try {
-          const followed = JSON.parse(localStorage.getItem('followed-series') || '[]');
-          const reverted = !newState
-            ? (followed.includes(sid) ? followed : [...followed, sid])
-            : followed.filter(x => x !== sid);
-          localStorage.setItem('followed-series', JSON.stringify(reverted));
-        } catch (e) { console.warn('[App] Handled exception:', e); }
-        // Update share message display to guide user
-        setShareMessage('Sign in to follow series');
-        if (shareTimeoutRef.current) clearTimeout(shareTimeoutRef.current);
+        rollbackFollow('Sign In To Follow Series');
         shareTimeoutRef.current = setTimeout(() => { if (isMountedRef.current) setShareMessage(''); }, 3000);
       }
     }
@@ -1013,6 +1166,43 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     }
   };
 
+  const handleCopyEmbed = () => {
+    const embedId = String(series?.id || id || '').trim();
+    if (!embedId || typeof window === 'undefined') return;
+    const themeQs = embedTheme === 'light' ? '?theme=light' : '';
+    const snippet = `<iframe src="https://smarter.poker/embed/series/${encodeURIComponent(embedId)}${themeQs}" width="100%" height="520" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+    const onCopied = () => {
+      if (!isMountedRef.current) return;
+      setEmbedMessage('Embed Code Copied');
+      fetch('/api/poker/search-telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_type: 'embed_copied', surface: 'series_detail' }),
+      }).catch(() => {});
+      if (embedTimeoutRef.current) clearTimeout(embedTimeoutRef.current);
+      embedTimeoutRef.current = setTimeout(() => { if (isMountedRef.current) setEmbedMessage(''); }, 2500);
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = snippet;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) onCopied();
+      } catch { /* non-fatal */ }
+    };
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(snippet).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  };
+
   // Loading state (also show while router hasn't provided id yet)
   if (loading || !id || (error && isPublicSeries(seoSeries))) {
     return (
@@ -1027,7 +1217,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <SeriesSummary series={seoSeries} />
           {/* The spinner is for the reader who is waiting. On the server
               nothing is waiting, and the summary above already carries the
@@ -1044,7 +1235,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               Some Interactive Series Details Are Temporarily Unavailable. The Published Series Facts And Schedule Remain Available Above.
             </p>
           )}
-        </main>
+          <SeriesStopDossierPanel
+            record={seoSeries}
+            eventCount={Array.isArray(seoSeries?.events) ? seoSeries.events.length : 0}
+          />
+      </main>
         <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />
       </>
     );
@@ -1064,7 +1259,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <div className="error-container" style={{ textAlign: 'center', padding: '80px 20px' }}>
             <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }} aria-hidden="true">
               <PokerNearMeConsoleIcon name="info" className="series-glyph" />
@@ -1088,7 +1284,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               </button>
             </div>
           </div>
-        </main>
+      </main>
         <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />
       </>
     );
@@ -1144,7 +1340,41 @@ export default function SeriesDetailPage({ seoSeries = null }) {
     });
   };
 
-  const events = sortConfig.key ? sortEvents(rawEvents, sortConfig) : rawEvents;
+  // Stamp stable itinerary keys BEFORE sorting/filtering so filtered/sorted rows
+  // always toggle the exact same event in FestivalItineraryBuilder.
+  const resolveItineraryKey = (evt, fallbackIdx) => (
+    typeof getItineraryEventKey === 'function'
+      ? getItineraryEventKey(evt, fallbackIdx)
+      : String(evt?._itineraryKey ?? evt?.id ?? evt?.event_number ?? fallbackIdx)
+  );
+  const keyedRawEvents = rawEvents.map((e, origIdx) => ({
+    ...e,
+    _itineraryKey: resolveItineraryKey(e, origIdx),
+  }));
+  const events = sortConfig.key ? sortEvents(keyedRawEvents, sortConfig) : keyedRawEvents;
+  const eventGames = Array.from(new Set(rawEvents.map(e => e.game_type ? formatGameType(e.game_type) : '').filter(Boolean))).sort();
+  const filteredEvents = events.filter(evt => {
+    if (eventSearch.trim()) {
+      const q = eventSearch.toLowerCase().trim();
+      const hay = `${cleanEventName(evt.event_name) || ''} ${evt.format || ''} ${evt.game_type || ''} ${evt.event_number || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (eventGameFilter !== 'all') {
+      const gLabel = evt.game_type ? formatGameType(evt.game_type) : '';
+      if (gLabel !== eventGameFilter) return false;
+    }
+    if (eventBuyinFilter !== 'all') {
+      const b = Number(evt.buy_in || 0);
+      if (eventBuyinFilter === 'under400' && !(b > 0 && b < 400)) return false;
+      if (eventBuyinFilter === '400-1500' && !(b >= 400 && b <= 1500)) return false;
+      if (eventBuyinFilter === '1500+' && !(b > 1500)) return false;
+    }
+    if (eventGtdOnly && !(Number(evt.guarantee || evt.guaranteed || 0) > 0)) return false;
+    return true;
+  });
+  const venueHref = series.venue_slug ? '/hub/venues/' + series.venue_slug : (series.venue_id ? '/hub/venues/' + series.venue_id : null);
+  const tourRouteCode = String(series.tour_code || series.short_name || '').trim().toUpperCase();
+  const hasTourRoute = Boolean(tourRouteCode && TOUR_COLORS[tourRouteCode]);
   // Headline figures read the parent row first and its cleaned events second,
   // so a series whose row lacks a main event buy-in still states the one its
   // schedule publishes.
@@ -1171,7 +1401,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           onClose={() => setMenuOpen(false)}
       />
 
-      <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+      <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
 
 
         {/* Breadcrumb Navigation */}
@@ -1247,6 +1478,23 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               {shareMessage || 'Share'}
             </button>
             <button
+              type="button"
+              className="action-btn embed-btn"
+              onClick={handleCopyEmbed}
+              aria-live="polite"
+            >
+              {embedMessage || 'Copy Embed Widget'}
+            </button>
+            <button
+              type="button"
+              className="action-btn"
+              onClick={() => setEmbedTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Toggle Embed Widget Theme"
+              title="Switch Embed Widget Theme Between Dark And Light"
+            >
+              Embed: {embedTheme === 'light' ? 'Light' : 'Dark'}
+            </button>
+            <button
               className="action-btn calendar-btn"
               onClick={handleDownloadIcs}
               title="Add To Apple / Outlook Calendar (ICS)"
@@ -1254,6 +1502,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               <PokerNearMeConsoleIcon name="calendar" className="action-btn__glyph" />
               Add To Calendar
             </button>
+            {(series.id || id) && (
+              <a
+                href={`webcal://smarter.poker/api/poker/series-calendar?id=${encodeURIComponent(String(series.id || id))}&inline=1`}
+                className="action-btn calendar-btn"
+                title="Subscribe To Live Calendar Feed"
+              >
+                Subscribe Live
+              </a>
+            )}
             {googleCalUrl && (
               <a
                 href={googleCalUrl}
@@ -1395,9 +1652,9 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             {venueName && (
               <div className="venue-row">
                 <dt className="venue-label">Venue</dt>
-                {series.venue_id ? (
+                {venueHref ? (
                   <dd className="venue-value">
-                    <Link href={'/hub/venues/' + series.venue_id} legacyBehavior>
+                    <Link href={venueHref} legacyBehavior>
                       <a className="venue-value-link">{venueName}</a>
                     </Link>
                   </dd>
@@ -1415,11 +1672,27 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               </div>
             )}
             <div className="venue-links">
-              {series.venue_id && (
-                <Link href={'/hub/venues/' + series.venue_id} legacyBehavior>
+              {venueHref && (
+                <Link href={venueHref} legacyBehavior>
                   <a className="venue-link venue-link-primary">
                     <PokerNearMeConsoleIcon name="location" className="series-glyph" />
                     View Venue Page
+                  </a>
+                </Link>
+              )}
+              {hasTourRoute && (
+                <Link href={`/hub/tours/${encodeURIComponent(tourRouteCode)}`} legacyBehavior>
+                  <a className="venue-link">
+                    <PokerNearMeConsoleIcon name="trophy" className="series-glyph" />
+                    {tourRouteCode} Tour Schedule
+                  </a>
+                </Link>
+              )}
+              {seoSeries?.stateDirectoryPath && (
+                <Link href={seoSeries.stateDirectoryPath} legacyBehavior>
+                  <a className="venue-link">
+                    <PokerNearMeConsoleIcon name="location" className="series-glyph" />
+                    {String(series.state || location.state || '').toUpperCase()} Poker Rooms
                   </a>
                 </Link>
               )}
@@ -1450,13 +1723,84 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         </PokerNearMePanelShell>
 
         {/* Events Section */}
+        {!swrData && offlineSeriesFallback && typeof VenueOfflineBanner === 'function' && (
+          <VenueOfflineBanner
+            cachedAt={offlineSeriesFallback.cachedAt}
+            isExpired={offlineSeriesFallback.isExpired}
+            entityLabel="Series Schedule"
+            onRetry={() => mutate()}
+          />
+        )}
         <PokerNearMePanelShell className="section-card" bodyClassName="section-card__body">
-          <h2 className="section-title">
-            Event Schedule
-            {events.length > 0 && <span className="event-count">{events.length + ' events'}</span>}
-          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+            <h2 className="section-title" style={{ marginBottom: 0 }}>
+              Event Schedule
+              {events.length > 0 && <span className="event-count">{events.length + ' events'}</span>}
+            </h2>
+            {events.length > 0 && typeof PrintScheduleButton === 'function' && (
+              <PrintScheduleButton label="Print Schedule" />
+            )}
+          </div>
 
           {events.length > 0 ? (
+            <>
+            {typeof FestivalItineraryBuilder === 'function' && (
+              <FestivalItineraryBuilder
+                title={series.name || 'Poker Series'}
+                events={events}
+                selectedIds={itineraryIds}
+                seriesId={series.id || id}
+                currency={safeSeriesCurrency(series)}
+                onClear={clearItinerary}
+              />
+            )}
+            {events.length > 3 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '12px 0 14px' }}>
+                <input
+                  type="search"
+                  aria-label="Search Series Events"
+                  placeholder="Search Events..."
+                  value={eventSearch}
+                  onChange={e => setEventSearch(e.target.value)}
+                  style={{ flex: '1 1 200px', minHeight: 40, padding: '8px 12px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                />
+                {eventGames.length > 1 && (
+                  <select
+                    aria-label="Filter Series Events By Game"
+                    value={eventGameFilter}
+                    onChange={e => setEventGameFilter(e.target.value)}
+                    style={{ minHeight: 40, padding: '8px 10px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                  >
+                    <option value="all">All Games</option>
+                    {eventGames.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                )}
+                <select
+                  aria-label="Filter Series Events By Buy-In"
+                  value={eventBuyinFilter}
+                  onChange={e => setEventBuyinFilter(e.target.value)}
+                  style={{ minHeight: 40, padding: '8px 10px', background: 'rgba(15,23,42,0.75)', border: '1px solid rgba(148,163,184,0.28)', color: '#f8fafc', fontSize: 13 }}
+                >
+                  <option value="all">All Buy-Ins</option>
+                  <option value="under400">Under $400</option>
+                  <option value="400-1500">$400 - $1,500</option>
+                  <option value="1500+">$1,500+</option>
+                </select>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#cbd5e1', cursor: 'pointer', minHeight: 40 }}>
+                  <input type="checkbox" checked={eventGtdOnly} onChange={e => setEventGtdOnly(e.target.checked)} />
+                  <span>Guaranteed Only</span>
+                </label>
+                {(eventSearch || eventGameFilter !== 'all' || eventBuyinFilter !== 'all' || eventGtdOnly) && (
+                  <button
+                    type="button"
+                    className="action-btn"
+                    onClick={() => { setEventSearch(''); setEventGameFilter('all'); setEventBuyinFilter('all'); setEventGtdOnly(false); }}
+                  >
+                    Reset ({filteredEvents.length}/{events.length})
+                  </button>
+                )}
+              </div>
+            )}
             <div className="events-table-wrap" style={{ overflowX: 'auto' }}>
               <table className="events-table" aria-label="Official Tournament Event Schedule">
                 <caption className="sr-only">
@@ -1476,7 +1820,23 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {events.map((evt, i) => {
+                  {filteredEvents.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} style={{ padding: '24px 16px', textAlign: 'center', color: '#cbd5e1', fontSize: '14px' }}>
+                        <div>No Events Match Your Current Filters.</div>
+                        <button
+                          type="button"
+                          className="action-btn"
+                          style={{ marginTop: '10px' }}
+                          onClick={() => { setEventSearch(''); setEventGameFilter('all'); setEventBuyinFilter('all'); setEventGtdOnly(false); }}
+                        >
+                          Reset Event Filters
+                        </button>
+                      </td>
+                    </tr>
+                  ) : filteredEvents.map((evt, i) => {
+                    const rowCurrency = safeSeriesCurrency(evt) !== 'USD' ? safeSeriesCurrency(evt) : safeSeriesCurrency(series);
+                    const stableItineraryKey = resolveItineraryKey(evt, i);
                     // BUG FIX: Use composite key including strict array index to absolutely prevent 
                     // React Fragment key collisions when two events share the same event_number and name.
                     const evtBaseKey = (evt.event_number != null && evt.event_number !== '') ? evt.event_number : i + 1;
@@ -1493,6 +1853,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                           <td className="event-name">
                             {rowEventLabel}
                             <span className="expand-indicator">{isExpanded ? '\u25B2' : '\u25BC'}</span>
+                            {typeof TournamentValueBadges === 'function' && (
+                              <div style={{ marginTop: '4px' }}>
+                                <TournamentValueBadges tournament={evt} max={2} />
+                              </div>
+                            )}
                           </td>
                           <td className="event-date">
                             <span className="event-date-main">{formatEventDate(evt.start_date)}</span>
@@ -1500,21 +1865,41 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               <span className="event-time-sub">{format12HourTime(evt.start_time) || extractTimeFromName(evt.event_name)}</span>
                             )}
                           </td>
-                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in) : 'TBD'}</td>
-                          <td className="event-gtd">{evt.guarantee ? formatMoney(evt.guarantee) : '--'}</td>
+                          <td className="event-buyin">{evt.buy_in ? formatMoney(evt.buy_in, rowCurrency) : 'TBD'}</td>
+                          <td className="event-gtd">{(evt.guarantee || evt.guaranteed) ? formatMoney(evt.guarantee || evt.guaranteed, rowCurrency) : '--'}</td>
                           <td className="event-game">{evt.game_type ? formatGameType(evt.game_type) : '--'}</td>
                           <td className="event-stack">{evt.starting_stack ? Number(evt.starting_stack).toLocaleString() : '--'}</td>
                           <td className="event-format">{evt.format || '--'}</td>
                           <td className="event-remind">
-                            <button
-                              type="button"
-                              className="event-remind-btn"
-                              data-testid={`series-event-remind-btn-${i}`}
-                              aria-label={`Set Free Reminder For ${rowEventLabel}`}
-                              onClick={(eventObj) => handleEventRemindMe(evt, eventObj)}
-                            >
-                              Remind Me
-                            </button>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="event-remind-btn"
+                                data-testid={`series-event-plan-btn-${i}`}
+                                aria-pressed={itineraryIds.includes(stableItineraryKey)}
+                                onClick={(eventObj) => toggleItineraryEvent(stableItineraryKey, eventObj)}
+                              >
+                                {itineraryIds.includes(stableItineraryKey) ? 'In Plan' : '+ Plan'}
+                              </button>
+                              <button
+                                type="button"
+                                className="event-remind-btn"
+                                data-testid={`series-event-remind-btn-${i}`}
+                                aria-label={`Set Free Reminder For ${rowEventLabel}`}
+                                onClick={(eventObj) => handleEventRemindMe(evt, eventObj)}
+                              >
+                                Remind Me
+                              </button>
+                              <Link
+                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(series?.venue_id || '')}&venue_name=${encodeURIComponent(series?.venue_name || series?.name || '')}&buy_in=${encodeURIComponent(evt.buy_in || '')}&description=${encodeURIComponent(rowEventLabel || '')}`}
+                                className="event-remind-btn"
+                                data-testid={`series-event-log-btn-${i}`}
+                                onClick={(eventObj) => eventObj.stopPropagation()}
+                                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                              >
+                                Log Event
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                         {isExpanded && (
@@ -1537,19 +1922,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                   {evt.buy_in && (
                                     <div className="detail-field">
                                       <span className="detail-label">Buy-In</span>
-                                      <span className="detail-value detail-highlight">{formatMoney(evt.buy_in)}</span>
+                                      <span className="detail-value detail-highlight">{formatMoney(evt.buy_in, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {evt.fee && (
                                     <div className="detail-field">
                                       <span className="detail-label">Fee</span>
-                                      <span className="detail-value">{formatMoney(evt.fee)}</span>
+                                      <span className="detail-value">{formatMoney(evt.fee, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {(evt.guarantee || evt.guaranteed) && (
                                     <div className="detail-field">
                                       <span className="detail-label">Guaranteed</span>
-                                      <span className="detail-value detail-highlight">{formatMoney(evt.guarantee || evt.guaranteed)}</span>
+                                      <span className="detail-value detail-highlight">{formatMoney(evt.guarantee || evt.guaranteed, rowCurrency)}</span>
                                     </div>
                                   )}
                                   {evt.game_type && (
@@ -1611,6 +1996,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <div className="no-events">
               <PokerNearMeConsoleIcon name="calendar" className="series-glyph" />
@@ -1742,6 +2128,10 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             </div>
           )}
         </PokerNearMePanelShell>
+        <SeriesStopDossierPanel
+          record={series || seoSeries}
+          eventCount={events.length}
+        />
       </main>
 
       <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />

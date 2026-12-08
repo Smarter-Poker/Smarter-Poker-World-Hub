@@ -39,6 +39,7 @@ export default async function handler(req, res) {
   // result object (always truthy) — so it returned HTTP 429 on every call,
   // then 500'd after the rename because the symbol became undefined. The
   // canonical applyRateLimit + LIMITS gate replaces it.
+  res.setHeader('Cache-Control', 'private, no-store');
   if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
   } else {

@@ -18,6 +18,8 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
+import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const GROETZINGER_CRITERIA = [
   {
@@ -348,6 +350,7 @@ export default function PokerAsABusinessPage() {
             </Link>
           </div>
         </section>
+        <AcademyContextualBridge topic="poker-as-a-business" />
         <SmarterAccountUnlockGate
           variant="study-deck"
           context="learn-poker-as-a-business"
@@ -569,6 +572,7 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: {} };
     }
   }
+  setPublicSeoHtmlCache(res);
   return { props: {} };
 }
 

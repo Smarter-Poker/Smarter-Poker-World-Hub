@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
+import { ACADEMY_PHASES, ALL_LESSONS } from '../../../content/academy/curriculum';
+import { CHAPTER_NAMES } from '../../../lib/academy/courseContinuation.mjs';
+import styles from './AcademyCourseDesk.module.css';
+
+function lessonPath(lesson) {
+  return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
+}
+
+const chapters = ACADEMY_PHASES.map(phase => {
+  const start = ALL_LESSONS.findIndex(lesson => lesson.phaseId === phase.id) + 1;
+  const count = phase.courses.reduce((sum, course) => sum + course.lessons.length, 0);
+  return { id: phase.id, start, end: start + count - 1 };
+});
+
+export default function AcademyCourseDesk({ continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
+  const router = useRouter();
+  const [input, setInput] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const pageNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
+  const target = ALL_LESSONS[pageNumber - 1];
+  const mayJump = target && courseOrder.canReadLesson(target.id) && (signedIn || target.previewFree);
+  const showError = !target && (submitted || input !== '');
+  const { lesson, isFirstLesson } = continuation;
+  const unknownProgress = signedIn && (courseTransferPending || (isFirstLesson && (!hasProgress || loading || readingPlacePending)));
+  const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
+  const currentPhase = lesson?.phaseId || `phase-${highestUnlockedPhase}`;
+
+  function openPage(event) {
+    event.preventDefault();
+    setSubmitted(true);
+    if (mayJump) router.push(lessonPath(target));
+  }
+
+  return (
+    <>
+      <section className={`sd-panel ${styles.resume}`} aria-labelledby="academy-start">
+        {unknownProgress ? <>
+          <div className={styles.kicker}>Your Place In The Course</div>
+          <h2 id="academy-start" role="status">{loading || readingPlacePending ? 'Loading Your Progress…' : 'Progress Unavailable'}</h2>
+          {!loading && !readingPlacePending && <button type="button" className={`sd-button ${styles.start}`} onClick={onRetry}>Retry Progress</button>}
+        </> : <>
+        <div className={styles.kicker}>{isFirstLesson ? 'Your First Lesson' : 'Your Place In The Course'}</div>
+        {lesson && <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {CHAPTER_NAMES[lesson.phaseNumber - 1]}</div>}
+        <h2 id="academy-start">{lesson?.title || continuation.title}</h2>
+        {page > 0
+          ? <p className={styles.location}>Page {page} Of {ALL_LESSONS.length}{isFirstLesson && ` · ${lesson.durationMin || 4} Min`}</p>
+          : <p className={styles.location}>{continuation.copy}</p>}
+        <Link href={continuation.href} prefetch={false} className={`sd-button sd-primary ${styles.start}`}>
+          {continuation.label} <ArrowRight size={20} aria-hidden="true" />
+        </Link>
+        </>}
+      </section>
+
+      <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
+        <h2 id="academy-overview"><BookOpen size={22} aria-hidden="true" />Course Overview</h2>
+        <section id="academy-jump" className={styles.jump} aria-label="Jump To Page">
+          <form onSubmit={openPage} noValidate>
+            <label htmlFor="academy-page-input">Jump To Page</label>
+            <input id="academy-page-input" aria-label="Page Number" value={input}
+              onChange={event => { setInput(event.target.value); setSubmitted(false); }}
+              type="text" inputMode="numeric" autoComplete="off" placeholder={`1-${ALL_LESSONS.length}`}
+              aria-describedby="academy-page-hint" aria-invalid={showError} />
+            <button type="submit" className="sd-button" disabled={Boolean(target && !mayJump)}>Go</button>
+          </form>
+          <div id="academy-page-hint" className={styles.hint} aria-live="polite" data-invalid={showError || undefined}>
+            {target ? <><strong>Page {pageNumber} · {target.title}</strong><span>Chapter {target.phaseNumber} · {target.courseTitle}</span>
+              {!mayJump && <span>{courseOrder.canReadLesson(target.id) ? 'Sign In To Continue.' : `Complete ${courseOrder.next.title} First.`}</span>}</>
+              : showError ? `Enter A Whole Page Number From 1 To ${ALL_LESSONS.length}.` : null}
+          </div>
+        </section>
+        <ol className={styles.chapters}>
+          {chapters.map((phase, index) => (
+            <li key={phase.id}>
+              <button type="button" onClick={() => onChooseChapter(phase.id)}
+                aria-current={phase.id === currentPhase ? 'step' : undefined}>
+                <strong>{CHAPTER_NAMES[index]}</strong>
+                <span>Pages {phase.start}-{phase.end}</span>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}

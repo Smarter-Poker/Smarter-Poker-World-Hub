@@ -1572,6 +1572,39 @@ class ConfirmedEmptyMarkerTests(unittest.TestCase):
         self.assertEqual(DAEMON.pokeratlas_schedule_confirms_empty(page, "The Dunes"),
                          (False, "empty_marker_names_another_room"))
 
+    def test_no_daily_recurring_schedule_marker_confirms_empty_including_initials(self):
+        # PokerAtlas' second explicit empty-schedule copy ("Although <room> does
+        # not have a daily (recurring) tournament schedule, it does host some
+        # tournaments.") used to log empty_marker_text_unrecognized and leave
+        # rooms like Moneymaker Social Club and West Texas Card House ("WTCH")
+        # stuck in scrape_status = 'error' when the calendar was empty.
+        page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin does not currently run any poker tournaments.",
+            "Although Moneymaker does not have a daily (recurring) tournament schedule, "
+            "it does host some tournaments. See the \"Upcoming Tournaments\" list on this page.",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Moneymaker Social Club"),
+            (True, "matched_no_recurring"),
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(page, "Other Room Casino"),
+            (False, "empty_marker_names_another_room"),
+        )
+        wtch_page = LODGE_EMPTY_PAGE.replace(
+            "We are told that Lodge Austin does not currently run any poker tournaments.",
+            "Although WTCH does not have a daily (recurring) tournament schedule, "
+            "it does host some tournaments.",
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(wtch_page, "West Texas Card House"),
+            (True, "matched_no_recurring"),
+        )
+        self.assertEqual(
+            DAEMON.pokeratlas_schedule_confirms_empty(wtch_page, "Lodge Poker Club"),
+            (False, "empty_marker_names_another_room"),
+        )
+
     def test_marker_outside_the_schedule_section_does_not_count(self):
         page = LODGE_EMPTY_PAGE.replace(
             '<p class="no-tournaments">', '<p class="schedule-note">', 1,
@@ -2648,6 +2681,150 @@ class TestNamespaceHoldsOnlyTestsTests(unittest.TestCase):
         for probe in ("probe_pokeratlas_venue_status.py", "probe_pokeratlas_schedule_parser.py"):
             text = (scripts / probe).read_text(encoding="utf-8")
             self.assertIn('if __name__ == "__main__":', text)
+
+
+class Wave3CollectorHardeningTests(unittest.TestCase):
+    def test_normalize_time_handles_short_and_dotted_meridiems(self):
+        self.assertEqual(DAEMON.normalize_time("7:15p"), "7:15PM")
+        self.assertEqual(DAEMON.normalize_time("11:15p"), "11:15PM")
+        self.assertEqual(DAEMON.normalize_time("12:00 p.m."), "12:00 PM")
+        self.assertEqual(DAEMON.normalize_time("7p"), "7PM")
+        self.assertEqual(DAEMON.normalize_time("11:00 a.m."), "11:00 AM")
+
+    def test_name_tokens_unescapes_html_apostrophes(self):
+        self.assertIn("harrahs", DAEMON._name_tokens("Harrah&#39;s Cherokee"))
+        self.assertIn("binions", DAEMON._name_tokens("Binion&#39;s Gambling Hall"))
+        self.assertIn("ballys", DAEMON._name_tokens("Bally&apos;s Atlantic City"))
+        self.assertNotIn("39", DAEMON._name_tokens("Harrah&#39;s Cherokee"))
+
+    def test_parse_date_accepts_tonight_during_us_evening_after_utc_midnight(self):
+        real_datetime = DAEMON.datetime
+
+        class EveningUtcDatetime(real_datetime):
+            @classmethod
+            def now(cls, tz=None):
+                # 2026-12-02 02:00 UTC = 2026-12-01 9:00 PM ET / 6:00 PM PT
+                return cls(2026, 12, 2, 2, 0, tzinfo=DAEMON.timezone.utc)
+
+        with mock.patch.object(DAEMON, "datetime", EveningUtcDatetime):
+            self.assertEqual(DAEMON.parse_date("Dec 1, 2026"), "2026-12-01")
+            self.assertEqual(DAEMON.parse_date("12/01/2026"), "2026-12-01")
+            self.assertIsNone(DAEMON.parse_date("Nov 30, 2026"))
+
+    def test_exception_only_pokeratlas_page_counts_as_complete_when_calendar_loaded(self):
+        html = (
+            '<section class="tournament-schedule">'
+            '<div class="tournament exception">Holiday Exception</div>'
+            '</section>'
+            '<section class="tournament-calendar"><div class="day"></div></section>'
+            f'<section class="{DAEMON.PA_NEXT_MONTH_SECTION_CLASS}"></section>'
+        )
+        self.assertTrue(
+            DAEMON.pokeratlas_read_is_complete(
+                html, schedule_rows=0, calendar_rows=12, fallback_rows=0, confirmed_empty=False
+            )
+        )
+
+    def test_known_corrupt_amounts_cover_next_year_rollover(self):
+        self.assertIn(2027, DAEMON.KNOWN_CORRUPT_AMOUNTS)
+        self.assertIn("home_game", DAEMON.SKIP_TYPES)
+
+    def test_browser_heal_force_bypasses_stale_cache_probe(self):
+        import browser_heal
+        with mock.patch.object(browser_heal, "browser_present", return_value=True), \
+             mock.patch.object(browser_heal.subprocess, "run") as mock_run:
+            mock_run.return_value = mock.MagicMock(returncode=0, stderr="")
+            self.assertTrue(browser_heal.ensure_browser(log=lambda _: None, force=True))
+            self.assertTrue(mock_run.called, "force=True must invoke playwright install even if stale chromium dir exists")
+
+    def test_parse_pa_html_parses_dollar_k_gtd_without_capturing_buyin(self):
+        html = (
+            '<section class="tournament-schedule">'
+            '<div class="tournament">'
+            '<span class="hour">8:30 AM</span>'
+            '<div class="name"><span>$1K Gtd. NLH</span></div>'
+            '<span class="buy-in">$60</span>'
+            '<span class="type">NLH</span>'
+            '<div class="details">Starting Chips: 20,000 | 20 min levels | Late Reg: Until 10:30 AM '
+            '<a href="/structures/daily-60.pdf">Structure</a></div>'
+            '<ul class="days"><li class="active">Wed</li></ul>'
+            '</div>'
+            '</section>'
+        )
+        rows = DAEMON.parse_pa_html(
+            html, "Fortune Poker Room", 3011, "11111111-1111-4111-8111-111111111111",
+            "https://www.pokeratlas.com/poker-room/fortune-poker-room-renton/tournaments",
+            state="WA",
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["buy_in"], 60)
+        self.assertEqual(row["guaranteed"], 1000)
+        self.assertEqual(row["starting_stack"], 20000)
+        self.assertEqual(row["level_duration_minutes"], 20)
+        self.assertEqual(row["late_registration"], "Until 10:30 AM")
+        self.assertEqual(row["structure_sheet_url"], "https://www.pokeratlas.com/structures/daily-60.pdf")
+
+    def test_extract_guaranteed_amount_supports_high_roller_and_rejects_buyin_echo(self):
+        self.assertEqual(DAEMON.extract_guaranteed_amount("$250K GTD Main Event", buy_in=1500), 250000)
+        self.assertEqual(DAEMON.extract_guaranteed_amount("$1.5M Guaranteed Championship", buy_in=3500), 1500000)
+        self.assertEqual(DAEMON.extract_guaranteed_amount("Guaranteed: $10,000", buy_in=200), 10000)
+        self.assertIsNone(DAEMON.extract_guaranteed_amount("<span>Gtd.</span><span class='buy-in'>$60</span>", buy_in=60))
+        rec = DAEMON.make_rec(
+            "Test Room", 9999, "11111111-1111-4111-8111-111111111111", "Wednesday", "2026-12-02", "11:00 AM", 60, "NLH",
+            None, 60, "$1K Gtd. NLH", "https://www.pokeratlas.com/poker-room/test/tournaments",
+            "pokeratlas", "a" * 64, state="NV", quality="scraped_verified", buyin_labelled=True,
+        )
+        self.assertIsNotNone(rec)
+        self.assertEqual(rec["guaranteed"], 1000)
+
+    def test_merge_pa_next_data_rich_fields_enriches_without_dropping_rows(self):
+        html_recs = [
+            {
+                "venue_id": 1828,
+                "day_of_week": "Monday",
+                "start_time": "7:00PM",
+                "buy_in": 120,
+                "guaranteed": None,
+                "starting_stack": None,
+                "level_duration_minutes": None,
+                "late_registration": None,
+                "structure_sheet_url": None,
+            },
+            {
+                "venue_id": 1828,
+                "day_of_week": "Tuesday",
+                "start_time": "12:00PM",
+                "buy_in": 80,
+                "guaranteed": 2000,
+                "starting_stack": None,
+                "level_duration_minutes": None,
+                "late_registration": None,
+                "structure_sheet_url": None,
+            },
+        ]
+        next_data_recs = [
+            {
+                "venue_id": 1828,
+                "day_of_week": "Monday",
+                "start_time": "7:00 PM",
+                "buy_in": 120,
+                "guaranteed": 5000,
+                "starting_stack": 20000,
+                "level_duration_minutes": 20,
+                "late_registration": "Level 6",
+                "structure_sheet_url": "https://www.pokeratlas.com/structures/mon.pdf",
+            },
+        ]
+        enriched_count = DAEMON.merge_pa_next_data_rich_fields(html_recs, next_data_recs)
+        self.assertGreaterEqual(enriched_count, 1)
+        self.assertEqual(len(html_recs), 2)
+        self.assertEqual(html_recs[0]["starting_stack"], 20000)
+        self.assertEqual(html_recs[0]["level_duration_minutes"], 20)
+        self.assertEqual(html_recs[0]["late_registration"], "Level 6")
+        self.assertEqual(html_recs[0]["guaranteed"], 5000)
+        self.assertEqual(html_recs[0]["structure_sheet_url"], "https://www.pokeratlas.com/structures/mon.pdf")
+        self.assertEqual(html_recs[1]["buy_in"], 80)
 
 
 if __name__ == "__main__":

@@ -54,9 +54,16 @@ function AddDownModal({ show, downForm, setDownForm, onSubmit, onClose }) {
                             </label>
                         </div>
                     )}
-                    {downForm.down_type === 'tournament' && <label>Tournament Name
-                        <input value={downForm.tournament_name || ''} onChange={e => setDownForm({ ...downForm, tournament_name: e.target.value })} />
-                    </label>}
+                    {downForm.down_type === 'tournament' && (
+                        <>
+                            <label>Tournament Name
+                                <input value={downForm.tournament_name || ''} onChange={e => setDownForm({ ...downForm, tournament_name: e.target.value })} />
+                            </label>
+                            <label>Tournament Buy-In ($)
+                                <input type="number" inputMode="decimal" min="0" step="1" placeholder="e.g. 500" value={downForm.tournament_buyin || ''} onChange={e => setDownForm({ ...downForm, tournament_buyin: e.target.value })} />
+                            </label>
+                        </>
+                    )}
                     {playing && <label>Table Number
                         <input value={downForm.table_number || ''} onChange={e => setDownForm({ ...downForm, table_number: e.target.value })} />
                     </label>}

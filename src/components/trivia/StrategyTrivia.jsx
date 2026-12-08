@@ -12,6 +12,7 @@
  */
 
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState, useEffect, useRef } from 'react';
@@ -21,6 +22,7 @@ import { getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import PokerCardSvg from './PokerCardSvg';
 import {
     calculateDiamonds,
     DAILY_DIAMOND_CAPS,
@@ -48,6 +50,7 @@ import TriviaConsole from './console/TriviaConsole';
 import TriviaHelpButton from './TriviaHelpButton';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
+const TriviaKeyboardShortcutsModal = dynamic(() => import('./TriviaKeyboardShortcutsModal'), { ssr: false });
 import { VipUpgradePrompt } from '../vip/VipKit';
 import ResponsiveModeArt from './console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_CASH, TRIVIA_INTRO_ART_GTO, TRIVIA_INTRO_ART_ICM, TRIVIA_INTRO_ART_MTT } from '../../config/triviaIntroArt.mjs';
@@ -169,25 +172,15 @@ function PlayingCard({ card, size = 'inline' }) {
         c: { file: 'clubs', label: 'Clubs' },
     };
     const config = SUIT_CONFIG[suit] || SUIT_CONFIG.s;
-
-    const sizes = {
-        inline: { width: 18, height: 26 },
-        small: { width: 36, height: 50 },
-        medium: { width: 52, height: 72 },
-        large: { width: 68, height: 94 },
-    };
-    const s = sizes[size] || sizes.inline;
-    const fileRank = rank === 'T' ? '10' : rank.toLowerCase();
+    const svgSize = size === 'inline' ? 'mini' : size === 'small' ? 'hero' : 'board';
 
     return (
-        <img
+        <PokerCardSvg
+            rank={rank}
+            suit={config.file}
+            size={svgSize}
             className="strategy-playing-card"
-            src={`/cards/optimized/${config.file}_${fileRank}.png`}
-            alt={`${rank} Of ${config.label}`}
-            width={s.width}
-            height={s.height}
-            loading="lazy"
-            decoding="async"
+            title={`${rank} Of ${config.label}`}
         />
     );
 }
@@ -927,7 +920,20 @@ export default function StrategyTrivia({ mode }) {
         };
         tick();
         const intervalId = window.setInterval(tick, 250);
-        return () => window.clearInterval(intervalId);
+        const onVisibility = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                tick();
+            }
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibility);
+        }
+        return () => {
+            window.clearInterval(intervalId);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibility);
+            }
+        };
     }, [currentQuestion?.id, gameState, hasAuthoritativeShotClock, showResult, timerDeadlineMs]);
 
     useEffect(() => {
@@ -1139,6 +1145,9 @@ export default function StrategyTrivia({ mode }) {
         if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
         if (!isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+                return;
+            }
             void nextQuestion();
         }, 1100);
         return () => window.clearTimeout(timer);
@@ -1155,6 +1164,7 @@ export default function StrategyTrivia({ mode }) {
                     <TriviaConsole title={config.title} eyebrow="Strategy Table" pill="Loading" titleAs="h1">
                         <TriviaSkeleton label={`Loading ${config.title}`} />
                     </TriviaConsole>
+                    <TriviaKeyboardShortcutsModal />
                 </main>
             </PageTransition>
         );
@@ -1793,6 +1803,7 @@ export default function StrategyTrivia({ mode }) {
                         );
                     })()}
                     </TriviaConsole>
+                    <TriviaKeyboardShortcutsModal />
                 </main>
             </div>
         </PageTransition>

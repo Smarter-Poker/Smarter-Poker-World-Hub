@@ -11,6 +11,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { heroIsInPosition } from '../../../src/engines/positionOrder';
@@ -180,8 +181,10 @@ export default async function handler(req, res) {
       res.setHeader('Vary', 'Authorization');
       // Only POST
       if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
+      if (!applyRateLimit(req, res, LIMITS.write)) return;
 
       // Body size guard — board/position data is bounded
       const bodySize = JSON.stringify(req.body || {}).length;
@@ -232,6 +235,7 @@ export default async function handler(req, res) {
                   status: 'solved',
                   source: 'training_solver_artifact_catalog',
                   matchQuality: 'exact_root_node',
+                  artifactId: exact.row.id || null,
                   scenarioHash: exact.row.scenario_hash,
                   message: 'Aggregated frequencies from one identity-validated, provenance-audited root decision.',
                   solution: {

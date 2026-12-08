@@ -91,6 +91,7 @@ const DIGEST_LABEL = {
     notice_board_reply: 'notice board replies',
     cashout_overdue: 'unfulfilled payouts',
     cashout_prebreach_warning: 'pending payout reminders',
+    invoice_reminder: 'invoice reminders',
     table_invite: 'table invites',
     tournament_starting: 'tournaments starting',
     // Raw event string again: the engine writes `tournament_resumed` after the
@@ -98,6 +99,8 @@ const DIGEST_LABEL = {
     // inside the gate, after this lookup.
     tournament_resumed: 'tournaments resumed',
     trivia_nightly_reminder: 'trivia nightly reminders',
+    trivia_round_open: 'live trivia rounds',
+    trivia_nightly_invite: 'nightly trivia invites',
     // Keyed on the RAW event string, which is what carrier.event holds -- the
     // engine writes `waitlist_seat_open`, and the alias to `seat_open` happens
     // later, inside the gate. Without this entry the commonest notification on
@@ -131,10 +134,28 @@ const DIGEST_LABEL = {
 const EVENT_TTL_SECONDS = {
     waitlist_seat_open: 3 * 60 + 30,
     waitlist_offer_expired: 10 * 60,
-    // 7:45 PM CT reminder for the 8:00 PM CT Tonight at 8 Trivia Nightly;
-    // expire shortly after start so reconnecting phones never buzz hours later.
-    trivia_nightly_reminder: 20 * 60,
+    // 7:57 PM CT reminder for the 8:00 PM CT Tonight at 8 Trivia Nightly;
+    // expires once Round 1's 5-minute window closes (3 + 5 = 8 min) so
+    // reconnecting phones never buzz after elimination.
+    trivia_nightly_reminder: 8 * 60,
+    // Each Nightly Trivia round window is 5 minutes (300s); expire at close.
+    trivia_round_open: 5 * 60,
+    // Default TTL for Nightly acquisition invites (7:30 PM CT 30-min call).
+    // Noon invites override to 8h in resolveEventTtlSeconds() so they expire at 8 PM CT.
+    trivia_nightly_invite: 30 * 60,
 };
+
+function resolveEventTtlSeconds(row) {
+    if (!row || typeof row.event !== 'string') return undefined;
+    if (
+        row.event === 'trivia_nightly_invite'
+        && typeof row.tag === 'string'
+        && row.tag.startsWith('trivia_nightly_invite:noon:')
+    ) {
+        return 8 * 60 * 60;
+    }
+    return EVENT_TTL_SECONDS[row.event];
+}
 
 // Notifications that REPLACE a banner rather than announcing something new.
 // They share a tag with the thing they supersede (the mirror trigger groups
@@ -509,7 +530,7 @@ async function handler(req, res) {
             // three minutes; without this the push service holds it for a day
             // and delivers it to a phone that reconnects long after the seat
             // was given away.
-            const ttl = EVENT_TTL_SECONDS[row.event];
+            const ttl = resolveEventTtlSeconds(row);
             if (typeof ttl === 'number') {
                 // `expiresAt` rides along so the service worker can close a
                 // banner that outlived its offer while the device was awake —

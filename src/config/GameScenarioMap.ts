@@ -117,7 +117,7 @@ const SPINS_MAP: GameScenarioConfig[] = [
     { gameId: 'spins-003', scenarioLevels: [2], spotTypes: ['rfi'], positions: ['BTN'], stackDepths: [20, 40], notes: 'Button Limp - BTN trap strategies' },
     { gameId: 'spins-004', scenarioLevels: [1, 2, 3, 4], spotTypes: ['rfi', 'bb_defense', 'vs3bet'], stackDepths: [20], notes: 'SNG Endgame - final 2 HU battles' },
     { gameId: 'spins-005', scenarioLevels: [1, 2, 3], spotTypes: ['rfi', 'bb_defense'], stackDepths: [20, 40, 100], notes: 'Phase Shifting - stack depth transitions' },
-    { gameId: 'spins-006', scenarioLevels: [1, 2, 4], spotTypes: ['rfi', 'vs3bet'], stackDepths: [20, 40], notes: 'Limb Trap - limp-call lines' },
+    { gameId: 'spins-006', scenarioLevels: [1, 2, 4], spotTypes: ['rfi', 'vs3bet'], stackDepths: [20, 40], notes: 'Limp Trap - limp-call lines' },
     { gameId: 'spins-007', scenarioLevels: [1, 2, 3], spotTypes: ['rfi', 'bb_defense'], stackDepths: [20], notes: '50/50 Survival - extreme SNG ICM' },
     { gameId: 'spins-008', scenarioLevels: [1, 2], spotTypes: ['rfi'], stackDepths: [20], notes: 'Aggression Mode - constant pressure play' },
     { gameId: 'spins-009', scenarioLevels: [4], spotTypes: ['vs3bet'], stackDepths: [20], notes: 'Chip Lead Lock - protecting the lead with 3bet defense' },

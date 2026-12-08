@@ -26,6 +26,7 @@ import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
   LEARN_PATH,
   LEARN_URL,
@@ -138,6 +139,16 @@ export default function LearnIndex({ count, groups }) {
             />
           </div>
 
+          <AcademyPublicEntryBanner
+            topic="learn"
+            title="Never Played Poker Before? Go Zero To Hero In 30 Days."
+            subtitle="Follow A Structured 5-Phase Beginner Path With Guided Lessons, Interactive Practice Labs, And A Play-Credit Felt Table Built For New Players."
+            ctaHref="/hub/poker-academy"
+            ctaLabel="Start Day 1 - Free"
+            secondaryHref="/hub/training/academy/felt-lab"
+            secondaryLabel="Try Felt Lab"
+          />
+
           <p style={styles.lead}>
             {count} Free Poker Strategy Lessons, Each One A Complete Answer To A Single Question With The Chart Or
             Table On The Page. Nothing Is Behind A Sign In: Read The Answer First, Then Practise It In The Matching
@@ -192,6 +203,8 @@ export default function LearnIndex({ count, groups }) {
           <section style={{ marginTop: 36, marginBottom: 24, padding: 20, background: '#0a1a2b', border: '1px solid #2b4663', borderRadius: 0 }}>
             <h2 style={styles.h2}>Explore All Smarter.Poker Strategy &amp; Authority Hubs</h2>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+              <Link href="/hub/poker-academy" style={styles.tocLink}>Free 100-Lesson Poker Academy</Link>
+              <Link href="/hub/training/academy/felt-lab" style={styles.tocLink}>The Felt Lab Practice Table</Link>
               <Link href="/learn/hands" style={styles.tocLink}>169 Starting Hand Encyclopedia</Link>
               <Link href="/learn/matchups" style={styles.tocLink}>25 Canonical All-In Hand Matchups</Link>
               <Link href="/learn/positions" style={styles.tocLink}>9-Seat Poker Position Encyclopedia</Link>

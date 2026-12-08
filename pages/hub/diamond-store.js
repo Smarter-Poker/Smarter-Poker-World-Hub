@@ -3909,8 +3909,8 @@ export default function DiamondStorePage({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        padding: 20,
-                        zIndex: 9999,
+                        padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
+                        zIndex: 10120,
                       }}
                     >
                       <div
@@ -4060,7 +4060,7 @@ export default function DiamondStorePage({
                   {vipProductCopy && <section className={vipStyles.productGuide} aria-labelledby="vip-guide-title">
                     <h2 id="vip-guide-title">{vipProductCopy.sectionHeading}</h2>
                     <p>{vipProductCopy.summary}</p>
-                    <p>Explore The Included <Link href="/hub/training">Poker Training Tools</Link> And <Link href="/hub/club-arena/">Club Arena</Link> Features, Or <Link href="/hub/vip-membership/compare">Compare VIP Membership Benefits</Link> Before Choosing A Term.</p>
+                    <p>Explore The Included <Link href="/hub/training">Poker Training Tools</Link> And <a href="/hub/club-arena/">Club Arena</a> Features, Or <Link href="/hub/vip-membership/compare">Compare VIP Membership Benefits</Link> Before Choosing A Term.</p>
                     <h3>Other VIP Memberships And Gifts</h3>
                     <nav className={vipStyles.relatedOptions} aria-label="Related VIP Memberships And Gifts">
                       {vipProductCopy.relatedLinks.map(link => <Link key={link.href} href={link.href} className={vipStyles.action}>{link.label}</Link>)}
@@ -4235,7 +4235,7 @@ export default function DiamondStorePage({
                         <div className={shellStyles.casinoDataCard} style={styles.overviewCard}>
                           <h3 style={styles.overviewCardTitle}>Diamond Rewards</h3>
                           <p style={styles.overviewCardText}>
-                            Earn Diamonds Through Daily Logins, Training, Social Engagement, And
+                            Earn Diamonds Through Funded Missions, Training, Social Engagement, And
                             Referrals.
                             <strong style={{ color: SD_CYAN }}>
                               {' '}
@@ -4686,7 +4686,8 @@ export default function DiamondStorePage({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        zIndex: 9999,
+                        padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
+                        zIndex: 10120,
                       }}
                     >
                       <div
@@ -6259,11 +6260,11 @@ export default function DiamondStorePage({
                               style={{
                                 position: 'fixed',
                                 inset: 0,
-                                zIndex: 9999,
+                                zIndex: 10120,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                padding: 20,
+                                padding: 'max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px))',
                                 background: 'rgba(4, 13, 24, 0.82)',
                               }}
                             >

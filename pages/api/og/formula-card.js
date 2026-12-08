@@ -200,7 +200,7 @@ export default function handler(req, res) {
   });
 
   res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
   res.setHeader('Access-Control-Allow-Origin', '*');
   return res.status(200).send(svg);
 }

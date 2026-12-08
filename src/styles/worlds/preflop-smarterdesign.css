@@ -498,174 +498,6 @@ body.world-preflop-charts .preflop-tool-button {
     cursor: pointer;
 }
 
-/* Mode launch card (CSS enter animation keyed by mode; no framer-motion in
-   the menu chunk). Full-bleed hero artwork header above clean stats & CTA. */
-body.world-preflop-charts .preflop-launch-card {
-    position: relative;
-    max-width: 640px;
-    margin: 0 auto 18px;
-    padding: 0;
-    overflow: hidden;
-    border: 2px solid color-mix(in srgb, var(--launch-color) 30%, transparent);
-    border-radius: 0;
-    background: #061220;
-    text-align: center;
-    animation: preflopLaunchEnter 0.25s ease-out both;
-}
-
-body.world-preflop-charts .preflop-launch-hero {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 7;
-    max-height: 240px;
-    overflow: hidden;
-    border-bottom: 1px solid rgba(134, 218, 255, 0.22);
-    background: #040b14;
-}
-
-body.world-preflop-charts .preflop-launch-hero img {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: cover;
-    object-position: center;
-}
-
-body.world-preflop-charts .preflop-launch-hero-scrim {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(
-        180deg,
-        rgba(4, 12, 22, 0.08) 0%,
-        rgba(4, 12, 22, 0.22) 55%,
-        rgba(5, 14, 24, 0.94) 100%
-    );
-}
-
-body.world-preflop-charts .preflop-launch-body {
-    padding: 18px 20px 22px;
-}
-
-@keyframes preflopLaunchEnter {
-    from { opacity: 0; transform: translateY(12px) scale(0.99); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-body.world-preflop-charts .preflop-launch-difficulty {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 2;
-    padding: 5px 11px;
-    border: 1px solid;
-    border-radius: 0;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-}
-
-body.world-preflop-charts .preflop-launch-title {
-    margin: 0 0 10px;
-    font-size: 24px;
-    font-weight: 800;
-    color: var(--launch-color);
-    letter-spacing: 0.04em;
-}
-
-body.world-preflop-charts .preflop-launch-desc {
-    max-width: 380px;
-    margin: 0 auto 20px;
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.65);
-    line-height: 1.6;
-}
-
-body.world-preflop-charts .preflop-launch-stats {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 24px;
-}
-
-body.world-preflop-charts .preflop-launch-stats > div {
-    min-width: 90px;
-    padding: 8px 14px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.3);
-    text-align: center;
-}
-
-body.world-preflop-charts .preflop-launch-stats span {
-    display: block;
-    margin-bottom: 2px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.5);
-}
-
-body.world-preflop-charts .preflop-launch-stats strong {
-    font-size: 13px;
-    color: #fff;
-}
-
-body.world-preflop-charts .preflop-launch-best {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    margin-bottom: 16px;
-    padding: 8px 16px;
-    border: 1px solid rgba(134, 218, 255, 0.2);
-    border-radius: 10px;
-    background: rgba(134, 218, 255, 0.08);
-    color: #86daff;
-    font-size: 12px;
-}
-
-body.world-preflop-charts .preflop-launch-best span {
-    color: rgba(255, 255, 255, 0.6);
-    font-weight: 600;
-}
-
-body.world-preflop-charts .preflop-launch-best strong {
-    font-family: var(--font-rajdhani, 'Arial Narrow'), 'Arial Narrow', sans-serif;
-    font-size: 14px;
-    font-weight: 800;
-}
-
-body.world-preflop-charts .preflop-launch-best em {
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 12px;
-    font-style: normal;
-    font-weight: 800;
-}
-
-body.world-preflop-charts .preflop-launch-button {
-    min-height: 52px;
-    padding: 14px 40px;
-    border: none;
-    border-radius: 14px;
-    background: linear-gradient(135deg, var(--launch-from), var(--launch-to));
-    color: #fff;
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    box-shadow: 0 4px 20px color-mix(in srgb, var(--launch-color) 20%, transparent);
-    transition: filter 0.2s ease;
-}
-
-body.world-preflop-charts .preflop-launch-button:hover,
-body.world-preflop-charts .preflop-launch-button:active,
-body.world-preflop-charts .preflop-launch-button:focus-visible {
-    filter: brightness(1.1);
-}
-
 /* Leaderboard / daily panels on the menu */
 body.world-preflop-charts .preflop-board-panel {
     max-width: 800px;
@@ -2365,14 +2197,6 @@ body.world-preflop-charts .preflop-ai-overlay-sub {
         min-height: 108px;
     }
 
-    body.world-preflop-charts .preflop-launch-card {
-        padding: 0;
-    }
-
-    body.world-preflop-charts .preflop-launch-body {
-        padding: 16px 14px 18px;
-    }
-
     body.world-preflop-charts .preflop-board-panel {
         padding: 16px 12px;
     }
@@ -3557,8 +3381,7 @@ body.world-preflop-charts .preflop-range-lab :is(button, [tabindex='0']):focus-v
 @media (prefers-reduced-motion: reduce) {
     
     body.world-preflop-charts .preflop-skel,
-    .preflop-subpage .preflop-skel,
-    body.world-preflop-charts .preflop-launch-card {
+    .preflop-subpage .preflop-skel {
         animation: none;
     }
 
@@ -3967,7 +3790,6 @@ body.world-preflop-charts :is(
     .preflop-board-panel.is-green,
     .preflop-board-panel.is-daily-casino,
     .preflop-daily-card,
-    .preflop-launch-card,
     .preflop-game-notice,
     .scenario-filter-console,
     .preflop-lab-briefing,
@@ -4004,13 +3826,11 @@ body.world-preflop-charts :is(
     .preflop-primer,
     .preflop-board-panel,
     .preflop-daily-card,
-    .preflop-launch-card,
     .scenario-filter-console,
     .preflop-lab-briefing,
     .preflop-lab-matrix-panel
 )::before,
 body.world-preflop-charts :is(
-    .preflop-launch-card,
     .preflop-circuit-status,
     .scenario-filter-console,
     .preflop-board-panel
@@ -4019,17 +3839,10 @@ body.world-preflop-charts :is(
     display: none;
 }
 
-body.world-preflop-charts .preflop-launch-card {
-    border-radius: 0;
-    max-width: 640px;
-    padding: 0;
-}
-
 /* ── 2. Type: white titles, silver body, ice kickers ───────────────────── */
 body.world-preflop-charts :is(
     .preflop-smart-copy h2,
     .preflop-level-toolbar h3,
-    .preflop-launch-title,
     .preflop-board-heading h2,
     .preflop-board-panel.is-daily-casino .preflop-board-heading h2,
     .preflop-board-challenge-head strong,
@@ -4057,7 +3870,6 @@ body.world-preflop-charts :is(
 
 body.world-preflop-charts :is(
     .preflop-smart-copy h2,
-    .preflop-launch-title,
     .preflop-board-heading h2,
     .preflop-primer-heading h2,
     .preflop-lab-briefing h2
@@ -4091,7 +3903,6 @@ body.world-preflop-charts :is(
 
 body.world-preflop-charts :is(
     .preflop-smart-copy > p,
-    .preflop-launch-desc,
     .preflop-board-heading p,
     .preflop-board-challenge > p,
     .preflop-board-empty p,
@@ -4116,7 +3927,6 @@ body.world-preflop-charts :is(
     .preflop-level-number,
     .preflop-level-node > span,
     .preflop-circuit-stat strong,
-    .preflop-launch-stats strong,
     .preflop-board-rank strong,
     .preflop-recent-stats strong,
     .preflop-recent-score strong,
@@ -4190,7 +4000,6 @@ body.world-preflop-charts :is(
     .preflop-tab-rail button[aria-selected='true'],
     .preflop-tab-rail button[aria-pressed='true'],
     .preflop-primary-cta,
-    .preflop-launch-button,
     .preflop-board-start,
     .preflop-board-panel.is-daily-casino .preflop-board-start,
     .preflop-daily-card > button,
@@ -4221,7 +4030,6 @@ body.world-preflop-charts :is(
 
 body.world-preflop-charts :is(
     .preflop-primary-cta,
-    .preflop-launch-button,
     .preflop-board-start,
     .preflop-lab-submit,
     .preflop-daily-card > button,
@@ -4243,7 +4051,6 @@ body.world-preflop-charts :is(
     .preflop-subpage-nav a,
     .preflop-tab-rail button,
     .preflop-primary-cta,
-    .preflop-launch-button,
     .preflop-board-start,
     .preflop-lab-submit,
     .preflop-subpage-primary-cta,
@@ -4263,7 +4070,6 @@ body.world-preflop-charts :is(
     .preflop-board-modes button,
     .preflop-board-actions button,
     .preflop-primary-cta,
-    .preflop-launch-button,
     .preflop-lab-submit,
     .preflop-lab-result-actions button,
     .preflop-lab-edit-tools button,
@@ -4393,7 +4199,6 @@ body.world-preflop-charts .preflop-subpage-nav a[aria-current='page'] svg {
 /* ── 4. Readouts: chrome-stat tiles with tabular figures ───────────────── */
 body.world-preflop-charts :is(
     .preflop-circuit-stat,
-    .preflop-launch-stats > div,
     .preflop-board-rank > div,
     .preflop-board-challenge-meta > div,
     .preflop-recent-stats > div,
@@ -4442,7 +4247,6 @@ body.world-preflop-charts .preflop-grade-chip .preflop-grade-letter {
 
 body.world-preflop-charts :is(
     .preflop-circuit-stat small,
-    .preflop-launch-stats span,
     .preflop-board-rank span,
     .preflop-board-challenge-meta span,
     .preflop-recent-stats span,
@@ -4462,7 +4266,6 @@ body.world-preflop-charts :is(
 
 body.world-preflop-charts :is(
     .preflop-circuit-stat > svg,
-    .preflop-launch-best svg,
     .preflop-mastery-icon,
     .preflop-board-heading svg,
     .preflop-board-challenge-head svg,
@@ -4647,31 +4450,7 @@ body.world-preflop-charts .preflop-recent-grade {
     font-family: var(--pcsd-type);
 }
 
-/* ── 5. Launch card, Rankings and Daily panels ─────────────────────────── */
-body.world-preflop-charts .preflop-launch-difficulty {
-    border: 2px solid transparent;
-    border-radius: 0;
-    border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 3px stretch;
-    background: rgba(6, 17, 30, 0.9);
-    color: var(--pcsd-ice);
-    font-family: var(--pcsd-type);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-}
-
-body.world-preflop-charts .preflop-launch-best {
-    border: 3px solid transparent;
-    border-radius: 0;
-    border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
-    background: var(--pcsd-navy);
-    color: var(--pcsd-silver);
-}
-
-body.world-preflop-charts .preflop-launch-best strong {
-    color: var(--pcsd-text);
-    font-family: var(--pcsd-type);
-}
-
+/* ── 5. Rankings and Daily panels ──────────────────────────────────────── */
 body.world-preflop-charts .preflop-board-heading > svg {
     color: var(--pcsd-ice);
 }

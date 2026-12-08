@@ -37,6 +37,7 @@ import { FEED_TOPICS } from '../../../src/lib/socialTopics';
 import { rankFeedPage } from '../../../src/lib/feedRanking';
 import { displayMetadata } from '../../../src/lib/socialPostShape';
 import { homeGamePagePublicFlags } from '../../../src/lib/home-games/socialPrivacyServer.mjs';
+import { fetchLiveSnapshotsForPages } from '../../../src/lib/social/clubLiveSnapshot.mjs';
 
 const POST_SCAN_SIZE = 100;
 const MAX_POST_SCAN_ROWS = 5_000;
@@ -508,6 +509,7 @@ export async function readSafePostWindow(offset, limit, options = {}) {
         : FEED_AUTHOR_CAP;
     const posts = [];
     const countByAuthor = new Map();
+    const mirroredPagesById = options.mirroredPagesById instanceof Map ? options.mirroredPagesById : null;
     let rawOffset = offset;
     let scanned = 0;
     // The tab and topic predicates live INSIDE the PostgREST query so the raw
@@ -540,10 +542,15 @@ export async function readSafePostWindow(offset, limit, options = {}) {
         let homePageFlags = new Map();
         if (mirroredPageIds.length) {
             const pageParams = new URLSearchParams({
-                select: 'id,page_type,is_public,linked_entity_type,linked_entity_id',
+                select: 'id,page_type,is_public,linked_entity_type,linked_entity_id,name,slug,avatar_url,linked_venue_id',
                 id: `in.(${mirroredPageIds.join(',')})`,
             });
             const mirroredPages = await supaFetch(`/social_pages?${pageParams}`);
+            if (mirroredPagesById) {
+                for (const mp of mirroredPages || []) {
+                    if (mp?.id) mirroredPagesById.set(mp.id, mp);
+                }
+            }
             homePageFlags = await homeGamePagePublicFlags(mirroredPages, (ids) => {
                 const groupParams = new URLSearchParams({ select: 'id,is_active,is_private', id: `in.(${ids.join(',')})` });
                 return supaFetch(`/commander_home_groups?${groupParams}`);
@@ -663,9 +670,32 @@ export default async function handler(req, res) {
             });
         }
 
-        // ── 2. Parallel: profiles + likes for this page + bookmarks ──────────
+        // ── 2. Parallel: profiles + likes for this page + bookmarks + live club summaries ──────────
         const postIds = posts.map(p => p.id);
         const authorIds = [...new Set(posts.map(p => p.author_id).filter(Boolean))];
+        const clubPageIds = [...new Set(posts.map(p => p.metadata?.source_page_id).filter(id => UUID_RE.test(String(id || ''))))];
+
+        // Start club page identity + live floor summary concurrently with the batch below (non-blocking)
+        const clubMetaPromise = clubPageIds.length > 0
+            ? (async () => {
+                try {
+                    const pageParams = new URLSearchParams({
+                        select: 'id,name,slug,avatar_url,linked_venue_id,linked_entity_type,linked_entity_id,page_type',
+                        id: `in.(${clubPageIds.join(',')})`,
+                    });
+                    const pageRows = await supaFetch(`/social_pages?${pageParams}`);
+                    const byId = new Map((pageRows || []).filter(r => r?.id).map(r => [r.id, r]));
+                    const { createClient } = await import('../../../src/lib/supabaseServerClient');
+                    const { url: su, key: sk } = getSupaConfig();
+                    const sb = createClient(su, sk);
+                    const snapshots = await fetchLiveSnapshotsForPages(sb, pageRows || []);
+                    return { byId, snapshots };
+                } catch (e) {
+                    console.warn('[API/feed] club live snapshots unavailable:', e?.message || e);
+                    return { byId: new Map(), snapshots: new Map() };
+                }
+            })()
+            : Promise.resolve({ byId: new Map(), snapshots: new Map() });
 
         const [profilesData, likesData, ownLikesData, bookmarksData, playedWithResult] = await Promise.all([
             // Profiles for all authors on this page
@@ -696,6 +726,9 @@ export default async function handler(req, res) {
             readPlayedWith(userId),
         ]);
         const { playedWith, ranked } = playedWithResult;
+        const clubMetaResult = await clubMetaPromise;
+        const mirroredPagesById = clubMetaResult?.byId || new Map();
+        const clubLiveSnapshots = clubMetaResult?.snapshots || new Map();
 
         // ── 3. Build lookup maps ─────────────────────────────────────────────
         const profileMap = {};
@@ -725,6 +758,19 @@ export default async function handler(req, res) {
                 ? [`https://www.youtube.com/watch?v=${postYouTubeId(p)}`]
                 : (p.media_urls || []);
 
+            const sourcePageId = UUID_RE.test(String(meta.source_page_id || '')) ? meta.source_page_id : null;
+            const resolvedPage = sourcePageId ? mirroredPagesById?.get(sourcePageId) || null : null;
+            const clubPage = sourcePageId
+                ? {
+                    id: sourcePageId,
+                    slug: resolvedPage?.slug || null,
+                    name: resolvedPage?.name || meta.page_name || null,
+                    avatar_url: resolvedPage?.avatar_url || meta.page_avatar_url || null,
+                    linked_venue_id: resolvedPage?.linked_venue_id || null,
+                    live_summary: clubLiveSnapshots?.get(String(sourcePageId)) || null,
+                }
+                : null;
+
             return {
                 id: p.id,
                 authorId: p.author_id,
@@ -750,6 +796,8 @@ export default async function handler(req, res) {
                 // Only the keys the UI renders; never origin_type. A horse's
                 // post and a human's carry the same shape (socialPostShape.js).
                 metadata: displayMetadata(meta),
+                isClubPagePost: Boolean(sourcePageId),
+                clubPage,
                 playback_type: p.playback_type,
                 topic: p.topic,
                 topics: Array.isArray(p.topics) ? p.topics : [],
@@ -764,9 +812,9 @@ export default async function handler(req, res) {
                 eligibilityExpiresAt: p.eligibility_expires_at || null,
                 author: {
                     // Never the author's legal name (owner-only, ruling 25).
-                    name: meta.page_name || profile?.display_name || profile?.username || 'Player',
+                    name: clubPage?.name || meta.page_name || profile?.display_name || profile?.username || 'Player',
                     username: profile?.username || null,
-                    avatar: meta.page_avatar_url || profile?.avatar_url || null,
+                    avatar: clubPage?.avatar_url || meta.page_avatar_url || profile?.avatar_url || null,
                 },
             };
         });

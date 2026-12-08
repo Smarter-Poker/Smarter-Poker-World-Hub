@@ -10,6 +10,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { gameShortLabel } from '../../../src/components/poker-near-me/normalize-game';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import {
   PNM_TRUTH_CONTRACT_VERSION,
@@ -164,24 +165,38 @@ export default async function handler(req, res) {
     // ascending + .limit() meant that once a venue exceeded the cap inside the
     // 28-day window the prediction was built entirely from the stalest data and
     // stopped responding to current traffic.
-    let query = supabase
-      .from('game_live_history')
-      .select('venue_name, game_type, stakes, tables, waiting, source, batch_id, snapshot_time')
-      .gte('snapshot_time', fourWeeksAgo)
-      .in('source', QUALIFIED_OBSERVED_SOURCES)
-      .gt('tables', 0)
-      .order('snapshot_time', { ascending: false });
+    // Page through PostgREST's 1,000-row response cap so high-traffic rooms
+    // (10+ games x 48 snapshots/day) do not silently truncate at ~2 days and
+    // falsely fail the 7-distinct-day coverage gate.
+    const PAGE_SIZE = 1000;
+    const MAX_PAGES = 5;
+    let data = [];
+    let error = null;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      let pageQuery = supabase
+        .from('game_live_history')
+        .select('venue_name, game_type, stakes, tables, waiting, source, batch_id, snapshot_time')
+        .gte('snapshot_time', fourWeeksAgo)
+        .in('source', QUALIFIED_OBSERVED_SOURCES)
+        .gt('tables', 0)
+        .order('snapshot_time', { ascending: false });
 
-    if (resolvedVenueName) {
-      const likeSafe = resolvedVenueName.replace(/[%_\\]/g, '').trim().slice(0, 100);
-      if (likeSafe) query = query.ilike('venue_name', likeSafe);
-    } else if (safeVenueId) {
-      // Non-numeric venue_id: treat it as a literal bravo_slug. Exact match only —
-      // the old `ilike %slug%` half matched unrelated venues.
-      query = query.eq('bravo_slug', safeVenueId);
+      if (resolvedVenueName) {
+        const likeSafe = resolvedVenueName.replace(/[%_\\]/g, '').trim().slice(0, 100);
+        if (likeSafe) pageQuery = pageQuery.ilike('venue_name', likeSafe);
+      } else if (safeVenueId) {
+        pageQuery = pageQuery.eq('bravo_slug', safeVenueId);
+      }
+
+      const { data: pageRows, error: pageErr } = await pageQuery.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+      if (pageErr) {
+        error = pageErr;
+        break;
+      }
+      if (!pageRows || pageRows.length === 0) break;
+      data = data.concat(pageRows);
+      if (pageRows.length < PAGE_SIZE) break;
     }
-
-    const { data, error } = await query.limit(5000);
     if (error) {
       if (error.code === '42P01' || error.code === '42703') {
         // Table or column doesn't exist yet — graceful empty state
@@ -316,8 +331,7 @@ export default async function handler(req, res) {
         }
       : null;
 
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-    return res.status(200).json({
+    const predPayload = {
       success: true,
       venue_id: safeVenueId || null,
       venue_filter: safeVenue || null,
@@ -331,6 +345,12 @@ export default async function handler(req, res) {
       predictions,
       summary,
       analyzed_at: new Date().toISOString(),
+    };
+    const { analyzed_at: _omitPredTs, ...predHashBase } = predPayload;
+    return sendJsonWithEtag(req, res, predPayload, {
+      prefix: 'gpred',
+      cacheControl: 'public, s-maxage=300, stale-while-revalidate=600',
+      hashSource: predHashBase,
     });
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }

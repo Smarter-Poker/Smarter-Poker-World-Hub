@@ -790,7 +790,8 @@ export default function CommanderLayout({ children, title }) {
         }
 
         /* Shared approved chrome/leather presentation; this sticky wrapper stays
-           in normal flow, so its native height reserves the page's header space. */
+           in normal flow, so its native height reserves the page's header space.
+           Opaque backing includes the safe-area band, matching UniversalHeader. */
         .cmd-approved-header {
           position: sticky;
           top: 0;
@@ -801,12 +802,20 @@ export default function CommanderLayout({ children, title }) {
           padding-left: env(safe-area-inset-left, 0px);
           padding-right: env(safe-area-inset-right, 0px);
           overflow: hidden;
-          background: transparent;
+          background: #000000;
           line-height: 0;
           isolation: isolate;
         }
         @media (display-mode: standalone), (display-mode: fullscreen) {
           .cmd-approved-header { padding-top: max(env(safe-area-inset-top, 0px), 24px); }
+        }
+        /* Legacy Home Screen icons (installed with black-translucent) run the
+           page under the status bar, where iOS 26+ blurs about 43pt past it.
+           Same clearance as UniversalHeader: zero when the inset is 0. */
+        @supports (-webkit-touch-callout: none) {
+          @media (display-mode: standalone) {
+            .cmd-approved-header { padding-top: calc(max(env(safe-area-inset-top, 0px), 24px) + min(32px, env(safe-area-inset-top, 0px) * 1000)); }
+          }
         }
       `}</style>
 

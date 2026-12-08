@@ -881,3 +881,170 @@
     color: #e4e6eb;
   }
 }
+
+/* Payable invoice card (DockInvoiceCard.jsx): who owes whom, the amount, the
+   week, the due time, a live status pill and a two-tap Mark As Paid. */
+.dock-message-bubble.dock-invoice-bubble,
+.dock-own .dock-message-bubble.dock-invoice-bubble {
+  padding: 0;
+  background: transparent;
+  color: #050505;
+  width: 100%;
+}
+.dock-invoice {
+  white-space: normal;
+  border: 1px solid #e4e6eb;
+  border-radius: 14px;
+  background: #fff;
+  color: #050505;
+  padding: 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.dock-invoice-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #0084ff;
+}
+.dock-invoice-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.dock-invoice-headline {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.dock-invoice-amount {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.dock-invoice-amount small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #65676b;
+}
+.dock-invoice-facts {
+  margin: 8px 0 0;
+}
+.dock-invoice-facts > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid #e4e6eb;
+  font-size: 12px;
+}
+.dock-invoice-facts > div:last-child {
+  border-bottom: 0;
+}
+.dock-invoice-facts dt {
+  color: #65676b;
+}
+.dock-invoice-facts dd {
+  margin: 0;
+  text-align: right;
+}
+.dock-invoice-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.dock-invoice-pill-paid { color: #31a24c; background: rgba(49, 162, 76, 0.12); }
+.dock-invoice-pill-warning { color: #d98e04; background: rgba(217, 142, 4, 0.12); }
+.dock-invoice-pill-danger { color: #e41e3f; background: rgba(228, 30, 63, 0.12); }
+.dock-invoice-pill-muted { color: #8a8d91; background: rgba(138, 141, 145, 0.12); }
+.dock-invoice-note {
+  font-size: 11px;
+  color: #65676b;
+  margin-top: 6px;
+}
+.dock-invoice-awaiting {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d98e04;
+  margin-top: 8px;
+}
+.dock-invoice-error {
+  font-size: 12px;
+  color: #e41e3f;
+  margin-top: 6px;
+}
+.dock-invoice-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.dock-message-bubble .dock-invoice-primary {
+  border: 0;
+  border-radius: 8px;
+  background: #0084ff;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 9px 12px;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+.dock-message-bubble .dock-invoice-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.dock-message-bubble .dock-invoice-secondary,
+.dock-message-bubble .dock-invoice-link {
+  color: #65676b;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dock-message-bubble .dock-invoice-link {
+  color: #0084ff;
+}
+.dock-message-bubble .dock-invoice-open {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid #e4e6eb;
+  border-radius: 8px;
+  color: #0084ff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .dock-message-bubble.dock-invoice-bubble,
+  .dock-own .dock-message-bubble.dock-invoice-bubble {
+    background: transparent;
+    color: #e4e6eb;
+  }
+  .dock-invoice {
+    background: #242526;
+    color: #e4e6eb;
+    border-color: #3e4042;
+  }
+  .dock-invoice-facts > div,
+  .dock-message-bubble .dock-invoice-open {
+    border-color: #3e4042;
+  }
+  .dock-invoice-amount small,
+  .dock-invoice-facts dt,
+  .dock-invoice-note,
+  .dock-message-bubble .dock-invoice-secondary {
+    color: #b0b3b8;
+  }
+}

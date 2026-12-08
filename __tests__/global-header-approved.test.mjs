@@ -140,7 +140,7 @@ test('Commander consumes the same surface, live portrait, entitlement and existi
   assert.match(commander, /isVip=\{isVip\}/);
   assert.match(commander, /resolveHeaderPortrait\(profilePhotoUrl, arenaAvatarUrl, useAvatarAsProfilePic\)/);
   assert.match(commander, /resolveActiveVip\(!!profile\.is_vip, profile\.vip_expires_at\)/);
-  assert.match(commander, /\.cmd-approved-header\s*\{[^}]*position: sticky;[^}]*background: transparent;/);
+  assert.match(commander, /\.cmd-approved-header\s*\{[^}]*position: sticky;[^}]*background: #000000;/);
   assert.match(commander, /onClick: \(\) => setMenuOpen\(true\)/);
   assert.match(commander, /onBack=\{\(\) => router\.back\(\)\}/);
   for (const [prop, route] of [
@@ -307,7 +307,7 @@ for (const prefix of ['approved-global-header', 'cmd-approved-header']) {
   });
 }
 
-test('all 298 Hub page modules own the shared header or inherit the app-root fallback', () => {
+test('all 313 Hub page modules own the shared header or inherit the app-root fallback', () => {
   const files = walk(join(root, 'pages/hub'));
   const filesByRoute = new Map(files.map((file) => [pageRoute(file), file]));
   const fallbackBlock = appRoot.match(
@@ -333,9 +333,16 @@ test('all 298 Hub page modules own the shared header or inherit the app-root fal
 
   // Individual membership and gift product modules inherit the shared store header.
   // Preserve the complete route inventory and the same uncovered/duplicate assertions.
-  assert.equal(files.length, 298); // +5 Zero-to-Hero Poker Academy pages under /hub/training/academy (2026-12-01)
+  assert.ok(filesByRoute.has('/hub/daily-rewards/collection'), 'the daily reward collection stays in the shared header inventory');
+  assert.ok(filesByRoute.has('/hub/daily-rewards'), 'the signed-in member passport stays in the shared header inventory');
+  assert.equal(files.length, 313); // Includes both reward routes, the four paginated news/video archives, and /hub/poker-academy/lingo.
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);
   assert.match(appRoot, /hubPageNeedsHeader && <UniversalHeader/);
+});
+
+test('both leather image formats use the black footer-style rim', () => {
+  assert.match(approvedHeaderCss, /--sp-header-rim: linear-gradient\(180deg, #292929, #131313 18%, #090909 82%, #3b3b3a\)/);
+  assert.equal(approvedHeaderCss.split('var(--sp-header-rim)').length - 1, 2);
 });

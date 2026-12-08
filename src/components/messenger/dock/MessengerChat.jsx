@@ -11,6 +11,7 @@ import { encodeMessageMedia, extractMediaDimensions, extractReplyPrefix, formatR
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../../lib/messenger/mediaUpload';
 import { getAccessToken } from '../../../lib/authUtils';
 import MediaViewer, { ATTACHMENT_ATTRIBUTE } from '../MediaViewer';
+import DockInvoiceCard, { isDockPayableInvoice } from './DockInvoiceCard';
 
 const MESSAGE_ROUTES = { 'get-messages': '/api/messenger/get-messages', 'mark-read': '/api/messenger/mark-read' };
 const safeMedia = content => parseMessageMedia(content);
@@ -234,7 +235,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         try {
             // Transient failures retry quietly (the receipt is idempotent);
             // a refusal or a failure that outlasts every retry is shown.
-            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last }),
+            const saved = await persistReadWithRetry(() => request('mark-read', { conversationId: id, throughMessageId: boundary.last, includeIssuerThreads: true }),
                 { stillWanted: () => current() && document.visibilityState === 'visible' });
             if (!saved.ok) {
                 // Nothing advanced: readThrough, badges and the receipt stay as
@@ -364,6 +365,14 @@ export default function MessengerChat({ actorId, identity, conversation, service
         send();
     };
     const openFull = () => { onMinimize(); services.openMessenger(id); };
+    // Payable invoices read their live status and Mark As Paid through the
+    // same actor-bound transport as every other dock request.
+    const invoiceRequest = async body => {
+        const response = await services.request('/api/messenger/receivables', { method: 'POST', body: JSON.stringify(body), actorId, currentActor: () => identity.current });
+        let data = null;
+        try { data = await response.json(); } catch { data = null; }
+        return { ok: response.ok, status: response.status, data };
+    };
     const name = dockName(conversation);
     // Phone and video in every floating chat (2026-10-31). Calls run in the
     // app-wide CallProvider, so they keep working when this window closes.
@@ -400,9 +409,11 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 const { replyQuote, body } = extractReplyPrefix(message.content || '');
                 const media = !message.is_deleted && message.message_type !== 'invoice' && safeMedia(message.content);
                 const visualMedia = Boolean(media && isVisualMediaKind(media.kind));
+                const payableInvoice = !message.is_deleted && isDockPayableInvoice(message);
                 return <div key={message.id} data-message-id={message.id} className={`dock-message ${own ? 'dock-own' : ''}`}>
-                    <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
-                        {message.is_deleted ? <em>Message Removed</em> : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
+                    <div className={`dock-message-bubble ${visualMedia ? 'dock-media-bubble' : ''} ${payableInvoice ? 'dock-invoice-bubble' : ''}`} data-media-frame={visualMedia ? media.kind : undefined} title={new Date(message.created_at).toLocaleString()}>
+                        {message.is_deleted ? <em>Message Removed</em> : payableInvoice ? <DockInvoiceCard conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
+                            : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<audio src={media.url} controls /></>
                             : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>

@@ -22,6 +22,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
+import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
   GLOSSARY_TERMS,
   GLOSSARY_URL,
@@ -117,6 +118,14 @@ export default function GlossaryIndexPage() {
               secondaryLabel="Strategy Library"
             />
           </div>
+
+          <AcademyPublicEntryBanner
+            topic="glossary"
+            title="Master 120+ Poker Lingo Terms In Endless Flashcard Blitz"
+            subtitle="Lock In Live Room Slang, Betting Vocabulary, And GTO Terminology Through Rapid Interactive Decoding Drills Inside The Beginner Academy."
+            ctaHref="/hub/training/academy/phase-2/course-2-1?tab=lab"
+            ctaLabel="Launch Lingo Decoder"
+          />
 
           <p style={styles.lead}>
             {GLOSSARY_TERMS.length} Poker Terms Defined In Plain Language, From Private Club Poker And Live Room

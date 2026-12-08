@@ -1,14 +1,93 @@
 /**
  * JarvisBeginnerTutor.jsx
- * ═══════════════════════════════════════════════════════════════════════════
+ * ===========================================================================
  * Phase-Locked "Explain Like I'm Brand New" Jarvis Tutor embedded inside
  * Academy lessons and post-quiz reviews. Calls /api/training/academy/tutor.
- * ═══════════════════════════════════════════════════════════════════════════
+ * Includes 10 Quick Topics covering all 10 server-engine coaching domains,
+ * 1-tap Copy Answer on every Jarvis bubble, and Clear Chat controls.
+ * ===========================================================================
  */
 
-import React, { useState } from 'react';
-import { Bot, Send, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
+import styles from './AcademyCourse.module.css';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Bot,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  MessageSquare,
+  RotateCcw,
+  Send,
+  Sparkles,
+  User,
+} from 'lucide-react';
 import { authedFetch } from '../../../lib/authUtils';
+
+const MAX_THREAD_TURNS = 12;
+const MAX_THREAD_MESSAGES = MAX_THREAD_TURNS * 2;
+
+const FOLLOW_UP_CHIPS = Object.freeze([
+  {
+    id: 'example-hand',
+    label: 'Show Me An Example Hand',
+    buildPrompt: (topic) => `Show me an example hand for: ${topic}`,
+  },
+  {
+    id: 'quiz-me',
+    label: 'Quiz Me On This',
+    buildPrompt: (topic) => `Quiz me on this concept: ${topic}`,
+  },
+  {
+    id: 'one-sentence',
+    label: 'Explain In 1 Sentence',
+    buildPrompt: (topic) => `Explain in 1 sentence: ${topic}`,
+  },
+]);
+
+function stripFollowUpPrefix(text) {
+  return String(text || '')
+    .replace(/^(Show me an example hand for|Quiz me on this concept|Explain in 1 sentence):\s*/i, '')
+    .trim();
+}
+
+function formatMessageTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function inferDomainLabel(promptText, phaseGuard, fallbackTitle) {
+  const q = String(promptText || '').toLowerCase();
+  if (/pot odd|rule of 4|outs|equity|flush draw|straight draw/.test(q)) return 'Pot Odds & Equity';
+  if (/one[- ]?chip|string bet|etiquette|floor|verbal|muck/.test(q)) return 'Casino Etiquette';
+  if (/multi[- ]?way|limped pot|isolat/.test(q)) return 'Multiway Pots';
+  if (/\bspr\b|stack[- ]?to[- ]?pot/.test(q)) return 'SPR Math';
+  if (/\bplo\b|omaha|two hole cards/.test(q)) return 'PLO 2-Card Rule';
+  if (/bankroll|variance|tilt|buy[- ]?in|stop[- ]?loss/.test(q)) return 'Bankroll & Tilt';
+  if (/bluff|semi[- ]?bluff|value bet|c[- ]?bet|calling station/.test(q)) return 'Postflop Blueprint';
+  if (/flush|straight|kicker|split|wheel|counterfeit/.test(q)) return 'Hand Rankings';
+  if (/limp|position|button|utg|open|raise first/.test(q)) return 'Position & Preflop';
+  if (phaseGuard) return String(phaseGuard).split('·')[0].trim();
+  return fallbackTitle || 'Jarvis Coach';
+}
+
+function renderFormattedText(text) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} style={{ color: '#F8FAFC', fontWeight: 800 }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 const DEFAULT_PROMPTS_BY_PHASE = {
   1: [
@@ -38,66 +117,291 @@ const DEFAULT_PROMPTS_BY_PHASE = {
   ],
 };
 
-export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, lessonTitle = '' }) {
-  const [open, setOpen] = useState(false);
+const QUICK_TOPIC_DOMAINS = Object.freeze([
+  {
+    id: 'hand-rankings',
+    label: 'Hand Rankings',
+    prompt: 'Why does a Flush beat a Straight and how do kickers work?',
+  },
+  {
+    id: 'one-chip-rule',
+    label: 'One-Chip Rule',
+    prompt: 'Explain the One-Chip Rule and verbal binding casino etiquette',
+  },
+  {
+    id: 'pot-odds',
+    label: 'Pot Odds',
+    prompt: 'Explain pot odds and the Rule of 4 and 2 simply',
+  },
+  {
+    id: 'position',
+    label: 'Position',
+    prompt: 'Why is Button position so profitable and why avoid open-limping?',
+  },
+  {
+    id: 'multiway-pots',
+    label: 'Multiway Pots',
+    prompt: 'How should I play multiway limped pots and isolation raises?',
+  },
+  {
+    id: 'spr-math',
+    label: 'SPR Math',
+    prompt: 'Explain SPR stack-to-pot ratio and hand commitment simply',
+  },
+  {
+    id: 'cbet-bluffs',
+    label: 'C-Bet & Bluffs',
+    prompt: 'When should I value bet, semi-bluff, or c-bet on the flop?',
+  },
+  {
+    id: 'bankroll-tilt',
+    label: 'Bankroll & Tilt',
+    prompt: 'How many buy-ins do I need for variance, stop-loss, and tilt control?',
+  },
+  {
+    id: 'plo-2-card',
+    label: 'PLO 2-Card Rule',
+    prompt: 'Explain the mandatory two hole cards rule of PLO Omaha',
+  },
+  {
+    id: 'lesson-trap',
+    label: 'Lesson Trap',
+    prompt: 'Show me the #1 beginner mistake and trap to avoid in this lesson',
+  },
+]);
+
+const GOAL_TRACK_TUTOR_LABELS = Object.freeze({
+  live_cash: 'Live Casino Cash',
+  online_cash: 'Club Arena Online Cash',
+  home_game: 'Home Games',
+  mtt: 'Tournament / MTT',
+});
+
+export default function JarvisBeginnerTutor({
+  lessonId = null,
+  phaseNumber = 1,
+  lessonTitle = '',
+  goalTrack = 'live_cash',
+  initialPrompt = '',
+  autoSubmitKey = null,
+  defaultOpen = false,
+}) {
+  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
+  const [showQuickTopics, setShowQuickTopics] = useState(false);
+  const toggleRef = useRef(null);
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [copiedId, setCopiedId] = useState(null);
   const [suggested, setSuggested] = useState(
     DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]
   );
+  const copyTimerRef = useRef(null);
+  const threadRef = useRef(null);
+  const msgCounterRef = useRef(0);
+  const reqSeqRef = useRef(0);
+  const prevContextRef = useRef({ lessonId, phaseNumber });
+  const lastAutoSubmitKeyRef = useRef(null);
 
-  async function askJarvis(promptText) {
-    const text = String(promptText || question).trim();
-    if (!text || loading) return;
+  // Sync suggested prompts & clear stale messages when navigating across lessons or phases
+  useEffect(() => {
+    setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
+    const changed =
+      prevContextRef.current.lessonId !== lessonId ||
+      prevContextRef.current.phaseNumber !== phaseNumber;
+    prevContextRef.current = { lessonId, phaseNumber };
+    if (changed && !autoSubmitKey) {
+      setMessages([]);
+      setQuestion('');
+      setCopiedId(null);
+    }
+  }, [lessonId, phaseNumber, autoSubmitKey]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Auto-scroll chat thread smoothly when new turns appear
+  useEffect(() => {
+    if (threadRef.current) {
+      threadRef.current.scrollTop = threadRef.current.scrollHeight;
+    }
+  }, [messages.length, loading]);
+
+  async function handleCopyAnswer(rawText, messageId) {
+    const cleanText = String(rawText || '').replace(/\*\*/g, '');
+    if (!cleanText) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(cleanText);
+      }
+      setCopiedId(messageId);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedId(null);
+      }, 1800);
+    } catch {
+      // Ignore clipboard permission denials cleanly
+    }
+  }
+
+  function handleClearThread() {
+    setMessages([]);
+    setCopiedId(null);
+    setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
+  }
+
+  function nextMsgId(prefix) {
+    msgCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${msgCounterRef.current}`;
+  }
+
+  async function askJarvis(promptText, { force = false } = {}) {
+    const text = String(promptText !== undefined ? promptText : question).trim();
+    if (!text || (loading && !force)) return;
+    const seq = ++reqSeqRef.current;
+    const userDomain = inferDomainLabel(text, null, lessonTitle);
+    const userEntry = {
+      id: nextMsgId('user'),
+      role: 'user',
+      text,
+      domain: userDomain,
+      timestamp: new Date().toISOString(),
+    };
     setLoading(true);
     setQuestion('');
-    setMessages((prev) => [...prev, { role: 'user', text }]);
+    setMessages((prev) => [...prev, userEntry].slice(-MAX_THREAD_MESSAGES));
+
     try {
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, lessonId, phaseNumber }),
+        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack }),
       });
-      const data = await res.json();
-      if (data?.success && data.reply) {
-        setMessages((prev) => [
-          ...prev,
-          { role: 'jarvis', text: data.reply, meta: data.phaseGuard },
-        ]);
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (seq !== reqSeqRef.current) return;
+      if (res.ok && data?.success && data.reply) {
+        const replyEntry = {
+          id: nextMsgId('jarvis'),
+          role: 'jarvis',
+          text: data.reply,
+          domain: data.domain || inferDomainLabel(text, data.phaseGuard, lessonTitle),
+          meta: data.phaseGuard,
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, replyEntry].slice(-MAX_THREAD_MESSAGES));
         if (Array.isArray(data.suggestedPrompts) && data.suggestedPrompts.length > 0) {
           setSuggested(data.suggestedPrompts);
         }
       } else {
-        setMessages((prev) => [
-          ...prev,
-          { role: 'jarvis', text: 'I could not load that explanation right now. Please try another question.' },
-        ]);
+        const fallbackError =
+          res.status === 429
+            ? 'Jarvis Coach Is Catching Up On Requests. Please Wait A Few Seconds And Try Again.'
+            : data?.error || 'I Could Not Load That Explanation Right Now. Please Try Another Question.';
+        setMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: nextMsgId('jarvis'),
+              role: 'jarvis',
+              text: fallbackError,
+              domain: 'Jarvis Coach',
+              timestamp: new Date().toISOString(),
+            },
+          ].slice(-MAX_THREAD_MESSAGES)
+        );
       }
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'jarvis', text: 'Connection hiccup - try asking again in a moment.' },
-      ]);
+      if (seq !== reqSeqRef.current) return;
+      setMessages((prev) =>
+        [
+          ...prev,
+          {
+            id: nextMsgId('jarvis'),
+            role: 'jarvis',
+            text: 'Connection Hiccup - Try Asking Again In A Moment.',
+            domain: 'Jarvis Coach',
+            timestamp: new Date().toISOString(),
+          },
+        ].slice(-MAX_THREAD_MESSAGES)
+      );
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
 
+  // Support parent-driven initialPrompt & autoSubmitKey (e.g., Exam Missed-Question Coach)
+  useEffect(() => {
+    const trimmed = String(initialPrompt || '').trim();
+    if (!trimmed) return;
+    if (autoSubmitKey) {
+      if (lastAutoSubmitKeyRef.current === autoSubmitKey) return;
+      lastAutoSubmitKeyRef.current = autoSubmitKey;
+      setOpen(true);
+      askJarvis(trimmed, { force: true });
+    } else {
+      setQuestion(trimmed);
+    }
+  }, [initialPrompt, autoSubmitKey]);
+
+  const latestJarvisIdx = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'jarvis') return i;
+    }
+    return -1;
+  })();
+
+  function getContextualFollowUpTopic() {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'user') {
+        const cleaned = stripFollowUpPrefix(messages[i].text);
+        if (cleaned) return cleaned.slice(0, 140);
+      }
+    }
+    return String(lessonTitle || 'this poker concept').slice(0, 140);
+  }
+
+  function handleFollowUpChip(chip) {
+    if (loading) return;
+    const topic = getContextualFollowUpTopic();
+    askJarvis(chip.buildPrompt(topic));
+  }
+
+  const turnCount = messages.filter((m) => m.role === 'user').length;
+
   return (
     <div
+      className={`smarterdesign sd-panel ${styles.tutor}`}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          setOpen(false);
+          toggleRef.current?.focus();
+        }
+      }}
       style={{
         marginTop: 20,
         borderRadius: 8,
-        background: 'rgba(15, 23, 42, 0.85)',
+        background: 'rgba(11, 18, 32, 0.92)',
         border: '1px solid rgba(0, 212, 255, 0.28)',
         overflow: 'hidden',
       }}
     >
       <button
         type="button"
+        ref={toggleRef}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        aria-controls="jarvis-beginner-tutor-panel"
         style={{
           width: '100%',
           minHeight: 52,
@@ -117,10 +421,14 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
           <Bot size={18} color="#00D4FF" aria-hidden="true" />
           <span>
             <strong style={{ fontSize: 14, display: 'block' }}>
-              Ask Jarvis - Explain Like I&apos;M Brand New
+              Ask Jarvis About This Lesson
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
-              Phase {phaseNumber} Zero-Jargon Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
+              Phase {phaseNumber} Poker Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
+              {phaseNumber === 5 && GOAL_TRACK_TUTOR_LABELS[goalTrack]
+                ? ` · ${GOAL_TRACK_TUTOR_LABELS[goalTrack]} Track`
+                : ''}
+              {turnCount > 0 ? ` · ${turnCount}/${MAX_THREAD_TURNS} Turns` : ''}
             </span>
           </span>
         </span>
@@ -128,8 +436,113 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
       </button>
 
       {open && (
-        <div style={{ padding: 16 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
+          {/* 10 Quick Topics Bar */}
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 6,
+              background: '#06101F',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              display: 'grid',
+              gap: 8,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setShowQuickTopics((prev) => !prev)}
+                aria-expanded={showQuickTopics}
+                style={{
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'rgba(56, 189, 248, 0.1)',
+                  color: '#BAE6FD',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Sparkles size={12} color="#00D4FF" aria-hidden="true" />
+                <span>10 Quick Topics</span>
+                {showQuickTopics ? (
+                  <ChevronUp size={13} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={13} aria-hidden="true" />
+                )}
+              </button>
+
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearThread}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(248, 113, 113, 0.36)',
+                    background: 'rgba(248, 113, 113, 0.12)',
+                    color: '#FCA5A5',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                  <span>Clear Chat</span>
+                </button>
+              )}
+            </div>
+
+            {showQuickTopics && (
+              <div
+                role="group"
+                aria-label="10 Quick Topics"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+              >
+                {QUICK_TOPIC_DOMAINS.map((topic) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => askJarvis(topic.prompt)}
+                    style={{
+                      minHeight: 44,
+                      padding: '4px 12px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      background: '#0B1220',
+                      color: '#CBD5E1',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: loading ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {topic.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Contextual Suggested Prompts */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {suggested.map((prompt) => (
               <button
                 key={prompt}
@@ -137,15 +550,15 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                 disabled={loading}
                 onClick={() => askJarvis(prompt)}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '6px 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.3)',
                   background: 'rgba(0, 212, 255, 0.08)',
-                  color: '#E0F2FE',
+                  color: '#BAE6FD',
                   fontSize: 12,
                   fontWeight: 600,
-                  cursor: 'pointer',
+                  cursor: loading ? 'wait' : 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
@@ -157,32 +570,214 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
             ))}
           </div>
 
+          {/* Multi-Turn Scrollable Conversational Thread */}
           {messages.length > 0 && (
-            <div style={{ display: 'grid', gap: 10, marginBottom: 12, maxHeight: 300, overflowY: 'auto' }}>
-              {messages.map((m, idx) => (
+            <div
+              ref={threadRef}
+              role="log"
+              aria-label="Jarvis coaching conversation thread"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+                maxHeight: 360,
+                overflowY: 'auto',
+                padding: '10px',
+                borderRadius: 8,
+                background: '#06101F',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+              }}
+            >
+              {messages.map((m, idx) => {
+                const isJarvis = m.role === 'jarvis';
+                const isCopied = copiedId === m.id;
+                const isLatestJarvis = isJarvis && idx === latestJarvisIdx;
+                const timeLabel = formatMessageTime(m.timestamp);
+                return (
+                  <div
+                    key={m.id || idx}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: isJarvis ? 'flex-start' : 'flex-end',
+                      gap: 6,
+                    }}
+                  >
+                    <div
+                      style={{
+                        maxWidth: isJarvis ? '94%' : '86%',
+                        width: isJarvis ? '100%' : 'auto',
+                        padding: '10px 12px',
+                        borderRadius: isJarvis ? '8px 8px 8px 3px' : '8px 8px 3px 8px',
+                        background: isJarvis
+                          ? 'rgba(15, 23, 42, 0.92)'
+                          : 'rgba(0, 212, 255, 0.16)',
+                        border: isJarvis
+                          ? '1px solid rgba(56, 189, 248, 0.28)'
+                          : '1px solid rgba(0, 212, 255, 0.42)',
+                        fontSize: 13,
+                        lineHeight: 1.55,
+                        color: '#E2E8F0',
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          marginBottom: 6,
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            color: isJarvis ? '#00D4FF' : '#BAE6FD',
+                          }}
+                        >
+                          {isJarvis ? (
+                            <Bot size={13} color="#00D4FF" aria-hidden="true" />
+                          ) : (
+                            <User size={13} color="#BAE6FD" aria-hidden="true" />
+                          )}
+                          <span>{isJarvis ? 'Jarvis Coach' : 'You'}</span>
+                          {isJarvis && m.domain && (
+                            <span
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.3)',
+                                color: '#BAE6FD',
+                              }}
+                            >
+                              {m.domain}
+                            </span>
+                          )}
+                        </span>
+                        {timeLabel && (
+                          <span style={{ color: '#64748B', fontWeight: 600 }}>{timeLabel}</span>
+                        )}
+                      </div>
+
+                      <div data-user-content={isJarvis ? undefined : true}>{renderFormattedText(m.text)}</div>
+
+                      {isJarvis && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                            {m.meta || 'Jarvis Beginner Coach'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAnswer(m.text, m.id)}
+                            style={{
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '4px 10px',
+                              borderRadius: 6,
+                              border: isCopied
+                                ? '1px solid rgba(74, 222, 128, 0.44)'
+                                : '1px solid rgba(56, 189, 248, 0.32)',
+                              background: isCopied
+                                ? 'rgba(74, 222, 128, 0.14)'
+                                : 'rgba(6, 16, 31, 0.9)',
+                              color: isCopied ? '#86EFAC' : '#BAE6FD',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
+                          >
+                            {isCopied ? (
+                              <Check size={12} color="#4ADE80" aria-hidden="true" />
+                            ) : (
+                              <Copy size={12} color="#38BDF8" aria-hidden="true" />
+                            )}
+                            <span>{isCopied ? 'Copied!' : 'Copy'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Contextual One-Tap Follow-Up Chips Right Beneath Latest Jarvis Reply */}
+                    {isLatestJarvis && (
+                      <div
+                        role="group"
+                        aria-label="Contextual follow-up actions"
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                          paddingTop: 2,
+                        }}
+                      >
+                        {FOLLOW_UP_CHIPS.map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            disabled={loading}
+                            onClick={() => handleFollowUpChip(chip)}
+                            style={{
+                              minHeight: 44,
+                              padding: '4px 12px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(74, 222, 128, 0.4)',
+                              background: 'rgba(74, 222, 128, 0.1)',
+                              color: '#86EFAC',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: loading ? 'wait' : 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
+                          >
+                            <MessageSquare size={12} color="#4ADE80" aria-hidden="true" />
+                            <span>{chip.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {loading && (
                 <div
-                  key={idx}
+                  role="status"
                   style={{
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    background:
-                      m.role === 'user' ? 'rgba(0, 212, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
-                    border:
-                      m.role === 'user'
-                        ? '1px solid rgba(0, 212, 255, 0.3)'
-                        : '1px solid rgba(148, 163, 184, 0.16)',
-                    fontSize: 13,
-                    lineHeight: 1.55,
-                    color: '#E2E8F0',
-                    whiteSpace: 'pre-line',
+                    alignSelf: 'flex-start',
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(15, 23, 42, 0.8)',
+                    border: '1px solid rgba(56, 189, 248, 0.24)',
+                    color: '#94A3B8',
+                    fontSize: 12,
+                    fontWeight: 600,
                   }}
                 >
-                  {m.text}
-                  {m.meta && (
-                    <div style={{ marginTop: 6, fontSize: 12, color: '#94A3B8' }}>{m.meta}</div>
-                  )}
+                  Jarvis Coach Is Thinking...
                 </div>
-              ))}
+              )}
             </div>
           )}
 
@@ -197,17 +792,17 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask any beginner question about this lesson..."
-              aria-label="Ask Jarvis a poker question"
+              placeholder="Ask Any Beginner Question About This Lesson..."
+              aria-label="Ask Jarvis A Poker Question"
               style={{
                 flex: 1,
                 minHeight: 44,
                 padding: '0 12px',
-                borderRadius: 10,
+                borderRadius: 8,
                 border: '1px solid rgba(148, 163, 184, 0.28)',
-                background: '#060C18',
+                background: '#06101F',
                 color: '#F8FAFC',
-                fontSize: 13,
+                fontSize: 16,
               }}
             />
             <button
@@ -217,7 +812,7 @@ export default function JarvisBeginnerTutor({ lessonId = null, phaseNumber = 1, 
                 minWidth: 48,
                 minHeight: 44,
                 padding: '0 14px',
-                borderRadius: 10,
+                borderRadius: 8,
                 border: 'none',
                 background: '#00D4FF',
                 color: '#06101F',

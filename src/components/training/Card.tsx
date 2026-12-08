@@ -39,6 +39,10 @@ interface CardProps {
     dimmed?: boolean;
     onClick?: () => void;
     cardBack?: 'black' | 'blue' | 'red' | 'white';
+    cardBackUrl?: string;
+    fourColorDeck?: boolean;
+    colorBlind?: boolean;
+    deckStyle?: '2color' | '4color' | 'colorblind';
     optimized?: boolean;
     className?: string;
     style?: React.CSSProperties;
@@ -160,8 +164,19 @@ const animations = {
     },
 };
 
+/** #SMARTERDESIGN Color-Vision-Deficiency (CVD) safe palette + geometric suit badges */
+export const COLORBLIND_SUIT_META: Record<
+    string,
+    { fg: string; bg: string; symbol: string; badge: 'S' | 'H' | 'D' | 'C'; label: string; badgeRadius: number }
+> = {
+    spades: { fg: '#0F172A', bg: '#E2E8F0', symbol: '♠', badge: 'S', label: 'Spades', badgeRadius: 4 },
+    hearts: { fg: '#DC2626', bg: '#FECACA', symbol: '♥', badge: 'H', label: 'Hearts', badgeRadius: 8 },
+    diamonds: { fg: '#1D4ED8', bg: '#BFDBFE', symbol: '♦', badge: 'D', label: 'Diamonds', badgeRadius: 2 },
+    clubs: { fg: '#0D9488', bg: '#CCFBF1', symbol: '♣', badge: 'C', label: 'Clubs', badgeRadius: 4 },
+};
+
 // ============================================================================
-// CARD COMPONENT — CUSTOM PNG DECK
+// CARD COMPONENT — CUSTOM PNG DECK + CVD-SAFE MODE
 // ============================================================================
 
 const Card: React.FC<CardProps> = ({
@@ -175,31 +190,75 @@ const Card: React.FC<CardProps> = ({
     dimmed = false,
     onClick,
     cardBack = 'blue',
+    cardBackUrl,
+    fourColorDeck = false,
+    colorBlind = false,
+    deckStyle,
     optimized = false,
     className = '',
     style: customStyle,
 }) => {
     const dims = SIZES[size] || SIZES.medium;
     const anim = animations[animate] || animations.none;
+    const [failedBackUrl, setFailedBackUrl] = React.useState<string | null>(null);
 
-    // Build the image source
+    const useCustomBack = Boolean(faceDown && cardBackUrl && failedBackUrl !== cardBackUrl);
+    const fallbackBackSrc = getCardBackPath(cardBack);
+
+    const normalizedSuit = (SUIT_TO_FILENAME[suit] || SUIT_TO_FILENAME[String(suit).toLowerCase()] || 'spades').toLowerCase();
+    const isColorBlind = !faceDown && (Boolean(colorBlind) || deckStyle === 'colorblind');
+    const isFourColor = !faceDown && !isColorBlind && (Boolean(fourColorDeck) || deckStyle === '4color');
+    const resolvedDeckStyle: '2color' | '4color' | 'colorblind' = isColorBlind
+        ? 'colorblind'
+        : isFourColor
+            ? '4color'
+            : '2color';
+
+    const cbSuit = COLORBLIND_SUIT_META[normalizedSuit] || COLORBLIND_SUIT_META.spades;
+    const rankUpper = String(rank || 'A').toUpperCase();
+    const rankDisplay = rankUpper === 'T' ? '10' : rankUpper;
+    const clampedRadius = Math.min(8, Math.max(4, Math.round(dims.width * 0.08)));
+
+    // Build the image source (only used when not in zero-network colorblind face mode)
     const imageSrc = faceDown
-        ? getCardBackPath(cardBack)
+        ? (useCustomBack ? (cardBackUrl as string) : fallbackBackSrc)
         : getCardImagePath(rank, suit, optimized);
+
+    const fourColorSuit =
+        isFourColor && (normalizedSuit === 'diamonds' || normalizedSuit === 'clubs')
+            ? normalizedSuit
+            : null;
+    const fourColorAccent = fourColorSuit === 'diamonds' ? '#38BDF8' : fourColorSuit === 'clubs' ? '#4ADE80' : null;
+    const badgeSize = dims.width <= 40 ? 14 : dims.width <= 56 ? 16 : 20;
+
+    const accessibleLabel = faceDown
+        ? 'Card (face down)'
+        : isColorBlind
+            ? `${rankDisplay} of ${cbSuit.label} [${cbSuit.badge}]`
+            : `${rankDisplay} of ${SUIT_TO_FILENAME[suit] || suit}`;
 
     const containerStyle: React.CSSProperties = {
         width: dims.width,
         height: dims.height,
-        borderRadius: Math.max(4, dims.width * 0.08),
+        borderRadius: clampedRadius,
         overflow: 'hidden',
         position: 'relative',
         cursor: onClick ? 'pointer' : 'default',
+        background: isColorBlind ? '#FFFFFF' : undefined,
+        border: isColorBlind ? `2px solid ${cbSuit.fg}` : undefined,
+        boxSizing: 'border-box',
         boxShadow: highlighted
             ? '0 4px 20px rgba(86, 216, 255, 0.5), 0 0 0 3px #56d8ff'
-            : '0 2px 8px rgba(0, 0, 0, 0.3)',
+            : fourColorAccent
+                ? `0 2px 8px rgba(0, 0, 0, 0.3), inset 0 0 0 2px ${fourColorAccent}`
+                : '0 2px 8px rgba(0, 0, 0, 0.3)',
         opacity: dimmed ? 0.4 : 1,
         ...customStyle,
     };
+
+    const rankFontPx = Math.max(12, Math.round(dims.height * 0.27));
+    const pipFontPx = Math.max(12, Math.round(dims.height * 0.22));
+    const badgeFontPx = dims.width <= 40 ? 10 : 12;
 
     return (
         <motion.div
@@ -214,28 +273,144 @@ const Card: React.FC<CardProps> = ({
             }}
             role={onClick ? 'button' : 'img'}
             tabIndex={onClick ? 0 : undefined}
-            aria-label={faceDown ? 'Card (face down)' : `${rank} of ${SUIT_TO_FILENAME[suit] || suit}`}
+            aria-label={accessibleLabel}
+            data-deck-style={faceDown ? undefined : resolvedDeckStyle}
+            data-suit-badge={isColorBlind ? cbSuit.badge : undefined}
             initial={anim.initial}
             animate={anim.animate}
             transition={{ ...anim.transition, delay }}
             whileHover={onClick ? { scale: 1.05, y: -5 } : {}}
         >
-            <img
-                src={imageSrc}
-                alt={faceDown ? 'Card (face down)' : `${rank} of ${SUIT_TO_FILENAME[suit] || suit}`}
-                width={dims.width}
-                height={dims.height}
-                style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    display: 'block',
-                    pointerEvents: 'none',
-                    userSelect: 'none',
-                } as React.CSSProperties}
-                draggable={false}
-                loading="lazy"
-            />
+            {isColorBlind ? (
+                <div
+                    style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: dims.height <= 56 ? 2 : 4,
+                        padding: 3,
+                        background: '#FFFFFF',
+                        color: cbSuit.fg,
+                        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                        userSelect: 'none',
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <span style={{ fontSize: rankFontPx, fontWeight: 900, lineHeight: 1, letterSpacing: '-0.03em' }}>
+                        {rankDisplay}
+                    </span>
+                    <span
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 3,
+                            lineHeight: 1,
+                        }}
+                    >
+                        <span aria-hidden="true" style={{ fontSize: pipFontPx, fontWeight: 900, lineHeight: 1 }}>
+                            {cbSuit.symbol}
+                        </span>
+                        <span
+                            data-suit-badge={cbSuit.badge}
+                            style={{
+                                fontSize: badgeFontPx,
+                                fontWeight: 900,
+                                lineHeight: 1,
+                                padding: dims.width <= 40 ? '1px 3px' : '2px 5px',
+                                borderRadius: cbSuit.badgeRadius,
+                                backgroundColor: cbSuit.bg,
+                                border: `1.5px solid ${cbSuit.fg}`,
+                                color: cbSuit.fg,
+                            }}
+                        >
+                            {cbSuit.badge}
+                        </span>
+                    </span>
+                </div>
+            ) : (
+                <>
+                    <img
+                        src={imageSrc}
+                        alt={accessibleLabel}
+                        width={dims.width}
+                        height={dims.height}
+                        onError={
+                            useCustomBack && cardBackUrl
+                                ? () => setFailedBackUrl(cardBackUrl)
+                                : undefined
+                        }
+                        style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            display: 'block',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                        } as React.CSSProperties}
+                        draggable={false}
+                        loading="lazy"
+                    />
+                    {fourColorAccent && (
+                        <>
+                            <div
+                                aria-hidden="true"
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    border: `2px solid ${fourColorAccent}`,
+                                    borderRadius: clampedRadius,
+                                    pointerEvents: 'none',
+                                }}
+                            />
+                            <span
+                                aria-hidden="true"
+                                data-four-color-suit={fourColorSuit}
+                                style={{
+                                    position: 'absolute',
+                                    right: 2,
+                                    bottom: 2,
+                                    width: badgeSize,
+                                    height: badgeSize,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: 'rgba(11, 18, 32, 0.92)',
+                                    border: `1px solid ${fourColorAccent}`,
+                                    borderRadius: 3,
+                                    pointerEvents: 'none',
+                                }}
+                            >
+                                {fourColorSuit === 'diamonds' ? (
+                                    <svg
+                                        width={Math.max(8, badgeSize - 6)}
+                                        height={Math.max(8, badgeSize - 6)}
+                                        viewBox="0 0 16 16"
+                                        fill="#38BDF8"
+                                    >
+                                        <polygon points="8,1 14,8 8,15 2,8" />
+                                    </svg>
+                                ) : (
+                                    <svg
+                                        width={Math.max(8, badgeSize - 6)}
+                                        height={Math.max(8, badgeSize - 6)}
+                                        viewBox="0 0 16 16"
+                                        fill="#4ADE80"
+                                    >
+                                        <circle cx="8" cy="4.6" r="3" />
+                                        <circle cx="4.6" cy="9.2" r="3" />
+                                        <circle cx="11.4" cy="9.2" r="3" />
+                                        <polygon points="8,8 6,15 10,15" />
+                                    </svg>
+                                )}
+                            </span>
+                        </>
+                    )}
+                </>
+            )}
         </motion.div>
     );
 };
@@ -251,6 +426,9 @@ interface CardGroupProps {
     animate?: 'none' | 'deal';
     stagger?: number;
     cardBack?: 'black' | 'blue' | 'red' | 'white';
+    fourColorDeck?: boolean;
+    colorBlind?: boolean;
+    deckStyle?: '2color' | '4color' | 'colorblind';
 }
 
 export const CardGroup: React.FC<CardGroupProps> = ({
@@ -260,6 +438,9 @@ export const CardGroup: React.FC<CardGroupProps> = ({
     animate = 'deal',
     stagger = 0.1,
     cardBack = 'blue',
+    fourColorDeck = false,
+    colorBlind = false,
+    deckStyle,
 }) => {
     return (
         <div style={{ display: 'flex', marginLeft: -spacing }}>
@@ -272,6 +453,9 @@ export const CardGroup: React.FC<CardGroupProps> = ({
                         animate={animate}
                         delay={idx * stagger}
                         cardBack={cardBack}
+                        fourColorDeck={fourColorDeck}
+                        colorBlind={colorBlind}
+                        deckStyle={deckStyle}
                     />
                 </div>
             ))}

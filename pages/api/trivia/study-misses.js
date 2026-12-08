@@ -47,6 +47,7 @@ function parseCategory(raw) {
 }
 
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
 
@@ -60,23 +61,27 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
     }
 
-    const { user, error: authError } = await getServerUserWithFallback(req, client);
-    if (authError || !user?.id) {
-        return res.status(401).json({ success: false, error: 'authentication_required' });
-    }
-
-    const parsedCategory = parseCategory(req.query?.category);
-    if (!parsedCategory.ok) {
-        return res.status(400).json({ success: false, error: parsedCategory.error });
-    }
-    const limit = parseLimit(req.query?.limit);
-
+    let userId = null;
     try {
+        const { user, error: authError } = await getServerUserWithFallback(req, client);
+        if (authError || !user?.id) {
+            return res.status(401).json({ success: false, error: 'authentication_required' });
+        }
+        userId = user.id;
+
+        const parsedCategory = parseCategory(req.query?.category);
+        if (!parsedCategory.ok) {
+            return res.status(400).json({ success: false, error: parsedCategory.error });
+        }
+        const limit = parseLimit(req.query?.limit);
+
+        const rpcStartedAt = Date.now();
         const { data, error } = await client.rpc('trivia_missed_questions_study_v1', {
             p_user_id: user.id,
             p_category: parsedCategory.value,
             p_limit: limit,
         });
+        const rpcMs = Date.now() - rpcStartedAt;
 
         if (error) {
             try { reportApiError(error, { route: '/api/trivia/study-misses', userId: user.id }); } catch (_) {}
@@ -111,6 +116,7 @@ export default async function handler(req, res) {
             };
         });
 
+        res.setHeader('Server-Timing', `rpc;dur=${rpcMs}, total;dur=${Date.now() - startedAt}`);
         return res.status(200).json({
             success: true,
             totalMissed: Number(data.total_missed) || 0,
@@ -120,7 +126,10 @@ export default async function handler(req, res) {
             items,
         });
     } catch (err) {
-        try { reportApiError(err, { route: '/api/trivia/study-misses', userId: user.id }); } catch (_) {}
-        return res.status(500).json({ success: false, error: 'study_deck_failed' });
+        try { reportApiError(err, { route: '/api/trivia/study-misses', userId }); } catch (_) {}
+        if (!res.headersSent) {
+            return res.status(500).json({ success: false, error: 'study_deck_failed' });
+        }
+        return undefined;
     }
 }

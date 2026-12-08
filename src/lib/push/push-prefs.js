@@ -82,6 +82,12 @@ export const PUSH_TYPES = [
     { key: 'bonus', group: 'Rewards and Account', label: 'Bonuses', desc: 'A bonus lands in your account' },
     { key: 'achievement', group: 'Rewards and Account', label: 'Achievements', desc: 'You unlock a badge or milestone' },
     { key: 'daily_challenge', group: 'Rewards and Account', label: 'Daily Challenges', desc: 'A fresh set of daily challenges drops' },
+    // Poker Academy reminders (registered 2026-12-05). One evening reminder a
+    // day at most, sent by src/lib/academy/retentionReminderRunner.mjs when a
+    // streak ends tonight or Mistake Vault cards are due. Its own key so the
+    // toggle names it: an unregistered type resolves to null, which means
+    // "unknown, allow it", and a player could never switch it off.
+    { key: 'academy_reminder', group: 'Rewards and Account', label: 'Poker Academy Reminders', desc: 'Your streak ends tonight or review cards are due' },
     { key: 'vip', group: 'Rewards and Account', label: 'VIP Status', desc: 'VIP renewals, stipends and expiry warnings' },
     { key: 'venue_claim', group: 'Rewards and Account', label: 'Venue Claims', desc: 'Updates on a venue you claimed' },
     { key: 'system', group: 'Rewards and Account', label: 'System and Security', desc: 'Account, security and platform notices' },
@@ -251,6 +257,9 @@ const EVENT_ALIASES = {
     // Invoice and rakeback receipts honor the existing financial push toggle.
     accounting_invoice: 'cashier',
     weekly_rakeback_credit: 'cashier',
+    agent_weekly_statement: 'cashier',
+    // 48 hour nudge and 5 day flag for unpaid invoices (fn_send_invoice_reminders).
+    invoice_reminder: 'cashier',
 
     // ── BLINDING OFF (added 2026-08-30 with #1498's last call site) ────────
     //

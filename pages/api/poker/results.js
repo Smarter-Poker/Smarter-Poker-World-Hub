@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
+import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -18,15 +19,18 @@ function getSupabase() {
 // setCorsHeaders was an empty leftover from the applyCors migration — removed.
 
 export default async function handler(req, res) {
-    if (!applyCors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, x-user-id' })) return;
+    if (!applyCors(req, res, { methods: 'GET, POST, OPTIONS', headers: 'Content-Type, x-user-id, Authorization, x-admin-secret' })) return;
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
       if (!applyRateLimit(req, res, LIMITS.write)) return;
+    } else if (req.method === 'GET') {
+      if (!applyRateLimit(req, res, LIMITS.read)) return;
     }
 
       try {
           if (req.method === 'GET') {
-              res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+              // Default to private, no-store until DB queries succeed so 400/500 responses never cache on CDN
+              res.setHeader('Cache-Control', 'private, no-store');
               return await handleGet(req, res);
           }
 
@@ -85,7 +89,8 @@ async function handleGet(req, res) {
 
         const leaderboard = computeLeaderboard(data);
 
-        return res.status(200).json({ success: true, data: { results: data, leaderboard } });
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+        return sendJsonWithEtag(req, res, { success: true, data: { results: data, leaderboard } }, { prefix: 'res-s' });
     }
 
     // --- Results for a specific tour --------------------------------------
@@ -102,7 +107,8 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(200).json({ success: true, data });
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+        return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-t' });
     }
 
     // --- Search by player name (case-insensitive partial match) ------------
@@ -143,6 +149,7 @@ async function handleGet(req, res) {
 
         if (jsonError) {
             console.warn('[Tournament Results API] GET player_name (json) error:', jsonError);
+            res.setHeader('Cache-Control', 'private, no-store');
             // Fall back to winner-only results if the json query fails
             return res.status(200).json({ success: true, data: winnerRows });
         }
@@ -150,12 +157,14 @@ async function handleGet(req, res) {
         // Merge & deduplicate by id
         const merged = deduplicateById([...winnerRows, ...(jsonRows || [])]);
 
-        return res.status(200).json({ success: true, data: merged });
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+        return sendJsonWithEtag(req, res, { success: true, data: merged }, { prefix: 'res-p' });
     }
 
     // --- Latest results across all ----------------------------------------
     if (latest === 'true') {
-        const rowLimit = Math.min(parseInt(limit, 10) || 20, 100);
+        const parsedRowLimit = parseInt(limit, 10);
+        const rowLimit = Math.min(Math.max(Number.isFinite(parsedRowLimit) && parsedRowLimit > 0 ? parsedRowLimit : 20, 1), 100);
 
         const { data, error } = await getSupabase()
             .from('tournament_results')
@@ -168,7 +177,8 @@ async function handleGet(req, res) {
             return res.status(500).json({ success: false, error: 'Internal server error' });
         }
 
-        return res.status(200).json({ success: true, data });
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+        return sendJsonWithEtag(req, res, { success: true, data }, { prefix: 'res-l' });
     }
 
     // No recognised query parameter

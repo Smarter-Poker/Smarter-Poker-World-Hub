@@ -11,6 +11,7 @@
 // TRAIN-CSS-TOKENS-BATCH5-53 — hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-46 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -419,13 +420,13 @@ export default function SkillTreePage() {
               <strong style={{ display: 'block', fontSize: 14 }}>New To Poker? Start With The Zero-To-Hero Academy</strong>
               <span style={{ fontSize: 12.5, opacity: 0.85 }}>Master Rules, Hand Rankings, Lingo, Etiquette &amp; Core Math Before Climbing The GTO Skill Tree.</span>
             </div>
-            <a
+            <Link
               href="/hub/training/academy"
               className="sd-button"
               style={{ minHeight: 44, padding: '0 14px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', fontWeight: 700 }}
             >
               Open Zero-To-Hero Academy
-            </a>
+            </Link>
           </div>
 
           <ErrorBanner message={fetchError} onRetry={() => { setFetchError(null); setLoading(true); fetchData(); }} />

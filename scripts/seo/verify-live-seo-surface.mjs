@@ -1,0 +1,1215 @@
+#!/usr/bin/env node
+/**
+ * On-Demand Live Production SEO / AEO / GEO Surface Canary Verifier
+ *
+ * Usage:
+ *   node scripts/seo/verify-live-seo-surface.mjs
+ *   node scripts/seo/verify-live-seo-surface.mjs --origin https://smarter.poker --expected-sha <sha>
+ *
+ * Verifies live production invariants in one ~5-second sweep:
+ *   1. /api/health status ok (+ optional expected commitSha)
+ *   2. /robots.txt declares all 13 sitemaps and >= 19 Allow: /api/og/ directives
+ *   3. /rss.xml permanently redirects (301/308) to /feed.xml
+ *   4. /.well-known/mcp-registry.json serves Edge Cache-Control (max-age=300)
+ *   5. /api/seo/indexnow returns a real 32-hex key and matching /<key>.txt keyLocation
+ *   6. /api/og/tool-card, /api/og/formula-card, /api/og/tournament-card return 200 with max-age=86400
+ *   7. /authors & /authors/quantitative-solver-desk do NOT return private/no-store
+ *   8. Public SEO pages emit reviewedBy + /authors/<desk> JSON-LD, hreflang, RSS & llms.txt alternates
+ *   9. All 6 newly bridged verticals return 200 text/markdown on ?format=md
+ *  10. /sitemap links to /authors, /compare/decision-matrix, and /tools/odds/aa-vs-kk
+ */
+
+export const LIVE_SEO_CANARY_CHECKS = Object.freeze([
+  'health',
+  'robots-and-sitemaps',
+  'rss-redirect',
+  'well-known-cache',
+  'indexnow-key-parity',
+  'og-card-caching',
+  'ssr-edge-cache',
+  'jsonld-eeat-and-discovery',
+  'markdown-mirrors',
+  'html-sitemap-authority-links',
+]);
+
+export async function runLiveSeoCanary({
+  origin = 'https://smarter.poker',
+  expectedSha = null,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => {
+    results.push({ id, ok: Boolean(ok), detail });
+  };
+
+  // 1. Health
+  const health = await (await fetchImpl(`${base}/api/health`)).json();
+  const shaOk = !expectedSha || health.commitSha === expectedSha;
+  record(
+    'health',
+    health.status === 'ok' && shaOk,
+    `status=${health.status} commitSha=${health.commitSha} deploymentId=${health.deploymentId}`
+  );
+
+  // 2. robots.txt + sitemap-tools.xml + sitemap-authority.xml
+  const robots = await (await fetchImpl(`${base}/robots.txt`)).text();
+  const sitemapLines = robots.split(/\r?\n/).filter((l) => l.startsWith('Sitemap:'));
+  const allowOgCount = (robots.match(/Allow:\s*\/api\/og\//g) || []).length;
+  record(
+    'robots-and-sitemaps',
+    robots.includes('Sitemap: https://smarter.poker/sitemap-tools.xml') &&
+      robots.includes('Sitemap: https://smarter.poker/sitemap-authority.xml') &&
+      sitemapLines.length === 13 &&
+      allowOgCount >= 19,
+    `sitemaps=${sitemapLines.length} allowOg=${allowOgCount}`
+  );
+
+  // 3. /rss.xml -> /feed.xml permanent redirect
+  const rssRes = await fetchImpl(`${base}/rss.xml`, { redirect: 'manual' });
+  const rssLoc = rssRes.headers.get('location') || '';
+  record(
+    'rss-redirect',
+    (rssRes.status === 301 || rssRes.status === 308) && rssLoc.includes('/feed.xml'),
+    `status=${rssRes.status} location=${rssLoc}`
+  );
+
+  // 4. /.well-known/mcp-registry.json Edge Cache-Control
+  const mcpReg = await fetchImpl(`${base}/.well-known/mcp-registry.json`);
+  const mcpCc = mcpReg.headers.get('cache-control') || '';
+  record(
+    'well-known-cache',
+    mcpReg.status === 200 && mcpCc.includes('max-age=300'),
+    `status=${mcpReg.status} cc=${mcpCc}`
+  );
+
+  // 5. IndexNow key parity
+  const idxRes = await fetchImpl(`${base}/api/seo/indexnow`);
+  const idxJson = await idxRes.json();
+  const keyHexOk = /^[a-f0-9]{32}$/.test(String(idxJson.key || ''));
+  const keyLocOk = idxJson.keyLocation === `https://smarter.poker/${idxJson.key}.txt`;
+  const keyFileRes = keyHexOk ? await fetchImpl(`${base}/${idxJson.key}.txt`) : { status: 0, text: async () => '' };
+  const keyFileBody = (await keyFileRes.text()).trim();
+  record(
+    'indexnow-key-parity',
+    idxRes.status === 200 && keyHexOk && keyLocOk && keyFileRes.status === 200 && keyFileBody === idxJson.key,
+    `key=${idxJson.key} keyLocOk=${keyLocOk} txtStatus=${keyFileRes.status}`
+  );
+
+  // 6. OG card caching
+  const ogTargets = [
+    '/api/og/tool-card?tool=rules&title=Canary+Check&statLabel=RULES&statValue=VERIFIED',
+    '/api/og/formula-card?title=Pot+Odds',
+    '/api/og/tournament-card?placement=1&event=Main+Event&buyin=$500&prize=$15000',
+  ];
+  const ogDetails = [];
+  let ogAllOk = true;
+  for (const p of ogTargets) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes('max-age=86400');
+    if (!ok) ogAllOk = false;
+    ogDetails.push(`${p.split('?')[0]}:${r.status}:${cc}`);
+  }
+  record('og-card-caching', ogAllOk, ogDetails.join(' | '));
+
+  // 7. SSR Edge cache on /authors & /editorial-standards
+  const ssrTargets = ['/authors', '/authors/quantitative-solver-desk', '/editorial-standards', '/learn/mental-game'];
+  const ssrDetails = [];
+  let ssrAllOk = true;
+  for (const p of ssrTargets) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && !cc.includes('private') && !cc.includes('no-store') && cc.includes('public');
+    if (!ok) ssrAllOk = false;
+    ssrDetails.push(`${p}:${r.status}:${cc}`);
+  }
+  record('ssr-edge-cache', ssrAllOk, ssrDetails.join(' | '));
+
+  // 8. JSON-LD E-E-A-T reviewedBy + author desk URL + discovery tags + CitationBacklinkBox on final 5 tools
+  const pageTargets = [
+    ['/rules/texas-holdem', '/authors/quantitative-solver-desk'],
+    ['/poker-rooms/guides/las-vegas', '/authors/live-venue-intelligence-team'],
+    ['/poker-series/guides/wsop-las-vegas', '/authors/tournament-icm-research-group'],
+    ['/compare/decision-matrix', '/authors/ai-mcp-protocol-engineering'],
+    ['/tools/icm-calculator', '/authors/tournament-icm-research-group'],
+    ['/tools/odds/aa-vs-kk', '/authors/quantitative-solver-desk'],
+  ];
+  const pageDetails = [];
+  let pagesAllOk = true;
+  for (const [p, expectedDesk] of pageTargets) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const ok =
+      r.status === 200 &&
+      html.includes('"reviewedBy"') &&
+      html.includes(expectedDesk) &&
+      html.includes('application/rss+xml') &&
+      /hreflang=["']en["']/i.test(html) &&
+      html.includes('data-testid="citation-editorial-desk-bar"');
+    if (!ok) pagesAllOk = false;
+    pageDetails.push(`${p}:ok=${ok}`);
+  }
+  record('jsonld-eeat-and-discovery', pagesAllOk, pageDetails.join(' | '));
+
+  // 9. Markdown mirrors across all 6 newly bridged verticals
+  const mdTargets = [
+    '/rules/texas-holdem?format=md',
+    '/games/pot-limit-omaha?format=md',
+    '/glossary/gto?format=md',
+    '/poker-rooms/guides/las-vegas?format=md',
+    '/poker-series/guides/wsop-las-vegas?format=md',
+    '/tools/odds/aa-vs-kk?format=md',
+  ];
+  const mdDetails = [];
+  let mdAllOk = true;
+  for (const p of mdTargets) {
+    const r = await fetchImpl(`${base}${p}`);
+    const ct = r.headers.get('content-type') || '';
+    const ok = r.status === 200 && ct.includes('text/markdown');
+    if (!ok) mdAllOk = false;
+    mdDetails.push(`${p.split('?')[0]}:${r.status}:${ct.split(';')[0]}`);
+  }
+  record('markdown-mirrors', mdAllOk, mdDetails.join(' | '));
+
+  // 10. HTML /sitemap links to authority hubs
+  const smHtml = await (await fetchImpl(`${base}/sitemap`)).text();
+  const smOk =
+    smHtml.includes('/authors') &&
+    smHtml.includes('/compare/decision-matrix') &&
+    smHtml.includes('/tools/odds/aa-vs-kk');
+  record('html-sitemap-authority-links', smOk, `authors=${smHtml.includes('/authors')} matrix=${smHtml.includes('/compare/decision-matrix')} odds=${smHtml.includes('/tools/odds/aa-vs-kk')}`);
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+export async function runPhase2LiveSeoCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => {
+    results.push({ id, ok: Boolean(ok), detail });
+  };
+
+  // 11. /hub/events-calendar Edge cached (no private/no-store) + compact __NEXT_DATA__
+  const ecRes = await fetchImpl(`${base}/hub/events-calendar`);
+  const ecCc = ecRes.headers.get('cache-control') || '';
+  const ecHtml = await ecRes.text();
+  const ecNd = ecHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  const ecNdKb = ecNd ? +(ecNd[1].length / 1024).toFixed(1) : 0;
+  record(
+    'events-calendar-cache',
+    ecRes.status === 200 && ecCc.includes('public') && !/private|no-store/i.test(ecCc) && ecNdKb < 135,
+    `status=${ecRes.status} cc=${ecCc} nextDataKB=${ecNdKb}`
+  );
+
+  // 12. 9 Hub/search/tour pages serve tailored /api/og/tool-card (zero generic og-card.jpg)
+  const ogHubPages = [
+    '/hub/daily-tournaments',
+    '/hub/events-calendar',
+    '/hub/poker-tours',
+    '/hub/poker-series',
+    '/hub/tours/WSOP',
+    '/hub/video-library',
+    '/hub/news',
+    '/hub/preflop-charts',
+    '/search',
+  ];
+  let ogAllDynamic = true;
+  const ogDetails = [];
+  for (const p of ogHubPages) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const img = m ? m[1] : 'NONE';
+    const ok = r.status === 200 && img.includes('/api/og/tool-card') && !img.endsWith('/og-card.jpg');
+    if (!ok) ogAllDynamic = false;
+    ogDetails.push(`${p}:${ok}`);
+  }
+  record('hub-dynamic-og', ogAllDynamic, ogDetails.join(' | '));
+
+  // 13. Static discovery assets carry max-age=3600
+  const staticFiles = ['/manifest.json', '/opensearch.xml', '/llms.txt', '/llms-full.txt'];
+  let staticAllOk = true;
+  const staticDetails = [];
+  for (const p of staticFiles) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes('max-age=3600');
+    if (!ok) staticAllOk = false;
+    staticDetails.push(`${p}:${cc}`);
+  }
+  record('static-discovery-cache', staticAllOk, staticDetails.join(' | '));
+
+  // 14. Final ?format=md gaps closed (/compare/*, /learn/hands/*, /press)
+  const mdPages = [
+    '/compare/smarter-poker-vs-gto-wizard?format=md',
+    '/learn/hands/pocket-aces?format=md',
+    '/press?format=md',
+  ];
+  let mdOk = true;
+  const mdDetails = [];
+  for (const p of mdPages) {
+    const r = await fetchImpl(`${base}${p}`);
+    const ct = r.headers.get('content-type') || '';
+    const ok = r.status === 200 && ct.includes('text/markdown');
+    if (!ok) mdOk = false;
+    mdDetails.push(`${p.split('?')[0]}:${r.status}:${ct.split(';')[0]}`);
+  }
+  record('phase2-markdown-parity', mdOk, mdDetails.join(' | '));
+
+  // 15. /search HTML payload trimmed below 260 KB (down from 518 KB)
+  const sr = await fetchImpl(`${base}/search`);
+  const sHtml = await sr.text();
+  const sKb = +(sHtml.length / 1024).toFixed(1);
+  record(
+    'search-html-budget',
+    sr.status === 200 && sKb < 260 && sHtml.includes('Show All'),
+    `status=${sr.status} htmlKB=${sKb}`
+  );
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+/**
+ * Phase 3 Forensic Hardening Live Canary (checks 16-20)
+ * Pins every production bug discovered and permanently hardened on 2026-12-03:
+ *  16. ?format=md parity + non-shadowing (/compare/decision-matrix, /search, /learn/matchups/*, /hub/events-calendar, /tools/rake-calculator)
+ *  17. XML sitemaps emit max-age=300 (sendSitemapXmlResponse default never clobbers)
+ *  18. /api/openapi.json (max-age=3600, never no-store), /api/ai/facts + /api/ai/knowledge-graph (max-age=300), /api/og/hand-card (max-age=86400)
+ *  19. Raw-Head Hub directories (/hub/poker-tours, /hub/poker-series) emit RSS + hreflang="en"
+ *  20. Remaining public verticals (/hub/tournaments/this-weekend, /features, /sitemap) emit dynamic /api/og/ cards
+ */
+export async function runPhase3ForensicSeoCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 16. ?format=md parity & non-shadowing across previously broken/missing routes
+  const mdRoutes = [
+    '/compare/decision-matrix?format=md',
+    '/search?format=md',
+    '/learn/matchups/aa-vs-kk?format=md',
+    '/hub/events-calendar?format=md',
+    '/tools/rake-calculator?format=md',
+  ];
+  let mdAllOk = true;
+  const mdDetails = [];
+  for (const p of mdRoutes) {
+    const r = await fetchImpl(`${base}${p}`);
+    const ct = r.headers.get('content-type') || '';
+    const ok = r.status === 200 && ct.includes('text/markdown');
+    if (!ok) mdAllOk = false;
+    mdDetails.push(`${p.split('?')[0]}:${r.status}:${ct.split(';')[0]}`);
+  }
+  record('forensic-format-md-parity', mdAllOk, mdDetails.join(' | '));
+
+  // 17. XML sitemaps emit max-age=300 (never overwritten to bare public)
+  const sitemaps = [
+    '/sitemap_index.xml',
+    '/sitemap.xml',
+    '/sitemap-core.xml',
+    '/sitemap-authority.xml',
+    '/sitemap-venues.xml',
+    '/sitemap-learn.xml',
+    '/sitemap-news.xml',
+  ];
+  let smAllOk = true;
+  const smDetails = [];
+  for (const p of sitemaps) {
+    const r = await fetchImpl(`${base}${p}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes('max-age=300') && !cc.includes('no-store');
+    if (!ok) smAllOk = false;
+    smDetails.push(`${p}:${r.status}:${cc}`);
+  }
+  record('forensic-sitemap-cache', smAllOk, smDetails.join(' | '));
+
+  // 18. OpenAPI, AI discovery endpoints, and hand-card OG carry strong Cache-Control
+  const apiSpecs = [
+    { path: '/api/openapi.json', expect: 'max-age=3600' },
+    { path: '/api/ai/facts', expect: 'max-age=300' },
+    { path: '/api/ai/knowledge-graph', expect: 'max-age=300' },
+    { path: '/api/og/hand-card?hand=AA', expect: 'max-age=3600' },
+  ];
+  let apiAllOk = true;
+  const apiDetails = [];
+  for (const spec of apiSpecs) {
+    const r = await fetchImpl(`${base}${spec.path}`);
+    const cc = r.headers.get('cache-control') || '';
+    const ok = r.status === 200 && cc.includes(spec.expect) && !cc.includes('no-store');
+    if (!ok) apiAllOk = false;
+    apiDetails.push(`${spec.path.split('?')[0]}:${r.status}:${cc}`);
+  }
+  record('forensic-openapi-ai-og-cache', apiAllOk, apiDetails.join(' | '));
+
+  // 19. /hub/poker-tours & /hub/poker-series emit RSS + hreflang discovery links
+  let headAllOk = true;
+  const headDetails = [];
+  for (const p of ['/hub/poker-tours', '/hub/poker-series']) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const hasRss = /rel=["']alternate["'][^>]+type=["']application\/rss\+xml["']/i.test(html);
+    const hasHreflang = /rel=["']alternate["'][^>]+hreflang=["']en["']/i.test(html);
+    const ok = r.status === 200 && hasRss && hasHreflang;
+    if (!ok) headAllOk = false;
+    headDetails.push(`${p}:rss=${hasRss},hreflang=${hasHreflang}`);
+  }
+  record('forensic-hub-discovery-links', headAllOk, headDetails.join(' | '));
+
+  // 20. Remaining public verticals emit dynamic /api/og/ cards
+  let dynOgOk = true;
+  const dynOgDetails = [];
+  for (const p of ['/hub/tournaments/this-weekend', '/features', '/sitemap']) {
+    const r = await fetchImpl(`${base}${p}`);
+    const html = await r.text();
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    const img = m ? m[1] : 'NONE';
+    const ok = r.status === 200 && img.includes('/api/og/') && !img.endsWith('/og-card.jpg');
+    if (!ok) dynOgOk = false;
+    dynOgDetails.push(`${p}:${ok}`);
+  }
+  record('forensic-dynamic-og-remaining', dynOgOk, dynOgDetails.join(' | '));
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+/**
+ * Phase 4 GSC Sitemap-Indexing Hygiene Live Canary (checks 21-22)
+ * Pins the 2026-12-03 Google Search Console sitemap-indexing fixes:
+ *  21. /hub/training/final-table-sim (sitemap-listed) emits 200, indexable (never noindex), self-canonical, and JSON-LD
+ *  22. Live news article from /sitemap-news.xml emits 200, indexable, self-canonical, NewsArticle JSON-LD, and max-age=60
+ */
+export async function runPhase4GscSitemapCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 21. /hub/training/final-table-sim (sitemap-listed) is indexable with self-canonical and JSON-LD
+  {
+    const r = await fetchImpl(`${base}/hub/training/final-table-sim`);
+    const html = await r.text();
+    const robots = (html.match(/<meta[^>]+name=["']robots["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '';
+    const canon =
+      (html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+        html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i) ||
+        [])[1] || '';
+    const hasLd = html.includes('application/ld+json');
+    const ok =
+      r.status === 200 &&
+      !/noindex/i.test(robots) &&
+      canon === `${base}/hub/training/final-table-sim` &&
+      hasLd;
+    record(
+      'gsc-final-table-sim-indexable',
+      ok,
+      `status=${r.status} robots=${robots} canon=${canon} jsonLd=${hasLd}`,
+    );
+  }
+
+  // 22. Live news article from /sitemap-news.xml emits 200, indexable, self-canonical, NewsArticle JSON-LD, and max-age=60
+  {
+    const smRes = await fetchImpl(`${base}/sitemap-news.xml`);
+    const smXml = await smRes.text();
+    const firstLoc = (smXml.match(/<loc>([^<]+)<\/loc>/) || [])[1]?.replace(/&amp;/g, '&') || '';
+    let ok = false;
+    let detail = `sitemapStatus=${smRes.status} firstLoc=${firstLoc || 'NONE'}`;
+    if (smRes.status === 200 && firstLoc.startsWith(base)) {
+      const r = await fetchImpl(firstLoc);
+      const html = await r.text();
+      const robots = (html.match(/<meta[^>]+name=["']robots["'][^>]+content=["']([^"']+)["']/i) || [])[1] || '';
+      const canon =
+        (html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i) ||
+          html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i) ||
+          [])[1] || '';
+      const cc = r.headers.get('cache-control') || '';
+      const hasNewsLd = html.includes('"NewsArticle"');
+      ok =
+        r.status === 200 &&
+        !/noindex/i.test(robots) &&
+        canon === firstLoc &&
+        hasNewsLd &&
+        cc.includes('max-age=60');
+      detail = `status=${r.status} robots=${robots.slice(0, 20)} canonMatch=${canon === firstLoc} newsLd=${hasNewsLd} cc=${cc}`;
+    }
+    record('gsc-news-article-ssr-health', ok, detail);
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+/**
+ * Phase 5 Indexation, Archive Hubs, Editorial Depth & CWV Live Canary (checks 23-27)
+ *  23. /hub/news/archive & /hub/news/archive/2 emit 200, indexable, rel=next/prev, article links, CollectionPage JSON-LD, max-age=60
+ *  24. /hub/video-library/archive & /hub/video-library/archive/2 emit 200, indexable, watch links, CollectionPage JSON-LD, max-age=60
+ *  25. /hub/news, /hub/video-library, and /sitemap link directly to the paginated archive hubs + /hub/news emits max-age=60
+ *  26. Live /hub/article?id=... renders Smarter.Poker Editorial Briefing & Study Context + explicit hero width/height
+ *  27. /learn emits fetchPriority="high" hero image and /hub/poker-tours __NEXT_DATA__ stays under 75 KB
+ */
+export async function runPhase5IndexationCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 23. News archive pagination & crawl links
+  {
+    const [r1, r2] = await Promise.all([
+      fetchImpl(`${base}/hub/news/archive`),
+      fetchImpl(`${base}/hub/news/archive/2`),
+    ]);
+    const [h1, h2] = await Promise.all([r1.text(), r2.text()]);
+    const cc1 = r1.headers.get('cache-control') || '';
+    const hasArticles = (h1.match(/\/hub\/article\?id=/g) || []).length >= 10;
+    const hasNext = /rel=["']next["'][^>]+hub\/news\/archive\/2/i.test(h1);
+    const hasPrev = /rel=["']prev["'][^>]+hub\/news\/archive["']/i.test(h2);
+    const hasLd = h1.includes('"CollectionPage"') && h1.includes('"ItemList"');
+    const ok = r1.status === 200 && r2.status === 200 && hasArticles && hasNext && hasPrev && hasLd && cc1.includes('max-age=60');
+    record(
+      'phase5-news-archive-hub',
+      ok,
+      `p1=${r1.status} p2=${r2.status} linksOk=${hasArticles} next=${hasNext} prev=${hasPrev} ld=${hasLd} cc=${cc1}`,
+    );
+  }
+
+  // 24. Video archive pagination & crawl links
+  {
+    const [r1, r2] = await Promise.all([
+      fetchImpl(`${base}/hub/video-library/archive`),
+      fetchImpl(`${base}/hub/video-library/archive/2`),
+    ]);
+    const [h1, h2] = await Promise.all([r1.text(), r2.text()]);
+    const cc1 = r1.headers.get('cache-control') || '';
+    const hasVideos = (h1.match(/\/hub\/video-library\/watch\//g) || []).length >= 10;
+    const hasNext = /rel=["']next["'][^>]+hub\/video-library\/archive\/2/i.test(h1);
+    const hasPrev = /rel=["']prev["'][^>]+hub\/video-library\/archive["']/i.test(h2);
+    const hasLd = h1.includes('"CollectionPage"') && h1.includes('"ItemList"');
+    const ok = r1.status === 200 && r2.status === 200 && hasVideos && hasNext && hasPrev && hasLd && cc1.includes('max-age=60');
+    record(
+      'phase5-video-archive-hub',
+      ok,
+      `p1=${r1.status} p2=${r2.status} linksOk=${hasVideos} next=${hasNext} prev=${hasPrev} ld=${hasLd} cc=${cc1}`,
+    );
+  }
+
+  // 25. Hub pages + /sitemap link to archives and /hub/news carries max-age=60
+  {
+    const [rn, rv, rs] = await Promise.all([
+      fetchImpl(`${base}/hub/news`),
+      fetchImpl(`${base}/hub/video-library`),
+      fetchImpl(`${base}/sitemap`),
+    ]);
+    const [hn, hv, hs] = await Promise.all([rn.text(), rv.text(), rs.text()]);
+    const nCc = rn.headers.get('cache-control') || '';
+    const nLink = hn.includes('/hub/news/archive');
+    const vLink = hv.includes('/hub/video-library/archive');
+    const sLinks = hs.includes('/hub/news/archive') && hs.includes('/hub/video-library/archive');
+    const ok = rn.status === 200 && rv.status === 200 && rs.status === 200 && nLink && vLink && sLinks && nCc.includes('max-age=60');
+    record(
+      'phase5-archive-discovery-and-news-cache',
+      ok,
+      `newsLink=${nLink} videoLink=${vLink} sitemapLinks=${sLinks} newsCc=${nCc}`,
+    );
+  }
+
+  // 26. Live news article editorial context & hero CLS dimensions
+  {
+    const smRes = await fetchImpl(`${base}/sitemap-news.xml`);
+    const smXml = await smRes.text();
+    const firstLoc = (smXml.match(/<loc>([^<]+)<\/loc>/) || [])[1]?.replace(/&amp;/g, '&') || '';
+    let ok = false;
+    let detail = `firstLoc=${firstLoc || 'NONE'}`;
+    if (smRes.status === 200 && firstLoc.startsWith(base)) {
+      const r = await fetchImpl(firstLoc);
+      const html = await r.text();
+      const hasBrief = html.includes('Smarter.Poker Editorial Briefing');
+      const hasArchiveLink = html.includes('/hub/news/archive');
+      const hasHeroDims = /width="1200"[^>]*height="630"|height="630"[^>]*width="1200"/i.test(html);
+      ok = r.status === 200 && hasBrief && hasArchiveLink && hasHeroDims;
+      detail = `status=${r.status} briefing=${hasBrief} archiveLink=${hasArchiveLink} heroDims=${hasHeroDims}`;
+    }
+    record('phase5-article-editorial-depth-and-cls', ok, detail);
+  }
+
+  // 27. /learn high-priority masthead LCP image + /hub/poker-tours trimmed __NEXT_DATA__
+  {
+    const [rl, rt] = await Promise.all([
+      fetchImpl(`${base}/learn`),
+      fetchImpl(`${base}/hub/poker-tours`),
+    ]);
+    const [hl, ht] = await Promise.all([rl.text(), rt.text()]);
+    const learnHiPrio = /fetchpriority=["']high["']/i.test(hl);
+    const ndMatch = ht.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const toursNdKb = ndMatch ? +(Buffer.byteLength(ndMatch[1], 'utf8') / 1024).toFixed(1) : 0;
+    const ok = rl.status === 200 && rt.status === 200 && learnHiPrio && toursNdKb > 0 && toursNdKb < 75;
+    record(
+      'phase5-cwv-masthead-lcp-and-tours-payload',
+      ok,
+      `learnHiPrio=${learnHiPrio} toursNextDataKB=${toursNdKb}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+/**
+ * Phase 6 Forensic SEO, Single-H1, CLS Image Dimensions & Archive UI Canary (checks 28-30)
+ *  28. /hub/magazine emits strictly 1 <h1> (never dual <h1>) and explicit width/height on all images
+ *  29. Previously oversized SERP descriptions (/authors/quantitative-solver-desk, /poker-rooms/states/florida,
+ *      /poker-rooms/guides/las-vegas, /rules/texas-holdem) clamp cleanly to <= 165 chars with zero em dashes
+ *  30. /hub/news/archive and /hub/video-library/archive render interactive filter controls + media thumbnails
+ *      with explicit width/height, and /hub/training + /hub/news emit zero NewsBox/card-face CLS img gaps
+ */
+export async function runPhase6ForensicClsUiCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 28. /hub/magazine strictly 1 H1 + zero missing img width/height
+  {
+    const r = await fetchImpl(`${base}/hub/magazine`);
+    const html = await r.text();
+    const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+    const imgs = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]);
+    const noDims = imgs.filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const ok = r.status === 200 && h1Count === 1 && noDims === 0;
+    record('phase6-magazine-single-h1-and-cls', ok, `status=${r.status} h1Count=${h1Count} imgsNoDims=${noDims}/${imgs.length}`);
+  }
+
+  // 29. Clamped SERP meta descriptions <= 165 chars & zero em dashes
+  {
+    const paths = [
+      '/authors/quantitative-solver-desk',
+      '/poker-rooms/states/florida',
+      '/poker-rooms/guides/las-vegas',
+      '/rules/texas-holdem',
+    ];
+    let allOk = true;
+    const parts = [];
+    for (const p of paths) {
+      const r = await fetchImpl(`${base}${p}`);
+      const html = await r.text();
+      const desc =
+        (html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) ||
+          html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) ||
+          [])[1] || '';
+      const ok = r.status === 200 && desc.length >= 60 && desc.length <= 165 && !/[—–]/.test(desc);
+      if (!ok) allOk = false;
+      parts.push(`${p}:${desc.length}`);
+    }
+    record('phase6-serp-description-clamp', allOk, parts.join(' | '));
+  }
+
+  // 30. Archive interactive UI controls + media thumbnails + CLS dims on /hub/training & /hub/news
+  {
+    const [rna, rva, rn, rt] = await Promise.all([
+      fetchImpl(`${base}/hub/news/archive`),
+      fetchImpl(`${base}/hub/video-library/archive`),
+      fetchImpl(`${base}/hub/news`),
+      fetchImpl(`${base}/hub/training`),
+    ]);
+    const [hna, hva, hn, ht] = await Promise.all([rna.text(), rva.text(), rn.text(), rt.text()]);
+    const naOk = rna.status === 200 && hna.includes('news-archive-search') && /width="320"[^>]*height="200"|height="200"[^>]*width="320"/i.test(hna);
+    const vaOk = rva.status === 200 && hva.includes('video-archive-search') && /width="320"[^>]*height="180"|height="180"[^>]*width="320"/i.test(hva);
+    const newsNoDims = [...hn.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const trainNoDims = [...ht.matchAll(/<img\b[^>]*class=["'][^"']*training-art-card-face[^"']*["'][^>]*>/gi)].map((m) => m[0]).filter((t) => !/\bwidth=/.test(t) || !/\bheight=/.test(t)).length;
+    const ok = naOk && vaOk && rn.status === 200 && rt.status === 200 && newsNoDims === 0 && trainNoDims === 0;
+    record(
+      'phase6-hub-cls-dims-and-archive-ui',
+      ok,
+      `newsArchiveUi=${naOk} videoArchiveUi=${vaOk} newsNoDims=${newsNoDims} trainCardFaceNoDims=${trainNoDims}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+/**
+ * Phase 7 GSC Dec 7 4xx/404 Resolution & Poker Academy SEO/GEO/AEO Canary (checks 31-34)
+ *  31. Retired YouTube watch URLs (ux9TpSubTbU, 1ZhDk_dOCd8) & literal ?t={seek_to_second_number}
+ *      emit 308 permanent redirects (zero 404/4xx) and are excluded from /sitemap-videos.xml
+ *  32. Literal [param] traps (%5Bslug%5D, %5Bstate%5D), legacy /research/* 404 slugs, and retired reel
+ *      40b386e3-2af2-4f67-aa22-ff7791827b6d emit 308 permanent redirects
+ *  33. /hub/poker-academy & /hub/training/academy/felt-lab emit public Cache-Control, Vary: Accept,
+ *      rich Course + Free Offer + SpeakableSpecification + FAQPage JSON-LD, all 20 SSR course links,
+ *      and tailored /api/og/tool-card og:image
+ *  34. /hub/poker-academy.md & /hub/training/academy/phase-1/course-1-1.md serve text/markdown with
+ *      X-Robots-Tag: noindex, follow and Link: <canonical>; rel="canonical", and AI discovery feeds
+ *      (llms.txt, /api/ai/facts, /knowledge-graph.jsonld, /api/ai/rag-chunks?category=poker-academy)
+ *      all publish https://smarter.poker/hub/poker-academy
+ */
+export async function runPhase7Gsc4xxAndPokerAcademyCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 31. Retired YouTube watch 308 redirects + literal seek template redirect + sitemap exclusion
+  {
+    const redirectProbes = [
+      '/hub/video-library/watch/ux9TpSubTbU/don-t-wait-for-it-to-take-off',
+      '/hub/video-library/watch/1ZhDk_dOCd8/barry-greenstein-vs-tom-dwan-epic',
+      '/hub/video-library/watch/F8eRxivgaZM?t=%7Bseek_to_second_number%7D',
+    ];
+    let redirOk = true;
+    const parts = [];
+    for (const p of redirectProbes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const ok = (r.status === 308 || r.status === 301 || r.status === 307) && Boolean(loc);
+      if (!ok) redirOk = false;
+      parts.push(`${p.slice(0, 42)}:${r.status}->${loc}`);
+    }
+    const smRes = await fetchImpl(`${base}/sitemap-videos.xml`);
+    const smXml = await smRes.text();
+    const smClean =
+      smRes.status === 200 &&
+      !smXml.includes('/watch/ux9TpSubTbU') &&
+      !smXml.includes('/watch/1ZhDk_dOCd8');
+    record(
+      'phase7-retired-watch-and-seek-redirects',
+      redirOk && smClean,
+      `${parts.join(' | ')} | smClean=${smClean}`,
+    );
+  }
+
+  // 32. Literal [param], legacy /research/*, and retired reel permanent redirects (zero self-redirect loops + 200 landing)
+  {
+    const probes = [
+      '/learn/board-textures/%5Bslug%5D',
+      '/hub/poker-near-me/in/%5Bstate%5D',
+      '/hub/training/academy/%5BphaseId%5D/%5BcourseId%5D',
+      '/research/tournament-blind-structure-pace-and-m-ratio-study',
+      '/hub/reels?id=40b386e3-2af2-4f67-aa22-ff7791827b6d',
+    ];
+    let allOk = true;
+    const parts = [];
+    for (const p of probes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const isSelfRedirect = loc === p || loc === `${base}${p}`;
+      let landedOk = false;
+      if (loc && !isSelfRedirect) {
+        const targetUrl = loc.startsWith('http') ? loc : `${base}${loc}`;
+        const landed = await fetchImpl(targetUrl);
+        landedOk = landed.status === 200;
+      }
+      const ok = (r.status === 308 || r.status === 301) && Boolean(loc) && !isSelfRedirect && landedOk;
+      if (!ok) allOk = false;
+      parts.push(`${p}:${r.status}->${loc}(200=${landedOk})`);
+    }
+    record('phase7-literal-param-and-research-redirects', allOk, parts.join(' | '));
+  }
+
+  // 33. /hub/poker-academy & /hub/training/academy/felt-lab SSR SEO/GEO/AEO + Cache-Control
+  {
+    const [ra, rf] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy`),
+      fetchImpl(`${base}/hub/training/academy/felt-lab`),
+    ]);
+    const [ha, hf] = await Promise.all([ra.text(), rf.text()]);
+    const cc = ra.headers.get('cache-control') || '';
+    const vary = ra.headers.get('vary') || '';
+    const hasCourseOffer =
+      /"@type"\s*:\s*"Course"/.test(ha) &&
+      /"price"\s*:\s*"0"/.test(ha) &&
+      /"@type"\s*:\s*"SpeakableSpecification"/.test(ha) &&
+      /"@type"\s*:\s*"FAQPage"/.test(ha);
+    const hasSsrSection = ha.includes('data-academy-seo-geo-aeo="true"');
+    const courseLinkMatches = new Set(
+      [...ha.matchAll(/\/hub\/training\/academy\/phase-[1-5]\/course-[1-5]-[1-4]/g)].map((m) => m[0]),
+    );
+    const hasOg = ha.includes('/api/og/tool-card') && hf.includes('/api/og/tool-card');
+    const ok =
+      ra.status === 200 &&
+      rf.status === 200 &&
+      cc.includes('public') &&
+      !cc.includes('no-store') &&
+      /accept/i.test(vary) &&
+      hasCourseOffer &&
+      hasSsrSection &&
+      courseLinkMatches.size === 20 &&
+      hasOg;
+    record(
+      'phase7-poker-academy-seo-geo-aeo-ssr',
+      ok,
+      `status=${ra.status}/${rf.status} cc=${cc} courseLinks=${courseLinkMatches.size}/20 schema=${hasCourseOffer} ssr=${hasSsrSection} og=${hasOg}`,
+    );
+  }
+
+  // 34. /hub/poker-academy.md canonical Link header + AI discovery feeds
+  {
+    const [rmd, rcmd, rllms, rfacts, rkg, rrag] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy.md`),
+      fetchImpl(`${base}/hub/training/academy/phase-1/course-1-1.md`),
+      fetchImpl(`${base}/llms.txt`),
+      fetchImpl(`${base}/api/ai/facts`),
+      fetchImpl(`${base}/knowledge-graph.jsonld`),
+      fetchImpl(`${base}/api/ai/rag-chunks?category=poker-academy`),
+    ]);
+    const [mdText, cmdText, llmsText, factsJson, kgText, ragJson] = await Promise.all([
+      rmd.text(),
+      rcmd.text(),
+      rllms.text(),
+      rfacts.json(),
+      rkg.text(),
+      rrag.json(),
+    ]);
+    const mdCt = rmd.headers.get('content-type') || '';
+    const mdLink = rmd.headers.get('link') || '';
+    const mdRobots = rmd.headers.get('x-robots-tag') || '';
+    const mdOk =
+      rmd.status === 200 &&
+      rcmd.status === 200 &&
+      mdCt.includes('text/markdown') &&
+      mdLink.includes('<https://smarter.poker/hub/poker-academy>; rel="canonical"') &&
+      mdRobots.includes('noindex') &&
+      mdText.includes('Zero-To-Hero Poker Academy') &&
+      cmdText.includes('Course 1.1');
+    const aiOk =
+      llmsText.includes('https://smarter.poker/hub/poker-academy.md') &&
+      factsJson?.pokerAcademyUrl === 'https://smarter.poker/hub/poker-academy' &&
+      kgText.includes('https://smarter.poker/hub/poker-academy#course') &&
+      Array.isArray(ragJson?.chunks) &&
+      ragJson.chunks.length === 6;
+    record(
+      'phase7-poker-academy-markdown-and-ai-feeds',
+      mdOk && aiOk,
+      `mdOk=${mdOk} link=${mdLink} aiOk=${aiOk} ragAcademyChunks=${ragJson?.chunks?.length || 0}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+export async function runPhase8Wave22FortressCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = fetch,
+} = {}) {
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok, detail });
+
+  // 35. /hub/poker-academy slimmed HTML (<220KB, down >100KB from 320KB) + UTC VideoObject uploadDate + Quiz + Credential + /sitemap-videos.xml 52 clips
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const vsRes = await fetchImpl(`${origin}/sitemap-videos.xml`, {
+      headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+    });
+    const vsXml = await vsRes.text();
+    const ok =
+      res.status === 200 &&
+      bytes < 220000 &&
+      html.includes('2026-12-06T00:00:00Z') &&
+      html.includes('"@type":"Quiz"') &&
+      html.includes('EducationalOccupationalCredential') &&
+      vsRes.status === 200 &&
+      vsXml.includes('/academy/clips/deal-to-pot.mp4');
+    record(
+      'phase8-academy-slim-html-quiz-credential-and-video-sitemap',
+      ok,
+      `status=${res.status} bytes=${bytes} videoSitemap=${vsRes.status} hasClipMp4=${vsXml.includes('/academy/clips/deal-to-pot.mp4')}`,
+    );
+  }
+
+  // 36. Bilingual Poker Lingo Hub (/hub/poker-academy/lingo + .md mirror + real .es.vtt Spanish track)
+  {
+    const [htmlRes, mdRes, vttRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/poker-academy/lingo.md`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/academy/clips/deal-to-pot.es.vtt`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const html = await htmlRes.text();
+    const md = await mdRes.text();
+    const vtt = await vttRes.text();
+    const ok =
+      htmlRes.status === 200 &&
+      html.includes('DefinedTermSet') &&
+      html.includes('hrefLang="es"') &&
+      mdRes.status === 200 &&
+      md.includes('-Term Poker Lingo Lexicon') &&
+      vttRes.status === 200 &&
+      vtt.startsWith('WEBVTT');
+    record(
+      'phase8-bilingual-lingo-hub-and-spanish-vtt',
+      ok,
+      `html=${htmlRes.status} md=${mdRes.status} esVtt=${vttRes.status}`,
+    );
+  }
+
+  // 37. Individual Course AEO/FAQ/Speakable SSR + Retired Series /hub/series/5001340 -> /hub/poker-series 308
+  {
+    const [courseRes, seriesRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/series/5001340`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const courseHtml = await courseRes.text();
+    const seriesLoc = seriesRes.headers.get('location') || '';
+    const ok =
+      courseRes.status === 200 &&
+      courseHtml.includes('id="course-aeo-summary"') &&
+      courseHtml.includes('SpeakableSpecification') &&
+      courseHtml.includes('"@type":"FAQPage"') &&
+      (seriesRes.status === 308 || seriesRes.status === 301) &&
+      seriesLoc.includes('/hub/poker-series');
+    record(
+      'phase8-course-aeo-ssr-and-retired-series-308',
+      ok,
+      `course=${courseRes.status} series=${seriesRes.status} loc=${seriesLoc}`,
+    );
+  }
+
+  // 38. AI Tool Endpoint (/api/ai/poker-academy) + Compare Flagship + Embeddable Spot Widget
+  {
+    const [aiRes, cmpRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?q=pot+odds`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const aiJson = aiRes.status === 200 ? await aiRes.json() : null;
+    const cmpHtml = await cmpRes.text();
+    const embHtml = await embRes.text();
+    const ok =
+      aiRes.status === 200 &&
+      aiJson?.ok === true &&
+      Array.isArray(aiJson?.matchedCourses) &&
+      aiJson.matchedCourses.length >= 1 &&
+      cmpRes.status === 200 &&
+      cmpHtml.includes('Free Poker Academy Vs Paid Poker Courses') &&
+      embRes.status === 200 &&
+      embHtml.includes('Smarter.Poker Free Poker Academy');
+    record(
+      'phase8-ai-academy-endpoint-compare-and-embed',
+      ok,
+      `ai=${aiRes.status} matched=${aiJson?.matchedCourses?.length || 0} compare=${cmpRes.status} embed=${embRes.status}`,
+    );
+  }
+
+  // 39. Phase 9: Vanity 308 redirects (/poker-academy, /academy, /free-poker-course, /learn/texas-holdem, /poker-lingo)
+  {
+    const checks = [
+      ['/poker-academy', '/hub/poker-academy'],
+      ['/academy', '/hub/poker-academy'],
+      ['/free-poker-course', '/hub/poker-academy'],
+      ['/learn/texas-holdem', '/rules/texas-holdem'],
+      ['/poker-lingo', '/hub/poker-academy/lingo'],
+    ];
+    const settled = await Promise.all(
+      checks.map(async ([src, expectedDest]) => {
+        const res = await fetchImpl(`${origin}${src}`, {
+          redirect: 'manual',
+          headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+        });
+        const loc = res.headers.get('location') || '';
+        return {
+          src,
+          status: res.status,
+          loc,
+          ok: (res.status === 308 || res.status === 301) && loc.includes(expectedDest),
+        };
+      }),
+    );
+    const ok = settled.every((r) => r.ok);
+    record(
+      'phase9-vanity-308-redirects',
+      ok,
+      settled.map((r) => `${r.src}:${r.status}->${r.loc}`).join(' | '),
+    );
+  }
+
+  // 40. Phase 9: /compare/free-poker-academy-vs-paid-poker-courses.md Markdown mirror
+  {
+    const res = await fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses.md`, {
+      headers: { 'user-agent': 'ChatGPT-User/1.0' },
+    });
+    const body = await res.text();
+    const ct = res.headers.get('content-type') || '';
+    const xr = res.headers.get('x-robots-tag') || '';
+    const ok =
+      res.status === 200 &&
+      ct.includes('text/markdown') &&
+      xr.toLowerCase().includes('noindex') &&
+      body.includes('Free Poker Academy Vs Paid Poker Courses');
+    record(
+      'phase9-compare-academy-markdown-mirror',
+      ok,
+      `status=${res.status} ct=${ct.split(';')[0]} xr=${xr}`,
+    );
+  }
+
+  // 41. Phase 9/10: Slimmed /hub/poker-academy/lingo (<225KB, down ~40KB from 255.6KB) + Trilingual Audio + hreflang="pt"
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const hasHreflangPt = html.includes('hrefLang="pt"') || html.includes('hreflang="pt"');
+    const hasSpeechAudio = html.includes('data-speech-audio="enabled"');
+    const ok = res.status === 200 && bytes < 225000 && hasHreflangPt && hasSpeechAudio;
+    record(
+      'phase9-lingo-slim-html-and-audio',
+      ok,
+      `status=${res.status} bytes=${bytes} hasAudio=${hasSpeechAudio}`,
+    );
+  }
+
+  // 42. Phase 9: Felt Lab AEO/FAQ/Speakable + Clamped Meta Description + Embed 5-Spot Widget
+  {
+    const [feltRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+      }),
+    ]);
+    const feltHtml = await feltRes.text();
+    const embHtml = await embRes.text();
+    const descMatch = feltHtml.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i);
+    const descLen = descMatch ? descMatch[1].length : 0;
+    const ok =
+      feltRes.status === 200 &&
+      descLen > 80 &&
+      descLen <= 160 &&
+      feltHtml.includes('id="felt-lab-aeo-summary"') &&
+      feltHtml.includes('"@type":"FAQPage"') &&
+      feltHtml.includes('SpeakableSpecification') &&
+      embRes.status === 200 &&
+      embHtml.includes('Copy Free Embed Code') &&
+      embHtml.includes('Spot 5');
+    record(
+      'phase9-felt-lab-aeo-and-5spot-embed',
+      ok,
+      `felt=${feltRes.status} descLen=${descLen} embed=${embRes.status} hasSpot5=${embHtml.includes('Spot 5')}`,
+    );
+  }
+
+  // 43. Phase 9: AI Feed Parity (llms-full.txt, ai-facts.json, knowledge-graph) + Hub Edge Caching
+  {
+    const [llmsRes, factsRes, kgRes, vidRes, lobbyRes] = await Promise.all([
+      fetchImpl(`${origin}/llms-full.txt`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/.well-known/ai-facts.json`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/api/ai/knowledge-graph`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/hub/video-library`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+      fetchImpl(`${origin}/hub/poker-near-me/lobby`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+    ]);
+    const llms = await llmsRes.text();
+    const facts = await factsRes.text();
+    const kg = await kgRes.text();
+    const vidCc = vidRes.headers.get('cache-control') || '';
+    const lobbyCc = lobbyRes.headers.get('cache-control') || '';
+    const ok =
+      llmsRes.status === 200 &&
+      llms.includes('/hub/poker-academy/lingo') &&
+      llms.includes('/api/ai/poker-academy') &&
+      factsRes.status === 200 &&
+      facts.includes('pokerAcademyLingoUrl') &&
+      facts.includes('/api/ai/poker-academy') &&
+      kgRes.status === 200 &&
+      kg.includes('/hub/poker-academy/lingo') &&
+      kg.includes('/api/ai/poker-academy') &&
+      vidRes.status === 200 &&
+      vidCc.includes('public') &&
+      lobbyRes.status === 200 &&
+      lobbyCc.includes('public');
+    record(
+      'phase9-ai-feed-parity-and-hub-edge-cache',
+      ok,
+      `llms=${llmsRes.status} facts=${factsRes.status} kg=${kgRes.status} vidCc=${vidCc.slice(0, 20)} lobbyCc=${lobbyCc.slice(0, 20)}`,
+    );
+  }
+
+  // 44. Phase 10: Academy Exam noindex + Course HTTP Link Markdown alternate discovery
+  {
+    const [examRes, courseRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/exam/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const examHtml = await examRes.text();
+    const courseLink = courseRes.headers.get('link') || '';
+    const ok =
+      examRes.status === 200 &&
+      examHtml.toLowerCase().includes('noindex') &&
+      courseRes.status === 200 &&
+      courseLink.includes('/hub/training/academy/phase-1/course-1-1.md') &&
+      courseLink.includes('type="text/markdown"');
+    record(
+      'phase10-exam-noindex-and-course-md-link-header',
+      ok,
+      `examNoindex=${examHtml.toLowerCase().includes('noindex')} courseLinkOk=${courseLink.includes('.md')}`,
+    );
+  }
+
+  // 45. Phase 10: Lingo & Felt Lab HTTP Link Markdown alternate discovery headers
+  {
+    const [lingoRes, feltRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const lingoLink = lingoRes.headers.get('link') || '';
+    const feltLink = feltRes.headers.get('link') || '';
+    const ok =
+      lingoRes.status === 200 &&
+      lingoLink.includes('/hub/poker-academy/lingo.md') &&
+      feltRes.status === 200 &&
+      feltLink.includes('/hub/training/academy/felt-lab.md');
+    record(
+      'phase10-lingo-and-felt-lab-md-link-headers',
+      ok,
+      `lingoLinkOk=${lingoLink.includes('lingo.md')} feltLinkOk=${feltLink.includes('felt-lab.md')}`,
+    );
+  }
+
+  // 46. Phase 11: High-contrast Google SERP favicon.svg + 48x48 PNG wired on homepage
+  {
+    const [homeRes, svgRes, pngRes] = await Promise.all([
+      fetchImpl(`${origin}/`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/favicon.svg`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+      fetchImpl(`${origin}/icons/smarter-serp-48.png`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+    ]);
+    const homeHtml = await homeRes.text();
+    const ok =
+      homeRes.status === 200 &&
+      homeHtml.includes('/favicon.svg') &&
+      homeHtml.includes('/icons/smarter-serp-48.png') &&
+      svgRes.status === 200 &&
+      pngRes.status === 200;
+    record(
+      'phase11-high-contrast-serp-favicon',
+      ok,
+      `home=${homeRes.status} svg=${svgRes.status} png48=${pngRes.status}`,
+    );
+  }
+
+  // 47. Phase 11: 2027 Tournament Series Schedule Hubs (/poker-series/2027 + RunGood 2027 + EventSeries/FAQPage JSON-LD)
+  {
+    const [idxRes, rgRes] = await Promise.all([
+      fetchImpl(`${origin}/poker-series/2027`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/poker-series/2027/rungood-poker-series-2027-schedule`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const idxHtml = await idxRes.text();
+    const rgHtml = await rgRes.text();
+    const ok =
+      idxRes.status === 200 &&
+      idxHtml.includes('2027 Poker Tournament Series Schedules') &&
+      rgRes.status === 200 &&
+      rgHtml.includes('RunGood Poker Series 2027 Schedule') &&
+      rgHtml.includes('"@type":"EventSeries"') &&
+      rgHtml.includes('"@type":"FAQPage"');
+    record(
+      'phase11-2027-tournament-series-schedules',
+      ok,
+      `index=${idxRes.status} rungood2027=${rgRes.status}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+const isCli =
+  typeof process !== 'undefined' &&
+  process.argv[1] &&
+  process.argv[1].endsWith('verify-live-seo-surface.mjs');
+
+if (isCli) {
+  const args = process.argv.slice(2);
+  const originIdx = args.indexOf('--origin');
+  const shaIdx = args.indexOf('--expected-sha');
+  const origin = originIdx >= 0 ? args[originIdx + 1] : 'https://smarter.poker';
+  const expectedSha = shaIdx >= 0 ? args[shaIdx + 1] : null;
+  Promise.all([
+    runLiveSeoCanary({ origin, expectedSha }),
+    runPhase2LiveSeoCanary({ origin }),
+    runPhase3ForensicSeoCanary({ origin }),
+    runPhase4GscSitemapCanary({ origin }),
+    runPhase5IndexationCanary({ origin }),
+    runPhase6ForensicClsUiCanary({ origin }),
+    runPhase7Gsc4xxAndPokerAcademyCanary({ origin }),
+    runPhase8Wave22FortressCanary({ origin }),
+  ])
+    .then(([p1, p2, p3, p4, p5, p6, p7, p8]) => {
+      const all = [
+        ...p1.results,
+        ...p2.results,
+        ...p3.results,
+        ...p4.results,
+        ...p5.results,
+        ...p6.results,
+        ...p7.results,
+        ...p8.results,
+      ];
+      for (const r of all) {
+        console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
+      }
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed + p7.passed + p8.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total + p7.total + p8.total;
+      console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok || !p7.ok || !p8.ok) process.exit(1);
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}

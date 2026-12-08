@@ -10,6 +10,14 @@
 
 import { trainingActionPrompt } from './decisionCoaching.mjs';
 import { evaluateTrainingSpotWithHorseBrain } from './horseBrainTrainingAdapter.js';
+import { isDefaultPlo4Game } from './trainingPresets.mjs';
+import { conceptFitsPokerRules, distinctMathCurriculumSuffix, distinctMathQuestionId } from './cacheContract.mjs';
+import {
+  DISTINCT_MATH_CURRICULUM_SIZE,
+  buildFiniteMathDrill,
+  buildPreflopBlueprintDrill,
+  buildPlo4MttMathDrill,
+} from './deterministicMathGames.mjs';
 
 const FACTS = {
   rfi: {
@@ -178,7 +186,7 @@ const VARIANT_HERO_CARDS = {
     ['Ah', '2h', '4c', 'Kc'],
     ['Ad', '2d', '5c', 'Jc'],
     ['As', '3s', '4h', 'Qh'],
-    ['Ah', '2c', '3c', 'Td'],
+    ['Ah', '2h', '3c', 'Td'],
     ['Ac', '2d', '6c', 'Kd'],
   ],
 };
@@ -273,7 +281,7 @@ export function generateCuratedPokerConceptBatch({
         ? 'plo6'
         : family === 'plo8' || family === 'plo_hilo'
           ? 'plo8'
-          : (family.includes('plo') || ['cash-005', 'cash-015', 'mtt-018'].includes(String(gameId)))
+          : (family.includes('plo') || isDefaultPlo4Game(gameId))
             ? 'plo4'
             : 'nlh';
   const isPloVariant = effectiveVariant.startsWith('plo');
@@ -281,15 +289,17 @@ export function generateCuratedPokerConceptBatch({
   const forcedStreet = ['preflop', 'flop', 'turn', 'river'].includes(requestedStreet)
     ? requestedStreet
     : String(gameConfig?.pioStreet || '').toLowerCase();
+  const explicitStructure = String(gameConfig?.bettingStructure || '').trim().toLowerCase();
+  const isFixedLimit = explicitStructure === 'fixed_limit';
+  const allowExactMath = !isFixedLimit && !forcedStreet;
+  const mathRevision = allowExactMath ? distinctMathCurriculumSuffix(String(gameId).toLowerCase(), effectiveVariant) : '';
   const requested = family.includes('_icm')
     ? ['icm']
     : (spotTypes.length > 0 ? spotTypes.map(normalizedTopic) : ['rfi']);
-  const streetCompatible = forcedStreet
-    ? requested.filter((topic) => FACTS[topic]?.street === forcedStreet)
-    : requested;
-  const topics = streetCompatible.length > 0
-    ? streetCompatible
-    : Object.keys(FACTS).filter((topic) => FACTS[topic].street === forcedStreet);
+  const fitsRules = (topic) => conceptFitsPokerRules(topic, effectiveVariant, explicitStructure);
+  const streetCompatible = requested.filter(topic => fitsRules(topic) && (!forcedStreet || FACTS[topic]?.street === forcedStreet));
+  const topics = streetCompatible.length ? streetCompatible : Object.keys(FACTS).filter(topic =>
+    fitsRules(topic) && (!forcedStreet || FACTS[topic].street === forcedStreet));
   if (topics.length === 0) return [];
 
   const effectivePositions = Array.isArray(positions) && positions.length > 0
@@ -298,9 +308,11 @@ export function generateCuratedPokerConceptBatch({
       ? gameConfig.targetPositions
       : [];
   const questions = [];
-  const wanted = Math.max(1, Math.min(Number(count) || 1, 25));
+  const wanted = Math.max(1, Math.min(Number(count) || 1, mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE : 25));
   const excludedIds = new Set((seenIds || []).map(String));
-  const maxCandidates = wanted + excludedIds.size + 100;
+  // Exact curriculum slots own their question identities. Cycling the same
+  // finite pool with fresh IDs would let repeated problems fill one attempt.
+  const maxCandidates = mathRevision ? DISTINCT_MATH_CURRICULUM_SIZE : wanted + excludedIds.size + 100;
   for (let index = 0; index < maxCandidates && questions.length < wanted; index += 1) {
     const topic = topics[index % topics.length];
     const fact = FACTS[topic];
@@ -359,8 +371,6 @@ export function generateCuratedPokerConceptBatch({
       ? (street === 'preflop' ? 2.5 : Number((pot * 0.5).toFixed(1)))
       : 0;
 
-    const explicitStructure = String(gameConfig?.bettingStructure || '').trim().toLowerCase();
-    const isFixedLimit = explicitStructure === 'fixed_limit';
     const brainEval = evaluateTrainingSpotWithHorseBrain({
       variant: effectiveVariant,
       bettingStructure: explicitStructure || undefined,
@@ -382,6 +392,17 @@ export function generateCuratedPokerConceptBatch({
       villainArchetype: exploitProfile,
     });
 
+    // Exact analytical math & canonical chart drills covering all 7 non-Pio/non-Nash-chart
+    // games (107/107 exact coverage: adv-013, mtt-023, cash-001, mtt-022, cash-016, cash-005, mtt-018).
+    // Respect explicit variant switches (e.g. NLH / PLO5 / PLO6 / PLO8) and explicit targetStreet leak filters.
+    const exactMathDrill = mathRevision
+      ? buildFiniteMathDrill(gIdLower, index, level)
+      : allowExactMath && gIdLower === 'cash-001' && effectiveVariant === 'nlh'
+        ? buildPreflopBlueprintDrill(index, level)
+        : allowExactMath && gIdLower === 'mtt-018' && effectiveVariant === 'plo4'
+          ? buildPlo4MttMathDrill(index, level)
+          : null;
+
     // The horse brain plays hands; it does not know the solved answer to
     // one. It used to supply the answer key here whenever a session named
     // its variant, which is how a 20 BB button raise with AJo was marked
@@ -389,20 +410,29 @@ export function generateCuratedPokerConceptBatch({
     // solver row or a computed chart. Without one, this bank asks the concept
     // question, whose answer is a definition and is true.
     const useBrainActionChoices = false;
-    const fallbackAnswer = fact[field];
-    const fallbackChoices = rotateOptions(
-      [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
-    );
+    const fallbackAnswer = exactMathDrill ? exactMathDrill.correctAnswerText : fact[field];
+    const fallbackChoices = exactMathDrill
+      ? { options: exactMathDrill.options, correctAnswer: exactMathDrill.correctAnswer }
+      : rotateOptions(
+          [fallbackAnswer, ...alternatives(topic, field, variant)], fallbackAnswer, index + level,
+        );
     const finalOptions = useBrainActionChoices ? brainEval.options : fallbackChoices.options;
     const finalCorrectAnswer = useBrainActionChoices ? brainEval.correctAnswer : fallbackChoices.correctAnswer;
     const finalAnswerText = useBrainActionChoices ? brainEval.correctAnswerText : fallbackAnswer;
+    const effectiveHeroCards = exactMathDrill?.heroCards || heroCards;
+    const effectiveBoardCards = exactMathDrill?.boardCards || boardCards;
+    const effectiveStreet = exactMathDrill?.street || street;
+    const effectiveHeroPos = exactMathDrill?.heroPosition || heroPosition;
+    const effectiveVillainPos = exactMathDrill?.villainPosition || villainPosition;
 
     const variantSuffix = hasExplicitVariant ? `_${effectiveVariant}` : '';
     const structSuffix = isFixedLimit ? '_fl' : '';
     const posSuffix = Array.isArray(effectivePositions) && effectivePositions.length === 1
       ? `_${String(heroPosition).toLowerCase()}`
       : '';
-    const id = `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
+    const id = mathRevision
+      ? distinctMathQuestionId(gameId, level, index, mathRevision)
+      : `curated_${gameId}${variantSuffix}${structSuffix}${posSuffix}_L${level}_${topic}_${style}_${index}`;
     if (excludedIds.has(id)) continue;
     const variantTitle = isFixedLimit
       ? `Fixed-Limit ${effectiveVariant.toUpperCase()} (1 BB / 2 BB Cap 4)`
@@ -424,30 +454,35 @@ export function generateCuratedPokerConceptBatch({
       source: 'CURATED_SCENARIO',
       dataQuality: 'CURATED',
       evidenceDisclosure: 'Expert-authored poker concept; no solver-exact frequency or EV is claimed.',
-      question: useBrainActionChoices
-        ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
-        : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
+      question: exactMathDrill
+        ? exactMathDrill.question
+        : useBrainActionChoices
+          ? trainingActionPrompt({ variant: effectiveVariant, bettingStructure: resolvedBettingStructure, street, heroPosition })
+          : ((isFixedLimit || isPloVariant) ? `[${variantTitle}] ` : '') + buildPrompt(fact, style, variant),
       scenario: {
         isConceptQuestion: true,
         isActionDrill: Boolean(useBrainActionChoices),
-        street,
+        street: effectiveStreet,
         variant: effectiveVariant,
-        holeCardCount: heroCards.length,
+        holeCardCount: effectiveHeroCards.length,
         bettingStructure: resolvedBettingStructure,
-        board: boardCards.join(''),
-        boardCards,
-        action: fact.sequence,
-        context: `${variantTitle} · Concept calibration for ${fact.label}.`,
+        board: effectiveBoardCards.join(''),
+        boardCards: effectiveBoardCards,
+        action: exactMathDrill?.action ?? fact.sequence,
+        context: exactMathDrill
+          ? `${variantTitle} · Exact Analytical Math Drill.`
+          : `${variantTitle} · Concept calibration for ${fact.label}.`,
         description: fact.definition,
-        heroPosition,
-        villainPosition,
+        heroPosition: effectiveHeroPos,
+        villainPosition: effectiveVillainPos,
         heroStack: stackDepth,
         villainStack: stackDepth,
         stackDepth,
-        pot,
-        toCall: toCallBb,
+        pot: exactMathDrill?.pot ?? pot,
+        toCall: exactMathDrill?.toCall ?? toCallBb,
         gameType: family,
         spotType: topic,
+        ...(exactMathDrill?.exactMetrics ? { exactMathMetrics: exactMathDrill.exactMetrics } : {}),
         ...(brainEval?.ok
           ? {
               brainEvaluation: brainEval.brainEvaluation,
@@ -482,14 +517,16 @@ export function generateCuratedPokerConceptBatch({
             }
           : {}),
       },
-      heroCards,
-      boardCards,
+      heroCards: effectiveHeroCards,
+      boardCards: effectiveBoardCards,
       options: finalOptions,
       correctAnswer: finalCorrectAnswer,
       correctAnswerText: finalAnswerText,
-      explanation: useBrainActionChoices
-        ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
-        : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
+      explanation: exactMathDrill
+        ? `${exactMathDrill.explanation} This answer comes from the curated concept curriculum.`
+        : useBrainActionChoices
+          ? `${brainEval.explanation} This answer comes from the curated concept curriculum.`
+          : `${finalAnswerText}. ${fact.principle}. (${variantTitle}). This answer comes from the curated concept curriculum.`,
       ...(useBrainActionChoices ? { structuredExplanation: brainEval.structuredExplanation } : {}),
       level,
     });

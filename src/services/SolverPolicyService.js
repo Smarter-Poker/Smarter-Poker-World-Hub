@@ -7,6 +7,8 @@
  * route imports this service directly.
  */
 
+import { chartHandMix, chartJamOpenerSeat } from '../lib/training/chartHandMix.mjs';
+export { chartFacingJamNode, chartJamOpenerSeat } from '../lib/training/chartHandMix.mjs';
 import { getAllHands } from '../utils/trainingApiUtils.js';
 import { selectTrustedSolverMatrix } from '../lib/training/solverMatrixTrust.js';
 import { parseSolverScenarioHash } from '../lib/training/solverRowIdentity.mjs';
@@ -249,9 +251,16 @@ export const CHART_GAME_TYPES = Object.freeze([
   'Tournament_bba',
   'Tournament_9max_bba',
   'Tournament_6max_bba',
+  'Tournament_6max_pko_bba',
+  'Tournament_6max_pko_late_bba',
   'Tournament_3max_bba',
 ]);
 export const TOURNAMENT_ANTE_CHART_GAME_TYPE = 'Tournament_bba';
+export const TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_bba';
+export const TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE = 'Tournament_6max_pko_late_bba';
+export const AUDITED_TOURNAMENT_CHART_GAME_TYPES = Object.freeze(
+  CHART_GAME_TYPES.filter((type) => /^Tournament_(?:\d+max_(?:pko_(?:late_)?)?)?bba$/.test(type))
+);
 // First-in jams for seats with several players still to act, solved with
 // overcalls and three-way equity (scripts/nash-pushfold/solver_multiway.py).
 // Only table sizes listed here have been solved and installed.
@@ -262,39 +271,37 @@ export const TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE = Object.freeze({
 });
 const CHART_HAND_CLASSES = new Set(getAllHands());
 
-// Call-or-fold nodes: villain_action '<seat>_push' is "this seat moved all-in
-// first in, everyone between folded, nobody has called yet, and the hero (a
-// blind) calls or folds". The seat is lower case with '+' written as 'p'
-// ('utgp1_push', 'mpp1_push'). 'sb_push' is the original node and keeps its
-// meaning: the big blind facing the small blind's jam, two players left.
-// Every other opener is a multi-way solve
-// (scripts/nash-pushfold/solver_multiway.py, its 'facing_jam:<seat>' charts)
-// that exists only for a named table size, so those nodes are valid only
-// under the table-size game types and only for seats that table has. When the
-// hero is the small blind the big blind is still to act behind; when the hero
-// is the big blind the small blind has folded and the call closes the action.
-const CHART_JAM_OPENER_SEATS = Object.freeze(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB']);
-export const chartFacingJamNode = (seat) =>
-  `${String(seat ?? '').trim().toLowerCase().replace('+', 'p')}_push`;
-const CHART_JAM_OPENER_BY_NODE = new Map(
-  CHART_JAM_OPENER_SEATS.map((seat) => [chartFacingJamNode(seat), seat])
+// A fourth node: an earlier seat raised to 2 BB first in, everyone between
+// folded, and the hero re-jams or folds ('utg_raise' ... 'sb_raise'). Solved
+// by scripts/nash-pushfold/solver_resteal.py for a game in which every reply
+// to the raise is all-in or fold.
+export const CHART_RAISE_OPEN_BB = 2;
+const CHART_RAISE_OPENER_SEATS = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB']);
+export const chartFacingRaiseNode = (seat) =>
+  `${String(seat ?? '').trim().toLowerCase().replace('+', 'p')}_raise`;
+const CHART_RAISE_OPENER_BY_NODE = new Map(
+  CHART_RAISE_OPENER_SEATS.map((seat) => [chartFacingRaiseNode(seat), seat])
 );
-/** Opener seat of a call-or-fold chart node, or null for any other node. */
-export const chartJamOpenerSeat = (villainAction) =>
-  (typeof villainAction === 'string' && CHART_JAM_OPENER_BY_NODE.get(villainAction)) || null;
-const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze(
-  Object.fromEntries(
+/** Opener seat of a re-jam-or-fold chart node, or null for any other node. */
+export const chartRaiseOpenerSeat = (villainAction) =>
+  (typeof villainAction === 'string' && CHART_RAISE_OPENER_BY_NODE.get(villainAction)) || null;
+const CHART_SIX_MAX_ORDER = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const CHART_TABLE_SIZE_BY_GAME_TYPE = Object.freeze({
+  ...Object.fromEntries(
     Object.entries(TOURNAMENT_ANTE_FIRST_IN_CHART_BY_TABLE_SIZE).map(([size, type]) => [
       type,
       Number(size),
     ])
-  )
-);
+  ),
+  [TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE]: 6,
+  [TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE]: 6,
+});
 const CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE = Object.freeze({
   9: new Set(['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN']),
   6: new Set(['UTG', 'MP', 'CO', 'BTN']),
   3: new Set(['BTN']),
 });
+const CHART_PKO_6MAX_JAM_OPENERS = new Set(['UTG', 'HJ', 'CO', 'BTN']);
 const CHART_MULTIWAY_CALLER_SEATS = new Set(['SB', 'BB']);
 
 const finite = (value) => {
@@ -322,7 +329,11 @@ export function assertValidChartPolicyRow(chart) {
     !plainRecord(chart) ||
     !CHART_GAME_TYPES.includes(chart.game_type) ||
     !CHART_DEPTHS.has(chart.stack_depth) ||
-    !(chart.villain_action === 'fold_to_hero' || chartJamOpenerSeat(chart.villain_action)) ||
+    !(
+      chart.villain_action === 'fold_to_hero' ||
+      chartJamOpenerSeat(chart.villain_action) ||
+      chartRaiseOpenerSeat(chart.villain_action)
+    ) ||
     (chart.chart_id !== null &&
       chart.chart_id !== undefined &&
       (typeof chart.chart_id !== 'string' || chart.chart_id.trim().length === 0)) ||
@@ -337,11 +348,18 @@ export function assertValidChartPolicyRow(chart) {
     throw new Error('invalid_chart_policy_row');
   }
   const jamOpener = chartJamOpenerSeat(chart.villain_action);
+  const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
   const expectedAction = jamOpener ? 'call' : 'push';
   const multiwayOpeners =
-    CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
-  const expectedPosition =
-    jamOpener === 'SB'
+    chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE ||
+    chart.game_type === TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE
+      ? CHART_PKO_6MAX_JAM_OPENERS
+      : CHART_MULTIWAY_JAM_OPENERS_BY_TABLE_SIZE[CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type]];
+  // A re-jam chart is the six-handed ante solve, the hero a seat behind the raiser.
+  const expectedPosition = raiseOpener
+    ? chart.game_type === 'Tournament_6max_bba' &&
+      CHART_SIX_MAX_ORDER.indexOf(chart.hero_position) > CHART_SIX_MAX_ORDER.indexOf(raiseOpener)
+    : jamOpener === 'SB'
       ? chart.hero_position === 'BB'
       : jamOpener
         ? Boolean(multiwayOpeners?.has(jamOpener)) &&
@@ -887,7 +905,8 @@ export function normalizeSolvedPolicyRecord(row) {
 function chartKey(chart, overrides = {}) {
   const stack = finite(chart.stack_depth);
   const isTournament = lower(chart.game_type).includes('tournament');
-  const opener = chartJamOpenerSeat(chart.villain_action);
+  const raiseOpener = chartRaiseOpenerSeat(chart.villain_action);
+  const opener = chartJamOpenerSeat(chart.villain_action) || raiseOpener;
   const facing = opener !== null;
   return createSolverPolicyKey({
     variant: 'nlh',
@@ -896,7 +915,7 @@ function chartKey(chart, overrides = {}) {
     // earlier seat was solved for one table size, named by the game type.
     tableSize: !facing
       ? null
-      : opener === 'SB'
+      : opener === 'SB' && !raiseOpener
         ? 2
         : (CHART_TABLE_SIZE_BY_GAME_TYPE[chart.game_type] ?? null),
     positions: {
@@ -918,7 +937,7 @@ function chartKey(chart, overrides = {}) {
     street: 'preflop',
     holding: [],
     publicActionHistory: { complete: false, actions: [] },
-    legalActions: facing ? ['fold', 'call'] : ['fold', 'all_in'],
+    legalActions: facing && !raiseOpener ? ['fold', 'call'] : ['fold', 'all_in'],
     sidePotEligibility: { complete: false, pots: [] },
     ...overrides,
   });
@@ -1000,16 +1019,7 @@ function chartActions(chart, key, { aggregate = false, requestedHoldingClass = n
   let count = 0;
   const range = {};
   for (const name of handNames) {
-    const value = matrix[name];
-    const yesValue = finite(value?.[callNode ? 'call' : 'push']);
-    const foldValue = finite(value?.fold);
-    // memory_charts_gold is sparse by design. A hand missing from a present
-    // chart is a pure fold, not unavailable data.
-    const yesFrequency = Math.max(0, yesValue ?? (foldValue === null ? 0 : 1 - foldValue));
-    const foldFrequency = Math.max(0, foldValue ?? (yesValue === null ? 1 : 1 - yesValue));
-    const total = yesFrequency + foldFrequency;
-    const normalizedYes = total > 0 ? yesFrequency / total : 0;
-    const normalizedFold = total > 0 ? foldFrequency / total : 1;
+    const { play: normalizedYes, fold: normalizedFold } = chartHandMix(matrix[name], callNode);
     range[name] = { [yes]: normalizedYes, fold: normalizedFold };
     yesTotal += normalizedYes;
     foldTotal += normalizedFold;
@@ -1408,15 +1418,18 @@ export class SolverPolicyService {
     if (extracted.actions.length === 0)
       return unavailableSolverPolicy(key, 'holding_required_for_audited_chart');
     const callNode = chartJamOpenerSeat(chart.villain_action) !== null;
+    const raiseNode = chartRaiseOpenerSeat(chart.villain_action) !== null;
     return createSolverPolicyAnswer({
       key,
       kind: POLICY_KIND.CHART,
       node: {
-        semantics: callNode ? NODE_SEMANTICS.PREFLOP_FACING_WAGER : NODE_SEMANTICS.PREFLOP_UNOPENED,
+        semantics: callNode || raiseNode
+          ? NODE_SEMANTICS.PREFLOP_FACING_WAGER
+          : NODE_SEMANTICS.PREFLOP_UNOPENED,
         sourceNode: chart.villain_action,
         actor: chart.hero_position,
         potBb: null,
-        facingBetBb: callNode ? finite(chart.stack_depth) : 0,
+        facingBetBb: callNode ? finite(chart.stack_depth) : raiseNode ? CHART_RAISE_OPEN_BB : 0,
       },
       actions: extracted.actions,
       chipEv: { policy: null, measuredByAction: false },
@@ -1433,7 +1446,13 @@ export class SolverPolicyService {
       validDomain: {
         exactMatchDimensions: ['variant', 'stackDepth', 'heroPosition', 'villainAction', 'holding'],
         approximatedDimensions: options.approximatedDimensions || [],
-        exclusions: ['no_postflop_use', 'no_unmodeled_action_lines'],
+        exclusions: raiseNode
+          ? ['no_postflop_use', 'no_unmodeled_action_lines', 'replies_to_raise_all_in_or_fold']
+          : chart.game_type === TOURNAMENT_PKO_6MAX_CHART_GAME_TYPE
+            ? ['no_postflop_use', 'no_unmodeled_action_lines', 'pko_equal_stacks_quarter_starting_bounty']
+            : chart.game_type === TOURNAMENT_PKO_LATE_6MAX_CHART_GAME_TYPE
+              ? ['no_postflop_use', 'no_unmodeled_action_lines', 'pko_equal_stacks_half_accumulated_bounty']
+              : ['no_postflop_use', 'no_unmodeled_action_lines'],
       },
       confidence: 0.92,
       fallbackReason: options.fallbackReason || null,
