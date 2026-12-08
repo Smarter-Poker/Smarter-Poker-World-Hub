@@ -8,7 +8,7 @@ c('Rebuy awaits engine', () => fs.readFileSync('src/components/poker/LivePokerTa
 c('Fold-win communityCards only', () => { const x = fs.readFileSync('src/lib/poker-engine/GameStateMachine.js', 'utf8'); const s = x.substring(x.indexOf('_handleFoldWin'), x.indexOf('_handlePayout')); return s.includes('communityCards.length >= 3;') && !s.includes('this.phase !== '); });
 c('StateSerializer lowercase', () => !fs.readFileSync('src/lib/poker-engine/StateSerializer.js', 'utf8').includes("=== 'RUNNING'"));
 c('_recoverTables tierConfig', () => fs.readFileSync('src/lib/poker-engine/GameController.js', 'utf8').includes('tierConfig.rakePercent'));
-c('Transfer atomic RPC', () => fs.readFileSync('pages/api/club-arena/transfer-chips.js', 'utf8').includes("rpc('fn_transfer_chips'"));
+c('Transfer route is retired (410, no RPC)', () => { const t = fs.readFileSync('pages/api/club-arena/transfer-chips.js', 'utf8'); return t.includes('status(410)') && !t.includes('.rpc('); });
 c('Cancel cashout atomic', () => fs.readFileSync('pages/api/club-arena/cancel-my-cashout.js', 'utf8').includes("rpc('fn_credit_chips'"));
 c('Tournament counter atomic', () => fs.readFileSync('pages/api/club-arena/tournaments.js', 'utf8').includes('fn_tournament_atomic_register'));
 c('Tournament buyinFee', () => fs.readFileSync('pages/api/club-arena/tournaments.js', 'utf8').includes('buyinFee: mttBuyinFee'));

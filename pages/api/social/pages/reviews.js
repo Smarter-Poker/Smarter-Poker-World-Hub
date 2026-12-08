@@ -156,7 +156,7 @@ export default async function handler(req, res) {
           console.warn('Social pages reviews API error:', error);
           return res.status(500).json({
               success: false,
-              error: error.message || 'Internal server error'
+              error: 'Internal server error'
           });
       }
 

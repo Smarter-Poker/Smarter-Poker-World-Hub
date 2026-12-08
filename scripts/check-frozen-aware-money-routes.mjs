@@ -84,8 +84,6 @@ const BASELINE = new Set([
   'settle-period.js',
   'smart-recommendations.js',
   'spin-activation.js',
-  'table-chips.js',
-  'transfer-chips.js',
   'union-wallet.js',
 ]);
 
