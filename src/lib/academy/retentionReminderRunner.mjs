@@ -35,6 +35,7 @@ import {
   selectAcademyReminders,
   shiftIsoDate,
 } from './retentionReminders.mjs';
+import { recentStudyScopes } from './recentStudyFocus.mjs';
 
 /** Enrollment rows read per page (keyset on user_id). */
 export const ENROLLMENT_PAGE_SIZE = 500;
@@ -150,7 +151,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
         [dueRows, noticeRows, subRows, gateContext] = await Promise.all([
           readBounded(() => supabase
             .from('academy_review_queue')
-            .select('id, user_id, next_review_at, mastered_at')
+            .select('id, user_id, next_review_at, mastered_at, review_lesson_id')
             // in-list: bounded by ID_CHUNK (100)
             .in('user_id', idChunk)
             .is('mastered_at', null)
@@ -181,6 +182,23 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
         continue;
       }
 
+      // What each player studied last, for "From The Lessons You Just
+      // Finished". Only the copy depends on it, so a failed read sends the
+      // plain reminder instead of skipping anyone.
+      let recentScopes = new Map();
+      try {
+        const progressRows = await readBounded(() => supabase
+          .from('academy_lesson_progress')
+          .select('id, user_id, lesson_id, course_id, phase_id, updated_at, completed_at')
+          // in-list: bounded by ID_CHUNK (100)
+          .in('user_id', idChunk)
+          .gte('updated_at', oldestActivity)
+          .order('id', { ascending: true }));
+        recentScopes = recentStudyScopes(progressRows);
+      } catch (e) {
+        log(`[academy-reminders] recent lesson read failed: ${e?.message || e}`);
+      }
+
       const picked = selectAcademyReminders({
         enrollments: rows,
         dueRows,
@@ -188,6 +206,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
         subscribedUserIds: new Set(subRows.map((r) => r.user_id)),
         alreadyReminded: remindedUserIds(noticeRows, today),
         nextCourseHrefs: opts.nextCourseHrefs,
+        recentScopes,
         now,
         cap: room,
       });
@@ -218,6 +237,10 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
                 kind: reminder.kind,
                 streak_days: reminder.streakDays,
                 due_cards: reminder.dueCount,
+                ...(reminder.recentDueCount > 0 ? {
+                  recent_due_cards: reminder.recentDueCount,
+                  recent_course_id: reminder.recentCourseId,
+                } : {}),
               },
             });
             return Boolean(result?.ok);

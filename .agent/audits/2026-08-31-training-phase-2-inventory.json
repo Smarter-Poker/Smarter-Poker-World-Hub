@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 82,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 649,
+    "dependencyFiles": 651,
     "componentFiles": 167,
     "hookFiles": 17,
-    "ctas": 1249,
+    "ctas": 1250,
     "dialogs": 47,
     "persistenceFiles": 148,
     "realtimeFiles": 8,
-    "tests": 289,
+    "tests": 290,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 875,
+    "possibleUnwiredFunctions": 882,
     "routeStateCells": 816,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -5097,6 +5097,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/academyTelemetry.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/courseContinuation.mjs",
         "src/lib/academy/courseOrder.mjs",
         "src/lib/academy/firstTablePath.mjs",
@@ -5107,6 +5108,7 @@
         "src/lib/academy/offlineCache.js",
         "src/lib/academy/offlineReaderPack.mjs",
         "src/lib/academy/readerPage.mjs",
+        "src/lib/academy/recentStudyFocus.mjs",
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/showdownEvaluator.js",
@@ -5187,6 +5189,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5300,6 +5303,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5408,6 +5412,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5501,6 +5506,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5604,6 +5610,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5717,6 +5724,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5802,6 +5810,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5892,6 +5901,7 @@
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-lab-practice-packs.test.mjs",
             "__tests__/academy-offline-reader.test.mjs",
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-retention-reminders.test.mjs",
             "__tests__/academy-spot-report.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -5964,6 +5974,7 @@
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
         "__tests__/academy-offline-reader.test.mjs",
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-retention-reminders.test.mjs",
         "__tests__/academy-spot-report.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
@@ -6669,6 +6680,7 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6704,6 +6716,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6746,6 +6759,7 @@
             "src/utils/trainingApiUtils.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6771,6 +6785,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6808,6 +6823,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6847,6 +6863,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6863,6 +6880,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6885,6 +6903,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/bottom-nav-clearance.test.mjs",
             "__tests__/signup-hardening.test.mjs",
@@ -6895,6 +6914,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/bottom-nav-clearance.test.mjs",
         "__tests__/signup-hardening.test.mjs",
@@ -6970,6 +6990,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/academyTelemetry.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/courseOrder.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
@@ -7812,6 +7833,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/assessmentSummary.mjs",
         "src/lib/academy/certificateDetails.server.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
         "src/lib/academy/readerPage.mjs",
@@ -7874,6 +7896,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7906,6 +7929,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7943,6 +7967,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7967,6 +7992,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -7998,6 +8024,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -8036,6 +8063,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -8050,6 +8078,7 @@
             "src/contexts/AvatarContext.jsx"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -8070,6 +8099,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/signup-hardening.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
@@ -8079,6 +8109,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
@@ -36477,7 +36508,7 @@
       "functions": [
         {
           "name": "getSupabase",
-          "line": 21,
+          "line": 26,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -36485,7 +36516,7 @@
         },
         {
           "name": "handler",
-          "line": 33,
+          "line": 38,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -46120,6 +46151,7 @@
         "src/components/ui/HubPageShell.jsx",
         "src/components/ui/UniversalHeader.js",
         "src/lib/academy/certificateDetails.server.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/authUtils.js",
         "src/lib/supabaseServerClient.js"
@@ -46137,7 +46169,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 286,
+          "line": 295,
           "handler": "() => setLookupAttempt(attempt => attempt + 1)",
           "destination": null,
           "type": "button",
@@ -46147,7 +46179,7 @@
         {
           "element": "a",
           "name": "Download Certificate",
-          "line": 308,
+          "line": 318,
           "handler": null,
           "destination": "downloadDiplomaUrl",
           "type": null,
@@ -46157,7 +46189,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 330,
+          "line": 335,
           "handler": "handleShareVerifiedDiploma",
           "destination": null,
           "type": "button",
@@ -46167,7 +46199,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 356,
+          "line": 368,
           "handler": "handleCopyVerificationLink",
           "destination": null,
           "type": "button",
@@ -46177,7 +46209,7 @@
         {
           "element": "a",
           "name": "Share To X",
-          "line": 373,
+          "line": 385,
           "handler": null,
           "destination": "shareToXUrl",
           "type": null,
@@ -46187,7 +46219,7 @@
         {
           "element": "a",
           "name": "Add To LinkedIn",
-          "line": 390,
+          "line": 402,
           "handler": null,
           "destination": "linkedInUrl",
           "type": null,
@@ -46197,7 +46229,7 @@
         {
           "element": "button",
           "name": "Print Diploma",
-          "line": 407,
+          "line": 419,
           "handler": "handlePrintDiploma",
           "destination": null,
           "type": "button",
@@ -46207,7 +46239,7 @@
         {
           "element": "a",
           "name": "<dynamic>",
-          "line": 445,
+          "line": 457,
           "handler": null,
           "destination": "canonicalVerifyUrl",
           "type": null,
@@ -46217,7 +46249,7 @@
         {
           "element": "a",
           "name": "Open King's Club Free Play Tables",
-          "line": 511,
+          "line": 523,
           "handler": null,
           "destination": "/hub/club-arena",
           "type": null,
@@ -46227,7 +46259,7 @@
         {
           "element": "link",
           "name": "Start Your Own Free Zero-To-Hero Course",
-          "line": 546,
+          "line": 558,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -46267,7 +46299,7 @@
       "functions": [
         {
           "name": "getServerSideProps",
-          "line": 44,
+          "line": 50,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -46275,7 +46307,7 @@
         },
         {
           "name": "VerifyAcademyCertificatePage",
-          "line": 112,
+          "line": 118,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -46283,7 +46315,7 @@
         },
         {
           "name": "handleShareVerifiedDiploma",
-          "line": 211,
+          "line": 220,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -46291,7 +46323,7 @@
         },
         {
           "name": "handleCopyVerificationLink",
-          "line": 228,
+          "line": 237,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -46299,7 +46331,7 @@
         },
         {
           "name": "handlePrintDiploma",
-          "line": 241,
+          "line": 250,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72803,6 +72835,7 @@
       "imports": [
         "src/content/academy/curriculum.js",
         "src/lib/academy/academyPrefs.js",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/useClubArenaTableTheme.js",
@@ -72817,8 +72850,18 @@
       "ctas": [
         {
           "element": "button",
+          "name": "<dynamic>",
+          "line": 188,
+          "handler": "shareCertificate",
+          "destination": null,
+          "type": "button",
+          "disabled": null,
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
           "name": "Print Diploma",
-          "line": 151,
+          "line": 211,
           "handler": "handlePrintDiploma",
           "destination": null,
           "type": "button",
@@ -72828,7 +72871,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 173,
+          "line": 233,
           "handler": "copyLink",
           "destination": null,
           "type": "button",
@@ -72838,7 +72881,7 @@
         {
           "element": "link",
           "name": "Public Certificate Page",
-          "line": 196,
+          "line": 256,
           "handler": null,
           "destination": "verifyPath",
           "type": null,
@@ -72848,7 +72891,7 @@
         {
           "element": "a",
           "name": "Add To LinkedIn Profile",
-          "line": 218,
+          "line": 278,
           "handler": null,
           "destination": "`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`",
           "type": null,
@@ -72858,7 +72901,7 @@
         {
           "element": "a",
           "name": "Share On X",
-          "line": 243,
+          "line": 303,
           "handler": null,
           "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`",
           "type": null,
@@ -72868,7 +72911,7 @@
         {
           "element": "a",
           "name": "Share To Reddit",
-          "line": 267,
+          "line": 327,
           "handler": null,
           "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`",
           "type": null,
@@ -72878,7 +72921,7 @@
         {
           "element": "link",
           "name": "Launch First GTO Drill",
-          "line": 290,
+          "line": 350,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`",
           "type": null,
@@ -72888,7 +72931,7 @@
         {
           "element": "link",
           "name": "Start Your Own Free Zero-To-Hero Course",
-          "line": 311,
+          "line": 371,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -72898,7 +72941,7 @@
         {
           "element": "a",
           "name": "Start First 20 Hands In Club Arena",
-          "line": 332,
+          "line": 392,
           "handler": "() =>\n              prepareClubArenaGraduationHandoff({\n                certificate: { ...certificate, goalTrack: track.id },\n                prefs,\n                arenaTheme,\n              })",
           "destination": "firstTwentyHref",
           "type": null,
@@ -72938,7 +72981,7 @@
       "functions": [
         {
           "name": "GraduationCertificateCard",
-          "line": 53,
+          "line": 59,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -72946,7 +72989,15 @@
         },
         {
           "name": "copyLink",
-          "line": 79,
+          "line": 88,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "shareCertificate",
+          "line": 96,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -72954,7 +73005,7 @@
         },
         {
           "name": "handlePrintDiploma",
-          "line": 87,
+          "line": 112,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -74142,6 +74193,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/hooks/useHaptics.js",
         "src/lib/academy/academyPrefs.js",
+        "src/lib/academy/recentStudyFocus.mjs",
         "src/lib/authUtils.js",
         "src/lib/format/countLabel.mjs",
         "src/utils/trainingSounds.js"
@@ -74156,7 +74208,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 189,
+          "line": 210,
           "handler": "startWarmup",
           "destination": null,
           "type": "button",
@@ -74166,7 +74218,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 251,
+          "line": 277,
           "handler": "() => {\n                          haptic('light');\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
           "destination": null,
           "type": "button",
@@ -74176,7 +74228,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 280,
+          "line": 306,
           "handler": "submitWarmup",
           "destination": null,
           "type": "button",
@@ -74186,7 +74238,7 @@
         {
           "element": "button",
           "name": "Close Warm-Up",
-          "line": 354,
+          "line": 380,
           "handler": "() => setActive(false)",
           "destination": null,
           "type": "button",
@@ -74226,7 +74278,7 @@
       "functions": [
         {
           "name": "formatLeitnerBox",
-          "line": 27,
+          "line": 38,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -74234,7 +74286,7 @@
         },
         {
           "name": "parseWarmupCard",
-          "line": 32,
+          "line": 43,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -74242,7 +74294,7 @@
         },
         {
           "name": "WarmupVisual",
-          "line": 38,
+          "line": 49,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -74250,7 +74302,7 @@
         },
         {
           "name": "MistakeVaultWarmup",
-          "line": 72,
+          "line": 83,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -74258,7 +74310,7 @@
         },
         {
           "name": "startWarmup",
-          "line": 100,
+          "line": 116,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -74266,7 +74318,7 @@
         },
         {
           "name": "submitWarmup",
-          "line": 128,
+          "line": 144,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -94567,7 +94619,9 @@
     },
     {
       "file": "src/lib/academy/certificateDetails.server.mjs",
-      "imports": [],
+      "imports": [
+        "src/lib/academy/certificateStats.mjs"
+      ],
       "links": [],
       "apiReferences": [],
       "apiReferencePrefixes": [],
@@ -94604,7 +94658,7 @@
       "functions": [
         {
           "name": "loadCertificateDetails",
-          "line": 1,
+          "line": 6,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -94613,6 +94667,106 @@
       ],
       "possibleUnwiredFunctions": [
         "loadCertificateDetails"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/academy/certificateStats.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "whole",
+          "line": 25,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "summarizeAcademyMilestones",
+          "line": 31,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "publicCertificateStats",
+          "line": 49,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "certificateAchievementLine",
+          "line": 60,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "certificateVerifyUrl",
+          "line": 71,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "buildCertificateSharePayload",
+          "line": 78,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "fetchVerifiedCertificateStats",
+          "line": 98,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "summarizeAcademyMilestones",
+        "buildCertificateSharePayload"
       ],
       "markers": []
     },
@@ -96172,6 +96326,135 @@
       ],
       "possibleUnwiredFunctions": [
         "readerPageSuffix"
+      ],
+      "markers": []
+    },
+    {
+      "file": "src/lib/academy/recentStudyFocus.mjs",
+      "imports": [
+        "src/content/academy/curriculum.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "stamp",
+          "line": 22,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recentStudyScopes",
+          "line": 31,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recentStudyScopeForLesson",
+          "line": 49,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recentRank",
+          "line": 58,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "reviewLessonOf",
+          "line": 67,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "prioritizeByRecentStudy",
+          "line": 72,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "countRecentItems",
+          "line": 81,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recentQuestionIds",
+          "line": 90,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "resolveRecentStudyScope",
+          "line": 100,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "orderWarmupQuestions",
+          "line": 115,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "recentStudyScopes",
+        "countRecentItems",
+        "recentQuestionIds",
+        "resolveRecentStudyScope",
+        "orderWarmupQuestions"
       ],
       "markers": []
     },
@@ -126699,6 +126982,10 @@
     },
     {
       "from": "pages/hub/training/academy/verify/[code].js",
+      "to": "src/lib/academy/certificateStats.mjs"
+    },
+    {
+      "from": "pages/hub/training/academy/verify/[code].js",
       "to": "src/lib/academy/shareUtils.js"
     },
     {
@@ -129931,6 +130218,10 @@
     },
     {
       "from": "src/components/training/academy/GraduationCertificateCard.jsx",
+      "to": "src/lib/academy/certificateStats.mjs"
+    },
+    {
+      "from": "src/components/training/academy/GraduationCertificateCard.jsx",
       "to": "src/lib/academy/graduationHandoff.mjs"
     },
     {
@@ -130656,6 +130947,10 @@
     {
       "from": "src/components/training/academy/MistakeVaultWarmup.jsx",
       "to": "src/lib/academy/academyPrefs.js"
+    },
+    {
+      "from": "src/components/training/academy/MistakeVaultWarmup.jsx",
+      "to": "src/lib/academy/recentStudyFocus.mjs"
     },
     {
       "from": "src/components/training/academy/MistakeVaultWarmup.jsx",
@@ -132014,6 +132309,10 @@
       "to": "src/lib/academy/readerPage.mjs"
     },
     {
+      "from": "src/lib/academy/certificateDetails.server.mjs",
+      "to": "src/lib/academy/certificateStats.mjs"
+    },
+    {
       "from": "src/lib/academy/courseContinuation.mjs",
       "to": "src/content/academy/curriculum.js"
     },
@@ -132084,6 +132383,10 @@
     {
       "from": "src/lib/academy/readerCheckpoint.server.mjs",
       "to": "src/lib/academy/courseOrder.mjs"
+    },
+    {
+      "from": "src/lib/academy/recentStudyFocus.mjs",
+      "to": "src/content/academy/curriculum.js"
     },
     {
       "from": "src/lib/academy/studyNotesSync.js",
@@ -132985,6 +133288,7 @@
     "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
     "__tests__/academy-offline-reader.test.mjs",
+    "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
     "__tests__/academy-reader-coverage.test.mjs",
     "__tests__/academy-retention-reminders.test.mjs",
     "__tests__/academy-spot-report.test.mjs",
@@ -136141,11 +136445,11 @@
       "effectRef": "pages/hub/training/academy/index.js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:286:1",
+      "id": "pages/hub/training/academy/verify/[code].js:295:1",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "button",
       "name": "Try Again",
-      "line": 286,
+      "line": 295,
       "handler": "() => setLookupAttempt(attempt => attempt + 1)",
       "destination": null,
       "type": "button",
@@ -136154,11 +136458,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:308:2",
+      "id": "pages/hub/training/academy/verify/[code].js:318:2",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "a",
       "name": "Download Certificate",
-      "line": 308,
+      "line": 318,
       "handler": null,
       "destination": "downloadDiplomaUrl",
       "type": null,
@@ -136167,11 +136471,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:330:3",
+      "id": "pages/hub/training/academy/verify/[code].js:335:3",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 330,
+      "line": 335,
       "handler": "handleShareVerifiedDiploma",
       "destination": null,
       "type": "button",
@@ -136180,11 +136484,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:356:4",
+      "id": "pages/hub/training/academy/verify/[code].js:368:4",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 356,
+      "line": 368,
       "handler": "handleCopyVerificationLink",
       "destination": null,
       "type": "button",
@@ -136193,11 +136497,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:373:5",
+      "id": "pages/hub/training/academy/verify/[code].js:385:5",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "a",
       "name": "Share To X",
-      "line": 373,
+      "line": 385,
       "handler": null,
       "destination": "shareToXUrl",
       "type": null,
@@ -136206,11 +136510,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:390:6",
+      "id": "pages/hub/training/academy/verify/[code].js:402:6",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "a",
       "name": "Add To LinkedIn",
-      "line": 390,
+      "line": 402,
       "handler": null,
       "destination": "linkedInUrl",
       "type": null,
@@ -136219,11 +136523,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:407:7",
+      "id": "pages/hub/training/academy/verify/[code].js:419:7",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "button",
       "name": "Print Diploma",
-      "line": 407,
+      "line": 419,
       "handler": "handlePrintDiploma",
       "destination": null,
       "type": "button",
@@ -136232,11 +136536,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:445:8",
+      "id": "pages/hub/training/academy/verify/[code].js:457:8",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "a",
       "name": "<dynamic>",
-      "line": 445,
+      "line": 457,
       "handler": null,
       "destination": "canonicalVerifyUrl",
       "type": null,
@@ -136245,11 +136549,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:511:9",
+      "id": "pages/hub/training/academy/verify/[code].js:523:9",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "a",
       "name": "Open King's Club Free Play Tables",
-      "line": 511,
+      "line": 523,
       "handler": null,
       "destination": "/hub/club-arena",
       "type": null,
@@ -136258,11 +136562,11 @@
       "effectRef": "pages/hub/training/academy/verify/[code].js"
     },
     {
-      "id": "pages/hub/training/academy/verify/[code].js:546:10",
+      "id": "pages/hub/training/academy/verify/[code].js:558:10",
       "file": "pages/hub/training/academy/verify/[code].js",
       "element": "link",
       "name": "Start Your Own Free Zero-To-Hero Course",
-      "line": 546,
+      "line": 558,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -144851,11 +145155,24 @@
       "effectRef": "src/components/training/academy/FirstTablePath.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:151:1",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:188:1",
+      "file": "src/components/training/academy/GraduationCertificateCard.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 188,
+      "handler": "shareCertificate",
+      "destination": null,
+      "type": "button",
+      "disabled": null,
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
+    },
+    {
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:211:2",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "button",
       "name": "Print Diploma",
-      "line": 151,
+      "line": 211,
       "handler": "handlePrintDiploma",
       "destination": null,
       "type": "button",
@@ -144864,11 +145181,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:173:2",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:233:3",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 173,
+      "line": 233,
       "handler": "copyLink",
       "destination": null,
       "type": "button",
@@ -144877,11 +145194,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:196:3",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:256:4",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "link",
       "name": "Public Certificate Page",
-      "line": 196,
+      "line": 256,
       "handler": null,
       "destination": "verifyPath",
       "type": null,
@@ -144890,11 +145207,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:218:4",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:278:5",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "a",
       "name": "Add To LinkedIn Profile",
-      "line": 218,
+      "line": 278,
       "handler": null,
       "destination": "`https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent('Zero-To-Hero Poker Academy Graduate Certificate')}&organizationName=${encodeURIComponent('Smarter.Poker')}&certUrl=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&certId=${encodeURIComponent(String(certificate.code || certificate.verificationCode || ''))}`",
       "type": null,
@@ -144903,11 +145220,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:243:5",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:303:6",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "a",
       "name": "Share On X",
-      "line": 243,
+      "line": 303,
       "handler": null,
       "destination": "`https://twitter.com/intent/tweet?text=${encodeURIComponent('I Just Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy! Verify My Diploma Or Take The Course Free:')}&url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}`",
       "type": null,
@@ -144916,11 +145233,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:267:6",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:327:7",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "a",
       "name": "Share To Reddit",
-      "line": 267,
+      "line": 327,
       "handler": null,
       "destination": "`https://www.reddit.com/submit?url=${encodeURIComponent(`https://smarter.poker${verifyPath}`)}&title=${encodeURIComponent('Graduated From The Free 100-Lesson Smarter.Poker Zero-To-Hero Poker Academy')}`",
       "type": null,
@@ -144929,11 +145246,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:290:7",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:350:8",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "link",
       "name": "Launch First GTO Drill",
-      "line": 290,
+      "line": 350,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${track.recommendedGames[0] || 'cash-001'}`",
       "type": null,
@@ -144942,11 +145259,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:311:8",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:371:9",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "link",
       "name": "Start Your Own Free Zero-To-Hero Course",
-      "line": 311,
+      "line": 371,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -144955,11 +145272,11 @@
       "effectRef": "src/components/training/academy/GraduationCertificateCard.jsx"
     },
     {
-      "id": "src/components/training/academy/GraduationCertificateCard.jsx:332:9",
+      "id": "src/components/training/academy/GraduationCertificateCard.jsx:392:10",
       "file": "src/components/training/academy/GraduationCertificateCard.jsx",
       "element": "a",
       "name": "Start First 20 Hands In Club Arena",
-      "line": 332,
+      "line": 392,
       "handler": "() =>\n              prepareClubArenaGraduationHandoff({\n                certificate: { ...certificate, goalTrack: track.id },\n                prefs,\n                arenaTheme,\n              })",
       "destination": "firstTwentyHref",
       "type": null,
@@ -145540,11 +145857,11 @@
       "effectRef": "src/components/training/academy/LingoEncyclopediaModal.jsx"
     },
     {
-      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:189:1",
+      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:210:1",
       "file": "src/components/training/academy/MistakeVaultWarmup.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 189,
+      "line": 210,
       "handler": "startWarmup",
       "destination": null,
       "type": "button",
@@ -145553,11 +145870,11 @@
       "effectRef": "src/components/training/academy/MistakeVaultWarmup.jsx"
     },
     {
-      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:251:2",
+      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:277:2",
       "file": "src/components/training/academy/MistakeVaultWarmup.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 251,
+      "line": 277,
       "handler": "() => {\n                          haptic('light');\n                          setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));\n                        }",
       "destination": null,
       "type": "button",
@@ -145566,11 +145883,11 @@
       "effectRef": "src/components/training/academy/MistakeVaultWarmup.jsx"
     },
     {
-      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:280:3",
+      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:306:3",
       "file": "src/components/training/academy/MistakeVaultWarmup.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 280,
+      "line": 306,
       "handler": "submitWarmup",
       "destination": null,
       "type": "button",
@@ -145579,11 +145896,11 @@
       "effectRef": "src/components/training/academy/MistakeVaultWarmup.jsx"
     },
     {
-      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:354:4",
+      "id": "src/components/training/academy/MistakeVaultWarmup.jsx:380:4",
       "file": "src/components/training/academy/MistakeVaultWarmup.jsx",
       "element": "button",
       "name": "Close Warm-Up",
-      "line": 354,
+      "line": 380,
       "handler": "() => setActive(false)",
       "destination": null,
       "type": "button",
@@ -151593,6 +151910,7 @@
         "pages/api/training/academy/certificate.js",
         "src/content/academy/curriculum.js",
         "src/lib/academy/certificateDetails.server.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/horses/playerSessionAccess.mjs",
@@ -151627,6 +151945,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -152353,6 +152672,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/horse-poker-gto-policy.test.mjs",
         "__tests__/training-legacy-consumer-authority.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
@@ -158512,6 +158832,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
@@ -158573,6 +158894,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/academyTelemetry.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/courseOrder.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
@@ -159665,6 +159987,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/academyTelemetry.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/courseContinuation.mjs",
         "src/lib/academy/courseOrder.mjs",
         "src/lib/academy/firstTablePath.mjs",
@@ -159675,6 +159998,7 @@
         "src/lib/academy/offlineCache.js",
         "src/lib/academy/offlineReaderPack.mjs",
         "src/lib/academy/readerPage.mjs",
+        "src/lib/academy/recentStudyFocus.mjs",
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/shareUtils.js",
         "src/lib/academy/showdownEvaluator.js",
@@ -160213,6 +160537,7 @@
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/assessmentSummary.mjs",
         "src/lib/academy/certificateDetails.server.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
         "src/lib/academy/readerPage.mjs",
@@ -160556,6 +160881,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/signup-hardening.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
@@ -181019,6 +181345,7 @@
         "src/content/academy/curriculum.js",
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/certificateStats.mjs",
         "src/lib/academy/graduationHandoff.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
         "src/lib/academy/readerPage.mjs",
@@ -181060,6 +181387,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-deck-and-handoff.test.mjs",
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
@@ -181397,6 +181725,7 @@
         "src/lib/academy/assessmentSummary.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
         "src/lib/academy/readerPage.mjs",
+        "src/lib/academy/recentStudyFocus.mjs",
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/authUtils.js",
         "src/lib/clubArenaCardUrl.js",
@@ -181453,6 +181782,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -185489,6 +185819,7 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
@@ -185678,6 +186009,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -187724,13 +188056,27 @@
     {
       "file": "src/lib/academy/certificateDetails.server.mjs",
       "reachableFiles": [
-        "src/lib/academy/certificateDetails.server.mjs"
+        "src/lib/academy/certificateDetails.server.mjs",
+        "src/lib/academy/certificateStats.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs"
+      ]
+    },
+    {
+      "file": "src/lib/academy/certificateStats.mjs",
+      "reachableFiles": [
+        "src/lib/academy/certificateStats.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
       ]
     },
     {
@@ -188076,6 +188422,19 @@
       "persistence": [],
       "realtime": [],
       "tests": []
+    },
+    {
+      "file": "src/lib/academy/recentStudyFocus.mjs",
+      "reachableFiles": [
+        "src/content/academy/curriculum.js",
+        "src/lib/academy/recentStudyFocus.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
+      ]
     },
     {
       "file": "src/lib/academy/reportedSpot.mjs",
@@ -190218,7 +190577,9 @@
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
+      ]
     },
     {
       "file": "src/lib/sessionAnalytics.js",
@@ -197717,7 +198078,7 @@
       {
         "file": "pages/api/training/academy/certificate.js",
         "name": "handler",
-        "line": 33,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -198865,7 +199226,7 @@
       {
         "file": "pages/hub/training/academy/verify/[code].js",
         "name": "VerifyAcademyCertificatePage",
-        "line": 112,
+        "line": 118,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -202883,7 +203244,8 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
-          "__tests__/academy-curriculum-and-labs-fortress.test.mjs"
+          "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
         ]
       },
       {
@@ -202899,6 +203261,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "src/components/training/academy/AcademyDiamondRewardsCard.jsx"
         ]
       },
@@ -202915,6 +203278,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
@@ -202937,6 +203301,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
@@ -202961,7 +203326,9 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
+          "pages/api/admin/academy-analytics.js",
           "pages/api/training/academy/lesson-complete.js",
           "pages/hub/training/academy/exam/[examId].js",
           "src/components/training/academy/PlacementQuizModal.jsx",
@@ -202969,7 +203336,8 @@
           "src/lib/academy/academyEngine.server.js",
           "src/lib/academy/courseOrder.mjs",
           "src/lib/academy/firstTablePath.mjs",
-          "src/lib/academy/masteryIntelligence.js"
+          "src/lib/academy/masteryIntelligence.js",
+          "src/lib/academy/recentStudyFocus.mjs"
         ]
       },
       {
@@ -202985,6 +203353,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/hub/training/academy/index.js",
           "src/components/training/academy/ThirtyDayCalendarStrip.jsx"
@@ -203003,6 +203372,7 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
       },
@@ -203106,6 +203476,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "pages/api/training/academy/assessment.js",
@@ -203120,12 +203491,14 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
-          "__tests__/training-poker-academy.law.test.mjs"
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "__tests__/training-poker-academy.law.test.mjs",
+          "pages/api/admin/academy-analytics.js"
         ]
       },
       {
@@ -203141,6 +203514,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js"
         ]
@@ -204569,7 +204943,7 @@
       {
         "file": "src/lib/academy/certificateDetails.server.mjs",
         "name": "loadCertificateDetails",
-        "line": 1,
+        "line": 6,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -204578,9 +204952,42 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/academy-ui-and-laws-fortress.test.mjs",
           "pages/api/training/academy/certificate.js",
           "pages/hub/training/academy/verify/[code].js"
+        ]
+      },
+      {
+        "file": "src/lib/academy/certificateStats.mjs",
+        "name": "summarizeAcademyMilestones",
+        "line": 31,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/lib/academy/certificateDetails.server.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/certificateStats.mjs",
+        "name": "buildCertificateSharePayload",
+        "line": 78,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/GraduationCertificateCard.jsx"
         ]
       },
       {
@@ -205197,6 +205604,85 @@
         "externalReferenceFiles": [
           "pages/hub/training/academy/[phaseId]/[courseId].js",
           "src/lib/academy/courseContinuation.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "recentStudyScopes",
+        "line": 31,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/lib/academy/retentionReminderRunner.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "countRecentItems",
+        "line": 81,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "recentQuestionIds",
+        "line": 90,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "resolveRecentStudyScope",
+        "line": 100,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "orderWarmupQuestions",
+        "line": 115,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
         ]
       },
       {
@@ -217168,7 +217654,7 @@
       {
         "file": "pages/api/training/academy/certificate.js",
         "name": "handler",
-        "line": 33,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -218316,7 +218802,7 @@
       {
         "file": "pages/hub/training/academy/verify/[code].js",
         "name": "VerifyAcademyCertificatePage",
-        "line": 112,
+        "line": 118,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -222334,7 +222820,8 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
-          "__tests__/academy-curriculum-and-labs-fortress.test.mjs"
+          "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
         ]
       },
       {
@@ -222350,6 +222837,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "src/components/training/academy/AcademyDiamondRewardsCard.jsx"
         ]
       },
@@ -222366,6 +222854,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
@@ -222388,6 +222877,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/og/academy-certificate.js",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js",
@@ -222412,7 +222902,9 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-felt-lab-practice-packs.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
+          "pages/api/admin/academy-analytics.js",
           "pages/api/training/academy/lesson-complete.js",
           "pages/hub/training/academy/exam/[examId].js",
           "src/components/training/academy/PlacementQuizModal.jsx",
@@ -222420,7 +222912,8 @@
           "src/lib/academy/academyEngine.server.js",
           "src/lib/academy/courseOrder.mjs",
           "src/lib/academy/firstTablePath.mjs",
-          "src/lib/academy/masteryIntelligence.js"
+          "src/lib/academy/masteryIntelligence.js",
+          "src/lib/academy/recentStudyFocus.mjs"
         ]
       },
       {
@@ -222436,6 +222929,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/hub/training/academy/index.js",
           "src/components/training/academy/ThirtyDayCalendarStrip.jsx"
@@ -222454,6 +222948,7 @@
         "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs"
         ]
       },
@@ -222557,6 +223052,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
           "pages/api/training/academy/assessment.js",
@@ -222571,12 +223067,14 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
-          "__tests__/training-poker-academy.law.test.mjs"
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "__tests__/training-poker-academy.law.test.mjs",
+          "pages/api/admin/academy-analytics.js"
         ]
       },
       {
@@ -222592,6 +223090,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "pages/api/training/academy/assessment.js",
           "pages/api/training/academy/grade.js"
         ]
@@ -224020,7 +224519,7 @@
       {
         "file": "src/lib/academy/certificateDetails.server.mjs",
         "name": "loadCertificateDetails",
-        "line": 1,
+        "line": 6,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224029,9 +224528,42 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
           "__tests__/academy-ui-and-laws-fortress.test.mjs",
           "pages/api/training/academy/certificate.js",
           "pages/hub/training/academy/verify/[code].js"
+        ]
+      },
+      {
+        "file": "src/lib/academy/certificateStats.mjs",
+        "name": "summarizeAcademyMilestones",
+        "line": 31,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/lib/academy/certificateDetails.server.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/certificateStats.mjs",
+        "name": "buildCertificateSharePayload",
+        "line": 78,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/GraduationCertificateCard.jsx"
         ]
       },
       {
@@ -224648,6 +225180,85 @@
         "externalReferenceFiles": [
           "pages/hub/training/academy/[phaseId]/[courseId].js",
           "src/lib/academy/courseContinuation.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "recentStudyScopes",
+        "line": 31,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/lib/academy/retentionReminderRunner.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "countRecentItems",
+        "line": 81,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "test-or-audit-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "recentQuestionIds",
+        "line": 90,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "resolveRecentStudyScope",
+        "line": 100,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/recentStudyFocus.mjs",
+        "name": "orderWarmupQuestions",
+        "line": 115,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/MistakeVaultWarmup.jsx"
         ]
       },
       {

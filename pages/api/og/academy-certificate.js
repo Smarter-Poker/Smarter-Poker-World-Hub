@@ -8,12 +8,19 @@
  * graduation diploma or Phase Boss / Felt Lab Champion milestone social card via
  * @vercel/og (Satori).
  *
+ * Graduation diplomas with a valid certificate code read the verified record
+ * (GET /api/training/academy/certificate?code=) on the server, so the name,
+ * date, capstone score, courses passed, perfect exams and Academy Diamonds
+ * printed on the image come from the database, not from URL parameters. When
+ * that read fails the image uses the parameters and prints no counts.
+ *
  * House style: #SMARTERDESIGN (square metallic geometry, navy/chrome/cyan/emerald,
  * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
  */
 import { ImageResponse } from '@vercel/og';
 import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
 import { DUEL_CODE_RE, normalizeDuelCode } from '../../../src/lib/academy/duelContract.mjs';
+import { fetchVerifiedCertificateStats } from '../../../src/lib/academy/certificateStats.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -615,16 +622,33 @@ export default async function handler(req) {
     const milestoneKey = String(url.searchParams.get('milestone') || '').trim().toLowerCase();
     const milestone = MILESTONE_META[milestoneKey] || null;
     const code = sanitizeCertificateCode(url.searchParams.get('code'));
-    const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Player');
-    const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Milestone');
+    const verified = milestone
+      ? null
+      : await fetchVerifiedCertificateStats(url.origin, code, { fetchFn: globalThis.fetch });
+    const graduateName = cleanText(verified?.recipientName || url.searchParams.get('name'), 36, 'Academy Player');
+    const dateLabel = cleanText(
+      verified?.graduatedAt ? verified.graduatedAt.slice(0, 10) : url.searchParams.get('date'),
+      24,
+      'Verified Milestone'
+    );
     const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
     const rawScoreParam = url.searchParams.get('score');
     const parsedScore =
       rawScoreParam !== null && rawScoreParam.trim() !== '' ? Number(rawScoreParam) : NaN;
     const scorePct =
-      Number.isFinite(parsedScore) && parsedScore >= 0 && parsedScore <= 100
-        ? Math.round(parsedScore)
-        : null;
+      verified && verified.capstoneScorePct != null
+        ? verified.capstoneScorePct
+        : Number.isFinite(parsedScore) && parsedScore >= 0 && parsedScore <= 100
+          ? Math.round(parsedScore)
+          : null;
+    const verifiedStats = verified
+      ? [
+          { label: 'CAPSTONE SCORE', value: scorePct != null ? `${scorePct}%` : 'Passed' },
+          { label: 'COURSES PASSED', value: String(verified.coursesPassedCount) },
+          { label: 'PERFECT EXAMS', value: String(verified.perfectExamCount) },
+          { label: 'ACADEMY DIAMONDS', value: String(verified.academyDiamondsEarned) },
+        ]
+      : null;
     const scoreLabel = scorePct !== null ? `${scorePct}% Score` : null;
 
     const headerTitle = milestone ? milestone.title : 'ZERO-TO-HERO POKER DIPLOMA';
@@ -768,7 +792,31 @@ export default async function handler(req) {
             </div>
           </div>
 
-          {/* 5 Mastery Pillars Strip */}
+          {/* Server-Verified Achievement Strip (diploma with a verified code) */}
+          {verifiedStats ? (
+            <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
+              {verifiedStats.map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flex: 1,
+                    padding: '10px 14px',
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                  }}
+                >
+                  <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                    {stat.label}
+                  </div>
+                  <div style={{ display: 'flex', fontSize: '24px', color: '#4ADE80', fontWeight: 900 }}>
+                    {stat.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div
             style={{
               display: 'flex',
@@ -800,6 +848,7 @@ export default async function handler(req) {
               </div>
             ))}
           </div>
+          )}
 
           {/* Footer Verification Bar */}
           <div

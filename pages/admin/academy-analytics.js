@@ -2,7 +2,9 @@
  * /admin/academy-analytics - Poker Academy Operator Analytics Console
  * ===========================================================================
  * Displays zero-PII Poker Academy funnel telemetry, Phase 1-5 drop-off,
- * top courses, interactive lab breakdowns, and recent signed Friend Duels.
+ * top courses, interactive lab breakdowns, and recent signed Friend Duels,
+ * plus the owner learning report: where learners stop (lesson by lesson in
+ * curriculum order) and the most-missed graded questions of the current bank.
  * ===========================================================================
  */
 
@@ -116,6 +118,14 @@ export default function AdminAcademyAnalyticsPage() {
   const topLabs = Array.isArray(data?.topLabs) ? data.topLabs : [];
   const recentDuels = Array.isArray(data?.recentDuels) ? data.recentDuels : [];
   const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+  const learningReport = data?.learningReport || null;
+  const lessonFunnel = Array.isArray(learningReport?.lessonFunnel) ? learningReport.lessonFunnel : [];
+  const missed = learningReport?.missedQuestions || null;
+  const missedQuestions = Array.isArray(missed?.questions) ? missed.questions : [];
+  const biggestStops = lessonFunnel
+    .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
+    .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
+    .slice(0, 3);
 
   return (
     <>
@@ -270,6 +280,111 @@ export default function AdminAcademyAnalyticsPage() {
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* Owner Learning Report: Where Learners Stop */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Where Learners Stop">
+              <h2 style={S.h2}>Where Learners Stop</h2>
+              <p style={S.sectionNote}>
+                Every Lesson In Course Order. Reached And Completed Count Learners With A Saved Lesson Record (All Time).
+                Stopped After Counts Learners Who Completed The Lesson But Never Opened The Next One.
+                {learningReport?.sampled ? ' Counts Come From A Capped Sample.' : ''}
+              </p>
+              {!learningReport ? (
+                <p style={S.emptyText}>The Learning Report Could Not Be Loaded.</p>
+              ) : (
+                <>
+                  {biggestStops.length > 0 && (
+                    <div style={S.kpiGrid}>
+                      {biggestStops.map((row) => (
+                        <div key={row.lessonId} className={consoleStyles.metric} style={S.statCard}>
+                          <div style={S.statLabel}>Lesson {row.order} Stop</div>
+                          <div style={{ ...S.statValue, color: '#F87171' }}>{row.dropOffPct}%</div>
+                          <div style={S.statSub}>
+                            {row.title} · {countLabel(row.stoppedAfter, 'Learner')} Stopped
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable, marginTop: 12 }} tabIndex={0} role="region" aria-label="Lesson By Lesson Funnel Table">
+                    <table style={S.table}>
+                      <thead>
+                        <tr>
+                          <th style={S.thRight}>No.</th>
+                          <th style={S.th}>Lesson</th>
+                          <th style={S.thRight}>Reached</th>
+                          <th style={S.thRight}>Completed</th>
+                          <th style={S.thRight}>Stopped After</th>
+                          <th style={S.thRight}>Drop-Off</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lessonFunnel.map((row) => (
+                          <tr key={row.lessonId}>
+                            <td style={S.tdRight}>{row.order}</td>
+                            <td style={S.td}>
+                              <div style={S.cellPrimary}>{row.title}</div>
+                              <div style={S.cellSub}>{row.courseTitle}</div>
+                            </td>
+                            <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>
+                              {Number(row.completed).toLocaleString('en-US')} ({row.completionPct}%)
+                            </td>
+                            <td style={S.tdRight}>{row.dropOffPct == null ? '-' : Number(row.stoppedAfter).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>{row.dropOffPct == null ? '-' : `${row.dropOffPct}%`}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* Owner Learning Report: Most-Missed Graded Questions */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most-Missed Graded Questions">
+              <h2 style={S.h2}>Most-Missed Graded Questions ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Current Question Bank Only, Warm-Ups Excluded. A Question Needs {countLabel(missed?.minAnswers || 5, 'Answer')} Before It Is Ranked.
+                {missed?.staleAnswersExcluded > 0
+                  ? ` ${countLabel(missed.staleAnswersExcluded, 'Answer')} To Older Question Versions Left Out.`
+                  : ''}
+              </p>
+              {missedQuestions.length === 0 ? (
+                <p style={S.emptyText}>No Graded Question Has Enough Answers In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most-Missed Graded Questions Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Question</th>
+                        <th style={S.th}>Review Lesson</th>
+                        <th style={S.thRight}>Answers</th>
+                        <th style={S.thRight}>Miss Rate</th>
+                        <th style={S.thRight}>In Vault</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {missedQuestions.map((q) => (
+                        <tr key={q.questionId}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{q.prompt}</div>
+                            <div style={S.cellSub}><code>{q.questionId}</code></div>
+                          </td>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{q.reviewLessonTitle || '-'}</div>
+                            <div style={S.cellSub}>{q.reviewLessonId || ''}</div>
+                          </td>
+                          <td style={S.tdRight}>{Number(q.attempts).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#FCA5A5', fontWeight: 800 }}>{q.missRatePct}%</td>
+                          <td style={S.tdRight}>{Number(q.openVaultCards).toLocaleString('en-US')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
 
             {/* Phase 1-5 Funnel Drop-Off */}
@@ -563,6 +678,16 @@ const S = {
     fontSize: 14,
     color: '#FCA5A5',
     margin: '0 0 12px',
+  },
+  sectionNote: {
+    fontSize: 13,
+    color: '#94A3B8',
+    margin: '0 0 12px',
+    lineHeight: 1.5,
+  },
+  tallTable: {
+    maxHeight: 520,
+    overflowY: 'auto',
   },
   emptyText: {
     fontSize: 13,
