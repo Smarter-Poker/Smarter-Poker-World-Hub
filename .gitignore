@@ -181,3 +181,6 @@ test-results/
 # rewrites it, so tracking it dirtied every checkout and blocked the pre-push
 # gate ("commit tracked changes before checking the candidate"). 2026-11-28.
 *.tsbuildinfo
+
+# OWASP ZAP report written by the CI gate (scripts/security/zap-plan.yaml).
+zap-out/

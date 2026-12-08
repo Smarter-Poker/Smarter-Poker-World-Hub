@@ -162,3 +162,33 @@ and was started with `next start`:
 - `npm run lint` exits 1 on three `react-hooks/rules-of-hooks` errors in
   `pages/hub/trivia/[mode].js`, a file this change does not touch, from a
   plugin release this change does not move. It is not run by a workflow.
+
+## The Scan Is Now Part Of A Required Check
+
+The scan above was run by hand against production. The `Required browser
+gates` job in `.github/workflows/global-footer-e2e.yml` now runs the same
+passive scan against the production build it has already started, after the
+zero-pageerror canary:
+
+- `scripts/security/zap-plan.yaml` is the ZAP automation plan: spider, passive
+  rules, JSON report. Nothing is attacked and no form is submitted.
+- `scripts/security/zap-gate.mjs` reads the report. Exit 0 means no High
+  alert, exit 1 means at least one High alert, exit 3 means it could not tell
+  (missing, unreadable or empty report). Mediums and lows are printed and do
+  not fail the job.
+- `__tests__/zap-gate.test.mjs` pins those three outcomes and is imported by
+  `_test-guards-exist.test.mjs`, which build-safety-gate CHECK 8 runs.
+
+Measured on 2026-12-08: against production (Next 16.3.3) the gate exits 1
+naming rule 10003. The identical step in the Club Commander repository ran in
+its required check against a 16.5.1 build, reached 84 URLs and exited 0. In
+this repository the first execution of the step is the pull request's own run.
+
+Mediums the production scan printed and that are left as they are, because
+each is its own piece of work and none is an emergency: the enforced Content
+Security Policy still allows inline script and style (a stricter policy is
+already running in report-only mode), pages answer with
+`Access-Control-Allow-Origin: *`, and two third-party resources load without
+Subresource Integrity. The four "Source Code Disclosure - SQL" alerts are
+false positives: marketing copy containing the words "Select ... From" and a
+line in `llms.txt`.

@@ -1359,6 +1359,8 @@ import './trivia-nightly-start-batch-fill.law.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
 // rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
+// 2026-12-08: the OWASP ZAP build gate keeps its three outcomes (clean, High alert, could not tell).
+import './zap-gate.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
