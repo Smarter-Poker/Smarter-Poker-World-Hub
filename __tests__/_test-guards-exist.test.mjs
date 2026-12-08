@@ -1351,6 +1351,8 @@ import './world-hub-22wave-academy-gsc-fortress.law.test.mjs';
 // 2026-12-07: Phase 9 vanity 308 redirects, compare .md mirror, slim trilingual Lingo Hub with audio pronunciation,
 // Felt Lab AEO/FAQ/Speakable, 5-spot embed widget, Hub edge caching & AI feed parity fortress.
 import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
+// 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
+import './trivia-nightly-start-batch-fill.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
