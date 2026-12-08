@@ -18,7 +18,7 @@
     "dialogs": 47,
     "persistenceFiles": 148,
     "realtimeFiles": 8,
-    "tests": 289,
+    "tests": 290,
     "markerCandidates": 499,
     "possibleUnwiredFunctions": 875,
     "routeStateCells": 816,
@@ -132985,6 +132985,7 @@
     "__tests__/academy-felt-lab-practice-packs.test.mjs",
     "__tests__/academy-hand-accuracy.test.mjs",
     "__tests__/academy-offline-reader.test.mjs",
+    "__tests__/academy-question-teaches-before-tests.law.test.mjs",
     "__tests__/academy-reader-coverage.test.mjs",
     "__tests__/academy-retention-reminders.test.mjs",
     "__tests__/academy-spot-report.test.mjs",
@@ -181098,6 +181099,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
     },
@@ -185489,6 +185491,7 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-lab-practice-packs.test.mjs",
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs",
         "__tests__/training-phase6-public-certificate.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs"
@@ -185541,6 +185544,7 @@
       "tests": [
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs",
         "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
@@ -185594,7 +185598,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs"
+      ]
     },
     {
       "file": "src/content/academy/phases/phase2.js",
@@ -185605,7 +185611,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs"
+      ]
     },
     {
       "file": "src/content/academy/phases/phase3.js",
@@ -185618,7 +185626,8 @@
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/academy-curriculum-and-labs-fortress.test.mjs"
+        "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs"
       ]
     },
     {
@@ -185631,7 +185640,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs"
+      ]
     },
     {
       "file": "src/content/academy/phases/phase5.js",
@@ -185643,7 +185654,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs"
+      ]
     },
     {
       "file": "src/content/academy/publicCounts.mjs",
@@ -185678,6 +185691,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-hand-accuracy.test.mjs",
+        "__tests__/academy-question-teaches-before-tests.law.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
