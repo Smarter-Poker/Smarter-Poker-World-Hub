@@ -7,6 +7,11 @@
  * receive the authentic graduate name, track, and date inside the dynamic
  * /api/og/academy-certificate OpenGraph image meta tag, with client hydration
  * fallback via GET /api/training/academy/certificate?code=<code_param>.
+ *
+ * The certificate shows the capstone score, perfect exams, courses passed and
+ * Academy Diamonds earned, all read on the server (certificateDetails.server),
+ * and nothing private beyond them. Sharing is one tap: Web Share API with a
+ * copy-link backup.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -37,6 +42,7 @@ import PageTransition from '../../../../../src/components/transitions/PageTransi
 import { authedFetch } from '../../../../../src/lib/authUtils.js';
 import { loadCertificateDetails } from '../../../../../src/lib/academy/certificateDetails.server.mjs';
 import { copyAcademyText, shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
+import { certificateAchievementLine } from '../../../../../src/lib/academy/certificateStats.mjs';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
@@ -201,7 +207,10 @@ export default function VerifyAcademyCertificatePage({
       ? `&score=${encodeURIComponent(Math.round(Number(diplomaScore)))}`
       : '';
   const downloadDiplomaUrl = `/api/og/academy-certificate?code=${encodeURIComponent(code)}&name=${encodeURIComponent(recipientName)}&date=${encodeURIComponent(issuedDate)}&track=${encodeURIComponent(diplomaTrack)}${downloadScoreParam}`;
-  const shareText = `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
+  const achievementLine = certificate ? certificateAchievementLine(certificate) : '';
+  const shareText = achievementLine
+    ? `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy: ${achievementLine}. Free play-credit poker education:`
+    : `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
   const shareToXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalVerifyUrl)}`;
   const linkedInDateSuffix = isValidGradDate
     ? `&issueYear=${parsedGradDate.getUTCFullYear()}&issueMonth=${parsedGradDate.getUTCMonth() + 1}`
@@ -305,29 +314,25 @@ export default function VerifyAcademyCertificatePage({
                   <span data-preserve-case="true" style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
                 </div>
 
-                <a
-                  href={downloadDiplomaUrl}
-                  download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
-                  className="sd-button sd-primary"
-                  style={{
-                    minHeight: 48,
-                    justifySelf: 'start',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    padding: '0 16px',
-                  }}
-                >
-                  <Download size={15} aria-hidden="true" />
-                  <span>Download Certificate</span>
-                </a>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <a
+                    href={downloadDiplomaUrl}
+                    download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
+                    className="sd-button sd-primary"
+                    style={{
+                      minHeight: 48,
+                      justifySelf: 'start',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      padding: '0 16px',
+                    }}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    <span>Download Certificate</span>
+                  </a>
 
-                <details>
-                  <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
-                    More Ways To Share
-                  </summary>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
-                  <button className="sd-button"
+                  <button className="sd-button sd-primary"
                     type="button"
                     onClick={handleShareVerifiedDiploma}
                     style={{
@@ -353,6 +358,13 @@ export default function VerifyAcademyCertificatePage({
                     </span>
                   </button>
 
+                </div>
+
+                <details>
+                  <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                    More Ways To Share
+                  </summary>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
                   <button className="sd-button"
                     type="button"
                     onClick={handleCopyVerificationLink}

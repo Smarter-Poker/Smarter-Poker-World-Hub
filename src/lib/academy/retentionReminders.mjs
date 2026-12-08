@@ -38,12 +38,19 @@
  * ONCE PER DAY. A player who already has an Academy reminder notification
  * stamped with today's Academy date is never selected again.
  *
+ * FROM THE LESSONS YOU JUST FINISHED. When the caller passes each player's
+ * recent study scope (the course and phase of their latest lesson row, see
+ * ./recentStudyFocus.mjs), due cards whose review lesson sits in that course
+ * or phase are counted and named first in the copy. Without a scope the copy
+ * is exactly the plain due-card copy.
+ *
  * HORSES ARE PLAYERS (CLAUDE.md 10.5). Nothing here reads or filters on the
  * horse flag: a horse with an enrollment is selected by the same rules.
  */
 
 import { countLabel } from '../format/countLabel.mjs';
 import { gateDecision } from '../push/push-gate.js';
+import { recentRank } from './recentStudyFocus.mjs';
 
 export const ACADEMY_REMINDER_TYPE = 'academy_reminder';
 export const ACADEMY_REMINDER_SOURCE = 'academy_retention_reminder';
@@ -138,6 +145,25 @@ export function countDueCards(dueRows, now = new Date()) {
 }
 
 /**
+ * user_id -> number of due, unmastered cards whose review lesson is in that
+ * player's recent course or phase. `scopes` is a Map user_id -> scope.
+ */
+export function countRecentDueCards(dueRows, scopes, now = new Date()) {
+  const nowMs = now.getTime();
+  const counts = new Map();
+  if (!(scopes instanceof Map) || scopes.size === 0) return counts;
+  for (const row of Array.isArray(dueRows) ? dueRows : []) {
+    const userId = typeof row?.user_id === 'string' ? row.user_id : '';
+    if (!userId || row.mastered_at) continue;
+    const dueMs = Date.parse(row.next_review_at);
+    if (!Number.isFinite(dueMs) || dueMs > nowMs) continue;
+    if (recentRank(row.review_lesson_id, scopes.get(userId)) >= 2) continue;
+    counts.set(userId, (counts.get(userId) || 0) + 1);
+  }
+  return counts;
+}
+
+/**
  * Players already reminded on `today`, read from their notification rows.
  * A row counts when it is an Academy reminder stamped with today's Academy
  * date, whatever hour it was written.
@@ -199,15 +225,31 @@ export function resolveReminderUrl({ kind, dueCount, dueReviewCount, nextCourseH
   return ACADEMY_REMINDER_URL;
 }
 
+function recentDueSentence(recent, due) {
+  const label = countLabel(recent, 'review card');
+  const more = due > recent ? `, plus ${due - recent} more` : '';
+  return `${label} from the lessons you just finished ${recent === 1 ? 'is' : 'are'} due${more}.`;
+}
+
 /** Title and body for one reminder. No emoji, no dashes. */
-export function buildReminderMessage({ streakAtRisk, streakDays, dueCount }) {
+export function buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount = 0 }) {
   const due = wholeNumber(dueCount);
   const streak = wholeNumber(streakDays);
+  const recent = Math.min(wholeNumber(recentDueCount), due);
   if (streakAtRisk) {
     const keep = `Three minutes keeps your ${streak} day streak.`;
+    let lead = 'Study today to stay on track.';
+    if (recent > 0) lead = recentDueSentence(recent, due);
+    else if (due > 0) lead = dueSentence(due);
     return {
       title: 'Your Poker Academy Streak Ends Tonight',
-      body: due > 0 ? `${dueSentence(due)} ${keep}` : `Study today to stay on track. ${keep}`,
+      body: `${lead} ${keep}`,
+    };
+  }
+  if (recent > 0) {
+    return {
+      title: recent === 1 ? 'A Review Card From The Lessons You Just Finished' : 'Review Cards From The Lessons You Just Finished',
+      body: `${recentDueSentence(recent, due)} A short review now keeps ${due === 1 ? 'it' : 'them'} fresh.`,
     };
   }
   return {
@@ -227,6 +269,8 @@ export function buildReminderMessage({ streakAtRisk, streakDays, dueCount }) {
  *   gateContext        Map user_id -> { prefs, legacy } from loadGateContext
  *   subscribedUserIds  Set/array of user ids with an active push subscription
  *   alreadyReminded    Set/array of user ids reminded today (remindedUserIds)
+ *   recentScopes       optional Map user_id -> { courseId, phaseId } from
+ *                      recentStudyScopes(); due rows then need review_lesson_id
  *   now                Date
  *   cap                most reminders to return
  * @returns {{ reminders: object[], today: string, eligible: number,
@@ -241,12 +285,15 @@ export function selectAcademyReminders({
   subscribedUserIds,
   alreadyReminded,
   nextCourseHrefs,
+  recentScopes,
   now = new Date(),
   cap = DEFAULT_RUN_CAP,
 } = {}) {
   const today = academyDateString(now);
   const oldestActivity = shiftIsoDate(today, -REVIEW_RECENCY_DAYS);
   const dueCounts = countDueCards(dueRows, now);
+  const scopes = recentScopes instanceof Map ? recentScopes : new Map();
+  const recentCounts = countRecentDueCards(dueRows, scopes, now);
   const subscribed = subscribedUserIds instanceof Set ? subscribedUserIds : new Set(subscribedUserIds || []);
   const reminded = alreadyReminded instanceof Set ? alreadyReminded : new Set(alreadyReminded || []);
   const gates = gateContext instanceof Map ? gateContext : new Map();
@@ -287,6 +334,8 @@ export function selectAcademyReminders({
     const kind = streakAtRisk ? 'streak' : 'review';
     const nextCourseHref = deriveCourseHrefForRow(row, userId, nextCourseHrefs);
     const url = resolveReminderUrl({ kind, dueCount, nextCourseHref });
+    const recentDueCount = Math.min(recentCounts.get(userId) || 0, dueCount);
+    const scope = recentDueCount > 0 ? scopes.get(userId) : null;
     eligible.push({
       userId,
       kind,
@@ -296,7 +345,9 @@ export function selectAcademyReminders({
       reminderDate: today,
       url,
       tag: `academy-reminder:${today}`,
-      ...buildReminderMessage({ streakAtRisk, streakDays, dueCount }),
+      recentDueCount,
+      recentCourseId: scope?.courseId || null,
+      ...buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount }),
     });
   }
 
