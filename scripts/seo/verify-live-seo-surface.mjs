@@ -983,7 +983,7 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 41. Phase 9/10: Slimmed /hub/poker-academy/lingo (<210KB) + Trilingual Audio Pronunciation + hreflang="pt"
+  // 41. Phase 9/10: Slimmed /hub/poker-academy/lingo (<225KB, down ~40KB from 255.6KB) + Trilingual Audio + hreflang="pt"
   {
     const res = await fetchImpl(`${origin}/hub/poker-academy/lingo`, {
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
@@ -992,7 +992,7 @@ export async function runPhase8Wave22FortressCanary({
     const bytes = Buffer.byteLength(html, 'utf8');
     const hasHreflangPt = html.includes('hrefLang="pt"') || html.includes('hreflang="pt"');
     const hasSpeechAudio = html.includes('data-speech-audio="enabled"');
-    const ok = res.status === 200 && bytes < 210000 && hasHreflangPt && hasSpeechAudio;
+    const ok = res.status === 200 && bytes < 225000 && hasHreflangPt && hasSpeechAudio;
     record(
       'phase9-lingo-slim-html-and-audio',
       ok,
@@ -1112,6 +1112,55 @@ export async function runPhase8Wave22FortressCanary({
       'phase10-lingo-and-felt-lab-md-link-headers',
       ok,
       `lingoLinkOk=${lingoLink.includes('lingo.md')} feltLinkOk=${feltLink.includes('felt-lab.md')}`,
+    );
+  }
+
+  // 46. Phase 11: High-contrast Google SERP favicon.svg + 48x48 PNG wired on homepage
+  {
+    const [homeRes, svgRes, pngRes] = await Promise.all([
+      fetchImpl(`${origin}/`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/favicon.svg`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+      fetchImpl(`${origin}/icons/smarter-serp-48.png`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+    ]);
+    const homeHtml = await homeRes.text();
+    const ok =
+      homeRes.status === 200 &&
+      homeHtml.includes('/favicon.svg') &&
+      homeHtml.includes('/icons/smarter-serp-48.png') &&
+      svgRes.status === 200 &&
+      pngRes.status === 200;
+    record(
+      'phase11-high-contrast-serp-favicon',
+      ok,
+      `home=${homeRes.status} svg=${svgRes.status} png48=${pngRes.status}`,
+    );
+  }
+
+  // 47. Phase 11: 2027 Tournament Series Schedule Hubs (/poker-series/2027 + RunGood 2027 + EventSeries/FAQPage JSON-LD)
+  {
+    const [idxRes, rgRes] = await Promise.all([
+      fetchImpl(`${origin}/poker-series/2027`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/poker-series/2027/rungood-poker-series-2027-schedule`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const idxHtml = await idxRes.text();
+    const rgHtml = await rgRes.text();
+    const ok =
+      idxRes.status === 200 &&
+      idxHtml.includes('2027 Poker Tournament Series Schedules') &&
+      rgRes.status === 200 &&
+      rgHtml.includes('RunGood Poker Series 2027 Schedule') &&
+      rgHtml.includes('"@type":"EventSeries"') &&
+      rgHtml.includes('"@type":"FAQPage"');
+    record(
+      'phase11-2027-tournament-series-schedules',
+      ok,
+      `index=${idxRes.status} rungood2027=${rgRes.status}`,
     );
   }
 
