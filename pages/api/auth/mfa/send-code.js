@@ -85,7 +85,7 @@ export default async function handler(req, res) {
         return res.status(status).json(rest);
     }
 
-    const sent = await sendMfaCode(supabase, resolved.phone);
+    const sent = await sendMfaCode(supabase, resolved.phone, { userId: user.id });
     if (!sent.ok) {
         const { ok, status, ...rest } = sent;
         return res.status(status).json(rest);
@@ -98,7 +98,7 @@ export default async function handler(req, res) {
         phoneHint: sent.phoneHint,
         codeLength: sent.codeLength,
         expiresInSec: sent.expiresInSec,
-        message: `We texted a 4-digit code to ${sent.phoneHint}.`,
+        message: `We texted a ${sent.codeLength}-digit code to ${sent.phoneHint}.`,
     });
 
   } catch (err) {

@@ -9,7 +9,7 @@
 
    WHAT CHANGED
    The `speakeasy.totp.verify` path is gone. There is no authenticator app,
-   no shared secret, no QR. The code is a 4-digit text message checked
+   no shared secret, no QR. The code is a 6-digit text message (4 before 2026-12-08) checked
    through src/lib/mfaSmsCode.js against the same `sms_otp_codes` table the
    rest of the site already uses.
 
@@ -39,7 +39,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, resolveFactorPhone } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 
 let _supabase = null;
 function getSupabase() {
@@ -108,10 +108,10 @@ export default async function handler(req, res) {
         });
     }
 
-    // ── Verify: backup code, or the texted 4-digit code. ────────────────
+    // ── Verify: backup code, or the texted code. ────────────────
     // `isBackupCode` is a hint from the UI, not the authority — the shape of
     // the code decides, so a mislabelled request still lands in the right
-    // branch instead of failing with a confusing "must be 4 digits".
+    // branch instead of failing with a confusing "must be 6 digits".
     const useBackup = isBackupCode === true || looksLikeBackupCode(code);
 
     if (useBackup) {
@@ -142,10 +142,21 @@ export default async function handler(req, res) {
             const { ok, status, ...rest } = resolved;
             return res.status(status).json(rest);
         }
-        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId);
+        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId, { userId: user.id });
         if (!check.ok) {
             const { ok, status, ...rest } = check;
             return res.status(status).json(rest);
+        }
+        // A factor enrolled before 2026-12-08 has no number of its own. This
+        // code proved the handset, so bind the factor to it now (F2.3). The
+        // write only lands on a row still carrying the bare 'sms' marker.
+        if (resolved.bound === false) {
+            const { error: bindErr } = await supabase
+                .from('user_mfa_factors')
+                .update({ secret: factorSecretFor(resolved.phone) })
+                .eq('user_id', user.id)
+                .eq('secret', 'sms');
+            if (bindErr) console.warn('[mfa/challenge] Factor bind failed:', bindErr.message);
         }
     }
 

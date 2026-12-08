@@ -48,6 +48,21 @@ export default async function handler(req, res) {
             return res.status(503).send('We Could Not Save Your Email Verification. Please Open The Link Again.');
         }
 
+        // The mailbox is proven now. Accounts created by /api/reddit/start-signup
+        // carry app_metadata.email_ownership = 'unproven' (2026-12-08, F2.1);
+        // record the proof there too. profiles.email_verified above is the
+        // authority, so a failure here is logged and never undoes it.
+        if (data.user.app_metadata?.email_ownership === 'unproven') {
+            try {
+                const { error: markErr } = await supabase.auth.admin.updateUserById(check.userId, {
+                    app_metadata: { ...data.user.app_metadata, email_ownership: 'proven' },
+                });
+                if (markErr) console.warn('[email-verify] email_ownership marker not cleared:', markErr.message);
+            } catch (markThrow) {
+                console.warn('[email-verify] email_ownership marker update threw:', markThrow?.message || markThrow);
+            }
+        }
+
         let granted = false;
         try {
             const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });

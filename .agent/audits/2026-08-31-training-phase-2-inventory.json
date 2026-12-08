@@ -205343,6 +205343,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/employee/claim.js",
+          "pages/api/employee/link-by-email.js",
           "pages/api/poker/venue-notes.js",
           "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
@@ -224731,6 +224733,8 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/employee/claim.js",
+          "pages/api/employee/link-by-email.js",
           "pages/api/poker/venue-notes.js",
           "pages/api/poker/venue-reports.js",
           "pages/api/training/spot-drill.js"
