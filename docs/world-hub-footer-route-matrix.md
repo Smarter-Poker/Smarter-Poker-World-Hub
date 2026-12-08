@@ -3,7 +3,7 @@
 Generated from the physical Pages Router tree and `src/config/world-footer-navigation.json`.
 Dynamic routes are shown using their source parameter names. Runtime verification uses representative reachable parameters where authentication or data is required.
 
-**Total applicable physical routes: 220.**
+**Total applicable physical routes: 224.**
 
 ## Coverage summary
 
@@ -36,9 +36,13 @@ Dynamic routes are shown using their source parameter names. Runtime verificatio
 | `/hub/training` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/[phaseId]/[courseId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/course-2` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/course-2/[unitId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/course-2/exam/[examId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/duel/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/exam/[examId]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/felt-lab` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
+| `/hub/training/academy/first-session-card` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/academy/verify/[code]` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/achievements` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |
 | `/hub/training/aggregate` | Training Games | App-shell legacy/generic footer | `footer-training-games-v2.png` | PASS | PASS |

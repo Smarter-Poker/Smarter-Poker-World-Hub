@@ -16,6 +16,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { createPhasePracticeSessionHandler } from '../../../../src/lib/academy/phasePracticeVault.server.mjs';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -25,9 +26,14 @@ function getSupabase() {
   return _supabase;
 }
 
-export default createPhasePracticeSessionHandler({
+const handlePracticeSession = createPhasePracticeSessionHandler({
   supabase: getSupabase,
   getUser: getServerUserWithFallback,
   rateLimit: (req, res) => applyRateLimit(req, res, LIMITS.write),
   reportError: reportApiError,
 });
+
+export default function practiceSession(req, res) {
+  withTiming(res);
+  return handlePracticeSession(req, res);
+}
