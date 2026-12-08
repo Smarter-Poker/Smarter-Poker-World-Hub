@@ -1305,6 +1305,8 @@ export default function App({ Component, pageProps }) {
             ) : (
               <>
                 <link rel="manifest" href="/manifest.json" />
+                <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+                <link rel="icon" type="image/png" sizes="48x48" href="/icons/smarter-serp-48.png" />
                 <link
                   rel="apple-touch-icon"
                   sizes="180x180"

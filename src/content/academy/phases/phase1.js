@@ -9,6 +9,7 @@
  */
 
 import { FIRST_HAND } from '../firstHand.js';
+import { foundationPages } from '../cardFoundations.mjs';
 
 import { withTransferExamples } from '../transferExamples.js';
 
@@ -19,43 +20,33 @@ export const PHASE_1_LESSONS = withTransferExamples({
     phaseNumber: 1,
     headline: 'Meet the Cards',
     summary:
-      'A card has a rank and a suit. In Texas Hold’em, the ace of hearts and the ace of spades have the same rank. The suit matters when you collect five of one suit.',
+      'Read the rank and suit of a card. Then use your two private cards and the five shared cards to build and name a five-card Hold’em hand.',
     workedExample:
-      'Look at the four aces below. The A stays the same on every card. Only the small suit symbol changes.',
-    durationMin: 4,
-    sections: [
-      {
-        heading: 'Read a Card',
-        paragraphs: [
-          'Look at the corner of each card below. The letter A means ace, its rank. The small shape tells you its suit.',
-          'A deck has 52 cards. Each of the four suits has the same thirteen ranks, from two through ten, then jack, queen, king and ace.',
-        ],
-        cards: ['As', 'Ah', 'Ad', 'Ac'],
-      },
-      {
-        heading: 'Compare Two Cards',
-        paragraphs: [
-          'A king ranks higher than a queen. Two kings have equal rank, even if one is a heart and the other is a club. At the end of a poker hand, suits never break a tie.',
-          'You will sometimes see a ten written as T. Read Th as “ten of hearts.” In the next lesson you will use two private cards and cards shared with the table.',
-        ],
-      },
-    ],
+      'You hold 8♦ 8♣. The five shared cards are K♠ 8♥ 4♦ 2♣ 9♥. Both private eights and the shared eight form a set. The king and nine fill the other two places in your five-card hand.',
+    durationMin: 14,
+    sections: foundationPages.map(page => ({
+      heading: page.title,
+      paragraphs: [page.body, ...page.examples.filter(example => example.note).map(example => example.note)],
+      cards: page.examples[page.examples.length - 1].cards,
+    })),
     keyTakeaways: [
-      'The rank is the number or letter. The suit is the shape.',
-      'Every suit has the same ranks and each has equal standing.',
+      'Read the number or letter for rank and the shape for suit.',
+      'Choose five cards from the seven available. You can use both private cards, one, or neither.',
+      'Find matching ranks, consecutive ranks, and matching suits to name your five-card hand.',
     ],
     mythBuster: {
-      myth: 'The ace of spades outranks the other aces.',
-      truth: 'All four aces have the same rank.',
+      myth: 'I have to use both of my private cards.',
+      truth: 'Your best five can include zero, one or two private cards.',
     },
-    beginnerTrap: 'A four-color deck uses blue diamonds and green clubs. Look at the shape when the colors are unfamiliar.',
-    proTip: 'Read a card aloud by naming its rank first and its suit second, like “queen of hearts.”',
-    lingoSlugs: ['suited', 'offsuit'],
+    beginnerTrap: 'Four consecutive ranks are one card short of a straight. Count all five before naming the hand.',
+    proTip: 'Name the five cards you are keeping. For a pair, say the two matching ranks first.',
+    lingoSlugs: ['suited', 'offsuit', 'set', 'trips', 'wheel'],
     quickCheck: {
-      prompt: 'You see the king of hearts and the king of clubs. Which card has the higher rank?',
-      options: ['The king of hearts.', 'The king of clubs.', 'They have the same rank.'],
-      answerIndex: 2,
-      feedback: 'Both are kings. The heart and the club tell you the suits. Neither makes its king higher.',
+      prompt: 'You hold two eights on K♠ 8♥ 4♦ 2♣ 9♥. Which three cards make your set?',
+      cards: { hero: ['8d', '8c'], board: ['Ks', '8h', '4d', '2c', '9h'] },
+      options: ['Both private eights and the shared eight', 'One private eight and the king and nine', 'The shared eight and the king and nine'],
+      answerIndex: 0,
+      feedback: 'Your pocket pair, 8♦ 8♣, combines with 8♥ to make three eights. The king and nine complete the five-card hand.',
     },
   },
 

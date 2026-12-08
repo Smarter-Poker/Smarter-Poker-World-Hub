@@ -43,6 +43,16 @@
         (25 diamonds) through award_diamonds_v2 — the single capped, idempotent,
         service-role-only award path — instead of writing a cosmetic
         zero-amount diamond_transactions row that credited nothing.
+     7. (2026-12-08, review F2.3 and F2.5) A number that is already someone's
+        sign-in factor cannot be replaced on a session alone. When the account
+        has two-factor on, moving it to another number needs the current
+        factor: a fresh second-factor confirmation, or a code texted to the
+        number the factor is bound to. When the account has a verified number
+        and no two-factor, it needs a code sent to that current number. A
+        first verification needs neither. The old number and the account's
+        email are told about the change. Checks are counted durably per
+        account across codes, an exhausted code is left to expire instead of
+        being deleted, and anything that cannot be read is a refusal.
      6. The duplicate-phone guard runs after a correct code. It is the single strongest anti-multi-account
         control in the codebase and the signup path had no equivalent. It
         cannot be used to enumerate accounts: it only fires AFTER a correct
@@ -74,6 +84,18 @@ function getVerifyTwilioClient() {
     }
     return _verifyTwilioClient;
 }
+import { requireRecentMfa } from '../../../src/lib/mfaGate';
+import {
+    checkSmsCode,
+    readStandingPhoneFactor,
+    factorSecretFor,
+    isSendablePhone,
+    maskPhone,
+    durableAllow,
+    sendAccountSecurityNotice,
+    MAX_CHECKS_PER_WINDOW,
+    CHECK_WINDOW_SECONDS,
+} from '../../../src/lib/mfaSmsCode';
 import { isValidDeviceUuid, verifyPromoSignupToken } from '../../../src/lib/promoCampaigns/promoSignupToken.mjs';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
@@ -186,6 +208,83 @@ export default async function handler(req, res) {
               return res.status(400).json({ success: false, error: 'Invalid phone number format' });
           }
 
+          // ── Durable check lock: this account, across every code ──────────
+          const checkLock = await durableAllow(
+              supabase, `sms-code-check:phone-verify:${authedUserId}`, MAX_CHECKS_PER_WINDOW, CHECK_WINDOW_SECONDS,
+          );
+          if (checkLock === 'unavailable') {
+              return res.status(503).json({ success: false, error: 'Unable To Verify Right Now. Please Try Again.' });
+          }
+          if (checkLock !== 'ok') {
+              return res.status(429).json({
+                  success: false,
+                  error: 'Too Many Attempts. Please Wait 15 Minutes And Try Again.',
+                  tooManyAttempts: true,
+                  locked: true,
+                  retryAfter: CHECK_WINDOW_SECONDS,
+              });
+          }
+
+          // ═══════════════════════════════════════════════════════════════
+          // CURRENT-FACTOR PROOF (F2.3). Runs before the new number's code
+          // is looked at, so a refused change does not use that code up.
+          // ═══════════════════════════════════════════════════════════════
+          const standing = await readStandingPhoneFactor(supabase, authedUserId);
+          if (!standing.ok) {
+              return res.status(503).json({ success: false, error: 'Unable To Verify Right Now. Please Try Again.' });
+          }
+          const { verifiedPhone, mfaOn, factorPhone } = standing;
+          const changingNumber = mfaOn
+              ? factorPhone !== cleanPhone
+              : Boolean(verifiedPhone) && verifiedPhone !== cleanPhone;
+
+          if (changingNumber) {
+              const currentCode = typeof req.body?.currentCode === 'string' ? req.body.currentCode.trim() : '';
+              const currentChallengeId = typeof req.body?.currentChallengeId === 'string' ? req.body.currentChallengeId : null;
+              if (mfaOn) {
+                  if (!isSendablePhone(cleanPhone)) {
+                      return res.status(400).json({
+                          success: false,
+                          code: 'MFA_NUMBER_NOT_TEXTABLE',
+                          error: 'Two-Factor Codes Can Only Be Texted To A US Mobile Number. Turn Off Two-Factor Before Moving To This Number.',
+                      });
+                  }
+                  let proven = (await requireRecentMfa(req, supabase, { id: authedUserId })).ok === true;
+                  if (!proven && currentCode && factorPhone) {
+                      const proof = await checkSmsCode(supabase, factorPhone, currentCode, currentChallengeId, { userId: authedUserId });
+                      if (!proof.ok) {
+                          const { ok: _ok, status, ...rest } = proof;
+                          return res.status(status).json({ success: false, code: 'CURRENT_FACTOR_REQUIRED', ...rest });
+                      }
+                      proven = true;
+                  }
+                  if (!proven) {
+                      return res.status(403).json({
+                          success: false,
+                          code: 'CURRENT_FACTOR_REQUIRED',
+                          error: 'Confirm With Your Current Two-Factor Code Before Changing The Phone Number On This Account.',
+                          requiresMfa: true,
+                          requiresStepUp: true,
+                      });
+                  }
+              } else {
+                  if (!currentCode) {
+                      return res.status(403).json({
+                          success: false,
+                          code: 'CURRENT_PHONE_CODE_REQUIRED',
+                          error: 'Enter A Code Sent To Your Current Phone Number Before Changing It.',
+                          requiresCurrentPhoneCode: true,
+                          currentPhoneHint: maskPhone(verifiedPhone),
+                      });
+                  }
+                  const proof = await checkSmsCode(supabase, verifiedPhone, currentCode, null, { userId: authedUserId });
+                  if (!proof.ok) {
+                      const { ok: _ok, status, ...rest } = proof;
+                      return res.status(status).json({ success: false, code: 'CURRENT_PHONE_CODE_REQUIRED', ...rest });
+                  }
+              }
+          }
+
           // ── Housekeeping: purge expired OTP rows (any phone) ─────────────
           const { error: err_sms_otp_codes_3z13v } = await supabase
             .from('sms_otp_codes')
@@ -225,9 +324,9 @@ export default async function handler(req, res) {
           }
 
           // ── Check attempt limit ──────────────────────────────────────────
+          // The exhausted row is left to expire: deleting it reset the hourly
+          // send cap for anyone willing to burn five guesses (F2.5).
           if (storedOtp.attempts >= MAX_ATTEMPTS) {
-              const { error: err_sms_otp_codes_h0fuc } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
-              if (err_sms_otp_codes_h0fuc) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_h0fuc.message);
               return res.status(429).json({
                   success: false, error: 'Too many attempts. Please request a new code.',
                   tooManyAttempts: true
@@ -240,7 +339,11 @@ export default async function handler(req, res) {
             .from('sms_otp_codes')
             .update({ attempts: newAttempts })
               .eq('id', storedOtp.id);
-          if (err_sms_otp_codes_e62kk) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_e62kk.message);
+          if (err_sms_otp_codes_e62kk) {
+              // An attempt that was not counted is a free guess. Refuse it.
+              console.warn('[verify-otp] attempt increment failed:', err_sms_otp_codes_e62kk.message);
+              return res.status(503).json({ success: false, error: 'Unable To Verify Right Now. Please Try Again.' });
+          }
 
           // ── Compare code (Prelude Verify v2, Twilio Verify, or local sms_otp_codes) ─
           let codeMatched = false;
@@ -441,6 +544,28 @@ export default async function handler(req, res) {
                   });
               } else {
                   vipGranted = shouldGrantVip;
+
+                  // ── The number changed: move the factor, tell the holder ──
+                  if (changingNumber) {
+                      if (mfaOn) {
+                          const { error: rebindErr } = await supabase
+                              .from('user_mfa_factors')
+                              .update({ secret: factorSecretFor(cleanPhone) })
+                              .eq('user_id', authedUserId);
+                          // Unsaved means codes keep going to the old, proven number.
+                          if (rebindErr) console.warn('[verify-otp] second-factor rebind failed:', rebindErr.message);
+                      }
+                      try {
+                          await sendAccountSecurityNotice({
+                              userId: authedUserId,
+                              email: authedEmail,
+                              phone: factorPhone || verifiedPhone,
+                              what: 'The phone number on your Smarter.Poker account was changed.',
+                          });
+                      } catch (noticeErr) {
+                          console.warn('[verify-otp] change notice failed (non-blocking):', noticeErr?.message || noticeErr);
+                      }
+                  }
 
                   // ── Diamond award: catalog action `phone_verified` (25 diamonds) ──
                   // Lifetime-once, exempt from the daily cap, amount resolved

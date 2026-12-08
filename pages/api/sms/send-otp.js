@@ -17,6 +17,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { smsStatusCallbackUrl } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { durableAllow } from '../../../src/lib/mfaSmsCode';
 import {
     normalizePhone,
     isValidPhoneE164,
@@ -113,8 +114,15 @@ async function resolveAuthedUser(req, supabase) {
     }
 }
 
-/* ── Rate limit: max OTP requests per phone per hour ───────────────────── */
+/* ── Rate limit: max OTP requests per phone per hour ─────────────────────
+   2026-12-08 (review F2.5): the row count below cannot hold this cap alone,
+   because verify-otp deletes a row on use and every request purges expired
+   rows. The durable counters (check_rate_limit_strict, never decremented)
+   are the authority: per number and per account, and a counter that cannot
+   be read refuses the send. The account cap is a little higher than the
+   number cap so a mistyped number does not use up a new player's hour. */
 const MAX_CODES_PER_HOUR = 5;
+const MAX_CODES_PER_ACCOUNT_PER_HOUR = 8;
 
 export default async function handler(req, res) {
   try {
@@ -254,6 +262,26 @@ export default async function handler(req, res) {
                   success: false, error: 'Too many verification requests. Please try again later.',
                   retryAfter: 3600
               });
+          }
+
+          // ── Durable caps: this number, then this account ─────────────────
+          for (const [limitKey, limit] of [
+              [`sms-code-send:phone-verify:${cleanPhone}`, MAX_CODES_PER_HOUR],
+              [`sms-code-send:phone-verify-user:${authedUserId}`, MAX_CODES_PER_ACCOUNT_PER_HOUR],
+          ]) {
+              const verdict = await durableAllow(supabase, limitKey, limit, 3600);
+              if (verdict === 'unavailable') {
+                  return res.status(503).json({
+                      success: false, error: 'Unable To Send A Code Right Now. Please Try Again.',
+                  });
+              }
+              if (verdict !== 'ok') {
+                  await logSendAttempt(supabase, 'rate_limited');
+                  return res.status(429).json({
+                      success: false, error: 'Too many verification requests. Please try again later.',
+                      retryAfter: 3600
+                  });
+              }
           }
 
           // [2026-07-25] REMOVED the per-phone delete-all that used to run here.

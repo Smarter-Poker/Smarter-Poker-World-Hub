@@ -17,7 +17,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Calculators & Preflop Odds Sitemap: https://smarter.poker/sitemap-tools.xml
 - Authority Guides, Rules, Games, Desks & Research Sitemap: https://smarter.poker/sitemap-authority.xml
 - Venues & Home Games Sitemap: https://smarter.poker/sitemap-venues.xml
-- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml
+- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml (2027 Schedules Hub: https://smarter.poker/poker-series/2027 | RunGood 2027: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule | WSOP 2027: https://smarter.poker/poker-series/2027/wsop-2027-schedule)
 - News & Articles Sitemap (Google News): https://smarter.poker/sitemap-news.xml
 - Video Library Sitemap: https://smarter.poker/sitemap-videos.xml
 - Arena Sitemap: https://smarter.poker/hub/club-arena/sitemap.xml

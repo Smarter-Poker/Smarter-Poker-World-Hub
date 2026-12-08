@@ -15,6 +15,7 @@ import {
   Headphones,
   Lightbulb,
   PenLine,
+  Play,
   Save,
   Sparkles,
   Square,
@@ -263,25 +264,51 @@ function writeLessonNotesSafe(items) {
   } catch {}
 }
 
-function ReaderCards({ codes, labels }) {
+function ReaderCards({ codes, labels, highlight, deckPrefs }) {
   if (!codes?.length) return null;
   return <div className={reader.cards}>{codes.map((code, index) => {
     const normalized = code.replace(/^10/, 'T');
     return <div className={reader.card} key={code + index}>
-      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} />
+      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} {...deckPrefs}
+        highlighted={highlight?.includes(index)} dimmed={highlight?.length > 0 && !highlight.includes(index)} />
       {labels?.[index] && <span>{labels[index]}</span>}
     </div>;
   })}</div>;
 }
 
+function FoundationVideo({ id, title }) {
+  const [open, setOpen] = useState(false);
+  const url = '/academy/foundations/' + id;
+  return <div className={reader.foundationVideo}>
+    <button type="button" data-training-raw-control="true" aria-expanded={open}
+      onClick={() => setOpen(!open)}>
+      <Play size={19} aria-hidden="true" />{open ? 'Close Video' : 'Watch The Demonstration'}
+    </button>
+    {open && <video controls playsInline preload="metadata" aria-label={title + ' narrated demonstration'} src={url + '.mp4'}>
+      <track kind="captions" srcLang="en" label="English" src={url + '.vtt'} default />
+      <track kind="captions" srcLang="es" label="Español" src={url + '.es.vtt'} />
+    </video>}
+  </div>;
+}
+
 function ReaderIllustration({ page, deckPrefs }) {
-  if (page.diagram === 'card-anatomy') return (
-    <figure className={reader.anatomy} aria-label="Anatomy of the ace of hearts">
-      <AcademyLessonCard rank="A" suit="h" size="medium" {...deckPrefs} />
+  const firstCard = page.examples?.[0];
+  if (firstCard?.annotations) return (
+    <figure className={reader.anatomy} data-foundation={page.id} aria-label={firstCard.label}>
+      <AcademyLessonCard rank={firstCard.cards[0][0]} suit={firstCard.cards[0][1]} size="medium" {...deckPrefs} />
       <dl>
-        <div><dt>Rank</dt><dd>A <span>·</span> Ace</dd></div>
-        <div><dt>Suit</dt><dd><b aria-hidden="true">♥</b> <span>·</span> Hearts</dd></div>
+        <div><dt>Rank</dt><dd>{firstCard.annotations.rank}</dd></div>
+        <div><dt>Suit</dt><dd>{firstCard.annotations.suit}</dd></div>
       </dl>
+    </figure>
+  );
+  if (page.examples) return (
+    <figure className={reader.board} data-foundation={page.id} aria-label="Illustrated card example">
+      {page.examples.map(example => <div className={reader.cardGroup} key={example.label}>
+        <strong>{example.label}</strong>
+        <ReaderCards codes={example.cards} highlight={example.highlight} deckPrefs={deckPrefs} />
+        {example.note && <p className={reader.exampleNote}>{example.note}</p>}
+      </div>)}
     </figure>
   );
   if (page.cards) {
@@ -928,7 +955,7 @@ export default function LessonCanvas({
   const feedback = page.question?.feedback || page.question?.explanation;
   const isLast = pageNumber === pages.length;
   const deckPrefs = { fourColorDeck, colorBlindDeck };
-  const hasIllustration = Boolean(page.diagram || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
+  const hasIllustration = Boolean(page.examples || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
   const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
 
   const alreadyPassed = pageNumber < progress.frontier || progress.completed;
@@ -968,6 +995,7 @@ export default function LessonCanvas({
           ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
           : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} />}
+        {page.videoId && !offlineStudy && <FoundationVideo key={page.id} id={page.videoId} title={page.title} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"

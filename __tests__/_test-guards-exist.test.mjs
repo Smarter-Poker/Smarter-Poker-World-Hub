@@ -1354,6 +1354,8 @@ import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
 // 2026-12-07: Phase 10 Vercel Hub edge Cache-Control overrides, slim Lingo SSR, Exam noindex,
 // literal Embed Spot labels & HTTP Link Markdown alternate headers fortress.
 import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
+// 2026-12-08: Phase 11 high-contrast Google SERP favicon + 2027 Tournament Series Schedule hubs fortress.
+import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
@@ -1364,6 +1366,14 @@ import './zap-gate.test.mjs';
 import './admin-second-factor.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
 import './internal-routes-need-a-real-credential.test.mjs';
+// 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
+import './staff-link-requires-a-mailbox-proven-email.test.mjs';
+// 2026-12-08: the text second factor is bound to its number; moving it needs the current factor.
+import './second-factor-phone-change-needs-the-current-factor.test.mjs';
+// 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
+import './sms-code-limits-survive-code-replacement.test.mjs';
+// 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
+import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
