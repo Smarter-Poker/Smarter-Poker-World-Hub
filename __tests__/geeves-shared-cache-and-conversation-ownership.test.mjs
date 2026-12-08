@@ -39,7 +39,7 @@ function world() {
     geeves_analytics: [],
     geeves_missed_questions: [],
   }, { rpc: { find_similar_questions: async () => ({ data: [], error: null }) } });
-  return { db, modelCalls: [] };
+  return { db, modelCalls: [], durableKeys: [], overLimit: false };
 }
 
 async function post(routePath, state, userId, body, { kb = null, dbErrors } = {}) {
@@ -54,8 +54,18 @@ async function post(routePath, state, userId, body, { kb = null, dbErrors } = {}
         return { choices: [{ message: { content: planted ? POISON : 'Open about 27 percent of hands from the cutoff.' } }] };
       } } } }) },
       supabaseServerClient: { createClient: () => db },
+      apiSupabase: { getServiceSupabase: () => db },
       crypto: { default: nodeCrypto },
-      apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {} } },
+      apiRateLimit: {
+        applyRateLimit: () => true,
+        LIMITS: { write: {} },
+        applyDurableRateLimit: async (_db, res, { key }) => {
+          state.durableKeys.push(key);
+          if (!state.overLimit) return true;
+          res.status(429).json({ success: false, error: 'Too many requests' });
+          return false;
+        },
+      },
       geevesKnowledgeBase: { lookupKnowledgeBase: () => kb },
       rolePersonalization: { getRoleBoosts: () => ({}) },
       apiErrorHandler: { reportApiError() {} },
@@ -211,4 +221,47 @@ test('restricted: a long question is answered but not shared, and history turns 
   const alone = world();
   await post(ASK, alone, ALICE, { question: long });
   assert.deepEqual(cacheRows(alone), [], 'a long question is too specific to share even with no history');
+});
+
+test('restricted: a paid model call is counted against a durable per-account ceiling and refused when over it', async () => {
+  for (const [route, body] of [[ASK, { question: QUESTION }], [CHAT, { message: QUESTION }]]) {
+    const state = world();
+    await post(route, state, ALICE, body);
+    assert.deepEqual(state.durableKeys, [`geeves-model:min:${ALICE}`, `geeves-model:day:${ALICE}`]);
+    const limited = world();
+    limited.overLimit = true;
+    const res = await post(route, limited, ALICE, body);
+    assert.equal(res.statusCode, 429);
+    assert.equal(limited.modelCalls.length, 0, 'no model call once the ceiling is reached');
+  }
+});
+
+test('legitimate: a cached answer does not spend the model budget', async () => {
+  const state = world();
+  await post(ASK, state, ALICE, { question: QUESTION });
+  state.durableKeys.length = 0;
+  state.overLimit = true;
+  const res = await post(ASK, state, BOB, { question: QUESTION });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.fromCache, true);
+  assert.deepEqual(state.durableKeys, []);
+});
+
+test('restricted: the screenshot route takes one bounded image and has a durable ceiling', async () => {
+  const VISION = 'pages/api/geeves/analyze-screenshot.js';
+  const png = `data:image/png;base64,${'A'.repeat(64)}`;
+  for (const image of [{ url: 'x' }, 'javascript:alert(1)', 'data:text/html;base64,AAAA', `data:image/png;base64,${'A'.repeat(8 * 1024 * 1024)}`, 'http://insecure.example/a.png']) {
+    const state = world();
+    const res = await post(VISION, state, ALICE, { image });
+    assert.equal(res.statusCode, 400);
+    assert.equal(state.modelCalls.length, 0);
+  }
+  const ok = world();
+  const res = await post(VISION, ok, ALICE, { image: png });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(ok.durableKeys, [`geeves-vision:min:${ALICE}`, `geeves-vision:day:${ALICE}`]);
+  const limited = world();
+  limited.overLimit = true;
+  assert.equal((await post(VISION, limited, ALICE, { image: png })).statusCode, 429);
+  assert.equal(limited.modelCalls.length, 0);
 });

@@ -144,9 +144,21 @@ export default async function handler(req, res) {
           const rawSearch = safeP(req.query.search);
           // Sanitize: strip LIKE wildcards, cap at 200 chars
           const search = rawSearch ? rawSearch.slice(0, 200).replace(/[%_\\]/g, (c) => '\\' + c) : null;
-          const user_id = safeP(req.query.user_id);
+          let user_id = safeP(req.query.user_id);
           const followed_only = safeP(req.query.followed_only);
           const linked_venue_id = safeP(req.query.linked_venue_id);
+          // These ids are written into filter text below. Anything that is not
+          // an id is refused rather than passed through (security review F6.9).
+          const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if (owner_id && !ID_RE.test(owner_id)) {
+              return res.status(400).json({ success: false, error: 'Invalid id' });
+          }
+          // A viewer id that is not an id (a signed-out page sends none, or
+          // the text "undefined") is the same as no viewer.
+          if (user_id && !ID_RE.test(user_id)) user_id = '';
+          if (linked_venue_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(linked_venue_id))) {
+              return res.status(400).json({ success: false, error: 'Invalid venue id' });
+          }
           const includeLive = safeP(req.query.include_live) !== 'false';
           if (includeLive) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');

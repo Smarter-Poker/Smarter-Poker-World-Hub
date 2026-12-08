@@ -7,7 +7,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import crypto from 'crypto';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { lookupKnowledgeBase } from '../../../src/lib/geevesKnowledgeBase';
 import { getRoleBoosts } from '../../../src/lib/geevesKB/rolePersonalization';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -131,6 +131,10 @@ export default async function handler(req, res) {
           } catch (cacheErr) { console.warn('[App] Handled exception:', cacheErr?.message || cacheErr); }
 
           // ── STEP 2: No cache hit — call Grok with conversation context ──
+          // A model call costs money: the durable, per-account ceiling decides
+          // (security review F6.7). It shares its budget with /api/geeves/ask.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-model:min:${user.id}`, max: 12, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-model:day:${user.id}`, max: 250, windowSeconds: 86400 }))) return;
           const grok = getGrokClient();
 
           // Build messages array with system prompt

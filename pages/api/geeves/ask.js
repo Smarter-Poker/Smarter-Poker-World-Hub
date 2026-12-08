@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import crypto from 'crypto';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { lookupKnowledgeBase } from '../../../src/lib/geevesKnowledgeBase';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -431,6 +431,13 @@ export default async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════════════
           // STEP 3: No cache hit — call Grok
           // ═══════════════════════════════════════════════════════════════════
+
+          // A model call costs money. The in-memory limiter above is per
+          // server instance, so the ceiling that counts is the durable one,
+          // keyed on the verified account (security review F6.7). Cache and
+          // knowledge-base answers above never reach this point.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-model:min:${user.id}`, max: 12, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-model:day:${user.id}`, max: 250, windowSeconds: 86400 }))) return;
 
           const grok = getGrokClient();
 
