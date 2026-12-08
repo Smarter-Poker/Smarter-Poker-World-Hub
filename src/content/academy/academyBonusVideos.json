@@ -240,6 +240,22 @@
     ]
   },
   {
+    "slug": "omaha-two-cards",
+    "code": "V53",
+    "lane": 4,
+    "category": "Live Cardroom & Dealer Guides",
+    "title": "Know Your Game: Omaha's Two-Card Rule",
+    "subtitle": "Live Cardroom Guide \u00b7 Hold\u2019em Or Omaha",
+    "seconds": 21,
+    "transcript": [
+      "In Pot-Limit Omaha, You Receive Four Hole Cards And Must Use Exactly Two",
+      "From Your Hand Plus Three From The Board. One Spade In Hand Never Makes A",
+      "Flush!",
+      "Swap The King Of Diamonds For The King Of Spades. Now Ace-King Of Spades",
+      "Pairs With Three Board Spades To Form The Unbeatable Nut Flush!"
+    ]
+  },
+  {
     "slug": "lab-demo-felt-lab-training-wheels",
     "code": "V43",
     "lane": 5,

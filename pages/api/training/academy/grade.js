@@ -10,7 +10,8 @@
  *   3. Updates academy_review_queue (adds misses at Leitner Box 1; promotes hits).
  *   4. Records diagnostic results, ordered phase unlocks, and graduation certificates.
  *   5. Grants +1 Streak Shield (capped at 5) on first-time Phase Boss Exam pass.
- *   6. Calls safeAward(award_diamonds_v2) idempotently on first-time phase/capstone pass.
+ *   6. Calls safeAward(award_diamonds_v2) idempotently on first-time phase/capstone pass,
+ *      first pass of each course quiz, and a perfect phase exam or capstone.
  *   7. Returns graded breakdown, explanations, remedial lesson links, and milestone receipt.
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -41,6 +42,7 @@ import {
   matchesRecordedSelections,
   sanitizeQuestionForClient,
   milestoneForPassedAssessment,
+  bonusRewardsForAssessment,
   nextLeitnerState,
   placementRecommendation,
 } from '../../../../src/lib/academy/academyEngine.server.js';
@@ -495,6 +497,60 @@ export function createAcademyGradeHandler(deps = {}) {
       }
     }
 
+    // Bonus rewards for getting things right: the first pass of each course
+    // quiz and a perfect phase exam or capstone. The ledger reference names
+    // the account and target, so award_diamonds_v2 pays each one once, ever.
+    // A refused or unavailable award leaves the badge row at zero Diamonds,
+    // and the next pass of the same assessment pays it.
+    const rewardsAwarded = milestoneAwarded ? [milestoneAwarded] : [];
+    for (const reward of bonusRewardsForAssessment(assessmentType, targetId, graded)) {
+      const { data: held, error: heldErr } = await supabase.from('academy_milestones')
+        .select('id, diamonds_awarded').eq('user_id', user.id).eq('milestone_key', reward.milestoneKey).maybeSingle();
+      if (heldErr) throw heldErr;
+      if (held && Number(held.diamonds_awarded) > 0) continue;
+      let awardedDiamonds = 0;
+      let awardReason = 'pending';
+      const canAward = deps.serviceRoleConfigured !== undefined
+        ? Boolean(deps.serviceRoleConfigured) : Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+      if (canAward) {
+        const awardRes = await (deps.safeAwardFn || safeAward)(supabase, {
+          p_user_id: user.id,
+          p_action_key: reward.actionKey,
+          p_reference_id: `${reward.milestoneKey}:${user.id}`,
+          p_target_id: targetId,
+          p_metadata: { source: 'zero_to_hero_academy', attempt_id: attemptRow.id, score_pct: graded.scorePct },
+        });
+        if (awardRes.ok && awardRes.data) {
+          awardedDiamonds = Number(awardRes.data.awarded || 0);
+          awardReason = String(awardRes.data.reason || 'ok');
+        } else {
+          awardReason = awardRes.migrationMissing ? 'catalog_pending' : 'unavailable';
+        }
+      }
+      if (!held) {
+        const { data: firstTime, error: recordErr } = await supabase.rpc('record_academy_reward_milestone', {
+          p_user_id: user.id, p_attempt_id: attemptRow.id, p_milestone_key: reward.milestoneKey,
+          p_badge_slug: reward.badgeSlug, p_diamonds_awarded: awardedDiamonds, p_award_reason: awardReason,
+        });
+        if (recordErr) throw recordErr;
+        if (typeof firstTime !== 'boolean') throw new Error('Missing Academy reward receipt');
+        if (!firstTime && awardedDiamonds > 0) {
+          const { error } = await supabase.from('academy_milestones')
+            .update({ diamonds_awarded: awardedDiamonds, award_reason: awardReason })
+            .eq('user_id', user.id).eq('milestone_key', reward.milestoneKey).eq('diamonds_awarded', 0);
+          if (error) throw error;
+        }
+      } else if (awardedDiamonds > 0) {
+        const { error } = await supabase.from('academy_milestones')
+          .update({ diamonds_awarded: awardedDiamonds, award_reason: awardReason }).eq('id', held.id);
+        if (error) throw error;
+      }
+      if (!held || awardedDiamonds > 0) {
+        rewardsAwarded.push({ milestoneKey: reward.milestoneKey, badgeSlug: reward.badgeSlug, badgeName: reward.badgeName,
+          diamondsAwarded: awardedDiamonds, awardReason, firstTime: !held });
+      }
+    }
+
     const { error: updateEnrollErr } = await supabase.from('academy_enrollments')
       .update(enrollPatch).eq('user_id', user.id);
     if (updateEnrollErr) throw updateEnrollErr;
@@ -527,6 +583,7 @@ export function createAcademyGradeHandler(deps = {}) {
       graded,
       placementResult,
       milestoneAwarded,
+      rewardsAwarded,
       testedOutLessonIds: [],
       progress: snapshot,
     });

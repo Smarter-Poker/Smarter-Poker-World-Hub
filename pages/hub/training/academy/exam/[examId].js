@@ -57,6 +57,7 @@ import {
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
+import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 
@@ -750,8 +751,10 @@ export default function AcademyExamPage() {
                   </span>
                 </p>
 
-                {gradedPayload.milestoneAwarded && (
+                {academyRewardReceipts(gradedPayload).map(reward => (
                   <div
+                    key={reward.milestoneKey}
+                    data-academy-reward-receipt={reward.milestoneKey}
                     style={{
                       padding: 12,
                       borderRadius: 8,
@@ -760,21 +763,16 @@ export default function AcademyExamPage() {
                       color: '#BAE6FD',
                       fontSize: 13.5,
                       fontWeight: 700,
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
                       gap: 8,
-                      marginBottom: 12,
+                      marginBottom: 8,
                     }}
                   >
                     <Gem size={16} aria-hidden="true" />
-                    <span>
-                      Badge Unlocked: {gradedPayload.milestoneAwarded.badgeName}
-                      {gradedPayload.milestoneAwarded.diamondsAwarded > 0
-                        ? ` · +${gradedPayload.milestoneAwarded.diamondsAwarded} Diamonds Awarded`
-                        : ''}
-                    </span>
+                    <span>{academyRewardReceiptText(reward)}</span>
                   </div>
-                )}
+                ))}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   {gradedPayload.graded.passed && nextStepLink && (

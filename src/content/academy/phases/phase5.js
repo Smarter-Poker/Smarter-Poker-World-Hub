@@ -1,17 +1,24 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PHASE 5 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
- * Phase 5: Becoming A Winning Player (Days 24–30)
- * Courses 5.1 – 5.4 | Lessons lesson-5-1-1 through lesson-5-4-5 (20 lessons)
+ * Phase 5: Putting It Together (Days 24 to 30)
+ * Courses 5.1 to 5.4 | Lessons lesson-5-1-1 through lesson-5-4-5 (20 lessons)
  *
- * Plain JS, no JSX. All ICM bubble thresholds, M-ratios, risk-of-ruin curves,
- * sample-size variance bands, and capstone pot-odds numbers are computed
- * dynamically from `pokerMath.js`.
+ * Course 5.1 reads opponents and tables, 5.2 covers tournaments (stack in big
+ * blinds, short stacks, the money bubble, final tables), 5.3 covers budget,
+ * variance, decision review, tilt and preparation, and 5.4 reviews complete
+ * hands. Lesson 5-4-5 is the course graduation lesson, "Play Your First Real
+ * Session", which ties every phase together into one plan for a real game.
+ * (The Omaha two-card rule that used to sit in 5-4-5 now lives in Phase 2.)
+ *
+ * Plain JS, no JSX. ICM bubble thresholds, M-ratios, risk-of-ruin figures,
+ * sample-size variance bands and pot-odds numbers are computed from
+ * `pokerMath.js` so the prose can never drift from the math.
  *
  * PROVENANCE:
  *   Authored Poker Foundations Curriculum. Smarter.Poker is play-credit only
- *   with no real-money gambling. Progress is tracked with Mastery %, Badges,
- *   Streaks, Certificates, and Server-Awarded Diamonds.
+ *   with no real-money gambling. Lessons about real cardrooms and real-money
+ *   games prepare graduates for play elsewhere and never promise profit.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -31,13 +38,13 @@ import {
 
 // ─── Pre-Computed Exact Figures From pokerMath.js ───────────────────────────
 
-// 4-handed SNG/MTT bubble example (top 3 paid: 50 / 30 / 20 of 100 prize units)
+// 4-handed bubble example (top 3 paid: 50 / 30 / 20 of 100 prize units)
 // Stacks: Hero (idx 0) = 3000, Big Stack (idx 1) = 4500, Mid (idx 2) = 2000, Short (idx 3) = 500
 const BUBBLE_STACKS = [3000, 4500, 2000, 500];
 const BUBBLE_PAYOUTS = [50, 30, 20];
 const BUBBLE_EQ = icmEquities(BUBBLE_STACKS, BUBBLE_PAYOUTS);
 const BUBBLE_CALL = icmCallThreshold(BUBBLE_STACKS, BUBBLE_PAYOUTS, 0, 1);
-const BUBBLE_ICM_REQ = pct(BUBBLE_CALL.icm); // about 66.6% vs 50% chipEV!
+const BUBBLE_ICM_REQ = pct(BUBBLE_CALL.icm); // about 75.8%, against 50% in a cash game
 const BUBBLE_HERO_NOW = num(BUBBLE_EQ[0], 1);
 const BUBBLE_HERO_WIN = num(BUBBLE_CALL.win, 1);
 const BUBBLE_SHORT_NOW = num(BUBBLE_EQ[3], 1);
@@ -53,27 +60,28 @@ const M_10BB = num(mRatio(10000, 500, 1000, 1000), 1); // 4
 // Short-stack shove call price: BTN shoves 12BB into 0.5BB SB + 1BB BB + 1BB Ante = 14.5BB in middle; BB calls 11BB more
 const SHOVE_12BB_POT_CALL_PRICE = pct(priceOfCall(11, 14.5)); // 11 / 25.5 = 43.1%
 
-// Variance & Bankroll educational math (5 BB/100 winner, 80 BB/100 standard deviation)
+// Variance & bankroll educational math (5 BB/100 winner, 80 BB/100 standard deviation)
 const SAMPLE_10K = sampleOutcome(5, 80, 10000);
 const SAMPLE_100K = sampleOutcome(5, 80, 100000);
 const BEHIND_10K_PCT = pct(SAMPLE_10K.chanceBehind); // about 26.6%
 const BEHIND_100K_PCT = pct(SAMPLE_100K.chanceBehind); // about 2.4%
 const ROR_20BI = pct(riskOfRuin(5, 80, 2000)); // 20 buy-ins (2000 BB)
 const ROR_30BI = pct(riskOfRuin(5, 80, 3000)); // 30 buy-ins (3000 BB)
+const FLUSH_DRAW_BY_RIVER = pct(hitByRiver(9)); // about 35%
 
-// Capstone hand exact numbers
+// Pot-odds cheat numbers (share of the final pot you must win to break even on a call)
 const CAP_HALF_POT_REQ = pct(requiredEquity(1, 2)); // 25%
 const CAP_THIRD_POT_REQ = pct(requiredEquity(1, 3)); // 20%
 const CAP_TWO_THIRDS_REQ = pct(requiredEquity(2, 3)); // 28.6%
 const CAP_FULL_POT_REQ = pct(requiredEquity(1, 1)); // 33.3%
 const CAP_THIRD_BLUFF_BE = pct(bluffBreakEven(1, 3)); // 25%
-const CAP_FLUSH_FLOP_TO_RIVER = pct(hitByRiver(9)); // 35%
+const STEAL_BREAK_EVEN = pct(bluffBreakEven(2.5, 1.5)); // 62.5%
 
 import { withTransferExamples } from '../transferExamples.js';
 
 export const PHASE_5_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
-  // COURSE 5.1: EXPLOITING LOW-STAKES POOLS & PLAYER PROFILING
+  // COURSE 5.1: OBSERVE YOUR OPPONENTS
   // ═════════════════════════════════════════════════════════════════════════
 
   'lesson-5-1-1': {
@@ -84,48 +92,62 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Watch how often a player enters pots and whether they usually call or raise. Treat early observations as clues that can change.',
     workedExample:
       'Over several hands, someone joins many pots but rarely raises. Record those two observations separately. Neither tells you their exact cards this hand.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 2x2 Quadrant That Decodes Any Table',
+        heading: 'Two Questions About Every Player',
         paragraphs: [
-          'Game Theory Optimal (GTO) poker teaches you an unexploitable baseline. Exploitative poker takes that baseline and bends it aggressively to punish the massive leaks of real human opponents.',
-          'You do not need expensive HUD software to profile players live or in Club Arena. Watch just two traits - Preflop Frequency (Tight vs. Loose) and Postflop Aggression (Passive vs. Aggressive) - to drop every opponent into one of four quadrants:',
-        ],
-        bullets: [
-          'Loose-Passive (The Calling Station): Plays way too many hands (45%+ VPIP), limps often, calls flop/turn/river bets with weak pairs and draws, rarely raises without the nuts.',
-          'Tight-Passive (The Nit / Rock): Folds 85%+ of hands preflop, waits exclusively for monsters, folds easily to C-bets and steals, and ONLY raises when holding Two Pair or better.',
-          'Loose-Aggressive (The Maniac / LAG): Plays 40%+ of hands aggressively, 3-bets light, fires relentless barrels, and loves putting opponents in uncomfortable spots with bluffs and thin value.',
-          'Tight-Aggressive (The TAG / Winning Regular): Plays a disciplined about 22%-26% range aggressively in position, uses balanced sizing, and folds cleanly when beat. (This is YOUR core identity!)',
+          'Phase 4 taught you to think about the group of hands an opponent might hold. Now you will narrow that group by watching how each person plays. You only need to answer two questions.',
+          'Question one: how many hands do they play? A player who folds most hands before the flop is tight. A player who joins many pots is loose. Players track this as VPIP, the share of hands where someone chooses to put chips in before the flop. Posting a blind does not count.',
+          'Question two: how do they play once they are in? A player who mostly checks and calls is passive. A player who often bets and raises is aggressive.',
         ],
       },
       {
-        heading: 'Spotting Archetypes In Just Two Orbits',
+        heading: 'Four Common Player Types',
         paragraphs: [
-          'Use the hands you fold preflop to tag everyone at your table. Look for instant telltale clues:',
+          'Put the two answers together and most opponents fit one of four types. These are rough labels, not exact science.',
         ],
         bullets: [
-          'Open-limps 3 hands in a row and calls down with 3rd pair? → Tag: Calling Station.',
-          'Folds 15 hands straight, sighs, then min-raises UTG? → Tag: Nit.',
-          '3-bets three different seats in one orbit and overbets missed draws? → Tag: Maniac.',
-          'Raises a consistent 2.5BB-3BB from late seats, folds trash cleanly, and never open-limps? → Tag: Solid TAG.',
+          'Calling station (loose and passive): Plays many hands, often limps, and calls bets with weak pairs and draws. Rarely raises unless the hand is very strong.',
+          'Nit, also called a rock (tight and passive): Folds most hands, waits for very strong cards and gives up easily when the flop misses.',
+          'Maniac (very loose and aggressive): Plays many hands and bets and raises often, including with weak hands and bluffs. A milder version is called a LAG, short for loose-aggressive.',
+          'TAG (tight and aggressive): Plays a fairly small set of good hands and usually raises or bets with them. This is the style this course has taught you.',
+        ],
+      },
+      {
+        heading: 'Watch While You Wait',
+        paragraphs: [
+          'You fold most hands before the flop, so use that time. Watch who enters, who raises and who shows down weak hands. Write a short note, or remember one word per player.',
+        ],
+        bullets: [
+          'Limps three hands in a row and calls to the river with a small pair: probably a calling station.',
+          'Folds for a long time, then raises from an early seat: probably a nit with a strong hand.',
+          'Raises and re-raises several players in one round of the table: probably a maniac.',
+          'Raises from late seats, folds weak hands and rarely limps: probably a solid TAG.',
+        ],
+      },
+      {
+        heading: 'Why This Matters',
+        paragraphs: [
+          'Some players study a strategy designed to be hard to beat no matter who sits across from them. It is often called GTO, short for game theory optimal. At most beginner and low-stakes tables, you can gain more by noticing one clear habit and adjusting to it. Adjusting to a specific player is called exploitative play.',
+          'The next three lessons show the adjustment for each type: calling stations, selective players and frequent raisers.',
         ],
       },
     ],
     keyTakeaways: [
-      'Sort every opponent on a 2x2 grid: Tight vs. Loose × Passive vs. Aggressive.',
-      'The four archetypes are Calling Station (Loose-Passive), Nit (Tight-Passive), Maniac (Loose-Aggressive), and TAG (Tight-Aggressive).',
-      'Tagging players during your folded hands lets you customize every value bet, bluff, and fold to maximize profit.',
+      'Ask two questions about each player: how many hands do they play, and do they mostly call or mostly bet and raise?',
+      'The four rough types are calling station (loose and passive), nit (tight and passive), maniac (loose and aggressive) and TAG (tight and aggressive).',
+      'Use the hands you fold to watch the table, and treat every label as a clue you can revise.',
     ],
     mythBuster: {
-      myth: 'You should play the exact same GTO strategy against every opponent regardless of how they play.',
-      truth: 'Playing rigid GTO leaves mountains of chips on the table against extreme leaks! Adjusting to value-bet Stations relentlessly and steal endlessly from Nits prints far higher win-rates.',
+      myth: 'You should play exactly the same way against every opponent.',
+      truth: 'A sound basic strategy is your starting point. When a player shows a clear habit, such as never folding, adjusting to it usually earns more.',
     },
     beginnerTrap:
-      'Labeling an opponent after ONE single hand (e.g., assuming a TAG is a maniac just because they happened to pick up AA and KK back-to-back). Wait for 2-3 repeating patterns.',
+      'Labeling a player after one hand. Someone who raises twice in a row may simply have been dealt two strong hands. Wait until you see the same pattern several times.',
     proTip:
-      'Color-tag opponents immediately in Smarter.Poker Club Arena (Green = Calling Station, Blue = Nit, Red = Maniac, Yellow = TAG) so your exploits become automatic.',
-    lingoSlugs: ['exploitative-play', 'vpip', 'gto', 'villain'],
+      'Write observations as actions you saw, such as “called three river bets with one pair,” not guesses such as “always bluffs.” Actions are easier to check and update.',
+    lingoSlugs: ['vpip', 'calling-station', 'nit', 'maniac', 'tag', 'exploitative-play'],
     quickCheck: {
       prompt: 'A player enters many pots and usually calls rather than raises. Which note records what you actually saw?',
       options: [
@@ -146,47 +168,54 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'When an opponent often calls with weak hands, look for value bets with stronger hands. Bluffs need enough folds to pay for themselves.',
     workedExample:
       'An opponent often calls with bottom pair. With top pair on a safe board, consider a value bet they can call. Reconsider if their action suddenly changes.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 3-Step Calling Station Print Machine',
+        heading: 'Bet Your Good Hands, Bluff Less',
         paragraphs: [
-          'A Calling Station hates one button above all others: the Fold button. Trying to run clever 3-street bluffs against someone who refuses to fold bottom pair is like trying to push a brick wall over with your forehead.',
-          'Flip your entire strategy to exploit their exact leak:',
+          'A calling station’s main mistake is calling too often. You profit from that mistake by betting when your hand is good and checking when it is not.',
         ],
         bullets: [
-          '1. Cut Pure Bluffs To Nearly ZERO: Stop firing missed flop/turn/river bluffs! Even C-betting pure air on dry boards loses value against stations who float with King-high. Just check back your misses and wait for a pair.',
-          '2. Expand Value Betting Dramatically & Size UP: Bet 75%-100% pot with Top Pair Good Kicker, Overpairs, Two Pair, and Sets - Stations call big bets almost as often as small bets! Even value-bet Top Pair Weak Kicker and strong Second Pair thinly across two or three streets.',
-          '3. Snap-Fold One Pair To Their Rare Raises: Remember Lesson 4.3.5 (Baluga Theorem). Because Stations are passive, when a Calling Station suddenly wakes up and raises your turn or river bet, they almost ALWAYS have Two Pair, a Set, a Straight, or a Flush!',
+          'Value bet more: Bet top pair with a good kicker, overpairs, two pair and better on each street. Weaker pairs that this player calls with are paying you.',
+          'Bet a little bigger: A calling station often calls a large bet about as readily as a small one, so a bigger value bet can win more.',
+          'Bluff much less: A bluff only works when the opponent folds enough, and this player rarely folds. When you miss, check and give up the pot cheaply.',
+          'Believe their raises: When a passive player suddenly raises on the turn or river, it usually means a very strong hand. Lesson 4.3.5 showed why one pair can fold here.',
         ],
-        cards: ['Ah', 'Td', 'Ts', '7c', '3d'],
       },
       {
-        heading: 'Isolating Stations Preflop In Position',
+        heading: 'An Example Hand',
         paragraphs: [
-          'When a Calling Station open-limps in front of you, do NOT limp behind with decent high-card hands like AJo, KQo, or QJs. Fire a strong Isolation Raise (standard open + 1BB per limper) to drive out the rest of the table and play a heads-up pot IN POSITION against the Station’s weak limping range!',
-          'You will dominate their kickers (your A-J vs. their J-6 or A-4) and collect three clean streets of fat value.',
+          'You hold A♥ K♦. The board is A♦ 7♥ 2♣. A calling station has already called to the river with weaker aces and with small pairs in earlier hands.',
+          'Bet for value on each street. Weaker aces and pairs of sevens or twos may keep calling. If the station suddenly raises, slow down, because that is unusual for them.',
+        ],
+        cards: { hero: ['Ah', 'Kd'], board: ['Ad', '7h', '2c'] },
+      },
+      {
+        heading: 'When They Limp First',
+        paragraphs: [
+          'When a calling station limps (just calls the big blind) and you hold a good hand such as a big pair, ace-jack or better, or king-queen, raise instead of limping behind. This is called an isolation raise. It tries to make the other players fold so you can play the station alone, ideally with position.',
+          'A common size is your normal opening raise plus one more big blind for each limper.',
         ],
         bullets: [
-          'Never slow-play against a Calling Station - fast-play every strong hand from flop to river.',
-          'Do not get frustrated when a Station sucks out on the river with a bad gutshot call; their bad calls are mathematically what pay you over 1,000 hands!',
+          'Missed the flop against a station? Checking is fine. Your bluff would rarely make them fold.',
+          'Lost a pot to a weak call? That call is the mistake that pays you over many hands. Stay calm and keep value betting.',
         ],
       },
     ],
     keyTakeaways: [
-      'Against Calling Stations: ZERO pure bluffs, BIGGER and THINNER value bets, and instant folds to their rare turn/river raises.',
-      'Isolate limping Calling Stations in position with strong high-card hands (AT+, KJ+, QJ+, 88+) to dominate their weak kickers.',
-      'Welcome their bad calls calmly - every time they call without odds, they transfer long-term EV straight into your stack.',
+      'Against a calling station, value bet more often and a little larger with good hands.',
+      'Bluff much less, because a bluff needs folds and this player rarely folds.',
+      'A sudden raise from a passive player usually means a very strong hand. One pair can fold.',
     ],
     mythBuster: {
-      myth: 'You cannot beat Calling Stations because they never fold to good bluffs and always hit lucky rivers.',
-      truth: 'Calling Stations are mathematically the EASIEST players in poker to beat! Stop bluffing them, start betting bigger with every good top pair, and watch your win-rate soar.',
+      myth: 'You cannot beat calling stations because they never fold and keep catching lucky cards.',
+      truth: 'Their calls are the mistake. Stop bluffing them, bet your good hands, and over many hands their weak calls pay you more than their lucky wins cost.',
     },
     beginnerTrap:
-      'Tilting after a Station calls down with bottom pair and stubbornly firing even bigger bluffs "to prove a point."',
+      'Getting frustrated after a station calls with bottom pair and wins, then bluffing even bigger to “teach them a lesson.” That plays into their one strength.',
     proTip:
-      'Against a heavy Calling Station, widen your river value threshold from Top Pair Good Kicker all the way down to Top Pair Weak Kicker or good Second Pair on safe runouts.',
-    lingoSlugs: ['exploitative-play', 'value-bet', 'thin-value-bet', 'isolation-raise'],
+      'On a safe river against a station, a pair you might check against a careful player, such as top pair with a weak kicker, can often be a value bet.',
+    lingoSlugs: ['calling-station', 'value-bet', 'thin-value-bet', 'isolation-raise'],
     quickCheck: {
       prompt: 'You have top pair. Your opponent has repeatedly called small river bets with lower pairs. What supports a value bet here?',
       options: [
@@ -207,51 +236,49 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Someone who enters few pots may fold often, but a raise deserves attention. Check the current action before relying on a label.',
     workedExample:
       'An opponent has entered few pots and now re-raises. Compare your hand with their plausible strong hands before paying the new price.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 3-Step Nit Exploit Blueprint',
+        heading: 'Take the Small Pots',
         paragraphs: [
-          'Nits look scary to beginners because whenever a Nit finally shows their cards at showdown, they flip over Pocket Kings or a Full House! Yet Nits bleed chips quietly on every single orbit they fold.',
-          'Beat Nits with surgical precision:',
+          'A nit folds a lot. That habit gives you small pots you can win without a showdown.',
         ],
         bullets: [
-          '1. Steal Their Blinds Relentlessly: Whenever a Nit sits in the Big Blind or Small Blind, widen your Cutoff/Button/SB open-raises dramatically (up to 55%-65%+ from BTN!). They fold so frequently that even a small 2.2BB-2.5BB open prints immediate uncontested profit.',
-          '2. Fire Small Flop C-Bets & Scare-Card Turn Barrels: Nits play "fit-or-fold" postflop - if they miss the flop, they fold instantly to a cheap 33% C-bet! And if an Ace, King, or flush card peels on the turn, a clean second barrel folds out their scared medium pairs.',
-          '3. Respect Every 3-Bet & Postflop Raise Instantly: When a Nit 3-bets preflop, their range is overwhelmingly QQ+, AK (and sometimes literally just AA-KK!). Fold dominated hands like AQo, AJs, and even JJ preflop when appropriate, and snap-fold one pair to their postflop raises - NEVER pay off a Nit’s monster!',
+          'Steal their blinds: When a nit is in the small or big blind and everyone folds to you in a late seat, raise with more hands than usual. They will often fold.',
+          'Bet when they miss: If a nit calls your raise and then checks a flop that probably missed them, a small continuation bet often wins the pot.',
         ],
         mathBox: {
-          formula: 'Button Steal Profit vs Nit Folding 75% of Blinds',
-          inputs: `2.5BB Button open into 1.5BB blinds (breaks even at ${pct(bluffBreakEven(2.5, 1.5))} folds)`,
-          result: 'When Nit folds 75%+ of the time, opening ANY two cards prints automatic preflop profit!',
+          formula: 'Price of a blind steal',
+          inputs: 'You raise 2.5 big blinds to win the 1.5 big blinds already posted',
+          result: `The steal breaks even if the blinds fold ${STEAL_BREAK_EVEN} of the time (2.5 ÷ 4), even before counting the pots you win after a call.`,
         },
       },
       {
-        heading: 'Do Not Hero-Call Nits - Starve Their Monsters',
+        heading: 'Respect Their Strong Moves',
         paragraphs: [
-          'A Nit’s entire business model depends on ONE thing: waiting two hours for Pocket Aces or a flopped set, then hoping an impatient opponent pays them off for 100BB.',
-          'Deny them that payout! Steal their blinds 15 times in a row, win small C-bet pots against them, and the moment they finally check-raise the turn, politely fold your hand and smile. You just destroyed their entire win-rate.',
+          'The other half of the plan matters just as much. When a nit finally raises or re-raises, believe them. A raise of a raise is called a three-bet, and a raise of a three-bet is a four-bet. From a very tight player, these usually mean big pairs or ace-king, and a four-bet is often just aces or kings.',
+          'Against that narrow group, even queens or ace-queen can be a fold. After the flop, a sudden raise from a nit usually means two pair or better, so one pair can fold.',
         ],
         bullets: [
-          'Never 4-bet bluff a Nit - their 3-bet range is almost pure AA/KK/QQ.',
-          'Set-mine Nits profitably when stacks are deep (15:1+): because Nits NEVER fold Pocket Aces or Kings postflop, flopping a sneaky set against a Nit wins their whole stack!',
+          'Do not try to bluff a nit off a hand they have raised with. Their strong range rarely folds.',
+          'With a small pocket pair and deep stacks, calling a nit’s raise to try to hit three of a kind can work. You make it on the flop only about 1 time in 8, so you need plenty of chips behind to win when you do.',
         ],
       },
     ],
     keyTakeaways: [
-      'Attack Nits relentlessly with wide blind steals and small dry-board C-bets - they over-fold massively.',
-      'Starve their monsters: fold immediately to a Nit’s rare 3-bets (outside premiums/deep set-mining) and postflop raises.',
-      'Deep-stack set-mining (15:1+) against a Nit’s predictable overpair range is huge implied-odds gold.',
+      'Steal blinds from nits and take small pots when they miss.',
+      'When a nit raises or re-raises, give them a strong hand and fold hands that are only good, such as one pair.',
+      'Their action this hand matters more than the label. Check what they are doing now.',
     ],
     mythBuster: {
-      myth: 'Nits are tough players to beat because they only play good hands.',
-      truth: 'Because Nits are painfully predictable, they are easy to exploit: steal dozens of small pots uncontested and fold calmly the once-an-hour moment they actually have a monster.',
+      myth: 'Nits are hard to play against because they only play good hands.',
+      truth: 'Their tight style makes them predictable. You can win many small pots from them and avoid paying them off when they finally show strength.',
     },
     beginnerTrap:
-      'Getting stubborn with A-Q or J-J against a 10% VPIP Nit who 3-bets from early position - paying off AA and KK out of ego.',
+      'Calling a very tight player’s re-raise with ace-queen or jacks because “they can’t always have it.” Against this player, they usually do.',
     proTip:
-      'Watch who sits directly to your LEFT: having a tight Nit in the Big Blind while you sit on the Button is one of the most profitable seat arrangements in poker.',
-    lingoSlugs: ['exploitative-play', 'fold-equity', '3-bet', 'implied-odds'],
+      'A nit sitting in the blinds while you hold the button is one of the best spots at the table for raising first in.',
+    lingoSlugs: ['nit', 'fold-equity', '3-bet', 'implied-odds'],
     quickCheck: {
       prompt: 'A player has folded many hands and now re-raises. What does that tell you?',
       options: [
@@ -272,47 +299,47 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'A player who raises often can still have strong cards. Choose hands that can handle pressure and compare the price with the hands you can beat.',
     workedExample:
       'A frequent raiser bets again. You can give their range more bluffs while still allowing for made hands. Compare the price before deciding to call.',
-    durationMin: 6,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 3-Step Anti-Maniac Blueprint',
+        heading: 'Let Them Do the Betting',
         paragraphs: [
-          'Beginners make two opposite errors against Maniacs: either they get intimidated and fold every decent pair, OR they get angry and try to out-bluff the Maniac with weak cards. Both approaches feed the Maniac.',
-          'Instead, let the Maniac do the betting FOR you:',
+          'Beginners make two opposite mistakes against a maniac. Some fold every decent hand because the bets feel scary. Others try to out-bluff the maniac with weak cards. Both lose chips.',
+          'A calmer plan works better:',
         ],
         bullets: [
-          '1. Tighten Your Preflop Range & Favor High-Card Value: Drop speculative garbage and enter pots with strong top-pair hands (A-J+, K-Q, 99+) that dominate the Maniac’s wide junk range (like K-6o, Q-8o, 9-5s).',
-          '2. Trap & Check-Call Strong Hands (Let Them Blast Off!): Normally we fast-play monsters; against a proven Maniac who bets 80% of the time when checked to, checking strong Top Pair, Overpairs, and Sets lets them fire three streets of pure air straight into your stack!',
-          '3. Widen Your Bluff-Catching Threshold: Against a Maniac whose river range overflows with missed draws and random air, Top Pair Weak Kicker and even strong Second Pair become clear +EV call-downs!',
+          'Play stronger hands: Enter pots with hands that make good top pairs, such as ace-jack or better, king-queen and medium or big pairs. The maniac plays many weaker hands, so your top pair is often ahead.',
+          'Check and call with strong hands: Against someone who bets almost every time you check, checking a strong hand lets them keep betting their bluffs into you.',
+          'Call down a little lighter: Their bets include many bluffs, so a decent pair can be worth calling more often than against a careful player. Still compare the price with the hands you beat.',
         ],
-        cards: ['Kd', 'Jh', 'Kc', '8s', '4d'],
+        cards: { hero: ['Kd', 'Jh'], board: ['Kc', '8s', '4d'] },
       },
       {
-        heading: 'Keeping Your Cool Through High-Variance Swings',
+        heading: 'Expect Bigger Swings',
         paragraphs: [
-          'Playing against a Maniac naturally increases short-term variance - pots grow bigger and sometimes their wild 8-4o spikes two pair on the river. Accept that calmly as the cost of printing massive long-term EV.',
-          'Never get into a preflop 4-bet/5-bet bluffing war with weak cards against a Maniac - simply wait for top-20% hands, let them pile chips in behind, and stack them cleanly.',
+          'Pots get bigger when a maniac is at the table, and sometimes their weak hand will hit and beat you. That is part of playing against them, not a sign your plan is wrong.',
+          'Avoid re-raising wars with weak cards. Wait for a strong hand and let them put chips in.',
         ],
         bullets: [
-          'Seat Preference: You want the Maniac on your RIGHT (acting BEFORE you) so you see their crazy raise first and act last on every postflop street!',
-          'Against a Maniac, cut back your own bluffs - they hate folding AND love re-raising bluffs!',
+          'Seat choice: Sitting to the maniac’s left means they act before you on most hands, so you see their raise before you decide.',
+          'Cut back your own bluffs. A player who loves to bet also tends to call and re-raise.',
         ],
       },
     ],
     keyTakeaways: [
-      'Beat Maniacs by tightening preflop for high-card domination, trapping/check-calling strong hands, and calling down lighter on the river.',
-      'Never try to out-bluff a Maniac - let them build the pot with air while you hold real pairs and monsters.',
-      'Sit to the Maniac’s LEFT whenever possible so you hold position over their aggression.',
+      'Against a maniac, play stronger starting hands and let them bet into you.',
+      'Their betting includes many bluffs, so call down a little lighter with decent pairs, while still checking the price.',
+      'Sit to their left when you can, so you act after them.',
     ],
     mythBuster: {
-      myth: 'You have to fight fire with fire and re-bluff a Maniac so they respect you.',
-      truth: 'Trying to out-bluff a loose maniac with weak cards drags you straight into their comfort zone. Patient value trapping and lighter bluff-catching completely dismantles their style.',
+      myth: 'You have to bluff a maniac back so they respect you.',
+      truth: 'Bluffing a player who loves to bet and call puts you in their favorite kind of hand. Patient value betting and careful calling beat them more often.',
     },
     beginnerTrap:
-      'Folding strong Top Pair (like K-J on K-8-4-2-7) on the river against a Maniac who has bluffed four straight pots in a row.',
+      'Folding a strong pair, such as K-J on K-8-4-2-7, to a maniac’s river bet after watching them bluff several pots in a row.',
     proTip:
-      'When a Maniac sits at your table, mentally shift your strategy dial: "More Check-Calling, Fewer Bluffs, Bigger Value Traps."',
-    lingoSlugs: ['exploitative-play', 'trap', 'variance', 'in-position'],
+      'When a maniac sits down, remind yourself: more checking and calling with strong hands, fewer bluffs.',
+    lingoSlugs: ['maniac', 'lag', 'trap', 'in-position'],
     quickCheck: {
       prompt: 'A player who often raises makes another bet. What should you include among their possible hands?',
       options: [
@@ -333,13 +360,24 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Check the game, pace, blinds and stack sizes before sitting down. Pick a setting where you can follow the action and stay within your budget.',
     workedExample:
       'Two practice tables have the same blinds. One is moving too quickly for you to follow. At the slower table, you have time to read each action.',
-    durationMin: 5,
+    durationMin: 6,
     sections: [
       {
         heading: 'Check the Game Before Taking a Seat',
         paragraphs: [
-          'Read the game name, the blinds and the buy-in. If a table says Omaha and you came to practice Hold’em, pick a Hold’em table.',
+          'Read the game name, the blinds and the buy-in. If a table says Omaha and you came to play Hold’em, pick a Hold’em table. Choose blinds that fit the budget you will set in Course 5.3.',
           'Watch one hand. Can you tell who acts next, how much they have bet and who is still playing? A slower table gives you time to practice these habits.',
+        ],
+      },
+      {
+        heading: 'Choose the Players, Too',
+        paragraphs: [
+          'Use what you learned in this course. A table with several loose, relaxed players who limp and call a lot is usually easier than a table full of tight, focused players. Choosing your game this way is called table selection.',
+          'In a cardroom you can usually ask the floor to put you on a waitlist for a different table.',
+        ],
+        bullets: [
+          'Seat choice: When you can choose, sit to the left of the most aggressive player so you act after them. Tight, predictable players are less of a problem on your left.',
+          'Real cardrooms also take a fee from most pots, called the rake. It is one more reason to avoid calling with hands you would usually fold.',
         ],
       },
       {
@@ -353,7 +391,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     keyTakeaways: [
       'Choose the game and stakes you meant to play.',
       'A comfortable pace leaves time to read the action.',
-      'The button and blinds determine the current order.',
+      'When you have a choice, prefer looser tables and sit to the left of aggressive players.',
     ],
     mythBuster: {
       myth: 'I have to stay at a table that moves too quickly.',
@@ -375,7 +413,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   },
 
   // ═════════════════════════════════════════════════════════════════════════
-  // COURSE 5.2: CASH GAMES VS. TOURNAMENT (MTT) STRATEGY
+  // COURSE 5.2: PRACTICE TOURNAMENT DECISIONS
   // ═════════════════════════════════════════════════════════════════════════
 
   'lesson-5-2-1': {
@@ -386,48 +424,43 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Cash-game blinds usually stay fixed. Tournament blinds rise on a schedule, so the same pile of chips can buy fewer rounds later.',
     workedExample:
       'A tournament level changes from 50/100 to 100/200. Your untouched 2,000-chip stack drops from 20 big blinds to 10 big blinds.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 5 Structural Differences Between Cash & MTTs',
+        heading: 'Five Ways Tournaments Differ',
         paragraphs: [
-          'In a cash game, every chip has a fixed value and you can reload back to 100BB anytime. In a tournament (MTT), blinds climb relentlessly, antes bloat every pot, you CANNOT walk away mid-event, and busting out ends your run forever.',
-          'Those five structural shifts reshape how you value every chip:',
+          'Lesson 1.3.5 introduced both formats. In a cash game, the chips stand for money, the blinds stay the same and you can buy more chips between hands. In a tournament, everyone pays an entry fee for a starting stack and plays until they run out of chips or the event ends.',
         ],
         bullets: [
-          '1. Stack Depth Dynamics: Cash stays deep (100BB+); MTTs constantly compress you from 100BB early down to 35BB, 20BB, and 10BB late.',
-          '2. Antes & Dead Money: Most MTTs add a Big Blind Ante (1BB extra in EVERY pot from level 1 or mid-stages). That extra dead money makes blind-stealing and Big Blind defense MUCH wider than cash!',
-          '3. Zero Rake Per Pot vs. Entry Fee: Cash games rake every flopped pot, punishing loose passive calls. MTTs charge one flat fee upfront, so small pots have zero rake drag - encouraging wider Big Blind defense.',
-          '4. Survival & ICM Pressure: In cash, 100 chips always equals 100 chips. In MTTs near the money bubble or final table, losing your last chips hurts far more than doubling up helps!',
-          '5. Open Sizing: Cash uses about 2.5BB-3BB opens; mid/late MTTs shrink opens to 2.0BB-2.2BB ("min-raising") to risk less when facing 3-bet shoves.',
+          'Stacks shrink: Blinds rise every level, so a stack that starts deep is measured in fewer and fewer big blinds unless it grows.',
+          'Antes: Many tournaments add an ante, often a big blind ante, where the big blind player posts one extra big blind for the whole table. More chips sit in the middle before anyone acts, so winning the blinds is worth more.',
+          'Fees: Tournaments usually charge one fee with the entry. Cash games usually take a little rake from each pot.',
+          'Prizes: Only the top finishers win prizes, often about the top 10% to 15%. Running out of chips ends your event, so tournament chips are not worth a fixed amount of money.',
+          'Raise sizes: As stacks get shorter, tournament players often open smaller, around two to two and a half big blinds.',
         ],
       },
       {
-        heading: 'Switching Your Mental Mode Before Clicking Seat',
+        heading: 'Switch Your Mindset',
         paragraphs: [
-          'In Cash Games, maximize pure Chip EV (+cEV) on every single hand, top off back to 100BB whenever you dip, and leave whenever you get tired or the game dries up.',
-          'In Tournaments, play tight-solid early when stacks are deep and blinds are tiny, shift aggressively into steal-and-resteal mode once antes kick in, and respect survival equity near the bubble and final table.',
-        ],
-        bullets: [
-          'Cash Motto: "Deep stacks, 100BB reload, pure Chip EV, zero survival fear."',
-          'MTT Motto: "Adapt every 15 minutes to your current BB stack gear, attack antes, respect ICM."',
+          'In a cash game, you can judge each decision by chips won or lost and leave whenever you like.',
+          'In a tournament, play solid poker early while the blinds are small. As blinds and antes grow, you need to win pots more often to keep up. Near the prizes, surviving starts to matter, which Lesson 5.2.4 explains.',
         ],
       },
     ],
     keyTakeaways: [
-      'Cash games have stable 100BB+ stacks, per-pot rake, and linear chip value (pure Chip EV).',
-      'MTTs feature escalating blinds, Big Blind Antes (wider steals & BB defense), smaller 2BB opens, shrinking stacks, and nonlinear survival value (ICM).',
-      'Never bring 4BB live cash open sizes or casual 100BB set-mining habits into a 20BB tournament stage.',
+      'Cash games keep blinds fixed and let you leave or add chips between hands.',
+      'Tournament blinds and antes rise, so your stack measured in big blinds shrinks unless it grows.',
+      'Only top finishers are paid in a tournament, so chips and prizes are not the same thing.',
     ],
     mythBuster: {
-      myth: 'Good poker is good poker - you should play the exact same ranges and bet sizes in cash games and tournaments.',
-      truth: 'Opening 3.5BB with 22BB in an MTT or folding suited connectors in the BB facing a min-raise with a Big Blind Ante are massive strategic leaks specific to MTTs.',
+      myth: 'Good poker is good poker, so cash games and tournaments should be played the same way.',
+      truth: 'The basics are the same, but rising blinds, antes and prize payouts change how much each chip is worth and which hands are worth playing.',
     },
     beginnerTrap:
-      'Playing super-loose on Level 1 of a tournament (when blinds are tiny and stealing wins almost nothing) and then freezing up in Level 10 when antes make stealing mandatory.',
+      'Playing very loosely in the first level of a tournament, when the blinds are tiny and pots are worth little, and then freezing later when the blinds are big.',
     proTip:
-      'Always glance at the tournament blind clock and your exact Big Blind count BEFORE every single orbit - your strategy gear changes automatically with stack depth.',
-    lingoSlugs: ['blinds', 'effective-stack', 'icm', 'rake'],
+      'Glance at the blind level and your stack in big blinds at the start of every round of the table. Lesson 5.2.2 shows why that number guides your choices.',
+    lingoSlugs: ['blinds', 'ante', 'mtt', 'cash-game'],
     quickCheck: {
       prompt: 'Your tournament stack stays at 2,000 chips. The big blind rises from 100 to 200. How many big blinds do you have now?',
       options: [
@@ -448,51 +481,51 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Divide your chips by the current big blind. This tells you how much room you have to raise, call or wait as the blinds rise.',
     workedExample:
       'With 3,000 chips and a 100-chip big blind, you have 30 big blinds. If the next level doubles the big blind, you will have 15 without playing a hand.',
-    durationMin: 6,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The 4 MTT Stack Gears By Big Blind Depth',
+        heading: 'Four Stack Sizes',
         paragraphs: [
-          'In tournaments, never look at raw chip counts like "45,000 chips." Divide your stack by the Big Blind every orbit and shift smoothly into the matching strategic gear:',
+          'Raw chip counts mean little on their own. Divide your stack by the big blind, as you learned in Lesson 1.3.1. Then use the result to choose a style. These ranges are rough guides:',
         ],
         bullets: [
-          'Gear 1 - Deep Stack (60BB+): Plays closely to cash poker! Implied-odds hands (small pairs 22-66, suited connectors 87s/76s) thrive; postflop play across 3 streets dominates; standard 2.2BB-2.5BB opens.',
-          'Gear 2 - Mid Stack (25BB-50BB): The classic MTT workhorse zone! Shrink opens to 2.0BB-2.2BB. High-card strength (A-J, K-Q, Q-J) gains huge value while small suited connectors lose implied odds. Look for 25BB-30BB 3-bet-shove ("re-steal") spots over loose openers!',
-          `Gear 3 - Short Stack (10BB-20BB | M-Ratio about ${M_10BB}-${num(mRatio(20000, 500, 1000, 1000), 1)}): Speculative suited connectors die - high cards and pocket pairs rule! At 15BB-20BB use small 2BB opens (ready to call or fold vs shoves) and look for 3-bet all-in re-steals. Below 14BB-15BB, transition into pure Push/Fold (open-shoving all-in).`,
-          'Gear 4 - Danger / Push-Or-Fold Zone (<10BB): Zero room to raise-fold! You MUST shove all-in first in aggressively from late positions to capture blinds and antes before you blind down to 3BB with zero fold equity left.',
+          'Deep (about 60 big blinds or more): Play much like a cash game. Small pairs and suited connectors can be worth playing because a big hand can win a big pot.',
+          'Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Against a player who opens very often, moving all-in over their raise can win the pot. This is called a re-steal.',
+          'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 15 big blinds, moving all-in or folding becomes the main choice.',
+          'Danger (under 10 big blinds): There is no room to raise and then fold. When everyone folds to you, moving all-in with a reasonable hand is usually better than waiting.',
         ],
         mathBox: {
-          formula: 'Harrington M-Ratio = Stack / (SB + BB + Total Orbit Antes)',
-          inputs: '9-handed table (500/1000 + 1000 BB Ante = 2500/orbit): 15BB (15,000) vs 10BB (10,000)',
-          result: `15BB stack = M of ${M_15BB} (Yellow/Orange Push-Fold edge) | 10BB stack = M of ${M_10BB} (Red Danger Zone - shove wide!)`,
+          formula: 'M = stack ÷ (small blind + big blind + all antes in one round)',
+          inputs: 'Blinds 500/1,000 with a 1,000 big blind ante cost 2,500 per round: 15,000 chips vs 10,000 chips',
+          result: `15,000 chips gives M = ${M_15BB}. 10,000 chips gives M = ${M_10BB}. That is how many rounds of the table you can survive without winning a pot.`,
         },
       },
       {
-        heading: 'Why Suited Connectors Lose Value Below 30BB',
+        heading: 'Why Speculative Hands Lose Value',
         paragraphs: [
-          'Holding 7♠ 6♠ at 100BB deep is exciting because when you hit two pair or a straight, you can win 100BB. Holding 7♠ 6♠ at 18BB deep is a trap: you miss two-thirds of flops, and even when you hit, there are barely enough chips left to repay your preflop investment.',
-          'Below 25BB, swap suited connectors for high-card powerhouses (A-9o, K-Jo, Q-To, K-9s) that make strong top pairs and carry huge all-in equity and Ace/King blockers!',
+          'Holding 7♠ 6♠ with 100 big blinds is fine because, when you make a straight, there are plenty of chips left to win. With 18 big blinds, you will usually miss the flop and, even when you hit, there are not enough chips behind to repay the times you missed.',
+          'With shorter stacks, prefer hands like ace-nine, king-jack or queen-ten, which make strong top pairs and do well when all the chips go in before the flop.',
         ],
         bullets: [
-          'Always check EFFECTIVE stacks (the shorter of your stack and the blinds/callers behind you) - a 50BB stack opening into two 12BB blinds is playing a 12BB gear spot!',
-          'Never limp-fold or raise-fold half your stack at 11BB - once you put 3BB-4BB in off an 11BB stack, you have already crippled your fold equity.',
+          'Check the effective stack: the smaller of your stack and your opponent’s. A big stack playing against a 12-big-blind player is really playing a 12-big-blind hand.',
+          'With about 11 big blinds, avoid raising to three and then folding to an all-in. You would lose a large share of your stack.',
         ],
       },
     ],
     keyTakeaways: [
-      'Shift gears seamlessly by Effective Stack: Deep (60BB+), Mid (25-50BB), Short (10-20BB), Danger (<10BB).',
-      'High-card hands (A-x, K-x, pocket pairs) skyrocket in value below 30BB while speculative suited connectors plummet.',
-      'Use compact 2.0BB-2.2BB opens in mid-stack MTT gears so you lose minimal chips when forced to fold to a re-shove.',
+      'Always measure your tournament stack in big blinds, and recheck it when the blinds rise.',
+      'Deep stacks can play more like a cash game. Short stacks move toward all-in or fold.',
+      'High cards and pairs gain value as stacks shrink, while suited connectors and small pairs lose value.',
     ],
     mythBuster: {
-      myth: 'When you drop to 12BB in a tournament, you should play super-tight and wait patiently for Pocket Aces or Kings to double up.',
-      truth: 'Waiting for AA/KK at 12BB lets the blinds and antes chew you down to 4BB - where nobody folds to your shove anymore! Shoving aggressively at 10BB-14BB preserves precious fold equity.',
+      myth: 'When your stack drops to 12 big blinds, wait patiently for aces or kings.',
+      truth: 'Waiting lets the blinds and antes shrink you to a few big blinds, and then your all-in no longer makes anyone fold. Moving in earlier with reasonable hands keeps that pressure.',
     },
     beginnerTrap:
-      'Opening 3.5BB off a 14BB stack with K-Jo, getting 3-bet shoved on, and awkwardly folding away a quarter of your entire tournament life.',
+      'Raising to 3.5 big blinds from a 14-big-blind stack, facing an all-in and folding away a quarter of your chips.',
     proTip:
-      'Think of 12BB as your "last great weapon" - you still have enough chips to scare 25BB stacks into folding, turning every uncontested steal into a massive +20% boost to your stack!',
-    lingoSlugs: ['effective-stack', 'fold-equity', 'blinds', 'icm'],
+      'Many players treat about 12 big blinds as the last stack size where an all-in still scares bigger stacks into folding. Use it before it is gone.',
+    lingoSlugs: ['effective-stack', 'fold-equity', 'blinds', 'all-in'],
     quickCheck: {
       prompt: 'You have 3,000 chips and the big blind is 100. How many big blinds is your stack?',
       options: [
@@ -513,58 +546,66 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'With few big blinds left, a small raise may commit much of your stack. Compare an all-in, a smaller action and a fold in the actual situation.',
     workedExample:
       'With eight big blinds, a raise to three uses a large fraction of your stack. Decide in advance how you would respond if someone moved all-in.',
-    durationMin: 6,
+    durationMin: 8,
     sections: [
       {
-        heading: 'Why Shoving <12BB Beats Raising 2.5BB Every Time',
+        heading: 'Why Moving All-In Often Beats a Small Raise',
         paragraphs: [
-          'Imagine sitting on the Button with 11BB (plus a 1BB Big Blind Ante in the pot = 2.5BB dead money already sitting in the middle!). If you raise to 2.5BB with A♣ 7♦ and the Big Blind calls, you face awkward postflop decisions with tiny stacks - or worse, BB shoves and forces you to guess.',
-          'When you OPEN-SHOVE all-in for 11BB instead, two huge mathematical advantages click into place:',
+          'Picture 11 big blinds on the button, with a big blind ante in play. The blinds and ante already put 2.5 big blinds in the middle. If you raise to 2.5 with A♣ 7♦ and get re-raised all-in, you must fold a big part of your stack or call with a hand you did not choose to play for everything.',
+          'Moving all-in yourself, called a shove, avoids that problem and gives you two ways to win:',
         ],
         bullets: [
-          '1. Maximum Fold Equity: Both blinds must risk a massive chunk of their stacks to call you - folding 65%-75% of hands and handing you 2.5BB immediately (+23% instant stack growth with zero showdown risk!).',
-          '2. 100% Equity Realization: Even when called by a better hand (say your K♠ 9♠ gets called by A♦ Q♣), being all-in guarantees you see ALL FIVE board cards - never getting bluffed off your about 40% live equity on the flop!',
-          `Math Check: Facing a 12BB Button shove (14.5BB in the middle including SB 0.5BB, BB 1BB, and 1BB Ante), the Big Blind must call 11BB more into 14.5BB - needing ${SHOVE_12BB_POT_CALL_PRICE} equity just on raw Chip EV (and even MORE under ICM)!`,
+          'They fold: The blinds must risk a big part of their own stacks to call, so they fold often. Winning the 2.5 big blinds already in the middle grows an 11-big-blind stack by about 23% with no showdown.',
+          'You see every card: When someone calls, you see all five shared cards and nobody can bet you off your hand. Even K♠ 9♠ called by A♦ Q♣ still wins nearly 4 times in 10.',
+          `They pay a price: Facing a 12-big-blind shove with 14.5 big blinds already in the middle, the big blind must call 11 more and needs to win ${SHOVE_12BB_POT_CALL_PRICE} of the time just to break even.`,
         ],
         cards: ['Ac', '7d', 'Ks', '9s'],
         mathBox: {
-          formula: 'BB Call Price vs 12BB Button Shove (with 1BB Big Blind Ante)',
-          inputs: 'BB calls 11BB more into 14.5BB pot (12BB shove + 0.5BB SB + 1BB BB + 1BB Ante; final pot 25.5BB)',
-          result: `BB needs ${SHOVE_12BB_POT_CALL_PRICE} raw equity to call - forcing folds from huge chunks of BB’s range!`,
+          formula: 'Big blind’s price to call a 12-big-blind button shove (with a big blind ante)',
+          inputs: 'Call 11 more into 14.5 (shove 12 + small blind 0.5 + big blind 1 + ante 1). Final pot 25.5.',
+          result: `11 ÷ 25.5 = ${SHOVE_12BB_POT_CALL_PRICE}. Many hands cannot win that often, so they fold.`,
         },
       },
       {
-        heading: 'Seat-By-Seat Push/Fold Intuition (<12BB)',
+        heading: 'Which Hands to Shove at About 10 Big Blinds',
         paragraphs: [
-          'You do not need to memorize every single Nash chart cell on Day 27 - master these four seat anchors for a about 10BB stack with antes. Each hand list below is the full shoving range for its seat:',
+          'Computers have worked out shove-or-fold charts for short stacks. Here is a simplified version for about 10 big blinds with antes when everyone folds to you. Each list is the full shoving range for its seat.',
+          'Reading the lists: a plus sign means that hand and every better one of the same kind. 33+ means threes or any higher pair. A7s+ means suited ace-seven up to suited ace-king. ATo+ means offsuit ace-ten up to ace-king.',
         ],
         bullets: [
           'Early Position (UTG, 8 players behind): Tight (about 12%-16%) - 33+, A7s+, ATo+, KTs+, KQo, QTs+, JTs.',
           'Hijack / Cutoff (3-4 players behind): Medium-Wide (about 24%-34%) - 22+, A2s+, A2o+, K5s+, KTo+, Q9s+, QTo+, J9s+, JTo, T9s.',
           'Button (Only 2 blinds left): Very Wide (about 42%-52%) - 22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q8o+, J5s+, J9o+, T7s+, T9o, 97s+, 86s+, 76s, 65s.',
-          'Small Blind (Only 1 blind left!): Ultra-Wide (about 60%-75%!) - almost any Ace, King, Queen, pair, suited card, or connected offsuit hand!',
+          'Small Blind (Only 1 blind left): Very wide (about 60%-75%) - most aces, kings, queens, pairs, suited cards and connected offsuit hands.',
         ],
         tableHighlight: {
           seats: ['UTG', 'CO', 'BTN', 'SB'],
-          label: '10BB Push/Fold Expansion With Antes',
-          note: 'UTG about 14% → CO about 30% → BTN about 48% → SB about 65%+. Never limp-fold at 8BB-10BB!',
+          label: 'Shove More Hands As Fewer Players Remain',
+          note: 'UTG about 14%, CO about 30%, BTN about 48%, SB about 65% or more. The fewer players left to act, the more hands you can shove.',
         },
+      },
+      {
+        heading: 'Calling Is Different From Shoving',
+        paragraphs: [
+          'When you shove, opponents can fold and give you the pot. When you call someone else’s shove, nobody can fold, so you only win by having the better hand at showdown. That is why calling ranges are much tighter than shoving ranges.',
+          'Near the prizes, both lists get tighter. The next lesson explains why.',
+        ],
       },
     ],
     keyTakeaways: [
-      'Below about 12BB (up to about 14BB with antes), open-shoving maximizes fold equity and guarantees 100% equity realization.',
-      'Winning the blinds + BB ante uncontested boosts a 10BB stack by +25% in a single hand!',
-      'Push ranges start tight UTG (about 14%) and explode wide on the Button (about 48%) and Small Blind (about 65%+).',
+      'Below about 12 big blinds (up to about 14 with antes), shoving is usually better than a small raise you might have to fold.',
+      'A shove wins when everyone folds and still has a chance to win when called. Winning the blinds and ante grows a 10-big-blind stack by about 25%.',
+      'Shove more hands from later seats, and call shoves with far fewer hands than you would shove yourself.',
     ],
     mythBuster: {
-      myth: 'Shoving all-in preflop with K-8o or A-3o on the Button at 10BB is reckless bingo.',
-      truth: 'Nash equilibrium push/fold math proves shoving K-8o and A-3o at 10BB on the Button is massively +EV - folding them and bleeding out to blinds is the real mistake.',
+      myth: 'Shoving king-eight or ace-three on the button with 10 big blinds is reckless.',
+      truth: 'Shove-or-fold charts show these are profitable shoves in that spot. Folding them and letting the blinds shrink your stack is usually the bigger mistake.',
     },
     beginnerTrap:
-      'Calling a 10BB shove with the same wide range you would SHOVE yourself! Remember: shoving gets FOLD EQUITY; calling gets ZERO fold equity, so calling ranges are much tighter than shoving ranges.',
+      'Calling a 10-big-blind shove with every hand you would shove yourself. Shoving earns folds. Calling does not.',
     proTip:
-      'Drill short-stack spots in the Smarter.Poker MTT Training Games (`mtt-001`, `mtt-002`) - mastering <15BB Push/Fold turns average tournament players into consistent final-tablers.',
-    lingoSlugs: ['fold-equity', 'nash-equilibrium', 'equity', 'effective-stack'],
+      'Practice short-stack spots in the Smarter.Poker tournament training games until the seat-by-seat lists feel familiar.',
+    lingoSlugs: ['fold-equity', 'nash-equilibrium', 'equity', 'all-in'],
     quickCheck: {
       prompt: 'You have eight big blinds and raise to three big blinds. How much is left for a later decision?',
       options: [
@@ -585,52 +626,57 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Near the paid places, surviving can have value beyond your chip count. Stack sizes and the payout schedule can change the cost of a close call.',
     workedExample:
       'Six players remain and five places pay. Losing your whole stack has a different consequence from losing a small pot. Look at the other stacks first.',
-    durationMin: 6,
+    durationMin: 8,
     sections: [
       {
-        heading: 'Diminishing Chip Value: The Heart Of ICM',
+        heading: 'What the Bubble Is',
         paragraphs: [
-          'ICM stands for Independent Chip Model - the mathematical formula that converts tournament chip stacks into actual share of the remaining prize pool.',
-          'In a cash game, doubling from 3,000 chips to 6,000 chips doubles your stack value (+100%). In a 4-player tournament paying the top 3 places (50 / 30 / 20 of 100 prize units), doubling from 3,000 chips to 6,000 chips does NOT double your prize equity - because even with 100% of the chips, you can NEVER win more than 1st place (50 units)! Meanwhile, losing your 3,000 chips drops you straight to 0 prize units!',
+          'The bubble is the point just before the prizes start. If five places pay and six players remain, the next player knocked out wins nothing and everyone else wins a prize.',
+          'In a cash game, doubling your chips doubles their value. In a tournament, it does not. Doubling your stack cannot win you more than first prize, but losing your stack drops your prize to nothing.',
+        ],
+      },
+      {
+        heading: 'Turning Chips Into Prize Value',
+        paragraphs: [
+          'Players use a model called ICM, short for Independent Chip Model, to estimate what each stack is worth in prize money. Here is an example with four players left, three places paid, and a prize pool of 100 units split 50, 30 and 20.',
         ],
         bullets: [
-          `Exact Malmuth-Harville ICM Proof (Stacks: Hero 3000, Big Stack 4500, Mid 2000, Tiny Short Stack 500; Payouts 50/30/20):`,
-          `• Right now, Hero’s 3,000 chips are worth ${BUBBLE_HERO_NOW} prize units - and even the tiny 500-chip short stack is still worth ${BUBBLE_SHORT_NOW} units just by staying alive!`,
-          `• If Hero calls the Big Stack’s all-in and WINS (growing to 6,000 chips), Hero’s equity rises from ${BUBBLE_HERO_NOW} to ${BUBBLE_HERO_WIN} (a gain of +${num(BUBBLE_CALL.win - BUBBLE_CALL.now, 1)} units).`,
-          `• If Hero calls and LOSES, Hero busts in 4th place for 0 units (a catastrophic loss of −${BUBBLE_HERO_NOW} units!).`,
-          `• Therefore, instead of needing 50% equity like in a cash game, Hero needs a whopping ${BUBBLE_ICM_REQ} equity just to break even on calling the Big Stack’s shove!`,
+          `Today: You have 3,000 chips, worth about ${BUBBLE_HERO_NOW} units. Even the 500-chip short stack is worth about ${BUBBLE_SHORT_NOW} units just by staying alive.`,
+          `If you call the 4,500-chip big stack’s all-in and win: You grow to 6,000 chips, worth about ${BUBBLE_HERO_WIN} units, a gain of about ${num(BUBBLE_CALL.win - BUBBLE_CALL.now, 1)}.`,
+          `If you call and lose: You finish fourth with nothing, a loss of about ${BUBBLE_HERO_NOW} units.`,
+          `So you need to win about ${BUBBLE_ICM_REQ} of the time to break even on the call, not the 50% you would need for an even chip fight.`,
         ],
         mathBox: {
-          formula: 'ICM Call Threshold = (Equity Now − Equity If Bust) / (Equity If Win − Equity If Bust)',
-          inputs: '4-handed bubble (payouts 50/30/20): Hero (3,000) vs Big Stack (4,500) with 500 short stack alive',
-          result: `Cash Chip EV needs 50% | ICM Bubble Call needs ${BUBBLE_ICM_REQ} (+${num((BUBBLE_CALL.icm - 0.5) * 100, 1)}% Risk Premium!)`,
+          formula: 'Break-even win rate = (value now − value if you lose) ÷ (value if you win − value if you lose)',
+          inputs: 'Stacks 3,000 (you), 4,500, 2,000 and 500. Payouts 50/30/20. You face the 4,500 stack’s all-in.',
+          result: `Even chip fight: 50%. Bubble call: about ${BUBBLE_ICM_REQ}. With four equal stacks it would still be about ${EQUAL_BUBBLE_ICM_REQ}.`,
         },
       },
       {
-        heading: 'How Each Stack Size Plays The Money Bubble',
+        heading: 'How Each Stack Plays the Bubble',
         paragraphs: [
-          `Understanding that +${num((BUBBLE_CALL.icm - 0.5) * 100, 1)}% "Bubble Factor / Risk Premium" tells every stack exactly how to print money on the bubble:`,
+          'The extra win rate you need is sometimes called the risk premium. It explains the plan for each stack size.',
         ],
         bullets: [
-          'Big Stack (The Table Captain): ABUSE the medium stacks! They cannot call your shoves without monsters like QQ+/AK because busting before the tiny short stack is financial suicide. Open and shove relentlessly!',
-          'Medium Stack (Caught In The Middle): Tighten up dramatically against the Big Stack (avoid coin flips like AK vs JJ or calling off with AQo/TT!). Wait for the tiny short stack to bust and lock up the cash!',
-          'Short Stack (<8BB): Do not blind out completely - look for one clean fold-equity shove spot when folded to you, while still respecting any ultra-micro 1BB stack about to bust on the very next hand.',
+          'Big stack: Can raise and shove more often, because medium stacks cannot afford to call without very strong hands.',
+          'Medium stack: Avoid close all-in fights with stacks that cover you, especially while a much shorter stack might be knocked out first.',
+          'Short stack (under about 8 big blinds): Do not wait until you run out. Look for a good spot to shove when everyone folds to you.',
         ],
       },
     ],
     keyTakeaways: [
-      'Under ICM, chips lost hurt MORE than equal chips won because 1st place is capped while busting pays zero.',
-      `In our exact bubble example, calling a big stack’s shove requires ${BUBBLE_ICM_REQ} equity (even on equal stacks, ${EQUAL_BUBBLE_ICM_REQ}) instead of 50% Chip EV.`,
-      'Big stacks apply relentless pressure on the bubble; medium stacks dodge big-stack collisions until short stacks bust.',
+      'Near the prizes, chips you lose cost you more prize value than the same chips won would add.',
+      `In this lesson’s example, calling the big stack’s all-in needs about ${BUBBLE_ICM_REQ} to break even, compared with 50% in a plain chip fight.`,
+      'Big stacks can press on the bubble. Medium stacks avoid close fights with stacks that cover them.',
     ],
     mythBuster: {
-      myth: 'If you have 55% equity against a Big Stack’s shove on the money bubble, you should snap-call because it is +EV.',
-      truth: `55% is +Chip EV, yet MASSIVELY NEGATIVE Prize-Pool EV when ICM demands ${BUBBLE_ICM_REQ}! Folding 55% spots on the bubble against the Big Stack is what elite tournament pros do.`,
+      myth: 'On the bubble, a hand that wins 55% of the time against a big stack’s all-in is an easy call.',
+      truth: `A 55% hand would win chips on average, but on this bubble it loses prize value because the call needs about ${BUBBLE_ICM_REQ}. Folding can be correct.`,
     },
     beginnerTrap:
-      'Calling off a comfortable 25BB medium stack with A-Jo or 9-9 against the chip leader’s bubble shove while two 3BB short stacks are seconds away from busting.',
+      'Calling off a comfortable medium stack with ace-jack or nines against the chip leader’s shove while two tiny stacks are about to be knocked out.',
     proTip:
-      'Always scan the lobby or table for the shortest stacks before making a big bubble call: the shorter the smallest stacks are, the HIGHER your risk premium against anyone who covers you!',
+      'Before a big bubble decision, look at the shortest stacks. The closer they are to being knocked out, the more careful a medium stack should be.',
     lingoSlugs: ['icm', 'effective-stack', 'equity', 'fold-equity'],
     quickCheck: {
       prompt: 'Six players remain and five places pay. What happens if you are the next player eliminated?',
@@ -652,53 +698,53 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'With fewer players, the blinds reach you more often. Check who has the shorter stacks and how the next finishing place changes the prize.',
     workedExample:
       'At a four-person table, you post blinds more often than at a nine-person table. Recheck both the blind pressure and the next payout before acting.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'Navigating Final Table Pay Jumps',
+        heading: 'Pay Jumps',
         paragraphs: [
-          'The money bubble is only the FIRST major ICM spike - the Final Table is a staircase of escalating ICM pay jumps! Moving from 9th to 6th might double your payout, and jumping from 4th to 1st often more than triples your payout.',
-          'Every time a super-short stack (3BB-6BB) sits at the Final Table, medium stacks (15BB-30BB) must avoid colliding with the Chip Leader until that short stack busts and everyone locks up the pay jump.',
+          'The final table is the last table of a tournament. Prizes usually rise with each place, so every elimination is a small bubble. The jump from fourth to first is often the biggest of all.',
+          'When a very short stack is still in, medium stacks should avoid close all-in fights with bigger stacks until that short stack is knocked out.',
         ],
         bullets: [
-          'As Chip Leader At The Final Table: Press the gas! Target 2nd and 3rd place medium stacks relentlessly - they face the heaviest ICM handcuffs.',
-          'As Medium Stack With Shorties Alive: Avoid marginal flips against bigger stacks; patiently collect the pay jumps, then widen back up once the short stacks bust.',
-          'Once Down To Heads-Up (2 Players Left): ICM DISAPPEARS COMPLETELY! With only 1st and 2nd remaining, chip value becomes 100% linear again - switch straight back to pure Chip EV aggression!',
+          'Chip leader: Put pressure on the medium stacks, who have the most to lose from a close fight.',
+          'Medium stack with a short stack still in: Avoid marginal all-ins against bigger stacks, then open up again once the short stack is out.',
+          'Heads-up (two players left): The bubble effect disappears, because the remaining prize difference is split by chips alone. Play to win chips again.',
         ],
       },
       {
-        heading: 'Short-Handed (3-Max To 6-Max) Range Expansion',
+        heading: 'Fewer Players Means More Hands',
         paragraphs: [
-          'A classic Final Table mistake is keeping 9-handed UTG tightness when only 4 or 5 players remain! Remember: in a 4-handed game, "UTG" IS THE CUTOFF! Every seat shifts clockwise toward the Button.',
-          'Furthermore, the blinds race around the table twice as fast when 3-handed or 4-handed - playing passive lets blinds eat your stack rapidly.',
+          'As players are knocked out, the early seats disappear first. With four players left, the first player to act sits in what would be the cutoff at a full table, with only three players behind. Lesson 1.4.5 showed that fewer players behind means you can play more hands.',
+          'The blinds also come around much faster, so waiting for premium hands costs more.',
         ],
         bullets: [
-          '5-Handed Seat Map: First to act = Hijack (about 22% open), then Cutoff (about 28%), Button (about 42%+), SB, BB.',
-          '4-Handed Seat Map: First to act = Cutoff (about 28% open), then Button (about 45%), SB, BB.',
-          '3-Handed Seat Map: First to act = Button (about 45%-55% open!), then SB, BB.',
-          'Heads-Up (2-Handed): Button IS the Small Blind! Open 75%-85%+ of hands from the Button/SB and defend wide in the Big Blind.',
+          'Five players: The first seat to act is the hijack, then the cutoff, button, small blind and big blind.',
+          'Four players: The first seat to act is the cutoff, then the button and the blinds.',
+          'Three players: The button acts first before the flop, then the small and big blind.',
+          'Two players: The button posts the small blind, acts first before the flop and last after it. Play many hands.',
         ],
         tableHighlight: {
           seats: ['CO', 'BTN', 'SB', 'BB'],
-          label: '4-Handed Final Table = Every Seat Is Late Position',
-          note: 'Delete early-position UTG seats as players bust - first to act 4-handed opens Cutoff width!',
+          label: 'Four-Handed, Every Seat Is A Late Seat',
+          note: 'As players leave, remove seats from the front of the order. The first player to act four-handed plays like a cutoff.',
         },
       },
     ],
     keyTakeaways: [
-      'Respect Final Table pay jumps when tiny short stacks are alive, then apply ruthless Chip-Leader pressure whenever you cover the table.',
-      'Mental shortcut for short-handed tables: remove seats from the FRONT (UTG first), so first to act 4-handed plays a Cutoff range and 3-handed plays a Button range.',
-      'Once you reach Heads-Up (2 players left), ICM vanishes completely - play pure Chip EV with very wide ranges.',
+      'Respect pay jumps while a short stack is still in, and press as the chip leader.',
+      'With fewer players, early seats vanish, so open more hands from every seat.',
+      'With two players left, the bubble effect disappears and chip value becomes simple again.',
     ],
     mythBuster: {
-      myth: 'At a 4-handed final table, the first player to act should still play a tight about 12% UTG range.',
-      truth: 'First to act 4-handed only has THREE players behind them - mathematically identical to the Cutoff at a full table! Staying UTG-tight short-handed guarantees blinding out.',
+      myth: 'At a four-handed final table, the first player to act should still play a tight early-position range.',
+      truth: 'With only three players behind, that seat is like the cutoff at a full table. Playing too tightly lets the fast blinds shrink your stack.',
     },
     beginnerTrap:
-      'Freezing up 3-handed because of pay-jump nerves, folding 80% of Buttons, and letting aggressive opponents steal your stack away uncontested.',
+      'Getting nervous about the prize jumps three-handed and folding almost every hand while others take your blinds.',
     proTip:
-      'Whenever a player busts at a Final Table, literally announce the new seat map in your head: "Five left - UTG is now Hijack!"',
-    lingoSlugs: ['icm', 'rfi', 'dealer-button', 'fold-equity'],
+      'Each time a player is knocked out, rename the seats in your head: “Five left, so the first seat is now the hijack.”',
+    lingoSlugs: ['icm', 'dealer-button', 'rfi', 'fold-equity'],
     quickCheck: {
       prompt: 'At a four-player table, how often do you post the big blind if all four stay seated?',
       options: [
@@ -712,7 +758,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   },
 
   // ═════════════════════════════════════════════════════════════════════════
-  // COURSE 5.3: BANKROLL DISCIPLINE, VARIANCE & TILT-PROOF MINDSET
+  // COURSE 5.3: MANAGE YOUR BUDGET AND FOCUS
   // ═════════════════════════════════════════════════════════════════════════
 
   'lesson-5-3-1': {
@@ -723,52 +769,53 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Decide in advance what you can afford to spend and where you will stop. A buy-in guideline cannot guarantee that funds will last.',
     workedExample:
       'Set aside a fixed number of play credits before a practice session. Keeping that total separate makes it easier to recognize when the session should end.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
-        heading: 'Educational Bankroll Conventions (Play-Credit & Live Context)',
+        heading: 'Start With What You Can Afford to Lose',
         paragraphs: [
-          'IMPORTANT PLATFORM NOTICE: Smarter.Poker is 100% play-credit only with NO real-money gambling - you practice risk-free with virtual play chips and earn Diamonds, Badges, and Certificates through skill mastery. Even so, learning real-world bankroll management habits now prepares you properly if you ever choose to play recreational live casino poker later in life.',
-          'Why do winning players keep a large cushion of buy-ins? Because poker carries huge short-term swings (variance). Risking 50% of your bankroll in a single session means one normal unlucky night wipes you out completely.',
+          'Smarter.Poker uses play credits only, with no real-money gambling, so you can practice here without financial risk. The habits in this lesson are for the day you play a real-money game in a cardroom or online.',
+          'Poker for real money is gambling. Your poker budget must be money you can afford to lose, kept separate from rent, bills, food and savings. Decide the amount before you play, not during a session.',
+        ],
+      },
+      {
+        heading: 'Buy-In Guidelines',
+        paragraphs: [
+          'Players often keep a poker budget, called a bankroll, that is many times the size of one buy-in. Swings are large, so risking a big share of your budget in one session can end it on one bad night.',
         ],
         bullets: [
-          `Cash Game Educational Convention: 20 to 30 full 100BB buy-ins for recreational play (40-50+ buy-ins for serious full-time grinders). For a solid 5 BB/100 winner with typical 80 BB/100 standard deviation, theoretical Risk of Ruin drops from ${ROR_20BI} at 20 buy-ins down to ${ROR_30BI} at 30 buy-ins!`,
-          'Multi-Table Tournament (MTT) Educational Convention: 50 to 100 buy-ins (even 150+ for huge-field MTTs!), because tournaments pay only the top about 15% and long stretches without a big final-table score are mathematically normal.',
-          'Shot-Taking & Moving Down Rule: Take a disciplined "shot" at the next stake only when above your cushion, and ALWAYS move back down cleanly if a downswing trims your cushion below threshold - zero ego!',
+          'Cash games: A common guideline is 20 to 30 buy-ins for the stakes you play. A 1/2 game with a 200 buy-in would call for 4,000 to 6,000.',
+          'Tournaments: A common guideline is 50 to 100 buy-ins or more, because only a few players finish in the prizes and long stretches without a prize are normal.',
+          'Move down when you fall short: If your budget drops below the guideline, play smaller stakes or take a break. Never move up to win losses back.',
         ],
         mathBox: {
-          formula: 'Risk of Ruin ≈ exp(−2 × WinRate × Bankroll / SD²)',
-          inputs: 'Solid 5 BB/100 winner, 80 BB/100 SD: 20 Buy-Ins (2,000BB) vs 30 Buy-Ins (3,000BB)',
-          result: `20 Buy-Ins: ${ROR_20BI} Risk of Ruin | 30 Buy-Ins: ${ROR_30BI} Risk of Ruin!`,
+          formula: 'Chance of losing the whole bankroll, for a strong winning player',
+          inputs: 'A player who wins 5 big blinds per 100 hands on average, with typical swings, keeping 20 buy-ins vs 30 buy-ins',
+          result: `About ${ROR_20BI} with 20 buy-ins and ${ROR_30BI} with 30. A player who is not yet winning will lose any bankroll over time.`,
         },
       },
       {
-        heading: 'Avoiding "Scared Money" At The Table',
+        heading: 'Guidelines Are Not Guarantees',
         paragraphs: [
-          'The hidden psychological gift of proper bankroll sizing is emotional freedom. When a single buy-in represents only 3% of your dedicated poker bankroll (or is risk-free play-credit in Smarter.Poker Club Arena), you never feel scared to pull the trigger on a +EV value bet, semi-bluff, or call-down.',
-          'Never mix everyday life expenses (rent, bills, groceries) with poker chips. Treat any future live poker bankroll strictly as entertainment funds you are 100% comfortable setting aside - and do your learning and drills risk-free here in Smarter.Poker play-credit environments first!',
-        ],
-        bullets: [
-          'Cash convention: 20-30 buy-ins minimum (recreational) / 40-50+ (conservative).',
-          'MTT convention: 50-100+ buy-ins because field sizes create deeper swings.',
-          'Smarter.Poker reminder: Practice every stake, leak, and drill in 100% play-credit mode with zero financial risk.',
+          'Those figures assume a proven winning player. A new player is usually not one yet, so a bankroll guideline cannot promise your money will last. Treat what you bring as the cost of entertainment and learning.',
+          'A comfortable budget has another benefit. When one buy-in is a small part of it, you can make the right call or bet without fear of the money, sometimes called playing with scared money.',
         ],
       },
     ],
     keyTakeaways: [
-      'Smarter.Poker is play-credit only with no real-money gambling - use it to build habits safely before ever considering live games.',
-      'Standard educational bankroll conventions: 20-30 buy-ins for cash games and 50-100 buy-ins for MTTs.',
-      'Proper buy-in cushions protect against normal downswings and eliminate fearful "scared money" play.',
+      'Only play for real money with money you can afford to lose, kept apart from bills and savings.',
+      'Common guidelines are 20 to 30 buy-ins for cash games and 50 to 100 or more for tournaments.',
+      'Move down or pause when your budget shrinks. A guideline cannot guarantee your money will last.',
     ],
     mythBuster: {
-      myth: 'If you are a winning player, 3 to 5 buy-ins is plenty because you will win most sessions.',
-      truth: 'Even a strong 5 BB/100 winner routinely experiences 5-to-10 buy-in downswings purely from card variance. Under-rolled players go broke during normal cold streaks before their edge plays out.',
+      myth: 'A winning player only needs 3 to 5 buy-ins, because they will win most sessions.',
+      truth: 'Even strong players regularly lose 5 to 10 buy-ins in a row through normal bad luck. A small budget can run out before skill has time to show.',
     },
     beginnerTrap:
-      'Moving up to higher stakes after losing two buy-ins ("chasing losses") instead of moving down or taking a break.',
+      'Moving up to higher stakes after losing two buy-ins to try to win them back quickly. That is called chasing losses.',
     proTip:
-      'Even with play-credit stacks inside Smarter.Poker Club Arena, practice treating your play-credit bankroll with real 25-buy-in discipline - habits built in practice stick for life.',
-    lingoSlugs: ['variance', 'expected-value', 'effective-stack', 'tilt'],
+      'Practice the same discipline with play credits in Smarter.Poker. Set a session amount and stop when it is used. Habits built in practice carry over.',
+    lingoSlugs: ['buy-in', 'variance', 'play-credit', 'tilt'],
     quickCheck: {
       prompt: 'You used the play credits you set aside for this session. What follows your budget?',
       options: [
@@ -789,51 +836,59 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Even a hand that is ahead can lose when the next card arrives. A handful of results tells you little about the quality of your decisions.',
     workedExample:
       'You get two aces in before the flop and lose to a smaller pair. The smaller pair can win sometimes even when the aces started ahead.',
-    durationMin: 6,
+    durationMin: 7,
     sections: [
       {
-        heading: 'The Surprising Math Of Short-Term Swings',
+        heading: 'Favorites Lose Often',
         paragraphs: [
-          'Imagine flipping a rigged coin that lands Heads 55% of the time - a massive edge! If you flip it 10 times, would you be shocked to see 4 Heads and 6 Tails? Of course not. Yet poker beginners play 300 hands, lose two flips, and immediately shout "Poker is rigged!" or abandon their entire strategy!',
-          'Look at the exact normal-distribution numbers from `pokerMath.js` for a SOLID winning player averaging +5 BB/100 hands (standard deviation 80 BB/100):',
+          'The short-term ups and downs of poker are called variance. A coin that lands heads 55% of the time is a good bet, but in ten flips you could easily see more tails than heads. Poker works the same way.',
         ],
         bullets: [
-          `Over 10,000 Hands (about 330 Hours Of Live Poker!): Your expected win is +${num(SAMPLE_10K.mean, 0)}BB (+5 buy-ins), YET your 95% confidence band stretches all the way from ${num(SAMPLE_10K.low, 0)}BB to +${num(SAMPLE_10K.high, 0)}BB - and a TRUE WINNING PLAYER still finishes BEHIND ${BEHIND_10K_PCT} of the time!`,
-          `Over 100,000 Hands: Your expected win grows to +${num(SAMPLE_100K.mean, 0)}BB (+50 buy-ins), and your chance of finishing behind shrinks all the way down to just ${BEHIND_100K_PCT}!`,
-          'Individual All-Ins Lose Often Too: Pocket Aces vs. Pocket Kings loses about 18% of the time. Top Pair vs. Flush Draw loses about 35% of the time. AK vs. QQ loses about 57% of the time. Losing a hand says NOTHING about whether your play was right!',
+          'Aces against kings before the flop: The kings still win about 18% of the time, a little less than 1 time in 5.',
+          `A flush draw on the flop: It completes by the river about ${FLUSH_DRAW_BY_RIVER} of the time, so your top pair loses to it about 1 time in 3.`,
+          'Losing a hand says nothing on its own about whether your decision was right.',
+        ],
+      },
+      {
+        heading: 'Even Over Many Hands',
+        paragraphs: [
+          'Players measure results in big blinds won per 100 hands. Here is what happens to a strong player who wins 5 big blinds per 100 hands on average, with typical swings.',
+        ],
+        bullets: [
+          `After 10,000 hands (roughly 330 hours of live play): They expect to be up ${num(SAMPLE_10K.mean, 0)} big blinds, but results commonly land anywhere from ${num(SAMPLE_10K.low, 0)} to +${num(SAMPLE_10K.high, 0)}. They are still behind about ${BEHIND_10K_PCT} of the time.`,
+          `After 100,000 hands: The chance of being behind falls to about ${BEHIND_100K_PCT}.`,
         ],
         mathBox: {
-          formula: 'Sample Outcome For A +5 BB/100 Winner (SD = 80 BB/100)',
-          inputs: '10,000 hands vs 100,000 hands (exact normal CDF)',
-          result: `10k hands: ${BEHIND_10K_PCT} chance of being down! | 100k hands: only ${BEHIND_100K_PCT} chance of being down!`,
+          formula: 'Chance a strong winning player is still behind',
+          inputs: 'Wins 5 big blinds per 100 hands on average, with typical swings',
+          result: `After 10,000 hands: about ${BEHIND_10K_PCT}. After 100,000 hands: about ${BEHIND_100K_PCT}.`,
         },
       },
       {
-        heading: 'Why Variance Is Actually The Reason Poker Stays Profitable',
+        heading: 'Why Luck Keeps Games Going',
         paragraphs: [
-          'Think about chess: in chess there is zero luck, so a beginner loses 100% of games against a master - and quits chess forever. In poker, short-term variance lets recreational Calling Stations and Maniacs win tonight’s session and feel like champions!',
-          'That exact short-term luck is what keeps poker fun, social, and beatable over the long run. Never curse variance - embrace it, play +EV decisions relentlessly, and let large sample sizes deliver your true win-rate.',
+          'In chess, a beginner almost never beats a master, so beginners rarely keep playing masters. In poker, anyone can win on a given night. That luck keeps games lively, and it is why good decisions only show their value over a long time.',
         ],
         bullets: [
-          'Never overhaul a sound TAG strategy because of one bad night or one losing 500-hand stretch.',
-          'Review individual HANDS for decision errors, not short-term session scorecards.',
+          'Do not change a sound plan because of one bad night.',
+          'Judge your play by reviewing decisions, which the next lesson teaches, not by one session’s result.',
         ],
       },
     ],
     keyTakeaways: [
-      `Even a strong +5 BB/100 winner finishes behind ${BEHIND_10K_PCT} of the time over 10,000 hands, dropping to ${BEHIND_100K_PCT} over 100,000 hands.`,
-      'Heavy favorites lose 20%-45% of individual hands routinely - short-term results are noisy.',
-      'Variance is not your enemy; short-term luck is what keeps poker games active and long-term skill edges profitable.',
+      'Strong hands lose often. Aces lose to kings about 1 time in 5.',
+      `Even a strong player can be behind after 10,000 hands, about ${BEHIND_10K_PCT} of the time in this lesson’s example.`,
+      'Short-term results are noisy, so judge decisions rather than single sessions.',
     ],
     mythBuster: {
-      myth: 'If I lose three sessions in a row, my strategy must be broken and I need to change how I play.',
-      truth: 'Three losing sessions in a row happens routinely to every single world-class player. Audit your actual decisions in Hand History - never rewrite sound fundamentals purely because of a cold stretch.',
+      myth: 'If I lose three sessions in a row, my strategy must be broken.',
+      truth: 'Strong players lose three sessions in a row regularly. Review your decisions before changing a sound plan.',
     },
     beginnerTrap:
-      'Making drastic "revenge adjustments" after two bad beats (like suddenly slow-playing Aces or folding flush draws with great odds).',
+      'Making angry changes after two bad beats, such as calling everything or refusing to play strong draws at a good price.',
     proTip:
-      'Zoom out mentally: you are not playing a 2-hour session tonight - you are playing one lifelong 1,000,000-hand poker session interrupted by sleep.',
-    lingoSlugs: ['variance', 'expected-value', 'equity', 'gto'],
+      'Think of your poker as one very long session broken up by sleep. Tonight’s result is a tiny part of it.',
+    lingoSlugs: ['variance', 'expected-value', 'equity', 'bad-beat'],
     quickCheck: {
       prompt: 'Your pair of aces loses to a smaller pair after the chips go in before the flop. What does that result show?',
       options: [
@@ -854,47 +909,47 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Write down what you knew when you acted. Only then look at the outcome, so one lucky or unlucky card does not decide your verdict.',
     workedExample:
       'You called on the turn with good odds but missed on the river. Review the price and the cards left to come at the moment you called.',
-    durationMin: 5,
+    durationMin: 6,
     sections: [
       {
-        heading: 'The 2x2 Decision-vs-Outcome Grid',
+        heading: 'Decisions and Results Are Different',
         paragraphs: [
-          'Every single poker hand lands in one of four boxes depending on whether your DECISION was sound (+EV) and whether the OUTCOME won the pot:',
+          'Each hand has two parts: the decision you made and the result you got. They do not always match. Judging a decision only by its result is called results-oriented thinking, and it slows learning.',
         ],
         bullets: [
-          'Box 1 - Good Decision + Good Outcome: You get all-in with AA vs KK and hold. Celebrate briefly, stay sharp.',
-          'Box 2 - Good Decision + Bad Outcome: You get all-in with AA vs KK and a King hits the river. Zero regret! You made an A+ decision that prints massive chips over 1,000 reps.',
-          'Box 3 - Bad Decision + Bad Outcome: You call a 3-bet out of position with K6o and get stacked by KQ. Great learning moment - fix the preflop leak!',
-          'Box 4 - THE MOST DANGEROUS BOX: Bad Decision + Good Outcome! You call a huge turn pot bet with a 4-out gutshot against terrible odds, spike a miracle river, and win a giant pot! Amateurs feel like geniuses here and repeat the leak until it drains their stack!',
+          'Good decision, good result: Aces against kings, all-in before the flop, and the aces hold. Enjoy it and move on.',
+          'Good decision, bad result: The same all-in, but a king arrives on the river. No regret. You would make the same choice again.',
+          'Bad decision, bad result: You call a big raise with a weak hand and lose. Note the mistake and fix it.',
+          'Bad decision, good result: You call a huge bet with a 4-out draw at a terrible price and hit on the river. This is the most dangerous box, because winning makes the mistake feel right.',
         ],
       },
       {
-        heading: 'How To Grade Yourself Like A Pro After Every Hand',
+        heading: 'How to Grade a Hand',
         paragraphs: [
-          'When reviewing any hand, mentally COVER UP the river card and the pot result first! Ask only about the information you actually had at the moment you clicked the button:',
+          'Cover up the river card and the result. Ask only about what you knew when you acted:',
         ],
         bullets: [
-          'Did my preflop action match my seat and hand tier?',
-          'Did I accurately read the board texture, SPR, and opponent range funnel?',
-          'Did my bet or call pass the Value / Bluff / Pot-Odds math test?',
-          'If all three answers are YES, give yourself an A+ regardless of whether the river brought a miracle two-outer for your opponent!',
+          'Did my action before the flop fit my seat and my cards?',
+          'Did I read the board and think about the hands my opponent could have?',
+          'Did my bet have a purpose, value or bluff, and did my call pass the price check from Lesson 3.4.3?',
+          'If all three answers are yes, it was a good decision, whatever the river brought.',
         ],
       },
     ],
     keyTakeaways: [
-      'Judge every hand strictly by the quality of your decision at the time you made it - NEVER by the random river card.',
-      'Beware "Bad Decision + Good Outcome" (getting rewarded for bad calls reinforces losing habits!).',
-      'Cover up the final result when reviewing hands so hindsight bias never corrupts your analysis.',
+      'Judge a hand by the decision you made with the information you had, not by the final card.',
+      'Watch for bad decisions that happened to win. They teach the wrong lesson.',
+      'Cover the result when you review so hindsight does not color your verdict.',
     ],
     mythBuster: {
-      myth: 'If I folded Pocket Jacks preflop to a tight 4-bet and a Jack flopped, I made a terrible fold.',
-      truth: 'Seeing the flop after folding is meaningless hindsight! You never knew a Jack was coming, and folding correctly against a tight AA/KK range saved massive chips long-term.',
+      myth: 'If I folded jacks to a very tight player’s four-bet and a jack came on the flop, my fold was a mistake.',
+      truth: 'You could not know the flop. Against a range of mostly aces and kings, the fold was sound.',
     },
     beginnerTrap:
-      'Rabbit-hunting (asking to see what card WOULD have come after folding) and torturing yourself over phantom rivers that never mattered.',
+      'Asking to see the cards that would have come after you folded, called rabbit hunting, and then blaming yourself for cards you could not have known.',
     proTip:
-      'Score your sessions out of 100 on Process ("How closely did I follow my A-game checklist?") rather than chips won or lost.',
-    lingoSlugs: ['expected-value', 'variance', 'tilt', 'pot-odds'],
+      'Score each session on how well you followed your plan, not on chips won or lost.',
+    lingoSlugs: ['expected-value', 'variance', 'pot-odds', 'bad-beat'],
     quickCheck: {
       prompt: 'You call on the turn with a draw, then miss on the river. What should you use to review the call?',
       options: [
@@ -915,29 +970,29 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'If frustration, fatigue or excitement starts changing your choices, sit out a hand. Set a time and spending limit before you start.',
     workedExample:
       'You notice you want to raise the next hand just to win back the last pot. Use the sit-out button and take a break before another decision.',
-    durationMin: 6,
+    durationMin: 7,
     sections: [
       {
-        heading: 'Recognizing All 4 Types Of Poker Tilt',
+        heading: 'Four Kinds of Tilt',
         paragraphs: [
-          'Most players think tilt only means slamming the desk after Pocket Aces get cracked. In reality, Jared Tendler’s mindset framework shows tilt sneaks in wearing four distinct disguises:',
+          'Tilt means letting emotion, not judgment, make your poker decisions. It does not only come from anger. Watch for four common kinds:',
         ],
         bullets: [
-          '1. Bad-Beat / Injustice Tilt: Getting sucked out on by a 2-outer on the river and feeling "the universe owes me those chips back!" Leads to angry revenge bluffs and loose calls.',
-          '2. Mistake Tilt: Beating yourself up after realizing YOU made a dumb play - replaying that error in your head for 20 minutes while making three MORE errors on the next hands.',
-          '3. Entitlement Tilt: Believing "I studied harder than these recreational players, so I DESERVE to win every session!" Causes furious frustration whenever a Calling Station runs hot against you.',
-          '4. Winner’s Tilt (Euphoria / Invincibility Tilt): The sneaky one! You win 4 buy-ins in an hour, feel invincible, start playing 50% of hands with junk like Q-5o ("it is house money!"), and hand back all 4 buy-ins before midnight!',
+          'Bad-beat tilt: You lose a big pot to a lucky card and feel the chips are owed back to you. This leads to angry bluffs and loose calls.',
+          'Mistake tilt: You make an error and keep replaying it in your head, then make more errors in the next hands.',
+          'Entitlement tilt: You feel you deserve to win because you studied more than the other players, and get frustrated when they win anyway.',
+          'Winner’s tilt: After a big win you feel unbeatable, start playing weak hands and give the winnings back. Chips you won an hour ago are just as real as the ones you started with.',
         ],
       },
       {
-        heading: 'Your 3-Part Tilt Emergency Kit & Stop-Loss Rule',
+        heading: 'Your Guardrails',
         paragraphs: [
-          'You cannot eliminate human emotions - you CAN design guardrails that stop emotions from clicking your buttons:',
+          'You cannot switch off emotions, but you can plan for them:',
         ],
         bullets: [
-          'The 3-Buy-In Cash Stop-Loss Rule: Decide BEFORE sitting down: "If I lose 3 buy-ins (or feel my heart racing and my A-game slipping), I immediately stand up and end the session." Zero exceptions, zero negotiation!',
-          'The 60-Second Reset Breath: After any brutal bad beat or blunder, sit out one orbit (or step away from the table for 2 minutes). Take four slow box-breaths (4s in, 4s hold, 4s out, 4s hold) and remind yourself: "Getting chips in ahead is how I print long-term EV."',
-          'Watch Physical Warning Signs: Faster clicking, muttering at opponents, feeling hot in the chest, or suddenly looking at Q7o thinking "maybe I will call." Those are red sirens to step away immediately!',
+          'Stop-loss: Decide before you sit down how much you are willing to lose in the session, for example two or three buy-ins. When you reach it, stop. No exceptions.',
+          'Reset: After a painful hand or a mistake, sit out a hand or step away for a few minutes. Breathe slowly and remind yourself that good decisions pay off over time.',
+          'Warning signs: Acting faster than usual, muttering at opponents, feeling hot or tense, or suddenly wanting to play a weak hand. Any of these is a signal to pause.',
         ],
       },
       {
@@ -954,20 +1009,20 @@ export const PHASE_5_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      'Learn all 4 tilt triggers: Bad-Beat Tilt, Mistake Tilt, Entitlement Tilt, and Winner’s Tilt ("house money" looseness).',
-      'Remember there is NO such thing as "house money" - chips you won an hour ago belong to your stack just as much as your starting buy-in.',
-      'Enforce a hard pre-set Stop-Loss (e.g., 3 buy-ins or any drop below your B-game) before every session.',
+      'Know the four kinds of tilt: bad-beat, mistake, entitlement and winner’s tilt.',
+      'There is no such thing as “house money.” Chips you won are as real as the chips you started with.',
+      'Set a stop-loss and a time limit before every session and keep them.',
       'Only play with money you can afford to lose. If play stops being fun or feels hard to control, free help is available at 1-800-GAMBLER.',
     ],
     mythBuster: {
-      myth: 'You should stay at the table until you win your lost chips back so you finish the night even.',
-      truth: 'Playing tired and tilted just to "get unstuck" is the #1 cause of catastrophic 8-buy-in meltdowns. Leaving down 2-3 buy-ins with your discipline intact is a huge professional win.',
+      myth: 'You should stay at the table until you win your losses back so you finish the night even.',
+      truth: 'Playing tired and upset to get even is how small losses become big ones. Leaving at your limit with your discipline intact is a success.',
     },
     beginnerTrap:
-      'Falling prey to Winner’s Tilt - loosening up after a hot first hour because "I am playing with profit" and torching your entire win.',
+      'Winner’s tilt: loosening up after a good first hour because “I’m playing with profit,” then giving it all back.',
     proTip:
-      'Practice tilt control in Smarter.Poker Mental Game Training Drills (`psy-001`, `psy-014`, `psy-016`) so spotting tilt triggers becomes automatic.',
-    lingoSlugs: ['tilt', 'variance', 'expected-value'],
+      'Use the Smarter.Poker mental game drills to practice spotting tilt before it costs you a hand.',
+    lingoSlugs: ['tilt', 'variance', 'bad-beat'],
     quickCheck: {
       prompt: 'You want to raise the next hand just to win back the pot you lost. What can help right now?',
       options: [
@@ -988,47 +1043,47 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Before playing, pick one skill to practice. After the session, write down one hand you would like to understand better.',
     workedExample:
       'Before sitting down, choose one goal, such as checking the amount to call. Afterwards, find one hand where that habit made a difference.',
-    durationMin: 5,
+    durationMin: 6,
     sections: [
       {
-        heading: 'The 5-Minute Pre-Session Warm-Up',
+        heading: 'A Five-Minute Warm-Up',
         paragraphs: [
-          'Athletes stretch before stepping onto the field; poker players prime their decision brain before seeing Hand #1. Spend just five quiet minutes before every session:',
+          'Spend five quiet minutes before every session:',
         ],
         bullets: [
-          'Minute 1 - Honest Readiness Check: Am I rested, fed, hydrated, and calm? If you are exhausted, angry from work, or distracted, skip the session (or run light play-credit drills instead!).',
-          'Minute 2 - Pick ONE Focus Goal: Choose one concrete habit for today (e.g., "Zero Small Blind cold-calls today" or "Always check SPR on the flop"). Focused single-goal reps upgrade skills 5x faster than vague promises.',
-          'Minute 3-4 - Quick Recall Drill: Run 5 rapid spots in Smarter.Poker Training Games (preflop matrix or pot odds) to wake up your range-and-math muscles.',
-          'Minute 5 - Lock In Your Guardrails: Set your session timer (e.g., 60-90 min blocks) and your hard Stop-Loss trigger before dealing card one.',
+          'Check yourself: Are you rested, fed and calm? If you are exhausted, angry or distracted, skip the session or do some practice drills instead.',
+          'Pick one focus: Choose one habit for today, such as “fold weak hands from early seats” or “count the pot before every call.” One clear goal is easier to practice than several vague ones.',
+          'Warm up: Try a few quick spots in Smarter.Poker training, such as starting hands or pot odds.',
+          'Set your limits: Choose a stop time and the stop-loss from Lesson 5.3.4 before the first hand.',
         ],
       },
       {
-        heading: 'Mid-Session Focus Checks & 10-Minute Post-Session Cool-Down',
+        heading: 'During and After the Session',
         paragraphs: [
-          'Once every 30 minutes at the table, run a 10-second mental check: "Am I still thinking in ranges, checking SPR, and tagging opponents - or am I clicking on autopilot?"',
-          'Right after closing your session, spend 10 minutes cooling down BEFORE looking at your chip result:',
+          'About every 30 minutes, ask yourself: “Am I still thinking through each decision, or am I playing on autopilot?”',
+          'When you finish, spend ten minutes reviewing before you look at the chip result:',
         ],
         bullets: [
-          'Review 2 to 3 marked hands (not 50!) using the 15-Second Hand Logging method in Course 5.4.',
-          'Write one win ("What did I execute well today?") and one leak ("What single spot will I fix next session?") in Smarter.Poker Session Notes.',
-          'Close the books cleanly - leave poker at the table so you return fresh tomorrow.',
+          'Pick two or three hands where you were unsure. You will learn how to record them in Lesson 5.4.2.',
+          'Write one thing you did well and one thing to improve next time in your session notes.',
+          'Then put poker aside so you come back fresh.',
         ],
       },
     ],
     keyTakeaways: [
-      'A 5-minute warm-up (readiness check + 1 focus goal + quick drill + stop-loss lock) puts you in your A-game from Hand #1.',
-      'Check in every 30 minutes to catch autopilot or subtle tilt before it drains chips.',
-      'Review just 2-3 key hands after each session in Session Notes - consistent tiny improvements compound enormously over 30 days.',
+      'Before you play: check how you feel, pick one focus and set your limits.',
+      'During play: check every 30 minutes that you are still thinking, not on autopilot.',
+      'After play: review two or three hands and note one strength and one thing to work on.',
     ],
     mythBuster: {
-      myth: 'Studying poker requires reading 500-page solver charts for three hours every night.',
-      truth: 'A focused 5-minute warm-up and reviewing just 2-3 real hands after each session beats unfocused marathon study every time.',
+      myth: 'Getting better at poker takes hours of study every night.',
+      truth: 'A short warm-up and an honest review of a few hands after each session add up quickly.',
     },
     beginnerTrap:
-      'Playing 5-hour marathon sessions on tired autopilot while staring at your phone - undoing four hours of disciplined play in the final 40 exhausted minutes.',
+      'Playing a very long session while tired and distracted, and giving back what you won in the last hour.',
     proTip:
-      'Pair your warm-up with one daily 5-minute Smarter.Poker Training Game streak - consistent daily reps build unstoppable poker intuition.',
-    lingoSlugs: ['tilt', 'gto', 'exploitative-play'],
+      'Keep your daily practice small and steady. Five focused minutes of training on most days beats one long session a month.',
+    lingoSlugs: ['tilt', 'pot-odds', 'variance'],
     quickCheck: {
       prompt: 'Your practice goal was checking the amount to call. What is a useful note after the session?',
       options: [
@@ -1042,7 +1097,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   },
 
   // ═════════════════════════════════════════════════════════════════════════
-  // COURSE 5.4: THE 30-DAY WINNING PLAYBOOK & 15-SECOND HAND LOGGING
+  // COURSE 5.4: REVIEW HANDS AND PLAY FOR REAL
   // ═════════════════════════════════════════════════════════════════════════
 
   'lesson-5-4-1': {
@@ -1053,47 +1108,58 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Before acting, check your seat, the price, the pot and the hands that could beat you. Repeat the check whenever a new shared card arrives.',
     workedExample:
       'On the flop, say your position, your hand and the price aloud. On the turn, repeat the check with the new card before acting.',
-    durationMin: 6,
+    durationMin: 7,
     sections: [
       {
-        heading: 'Preflop & Flop: The First Half Of Winning ABC Poker',
+        heading: 'Before the Flop',
         paragraphs: [
-          'You do not need fancy solver heroics to crush home games, play-credit Club Arena lobbies, or entry-level live rooms. Running rock-solid ABC fundamentals without major leaks puts you immediately ahead of 85%+ of recreational pools:',
+          'This checklist gathers the course into a few questions you can ask on every hand. You do not need fancy plays to do well against beginner and low-stakes players. Avoiding big mistakes is most of the job.',
         ],
         bullets: [
-          '1. Preflop Discipline: Fold about 75% overall. NEVER open-limp (RFI or Fold). Open about 15% UTG → about 22% HJ → about 28% CO → about 42%+ BTN with one uniform size (2.5BB online / 3BB+1BB per limper live).',
-          '2. Facing Raises: Respect the Gap Concept. 3-Bet or Fold from the Small Blind. Defend Big Blind wider with the 1BB discount; Squeeze over opener + flat-callers.',
-          '3. Instant Flop Scan (3 Seconds): Effective SPR (Low <4 / Med 4-8 / High >10) → Board Texture (Dry vs. Wet) → Your Hand Bucket (1 Monster / 2 Strong Pair / 3 Medium Value / 4 Draw or Air).',
-          '4. Flop Action Rule: Dry High Boards IP = Small High-Frequency C-Bet (25%-33%). Wet Connected Boards = Selective Large C-Bet (66%-75%) with strong value + 8+ out semi-bluffs. Multiway (3+ players) = Honest Value Only!',
+          'Where am I sitting? Early seats need stronger hands. Late seats can play more (Course 3.2).',
+          'What happened before me? Folds, limps or a raise change what you need (Course 3.3).',
+          'Is my hand good enough for this seat and this action? If everyone folded to you, raise or fold rather than limp. Avoid weak hands that are easily dominated, such as king-eight facing a raise.',
+          'How deep are the stacks? Count your stack and your opponent’s in big blinds.',
         ],
       },
       {
-        heading: 'Turn, River & Exploits: Closing Out Winning Pots',
+        heading: 'On Every New Card',
         paragraphs: [
-          'Once the turn and river hit, let math, hand buckets, and player tags guide every chip:',
+          'Ask these again on the flop, the turn and the river:',
         ],
         bullets: [
-          `5. Quick Math Guardrail: Rule of 4 & 2 for draws; Pot Odds Cheat Numbers (${CAP_THIRD_POT_REQ} for 1/3 pot, ${CAP_HALF_POT_REQ} for 1/2 pot, ${CAP_TWO_THIRDS_REQ} for 2/3 pot, ${CAP_FULL_POT_REQ} for full pot); 15:1 Set-Mining Rule.`,
-          '6. Value vs. Pot Control: Fast-play Bucket 1 monsters across 3 streets; Pot-control Bucket 3 medium pairs via Bet-Check-Bet or Check-Call; Thin-value bet safe rivers (about 40%-50% pot) and calmly bet-fold to raises.',
-          '7. Baluga Theorem & Exploits: Fold one pair to passive turn/river raises! Never bluff Calling Stations (value-bet huge); steal relentlessly from Nits; trap/call-down lighter against Maniacs.',
-          '8. Mindset Guardrail: Process over results, zero revenge bluffs, hard 3-buy-in stop-loss, and honest play-credit practice in Smarter.Poker Club Arena.',
+          'What do I have now, and what could beat me? Read the board for pairs, straights and flushes (Course 4.1).',
+          `What does it cost? Compare the call with the pot. Cheat numbers: a one-third pot bet needs you to win ${CAP_THIRD_POT_REQ} of the time, half pot ${CAP_HALF_POT_REQ}, two-thirds pot ${CAP_TWO_THIRDS_REQ} and a full pot bet ${CAP_FULL_POT_REQ}.`,
+          'Who am I playing against? Adjust for calling stations, nits and maniacs (Course 5.1).',
+          'Why would I bet? Name a worse hand that calls (value) or a better hand that folds (bluff). If you cannot name either, check (Course 4.2).',
+        ],
+      },
+      {
+        heading: 'Three Habits That Win the Most',
+        paragraphs: [
+          'Most of your long-term results come from three simple habits.',
+        ],
+        bullets: [
+          'Start with good hands: Tighter starting hands keep you out of trouble.',
+          'Bet your strong hands: Let weaker hands pay you, especially calling stations.',
+          'Respect big raises: When a quiet player suddenly raises big, one pair is often beaten (Lesson 4.3.5).',
         ],
       },
     ],
     keyTakeaways: [
-      'Preflop: Tight about 24% TAG core, zero open-limping, consistent sizing, SB 3-bet-or-fold.',
-      'Flop: Check SPR + Texture + Bucket; Dry = 33% often, Wet = 66%-75% selective, Multiway = honest value.',
-      'Turn/River: Fast-play monsters, pot-control medium pairs, respect low-stakes raises (Baluga), and adapt ruthlessly to player archetypes.',
+      'Before the flop, check your seat, the action before you, your hand and the stacks.',
+      'On every new card, check your hand, what could beat you, the price, your opponent and the purpose of any bet.',
+      'Start with good hands, bet your strong ones and respect big raises.',
     ],
     mythBuster: {
-      myth: 'ABC poker is too basic and predictable to win anymore.',
-      truth: 'At home games, low-stakes live rooms, and Club Arena tables, disciplined ABC poker combined with basic player-type exploits crushes the field because opponents constantly make huge fundamental errors.',
+      myth: 'Simple, solid poker is too predictable to win.',
+      truth: 'At beginner and low-stakes tables, opponents make many basic mistakes. Solid play plus small adjustments to each player is enough to do well over time.',
     },
     beginnerTrap:
-      'Abandoning clean ABC fundamentals to copy wild high-stakes TV bluffs you saw on a livestream.',
+      'Abandoning solid fundamentals to copy wild bluffs from televised high-stakes games.',
     proTip:
-      'Bookmark this 8-point checklist and scan it during Minute 2 of your 5-minute pre-session warm-up until every point becomes second nature.',
-    lingoSlugs: ['rfi', 'c-bet', 'spr', 'value-bet', 'exploitative-play'],
+      'Keep this checklist in your Pocket Cheat Sheet and read it during your warm-up until the questions come automatically.',
+    lingoSlugs: ['rfi', 'pot-odds', 'value-bet', 'exploitative-play'],
     quickCheck: {
       prompt: 'A new turn card appears. Which part of your flop checklist should you revisit?',
       options: [
@@ -1114,33 +1180,35 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Write down the positions, stack sizes, cards and actions in order. Include the amount of each bet so you can reconstruct your decision later.',
     workedExample:
       'Record “button raises to 6, big blind calls.” This preserves both who acted and the amount. “I had a big pot” leaves too little to review.',
-    durationMin: 5,
+    durationMin: 6,
     sections: [
       {
-        heading: 'Record The Action In Order',
+        heading: 'Record the Action in Order',
         paragraphs: [
+          'A good hand note takes about 15 seconds to write between hands. Here is a full example.',
           'The blinds are 1 and 3. You and the big blind start with 300 chips each. You raise to 12 from the cutoff with the ace of hearts and queen of diamonds. The big blind calls and everyone else folds.',
           'The pot is 25 chips, counting the folded small blind. The flop is queen of spades, nine of spades and four of diamonds. The big blind checks. You bet 18 and the big blind calls. The pot is now 61.',
         ],
         cards: { hero: ['Ah', 'Qd'], board: ['Qs', '9s', '4d'] },
       },
       {
-        heading: 'Stop The Note At Your Decision',
+        heading: 'Stop the Note at Your Decision',
         paragraphs: [
           'The turn is the two of clubs. The big blind checks, you bet 45 and the big blind raises to 135. It costs 90 more to call. Your note now contains enough information to replay that decision.',
         ],
         bullets: [
-          'Include both cards, the board and the amount of each bet.',
+          'Include the stakes, both stacks, the seats, your cards, the board and the amount of each bet.',
           'Write a raise as its total, such as “raises to 135.”',
+          'Add a short note on the opponent, such as “quiet, rarely raises.”',
           'Put the result at the end so you can first consider what you knew when you acted.',
-          'Paste or log your 15-second shorthand in /hub/training/session-notes or upload full histories in /hub/training/hand-history-upload for deeper review.',
+          'Save notes in Session Notes, or upload full histories to the Hand History Analyzer for deeper review.',
         ],
       },
     ],
     keyTakeaways: [
-      'Record the starting stacks, seats, cards and actions in order.',
+      'Record the stakes, starting stacks, seats, cards and actions in order.',
       'Include how much it cost to continue when the decision reached you.',
-      'Save key hands in Session Notes (/hub/training/session-notes) or analyze full logs in Hand History Upload (/hub/training/hand-history-upload).',
+      'Log the hands where you were unsure, not just the biggest pots.',
     ],
     mythBuster: {
       myth: 'The winner and the size of the final pot tell the whole story.',
@@ -1160,7 +1228,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         href: '/hub/training/session-notes',
       },
     ],
-    lingoSlugs: ['effective-stack', 'villain', 'range', 'gto'],
+    lingoSlugs: ['effective-stack', 'villain', 'pot-odds', 'showdown'],
     quickCheck: {
       prompt: 'Which note would help you replay a decision later?',
       options: [
@@ -1181,51 +1249,60 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Work through five hands and choose an action before reading the explanation. In each one, name the price or the weaker hand that could call you.',
     workedExample:
       'First identify the strongest hand you can make from the displayed cards. Then compare the price to continue before choosing a practice action.',
-    durationMin: 7,
+    durationMin: 9,
     sections: [
       {
-        heading: 'Capstone Hands 1-3: Dry C-Bet, Wet Fast-Play & Exact Pot Odds',
+        heading: 'Hand 1: A Draw and a Price',
         paragraphs: [
-          'Walk through each real-world scenario slowly and check how every single rule you learned locks together seamlessly:',
-        ],
-        bullets: [
-          `Hand 1 (Dry-Board Range Advantage - 100BB 6-Max): You open A♠ J♦ from Hijack to 2.5BB; Big Blind calls (pot 5.5BB, SPR 17.7). Flop: K♦ 7♣ 2♠ (Dry Static!). You missed completely, yet you hold massive Range Advantage. Best Play: Fire a small 33% pot C-bet (1.8BB). It needs only ${CAP_THIRD_BLUFF_BE} folds to auto-profit, folds out BB’s huge missed range cleanly, and uses the exact same size as your AA/KK/AK!`,
-          `Hand 2 (Fast-Playing A Monster On A Wet Board - 100BB Cash): You call a Cutoff 2.5BB open on the Button with 8♥ 8♣ (15:1+ set-mining depth satisfied!). Flop: J♠ 9♠ 8♦ (Wet Dynamic!). You flopped Bottom Set (Bucket 1 Monster!). Cutoff C-bets 4BB into 6.5BB. Best Play: RAISE immediately to about 13BB! Never slow-play sets on J-9-8 two-tone - charge every overpair, Jx, straight draw, and spade flush draw to build a 100BB pot!`,
-          `Hand 3: You have A♥ 5♥ on K♥ 9♦ 4♥ 2♣. The pot was 30 big blinds and your opponent bets 10. Calling 10 would make the pot 50, so you need ${CAP_THIRD_POT_REQ} equity to break even if there is no more betting or rake. Nine unseen hearts make a flush. Three non-heart threes also make a straight. Which of these cards wins depends on the other hand.`,
+          `You have A♥ 5♥ on K♥ 9♦ 4♥ 2♣. The pot was 30 big blinds and your opponent bets 10. Calling 10 would make the pot 50, so you need to win ${CAP_THIRD_POT_REQ} of the time to break even if there is no more betting.`,
+          'Nine unseen hearts make a flush. Three non-heart threes also make a straight. Which of these cards wins depends on the other hand.',
         ],
         cards: { hero: ['Ah', '5h'], board: ['Kh', '9d', '4h', '2c'] },
         mathBox: {
-          formula: 'Hand 3: count cards that complete a flush or a straight',
+          formula: 'Hand 1: count cards that complete a flush or a straight',
           inputs: 'Four hearts are visible. Count the nine remaining hearts and only the three non-heart threes, since the three of hearts already counts.',
           result: `12 of 46 unseen cards complete a flush or straight, about ${pct(12 / 46)}. The chance of completing a draw and the chance of winning the pot can differ.`,
         },
       },
       {
-        heading: 'Capstone Hands 4-5: Pot Control & Thin River Value',
+        heading: 'Hand 2: A Small Bet on a Dry Flop',
         paragraphs: [
-          'Now apply Bucket 3 discipline and thin value extraction to close out the first five capstone hands:',
+          'You raise A♠ J♦ from the hijack to 2.5 big blinds and the big blind calls. The pot is 5.5. The flop is K♦ 7♣ 2♠: no flush draw and few straight draws.',
+          `You missed, but the big blind often missed too. A small bet of about one-third pot (1.8) only needs them to fold ${CAP_THIRD_BLUFF_BE} of the time to break even, and many of their hands will fold.`,
         ],
-        bullets: [
-          'Hand 4 (Pot Control With Medium Showdown Value): You open Q♠ T♠ on the Button, BB calls. Flop: Q♦ 8♣ 3♠. You C-bet 33% pot (Bucket 2/3), BB calls. Turn: 4♥ (brick), BB checks. With Top Pair Medium-Weak Kicker in a high-SPR single-raised pot, Best Play: CHECK BACK the turn! You keep the pot medium, dodge check-raises, induce river bluffs from 97/J9/JT, and set up an easy river decision.',
-          'Hand 5 (Thin River Value + Bet-Fold): Continuing Hand 4 after your turn check-back, the river lands the 2♦ (ace-five and six-five can now make straights) and BB checks again. Best Play: Make a THIN VALUE BET of about 45%-50% pot! Worse Queens (Q9, Q7), Eights (A8, K8, 98), and 55-77 call happily - and if a passive BB suddenly check-raises the river, snap-fold calmly (Bet-Fold!).',
+        cards: { hero: ['As', 'Jd'], board: ['Kd', '7c', '2s'] },
+      },
+      {
+        heading: 'Hand 3: Three of a Kind on a Busy Board',
+        paragraphs: [
+          'You call a raise on the button with 8♥ 8♣. The flop is J♠ 9♠ 8♦, and you have three eights. The raiser bets 4 into 6.5.',
+          'Raise. Jacks, nines, straight draws and spade draws may all call, and the next card could complete a draw. Building the pot now gets paid by those hands. Some hands, such as queen-ten, already beat you, so watch how the opponent responds.',
         ],
-        cards: ['Qs', 'Ts', 'Qd', '8c', '3s', '4h', '2d'],
+        cards: { hero: ['8h', '8c'], board: ['Js', '9s', '8d'] },
+      },
+      {
+        heading: 'Hands 4 and 5: Keep the Pot Small, Then Bet the River',
+        paragraphs: [
+          'Hand 4: You open Q♠ T♠ on the button and the big blind calls. The flop is Q♦ 8♣ 3♠. You bet small and get called. The turn is the 4♥ and the big blind checks. Checking back keeps the pot manageable with top pair and a medium kicker, as Lesson 4.3.4 taught.',
+          'Hand 5: The river is the 2♦ and the big blind checks again. Ace-five and six-five now make straights, but weaker queens, eights and small pairs can still call. A medium value bet of about half the pot is reasonable. If this passive player suddenly raises, fold.',
+        ],
+        cards: { hero: ['Qs', 'Ts'], board: ['Qd', '8c', '3s', '4h', '2d'] },
       },
     ],
     keyTakeaways: [
-      'Hand 1: Dry K-7-2 rainbow favors the preflop raiser → small 33% C-bet at high frequency.',
-      'Hand 2: Flopped sets on wet J-9-8 two-tone fast-play immediately - raise to build the pot and charge draws.',
-      `Hand 3-5: Compare the price of a call with the hands that could win, pot-control vulnerable top pairs on the turn, and harvest thin 45%-50% river value on safe bricks.`,
+      'Hand 1: Count only unseen cards that help, then compare that chance with the price.',
+      'Hand 2: On a dry flop the preflop raiser can often win with a small bet.',
+      'Hands 3 to 5: Build the pot with strong hands on busy boards, keep it small with medium hands, and look for a river value bet when worse hands can call.',
     ],
     mythBuster: {
-      myth: 'Every single hand in poker requires a totally unique, memorized solution.',
-      truth: 'Notice how all five capstone hands were solved effortlessly using the exact same five principles: Range Advantage, Board Texture, Pot Odds, Pot Control, and Thin Value.',
+      myth: 'Every poker hand needs its own memorized answer.',
+      truth: 'These five hands used the same few ideas: the price of a call, board texture, betting for value and keeping the pot small with medium hands.',
     },
     beginnerTrap:
-      'Slow-playing Hand 2 (88 on J♠ 9♠ 8♦) by just calling the flop, letting a spade or Ten peel off for cheap and killing your 100BB payday.',
+      'Just calling the flop with three eights on J♠ 9♠ 8♦ and letting a spade or a ten arrive for free.',
     proTip:
-      'Replay all five of these spots mentally while picturing your opponent’s Range Funnel narrowing from preflop to river.',
-    lingoSlugs: ['c-bet', 'pot-odds', 'thin-value-bet', 'spr'],
+      'For each hand, say your answer out loud before reading the explanation. Then compare your reason with the one given.',
+    lingoSlugs: ['outs', 'pot-odds', 'c-bet', 'thin-value-bet'],
     quickCheck: {
       prompt: 'You hold two eights on jack-nine-eight with two spades. Why might you raise a flop bet?',
       options: [
@@ -1246,45 +1323,45 @@ export const PHASE_5_LESSONS = withTransferExamples({
       'Compare how your choice changes against different opponents and stack sizes. A fold is a decision you can explain, too.',
     workedExample:
       'In one practice hand a frequent caller bets, and in another a selective player raises. Explain what new information each action gives you.',
-    durationMin: 7,
+    durationMin: 9,
     sections: [
       {
-        heading: 'Capstone Hands 6-8: Multiway Discipline, Station Value & Baluga Fold',
+        heading: 'Hands 6 to 8: Read the Players',
         paragraphs: [
-          'Now apply Phase 4 and Phase 5 exploits to five high-impact situations every winning player faces weekly:',
+          'These hands use Phase 4 and Course 5.1 together.',
         ],
         bullets: [
-          'Hand 6 (Multiway C-Bet Discipline): You open A♣ K♠ from UTG (live 1/2) and get THREE callers (HJ, BTN, BB). Flop: T♦ 8♥ 6♦ (4-way wet!). BB checks to you. Best Play: CHECK and give up cleanly! Against three opponents on T-8-6 two-tone, someone almost certainly holds a pair, two pair, or big draw - save your C-bet chips!',
-          'Hand 7 (Crushing A Calling Station): Heads-up against a proven loose Calling Station on A♠ 9♣ 4♦ 6♥ 2♠ holding A♦ J♣. You bet 70% flop and 75% turn, getting snap-called both times. River checks to you. Best Play: Fire a FAT 80%-90% pot river value bet! Never fear monsters under the bed against a Station - worse Aces (AT-A2) and 9x pay off big bets relentlessly!',
-          'Hand 8 (The Pro Baluga Fold): 100BB deep against a tight-passive player. You hold K♠ K♥ on Q♦ 8♣ 5♠ 3♥. You bet flop (called) and fire 66% pot on the turn - and the tight-passive player suddenly check-raises 3.5x! Best Play: FOLD Pocket Kings calmly! Tight-passive turn check-raises at deep SPR are almost pure sets (88, 55, 33) and Q8 two pair. Saving 70BB here is pure gold.',
+          'Hand 6: You raise A♣ K♠ from an early seat and three players call. The flop is T♦ 8♥ 6♦ and it is checked to you. Check. With three opponents on a connected board, someone probably has a pair or a strong draw, and a bluff needs all three to fold.',
+          'Hand 7: Against a calling station, you hold A♦ J♣ on A♠ 9♣ 4♦ 6♥ 2♠. They called your flop and turn bets and check the river. Bet big for value. Weaker aces and nines will often call.',
+          'Hand 8: You hold K♠ K♥ on Q♦ 8♣ 5♠ 3♥ with deep stacks. A tight, passive player called your flop bet, then check-raises your turn bet. Folding is often right. This player rarely raises without two pair or three of a kind.',
         ],
-        cards: ['Ks', 'Kh', 'Qd', '8c', '5s', '3h'],
+        cards: { hero: ['Ks', 'Kh'], board: ['Qd', '8c', '5s', '3h'] },
       },
       {
-        heading: 'Capstone Hands 9-10: Short-Stack Push/Fold & Bubble ICM Survival',
+        heading: 'Hands 9 and 10: Tournament Spots',
         paragraphs: [
-          'Finally, lock in your Tournament (MTT) graduation instincts across both short-stack aggression and ICM survival:',
+          'These two hands use Course 5.2.',
         ],
         bullets: [
-          'Hand 9 (MTT 10BB Button Shove): Mid-late tournament with 1BB Big Blind Ante. Action folds to you on the Button with 10BB holding K♥ 8♥. Best Play: OPEN-SHOVE all-in for 10BB! Winning 2.5BB uncontested grows your stack by +25% immediately, and when called you hold live flush/King equity realizing 100% of all five board cards.',
-          `Hand 10 (MTT Money Bubble ICM Fold): 4 players left, top 3 paid (50/30/20). You sit comfortably in 2nd place (3,000 chips), a micro short stack sits on 500 chips, and the Chip Leader (4,500) shoves all-in from the Button. You look down at A♦ J♠ in the Big Blind. Best Play: DISCIPLINED ICM FOLD! Even though AJo would be a snap-call in a cash game or pure Chip EV spot, our exact ICM formula demands ${BUBBLE_ICM_REQ} equity here - let the 500-chip stack bust first and lock up the money!`,
+          'Hand 9: In a tournament with a big blind ante, everyone folds to you on the button with K♥ 8♥ and 10 big blinds. Shove. Winning the 2.5 big blinds in the middle grows your stack by 25%, and if called you still see all five cards.',
+          `Hand 10: Four players remain and three are paid. You have 3,000 chips in the big blind, a short stack has 500, and the 4,500-chip chip leader shoves from the button. You hold A♦ J♠. Fold. Ace-jack would be a fine call in a plain chip fight, but here you need to win about ${BUBBLE_ICM_REQ} of the time, and the short stack may be knocked out first.`,
         ],
-        cards: ['Kh', '8h', 'Ad', 'Js'],
+        cards: { hero: ['Ad', 'Js'] },
       },
     ],
     keyTakeaways: [
-      'Hand 6-7: Check pure air multiway; hammer fat 3-street value against Calling Stations.',
-      'Hand 8: Trust the Baluga Theorem and make disciplined one-pair folds against tight-passive turn/river check-raises.',
-      `Hand 9-10: Shove wide at 10BB on the Button with antes; fold marginal Chip-EV calls on the money bubble when ICM demands ${BUBBLE_ICM_REQ}!`,
+      'Hands 6 and 7: Give up with nothing against several opponents, and bet big for value against a calling station.',
+      'Hand 8: A sudden raise from a tight, passive player can mean one pair, even kings, is beaten.',
+      `Hands 9 and 10: Shove short stacks from late seats, and fold close calls on the bubble when they need about ${BUBBLE_ICM_REQ}.`,
     ],
     mythBuster: {
-      myth: 'Winning poker is mostly about making heroic river bluffs and insane soul-read calls.',
-      truth: 'Look at Hands 1-10: almost all long-term profit comes from mundane, repeatable discipline - folding multiway misses, value-betting stations big, folding to passive turn raises, shoving 10BB Buttons, and respecting ICM.',
+      myth: 'Winning poker is mostly about big bluffs and amazing reads.',
+      truth: 'Look at these hands again: most of the profit came from steady habits, such as giving up with nothing, value betting callers, folding to quiet players’ raises and respecting the bubble.',
     },
     beginnerTrap:
-      'Calling off AJo in Hand 10 on the bubble because "Ace-Jack is too strong to fold against a Button shove," bubbling out in 4th while a 500-chip stack laughs into the money.',
+      'Calling with ace-jack in Hand 10 because it feels too strong to fold, and finishing fourth with nothing while the 500-chip stack reaches the prizes.',
     proTip:
-      'You are now ready for the Training Wheels OFF 10-Hand Felt Lab Graduation Match and the Day 30 Capstone Exam - apply these exact 10 decision habits!',
+      'Practice similar spots in the Felt Lab, then move on to the graduation lesson and the final exam.',
     lingoSlugs: ['exploitative-play', 'icm', 'fold-equity', 'value-bet'],
     quickCheck: {
       prompt: 'You hold ace-king on ten-eight-six against three opponents. What makes a bluff less likely to win immediately?',
@@ -1301,61 +1378,108 @@ export const PHASE_5_LESSONS = withTransferExamples({
   'lesson-5-4-5': {
     id: 'lesson-5-4-5',
     phaseNumber: 5,
-    headline: 'Try Omaha’s Two-Card Rule',
+    headline: 'Play Your First Real Session',
     summary:
-      'In four-card Omaha, you receive four private cards. You must use exactly two of them and exactly three shared cards to make your five-card hand.',
+      'Bring the whole course to one real game. Plan your budget, stakes and focus before you sit down, run your checklist on every hand, stop at your limits and review a few decisions afterward.',
     workedExample:
-      'You have only one spade among four private Omaha cards, and the board has four spades. You cannot make a flush because your hand must use two private cards.',
-    durationMin: 5,
+      'Before a 1/2 cash game, you set aside money you can afford to lose, decide to stop after two hours or after losing one buy-in, and choose one focus: fold weak hands from early seats. You play, stop on time and write down two hands to review.',
+    durationMin: 10,
     sections: [
       {
-        heading: 'The #1 Ironclad Rule Of PLO: MUST Use EXACTLY 2 Hole Cards + 3 Board Cards',
+        heading: 'The Whole Course in One Session',
         paragraphs: [
-          'In Texas Hold’em, you are dealt 2 hole cards and may use 2, 1, or even 0 of them to make your best 5-card hand. In Pot-Limit Omaha (PLO), every player is dealt FOUR hole cards - and there is ONE mandatory law that trips up 99% of Hold’em converts:',
-          'YOU MUST USE EXACTLY TWO OF YOUR FOUR HOLE CARDS AND EXACTLY THREE OF THE FIVE COMMUNITY BOARD CARDS. Never 1 hole card, never 3 hole cards, never 4 hole cards, never 0 hole cards - ALWAYS EXACTLY 2 FROM YOUR HAND + 3 FROM THE BOARD!',
+          'Thirty days ago you started by learning to read a card. Today you can sit down at a real table and play a full session with a plan. Every phase gave you one part of that plan:',
         ],
         bullets: [
-          'Classic Rookie Misread #1 (The Fake Flush): Board shows A♠ K♠ 9♠ 4♠ 2♦ (FOUR spades on board!). You hold Q♠ J♥ T♦ 7♣ (only ONE spade in your hand). Do you have a flush? NO!! Because you MUST use TWO cards from your hand, you can only use at most three spades from the board + your one spade = 4 spades (not a flush!). You need TWO spades in your hand to make a flush in PLO!',
-          'Classic Rookie Misread #2 (Cannot Play Four Board Cards): Board shows 8♣ 8♦ 8♥ 8♠ K♣ (quad Eights on the board!). You hold A♠ Q♦ J♥ T♣. In Hold’em you would play Quad Eights with an Ace kicker. In PLO you MUST use 2 hole cards + 3 board cards, so you can use at most THREE of the board’s Eights (8♣ 8♦ 8♥) plus two cards from your hand (A♠ Q♦) - giving you ONLY Three of a Kind (Trip Eights), NOT Quads!',
-          'Exact Rule Check: Always pick TWO cards from your 4-card hand + THREE cards from the 5-card board = 5-card hand. Zero exceptions!',
+          'Phase 1: The cards, hand rankings, blinds, the deal, the five actions, chips in big blinds and where you sit.',
+          'Phase 2: The language of the table, how to act clearly in a live game, good manners and what to expect on your first visit.',
+          'Phase 3: Which starting hands to play from each seat, what to do when someone raises, and how to work out the price of a call.',
+          'Phase 4: Reading the flop, turn and river, betting with a purpose, and knowing when to slow down or fold.',
+          'Phase 5: Reading opponents, tournament stacks, budgets, tilt and reviewing your hands.',
         ],
-        cards: { hero: ['Qs', 'Jh', 'Td', '7c'], board: ['As', 'Ks', '9s', '4s', '2d'], caption: 'Choose two of your four cards and three from the board. You have only one private spade.' },
       },
       {
-        heading: '3 Fast Ways PLO Plays Differently From Hold’em',
+        heading: 'Before You Sit Down',
         paragraphs: [
-          'Besides the "Exactly 2 + 3" rule, remember three instant strategic shifts if you ever sit in a PLO play-credit table inside Smarter.Poker Club Arena:',
+          'Make your plan at home, when nothing is at stake yet.',
         ],
         bullets: [
-          '1. Pot-Limit Betting Cap: You cannot shove 100BB over a 1BB blind preflop - to find the maximum, first match the bet. You may then raise by the amount in the pot after your call.',
-          '2. Equities Run Much Closer Preflop: Even A♠ A♥ K♠ K♥ (the best starting hand in PLO) is only around a 60% favorite against a strong connected double-suited hand like J♦ T♦ 9♣ 8♣ - not 82% like AA vs KK in Hold’em!',
-          '3. Play For THE NUTS, Not One Pair: With four hole cards each (6 two-card combos per player!), one pair rarely wins big pots in PLO. Hunt Nut Flushes, Nut Straights, Top Sets, and giant 16-to-20-out wrap straight draws!',
+          'Budget: Use the budget from Lesson 5.3.1. For a real-money game, it must be money you can afford to lose, never money meant for rent, bills, food or savings.',
+          'Game and stakes: Choose the smallest game that is available to you, where one buy-in is a small part of that budget. A cash game lets you leave between hands. A tournament needs several free hours.',
+          'Limits: Write down a stop time and a stop-loss, such as one or two buy-ins.',
+          'One focus: Pick one skill for the session, such as folding weak hands from early seats.',
+          'Readiness: If you are tired, upset or rushed, wait for another day.',
+        ],
+      },
+      {
+        heading: 'At the Table',
+        paragraphs: [
+          'Choose a comfortable table and watch a hand before you take your seat (Lesson 5.1.5). Then follow the same routine on every hand:',
+        ],
+        bullets: [
+          'Run the hand checklist from Lesson 5.4.1 before every action.',
+          'Play tight from early seats and open more hands near the button, where you act last after the flop.',
+          'Value bet your good hands against calling stations, and do not bluff them.',
+          'Facing big, unexpected aggression without a strong hand, fold. A quiet player’s sudden raise usually means strength.',
+          'Track the pot so you always know the price before you call.',
+          'Say your action clearly, move your chips in one motion, and ask the dealer whenever you are unsure of a rule or the amount (Phase 2).',
+        ],
+      },
+      {
+        heading: 'When to Stop',
+        paragraphs: [
+          'Stop when you reach your stop time or your stop-loss, whatever just happened. Stop early if you notice tilt: chasing a lost pot, acting fast, feeling angry, or feeling unbeatable after a big win (Lesson 5.3.4).',
+          'You can play well and still lose a session. Variance is real, and one session tells you almost nothing about your skill (Lesson 5.3.2). If playing stops being fun or feels hard to control, take a break. Lesson 5.3.4 lists free, confidential help.',
+        ],
+      },
+      {
+        heading: 'After the Session',
+        paragraphs: [
+          'Spend ten minutes before you think about the final result:',
+        ],
+        bullets: [
+          'Record two or three hands where you were unsure, using the format from Lesson 5.4.2.',
+          'Grade each one by the decision you made with what you knew, not by the result (Lesson 5.3.3).',
+          'Write one thing you did well, one thing to improve and your focus for next time.',
+        ],
+      },
+      {
+        heading: 'Keep Growing',
+        paragraphs: [
+          'Graduating is the start of your poker journey, not the end. Players keep improving the same way you learned here: a little practice, honest review and one focus at a time.',
+        ],
+        bullets: [
+          'Keep practicing in Smarter.Poker training games and at Club Arena tables with play credits.',
+          'Review your hands in Session Notes and the Hand History Analyzer.',
+          'Revisit the Pocket Cheat Sheet and reread any lesson that matches a mistake you keep making.',
+          'Move up in stakes only when your budget comfortably allows it, and move down without hesitation when it does not.',
         ],
       },
     ],
     keyTakeaways: [
-      'PLO Ironclad Law: You MUST ALWAYS use EXACTLY 2 of your 4 hole cards + EXACTLY 3 of the 5 board cards.',
-      'Holding only one spade on a 4-spade board is NEVER a flush in PLO - you must hold TWO spades in your hand.',
-      'PLO is a Pot-Limit drawing game where equities run closer and winning big pots requires hunting the NUTS (nut flushes, top sets, nut wraps), not bare one-pair hands.',
+      'Plan before you play: a budget you can afford to lose, small stakes, a stop time, a stop-loss and one focus.',
+      'At the table, run your checklist on every hand, play tight from early seats, value bet callers and respect big raises.',
+      'Stop at your limits or at the first sign of tilt, then review a few hands by their decisions, not their results.',
+      'Nobody wins every session, and no course can promise profit. Keep practicing, reviewing and learning.',
     ],
     mythBuster: {
-      myth: 'If the PLO board puts four hearts on the felt and I hold the Ace of hearts, I have the Nut Flush.',
-      truth: 'False! In PLO you MUST use EXACTLY 2 hole cards + 3 board cards. Holding only one heart means you have NO flush at all - you need TWO hearts in your hand to make a flush!',
+      myth: 'After finishing a course, I should win my first real session.',
+      truth: 'Even good decisions lose sessions because of variance. Judge your first session by how well you followed your plan, not by the money.',
     },
     beginnerTrap:
-      'Stacking off 100BB in PLO with bare Pocket Aces (one pair) on a wet connected flop like J♥ T♣ 8♥ where opponents routinely hold two pair, sets, or 20-out straight-plus-flush wraps.',
+      'Sitting down without a stop-loss and deciding when to leave only after you are losing. Make that decision at home, before the first hand.',
     proTip:
-      'Congratulations on reaching Lesson 5.4.5 - Day 30 of the Zero-To-Hero Poker Academy! Whenever you are ready to try PLO after earning your Hold’em Graduate Certificate, rehearse risk-free at Smarter.Poker play-credit Club Arena tables first.',
-    lingoSlugs: ['showdown', 'equity', 'outs', 'wet-board'],
+      'Write your plan on a small card or in your phone notes before you leave home: budget, stop time, stop-loss and today’s focus. Read it once more when you sit down.',
+    lingoSlugs: ['buy-in', 'cash-game', 'tilt', 'variance'],
     quickCheck: {
-      prompt: 'In four-card Omaha, the board has four spades and you hold only one spade. Can you make a spade flush?',
+      prompt: 'During your first real session, you reach the stop-loss you set before you sat down, and you feel sure the next hour will win it back. What does your plan say?',
       options: [
-        'No. You need two spades in your hand on this board.',
-        'Yes. Use one spade from your hand and four from the board.',
-        'Yes. Use every board card plus any private card.',
+        'End the session and review a few hands later.',
+        'Stay until you are even again.',
+        'Move to a bigger game to recover faster.',
       ],
       answerIndex: 0,
-      feedback: 'Omaha uses exactly two private cards and three board cards. With only one private spade, you can use at most four spades in your five-card hand.',
+      feedback: 'You set the limit before the session so that a losing streak would not decide for you. Stop, then review your decisions later.',
     },
   },
 });

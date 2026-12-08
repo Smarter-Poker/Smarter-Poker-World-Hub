@@ -8,14 +8,14 @@ export const FOUNDATION_DRILLS = {
     reason: 'Your ace pairs the ace on the table. Their queen pairs the queen on the table. A pair of aces beats a pair of queens.',
   },
   check: {
-    title: 'Check Your Big Blind', lesson: 'lesson-1-3-3', hero: ['8h', '5c'], board: [], flop: ['Kd', '6s', '2h'],
+    title: 'Check Your Big Blind', lesson: 'lesson-1-1-5', hero: ['8h', '5c'], board: [], flop: ['Kd', '6s', '2h'],
     pot: 4, prompt: 'The blinds are 1 and 2. You posted 2. The small blind added 1 to match you. How can you see the flop for free?',
     choices: [['check', 'Check · Add 0'], ['raise', 'Raise To 4 · Add 2']],
     correct: 'check', reason: 'You already matched the highest bet. Checking keeps both players in and puts no more chips into the pot.',
     alternative: 'Raising to 4 is legal, but it costs you another 2. The opponent calls those 2 in this example.',
   },
   fold: {
-    title: 'Make a Good Fold', lesson: 'lesson-1-3-3', hero: ['Qh', 'Jh'], opponent: ['As', 'Ad'],
+    title: 'Make a Good Fold', lesson: 'lesson-1-1-5', hero: ['Qh', 'Jh'], opponent: ['As', 'Ad'],
     board: ['Kd', '7h', '2h', '4s'], river: '9h', pot: 20, bet: 60,
     prompt: 'Your opponent goes all-in for 60 into a pot of 20. You have 60 left. You think you need a heart to win. Which decision keeps those chips?',
     choices: [['fold', 'Fold · Add 0'], ['call', 'Call · Add 60']], correct: 'fold',

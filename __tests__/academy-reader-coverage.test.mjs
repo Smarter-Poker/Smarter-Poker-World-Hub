@@ -54,7 +54,7 @@ test('all one hundred transfer questions have different worked retries in both p
     assert.equal(practice.question.retryExample, question.retryExample);
   }
   assert.equal(retries.size, 100);
-  assert.match(getTransferExample('lesson-1-3-3').retryExample, /bets 9/);
+  assert.match(getTransferExample('lesson-1-1-5').retryExample, /bets 9/);
   assert.match(getTransferExample('lesson-1-2-3').retryExample, /four nines and ace/);
   assert.match(getTransferExample('lesson-4-4-5').retryExample, /30%/);
   for (const name of ['LessonCanvas', 'AcademyTransferCheck']) {
@@ -65,7 +65,7 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  assert.equal(catalog.slice(1).flat().length, 1130);
+  assert.equal(catalog.slice(1).flat().length, 1127);
   for (const [opening, ...rest] of catalog) {
     assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {

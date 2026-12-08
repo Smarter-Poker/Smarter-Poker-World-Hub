@@ -2062,16 +2062,16 @@ export const LESSON_SPOT_MAP = Object.freeze({
   'lesson-2-3-3': { packId: 'live-rules', handId: 'lr-5', note: 'Keep your cards protected under a chip and never fold to table talk.' },
   'lesson-2-4-3': { packId: 'live-rules', handId: 'lr-6', note: 'Track the pot street by street and table both cards face up at showdown.' },
   'lesson-2-4-4': { packId: 'multiway', handId: 'mw-3', note: 'Play a pot with a straddle, an optional extra blind.' },
+  'lesson-2-4-1': { packId: 'plo', handId: 'plo-1', note: 'Check the game first: in Omaha you use exactly two of your cards.' },
   'lesson-3-1-4': { packId: 'nine-max', handId: 'nm-6', note: 'Practice letting go when one pair is second best.' },
   'lesson-3-2-1': { packId: 'nine-max', handId: 'nm-2', note: 'Be the first player to raise with a strong pair.' },
   'lesson-3-4-1': { packId: 'nine-max', handId: 'nm-5', note: 'Count the cards that help you and compare them with the price.' },
   'lesson-3-4-4': { packId: 'nine-max', handId: 'nm-4', note: 'Call cheaply with a small pair and look for three of a kind.' },
   'lesson-4-2-5': { packId: 'multiway', handId: 'mw-4', note: 'Play a flop against two opponents.' },
-  'lesson-4-4-1': { packId: 'multiway', handId: 'mw-5', note: 'Play a strong draw in a big pot.' },
+  'lesson-4-4-2': { packId: 'multiway', handId: 'mw-5', note: 'Play a strong draw in a big pot.' },
   'lesson-5-2-2': { packId: 'bubble', handId: 'bub-1', note: 'Count your stack in big blinds and decide to push or fold.' },
   'lesson-5-2-3': { packId: 'bubble', handId: 'bub-3', note: 'Play a short stack from the small blind.' },
   'lesson-5-2-4': { packId: 'bubble', handId: 'bub-2', note: 'Feel the bubble: fold a good hand to stay in for the prizes.' },
-  'lesson-5-4-5': { packId: 'plo', handId: 'plo-1', note: 'Try the Omaha rule: exactly two of your cards.' },
 });
 
 /**
