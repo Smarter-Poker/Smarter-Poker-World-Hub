@@ -484,7 +484,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         bullets: [
           'Deep (about 60 big blinds or more): Play much like a cash game. Small pairs and suited connectors can be worth playing because a big hand can win a big pot.',
           'Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Against a player who opens very often, moving all-in over their raise can win the pot. This is called a re-steal.',
-          'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 15 big blinds, moving all-in or folding becomes the main choice.',
+          'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 12 big blinds (up to about 14 with antes), moving all-in or folding becomes the main choice.',
           'Danger (under 10 big blinds): There is no room to raise and then fold. When everyone folds to you, moving all-in with a reasonable hand is usually better than waiting.',
         ],
         mathBox: {

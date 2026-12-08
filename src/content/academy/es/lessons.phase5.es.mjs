@@ -422,7 +422,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         bullets: [
           'Profundo (unas 60 ciegas grandes o más): juega de forma parecida a una partida de efectivo. Los pares pequeños y los conectores del mismo palo pueden valer la pena porque una mano grande puede ganar un bote grande.',
           'Mediano (unas 25 a 60 ciegas grandes): abre un poco más pequeño, alrededor de dos ciegas grandes. Las cartas altas fuertes ganan valor. Contra un jugador que abre muy a menudo, ir all-in sobre su subida puede ganar el bote. Esto se llama re-steal (contrarrobo).',
-          'Corto (unas 10 a 25 ciegas grandes): los pares y las cartas altas fuertes son lo que más importa. Las manos que necesitan ayuda de la mesa pierden valor. Por debajo de unas 15 ciegas grandes, ir all-in o retirarte pasa a ser la decisión principal.',
+          'Corto (unas 10 a 25 ciegas grandes): los pares y las cartas altas fuertes son lo que más importa. Las manos que necesitan ayuda de la mesa pierden valor. Por debajo de unas 12 ciegas grandes (hasta unas 14 con antes), ir all-in o retirarte pasa a ser la decisión principal.',
           'Peligro (menos de 10 ciegas grandes): no hay margen para subir y luego retirarte. Cuando todos se retiran hasta ti, ir all-in con una mano razonable suele ser mejor que esperar.',
         ],
         mathBox: {
