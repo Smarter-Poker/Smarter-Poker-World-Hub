@@ -170,9 +170,9 @@ export const COLORBLIND_SUIT_META: Record<
     { fg: string; bg: string; symbol: string; badge: 'S' | 'H' | 'D' | 'C'; label: string; badgeRadius: number }
 > = {
     spades: { fg: '#0F172A', bg: '#E2E8F0', symbol: '♠', badge: 'S', label: 'Spades', badgeRadius: 4 },
-    hearts: { fg: '#DC2626', bg: '#FECACA', symbol: '♥', badge: 'H', label: 'Hearts', badgeRadius: 8 },
+    hearts: { fg: '#B91C1C', bg: '#FEE2E2', symbol: '♥', badge: 'H', label: 'Hearts', badgeRadius: 8 },
     diamonds: { fg: '#1D4ED8', bg: '#BFDBFE', symbol: '♦', badge: 'D', label: 'Diamonds', badgeRadius: 2 },
-    clubs: { fg: '#0D9488', bg: '#CCFBF1', symbol: '♣', badge: 'C', label: 'Clubs', badgeRadius: 4 },
+    clubs: { fg: '#0F766E', bg: '#CCFBF1', symbol: '♣', badge: 'C', label: 'Clubs', badgeRadius: 4 },
 };
 
 // ============================================================================

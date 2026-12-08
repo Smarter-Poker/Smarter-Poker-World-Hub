@@ -392,3 +392,33 @@ test('motion respects prefers-reduced-motion', () => {
     }
   }
 });
+
+// 2026-12-09: the colour-blind and four-colour decks drew hearts at 3.34:1
+// (#DC2626 on #FECACA), clubs at 3.32:1 (#0D9488 on #CCFBF1) and four-colour
+// diamonds at 4.10:1 (#0284C7 on white). Every suit ink now clears AA on the
+// face it is printed on, in all three places that draw a card.
+test('every suit colour on a light card face meets WCAG AA in every deck style', async () => {
+  const { getSuitPalette } = await import('../src/lib/academy/academyPrefs.js');
+  const failures = [];
+  for (const suit of ['s', 'h', 'd', 'c']) {
+    for (const [fourColor, colorBlind] of [[false, false], [true, false], [true, true]]) {
+      const p = getSuitPalette(suit, fourColor, true, colorBlind);
+      const face = /^#/.test(p.bg) ? p.bg : '#FFFFFF';
+      const ratio = contrast(p.fg, face);
+      if (ratio < 4.5) failures.push(`${suit} fourColor=${fourColor} colorBlind=${colorBlind}: ${p.fg} on ${face} = ${ratio.toFixed(2)}:1`);
+    }
+  }
+  for (const [file, re] of [
+    ['src/components/sandbox/TableCard.jsx', /color: '(#[0-9A-F]{6})', bg: '(#[0-9A-F]{6})'/gi],
+    ['src/components/training/Card.tsx', /fg: '(#[0-9A-F]{6})', bg: '(#[0-9A-F]{6})'/gi],
+  ]) {
+    const text = read(file);
+    const pairs = [...text.matchAll(re)];
+    assert.ok(pairs.length >= 4, `${file} still declares its colour-blind suit faces`);
+    for (const [, fg, bg] of pairs) {
+      const ratio = contrast(fg, bg);
+      if (ratio < 4.5) failures.push(`${file}: ${fg} on ${bg} = ${ratio.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(failures, []);
+});
