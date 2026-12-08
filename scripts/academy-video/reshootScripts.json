@@ -3,8 +3,8 @@
     "slug": "meet-the-cards",
     "status": "new",
     "title": "Meet The Cards: Rank, Suit And Your Best Five",
-    "lessons": [
-      "lesson-1-1-1"
+    "topics": [
+      "meet-the-cards"
     ],
     "reason": "Lesson 1.1.1 has no worked-example clip of its own: it borrows hand-rankings-ladder, which teaches the whole hand ladder that lesson 1 deliberately leaves to course 1.2 and says \"showdown\" before lesson 1.1.2 teaches it.",
     "transcript": [
@@ -23,10 +23,10 @@
     "slug": "deal-to-pot",
     "status": "reshoot",
     "title": "One Hand From Deal To Pot",
-    "lessons": [
-      "lesson-1-1-2",
-      "lesson-1-1-3",
-      "lesson-1-1-4"
+    "topics": [
+      "how-a-hand-is-won",
+      "find-button-and-blinds",
+      "follow-the-deal"
     ],
     "reason": "Plays first in lesson 1.1.2 but names the dealer button, small blind and big blind (taught 1.1.3) and a king kicker (taught 1.2.1) without defining them, and says \"pocket fives\" before pocket pairs are taught.",
     "transcript": [
@@ -45,9 +45,9 @@
     "slug": "best-five",
     "status": "reshoot",
     "title": "Which Five Cards Win?",
-    "lessons": [
-      "lesson-1-2-3",
-      "lesson-1-2-4"
+    "topics": [
+      "best-five-cards",
+      "break-a-tie"
     ],
     "reason": "Half the narration teaches \"counterfeited\" pocket fives on K-K-7-7-A. No lesson in the rewritten course teaches counterfeiting, and the glossary term is never introduced.",
     "transcript": [
@@ -66,10 +66,10 @@
     "slug": "hand-rankings-ladder",
     "status": "reshoot",
     "title": "The Ten Poker Hands And Where An Ace Fits",
-    "lessons": [
-      "lesson-1-2-1",
-      "lesson-1-2-2",
-      "lesson-1-2-5"
+    "topics": [
+      "spot-a-pair",
+      "stronger-hands",
+      "where-an-ace-fits"
     ],
     "reason": "Says \"a ten-rung ladder\" but names only nine hands (no royal flush), and is mapped to lesson 1.1.1, which deliberately leaves the ladder to course 1.2. Re-shot with all ten hands and moved off lesson 1.1.1 (meet-the-cards takes that lesson). The current title promises \"counterfeit boards\", which the clip never shows.",
     "transcript": [
@@ -86,10 +86,10 @@
     "slug": "chips-and-side-pots",
     "status": "reshoot",
     "title": "Count Chips And Build A Side Pot",
-    "lessons": [
-      "lesson-1-3-1",
-      "lesson-1-3-2",
-      "lesson-1-3-4"
+    "topics": [
+      "count-your-chips",
+      "read-a-stack",
+      "what-all-in-means"
     ],
     "reason": "Plays first in lesson 1.3.1 but says \"all-in\" (taught 1.3.3) without defining it, and states chip colors as fixed values while lesson 1.3.1 teaches that colors differ between rooms and to read the printed value.",
     "transcript": [
@@ -107,16 +107,16 @@
     "slug": "first-live-table",
     "status": "reshoot",
     "title": "Your First Live Table",
-    "lessons": [
-      "lesson-2-2-1",
-      "lesson-2-2-2",
-      "lesson-2-2-3",
-      "lesson-2-2-4",
-      "lesson-2-2-5",
-      "lesson-2-3-2",
-      "lesson-2-4-1",
-      "lesson-2-4-2",
-      "lesson-2-4-5"
+    "topics": [
+      "call-with-one-chip",
+      "bet-in-one-motion",
+      "say-what-you-mean",
+      "protect-your-cards",
+      "show-for-the-pot",
+      "move-chips-clearly",
+      "before-your-first-visit",
+      "join-a-live-table",
+      "rehearse-first-session"
     ],
     "reason": "Says one silent oversized chip \"is always a call\". Lesson 2.2.1 teaches that it is a call only when facing a bet; when nobody has bet it is a bet of the chip's full value. The clip also says nothing that lesson 2.4.1 (checking the game, buy-in and ID before the visit) teaches.",
     "transcript": [
@@ -134,12 +134,12 @@
     "slug": "starting-hand-chart-and-dominance",
     "status": "reshoot",
     "title": "Reading The 13x13 Chart And Avoiding Dominated Hands",
-    "lessons": [
-      "lesson-3-1-1",
-      "lesson-3-1-2",
-      "lesson-3-1-3",
-      "lesson-3-1-4",
-      "lesson-3-1-5"
+    "topics": [
+      "read-a-starting-hand-chart",
+      "compare-starting-hands",
+      "connected-cards",
+      "second-best-pair",
+      "fold-and-wait"
     ],
     "reason": "Plays first in lesson 3.1.1 but counts \"three seven outs\" before lesson 3.1.3 introduces outs. Now also the clip for lesson 3.1.5 (fold and wait), so the re-shoot ends on that fold.",
     "transcript": [
@@ -156,11 +156,11 @@
     "slug": "facing-raises-3bets-and-squeezes",
     "status": "reshoot",
     "title": "Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze",
-    "lessons": [
-      "lesson-3-3-1",
-      "lesson-3-3-2",
-      "lesson-3-3-4",
-      "lesson-3-3-5"
+    "topics": [
+      "face-an-opening-raise",
+      "understand-a-re-raise",
+      "raise-after-raise-and-call",
+      "think-before-calling"
     ],
     "reason": "Teaches squeeze sizing as \"four times the open plus one extra open per caller\" for every seat. Lessons 3.3.2 and 3.3.4 teach three times the open in position and four times out of position, plus two to three big blinds per caller (about 10 to 11 big blinds in position over a 2.5 open and one caller). Also omits the small-blind 3-bet-or-fold rule of lesson 3.3.5.",
     "transcript": [
@@ -178,12 +178,12 @@
     "slug": "flop-textures-and-range-advantage",
     "status": "reshoot",
     "title": "Dry Vs Wet Flops, Range Advantage And Hand Buckets",
-    "lessons": [
-      "lesson-4-1-1",
-      "lesson-4-1-2",
-      "lesson-4-1-3",
-      "lesson-4-1-4",
-      "lesson-4-1-5"
+    "topics": [
+      "what-the-flop-gave-you",
+      "read-the-flop",
+      "paired-and-single-suit-boards",
+      "strongest-possible-hand",
+      "groups-of-hands"
     ],
     "reason": "Names four buckets as \"strong value, medium showdown, draw, or air\". Lesson 4.1.1 teaches four different buckets: very strong, strong one pair, medium, and draws and nothing, each with its own job.",
     "transcript": [
@@ -200,12 +200,12 @@
     "slug": "player-archetypes-and-exploits",
     "status": "reshoot",
     "title": "Spotting Player Types And Adjusting Cleanly",
-    "lessons": [
-      "lesson-5-1-1",
-      "lesson-5-1-2",
-      "lesson-5-1-3",
-      "lesson-5-1-4",
-      "lesson-5-1-5"
+    "topics": [
+      "playing-patterns",
+      "frequent-callers",
+      "selective-opponents",
+      "frequent-raisers",
+      "comfortable-table"
     ],
     "reason": "Says \"every opponent falls into four core styles\" with invented names (Passive Pete, Tight Tina, Maniac Mike, Solid Sam). Lesson 5.1.1 teaches four rough types (calling station, nit, maniac, TAG) as labels you revise. Also says sitting to a loose player's left puts you in position \"on every single street\"; lesson 5.1.5 teaches that the blinds and button change that order.",
     "transcript": [
@@ -223,9 +223,9 @@
     "slug": "icm-money-bubble-and-final-tables",
     "status": "reshoot",
     "title": "ICM Survival: The Money Bubble And Final Tables",
-    "lessons": [
-      "lesson-5-2-4",
-      "lesson-5-2-5"
+    "topics": [
+      "money-bubble",
+      "final-table"
     ],
     "reason": "Calls the bubble asymmetry itself \"ICM\"; lesson 5.2.4 teaches ICM as a model that puts prize values on stacks. The final-table line (\"when a four-big-blind micro-stack is about to blind out, fold marginal hands\") can be heard as advice to the micro-stack, which lesson 5.2.4 tells to shove before it runs out.",
     "transcript": [
@@ -243,10 +243,10 @@
     "slug": "play-budget-variance-and-ev-review",
     "status": "reshoot",
     "title": "Play Budget, Variance And Decision-First Review",
-    "lessons": [
-      "lesson-5-3-1",
-      "lesson-5-3-2",
-      "lesson-5-3-3"
+    "topics": [
+      "play-budget",
+      "ups-and-downs",
+      "review-the-decision"
     ],
     "reason": "Says twenty and fifty buy-ins mean normal swings \"never knock you out of your game\". Lesson 5.3.1 teaches 20 to 30 and 50 to 100 or more buy-ins as guidelines that cannot guarantee your money will last, and that real-money play is for adults with money they can afford to lose.",
     "transcript": [
@@ -264,9 +264,9 @@
     "slug": "four-step-hand-checklist-and-logging",
     "status": "reshoot",
     "title": "Your Hand Checklist And Fifteen-Second Hand Notes",
-    "lessons": [
-      "lesson-5-4-1",
-      "lesson-5-4-2"
+    "topics": [
+      "hand-checklist",
+      "record-a-hand"
     ],
     "reason": "Says to log hands \"right after any big pot\" and leaves your cards out of the five facts. Lesson 5.4.2 teaches logging the hands where you were unsure, not just the biggest pots, with stakes, stacks, seats, your cards, the board and every bet. The checklist also differs from lesson 5.4.1. It is also borrowed by lesson 5.4.5, which gets its own clip (first-real-session).",
     "transcript": [
@@ -282,9 +282,9 @@
     "slug": "ten-graduation-spot-rehearsals",
     "status": "reshoot",
     "title": "Final Rehearsal: Five Common Decisions And Five New Situations",
-    "lessons": [
-      "lesson-5-4-3",
-      "lesson-5-4-4"
+    "topics": [
+      "five-common-decisions",
+      "five-new-situations"
     ],
     "reason": "Lists ten spots that are not the ten hands of lessons 5.4.3 and 5.4.4 (it adds button steals, folding to three-barrels, \"spotting counterfeited boards\" and \"catching busted bluffs\", which those lessons never practice, and leaves out the set on a busy board, checking back a medium top pair, value betting a calling station and folding kings to a check-raise). \"Counterfeited\" is never taught anywhere in the course.",
     "transcript": [
@@ -300,8 +300,8 @@
     "slug": "first-real-session",
     "status": "new",
     "title": "Play Your First Real Session",
-    "lessons": [
-      "lesson-5-4-5"
+    "topics": [
+      "first-real-session"
     ],
     "reason": "The graduation lesson 5.4.5 currently borrows the hand-checklist clip, which never mentions planning a session, limits, age rules or reviewing by decisions.",
     "transcript": [

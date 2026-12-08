@@ -206316,6 +206316,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-poker-academy.law.test.mjs",
+          "scripts/academy-video/clipGlossary.mjs",
           "src/components/training/academy/AcademyInlineVideoButton.jsx",
           "src/components/training/academy/AcademyVideoLibrarySection.jsx",
           "src/components/training/academy/AcademyWorkedExample.jsx",
@@ -226391,6 +226392,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/training-poker-academy.law.test.mjs",
+          "scripts/academy-video/clipGlossary.mjs",
           "src/components/training/academy/AcademyInlineVideoButton.jsx",
           "src/components/training/academy/AcademyVideoLibrarySection.jsx",
           "src/components/training/academy/AcademyWorkedExample.jsx",

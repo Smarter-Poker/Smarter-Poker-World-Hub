@@ -15,8 +15,10 @@
  * ("Calling The Blind Is A Limp") counts as teaching it for that clip.
  *
  * Two clip sources are lesson-mapped:
- *   - src/content/academy/lessonVideos.json: each clip lists its lessons and
- *     plays in their worked examples.
+ *   - src/content/academy/lessonVideos.json: each clip lists the topics of its
+ *     lessons (lessonRegistry.mjs) and plays in their worked examples; the
+ *     topics resolve to slot ids through lessonVideoLessons.mjs, so a
+ *     reordered lesson keeps its clip.
  *   - public/academy/foundations/*.vtt: the card clips wired into lesson pages
  *     by a section's clips[] (and lesson 1's reader pages); their words are the
  *     English captions.
@@ -30,6 +32,7 @@ import { ALL_LESSONS } from '../../src/content/academy/curriculum.js';
 import { getLessonContent, ALL_LESSON_CONTENT } from '../../src/content/academy/lessonsIndex.js';
 import { ACADEMY_LINGO } from '../../src/content/academy/lingo.js';
 import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
+import { withClipLessonIds } from '../../src/content/academy/lessonVideoLessons.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 
@@ -160,6 +163,16 @@ function readJson(rel) {
   return JSON.parse(readFileSync(new URL(rel, ROOT), 'utf8'));
 }
 
+/** lessonVideos.json with each clip's topics resolved to `lessons` slot ids. */
+export function publishedLessonClips() {
+  return withClipLessonIds(readJson('src/content/academy/lessonVideos.json'));
+}
+
+/** reshootScripts.json with each script's topics resolved to `lessons` slot ids. */
+export function reshootScripts() {
+  return withClipLessonIds(readJson('scripts/academy-video/reshootScripts.json'));
+}
+
 function vttWords(rel) {
   const text = readFileSync(new URL(rel, ROOT), 'utf8');
   return text.trim().split(/\r?\n\s*\r?\n/).slice(1)
@@ -169,7 +182,7 @@ function vttWords(rel) {
 /** Every lesson-mapped clip: { source, slug, lessons (curriculum order), text }. */
 export function lessonMappedClips() {
   const clips = [];
-  for (const clip of readJson('src/content/academy/lessonVideos.json')) {
+  for (const clip of publishedLessonClips()) {
     clips.push({ source: 'lessonVideos', slug: clip.slug, lessons: sortLessons(clip.lessons), text: clip.transcript.join(' ') });
   }
   const foundationLessons = new Map();

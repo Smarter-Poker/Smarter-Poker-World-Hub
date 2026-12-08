@@ -20,20 +20,28 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import {
   PHRASES,
   LESSON_ORDER,
   clipGlossaryViolations,
   lessonMappedClips,
+  publishedLessonClips,
+  reshootScripts,
   taughtThroughEachLesson,
   termsIn,
 } from '../scripts/academy-video/clipGlossary.mjs';
+import { lessonIdForTopic } from '../src/content/academy/lessonRegistry.mjs';
 
-const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
-const lessonVideos = JSON.parse(read('src/content/academy/lessonVideos.json'));
-const reshoots = JSON.parse(read('scripts/academy-video/reshootScripts.json'));
+// Lessons are named by topic, so these assertions follow a lesson if it is reordered.
+const slot = (topic) => {
+  const id = lessonIdForTopic(topic);
+  assert.ok(id, `${topic} is a registry topic`);
+  return id;
+};
+// Both files name lessons by topic; these carry the resolved slot ids as `lessons`.
+const lessonVideos = publishedLessonClips();
+const reshoots = reshootScripts();
 
 // clip slug -> glossary slugs its recorded narration uses before they are taught.
 // Each one has a re-shoot script; remove the entry when the clip is re-rendered.
@@ -136,19 +144,19 @@ test('after the production pass every lesson has exactly one worked-example clip
     }
   }
   assert.deepEqual([...seen.keys()].sort(), [...LESSON_ORDER].sort(), 'all 100 lessons covered');
-  const graduation = seen.get('lesson-5-4-5');
-  assert.deepEqual(mapping.get(graduation), ['lesson-5-4-5'], 'the graduation lesson has a clip of its own');
-  assert.notEqual(seen.get('lesson-1-1-1'), 'hand-rankings-ladder', 'lesson 1 leaves the hand ladder to course 1.2');
+  const graduation = seen.get(slot('first-real-session'));
+  assert.deepEqual(mapping.get(graduation), [slot('first-real-session')], 'the graduation lesson has a clip of its own');
+  assert.notEqual(seen.get(slot('meet-the-cards')), 'hand-rankings-ladder', 'lesson 1 leaves the hand ladder to course 1.2');
 });
 
 test('clips are attached to the lessons their narration teaches (2026-12-09 remap)', () => {
   const bySlug = new Map(lessonVideos.map((c) => [c.slug, c.lessons]));
   // Deck, suits and cash versus tournament: lesson 1.3.5, not stack reading.
-  assert.deepEqual(bySlug.get('poker-formats-and-goals'), ['lesson-1-3-5']);
+  assert.deepEqual(bySlug.get('poker-formats-and-goals'), [slot('choose-a-game-format')]);
   // Chip values and columns are what lesson 1.3.2 (read a stack) teaches.
-  assert.ok(bySlug.get('chips-and-side-pots').includes('lesson-1-3-2'));
+  assert.ok(bySlug.get('chips-and-side-pots').includes(slot('read-a-stack')));
   // Lesson 3.1.5 is a preflop fold; the chart clip ends on folding weak aces early,
   // the draw clip is a turn decision priced with outs.
-  assert.ok(bySlug.get('starting-hand-chart-and-dominance').includes('lesson-3-1-5'));
-  assert.ok(!bySlug.get('price-a-draw').includes('lesson-3-1-5'));
+  assert.ok(bySlug.get('starting-hand-chart-and-dominance').includes(slot('fold-and-wait')));
+  assert.ok(!bySlug.get('price-a-draw').includes(slot('fold-and-wait')));
 });
