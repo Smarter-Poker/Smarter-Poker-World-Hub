@@ -1,0 +1,155 @@
+/**
+ * Dependency-free loader for executing a real Pages API handler (or a real
+ * src/lib module) in a node:vm context with every import supplied by the
+ * test. No transpiler, no node_modules, no network. Needs
+ * `node --experimental-vm-modules`.
+ *
+ * `dependencies` maps the LAST path segment of an import specifier, with any
+ * .js/.mjs extension removed, to either a plain object of exports or a module
+ * already loaded by loadModule() in the same context.
+ */
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// API_ROUTE_VM_ROOT points the loader at another copy of the tree (for example
+// files written from `git show origin/main:<path>`), to show a test failing
+// on the code before a fix.
+const ROOT = process.env.API_ROUTE_VM_ROOT
+    ? pathToFileURL(resolve(process.env.API_ROUTE_VM_ROOT) + '/')
+    : new URL('../../', import.meta.url);
+
+export function createRouteContext(globals = {}) {
+    return vm.createContext({
+        URL, URLSearchParams, Buffer, AbortSignal, setTimeout, clearTimeout,
+        console: { warn() {}, log() {}, error() {} },
+        process: { env: {} },
+        fetch: () => { throw new Error('Network is prohibited in this test'); },
+        ...globals,
+    });
+}
+
+export async function loadModule(path, dependencies, context) {
+    const module = new vm.SourceTextModule(await readFile(new URL(path, ROOT), 'utf8'), {
+        context,
+        identifier: path,
+        importModuleDynamically: specifier => { throw new Error(`Unexpected dynamic import: ${specifier}`); },
+    });
+    await module.link(specifier => {
+        const name = specifier.split('/').at(-1).replace(/\.(mjs|js)$/, '');
+        const dep = dependencies[name];
+        if (!dep) throw new Error(`Unexpected import in ${path}: ${specifier}`);
+        if (dep instanceof vm.Module) return dep;
+        return new vm.SyntheticModule(Object.keys(dep), function () {
+            for (const [key, value] of Object.entries(dep)) this.setExport(key, value);
+        }, { context });
+    });
+    await module.evaluate();
+    return module;
+}
+
+export function response() {
+    return {
+        statusCode: 200, headersSent: false, headers: {}, body: undefined,
+        setHeader(name, value) { this.headers[name] = value; },
+        status(code) { this.statusCode = code; return this; },
+        json(value) { this.body = JSON.parse(JSON.stringify(value)); this.headersSent = true; return this; },
+    };
+}
+
+/**
+ * A recording stand-in for the Supabase service client. `tables[name]` is an
+ * array of rows; filters (eq, neq, is, in, gte, lt) are applied for real, so
+ * a handler that forgets a filter gets the wrong rows, as it would in Postgres.
+ * `failures[name]` (or `failures['name:op']`) makes that table answer an error.
+ */
+export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures = {} } = {}) {
+    const calls = { rpc: [], writes: [] };
+    function builder(table) {
+        const state = { op: 'select', filters: [], patch: null, rows: null, limit: null, order: null, count: false, head: false };
+        const match = row => state.filters.every(([kind, col, val]) => {
+            if (kind === 'eq') return row[col] === val;
+            if (kind === 'neq') return row[col] !== val;
+            if (kind === 'is') return (row[col] ?? null) === val;
+            if (kind === 'in') return val.includes(row[col]);
+            if (kind === 'gte') return row[col] >= val;
+            if (kind === 'lt') return row[col] < val;
+            return true;
+        });
+        function run() {
+            const failure = failures[`${table}:${state.op}`] || failures[table];
+            if (failure) return { data: null, error: { message: failure }, count: null };
+            const all = tables[table] || (tables[table] = []);
+            if (state.op === 'insert') {
+                const added = state.rows.map((r, i) => ({ id: `${table}-${all.length + i + 1}`, created_at: new Date().toISOString(), ...r }));
+                all.push(...added);
+                calls.writes.push({ table, op: 'insert', rows: added });
+                return { data: added, error: null };
+            }
+            let hit = all.filter(match);
+            if (state.op === 'update') {
+                hit.forEach(r => Object.assign(r, state.patch));
+                calls.writes.push({ table, op: 'update', patch: state.patch, ids: hit.map(r => r.id) });
+                return { data: hit, error: null };
+            }
+            if (state.op === 'delete') {
+                tables[table] = all.filter(r => !hit.includes(r));
+                calls.writes.push({ table, op: 'delete', ids: hit.map(r => r.id) });
+                return { data: hit, error: null };
+            }
+            if (state.order) hit = [...hit].sort((a, b) => (a[state.order.col] < b[state.order.col] ? 1 : -1) * (state.order.ascending ? -1 : 1));
+            if (state.limit != null) hit = hit.slice(0, state.limit);
+            return { data: state.head ? null : hit, error: null, count: state.count ? hit.length : null };
+        }
+        const api = {
+            select(_cols, opts) { if (state.op === 'select' && opts?.count) { state.count = true; state.head = !!opts.head; } return api; },
+            insert(rows) { state.op = 'insert'; state.rows = Array.isArray(rows) ? rows : [rows]; return api; },
+            update(patch) { state.op = 'update'; state.patch = patch; return api; },
+            upsert(rows) { state.op = 'insert'; state.rows = Array.isArray(rows) ? rows : [rows]; return api; },
+            delete() { state.op = 'delete'; return api; },
+            eq(c, v) { state.filters.push(['eq', c, v]); return api; },
+            neq(c, v) { state.filters.push(['neq', c, v]); return api; },
+            is(c, v) { state.filters.push(['is', c, v]); return api; },
+            in(c, v) { state.filters.push(['in', c, v]); return api; },
+            gte(c, v) { state.filters.push(['gte', c, v]); return api; },
+            lt(c, v) { state.filters.push(['lt', c, v]); return api; },
+            order(col, opts) { state.order = { col, ascending: opts?.ascending !== false }; return api; },
+            limit(n) { state.limit = n; return api; },
+            async maybeSingle() { const r = run(); return { ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data }; },
+            then(resolve, reject) { return Promise.resolve().then(run).then(resolve, reject); },
+        };
+        return api;
+    }
+    return {
+        calls, tables,
+        from: builder,
+        async rpc(name, args) {
+            calls.rpc.push({ name, args });
+            const impl = rpc[name];
+            if (!impl) return { data: null, error: { message: `function ${name} not stubbed` } };
+            return impl(args);
+        },
+        auth: {
+            admin: {
+                async getUserById(id) {
+                    if (failures['auth.admin']) return { data: null, error: { message: failures['auth.admin'] } };
+                    return authUsers[id] ? { data: { user: authUsers[id] }, error: null } : { data: null, error: { message: 'not found' } };
+                },
+            },
+            async getUser() { const u = Object.values(authUsers)[0]; return u ? { data: { user: u }, error: null } : { data: null, error: { message: 'invalid' } }; },
+        },
+    };
+}
+
+/** A durable limiter stub: allows `limit` calls per key, then refuses. */
+export function strictLimiter() {
+    const counts = new Map();
+    const impl = ({ p_key, p_limit }) => {
+        const n = (counts.get(p_key) || 0) + 1;
+        counts.set(p_key, n);
+        return { data: n <= p_limit, error: null };
+    };
+    impl.counts = counts;
+    return impl;
+}

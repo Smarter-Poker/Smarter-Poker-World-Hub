@@ -1361,6 +1361,8 @@ import './trivia-nightly-start-batch-fill.law.test.mjs';
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
 // 2026-12-08: the OWASP ZAP build gate keeps its three outcomes (clean, High alert, could not tell).
 import './zap-gate.test.mjs';
+// 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
+import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

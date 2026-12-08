@@ -8,6 +8,15 @@
  * idempotent Reddit Welcome Bonus (30 Days VIP, 500 Diamonds, 25 Chips) when
  * eligible.
  *
+ * THE ADDRESS IS NOT PROVEN (2026-12-08, review finding F2.1). Nobody received
+ * mail at this address, so Supabase Auth's "confirmed" flag on these accounts
+ * says nothing about who owns the mailbox. The account is stamped in
+ * app_metadata (server-owned, the browser cannot write it) as
+ * email_ownership: 'unproven', and anything that grants access because of an
+ * email address must require profiles.email_verified (set only by the mailed
+ * link, /api/email/verify), never user.email or email_confirmed_at.
+ * /api/employee/link-by-email is the worked example.
+ *
  * Normal signups (/auth/signup) and /i/ invite flows never call this route.
  */
 
@@ -147,6 +156,7 @@ export default async function handler(req, res) {
       password,
       email_confirm: true,
       user_metadata: userMetadata,
+      app_metadata: { signup_route: 'reddit_start', email_ownership: 'unproven' },
     });
 
     if (createErr || !created?.user?.id) {
