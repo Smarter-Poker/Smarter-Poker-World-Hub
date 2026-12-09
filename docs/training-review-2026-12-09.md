@@ -416,3 +416,14 @@ after the 2026-12-09T21:01:31.469Z reader emission, with unchanged manifest
 `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
 The source/solver-bank limitations recorded above remain unresolved by either
 public navigation or the prepared authored-concept proof.
+
+The follow-up's ordinary pre-push passed and PR #3823 retains the test-only
+change in draft while verification runs. Manual run 48407637832, job
+148674197336, failed at 21:20:36Z before navigation or authentication:
+Playwright transformed the dynamically imported `.mjs` guard as CommonJS
+and native ESM loading rejected `exports`. No answer or account write was
+attempted. The auth setup now uses the same static module boundary as the
+existing live spec. All 54 affected contracts then passed with zero failures
+or skips, and actual Playwright discovery loaded both the auth setup and the
+one selected concept test. This is a verification-harness correction; the
+published application revision remains unchanged.

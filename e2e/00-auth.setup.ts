@@ -1,5 +1,6 @@
 import { test as setup, expect } from '@playwright/test';
 import * as path from 'path';
+import { installTrainingConceptNetworkGuard } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const authFile = path.resolve(__dirname, '../playwright/.auth/user.json');
 
@@ -9,7 +10,7 @@ setup('authenticate', async ({ page }, testInfo) => {
   // off the network before /login loads, not only after sign-in. Other
   // suites retain their existing auth setup and transport behavior.
   const trainingConceptNetwork = process.env.TRAINING_CONCEPTS_ONLY === '1'
-    ? await (await import('./fixtures/trainingPushfoldLiveGuard.mjs')).installTrainingConceptNetworkGuard(page.context(), { authOnly: true })
+    ? await installTrainingConceptNetworkGuard(page.context(), { authOnly: true })
     : null;
   /**
    * Say what is missing, rather than throwing on undefined.
