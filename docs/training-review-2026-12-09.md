@@ -474,3 +474,41 @@ PR #3823 remains open and draft; the live concept correction must pass the
 normal checks and publish before its signed-in proof is retried. The separate
 producer/admission changes remain source prerequisites, not new approved
 solver content.
+
+## Connected Concept Launch Correction
+
+The default-launch regression reproduced HTTP 422 in both actual handlers
+before the source correction. Mental-game catalog launches now omit invented
+variant, seat, stack and blind fields. Both cache paths recognize only a
+strictly classified standalone authored Psychology question when accommodating
+historical NLH/Button defaults; hand, source, exact-review and explicit
+hand-sensitive selection checks remain. The post-signing variant adapter also
+preserves the reviewed concept instead of adding sample Ace-King cards.
+
+Eight new cases exercise both handlers with the actual twenty-question review
+packet, runtime approval ledger, receipt verification and attempt logic. They
+cover current and historical launch defaults, exact public content and choices,
+unchanged immutable configuration, recovery, and refusals for changed content,
+partial hand context and incompatible selections. The four affected existing
+fixture/source contracts and these cases passed 53/53. An independent source
+review found no blocking defect. The new file is required by the maintained
+Training authority command and its explicit command-manifest assertion.
+
+The first broad authority run passed 1,113/1,114; its sole failure correctly
+identified that the command-manifest assertion did not yet list the new test.
+That assertion was updated without removing any existing file. After normal
+source commit `84198b5f` and clean integration of Magazine PR #3824, exact
+revision `e51f1b575d3f30a07aac6f711e992a71f50c5a1f` passed all 1,114 authority
+tests, zero failures or skips. Both inventory contracts passed, scoped ESLint
+reported zero errors, and the policy integrity check retained version 2.9.
+The source integration changed no Training application or test bytes. The
+mistaken invocation of the browser runtime collector with an unsupported
+check flag could not launch the missing local Chromium; no runtime-browser
+result is claimed from it. The maintained inventory contract tests above are
+the intended checks and passed.
+
+The live concept proof also checks the actual Bubble Pressure refusal after
+one concept answer and one Next action. It permits no answer to that unreviewed
+bank and requires HTTP 422, the review-required code and zero displayed answer
+buttons. Deployment and the new signed-in result remain separate pending
+observations until the corrected application is published.
