@@ -49,6 +49,14 @@
     -webkit-user-drag: none;
 }
 
+.portalFrame {
+    position: absolute;
+    inset: 0;
+    border-style: solid;
+    border-color: transparent;
+    pointer-events: none;
+}
+
 .card:focus-visible,
 .arrow:focus-visible {
     outline: 2px solid #fff;

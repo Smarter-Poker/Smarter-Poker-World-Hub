@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getPortalFrameUrl, portalFrameBorder } from './portalFrame.js';
 import styles from './HubCardNavigation.module.css';
 
 // The same filtered cards and real navigation handler as the spatial carousel.
@@ -11,6 +12,7 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
     const suppressClick = useRef(false);
     const activeIndex = Math.max(0, orbs.findIndex(orb => orb.id === activeId));
     const activeOrb = orbs[activeIndex];
+    const frameUrl = getPortalFrameUrl(orbs, portalLayout);
 
     useEffect(() => {
         if (typeof onActiveIndexChange === 'function') onActiveIndexChange(activeIndex);
@@ -138,6 +140,10 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange,
                                 <img src={orb.imageUrl} alt="" draggable={false} width={1024} height={1536} />
                             ) : (
                                 <span className={styles.missingArt} style={{ background: orb.color }}>{orb.label}</span>
+                            )}
+                            {frameUrl && orb.id !== 'club-arena' && (
+                                <span aria-hidden="true" data-hub-portal-frame className={styles.portalFrame}
+                                    style={{ ...portalFrameBorder, borderImageSource: `url("${frameUrl}")` }} />
                             )}
                         </button>
                     );

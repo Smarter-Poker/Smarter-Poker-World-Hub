@@ -1,39 +1,10 @@
-// @ts-nocheck
-/* ═══════════════════════════════════════════════════════════════════════════
-   HUB VANGUARD — HOLOGRAPHIC 3D CARD WITH GLASS EFFECT
-   Premium gaming aesthetic with animated holographic rim and glass materials
-   Color palette: Cyan, Blue, White, Green (no purple/pink)
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-import { useRef, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TextureLoader } from 'three';
+import { portalFrameUVs, portalFramePositions, portalFrameIndices } from '../portalFrame.js';
 
-interface OrbCoreProps {
-    id?: string;
-    color: string;
-    label: string;
-    gradient?: [string, string];
-    active: boolean;
-    imageUrl?: string;
-    description?: string;
-    scale?: [number, number];
-}
-
-// Holographic color palette (cyan/blue/green/white only)
-const HOLO_COLORS = [
-    '#00d4ff', // Electric Cyan
-    '#00ff88', // Neon Green
-    '#00bfff', // Deep Sky Blue
-    '#4dd2ff', // Light Cyan
-    '#00ff9f', // Mint Green
-    '#ffffff', // Pure White
-];
-
-export function OrbCore({ id, color, label, gradient, active, imageUrl, description, scale = [1, 1] }: OrbCoreProps) {
+function FloatingCard({ children }: { children: ReactNode }) {
     const groupRef = useRef<THREE.Group>(null);
-    const isMarketplace = id === 'marketplace';
 
     // Random holographic parameters for each card - truly independent floating
     const holoParams = useMemo(() => ({
@@ -42,28 +13,6 @@ export function OrbCore({ id, color, label, gradient, active, imageUrl, descript
         rotXSpeed: 0.25 + Math.random() * 0.1,
         rotYSpeed: 0.2 + Math.random() * 0.1,
     }), []);
-
-    // Load texture if imageUrl is provided
-    const texture = useMemo(() => {
-        if (imageUrl) {
-            const loader = new TextureLoader();
-            const tex = loader.load(imageUrl, (loadedTex) => {
-                loadedTex.wrapS = THREE.ClampToEdgeWrapping;
-                loadedTex.wrapT = THREE.ClampToEdgeWrapping;
-                // If the image has built-in transparent padding, we scale it UP to crop it out
-                const repeatX = 1 / scale[0];
-                const repeatY = 1 / scale[1];
-                const offsetX = (1 - repeatX) / 2;
-                const offsetY = (1 - repeatY) / 2;
-                loadedTex.repeat.set(repeatX, repeatY);
-                loadedTex.offset.set(offsetX, offsetY);
-                loadedTex.needsUpdate = true;
-            });
-            tex.colorSpace = THREE.SRGBColorSpace;
-            return tex;
-        }
-        return null;
-    }, [imageUrl]);
 
     useFrame((state) => {
         const t = state.clock.getElapsedTime();
@@ -77,27 +26,63 @@ export function OrbCore({ id, color, label, gradient, active, imageUrl, descript
         }
     });
 
-    // Card dimensions (2:3 aspect ratio)
-    const cardWidth = 1;
-    const cardHeight = 1.5;
-    const b = 0.022; // border thickness — thin & sleek
+    return <group ref={groupRef}>{children}</group>;
+}
 
+export function ArenaPortalFrame({ imageUrl }: { imageUrl: string }) {
+    const texture = useLoader(THREE.TextureLoader, imageUrl);
     return (
-        <group ref={groupRef}>
-            {/* Card image — full frame, no border, no bevel */}
-            <mesh position={[0, 0, 0]}>
-                <planeGeometry args={[cardWidth, cardHeight]} />
-                {texture ? (
-                    <meshBasicMaterial map={texture} transparent={true} />
-                ) : (
-                    <meshStandardMaterial
-                        color="#0a1628"
-                        metalness={0.3}
-                        roughness={0.7}
-                    />
-                )}
-            </mesh>
-
-        </group>
+        <mesh userData={{ hubPortalFrame: true }} renderOrder={1}>
+            <bufferGeometry>
+                <bufferAttribute attach="attributes-position" args={[portalFramePositions, 3]} />
+                <bufferAttribute attach="attributes-uv" args={[portalFrameUVs, 2]} />
+                <bufferAttribute attach="index" args={[portalFrameIndices, 1]} />
+            </bufferGeometry>
+            <meshBasicMaterial map={texture} map-colorSpace={THREE.SRGBColorSpace}
+                transparent depthWrite={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+        </mesh>
     );
+}
+
+interface OrbCoreProps {
+    imageUrl?: string;
+    scale?: [number, number];
+    stationary: boolean;
+}
+
+export function OrbCore({ imageUrl, scale = [1, 1], stationary }: OrbCoreProps) {
+    const [scaleX, scaleY] = scale;
+    // Load texture if imageUrl is provided
+    const texture = useMemo(() => {
+        if (imageUrl) {
+            const loader = new THREE.TextureLoader();
+            const tex = loader.load(imageUrl, (loadedTex) => {
+                loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+                loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+                // If the image has built-in transparent padding, we scale it UP to crop it out
+                const repeatX = 1 / scaleX;
+                const repeatY = 1 / scaleY;
+                const offsetX = (1 - repeatX) / 2;
+                const offsetY = (1 - repeatY) / 2;
+                loadedTex.repeat.set(repeatX, repeatY);
+                loadedTex.offset.set(offsetX, offsetY);
+                loadedTex.needsUpdate = true;
+            });
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+        return null;
+    }, [imageUrl, scaleX, scaleY]);
+
+    const poster = (
+        <mesh>
+            <planeGeometry args={[1, 1.5]} />
+            {texture ? (
+                <meshBasicMaterial map={texture} transparent />
+            ) : (
+                <meshStandardMaterial color="#0a1628" metalness={0.3} roughness={0.7} />
+            )}
+        </mesh>
+    );
+    return stationary ? poster : <FloatingCard>{poster}</FloatingCard>;
 }

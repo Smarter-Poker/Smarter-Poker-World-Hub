@@ -9,7 +9,8 @@ import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { POKER_IQ_ORBS, OrbConfig } from '../../orbs/manifest/registry';
-import { OrbCore } from './OrbCore';
+import { getPortalFrameUrl } from '../portalFrame.js';
+import { ArenaPortalFrame, OrbCore } from './OrbCore';
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -28,6 +29,7 @@ interface CarouselEngineProps {
 export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, isIntroComplete = true, orbs, isMobile = false, portalLayout = false }: CarouselEngineProps) {
     const allOrbs = orbs || POKER_IQ_ORBS;
     const TOTAL_ORBS = allOrbs.length;
+    const frameUrl = getPortalFrameUrl(allOrbs, portalLayout);
     const groupRef = useRef<Group>(null);
     const [scrollPosition, setScrollPosition] = useState(initialIndex);
     const [targetPosition, setTargetPosition] = useState(initialIndex);
@@ -238,9 +240,6 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
         isMobile ? 320 : 440,
         size.width * (isMobile ? 0.70 : 0.30),
         availableCardHeight / 1.5,
-        // In a short stage, reserve the full OrbCore bob on both edges
-        // (0.04 card widths per side), a little tilt and four pixels of inset.
-        (size.height - 8) / 1.6,
     )) : Math.max(1, Math.min(
         isMobile ? 240 : 320,
         size.width * (isMobile ? 0.6 : 0.34),
@@ -250,8 +249,7 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
     const maxScale = cardWidth * viewport.width / Math.max(size.width, 1);
     const minScale = maxScale * 0.4375;
     const spacing = maxScale * (portalLayout ? 1.05 : isMobile ? 0.5625 : 0.6875);
-    // The spatial home has no lower arrow bar. Center the entrances vertically
-    // so a high point in their floating cycle cannot cross the header/banner.
+    // The spatial home has no lower arrow bar. Center its entrances vertically.
     const verticalOffset = compactStage || portalLayout ? 0 : 32 * viewport.height / Math.max(size.height, 1);
 
     return (
@@ -275,8 +273,6 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
 
                 // Y Position: slight drop for depth effect
                 const yPos = portalLayout ? 0 : -absOffset * 0.08;
-
-                const isActive = absOffset < 0.3;
 
                 return (
                     <group
@@ -302,15 +298,11 @@ export function CarouselEngine({ onOrbSelect, initialIndex = 0, onIndexChange, i
                         }}
                     >
                         <OrbCore
-                            id={config.id}
-                            color={config.color}
-                            label={config.label}
-                            gradient={config.gradient}
-                            active={isActive}
+                            stationary={portalLayout}
                             imageUrl={config.imageUrl}
-                            description={config.description}
                             scale={config.scale}
                         />
+                        {frameUrl && config.id !== 'club-arena' && <ArenaPortalFrame imageUrl={frameUrl} />}
                     </group>
                 );
             })}
