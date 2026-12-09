@@ -1292,7 +1292,7 @@ export default function LessonCanvas({
           </AcademyWidgetErrorBoundary>
           {practiceTools.has('deck-and-chips') && (
             <details className={styles.disclosure}>
-              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <summary>{courseLang === 'es' ? 'Opcional: explora las cartas y los valores de las fichas' : 'Optional: Explore More Cards And Chip Values'}</summary>
               <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
                 <InlineDeckAndChipsExplorer lang={courseLang} />
               </AcademyWidgetErrorBoundary>
@@ -1408,7 +1408,7 @@ export default function LessonCanvas({
       {practiceTools.has('first-session-card') && (
         <Link className="sd-button" style={{ minHeight: 44 }} href="/hub/training/academy/first-session-card"
           data-first-session-card-link="">
-          Print Your First Session Card
+          {courseLang === 'es' ? 'Imprime tu guía para la primera sesión (en inglés)' : 'Print Your First Session Card'}
         </Link>
       )}
       {practiceTools.has('plo') && (
