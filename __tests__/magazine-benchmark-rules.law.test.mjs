@@ -179,3 +179,15 @@ test('Rule 5.4: a story page with no picture gives By The Numbers the leftover r
     const ratio = Number(value[1]) / 1.62;
     assert.ok(ratio >= 3 && ratio <= 6, `filled figure is ${ratio.toFixed(1)}x body, rule 5.4 wants 3x to 6x`);
 });
+
+test('Rule 10: copy too short to split runs as one column at a readable measure', () => {
+    // 2026-12-09: a two-line intro on page 18 split one and a half lines to a side, and
+    // page 19's sat in the left column with the right one empty.
+    assert.match(renderer, /export const MAGAZINE_TWO_COLUMN_MIN_CHARS = 280;/);
+    assert.match(renderer, /const short = cols && list\.join\(' '\)\.length < MAGAZINE_TWO_COLUMN_MIN_CHARS;/);
+    assert.match(renderer, /cols \? \(short \? ' spm-copy--measure' : ' spm-copy--cols'\) : ''/);
+    const measure = /max-width: ([\d.]+)em;/.exec(rule('.spm-copy--measure'));
+    assert.ok(measure, 'the single column has a measure');
+    const chars = Number(measure[1]) * 2; // serif body averages about 0.5em a character
+    assert.ok(chars >= 45 && chars <= 75, `about ${chars} characters a line, rule 10 wants 45 to 75`);
+});

@@ -294,6 +294,12 @@
     break-inside: auto;
 }
 
+/* Short copy that two columns would strand on one side: one column at about
+   68 characters a line (rule 10, 45 to 75 for a single column). */
+.spm-copy--measure {
+    max-width: 34em;
+}
+
 .spm-copy--dropcap > p:first-child {
     text-indent: 0;
 }

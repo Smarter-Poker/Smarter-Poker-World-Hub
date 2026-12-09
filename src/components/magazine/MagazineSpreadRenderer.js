@@ -352,11 +352,17 @@ function Stats({ stats, cols = 3 }) {
     );
 }
 
+/** Copy shorter than this cannot split across two columns (orphans and widows keep
+ *  two lines together), so it runs as one column at a readable measure instead. */
+export const MAGAZINE_TWO_COLUMN_MIN_CHARS = 280;
+
 function Copy({ paragraphs, dropcap = false, cols = false, endmark = false, style }) {
     const list = (Array.isArray(paragraphs) ? paragraphs : []).map((p) => cleanText(p)).filter(Boolean);
     if (!list.length) return null;
+    const short = cols && list.join(' ').length < MAGAZINE_TWO_COLUMN_MIN_CHARS;
+    const layout = cols ? (short ? ' spm-copy--measure' : ' spm-copy--cols') : '';
     return (
-        <div className={`spm-copy${cols ? ' spm-copy--cols' : ''}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
+        <div className={`spm-copy${layout}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
             {list.map((p, i) => (
                 <p key={i}>
                     {p}
