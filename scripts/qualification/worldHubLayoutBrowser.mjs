@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import babel from '@babel/core';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -142,7 +143,7 @@ window.__hubProjectedCards = () => {
   const cards = [];
   state.scene.traverse(mesh => {
     const src = mesh.material?.map?.image?.src;
-    if (!mesh.isMesh || !src?.includes('/cards/')) return;
+    if (!mesh.isMesh || mesh.userData.hubPortalFrame || !src?.includes('/cards/')) return;
     const corners = [[-.5,-.75],[-.5,.75],[.5,-.75],[.5,.75]].map(([x,y]) => {
       const point = mesh.localToWorld(new THREE.Vector3(x,y,0)).project(state.camera);
       return { x: canvas.x + (point.x + 1) * canvas.width / 2, y: canvas.y + (1 - point.y) * canvas.height / 2 };
@@ -153,8 +154,78 @@ window.__hubProjectedCards = () => {
   });
   return cards.sort((a,b) => a.cx-b.cx);
 };
+window.__hubLandingCards = renderer => {
+  if (renderer === 'webgl') return window.__hubProjectedCards();
+  return [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => {
+    const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+    return { src: new URL(node.querySelector('img').src).pathname, left, right, top, bottom, width, height, cx: (left + right) / 2 };
+  }).sort((a, b) => a.cx - b.cx);
+};
 createRoot(document.getElementById('__next')).render(<App />);
 `;
+
+async function checkStationaryLanding(page, renderer) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const samples = await page.evaluate(async activeRenderer => {
+    const measure = () => window.__hubLandingCards(activeRenderer);
+    const samples = [measure()];
+    // Sample separated animation frames; a single screenshot cannot detect a slow bob.
+    for (const delay of [350, 750, 1400]) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      await new Promise(requestAnimationFrame);
+      samples.push(measure());
+    }
+    return samples;
+  }, renderer);
+  assert.equal(samples[0].length, 3);
+  for (const sample of samples.slice(1)) {
+    assert.deepEqual(sample.map(card => card.src), samples[0].map(card => card.src));
+    sample.forEach((card, index) => {
+      for (const edge of ['left', 'right', 'top', 'bottom']) {
+        const drift = Math.abs(card[edge] - samples[0][index][edge]);
+        assert.ok(drift <= 0.1, card.src + ' moved ' + drift + ' CSS pixels at ' + edge);
+      }
+    });
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+async function checkLandingFrames(page, renderer) {
+  const cards = await page.evaluate(activeRenderer => window.__hubLandingCards(activeRenderer), renderer);
+  const screenshot = await page.screenshot();
+  // Normalize the three fully visible desktop posters before comparing their rendered edges.
+  // The slight blur absorbs subpixel rounding and WebGL antialiasing at fractional card positions.
+  const width = 192, height = 288;
+  const images = await Promise.all(cards.map(card => {
+    const left = Math.round(card.left), top = Math.round(card.top);
+    return sharp(screenshot)
+      .extract({ left, top, width: Math.round(card.right) - left, height: Math.round(card.bottom) - top })
+      .resize(width, height, { fit: 'fill' }).blur(2).removeAlpha().raw().toBuffer();
+  }));
+  const regions = [
+    { name: 'left', x: 0, y: 15, width: 6, height: height - 30 },
+    { name: 'right', x: width - 6, y: 15, width: 6, height: height - 30 },
+    { name: 'top', x: 15, y: 0, width: width - 30, height: 6 },
+    { name: 'bottom', x: 15, y: height - 6, width: width - 30, height: 6 },
+    { name: 'interior', x: width / 4, y: height / 4, width: width / 2, height: height / 2 },
+  ];
+  const arena = images[1];
+  for (const index of [0, 2]) {
+    for (const region of regions) {
+      let sum = 0;
+      for (let y = region.y; y < region.y + region.height; y++) {
+        for (let x = region.x; x < region.x + region.width; x++) {
+          const offset = (y * width + x) * 3;
+          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - arena[offset + c]);
+        }
+      }
+      const difference = sum / (region.width * region.height * 3);
+      const message = cards[index].src + ' ' + region.name + ' difference from Arena: ' + difference;
+      if (region.name === 'interior') assert.ok(difference > 12, message);
+      else assert.ok(difference < 20, message);
+    }
+  }
+}
 
 let server;
 let browser;
@@ -275,8 +346,7 @@ try {
           }),
           documentWidth: document.documentElement.scrollWidth,
         };
-        const mainCards = activeRenderer === 'webgl' ? window.__hubProjectedCards()
-          : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => { const r = node.getBoundingClientRect(); return { src: node.querySelector('img').getAttribute('src').split('?')[0], left: r.left, right: r.right, top: r.top, bottom: r.bottom, width:r.width, height:r.height, cx:r.x+r.width/2 }; }).sort((a,b)=>a.cx-b.cx);
+        const mainCards = window.__hubLandingCards(activeRenderer);
         return { geometry, mainCards };
       }, renderer);
       lastMeasurement = { renderer, viewport, geometry, mainCards };
@@ -345,6 +415,10 @@ try {
     }
 
     if ((viewport.width === 390 || viewport.width === 1440) && !bannerVisible) {
+      activeCase = casePrefix + '-stationary-landing';
+      await checkStationaryLanding(page, renderer);
+      if (viewport.width === 1440) await checkLandingFrames(page, renderer);
+      results.push({ case: activeCase, scenario: 'stationary cards under ordinary motion preferences', status: 'passed' });
       activeCase = casePrefix + '-world-directories';
       const inventories = {
         media: ['social-media', 'news', 'video-library', 'trivia', 'marketplace'],
@@ -364,7 +438,8 @@ try {
           assert.ok(box, id + ' is visible');
           point = { x: (Math.max(0, box.x) + Math.min(viewport.width, box.x + box.width)) / 2, y: box.y + box.height / 2 };
         }
-        await page.mouse.click(point.x, point.y);
+        if (viewport.width === 390) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
       };
       for (const [section, ids] of Object.entries(inventories)) {
         activeCase = casePrefix + '-open-' + section;
