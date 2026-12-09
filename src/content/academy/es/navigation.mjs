@@ -19,7 +19,7 @@ const COURSE_TITLES = {
 const PHASE_TITLES = {
   'phase-1': 'Los Fundamentos', 'phase-2': 'Vocabulario, Reglas Y Etiqueta',
   'phase-3': 'Estrategia Preflop Y Matemáticas Básicas', 'phase-4': 'El Juego Después Del Flop',
-  'phase-5': 'Ponlo Todo En Práctica',
+  'phase-5': 'Aplica Lo Aprendido',
 };
 const PHASE_EXAMS = {
   'phase-1': 'Examen De Reglas Y Mecánica Del Juego', 'phase-2': 'Examen De Reglas Y Etiqueta En El Casino',
