@@ -190,7 +190,6 @@ export async function loadSmsStack({ env = {} } = {}) {
         twilio,
         delivery: { smsNumberSuppressed: async () => false, smsStatusCallbackUrl: () => undefined },
         phoneVerification: { ...(await import('../../src/lib/phoneVerification.mjs')) },
-        adminMfaProof: { ...(await import('../../src/lib/adminMfaProof.js')) },
         transactionalEmail: {
             sendTransactionalEmail: async message => { emails.push(message); return { ok: true, id: 'mail-1' }; },
             isDeliverableAddress: value => typeof value === 'string' && value.includes('@'),

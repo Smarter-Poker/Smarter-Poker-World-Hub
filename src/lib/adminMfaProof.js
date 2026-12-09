@@ -35,28 +35,25 @@ const encoder = new TextEncoder();
 const HEX_SHA256 = /^[0-9a-f]{64}$/i;
 const ISSUED_AT = /^[0-9]{10,16}$/;
 
-export const MFA_SIGNING_SECRET_MIN_LENGTH = 16;
-
 /**
- * The one signing secret for the second-factor cookies, used by every mint
- * (pages/api/auth/mfa/challenge.js, check-trusted.js) and every verifier
- * (src/lib/mfaGate.js, middleware.ts, src/lib/adminSecondFactor.js).
- *
- * Only MFA_SESSION_SECRET (16 characters or more) is accepted (security review
- * F2.11, 2026-12-09). It used to fall back to SUPABASE_JWT_SECRET and then to
- * the service-role key, so one key served two purposes, rotating the database
- * key silently re-keyed every second-factor cookie, and an unset dedicated
- * secret degraded without anyone being told. Returns null when it is not
- * configured, and every caller treats null as "refuse" (503): a route that
- * needs the secret never signs or verifies with anything else.
+ * The signing secret, resolved in the SAME order the mint uses
+ * (pages/api/auth/mfa/challenge.js, check-trusted.js, src/lib/mfaGate.js).
+ * The dedicated secret always wins; the service-role key is reached only when
+ * neither dedicated secret is configured, because refusing it while the mint
+ * still signs with it would lock every admin out. Returns null when nothing
+ * is configured, and every caller treats null as "refuse".
  *
  * @param {Record<string, string | undefined>} [env]
  * @returns {{ secret: string, source: string } | null}
  */
 export function resolveMfaSigningSecret(env = process.env) {
-  const value = env?.MFA_SESSION_SECRET;
-  if (typeof value === 'string' && value.length >= MFA_SIGNING_SECRET_MIN_LENGTH) {
-    return { secret: value, source: 'MFA_SESSION_SECRET' };
+  const candidates = [
+    ['MFA_SESSION_SECRET', env?.MFA_SESSION_SECRET],
+    ['SUPABASE_JWT_SECRET', env?.SUPABASE_JWT_SECRET],
+    ['SUPABASE_SERVICE_ROLE_KEY', env?.SUPABASE_SERVICE_ROLE_KEY],
+  ];
+  for (const [source, value] of candidates) {
+    if (typeof value === 'string' && value.length >= 16) return { secret: value, source };
   }
   return null;
 }

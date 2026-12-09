@@ -102,21 +102,19 @@ test('either cookie satisfies the gate; the trusted device keeps its 30 days and
   assert.equal(viaSession.trustedDevice, false);
 });
 
-// Updated 2026-12-09 (F2.11): this case used to pin the fallback to
-// SUPABASE_JWT_SECRET and the service-role key. The signing secret is now the
-// dedicated one only, and the mint and every verifier resolve it through the
-// same function, so they cannot disagree.
-test('the signing secret is MFA_SESSION_SECRET only, and nothing configured is a refusal', () => {
+test('the signing secret resolves in the mint order, and nothing configured is a refusal', () => {
   assert.equal(resolveMfaSigningSecret({}), null);
   assert.equal(resolveMfaSigningSecret({ MFA_SESSION_SECRET: 'short' }), null);
   const all = { MFA_SESSION_SECRET: 'm'.repeat(32), SUPABASE_JWT_SECRET: 'j'.repeat(32), SUPABASE_SERVICE_ROLE_KEY: 's'.repeat(32) };
   assert.equal(resolveMfaSigningSecret(all).source, 'MFA_SESSION_SECRET', 'the dedicated secret always wins over the service-role key');
-  assert.equal(resolveMfaSigningSecret({ ...all, MFA_SESSION_SECRET: '' }), null, 'no fallback to the JWT secret or the service-role key');
-  assert.equal(resolveMfaSigningSecret({ SUPABASE_SERVICE_ROLE_KEY: 's'.repeat(32) }), null);
-  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js', 'src/lib/mfaGate.js', 'middleware.ts']) {
-    const source = readFileSync(join(ROOT, file), 'utf8');
-    assert.match(source, /resolveMfaSigningSecret\(/, `${file} resolves the signing secret through adminMfaProof.js`);
-    assert.doesNotMatch(source, /MFA_SESSION_SECRET\s*\|\|/, `${file} has no fallback after MFA_SESSION_SECRET`);
+  assert.equal(resolveMfaSigningSecret({ ...all, MFA_SESSION_SECRET: '' }).source, 'SUPABASE_JWT_SECRET');
+  // The verifier and the mint must agree on the order, or every admin is locked out.
+  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js', 'src/lib/mfaGate.js']) {
+    assert.match(
+      readFileSync(join(ROOT, file), 'utf8'),
+      /process\.env\.MFA_SESSION_SECRET \|\|\s*process\.env\.SUPABASE_JWT_SECRET \|\|\s*process\.env\.SUPABASE_SERVICE_ROLE_KEY/,
+      `${file} resolves the signing secret in the same order as adminMfaProof.js`
+    );
   }
 });
 

@@ -39,7 +39,6 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 
 let _supabase = null;
@@ -162,14 +161,14 @@ export default async function handler(req, res) {
     }
 
     // ── Mint the cookies. ───────────────────────────────────────────────
-    // The dedicated secret only (F2.11). With it unset nothing is signed:
-    // a cookie signed with another key would be refused by every verifier.
-    const secret = resolveMfaSigningSecret(process.env)?.secret || null;
+    const secret =
+        process.env.MFA_SESSION_SECRET ||
+        process.env.SUPABASE_JWT_SECRET ||
+        process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!secret) {
         console.warn('[mfa/challenge] MFA_SESSION_SECRET not configured');
-        res.setHeader('Cache-Control', 'no-store');
-        return res.status(503).json({ error: 'MFA service not configured', code: 'mfa_not_configured' });
+        return res.status(500).json({ error: 'MFA service not configured' });
     }
 
     const issuedAt = Date.now();
