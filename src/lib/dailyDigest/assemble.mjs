@@ -1,5 +1,5 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
+import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 
@@ -544,9 +544,9 @@ export function pushAttention(digest, item) {
     digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
     digest.attention.push(item);
     if (!digest.attention_status || typeof digest.attention_status !== 'object') {
-        digest.attention_status = { fixed: 0, in_progress: 0, not_picked_up: 0, tracked: 0 };
+        digest.attention_status = Object.fromEntries(Object.keys(ATTENTION_STATUS_LABELS).map((status) => [status, 0]));
     }
-    const bucket = ['fixed', 'in_progress', 'not_picked_up', 'tracked'].includes(item.status)
+    const bucket = Object.hasOwn(ATTENTION_STATUS_LABELS, item.status)
         ? item.status
         : 'not_picked_up';
     digest.attention_status[bucket] = Number(digest.attention_status[bucket] || 0) + 1;

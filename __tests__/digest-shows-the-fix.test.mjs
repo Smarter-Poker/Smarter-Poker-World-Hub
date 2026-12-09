@@ -91,5 +91,27 @@ test('pushAttention initializes and synchronizes attention_status even when abse
   pushAttention(digest, { rule: 'tour_sources_stale', severity: 'warning', status: 'not_picked_up', title: 'stale' });
   pushAttention(digest, { rule: 'free_buy_funding_off', severity: 'critical', status: 'tracked', title: 'funding' });
   assert.equal(digest.attention.length, 2);
-  assert.deepEqual(digest.attention_status, { fixed: 0, in_progress: 0, not_picked_up: 1, tracked: 1 });
+  assert.deepEqual(digest.attention_status, { fixed: 0, in_progress: 0, recovered: 0, not_picked_up: 1, tracked: 1 });
+});
+
+// SQL groups alert records by incident. Four recovered records can produce one recovered item.
+test('a recovered digest item stays open and both email formats retain the recovery evidence', () => {
+  const digest = {
+    day: '2026-12-07', metrics: {},
+    attention: [{ title: 'Reviewed alert', status: 'fixed' }],
+    attention_status: { fixed: 1, in_progress: 0, not_picked_up: 0, tracked: 0 },
+  };
+  const resolution = '4 recovered on their own, cause not yet verified fixed';
+  pushAttention(digest, { title: 'Critical host and scraper alerts', status: 'recovered', resolution });
+  assert.equal(digest.attention_status.recovered, 1);
+  assert.equal(digest.attention_status.not_picked_up, 0);
+  const html = attentionHtml(digest);
+  assert.match(html, /1 recovered with a fix still unverified, 0 not yet picked up/);
+  for (const rendered of [html, buildText(digest)]) {
+    const recovered = rendered.indexOf('Recovered (Fix Unverified)');
+    assert.ok(recovered > rendered.indexOf('Still Open (1)'));
+    assert.ok(rendered.indexOf('Resolved / Verified (1)') > recovered);
+    assert.ok(rendered.includes(resolution));
+    assert.ok(!rendered.includes('Not Yet Picked Up'));
+  }
 });
