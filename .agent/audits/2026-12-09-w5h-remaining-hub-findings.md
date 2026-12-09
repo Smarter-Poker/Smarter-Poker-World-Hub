@@ -122,3 +122,8 @@ case failing on origin/main (`ROUTE_SOURCE_REF=HEAD` before committing, or
 it (here: a privilege granted from a query parameter, a check on host text, a
 second key that quietly stood in for the first, a scratch row keyed on less than
 its owner) and pin that cause.
+
+
+## Held: F2.11 (MFA_SESSION_SECRET fallback)
+
+Commit 01b9f384d6 is reverted on this branch and kept on `security/w5h-mfa-secret-no-fallback-HOLD-2026-12-09`. On 2026-12-09 the hub-vanguard Vercel project had no MFA_SESSION_SECRET in any environment (98 keys listed, names only), so shipping it would turn every second-factor step into 503. It ships once MFA_SESSION_SECRET (16+ characters) is set in production, preview and development.

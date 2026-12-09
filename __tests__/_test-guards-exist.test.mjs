@@ -1402,7 +1402,6 @@ import './messenger-link-preview-refuses-internal-addresses.test.mjs';
 // 2026-12-09 (W5H): admin load-test, security-audit and emergency-cleanup compare their secret in constant time.
 import './admin-route-secrets-are-constant-time.test.mjs';
 // 2026-12-09 (W5H): the second-factor cookies are signed with MFA_SESSION_SECRET only, never a fallback key.
-import './mfa-signing-secret-has-no-fallback.test.mjs';
 // 2026-12-09 (W5H): a texted code is matched on the number AND the account that asked for it.
 import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 // 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
