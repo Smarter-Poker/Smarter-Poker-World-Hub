@@ -470,8 +470,10 @@ test('horses are players: no is_horse filter in the module, the runner or the jo
 test('the hourly job still exports its handler, enforces CRON_SECRET and runs the reminders', () => {
   const src = read(JOB);
   assert.match(src, /export default withCronHealth\('signup-welcome-back', handler\);/);
-  assert.match(src, /const secret = \(process\.env\.CRON_SECRET \|\| ''\)\.trim\(\);/);
-  assert.match(src, /if \(!secret \|\| auth !== `Bearer \$\{secret\}`\) return res\.status\(401\)/);
+  // 2026-12-08 (review F6.9): the secret is compared in constant time, header only,
+  // by authorizedAlert, which refuses everyone when CRON_SECRET is unset.
+  assert.match(src, /import \{ authorizedAlert \} from '\.\.\/\.\.\/\.\.\/src\/lib\/operationalAlerts\.mjs';/);
+  assert.match(src, /if \(!authorizedAlert\(req, process\.env\.CRON_SECRET\)\) return res\.status\(401\)/);
   assert.ok(src.indexOf('return res.status(401)') < src.indexOf('runAcademyRetentionReminders(sb'), 'auth runs before the reminders');
   assert.match(src, /import \{ runAcademyRetentionReminders \} from '\.\.\/\.\.\/\.\.\/src\/lib\/academy\/retentionReminderRunner\.mjs';/);
   assert.match(src, /runAcademyRetentionReminders\(sb, \{\s*notify,\s*cap: 500,/);

@@ -23,6 +23,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -37,8 +38,8 @@ const MAX_PAGES_PER_RUN   = 200;   // safety cap — don't blast everyone at onc
 async function handler(req, res) {
     // ── Auth ──────────────────────────────────────────────────────────────────
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
-    const auth = req.headers.authorization || '';
-    if (!CRON_SECRET || auth !== `Bearer ${CRON_SECRET}`) {
+    // Header only, constant time; an unset CRON_SECRET refuses everyone.
+    if (!authorizedAlert(req, CRON_SECRET)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 

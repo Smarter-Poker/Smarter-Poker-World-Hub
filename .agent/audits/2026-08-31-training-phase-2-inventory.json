@@ -206264,6 +206264,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/auth/password-changed-notice.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
           "pages/api/geeves/analyze-screenshot.js",
@@ -225760,6 +225761,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/auth/password-changed-notice.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
           "pages/api/geeves/analyze-screenshot.js",

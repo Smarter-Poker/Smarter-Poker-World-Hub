@@ -6,7 +6,11 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
  * Generates a single photorealistic lobby image via Grok API.
  * Returns base64 PNG with black background removed.
  *
- * GET /api/poker/gen-lobby-img?key=<LOBBY_IMAGE_GEN_KEY>&name=search&type=pods
+ * GET /api/poker/gen-lobby-img?name=search&type=pods
+ *   header x-lobby-image-key: <LOBBY_IMAGE_GEN_KEY>
+ *   (header only since 2026-12-08, review F6.9: a key in the query string is
+ *   written to Vercel, CDN and proxy access logs; no caller in the repos
+ *   used the query form)
  *
  * AUTH, corrected 2026-09-02. This route compared req.query.key against a
  * hard-coded password that was committed in the code AND repeated in this
@@ -42,7 +46,8 @@ export default async function handler(req, res) {
         .status(503)
         .json({ error: 'Image generation is not configured (LOBBY_IMAGE_GEN_KEY unset).' });
     }
-    if (!req.query.key || !safeEqual(req.query.key, expected)) {
+    const provided = req.headers?.['x-lobby-image-key'];
+    if (typeof provided !== 'string' || !provided || !safeEqual(provided, expected)) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 

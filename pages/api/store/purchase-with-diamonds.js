@@ -16,8 +16,7 @@ import {
 } from '../../../src/lib/store/cashValueDiamondRedemption.mjs';
 
 const {
-  requireEmailVerified,
-  requireEmailVerifiedByUserId,
+  requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
 const {
   buildPrintfulItems,
@@ -295,10 +294,8 @@ export default async function handler(req, res) {
     if (diamondMerchPurchasesClosed()) {
       return res.status(403).json(diamondMerchPurchaseRefusal(user.id));
     }
-    let emailGate = requireEmailVerified(user);
-    if (!emailGate.ok && typeof user.email_confirmed_at === 'undefined') {
-      emailGate = await requireEmailVerifiedByUserId(supabase, user.id);
-    }
+    // Mailbox proof, not just Auth's confirmed flag (emailVerifiedGate, F2.1).
+    const emailGate = await requireEmailVerifiedFor(supabase, user);
     if (!emailGate.ok) return res.status(emailGate.status).json(emailGate.body);
 
     if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > MAX_BODY_BYTES) {

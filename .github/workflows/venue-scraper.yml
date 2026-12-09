@@ -57,7 +57,7 @@ jobs:
             # in the query string: query strings are recorded verbatim in Vercel
             # and CDN access logs, proxy logs and Referer headers, so the old
             # `?key=...` form wrote a long-lived credential to logs twice a week.
-            # trigger.js accepts either form (pages/api/venue-scraper/trigger.js).
+            # trigger.js accepts only the header (pages/api/venue-scraper/trigger.js).
             #
             # --max-time must exceed the endpoint's own maxDuration (300s), or
             # curl aborts a request that is still legitimately creating tasks and
