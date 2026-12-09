@@ -40,7 +40,7 @@ export default function AcademyReaderHeader({ children, courseReference, courseL
       <button type="button" ref={trigger} className={styles.toggle}
         data-training-raw-control="true" aria-haspopup="dialog" aria-controls="academy-reader-menu"
         aria-expanded={open} onClick={openMenu}>
-        <Menu aria-hidden="true" size={18} /> Course Menu
+        <Menu aria-hidden="true" size={18} /> {courseLang === 'es' ? 'Menú del curso' : 'Course Menu'}
       </button>
     </header>
     {typeof onCourseLangChange === 'function' && <div className={styles.language}>
@@ -52,8 +52,8 @@ export default function AcademyReaderHeader({ children, courseReference, courseL
       }}
       onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }}>
       <div className={styles.top}>
-        <h2 id="academy-reader-menu-title">Course Menu</h2>
-        <button type="button" className="sd-button" aria-label="Close Course Menu" onClick={closeMenu}>
+        <h2 id="academy-reader-menu-title">{courseLang === 'es' ? 'Menú del curso' : 'Course Menu'}</h2>
+        <button type="button" className="sd-button" aria-label={courseLang === 'es' ? 'Cerrar el menú del curso' : 'Close Course Menu'} onClick={closeMenu}>
           <X size={20} aria-hidden="true" />
         </button>
       </div>

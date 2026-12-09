@@ -25,6 +25,7 @@ import {
   getLessonMetaById,
   getPhaseById,
 } from '../../content/academy/curriculum.js';
+import { course2LessonHref, getCourse2LessonMeta } from '../../content/academy/course2/course2Curriculum.mjs';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
 import { ACADEMY_LINGO } from '../../content/academy/lingo.js';
 import {
@@ -310,7 +311,7 @@ export function computeConceptBreakdown(results = []) {
         accuracyPct: item.totalCount > 0 ? Math.round((item.correctCount / item.totalCount) * 100) : 0,
         courseHref: lessonMeta
           ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
-          : null,
+          : course2LessonHref(item.reviewLessonId),
       };
     })
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
@@ -1466,9 +1467,10 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
     .slice(0, 3)
     .map((entry, idx) => {
       const lessonMeta = entry.reviewLessonId ? getLessonMetaById(entry.reviewLessonId) : null;
+      const course2Lesson = lessonMeta ? null : getCourse2LessonMeta(entry.reviewLessonId);
       const courseHref = lessonMeta
         ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
-        : '/hub/training/academy/phase-1/course-1-1';
+        : course2LessonHref(entry.reviewLessonId) || '/hub/training/academy/phase-1/course-1-1';
       const labId = labIdForConceptTag(entry.conceptTag, lessonMeta?.labId);
       const labHref = lessonMeta
         ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?tab=lab`
@@ -1480,7 +1482,7 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
         missCount: entry.missCount,
         activeVaultCount: entry.activeVaultCount,
         reviewLessonId: lessonMeta?.id || entry.reviewLessonId || null,
-        reviewLessonTitle: lessonMeta?.title || 'Review Core Concept',
+        reviewLessonTitle: lessonMeta?.title || course2Lesson?.title || 'Review Core Concept',
         courseNumber: lessonMeta?.courseNumber || null,
         courseTitle: lessonMeta?.courseTitle || null,
         courseHref,

@@ -815,7 +815,7 @@ export async function runPhase8Wave22FortressCanary({
   const results = [];
   const record = (id, ok, detail) => results.push({ id, ok, detail });
 
-  // 35. /hub/poker-academy slimmed HTML (<220KB, down >100KB from 320KB) + UTC VideoObject uploadDate + Quiz + Credential + /sitemap-videos.xml 52 clips
+  // 35. /hub/poker-academy slimmed HTML (<220KB, down >100KB from 320KB) + UTC VideoObject uploadDate + Quiz + Credential + /sitemap-videos.xml 54 clips
   {
     const res = await fetchImpl(`${origin}/hub/poker-academy`, {
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },

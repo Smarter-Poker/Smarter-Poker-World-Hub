@@ -38,6 +38,8 @@ import {
 import { getCourse2LessonContent } from '../../content/academy/course2/course2Lessons.mjs';
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 
+import { nextLeitnerState } from './academyEngine.server.js';
+
 export const COURSE2_TARGET_IDS = Object.freeze([...COURSE2_UNITS.map((unit) => unit.quizId), COURSE2_FINAL_EXAM_ID]);
 export const COURSE2_MILESTONE_KEYS = Object.freeze(COURSE2_TARGET_IDS.map(course2MilestoneKey));
 export const COURSE2_ENROLLMENT_COLUMNS = 'user_id, graduated_at, certificate_code, streak_days, best_streak_days, streak_shields, last_activity_date';
@@ -143,6 +145,51 @@ export async function loadCourse2State(db, uid) {
   const rows = lessons.data || [];
   const summary = summarizeCourse2Rows({ lessonRows: rows, attempts: attempts.data || [], milestones: milestones.data || [], enrollment });
   return { enrollment, rows, summary, order: course2Order(summary.completedLessonIds, summary.passedTargets) };
+}
+
+/**
+ * Schedule a missed Course 2 question from its durable assessment receipt.
+ * Only warm-up practice promotes the card. Replaying the receipt never
+ * reopens a mastered card or counts the same miss again.
+ */
+export async function recordCourse2Misses(db, { userId, targetId, results, gradedAt }) {
+  const misses = results.filter((result) => !result.isCorrect);
+  if (!misses.length) return;
+  const when = new Date(gradedAt);
+  const rowFor = (miss, existing) => ({
+    user_id: userId, question_id: miss.questionId, target_id: targetId,
+    review_lesson_id: miss.reviewLessonId, concept_tag: miss.conceptTag || 'fundamentals',
+    ...nextLeitnerState(existing, false, when), updated_at: gradedAt,
+  });
+  const rows = misses.map((miss) => rowFor(miss, null));
+  const inserted = await db.from('academy_review_queue').upsert(rows, {
+    onConflict: 'user_id,question_id', ignoreDuplicates: true,
+  }).select('question_id');
+  if (inserted.error) throw inserted.error;
+  const newIds = new Set((inserted.data || []).map((row) => row.question_id));
+  let pending = misses.filter((miss) => !newIds.has(miss.questionId));
+  // A newer quiz or warm-up may commit while this one is being saved.
+  // Re-read contended rows before changing their counts or due dates.
+  for (let n = 0; n < 4 && pending.length; n += 1) {
+    const { data, error } = await db.from('academy_review_queue')
+      .select('question_id, miss_count, updated_at').eq('user_id', userId)
+      // in-list: bounded by the 40-answer grading limit; pending only shrinks.
+      .in('question_id', pending.map((miss) => miss.questionId));
+    if (error) throw error;
+    const current = new Map((data || []).map((row) => [row.question_id, row]));
+    const contested = await Promise.all(pending.map(async (miss) => {
+      const old = current.get(miss.questionId);
+      if (!old) throw new Error('Course 2 review card disappeared during grading');
+      if (Date.parse(old.updated_at) >= when.getTime()) return null;
+      const saved = await db.from('academy_review_queue').update(rowFor(miss, old))
+        .eq('user_id', userId).eq('question_id', miss.questionId)
+        .eq('updated_at', old.updated_at).select('question_id');
+      if (saved.error) throw saved.error;
+      return saved.data?.length ? null : miss;
+    }));
+    pending = contested.filter(Boolean);
+  }
+  if (pending.length) throw new Error('Course 2 review card changed during grading, retry the same submission');
 }
 
 /** The reward a passed Course 2 assessment earns, or null. */

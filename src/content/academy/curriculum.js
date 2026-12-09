@@ -800,6 +800,22 @@ export function academyDiamondRewardTotal() {
   return { milestones, courses, perfect, labs, total: milestones + courses + perfect + labs };
 }
 
+// Only listed milestones belong on the Course 1 certificate and reward card.
+// The same table also contains Course 2 receipts and can grow more tracks.
+const courseOneMilestoneKeys = new Set([
+  ...ACADEMY_PHASES.map((phase) => phase.rewardActionKey),
+  CAPSTONE_EXAM.rewardActionKey,
+  ACADEMY_BONUS_REWARDS.feltLabChampion.actionKey,
+  ...ACADEMY_PHASES.flatMap((phase) => phase.courses.map((course) =>
+    `${ACADEMY_BONUS_REWARDS.courseComplete.actionKey}:${course.id}`)),
+  ...[...ACADEMY_PHASES, CAPSTONE_EXAM].map((exam) =>
+    `${ACADEMY_BONUS_REWARDS.perfectExam.actionKey}:${exam.id}`),
+]);
+
+export function isCourseOneMilestone(row) {
+  return courseOneMilestoneKeys.has(row?.milestone_key);
+}
+
 // ─── Lookup Helpers ─────────────────────────────────────────────────────────
 
 export const ALL_COURSES = Object.freeze(

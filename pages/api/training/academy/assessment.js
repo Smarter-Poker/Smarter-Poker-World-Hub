@@ -175,7 +175,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
         .limit(1);
       const scope = latestErr ? null : recentStudyScopes(latestRows || []).get(user.id) || null;
       const ids = prioritizeByRecentStudy(dueRows || [], scope).slice(0, 5).map((r) => r.question_id);
-      const rawQuestions = getQuestionsByIds(ids);
+      const rawQuestions = getQuestionsByIds(ids, { includeCourse2: true });
       const deliveredWarmup = rawQuestions;
       return res.status(200).json({
         success: true,

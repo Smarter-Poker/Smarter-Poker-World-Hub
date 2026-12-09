@@ -340,10 +340,10 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   }
 
   const expectedSlugs = new Set([...lessonVideos.map((c) => c.slug), ...bonusVideos.map((c) => c.slug)]);
-  assert.equal(expectedSlugs.size, 52, 'Expected exactly 52 unique Academy video slugs');
+  assert.equal(expectedSlugs.size, 54, 'Expected exactly 54 unique Academy video slugs');
   const clipsDir = join(ROOT, 'public/academy/clips');
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
-  assert.ok(diskFiles.length >= 208, 'Expected at least 208 clip assets on disk (52 mp4 + 52 en vtt + 52 es vtt + 52 webp)');
+  assert.ok(diskFiles.length >= 216, 'Expected at least 216 clip assets on disk (54 mp4 + 54 en vtt + 54 es vtt + 54 webp)');
   const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
@@ -409,12 +409,12 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
   assert.match(readRel('src/world/PremiumHub.tsx'), /\/hub\/poker-academy/);
   assert.match(readRel('pages/hub/index.js'), /Poker Academy/);
 
-  // 2. Compact 1-file Spanish captions cover all 52 clips
+  // 2. Compact 1-file Spanish captions cover all 54 clips
   const lv = JSON.parse(readRel('src/content/academy/lessonVideos.json'));
   const bv = JSON.parse(readRel('src/content/academy/academyBonusVideos.json'));
   const es = JSON.parse(readRel('src/content/academy/videoCaptionsEs.json'));
   const allSlugs = [...lv.map((c) => c.slug), ...bv.map((c) => c.slug)];
-  assert.equal(allSlugs.length, 52);
+  assert.equal(allSlugs.length, 54);
   for (const slug of allSlugs) {
     assert.ok(es[slug] && typeof es[slug].titleEs === 'string' && Array.isArray(es[slug].transcriptEs) && es[slug].transcriptEs.length > 0, `Missing Spanish captions for ${slug}`);
   }

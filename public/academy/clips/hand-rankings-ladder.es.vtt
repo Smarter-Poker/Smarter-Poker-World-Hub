@@ -1,19 +1,36 @@
 WEBVTT
 
-00:00:00.400 --> 00:00:04.567
-Cada enfrentamiento se ordena en una escalera de diez niveles. Carta alta pierde ante un par, luego
+00:00:00.291 --> 00:00:03.914
+Al mostrar las cartas, compara las jugadas de
+menor a mayor.
 
-00:00:04.567 --> 00:00:06.267
-doble par y luego trío.
+00:00:04.135 --> 00:00:09.377
+Carta alta, pareja, doble pareja, trío,
+escalera y color.
 
-00:00:06.717 --> 00:00:11.493
-Después viene escalera, luego color porque cinco cartas del mismo palo son más raras que
+00:00:09.598 --> 00:00:14.917
+Full, póker, escalera de color y, en lo más
+alto, la escalera real.
 
-00:00:11.493 --> 00:00:15.236
-cinco seguidas, luego full house, póker y escalera de color.
+00:00:15.138 --> 00:00:19.942
+La escalera real es la escalera de color más
+alta: del diez al as, todos del mismo palo.
 
-00:00:15.686 --> 00:00:20.051
-El As juega bajo en As-Dos-Tres-Cuatro-Cinco o alto en
+00:00:20.163 --> 00:00:25.603
+El color supera a la escalera: cuesta más
+reunir cinco del mismo palo que cinco valores
+seguidos.
 
-00:00:20.051 --> 00:00:25.953
-Diez-Jota-Dama-Rey-As, pero nunca da la vuelta en Dama-Rey-As-Dos-Tres.
+00:00:25.824 --> 00:00:29.960
+El as puede valer uno en
+as-dos-tres-cuatro-cinco, la escalera más
+baja.
+
+00:00:30.181 --> 00:00:34.903
+También puede ir arriba en
+diez-jota-dama-rey-as. Una escalera no puede
+dar la vuelta.
+
+00:00:35.124 --> 00:00:38.987
+Dama-rey-as-dos-tres de distintos palos solo
+da carta alta al as.

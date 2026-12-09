@@ -32,13 +32,11 @@ import {
   Gamepad2,
   Gem,
   Lock,
-  Play,
   Printer,
   Sparkles,
   Target,
   Trophy,
   WifiOff,
-  Zap,
 } from 'lucide-react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
@@ -162,6 +160,7 @@ const AcademyDailyMissionBar = dynamic(
   () => import('../../../../src/components/training/academy/AcademyDailyMissionBar'),
   { ssr: false }
 );
+const AcademyStudySessionPlans = dynamic(() => import('../../../../src/components/training/academy/AcademyStudySessionPlans'));
 const MistakeVaultWarmup = dynamic(
   () => import('../../../../src/components/training/academy/MistakeVaultWarmup'),
   { ssr: false }
@@ -1678,294 +1677,22 @@ function AcademyForReader({
             <AcademyGraduateBadge graduatedAt={progress?.enrollment?.graduatedAt} capstonePassed={progress?.summary?.capstonePassed}
               certificateCode={certificate?.code || progress?.enrollment?.certificateCode || ''} />
           )}
-          <StudySection title="Review & Warm Up" anchors="mistake-vault pillars-h first-night-walkthrough" reveal={router.query.walkthrough === '1'}>
+          <StudySection title={courseLang === 'es' ? 'Repaso y calentamiento' : 'Review & Warm Up'} anchors="mistake-vault pillars-h first-night-walkthrough" reveal={router.query.walkthrough === '1'}>
             <div className={styles.toolRow}>
-              <button type="button" className="sd-button" aria-expanded={weakestWarmupOpen} onClick={() => setWeakestWarmupOpen(!weakestWarmupOpen)}>3-Min Weakest-Spot Warmup</button>
-              <button type="button" className="sd-button" aria-expanded={smartSessionOpen} onClick={() => setSmartSessionOpen(!smartSessionOpen)}>Start 5-Min Smart Session</button>
+              <button type="button" className="sd-button" aria-expanded={weakestWarmupOpen} onClick={() => setWeakestWarmupOpen(!weakestWarmupOpen)}>{courseLang === 'es' ? 'Calentamiento de tres minutos' : '3-Min Weakest-Spot Warmup'}</button>
+              <button type="button" className="sd-button" aria-expanded={smartSessionOpen} onClick={() => setSmartSessionOpen(!smartSessionOpen)}>{courseLang === 'es' ? 'Empezar una sesión de cinco minutos' : 'Start 5-Min Smart Session'}</button>
               <button type="button" className="sd-button" onClick={() => {
                 if (authUser?.id) setPlacementOpen(true);
                 else router.push('/auth/login?redirect=/hub/poker-academy');
-              }}>Study Diagnostic</button>
+              }}>{courseLang === 'es' ? 'Diagnóstico de nivel' : 'Study Diagnostic'}</button>
             </div>
-          {/* Adaptive 3-Minute Weakest-Spot Warmup Diagnostic Panel */}
-          {weakestWarmupOpen && (
-            <section
-              aria-label="3-Minute Weakest-Spot Warmup"
-              style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'linear-gradient(135deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.96) 65%)',
-                border: '1px solid rgba(0, 212, 255, 0.45)',
-                display: 'grid',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                <div style={{ display: 'grid', gap: 3 }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <Target size={16} color="#00D4FF" aria-hidden="true" />
-                    <strong style={{ fontSize: 15.5, color: '#F8FAFC' }}>
-                      3-Min Weakest-Spot Warmup Diagnostic
-                    </strong>
-                  </div>
-                  <span style={{ fontSize: 12.5, color: '#CBD5E1' }}>
-                    Weakest Pillar: <strong style={{ color: '#00D4FF' }}>{weakestSpotPlan.weakestPillar.name} ({weakestSpotPlan.weakestPillar.scorePct}%)</strong>
-                    {weakestSpotPlan.uniqueVaultTags.length > 0
-                      ? ` · Active Leak Tags: ${weakestSpotPlan.uniqueVaultTags.join(', ')}`
-                      : ' · Zero Active Leak Tags Yet'}
-                    {weakestSpotPlan.lowestLab.accuracyPct !== null
-                      ? ` · Lowest Lab: ${weakestSpotPlan.lowestLab.label} (${weakestSpotPlan.lowestLab.accuracyPct}%)`
-                      : ` · Target Lab: ${weakestSpotPlan.lowestLab.label}`}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {weakestSpotPlan.primaryLaunch.isAnchor ? (
-                    <a
-                      href={weakestSpotPlan.primaryLaunch.href}
-                      style={{
-                        minHeight: 44,
-                        padding: '0 14px',
-                        borderRadius: 6,
-                        background: '#00D4FF',
-                        color: '#06101F',
-                        fontSize: 12.5,
-                        fontWeight: 800,
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <Play size={14} aria-hidden="true" />
-                      <span>{weakestSpotPlan.primaryLaunch.label}</span>
-                    </a>
-                  ) : (
-                    <Link
-                      href={weakestSpotPlan.primaryLaunch.href}
-                      style={{
-                        minHeight: 44,
-                        padding: '0 14px',
-                        borderRadius: 6,
-                        background: '#00D4FF',
-                        color: '#06101F',
-                        fontSize: 12.5,
-                        fontWeight: 800,
-                        textDecoration: 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                      }}
-                    >
-                      <Play size={14} aria-hidden="true" />
-                      <span>{weakestSpotPlan.primaryLaunch.label}</span>
-                    </Link>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setWeakestWarmupOpen(false)}
-                    style={{
-                      minHeight: 44,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148,163,184,0.32)',
-                      background: 'transparent',
-                      color: '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
-                <a
-                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.82)',
-                    border: '1px solid rgba(56, 189, 248, 0.34)',
-                    color: '#E0F2FE',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
-                    MIN 1 · MISTAKE VAULT FOCUS
-                  </span>
-                  <strong style={{ fontSize: 13.5 }}>
-                    {authUser?.id && dueWarmupCount > 0
-                      ? `Drill ${countLabel(dueWarmupCount, 'Due Mistake Card')}`
-                      : 'Warm Up On Daily Academy Hand'}
-                  </strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                    {weakestSpotPlan.uniqueVaultTags.length > 0
-                      ? `Priority Tags: ${weakestSpotPlan.uniqueVaultTags.join(' · ')}`
-                      : 'Lock In Active Recall Before Drifting Into Autopilot'}
-                  </span>
-                </a>
-
-                <Link
-                  href={weakestSpotPlan.lowestLab.href}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.82)',
-                    border: '1px solid rgba(0, 212, 255, 0.38)',
-                    color: '#E0F2FE',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>
-                    MIN 2 · LOWEST-SCORING LAB
-                    {weakestSpotPlan.lowestLab.accuracyPct !== null
-                      ? ` (${weakestSpotPlan.lowestLab.accuracyPct}%)`
-                      : ''}
-                  </span>
-                  <strong style={{ fontSize: 13.5 }}>{weakestSpotPlan.lowestLab.label}</strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                    Run 5 Fast Reps To Raise Your Weakest Unlocked Lab
-                  </span>
-                </Link>
-
-                <Link
-                  href={weakestSpotPlan.reviewLessonHref}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.82)',
-                    border: '1px solid rgba(74, 222, 128, 0.36)',
-                    color: '#DCFCE7',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
-                    MIN 3 · WEAKEST PILLAR REVIEW ({weakestSpotPlan.weakestPillar.scorePct}%)
-                  </span>
-                  <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, weakestSpotPlan.reviewLesson.id, weakestSpotPlan.reviewLesson.title)}</strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                    Close Your Biggest Gap In {weakestSpotPlan.weakestPillar.name}
-                  </span>
-                </Link>
-              </div>
-            </section>
-          )}
-
-          {/* 3-Step Smart 5-Minute Autopilot Session Queue */}
-          {smartSessionOpen && (
-            <section
-              aria-label="Today's 5-Minute Smart Study Session"
-              style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'linear-gradient(135deg, rgba(74, 222, 128, 0.12) 0%, rgba(11, 18, 32, 0.96) 65%)',
-                border: '1px solid rgba(74, 222, 128, 0.42)',
-                display: 'grid',
-                gap: 12,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <Zap size={16} color="#4ADE80" aria-hidden="true" />
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
-                    Your Personalized 5-Minute Smart Session Queue
-                  </strong>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSmartSessionOpen(false)}
-                  style={{
-                    minHeight: 44,
-                    minWidth: 44,
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    border: '1px solid rgba(148,163,184,0.3)',
-                    background: 'transparent',
-                    color: '#94A3B8',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Close
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
-                <a
-                  href={authUser?.id && dueWarmupCount > 0 ? '#mistake-vault' : `${router.pathname}?tab=practice#daily-hand-of-the-day`}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.78)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
-                    color: '#E0F2FE',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>STEP 1 · 1 MIN WARM-UP</span>
-                  <strong style={{ fontSize: 13.5 }}>
-                    {authUser?.id && dueWarmupCount > 0
-                      ? `Clear ${countLabel(dueWarmupCount, 'Due Mistake Vault Spot')}`
-                      : 'Solve Today\'s Daily Hand Of The Day'}
-                  </strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>Sharpen Active Recall Before New Material</span>
-                </a>
-
-                <Link
-                  href={weakestPillar.href}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.78)',
-                    border: '1px solid rgba(56, 189, 248, 0.36)',
-                    color: '#E0F2FE',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
-                    STEP 2 · 2 MIN WEAKEST PILLAR ({weakestPillar.scorePct}%)
-                  </span>
-                  <strong style={{ fontSize: 13.5 }}>{weakestPillar.label}</strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
-                    Targeted Drill For {weakestPillar.name}
-                  </span>
-                </Link>
-
-                <Link
-                  href={`/hub/training/academy/${nextLesson.phaseId}/${nextLesson.courseId}?lesson=${nextLesson.id}`}
-                  style={{
-                    padding: 12,
-                    borderRadius: 8,
-                    background: 'rgba(6, 12, 24, 0.78)',
-                    border: '1px solid rgba(74, 222, 128, 0.36)',
-                    color: '#DCFCE7',
-                    textDecoration: 'none',
-                    display: 'grid',
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>STEP 3 · 2 MIN MICRO-LESSON</span>
-                  <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, nextLesson.id, nextLesson.title)}</strong>
-                  <span style={{ fontSize: 12, color: '#94A3B8' }}>Advance Your 30-Day Journey Streak</span>
-                </Link>
-              </div>
-            </section>
-          )}
-
+          {(weakestWarmupOpen || smartSessionOpen) && <AcademyStudySessionPlans courseLang={courseLang}
+            weakestWarmupOpen={weakestWarmupOpen} smartSessionOpen={smartSessionOpen}
+            onCloseWarmup={() => setWeakestWarmupOpen(false)} onCloseSession={() => setSmartSessionOpen(false)}
+            weakestSpotPlan={weakestSpotPlan} weakestPillar={weakestPillar} dueWarmupCount={dueWarmupCount}
+            signedIn={Boolean(authUser?.id)} pathname={router.pathname} nextLesson={nextLesson}
+            reviewTopics={Array.from(new Set([...(progress?.dueReviews || []), ...(progress?.beginnerLeakRadar || [])]
+              .map(row => academyNavigationTitle('es', row.review_lesson_id || row.reviewLessonId, '')).filter(Boolean))).slice(0, 3)} />}
           {/* Adaptive Spaced-Repetition Mistake Vault 2-Min Warm-Up */}
           {authUser?.id && (
             <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>

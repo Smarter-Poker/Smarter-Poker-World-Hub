@@ -1,11 +1,12 @@
 /**
  * Google Video SEO (VideoObject JSON-LD & Video Sitemap) builders for Poker Academy clips.
  *
- * Aggregates all 52 Club Arena instructional clips from lessonVideos.json (26)
+ * Aggregates all 54 Club Arena instructional clips from lessonVideos.json (28)
  * and academyBonusVideos.json (26), honoring NEXT_PUBLIC_ACADEMY_CLIPS_CDN_URL
  * when configured and defaulting to /academy/clips on the given origin.
  */
 
+import { academyMediaFilename, academyVideoUploadDate } from './videoEdition.mjs';
 import lessonVideoClips from './lessonVideos.json' with { type: 'json' };
 import { withClipLessonIds } from './lessonVideoLessons.mjs';
 import bonusVideos from './academyBonusVideos.json' with { type: 'json' };
@@ -93,24 +94,24 @@ function buildVideoObject(clip, origin, options = {}) {
     '@type': 'VideoObject',
     name: clip.title,
     description,
-    thumbnailUrl: `${clipsBase}/${clip.slug}.webp`,
-    contentUrl: `${clipsBase}/${clip.slug}.mp4`,
+    thumbnailUrl: `${clipsBase}/${academyMediaFilename(clip.slug, 'webp')}`,
+    contentUrl: `${clipsBase}/${academyMediaFilename(clip.slug, 'mp4')}`,
     embedUrl: `${pageUrl}#video-${clip.slug}`,
     duration: `PT${seconds}S`,
-    uploadDate: ACADEMY_VIDEO_UPLOAD_DATE,
+    uploadDate: academyVideoUploadDate(clip.slug, ACADEMY_VIDEO_UPLOAD_DATE),
     inLanguage: ['en-US', 'es'],
     isAccessibleForFree: true,
     caption: [
       {
         '@type': 'MediaObject',
-        contentUrl: `${clipsBase}/${clip.slug}.vtt`,
+        contentUrl: `${clipsBase}/${academyMediaFilename(clip.slug, 'vtt')}`,
         encodingFormat: 'text/vtt',
         inLanguage: 'en-US',
         ...(options.compactTranscript ? {} : { name: `${clip.title} (English Captions)` }),
       },
       {
         '@type': 'MediaObject',
-        contentUrl: `${clipsBase}/${clip.slug}.es.vtt`,
+        contentUrl: `${clipsBase}/${academyMediaFilename(clip.slug, 'es.vtt')}`,
         encodingFormat: 'text/vtt',
         inLanguage: 'es',
         ...(options.compactTranscript ? {} : { name: `${clip.title} (Spanish Captions)` }),
@@ -142,7 +143,7 @@ function uniqueClips(clips) {
 }
 
 /**
- * Return all 52 unique first-party Academy video clips with resolved URLs for
+ * Return all 54 unique first-party Academy video clips with resolved URLs for
  * /sitemap-videos.xml and structured-data auditing.
  */
 export function listAllAcademyClips(origin = DEFAULT_ORIGIN) {
@@ -162,20 +163,20 @@ export function listAllAcademyClips(origin = DEFAULT_ORIGIN) {
       title: clip.title,
       description,
       seconds,
-      uploadDate: ACADEMY_VIDEO_UPLOAD_DATE,
+      uploadDate: academyVideoUploadDate(clip.slug, ACADEMY_VIDEO_UPLOAD_DATE),
       loc: `${cleanOrigin}${owningPath}`,
-      thumbnailLoc: `${clipsBase}/${clip.slug}.webp`,
-      contentLoc: `${clipsBase}/${clip.slug}.mp4`,
-      vttEnLoc: `${clipsBase}/${clip.slug}.vtt`,
-      vttEsLoc: `${clipsBase}/${clip.slug}.es.vtt`,
+      thumbnailLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'webp')}`,
+      contentLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'mp4')}`,
+      vttEnLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'vtt')}`,
+      vttEsLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'es.vtt')}`,
     };
   });
 }
 
 /**
- * Build an ItemList JSON-LD schema containing VideoObject entries for all 52
- * Poker Academy clips (26 lesson clips + 26 bonus clips).
- * Defaults to compactTranscript=true on the 52-clip hub list to cut /hub/poker-academy
+ * Build an ItemList JSON-LD schema containing VideoObject entries for all 54
+ * Poker Academy clips (28 lesson clips + 26 bonus clips).
+ * Defaults to compactTranscript=true on the 54-clip hub list to cut /hub/poker-academy
  * initial SSR HTML size roughly in half while keeping full verbatim transcripts on
  * every individual course page and Markdown mirror.
  */

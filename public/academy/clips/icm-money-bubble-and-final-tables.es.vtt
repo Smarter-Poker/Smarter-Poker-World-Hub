@@ -1,13 +1,31 @@
 WEBVTT
 
-00:00:00.400 --> 00:00:05.189
-Con diez jugadores restantes y nueve premios, caer décimo gana cero mientras
+00:00:00.291 --> 00:00:05.155
+Si quedan seis jugadores y cobran cinco,
+quien quede eliminado ahora no cobra.
 
-00:00:05.189 --> 00:00:09.978
-duplicarte suma mucha menos equidad de premio. Esa asimetría es el ICM.
+00:00:05.376 --> 00:00:08.038
+Ese momento se llama la burbuja de premios.
 
-00:00:09.978 --> 00:00:14.766
-Cuando una micropila de cuatro ciegas grandes está por caer en mesa final,
+00:00:08.259 --> 00:00:14.149
+Cerca de premios, perder todas tus fichas
+puede costar más en valor de premios de lo
+que aporta doblarte.
 
-00:00:14.766 --> 00:00:19.555
-tira manos marginales contra el líder en fichas y asegura el salto de premio garantizado.
+00:00:14.370 --> 00:00:19.031
+El modelo independiente de fichas, o ICM,
+permite estimar ese valor.
+
+00:00:19.252 --> 00:00:24.829
+En este ejemplo, igualar el all-in de una
+pila mayor exige ganar alrededor del setenta
+y seis por ciento.
+
+00:00:25.050 --> 00:00:30.887
+En la mesa final, las pilas medias evitan los
+all-in marginales mientras siga una pila
+corta.
+
+00:00:31.108 --> 00:00:36.340
+El líder presiona; una pila muy corta busca
+ir con todo antes de quedarse sin fichas.

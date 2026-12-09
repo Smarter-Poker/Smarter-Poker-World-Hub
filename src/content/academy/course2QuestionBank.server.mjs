@@ -753,6 +753,10 @@ for (const question of ALL_COURSE2_QUESTIONS) {
 
 const QUESTION_BY_ID = new Map(ALL_COURSE2_QUESTIONS.map((question) => [question.id, question]));
 
+export function getCourse2QuestionById(id) {
+  return QUESTION_BY_ID.get(id) || null;
+}
+
 /** Questions for a Course 2 unit quiz ('c2-unit-a'..) or the final exam ('c2-final'). */
 export function getCourse2AssessmentQuestions(targetId) {
   if (targetId === 'c2-final') return COURSE2_FINAL_EXAM_QUESTIONS;

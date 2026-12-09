@@ -127,6 +127,7 @@ jobs:
           __tests__/academy-es-phase5.test.mjs
           __tests__/academy-spanish-course.test.mjs
           __tests__/academy-phase-final-widgets-spanish.test.mjs
+          __tests__/academy-study-plans-spanish.test.mjs
           __tests__/academy-inline-practice-spanish.test.mjs
           __tests__/academy-course2.test.mjs
           __tests__/academy-phase-practice-sessions.test.mjs

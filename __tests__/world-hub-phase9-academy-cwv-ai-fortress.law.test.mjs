@@ -93,7 +93,7 @@ test('Phase 9: AI discovery feeds (llms-full.txt, ai-facts.json, knowledge-graph
 
   assert.equal(aiFacts.entity.pokerAcademyLingoUrl, 'https://smarter.poker/hub/poker-academy/lingo');
   assert.equal(aiFacts.entity.pokerAcademyApiUrl, 'https://smarter.poker/api/ai/poker-academy');
-  assert.equal(aiFacts.entity.pokerAcademyVideosCount, 52);
+  assert.equal(aiFacts.entity.pokerAcademyVideosCount, 54);
   assert.equal(aiFacts.endpoints.pokerAcademyCompareMarkdown, 'https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses.md');
 
   assert.ok(kg.includes('/hub/poker-academy/lingo#termset'));
