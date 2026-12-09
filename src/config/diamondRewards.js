@@ -403,6 +403,9 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
   },
 
+  // Installed in diamond_reward_catalog on 2026-12-08 by the Poker Academy
+  // lane (Felt Lab Champion and Course 2). Values are the catalog rows as
+  // read from production; award_diamonds_v2 reads the catalog.
   academy_felt_lab_champion: {
     key: 'academy_felt_lab_champion',
     label: 'Poker Academy Felt Lab Champion',
