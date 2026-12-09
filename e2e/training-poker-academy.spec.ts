@@ -1425,7 +1425,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
 test('World Hub Academy home connects Training Games, the practice table and study roadmaps', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoReady(page, `${BASE}/hub/training`);
+  // The Poker Academy card lives on the Training Games My Study Plan tab.
+  await gotoReady(page, `${BASE}/hub/training?tab=plan`);
   await page.getByRole('link', { name: 'Open Poker Academy', exact: true }).click();
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   const navigation = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
@@ -1866,7 +1867,8 @@ test('a guest continues through both opening lessons and can resume sign-in from
 
 test('entering Poker Academy clears the global signup prompt already showing on Training', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoReady(page, BASE + '/hub/training');
+  // The Poker Academy card lives on the Training Games My Study Plan tab.
+  await gotoReady(page, BASE + '/hub/training?tab=plan');
   const openAcademy = page.getByRole('link', { name: 'Open Poker Academy', exact: true });
   await expect(openAcademy).toBeVisible();
   await expect(async () => {
