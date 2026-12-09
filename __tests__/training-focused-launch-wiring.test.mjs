@@ -60,7 +60,7 @@ test('Arena revalidates custom query values and fails closed for noncanonical ga
   assert.match(source, /isCanonicalTrainingGameId\(gameId\)/);
   assert.match(source, /This Training Game Could Not Be Found/);
   assert.match(source, /if \(!startsWithPreset\) return customLaunch\.config/);
-  assert.match(source, /\.\.\.resolvePresetForGame\(game\),\s*\.\.\.customLaunch\.config/);
+  assert.match(source, /\.\.\.resolveArenaPresetForGame\(game\),\s*\.\.\.customLaunch\.config/);
   assert.match(source, /homeHands && homeHands <= 50/);
   assert.match(source, /initialConfig=\{initialConfig\}/);
 });

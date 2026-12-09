@@ -626,6 +626,21 @@ export function resolvePresetForGame(gameOrId, overrides = {}) {
   return resolved;
 }
 
+/** Catalog mental-game launches carry session controls, not a fabricated hand. */
+export function resolveArenaPresetForGame(gameOrId) {
+  const game = typeof gameOrId === 'string'
+    ? TRAINING_LIBRARY.find(item => item.id === gameOrId)
+    : gameOrId;
+  const preset = resolvePresetForGame(gameOrId);
+  if (game?.category !== 'PSYCHOLOGY') return preset;
+  return Object.freeze({
+    id: `${game.id}_concept`, title: game.name,
+    difficulty: preset.difficulty, timer: preset.timer,
+    scope: 'full', gameMode: 'full', tables: '1', handSelection: 'all',
+    coachingTiming: preset.coachingTiming, walletMutationAllowed: false,
+  });
+}
+
 const PREFS_KEY_PREFIX = 'sp-train-prefs-';
 const RESUME_KEY = 'sp-train-last-resumable-session';
 const PREVIOUS_MATH_PRESET_SEATS = Object.freeze({ 'mtt-023': 'CO', 'cash-016': 'BTN' });

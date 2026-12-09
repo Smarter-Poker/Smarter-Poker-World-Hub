@@ -220,7 +220,14 @@ _legacy_sql/
 /logs/
 
 # ── Documentation ─────────────────────────────────────────────
-/docs/
+/docs/*
+# The Training build gate exercises the actual reviewed concept packets.
+# Keep this single source record without uploading the remaining documentation.
+!/docs/training/
+/docs/training/*
+!/docs/training/reviews/
+/docs/training/reviews/*
+!/docs/training/reviews/2026-12-09-cooler-cage.json
 
 # ── Heavy asset directories not needed by Next.js runtime ─────
 /pokerbrain-assets/

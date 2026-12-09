@@ -11,6 +11,8 @@ import {
   PUSHFOLD_GAMES,
   TRAINING_PLAY_WRITES,
   classifyTrainingRequest,
+  classifyTrainingConceptAuthRequest,
+  installTrainingConceptNetworkGuard,
   describeRequest,
   normaliseSha,
   pushfoldAnswerKind,
@@ -30,12 +32,27 @@ import {
   conceptDeliveryProblems,
   conceptQuestionProblems,
   conceptAnswerProblems,
+  trainingDeliveryDiagnostic,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 const APP = 'https://smarter.poker';
 const CONCEPT_TEST_TITLE = 'psy-003: reviewed Cooler Cage concepts save one answer and advance once';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('delivery diagnostics retain the refusal code without URL parameters or private grading', () => {
+  const value = trainingDeliveryDiagnostic(`${APP}/api/training/batch-preload?token=private&session=private`, 422, {
+    code: 'TRAINING_QUESTION_REVIEW_REQUIRED', error: 'private detail', receipt: 'private',
+    correctAnswer: 'a', question: { id: 'private', gradingReceipt: 'private' },
+  });
+  assert.deepEqual(value, { path: '/api/training/batch-preload', status: 422, code: 'TRAINING_QUESTION_REVIEW_REQUIRED', questionCount: 1 });
+  assert.doesNotMatch(JSON.stringify(value), /private|token|session|receipt|correctAnswer/);
+  assert.equal(trainingDeliveryDiagnostic('https://evil.example/api/training/batch-preload', 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/auth/session`, 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic('not a URL', 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/training/get-question`, 200, { code: 'private detail' }).code, null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/training/get-question`, 200, { questions: [{}, {}] }).questionCount, 2);
+});
 
 test('reads pass and only the arena play routes may write', () => {
   assert.equal(classifyTrainingRequest('GET', `${APP}/api/training/batch-preload?gameId=mtt-001`), 'read');
@@ -48,6 +65,121 @@ test('reads pass and only the arena play routes may write', () => {
     assert.match(read('src/components/training/GodModeArena.jsx') + read('src/hooks/useGTOTrainer.js'), new RegExp(path.replace(/\//g, '\\/')), `${path} is a route the arena really calls`);
   }
   assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=refresh_token`), 'session');
+});
+
+test('the concept proof refuses third-party reads before the ordinary read classifier', () => {
+  const scope = { firstPartyOnly: true };
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'POST']) {
+    for (const url of [
+      'https://www.redditstatic.com/ads/pixel.js',
+      'https://www.reddit.com/api/v2/pixel/conversion',
+      'https://connect.facebook.net/en_US/fbevents.js',
+      'https://www.googletagmanager.com/gtag/js',
+      'https://smarter.poker.evil.example/api/training/get-question',
+      'https://evilsmarter.poker/image.webp',
+      'https://another-project.supabase.co/rest/v1/profiles',
+      'http://smarter.poker/hub/training',
+      'https://smarter.poker:8443/hub/training',
+      'https://user:password@smarter.poker/hub/training',
+      'not a URL',
+    ]) assert.equal(classifyTrainingRequest(method, url, {}, scope), 'telemetry', `${method} ${url}`);
+  }
+  for (const url of [
+    `${APP}/hub/training`, `${APP}/images/training/game.webp`,
+    'https://ca-static.smarter.poker/cards/4color/As.webp',
+    `${SUPABASE}/rest/v1/profiles`,
+  ]) assert.equal(classifyTrainingRequest('GET', url, {}, scope), 'read', url);
+  assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=refresh_token`, {}, scope), 'session');
+  assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_pending`, {}, scope), 'read');
+  assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_claim`, {}, scope), 'outside-write');
+  assert.equal(classifyTrainingRequest('POST', `${APP}/api/training/record-question`, {}, scope), 'training-play');
+  assert.equal(classifyTrainingRequest('POST', `${APP}/api/diamonds/spend`, {}, scope), 'spend');
+  assert.equal(classifyTrainingRequest('PATCH', `${SUPABASE}/rest/v1/profiles`, {}, scope), 'outside-write');
+  assert.equal(classifyTrainingRequest('GET', 'https://www.redditstatic.com/ads/pixel.js'), 'read', 'other suite modes retain their existing boundary');
+});
+
+test('concept authentication permits only normal auth and reviewed reads while blocking shell rewards', () => {
+  for (const grant of ['password', 'refresh_token']) {
+    assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=${grant}`), 'session');
+  }
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}/api/auth/mfa/check-trusted`), 'session');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/get_my_full_profile`), 'read');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_pending`), 'read');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_claim`), 'outside-write');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}/api/messenger/get-conversations`), 'read');
+  for (const pathname of ['/api/rewards/daily-login', '/api/rewards/birthday-reward', '/api/auth/ensure-profile', '/api/rewards/eggs/evaluate']) {
+    assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}${pathname}`), 'shell', pathname);
+    assert.equal(classifyTrainingRequest('POST', `${APP}${pathname}`, {}, { firstPartyOnly: true }), 'shell', pathname);
+    assert.equal(classifyTrainingConceptAuthRequest('GET', `${APP}${pathname}`), 'read', pathname);
+  }
+  for (const [method, url] of [
+    ['POST', `${APP}/api/training/record-question`],
+    ['POST', `${APP}/api/training/save-session`],
+    ['POST', `${SUPABASE}/auth/v1/signup`],
+    ['POST', `${SUPABASE}/auth/v1/token?grant_type=pkce`],
+    ['POST', `${APP}/auth/v1/token?grant_type=refresh_token`],
+    ['POST', 'https://ca-static.smarter.poker/rest/v1/rpc/get_my_full_profile'],
+    ['PATCH', `${SUPABASE}/rest/v1/profiles`],
+  ]) assert.equal(classifyTrainingConceptAuthRequest(method, url), 'outside-write', url);
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}/api/diamonds/spend`), 'spend');
+  assert.equal(classifyTrainingConceptAuthRequest('GET', 'https://www.reddit.com/api/v2/pixel/conversion'), 'telemetry');
+});
+
+test('the installed concept auth transport aborts before dispatch and closes every socket', async () => {
+  const routes = [];
+  const sockets = [];
+  const browserContext = {
+    route: async (pattern, handler) => routes.push({ pattern, handler }),
+    routeWebSocket: async (pattern, handler) => sockets.push({ pattern, handler }),
+  };
+  const report = await installTrainingConceptNetworkGuard(browserContext, { authOnly: true });
+  assert.equal(routes[0].pattern, '**/*');
+  assert.equal(sockets[0].pattern, '**/*');
+  const invoke = async (method, url) => {
+    const outcome = [];
+    await routes[0].handler({
+      request: () => ({ method: () => method, url: () => url, headers: () => ({}) }),
+      fallback: () => outcome.push('next guard'),
+      abort: reason => outcome.push(reason),
+      continue: () => { throw new Error('the scope guard must not bypass a downstream guard'); },
+    });
+    return outcome;
+  };
+  assert.deepEqual(await invoke('GET', 'https://www.reddit.com/api/v2/pixel/conversion?token=secret'), ['blockedbyclient']);
+  assert.deepEqual(await invoke('POST', `${APP}/api/rewards/daily-login`), ['blockedbyclient']);
+  assert.deepEqual(await invoke('POST', `${APP}/api/rewards/birthday-reward`), ['blockedbyclient']);
+  assert.deepEqual(await invoke('POST', `${APP}/api/training/record-question`), ['blockedbyclient']);
+  assert.deepEqual(await invoke('POST', `${APP}/api/diamonds/spend`), ['blockedbyclient']);
+  assert.deepEqual(await invoke('GET', `${APP}/hub`), ['next guard']);
+  assert.deepEqual(await invoke('POST', `${SUPABASE}/auth/v1/token?grant_type=password`), ['next guard']);
+  assert.deepEqual(await invoke('POST', `${APP}/api/auth/mfa/check-trusted`), ['next guard']);
+  let closed = 0;
+  for (const url of ['wss://kuklfnapbkmacvwxktbh.supabase.co/realtime/v1/websocket?apikey=secret', 'wss://tracking.example/socket']) {
+    await sockets[0].handler({ url: () => url, close: () => { closed += 1; }, connectToServer: () => { throw new Error('socket reached the network'); } });
+  }
+  assert.equal(closed, 2);
+  assert.equal(report.blockedThirdPartyRequests.length, 1);
+  assert.equal(report.blockedShell.length, 2);
+  assert.equal(report.blockedOutsideWrites.length, 1);
+  assert.equal(report.blockedSpend.length, 1);
+  assert.equal(report.blockedWebSockets.length, 2);
+  assert.doesNotMatch(JSON.stringify(report), /secret|token=|apikey=/);
+});
+
+test('concept network scope is installed before login and gameplay without changing other suites', () => {
+  const auth = read('e2e/00-auth.setup.ts');
+  const spec = read('e2e/training-pushfold-live.spec.ts');
+  assert.match(auth, /import \{ installTrainingConceptNetworkGuard \} from '\.\/fixtures\/trainingPushfoldLiveGuard\.mjs'/);
+  assert.doesNotMatch(auth, /import\('\.\/fixtures\/trainingPushfoldLiveGuard\.mjs'\)/, 'Playwright must load the mjs guard through its static transform boundary');
+  const install = auth.indexOf('installTrainingConceptNetworkGuard(page.context(), { authOnly: true })');
+  assert.ok(install > 0 && install < auth.indexOf("page.goto('/login')"), 'auth must be guarded before navigation');
+  assert.match(auth, /process\.env\.TRAINING_CONCEPTS_ONLY === '1'\s*\?/);
+  assert.match(auth, /trainingConceptNetwork\.blockedSpend[\s\S]*?toEqual\(\[\]\)/);
+  assert.match(auth, /trainingConceptNetwork\.blockedOutsideWrites[\s\S]*?toEqual\(\[\]\)/);
+  assert.match(auth, /testInfo\.attach\('training-concept-auth-network'/);
+  assert.match(spec, /if \(conceptOnly\) guard\.network = await installTrainingConceptNetworkGuard\(page\.context\(\)\);\s*else await installRealtimeSessionGuard/);
+  assert.match(spec, /classifyTrainingRequest\(request\.method\(\), request\.url\(\), request\.headers\(\), \{ firstPartyOnly: conceptOnly \}\)/);
+  assert.match(read('playwright.training-pushfold-live.config.ts'), /serviceWorkers: 'block'/);
 });
 
 test('a spend, a claim or any other write is blocked and named', () => {
@@ -788,7 +920,12 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.doesNotMatch(spec.slice(0, start), /2026-12-09-cooler-cage\.json/);
   assert.match(concept, /fs\.readFileSync[\s\S]*docs\/training\/reviews\/2026-12-09-cooler-cage\.json/);
   assert.match(concept, /guardPage\(page, undefined, true\)/);
-  assert.match(concept, /observePublicTrainingDeals\(page\)/);
+  assert.match(concept, /observePublicTrainingDeals\(page, deliveryResponses\)/);
+  assert.match(concept, /name: 'Questions Under Review', exact: true/);
+  assert.match(concept, /await awaitingReview\.isVisible\(\)[\s\S]*toBe\(false\)/);
+  assert.match(concept, /page\.goto\('\/hub\/training\/arena\/mtt-003\?level=1&hands=20&start=1'/);
+  assert.match(concept, /response\.status === 422 && response\.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'/);
+  assert.match(concept, /receipt\.unreviewedBank = \{ gameId: 'mtt-003'/);
   assert.match(concept, /conceptDeliveryProblems\(deal, reviewed\.get\(deal\.questionId\), deal\.handOrdinal\)/);
   assert.match(concept, /conceptQuestionProblems\(question, delivered, source, 1\)/);
   assert.match(concept, /conceptQuestionProblems\(nextQuestion, nextDeal, reviewed\.get\(nextDeal\.questionId\), 2\)/);

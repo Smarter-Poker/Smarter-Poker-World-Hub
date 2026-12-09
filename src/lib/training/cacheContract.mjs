@@ -58,6 +58,44 @@ export function conceptFitsPokerRules(topic, variant, bettingStructure) {
   return true;
 }
 
+/**
+ * A standalone mental-game question has no poker hand to filter. Classify
+ * only the authored psychology source in its declared game family; a missing
+ * holding on a solver, chart, action drill, or partial hand is never enough.
+ * This is selection logic, not approval: the exact editorial gate still runs.
+ */
+export function isStandalonePsychologyQuestion(question, gameConfig) {
+  const scenario = question?.scenario || {};
+  const policy = question?.solverPolicy;
+  const key = policy?.key || {};
+  const noCards = value => value == null || (Array.isArray(value) && value.length === 0);
+  const noPosition = value => value == null || value === '' || value === 'UNKNOWN';
+  const absent = value => value == null || value === '';
+  return normalize(gameConfig?.sourceOfTruth) === 'SCENARIO'
+    && /^psy-\d{3}$/.test(String(question?.gameId || ''))
+    && question?.source === 'PSYCHOLOGY_BANK'
+    && question?.sourceClassification === 'CURATED' && question?.dataQuality === 'CURATED'
+    && scenario.isPsychology === true && !scenario.isActionDrill && !scenario.isSyncedHandDrill
+    && policy?.kind === 'curated' && policy?.sourceArtifact?.system === 'PSYCHOLOGY_BANK'
+    && [question.heroCards, question.boardCards, scenario.heroCards, scenario.boardCards, key.holding, key.board].every(noCards)
+    && ['heroPosition', 'villainPosition', 'position', 'street', 'heroStack', 'villainStack', 'stackDepth',
+      'effectiveStack', 'pot', 'potSize', 'potBb', 'toCall', 'facingBet'].every(field => absent(scenario[field]))
+    && absent(question.pot) && absent(question.potSize) && absent(question.stackDepth)
+    && !scenario.handData && !question.handData
+    && absent(key.tableSize) && !key.blinds?.complete
+    && absent(key.blinds?.bigBlind) && absent(key.blinds?.smallBlind)
+    && !key.blinds?.ante && !key.blinds?.bigBlindAnte && !key.blinds?.straddles?.length
+    && [key.positions?.hero, key.positions?.button, key.positions?.smallBlind, key.positions?.bigBlind].every(noPosition)
+    && !key.positions?.villains?.length
+    && Array.isArray(key.stackVector)
+    && key.stackVector.every(seat => noPosition(seat?.position) && absent(seat?.stackChips)
+      && absent(seat?.stackBb) && !seat?.committedChips && !seat?.allIn)
+    && !key.publicActionHistory?.complete && !key.publicActionHistory?.actions?.length
+    && !key.tournamentUtility?.complete && !key.tournamentUtility?.model
+    && !key.payouts?.length && !key.bounties?.length
+    && noPosition(policy?.node?.actor) && absent(policy?.node?.potBb) && absent(policy?.node?.facingBetBb);
+}
+
 // Each of these curricula always deals the same seat. Explain an incompatible
 // new selection before spending a request rebuilding the same unusable pool.
 export function fixedMathSeatError(revision, targetPositions) {

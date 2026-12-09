@@ -34,7 +34,7 @@ function sanitizeHubReturnTo(value) {
     return trimmed;
 }
 import {
-    resolvePresetForGame,
+    resolveArenaPresetForGame,
     saveResumableTrainingSession,
     decodeSharedDrillPack,
     decodeCoopStudyRoom,
@@ -408,7 +408,7 @@ export default function TrainingArenaPage() {
     const initialConfig = useMemo(() => {
         if (!startsWithPreset) return customLaunch.config;
         return {
-            ...resolvePresetForGame(game),
+            ...resolveArenaPresetForGame(game),
             ...customLaunch.config,
             configType: 'catalog-preset',
             ...(homeHands && homeHands <= 50 ? { questionsCount: homeHands } : {}),
