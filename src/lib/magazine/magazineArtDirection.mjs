@@ -126,6 +126,26 @@ export function buildMagazineVideoThumbnailUrl(videoId, width = 640) {
     return `/_next/image?url=${encodeURIComponent(source)}&w=${width}&q=75`;
 }
 
+/**
+ * A caption tells the reader something the headline beside the picture does
+ * not (benchmark rule 16: a credit on every photo and a 10 to 40 word caption
+ * that adds information). The lead item's headline is printed under the photo
+ * already, so the caption is the first sentence of its summary, kept within
+ * 40 words. A summary too thin to say anything falls back to the headline,
+ * which the renderer then hides as a repeat.
+ */
+export function captionFromItem(it) {
+    const headline = stripMagazineDashes(String(it?.headline || it?.title || '')).trim();
+    const summary = stripMagazineDashes(String(it?.summary || '')).replace(/\s+/g, ' ').trim();
+    // A sentence ends where a lower-case word or a figure meets its stop and a
+    // capital follows, so "the U.S. Poker Open" and "$2.8M" do not cut it short.
+    const sentence = (summary.match(/^.+?[a-z0-9)%'"][.!?](?=\s+["'A-Z]|$)/) || [summary])[0].trim();
+    const words = sentence.split(' ').filter(Boolean);
+    if (words.length < 10) return headline;
+    if (words.length <= 40) return sentence;
+    return `${words.slice(0, 40).join(' ').replace(/[,;:]$/, '')}.`;
+}
+
 function buildPhotoLedger(vaultItems = []) {
     const info = new Map();
     for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
@@ -235,6 +255,7 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
                     master: p.masterImageUrl || p.imageUrl,
                     role: p.imageRole,
                     caption: p.imageCaption || '',
+                    credit: p.imageCredit || '',
                     ...(Number.isInteger(p.leadItemIndex) && p.leadItemIndex >= 0 ? { leadItemIndex: p.leadItemIndex } : {}),
                 });
             }
@@ -257,6 +278,7 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
                     master: it.masterImageUrl || it.imageUrl,
                     role: 'video',
                     caption: stripMagazineDashes(it.headline || it.title || ''),
+                    credit: stripMagazineDashes(String(it.sourceName || it.byline || '')).trim(),
                     leadItemIndex: idx,
                 });
             }
@@ -268,7 +290,7 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
                     url: it.imageUrl,
                     master: it.masterImageUrl || it.imageUrl,
                     role: 'photo',
-                    caption: stripMagazineDashes(it.headline || it.title || ''),
+                    caption: captionFromItem(it),
                     leadItemIndex: idx,
                 });
             }
@@ -349,9 +371,17 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
             p.masterImageUrl = pick.master;
             p.imageRole = pick.role;
             p.imageCaption = pick.caption || '';
-            p.imageCredit = pick.role === 'photo' ? ledger.get(magazineImageAssetKey(pick.url))?.credit || '' : '';
+            // Every photo and video frame carries its credit; house art and spot cards are ours.
+            p.imageCredit =
+                pick.role === 'photo' || pick.role === 'video'
+                    ? ledger.get(magazineImageAssetKey(pick.url))?.credit || pick.credit || ''
+                    : '';
             p.leadItemIndex = Number.isInteger(pick.leadItemIndex) ? pick.leadItemIndex : -1;
+            // Pixel width of the photo, so the renderer never prints it wider than it
+            // stays sharp at (benchmark rule 17).
+            p.imageWidth = pick.role === 'photo' ? Number(ledger.get(magazineImageAssetKey(pick.url))?.width || 0) : 0;
         } else {
+            p.imageWidth = 0;
             p.imageCredit = '';
             p.imageUrl = '';
             p.masterImageUrl = '';

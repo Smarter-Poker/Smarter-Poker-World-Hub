@@ -60,8 +60,9 @@ test('LAW 2: the stat box goes on story pages that have none, through the editor
 
 test('LAW 3: a story photo carries its credit from the vault byline', () => {
     assert.match(artSrc, /credit: stripMagazineDashes\(String\(row\.author_byline/);
-    assert.match(artSrc, /p\.imageCredit = pick\.role === 'photo'/);
-    assert.match(rendererSrc, /credit=\{cleanText\(page\?\.imageCredit\) \? `Photo: \$\{cleanText\(page\.imageCredit\)\}` : ''\}/);
+    // Pass 4 (benchmark rule 16): video frames carry their channel too.
+    assert.match(artSrc, /pick\.role === 'photo' \|\| pick\.role === 'video'/);
+    assert.match(rendererSrc, /credit=\{photoCredit\(page\)\} \/>/);
 });
 
 test('LAW 3: the flipbook has a spread thumbnail strip with small optimized pictures', () => {

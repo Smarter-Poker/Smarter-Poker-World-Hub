@@ -2862,7 +2862,8 @@ test('MAG LAW 33: cover page references never break across lines and a photo cap
     const css = read('src/components/magazine/magazine-print.css');
     assert.match(renderer, /\\u00a0p\.\\u00a0\$\{l\.pageNumber\}/, 'the coverline page ref uses non-breaking spaces');
     assert.match(css, /\.spm-coverline__page \{[^}]*white-space: nowrap;/, 'the coverline page ref never wraps');
-    assert.match(renderer, /<b>Photo<\/b> \{caption\}/, 'the Photo label is followed by a space');
+    // Since pass 4 the bold label is the full credit ("Photo: PokerNews"), so the space sits between credit and caption.
+    assert.match(renderer, /\{credit && caption && normKey\(caption\) !== normKey\(page\?\.headline\) \? ' ' : null\}/, 'the capture credit is followed by a space before its caption');
     assert.match(renderer, /\{credit && caption \? ' ' : null\}/, 'a figure credit and caption are separated by a space');
 });
 
@@ -2880,7 +2881,7 @@ test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow o
 test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
     const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
     const css = read('src/components/magazine/magazine-print.css');
-    assert.match(renderer, /<Figure src=\{pic\} mode=\{mode\} fill=\{allNumbered\} /, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered\}\s/, 'the coaching art is a fill figure when the column is numbered');
     assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
     assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
 });
