@@ -198,7 +198,7 @@ test('the engine stamps the same table it derives, and a stamped question derive
   assert.match(engine, /pot: chartTable \? chartTable\.potBb : \(isTournamentChart \? 2\.5 : 1\.5\),/);
 });
 
-test('the felt draws a chart question from that table and nothing else changes', () => {
+test('the felt uses the recorded table and never invents seat stacks', () => {
   const table = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.match(table, /const chartTable = useMemo\(\(\) => deriveChartTable\(question\?\.scenario, \{\s*optionIds: [^\n]+\n\s*fallbackTableSize: getPlayerCount\(gameId\),/);
   // Table size, seats and stacks.
@@ -209,7 +209,12 @@ test('the felt draws a chart question from that table and nothing else changes',
   assert.match(table, /const villainPosition = chartTable\s*\? \(chartTable\.openerSeat \? chartFeltPosition\(chartTable\.openerSeat\) : 'BB'\)/);
   assert.match(table, /const heroStack = chartTable\s*\? chartTable\.equalStackBb/);
   assert.match(table, /const villainStack = chartTable\s*\? chartTable\.equalStackBb/);
-  assert.match(table, /equalStackBb: chartTable \? chartTable\.equalStackBb : null,/);
+  assert.match(table, /const recorded = scenario\.stackVector \? scenario : question\?\.solverPolicy\?\.key;/);
+  assert.match(table, /recordedSeatStackBb\(recorded, seat\.name \|\| seat\.position\)/);
+  assert.match(table, /const stackSize = tableSeatStacks\[index\] \?\? null;/);
+  assert.doesNotMatch(table, /computeTableSeatStacks/);
+  assert.doesNotMatch(table, /data-training-seat-folded='true'[^}]+data-seat-stack-display[^}]+display: none/s);
+  assert.doesNotMatch(table, /stackSize === null \? <span>Folded<\/span>/);
   // The all-in and the folds come from the table, never from prompt text.
   assert.match(table, /if \(chartTable\) return chartTable\.actionHistory\.map\(\(entry\) => \(\{ \.\.\.entry \}\)\);/);
   // Pot with the all-in in it, no SPR, no ICM tag, a short subtitle.
@@ -218,8 +223,8 @@ test('the felt draws a chart question from that table and nothing else changes',
   assert.match(table, /if \(!isIcmSpot \|\| chartTable\) return null;/);
   assert.match(table, /if \(chartTable\) return chartTable\.subtitle;/);
   assert.match(table, /if \(visibleBoard\.length > 0 \|\| chartTable\) \{/);
-  // The mode chip follows the seat count, so three seats read 3-Max.
-  assert.match(table, /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Max`/);
+  // The concise summary names the real seat count.
+  assert.match(table, /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Handed`/);
   // Every chart branch is gated on chartTable: a non-chart question takes none.
   assert.equal(deriveChartTable({ street: 'preflop', heroPosition: 'CO', stackDepth: 20, tableSize: 9 }, { optionIds: ['all_in', 'fold'] }), null);
 });

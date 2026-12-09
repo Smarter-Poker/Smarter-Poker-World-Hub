@@ -147,6 +147,13 @@ function loadHandler(captured, {
       runTrainingPersistenceQuery: async (factory) => factory(),
       trainingPersistenceUnavailableBody: () => ({ success: false }),
     },
+    // Isolated admission for legacy recovery protocol fixtures; real gate tests are separate.
+    '../../../src/lib/training/questionReviewGate.mjs': {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
+    },
+    '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion: question => question },
     '../../../src/lib/training/gradingReceipt.mjs': { createTrainingSessionId: () => 'generated-session' },
     '../../../src/lib/training/sessionAttemptContract.mjs': { trainingMasteryMinimum: () => 20 },
     '../../../src/lib/training/trainingAttemptDelivery.mjs': {

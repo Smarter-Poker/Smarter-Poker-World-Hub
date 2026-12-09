@@ -941,12 +941,13 @@ test('Phase 7 Package A-J: Parallel API latency optimization, Runout What-If Exp
 
   // 3. Item B, F, G: UniversalDynamicTable Runout What-If Explorer, Omaha 2-Hole+3-Board Best-5 Pill, and Session Mistake Replay CTA
   const universalTableSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
-  assert.match(universalTableSrc, /data-runout-whatif-explorer="true"/);
-  assert.match(universalTableSrc, /data-runout-card-option=/);
-  assert.match(universalTableSrc, /data-whatif-recommended-action=/);
-  assert.match(universalTableSrc, /data-omaha-best-five-highlight="true"/);
-  assert.match(universalTableSrc, /data-omaha-best-two-hole=/);
-  assert.match(universalTableSrc, /data-omaha-best-three-board=/);
+  assert.doesNotMatch(universalTableSrc, /data-runout-whatif-explorer|data-runout-card-option|data-whatif-recommended-action/,
+    'reviewed feedback must not invent a runout or recommend a play for an unsolved board');
+  assert.doesNotMatch(universalTableSrc, /data-omaha-best-five-highlight|data-omaha-best-two-hole|data-omaha-best-three-board/,
+    'the result must not promote a locally completed board as the reviewed hand');
+  assert.match(universalTableSrc, /measuredActionFrequencies\(infoPanelQuestion, showFeedback && solverFrequencyVerified\)/);
+  assert.match(universalTableSrc, /if \(!solverFrequencyVerified\) return null/);
+  assert.match(universalTableSrc, /data-result-details-toggle="true" aria-expanded=\{showResultDetails\}/);
   assert.match(universalTableSrc, /data-drill-session-mistakes-cta="true"/);
 
   for (const reportFile of ['pages/hub/training/session-dashboard.js', 'pages/hub/training/reports.js']) {
@@ -997,7 +998,12 @@ test('Phase 8 Master 12-Point Package: Zero route-state coverage gaps, 100% Hors
   assert.match(tableSrc, /data-unit-toggle-entry="pot-pill"/);
   assert.match(tableSrc, /data-unit-toggle-entry="seat-stack"/);
   assert.match(tableSrc, /data-unit-toggle-entry="settings"/);
-  assert.match(tableSrc, /data-play-next-street-on-felt="true"/);
+  assert.match(tableSrc, /data-play-full-hand-pio="true"[\s\S]*?onClick=\{onOpenMultiStreetSim\}/);
+  const reviewedHandSrc = read('src/components/training/games/ArenaMultiStreetSimModal.jsx');
+  assert.match(reviewedHandSrc, /data-reviewed-hand-dialog="true"/);
+  assert.match(reviewedHandSrc, /!view.canContinue/);
+  assert.match(reviewedHandSrc, /await onContinue\(\)/,
+    'the next street must come from the reviewed continuation boundary');
   assert.match(tableSrc, /data-multistreet-continuation-active="true"/);
   assert.match(tableSrc, /data-villain-nodelock-panel="true"/);
   assert.match(tableSrc, /data-table-icm-pko-pill="true"/);
@@ -1045,7 +1051,7 @@ test('Phase 8 Master 12-Point Package: Zero route-state coverage gaps, 100% Hors
 
 });
 
-test('Phase 9 Deep Sweep & Root-Cause Anti-Regression Hardening: LevelSelector query forwarding, Arena exit context preservation, get-question parallel Promise.all & 4-variant Horse Brain enrichment, useGTOTrainer custom-train variant & inside-loop network retry outbox, and 100% dynamic + core page Horse Brain DOM contract', () => {
+test('Phase 9 Deep Sweep & Root-Cause Anti-Regression Hardening: LevelSelector query forwarding, Arena exit context preservation, get-question parallel Promise.all & immutable reviewed delivery, useGTOTrainer custom-train variant & inside-loop network retry outbox, and 100% dynamic + core page Horse Brain DOM contract', () => {
   // 1. Root Cause #1: LevelSelector.tsx must forward active variant/street/position/source/duel/syncedHand query params into /hub/training/arena/[gameId] and /auth/login?redirect=...
   const levelSelectorSrc = read('src/components/training/LevelSelector.tsx');
   assert.match(levelSelectorSrc, /FORWARDED_ARENA_QUERY_KEYS/, 'LevelSelector.tsx must define FORWARDED_ARENA_QUERY_KEYS');
@@ -1057,11 +1063,11 @@ test('Phase 9 Deep Sweep & Root-Cause Anti-Regression Hardening: LevelSelector q
   assert.doesNotMatch(arenaPageSrc, /evaluateTrainingSpotWithHorseBrain|data-arena-horse-brain-engine/);
   assert.match(arenaPageSrc, /\['variant',\s*'bettingStructure',\s*'format',\s*'street',\s*'position',\s*'source'\]/, 'arena/[gameId].js handleExit must preserve router.query.variant and full context when returning to /hub/training/play/[gameId]');
 
-  // 3. Root Cause #3: pages/api/training/get-question.js must parallelize GetQuestion:seen-read & GetQuestion:cache-read via Promise.all and enrich variant questions with evaluateTrainingSpotWithHorseBrain
+  // 3. Parallel reads are preserved, but a reviewed signed question must never acquire synthetic cards or heuristic answers during delivery.
   const getQuestionSrc = read('pages/api/training/get-question.js');
   assert.match(getQuestionSrc, /Promise\.all\(\[seenPromise,\s*cachePromise\]\)/, 'get-question.js must parallelize user_seen_questions and training_question_cache reads');
-  assert.match(getQuestionSrc, /evaluateTrainingSpotWithHorseBrain/, 'get-question.js must import and invoke evaluateTrainingSpotWithHorseBrain for variant-aware single-question delivery');
-  assert.match(getQuestionSrc, /applyHorseBrainEnrichment/, 'get-question.js must apply Horse Brain enrichment to variant questions');
+  assert.doesNotMatch(getQuestionSrc, /evaluateTrainingSpotWithHorseBrain|applyHorseBrainEnrichment|dealNonCollidingHoleCards/, 'reviewed delivery must preserve the exact source hand and solution');
+  assert.match(getQuestionSrc, /assertTrainingQuestionReviewed/, 'single-question delivery must check the individual review record');
 
   // 4. Root Cause #4: src/hooks/useGTOTrainer.js must forward variant in custom-train mode, catch transient network errors INSIDE the 3-attempt recordAnswer loop, and persist/flush failed submissions via sp_training_record_outbox
   const useGtoTrainerSrc = read('src/hooks/useGTOTrainer.js');
@@ -1381,11 +1387,16 @@ test('Phase 11 Master 16-Point Package: Showdown Reveal, 100% 5-Variant PLO8 Hub
   assert.match(tableSrc, /data-keyboard-shortcut-hud="true"/);
   assert.match(tableSrc, /data-challenge-spot-duel="true"/);
   assert.match(tableSrc, /data-export-hand-history-btn="true"/);
-  assert.match(tableSrc, /data-exported-hand-history-preview="true"/);
-  assert.match(tableSrc, /data-villain-hand-whatif="true"/);
-  assert.match(tableSrc, /data-showdown-reveal-panel="true"/);
-  assert.match(tableSrc, /data-run-it-twice-btn="true"/);
-  assert.match(tableSrc, /data-run-it-twice-panel="true"/);
+  assert.doesNotMatch(tableSrc, /data-exported-hand-history-preview|data-villain-hand-whatif|data-showdown-reveal-panel|data-run-it-twice-btn|data-run-it-twice-panel/,
+    'the simplified result must not expose locally simulated alternate hands as reviewed evidence');
+  const studyStart = tableSrc.indexOf('const studyToolsNode = (');
+  const studyEnd = tableSrc.indexOf('const postSessionNode = (', studyStart);
+  assert.ok(studyStart >= 0 && studyEnd > studyStart);
+  const studyTools = tableSrc.slice(studyStart, studyEnd);
+  assert.match(studyTools, /onClick=\{toggleBookmark\}/);
+  assert.match(studyTools, /'Save Spot'/);
+  assert.match(studyTools, /<TrainingQuestionReport gameId=\{gameId\} question=\{getFeedbackQuestion\(\)\}/);
+  assert.doesNotMatch(studyTools, /HorseBrain|whatIf|runItTwice|insuranceOffer/);
 
   // 8. Preset Multi-Table launcher and verified leak diagnostics
   const multiTableSrc = read('pages/hub/training/multi-table.js');
@@ -1689,7 +1700,6 @@ test('Phase 13 True 1:1 Club Arena Clone Parity & 20-Point Master Package works 
     'data-choreography-ff-toggle="true"',
     'data-full-hand-playthrough-mode="true"',
     'data-allin-equity-badge="true"',
-    'data-insurance-offer-panel="true"',
     'data-game-format-btn=',
     'data-open-seat-hud-btn="true"',
     'data-seat-hud-popover="true"',
@@ -1705,9 +1715,6 @@ test('Phase 13 True 1:1 Club Arena Clone Parity & 20-Point Master Package works 
     'data-hero-acted-fence="true"',
     'data-live-math-aid-toggle="true"',
     'data-multiway-pot-indicator="true"',
-    'data-replay-hand-from-preflop="true"',
-    'data-rewind-street-btn=',
-    'data-branch-line-btn=',
     'data-fold-protection-modal="true"',
     'data-lightning-next-hand-btn="true"',
     'data-practice-auto-topup-toggle="true"',
@@ -1719,6 +1726,12 @@ test('Phase 13 True 1:1 Club Arena Clone Parity & 20-Point Master Package works 
       `Expected UniversalDynamicTable.jsx to include Phase 13 Club Arena clone contract: ${selector}`,
     );
   }
+
+  assert.doesNotMatch(tableSrc, /data-insurance-offer-panel|data-replay-hand-from-preflop|data-rewind-street-btn|data-branch-line-btn/,
+    'unreviewed insurance and branch simulations must stay out of the result');
+  assert.match(tableSrc, /showResultDetails && typeof onOpenMultiStreetSim === 'function'/);
+  assert.match(tableSrc, /Play Through This Hand/);
+  assert.match(tableSrc, /showJarvis=\{false\}/);
 
   // 14. Anti-Regression TDZ Ordering Law: activeVillainHandObj & completedFiveCardBoard must be declared before allInEquityOffer, rabbitHuntOutcome, and fullHandBranchComparison
   const idxCompletedBoard = tableSrc.indexOf('const completedFiveCardBoard = useMemo(');

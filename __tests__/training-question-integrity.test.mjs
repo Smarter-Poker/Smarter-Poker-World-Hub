@@ -500,7 +500,9 @@ test('feedback remains until an explicit Next click', () => {
   assert.match(setup, /feedbackRule:\s*['"]every['"]/);
   assert.match(setup, /autoAdvanceUI:\s*['"]off['"]/);
   assert.match(table, /data-training-next-decision[\s\S]*?onClick=\{onNextHand\}[\s\S]*?'See Results' : 'Next Question'/);
-  assert.match(table, /Select Next When You Are Ready/);
+  assert.match(table, /data-result-details-toggle=\"true\" aria-expanded=\{showResultDetails\}/);
+  assert.doesNotMatch(table, /data-next-hotkey-badge/,
+    'the manual Next control must remain clear without an Enter-key badge');
 
   const manualDrills = [
     ['src/games/PatternRecognitionGame.js', /setTimeout\([^)]*nextRound/, /Next Question →/],

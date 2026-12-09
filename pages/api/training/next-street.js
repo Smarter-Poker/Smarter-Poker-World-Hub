@@ -1,3 +1,4 @@
+import { assertTrainingQuestionReviewed, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { deterministicEngine } from '../../../src/engines/DeterministicGTOEngine';
@@ -534,6 +535,7 @@ export default async function handler(req, res) {
       return res.status(503).json(trainingPersistenceUnavailableBody());
     }
 
+    assertTrainingQuestionReviewed(persistedCanonicalQuestion, persistedCanonicalQuestion, receiptPayload.gameId);
     const candidateSnapshot = buildTrainingQuestionSnapshot({
       canonicalQuestion: persistedCanonicalQuestion,
       gameId: receiptPayload.gameId,
@@ -611,6 +613,7 @@ export default async function handler(req, res) {
       decisionOrdinal: nextDecisionOrdinal,
     });
   } catch (error) {
+    if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') return res.status(422).json(trainingQuestionReviewUnavailableBody());
     try { reportApiError(error, req); } catch (_) { /* reporting must not mask the response */ }
     console.warn('[NextStreet] Error:', error?.message || error);
     if (isTrainingPersistenceUnavailable(error)) {

@@ -1,3 +1,5 @@
+import * as editorialProtocolFixture from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
+import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -64,7 +66,7 @@ function createSupabase(fixtures) {
   };
 }
 
-function loadHandler(fixtures = {}) {
+function loadHandler(fixtures = {}, reviewGate = editorialProtocolFixture) {
   const source = fs.readFileSync(path.join(ROOT, ROUTE), 'utf8');
   const babel = nodeRequire('@babel/core');
   const transformModulesCommonJs = nodeRequire('@babel/plugin-transform-modules-commonjs');
@@ -87,6 +89,9 @@ function loadHandler(fixtures = {}) {
     '../../../src/lib/supabaseServerClient': { createClient: () => supabase },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    // Editorial gating is exercised by training-question-review.test.mjs;
+    // this fixture isolates the existing source/persistence protocol.
+    '../../../src/lib/training/questionReviewGate.mjs': reviewGate,
     '../../../src/lib/training/gradingReceipt.mjs': {
       trainingQuestionDigest: (question) => `digest:${question.id}`,
       prepareTrainingQuestionForDelivery: (input) => {
@@ -373,4 +378,24 @@ test('mistake replay accepts only incorrect parent hands and remains practice-on
   assert.equal(accepted.calls.attemptDeliveries[0].parentAttemptId, 'attempt-1');
   assert.equal(accepted.calls.servedDelivery.delivery.attemptId, 'replay-attempt');
   assert.deepEqual(accepted.calls.servedDelivery.delivery.questions.map(({ id }) => id), [canonicalId]);
+});
+
+
+test('reissue refuses a repeated scenario in an old manifest before signing any receipt', async () => {
+  const fixtures = openAttemptFixtures();
+  for (const snapshot of fixtures.training_question_snapshots) {
+    snapshot.question_data.question = 'Repeated fixture concept';
+    snapshot.question_data.scenario = { isConceptQuestion: true };
+  }
+  const { handler, calls } = loadHandler(fixtures, {
+    ...editorialProtocolFixture,
+    trainingRoundReviewEligibility: actualQuestionReviewGate.trainingRoundReviewEligibility,
+  });
+  const res = await post(handler, {
+    gameId: 'cash-001', level: 1, sessionId: 'session-1', sessionKind: 'campaign',
+    attemptId: 'attempt-1', questionIds: ['q-1', 'q-2'],
+  });
+  assert.equal(res.statusCode, 422);
+  assert.equal(res.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(calls.receiptDeliveries.length, 0);
 });

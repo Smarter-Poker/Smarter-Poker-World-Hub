@@ -555,25 +555,34 @@ test('9-max push/fold guard parses UTG+1 and MP+1 before UTG and MP without fals
     'MP+1',
   );
 
-  // Full 9-max table check with MP+1 jamming at 10 BB
-  const seats = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'].map((position) => ({
+  // Authored table-observation fixture, not an approved or signed poker question.
+  // MP+1 commits its actual 19 BB; the hero starts with 10 BB and has 8 BB
+  // behind after posting both the big blind and the 1 BB big-blind ante.
+  const stackVector = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO'].map((position, index) => ({
     position,
-    hero: position === 'BB',
-    folded: !['MP+1', 'BB'].includes(position),
-    stackBb: 10,
-    actionText: position === 'MP+1' ? 'ALL-IN 10 BB' : '',
+    stackChips: position === 'BB' ? 1000 : 1300 + index * 100,
+    committedChips: position === 'MP+1' ? 1900 : position === 'SB' ? 50 : position === 'BB' ? 200 : 0,
+    active: ['MP+1', 'BB'].includes(position),
+    allIn: position === 'MP+1',
+  }));
+  const actionHistory = ['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB'].map(position => ({
+    position, action: position === 'MP+1' ? 'All-In' : 'Fold',
+    ...(position === 'MP+1' ? { amount: 19 } : {}),
+  }));
+  const seats = stackVector.map(row => ({
+    position: row.position, hero: row.position === 'BB', folded: !row.active,
+    stackBb: (row.stackChips - row.committedChips) / 100, stackVisible: true,
+    actionText: row.position === 'MP+1' ? 'ALL-IN 19 BB' : row.active ? '' : 'FOLD',
   }));
   const problems = pushfoldTableProblems({
+    questionId: 'mp-plus-one-protocol', gameId: 'mtt-001', street: 'preflop', playerCount: 9,
     tableChip: 'NLH · 9-Max · 10 BB',
-    prompt: '9-Handed, 1 BB Ante, 10 BB Stacks. Folds To Middle Position +1, Who Moves All-In. Everyone Folds To You In The Big Blind. You Have AJs. Should You Call?',
-    subtitle: 'BIG BLIND • VS MIDDLE POSITION +1 ALL-IN • 10 BB • PREFLOP',
-    seats,
-    actions: [{ action: 'call', label: 'Yes1' }, { action: 'fold', label: 'No2' }],
-    pot: '12.5',
-    chartNode: 'facing_jam',
-    chartDepth: 10,
-    chartOpener: 'MP+1',
-    tableText: '1 BB ANTE',
-  }, mtt9Max);
+    prompt: '9-Handed, 1 BB Ante, 10 BB hero stack. Folds To Middle Position +1, Who Moves All-In For 19 BB. Everyone Folds To You In The Big Blind. What Is Your Best Action?',
+    subtitle: '', seats, pot: '21.5', tableText: '1 BB ANTE',
+  }, mtt9Max, {
+    questionId: 'mp-plus-one-protocol', signedDelivery: true, street: 'preflop',
+    tableSize: 9, heroPosition: 'BB', bigBlindChips: 100, bigBlindAnteChips: 100, ante: 1,
+    stackVector, actionHistory,
+  });
   assert.deepEqual(problems, []);
 });

@@ -819,7 +819,10 @@ test('the felt never invents a pre-answer mix or fallback answer key', () => {
   assert.match(table, /question\?_gradingContext|question\?\._gradingContext/);
   assert.doesNotMatch(table, /rngGuidance|rngTargetActionId/);
   assert.match(table, /\? \{ rngRoll, rngMode: rngHighLow \}/);
-  assert.match(table, /question\?\._gradingContext\?\.difficultyMode \|\| question\?\._difficultyApplied/);
+  assert.match(table, /const displayOptions = useMemo\(\(\) => chartTable[\s\S]*?: options, \[options, chartTable, formatTableAmount\]\)/);
+  assert.doesNotMatch(table, /groupActions\(|resolveGroupedAction\(|getGroupedFrequency\(/,
+    'the felt must submit the four server-reviewed choices without regrouping or padding them');
+  assert.match(table, /const resolvedId = answerId/);
   assert.match(table, /gradingPending: true/);
 });
 

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pushfoldAnswerKind } from './fixtures/trainingPushfoldLiveGuard.mjs';
+import { observePublicTrainingDeals, recordedTableProblems, trainingChoiceProblems } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 function loadSavedSmarterPokerStorage() {
   // Read inside the test body: the file is created by 00-auth.setup.ts, which
@@ -15,9 +15,10 @@ function loadSavedSmarterPokerStorage() {
 }
 
 test.describe('37. Push/Fold arena serves a computed chart decision', () => {
-  test('mtt-001 deals a jam-or-fold question with the ante in the pot and no sizing controls', async ({ page }) => {
+  test('mtt-001 deals four genuine server choices with recorded stacks, an ante and no sizing controls', async ({ page }) => {
     test.setTimeout(90_000);
     const pageErrors: string[] = [];
+    const deals = observePublicTrainingDeals(page);
     page.on('pageerror', (error) => pageErrors.push(error.message));
     const savedSmarterPokerStorage = loadSavedSmarterPokerStorage();
     await page.addInitScript((entries) => {
@@ -41,21 +42,46 @@ test.describe('37. Push/Fold arena serves a computed chart decision', () => {
     await expect(table).toBeVisible({ timeout: 60_000 });
     await expect(table).toHaveAttribute('data-training-street', 'preflop');
 
-    // Exactly the two fixed answers a push/fold chart decides.
+    // The four choices and every balance must match this real signed delivery.
     const actionButtons = table.locator('.sp-club-gto-actions [data-action]');
-    await expect(actionButtons).toHaveCount(2);
-    // Facing an all-in the two answers are labelled Yes and No ("Should you
-    // call?") and carry a generic data-action, so the label decides which
-    // answer a button is (pushfoldAnswerKind); data-action alone read those
-    // questions as two bets.
-    const buttons = await actionButtons.evaluateAll((nodes) => nodes.map((node) => ({
-      action: node.getAttribute('data-action'),
-      label: (node.textContent || '').replace(/\s+/g, ' ').trim(),
-    })));
-    const actions = buttons.map((button) => pushfoldAnswerKind(button.action, button.label));
-    expect(actions, JSON.stringify(buttons)).toContain('fold');
-    expect(actions.filter((action) => action !== 'fold'), JSON.stringify(buttons)).toHaveLength(1);
-    expect(['allin', 'call'], JSON.stringify(buttons)).toContain(actions.find((action) => action !== 'fold'));
+    await expect(actionButtons).toHaveCount(4);
+    const questionId = await table.getAttribute('data-training-question-id');
+    await expect.poll(() => deals.has(questionId), { message: 'waiting for the signed server question displayed on the table' }).toBe(true);
+    const facts = await table.evaluate(root => {
+      const visible = (el: Element | null) => {
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+      };
+      const clean = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim();
+      return {
+        questionId: root.getAttribute('data-training-question-id'),
+        gameId: root.getAttribute('data-training-game-id'),
+        street: root.getAttribute('data-training-street'),
+        playerCount: Number(root.getAttribute('data-training-player-count')),
+        pot: root.querySelector('.sp-club-gto-pot')?.getAttribute('data-training-pot'),
+        actions: Array.from(root.querySelectorAll('.sp-club-gto-actions [data-action]')).map(el => ({
+          optionId: el.getAttribute('data-training-option-id'),
+          choiceLabel: clean(el.querySelector(':scope > span:first-child')?.textContent),
+          ariaLabel: clean(el.getAttribute('aria-label')),
+          visible: visible(el), disabled: (el as HTMLButtonElement).disabled,
+        })),
+        seats: Array.from(root.querySelectorAll('[data-training-seat]')).map(el => {
+          const plate = el.querySelector('[data-seat-stack-display="true"]');
+          const action = el.querySelector('[data-training-seat-action="true"]');
+          return {
+            position: el.getAttribute('data-training-seat-position'),
+            hero: el.getAttribute('data-training-seat') === 'hero',
+            folded: el.getAttribute('data-training-seat-folded') === 'true',
+            stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : null,
+            stackVisible: visible(plate), actionText: visible(action) ? clean(action?.textContent) : '',
+          };
+        }),
+      };
+    });
+    expect(trainingChoiceProblems(facts, deals.get(questionId))).toEqual([]);
+    expect(recordedTableProblems(facts, deals.get(questionId))).toEqual([]);
 
     // No bet-sizing preset row, raise panel or range slider anywhere on the page.
     await expect(page.locator('input[type="range"]')).toHaveCount(0);

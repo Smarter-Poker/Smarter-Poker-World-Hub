@@ -98,6 +98,10 @@ _legacy_sql/
 /tests/helpers/*
 !/tests/helpers/canonicalTrainingPolicyFixture.mjs
 !/tests/helpers/trainingBatchPreloadHarness.mjs
+!/tests/helpers/pioV31RecordedTableFixture.mjs
+!/tests/helpers/trainingAttemptProtocolFixture.mjs
+!/tests/helpers/trainingEditorialProtocolFixture.mjs
+!/tests/helpers/trainingReceiptProtocolFixture.mjs
 /e2e/*
 !/e2e/03-training-gto.spec.ts
 !/e2e/05-diamond-store.spec.ts

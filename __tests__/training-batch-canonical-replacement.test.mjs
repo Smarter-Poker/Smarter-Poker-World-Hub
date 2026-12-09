@@ -233,6 +233,14 @@ function createHarness({
         code: 'TRAINING_PERSISTENCE_UNAVAILABLE',
       }),
     },
+    // Isolated editorial admission for this source/persistence fixture.
+    '../../../src/lib/training/questionReviewGate.mjs': {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingRoundReviewEligibility: () => ({ eligible: true }),
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
+    },
+    '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion: question => question },
     '../../../src/lib/training/gradingReceipt.mjs': {
       createTrainingSessionId: () => 'test-training-session',
     },

@@ -264,7 +264,7 @@ test('secondary progress and recommendation surfaces derive accuracy without zer
   assert.doesNotMatch(coaching, /accuracy:\s*Number\(session\.accuracy\)\s*\|\|\s*0/);
 });
 
-test('live Arena EV presentation carries an explicit measured-evidence contract end to end', () => {
+test('live Arena preserves measured EV summaries and displays round completion in the progress rail', () => {
   const analytics = compile('src/lib/sessionAnalytics.js');
   assert.deepEqual(
     analytics.deriveMeasuredEVSummary([
@@ -290,11 +290,18 @@ test('live Arena EV presentation carries an explicit measured-evidence contract 
   assert.match(arena, /measuredEVDecisions=\{measuredEVDecisions\}/);
   assert.match(router, /evLossMeasured=\{evLossMeasured\}/);
   assert.match(router, /measuredEVDecisions=\{measuredEVDecisions\}/);
-  assert.match(table, /EV NOT MEASURED/);
-  assert.match(table, /NO MEASURED EV LOSS/);
+  const railStart = table.indexOf('<div style={styles.sessionRail}');
+  const railEnd = table.indexOf('{/* Only actual hand decisions', railStart);
+  assert.ok(railStart >= 0 && railEnd > railStart);
+  const roundRail = table.slice(railStart, railEnd);
+  assert.match(roundRail, /role=\"progressbar\" aria-label=\"Round Completed\"/);
+  assert.match(roundRail, /aria-valuenow=\{completedRound.percent\}/);
+  assert.match(roundRail, /completedRound.percent\}% Complete/);
+  assert.doesNotMatch(roundRail, /evLoss|totalSessionEVLoss|measuredEVDecisions/,
+    'question progress must measure answered questions, not EV');
   assert.doesNotMatch(table, /EV: - UNMEASURED/, 'overlapping floating EVLossTicker overlay must stay removed');
   assert.match(table, /measuredEVDecisions > 0 && Number\.isFinite\(totalSessionEVLoss\)/);
-  assert.match(table, /: '- EV'/);
+  assert.doesNotMatch(table, /: '- EV'/);
   assert.doesNotMatch(table, /'NO EV LOSS'/);
   assert.doesNotMatch(table, /\? `-\$\{evLoss\.toFixed\(2\)\}` : '0\.00'/);
   assert.match(multiTable, /measuredEVDecisions/);

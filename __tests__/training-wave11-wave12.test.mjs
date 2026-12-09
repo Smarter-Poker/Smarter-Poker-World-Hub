@@ -272,7 +272,11 @@ test('7. HARDENING LAW: Arena performance (React.memo restored, lazy PostSession
   const hookSrc = readText('src/hooks/useGTOTrainer.js');
   assert.match(hookSrc, /loadLinkedNodeInline/);
   assert.match(hookSrc, /pvpMatchCode/);
-  assert.ok(hookSrc.split('\n').length < 4000, 'useGTOTrainer.js must stay lean after removing dead postAnswerInsights wrappers');
+  assert.match(hookSrc, /postAnswerInsightsRef.current = createServerFeedbackOnlyInsightBoundary\(\)/);
+  assert.doesNotMatch(hookSrc, /(?:from\s*|import\s*\()[\"'][^\"']*(?:DeterministicGTOEngine|QuestionEngine|PostAnswerInsights)/,
+    'the Arena hook must not import a question generator or heuristic grading engine');
+  assert.match(hookSrc, /const unavailable = \(\) => null/,
+    'unsupported local insights must remain unavailable instead of computing advice');
 
   const arenaSrc = readText('src/components/training/GodModeArena.jsx');
   assert.match(arenaSrc, /import\('\.\/arena\/PostSessionReviewScreen'\)/);

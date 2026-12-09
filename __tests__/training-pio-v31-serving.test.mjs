@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { attachRecordedPioTableFixture } from '../tests/helpers/pioV31RecordedTableFixture.mjs';
 import { pioSeatRing, positionSeatIndex, TRAINING_SEAT_CONFIGS } from '../src/lib/training/clubArenaTableGeometry.mjs';
 import { solverFeltAmounts } from '../src/components/training/games/potMath.js';
 
@@ -29,12 +30,17 @@ import {
   sampleHoldings,
 } from '../src/lib/training/pioV31Catalog.mjs';
 import { enforceTrainingQuestionContract, getDecisionType } from '../src/lib/training/questionContract.mjs';
-import { trainingQuestionCampaignEligibility } from '../src/lib/training/trainingAttemptDelivery.mjs';
 import { filterCachedRowsForGame } from '../src/lib/training/cacheContract.mjs';
 import { validateSolverPolicyAnswer } from '../src/lib/training/solverPolicyContract.js';
 import { gradeSolverDecision } from '../src/lib/training/solverDecisionEvidence.js';
 import { pioQueryService } from '../src/services/PIOQueryService.js';
 import { classifyGameAnswerSource } from '../src/lib/training/gameAnswerSource.mjs';
+
+// These authored source/geometry fixtures are not an approved editorial corpus.
+// Install the shared test-only dependency before loading attempt delivery;
+// loading it afterward leaves the real empty-ledger binding cached by Node.
+await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+const { trainingQuestionCampaignEligibility } = await import('../src/lib/training/trainingAttemptDelivery.mjs');
 
 const R8 = 'horse-v31-public215-cash-r8-20261107';
 const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
@@ -109,7 +115,7 @@ function turnFacingBetRow(mutate = () => {}) {
     strategy_matrix_v2: { schema: PIO_V31_ARTIFACT_SCHEMA, combo_order: PIO_V31_COMBO_ORDER, nodes: [node] },
   };
   mutate(row, node);
-  return row;
+  return attachRecordedPioTableFixture(row);
 }
 
 /** r7 9-handed: Button raised 2.25, Big Blind called; flop, Big Blind jams 40. */
@@ -147,7 +153,7 @@ function flopFacingJamRow(mutate = () => {}) {
     strategy_matrix_v2: { schema: PIO_V31_ARTIFACT_SCHEMA, combo_order: PIO_V31_COMBO_ORDER, nodes: [node] },
   };
   mutate(row, node);
-  return row;
+  return attachRecordedPioTableFixture(row);
 }
 
 test('the preflop line of a single-raised pot is proved from the row', () => {
@@ -156,7 +162,8 @@ test('the preflop line of a single-raised pot is proved from the row', () => {
   assert.equal(line.openerSeat, 'UTG');
   assert.equal(line.callerSeat, 'BB');
   assert.equal(line.raiseBb, 3.15);
-  assert.equal(line.startChipsBySeat.UTG, 8315);
+  assert.equal(line.startChipsBySeat, undefined, 'a preflop line alone cannot prove full-table stacks');
+  assert.equal(buildPioV31Question(turnFacingBetRow(), HERO).policy.key.stackVector.find((seat) => seat.position === 'UTG').stackChips, 8315);
   assert.deepEqual(line.actions.map((action) => `${action.actor}:${action.action}`), [
     'UTG:raise', 'HJ:fold', 'CO:fold', 'BTN:fold', 'SB:fold', 'BB:call',
   ]);
@@ -519,7 +526,7 @@ test('a spin chip-EV solve is a 3-handed question with no ante, and the felt dra
   assert.equal(built.ok, true, built.reason);
   const question = enforceTrainingQuestionContract(built.question);
   assert.equal(question.questionContract.valid, true, question.questionContract.issues.join('; '));
-  assert.match(question.question, /^3-Handed Spin, 22\.25 BB stacks, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.25 BB from the Button, everyone else folds, and the Big Blind calls\./);
+  assert.match(question.question, /^3-Handed Spin, 22\.25 BB hero stack, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.25 BB from the Button, everyone else folds, and the Big Blind calls\./);
   assert.equal(question.scenario.tableSize, 3);
   assert.equal(question.scenario.ante, 0);
   assert.equal(question.scenario.format, 'spins');
@@ -562,7 +569,7 @@ test('a tournament solve counted in tenth-of-a-big-blind chips is proved and siz
   });
   const built = buildPioV31Question(row, HERO, { gameId: 'mtt-025' });
   assert.equal(built.ok, true, built.reason);
-  assert.match(built.question.question, /^6-Handed Tournament, 42\.5 BB stacks, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.5 BB from the Button/);
+  assert.match(built.question.question, /^6-Handed Tournament, 42\.5 BB hero stack, chip EV \(no ICM\), no ante\. Preflop: You raise to 2\.5 BB from the Button/);
   assert.deepEqual(built.question.options.map((option) => option.text), ['Call 3.4 BB', 'Fold', 'Raise To 10.2 BB']);
   assert.equal(built.policy.key.blinds.bigBlind, 10);
   assert.equal(validateSolverPolicyAnswer(built.policy).valid, true);
@@ -618,6 +625,7 @@ test('a verified ICM solve builds a sealed SOLVER_EXACT question with payouts, s
     state.public_history = state.public_history.map((e) => ({
       ...e,
       position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'BB',
+      target_chips: e.family === 'bet' ? 390 : e.target_chips,
     }));
     state.utility = {
       objective: 'icm',
@@ -711,6 +719,7 @@ test('Wave 2 explicit 3-bet and 2 BB straddle preflop lines seal cleanly and fai
     state.public_history = state.public_history.map((e) => ({
       ...e,
       position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'BB',
+      target_chips: e.family === 'bet' ? 390 : e.target_chips,
     }));
     node.line_proof.preflop_aggressor_solver_player = 0;
     node.line_proof.root_pot_chips = 2250;
@@ -753,6 +762,7 @@ test('Wave 2 explicit 3-bet and 2 BB straddle preflop lines seal cleanly and fai
     state.public_history = state.public_history.map((e) => ({
       ...e,
       position: e.position === 'UTG' ? 'BTN' : e.position === 'HJ' ? 'BTN' : 'UTG',
+      target_chips: e.family === 'bet' ? 390 : e.target_chips,
     }));
     node.line_proof.preflop_aggressor_solver_player = 1;
     node.line_proof.root_pot_chips = 1150;
@@ -837,6 +847,7 @@ test('Wave 4 Spin explicit limped pots (BTN limp, SB complete) and HU Spin SRP s
     state.public_history = state.public_history.map((e) => ({
       ...e,
       position: e.solver_player === 0 ? 'BB' : 'BTN',
+      target_chips: e.family === 'bet' ? 100 : e.target_chips,
     }));
     node.line_proof.preflop_aggressor_solver_player = 1;
     node.line_proof.root_pot_chips = 250;
@@ -852,7 +863,7 @@ test('Wave 4 Spin explicit limped pots (BTN limp, SB complete) and HU Spin SRP s
   assert.equal(builtBtnLimp.ok, true, builtBtnLimp.reason);
   const qBtn = enforceTrainingQuestionContract(builtBtnLimp.question);
   assert.equal(qBtn.questionContract.valid, true, qBtn.questionContract.issues.join('; '));
-  assert.match(qBtn.question, /3-Handed Spin, 20 BB stacks, chip EV \(no ICM\), no ante\./);
+  assert.match(qBtn.question, /3-Handed Spin, 20 BB hero stack, chip EV \(no ICM\), no ante\./);
   assert.match(qBtn.question, /You limp for 1 BB from the Button, the Small Blind folds, and the Big Blind checks\./);
 
   const tampered = structuredClone(btnLimpRow);
@@ -881,7 +892,7 @@ test('Wave 5 4-bet pots, 12 BB BBA Stop & Go, Node-Locked exploits, and 5% raked
     state.to_call_chips = 390;
     state.contributions_chips = [390, 0];
     state.total_spent_chips = [390, 0];
-    state.public_history = state.public_history.map((e) => ({ ...e, position: e.solver_player === 0 ? 'BB' : 'BTN' }));
+    state.public_history = state.public_history.map((e) => ({ ...e, position: e.solver_player === 0 ? 'BB' : 'BTN', target_chips: e.family === 'bet' ? 390 : e.target_chips }));
     node.line_proof.preflop_aggressor_solver_player = 1;
     node.line_proof.root_pot_chips = 4850;
     node.line_proof.effective_stack_chips = 7600;

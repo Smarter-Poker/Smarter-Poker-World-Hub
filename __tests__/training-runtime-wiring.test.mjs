@@ -1,3 +1,5 @@
+import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
+import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -50,7 +52,7 @@ function createApiResponse() {
   };
 }
 
-function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } = {}) {
+function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, reviewGate = null } = {}) {
   const babel = nodeRequire('@babel/core');
   const transformModulesCommonJs = nodeRequire('@babel/plugin-transform-modules-commonjs');
   const source = fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
@@ -152,6 +154,15 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null } 
     },
     '../../../src/lib/training/representativeCards.mjs': {
       handNotationToRepresentativeCards: () => null,
+    },
+    // Editorial gating is exercised by training-question-review.test.mjs;
+    // this fixture isolates the existing source/persistence protocol.
+    '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion },
+    '../../../src/lib/training/questionReviewGate.mjs': reviewGate || {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingRoundReviewEligibility: () => ({ eligible: true }),
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
     },
     '../../../src/lib/training/gradingReceipt.mjs': {
       createTrainingSessionId: () => 'test-training-session',
@@ -1457,4 +1468,17 @@ test('authenticated Training E2E waits for its setup dependency before reading s
     source,
     /test\('Club Arena gameplay grades[\s\S]*loadSavedSmarterPokerStorage\(\)/,
   );
+});
+
+
+test('both real delivery routes return review-required without touching sources when no individually approved pool exists', async () => {
+  for (const route of ['get-question', 'batch-preload']) {
+    const { handler, captured } = loadTrainingDeliveryHandler('pages/api/training/' + route + '.js', { reviewGate: actualQuestionReviewGate });
+    const res = createApiResponse();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer fixture' }, query: { gameId: 'cash-001', level: '1', count: '20' } }, res);
+    assert.equal(res.statusCode, 422);
+    assert.deepEqual(res.body, actualQuestionReviewGate.trainingQuestionReviewUnavailableBody());
+    assert.deepEqual(captured.sourceTables, []);
+    assert.deepEqual(captured.recoveryInputs, []);
+  }
 });

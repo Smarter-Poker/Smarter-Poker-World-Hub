@@ -1,8 +1,11 @@
 /**
  * Drive the REAL `pages/api/training/batch-preload.js` handler in-process.
  *
- * Nothing under test is mocked. The route is compiled from source and given
- * its real application modules; only four infrastructure boundaries that
+ * Solver geometry, source authority, cache persistence and receipt signing
+ * use their real application modules. Editorial admission is explicitly
+ * isolated because these historical geometry fixtures are not a reviewed
+ * production corpus. The real empty-ledger API boundary has separate tests.
+ * The four infrastructure boundaries that
  * cannot exist in a unit process are replaced, and every one sits outside the
  * logic under test:
  *   - the Supabase client (an in-memory fake implementing exactly the
@@ -25,10 +28,20 @@ const nodeRequire = createRequire(import.meta.url);
 
 // Application sources import siblings without a file extension because
 // webpack resolves them in production. This hook performs that same extension
-// resolution for Node. It never substitutes a module's contents, and it leaves
-// CommonJS resolution inside node_modules alone.
+// resolution for Node. A single explicit test-only dependency binding isolates
+// editorial admission from the historical engine/geometry fixtures. It never
+// changes the runtime ledger or CommonJS resolution inside node_modules.
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (context.parentURL?.startsWith('file:')
+      && !context.parentURL.endsWith('/tests/helpers/trainingEditorialProtocolFixture.mjs')) {
+      const candidate = specifier.startsWith('file:')
+        ? fileURLToPath(specifier)
+        : specifier.startsWith('.') ? path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier) : null;
+      if (candidate === path.join(ROOT, 'src/lib/training/questionReviewGate.mjs')) {
+        return nextResolve(pathToFileURL(path.join(ROOT, 'tests/helpers/trainingEditorialProtocolFixture.mjs')).href, context);
+      }
+    }
     if ((specifier.startsWith('./') || specifier.startsWith('../'))
       && context.parentURL?.startsWith('file:')
       && !context.parentURL.includes('/node_modules/')) {

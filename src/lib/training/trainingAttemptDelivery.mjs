@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { normalizeTrainingDifficultyMode } from './difficultyQuestionContract.mjs';
+import { applyDifficultyToQuestion, normalizeTrainingDifficultyMode } from './difficultyQuestionContract.mjs';
 import {
   prepareTrainingQuestionForDelivery,
   stableTrainingQuestionJson,
@@ -17,6 +17,7 @@ import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
 import { normalizeBoard, normalizeHolding } from './solverPolicyContract.js';
 import { orderRowsForConcurrentWrite, runTrainingPersistenceQuery } from './trainingPersistence.mjs';
 import { trainingQuestionMatchesSelection } from './questionSelectionContract.mjs';
+import { assertTrainingQuestionReviewed, trainingRoundReviewEligibility, TrainingQuestionReviewError } from './questionReviewGate.mjs';
 
 const CARD_RE = /^[2-9TJQKA][cdhs]$/i;
 const BOARD_CARDS_BY_STREET = Object.freeze({
@@ -591,7 +592,7 @@ async function startTrainingAttempt({
   return String(started.attemptId);
 }
 
-function assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStart }) {
+function assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStart }, dependencies) {
   if (manifested.some((snapshot) => !trainingQuestionSnapshotMatchesIdentity(snapshot, {
     gameId,
     level: identity.safeLevel,
@@ -617,6 +618,9 @@ function assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStar
       );
     }
   }
+  for (const snapshot of manifested) dependencies.assertQuestionReviewed(snapshot.question_data, applyDifficultyToQuestion(snapshot.question_data, identity.safeDifficulty), gameId);
+  const variety = trainingRoundReviewEligibility(manifested.map((snapshot) => snapshot.question_data));
+  if (!variety.eligible) throw new TrainingQuestionReviewError(variety.reason);
 }
 
 function deliverManifestSnapshots({
@@ -627,10 +631,10 @@ function deliverManifestSnapshots({
   attemptId,
   handOrdinalStart,
   identity,
-}) {
+}, dependencies) {
   const servedQuestions = manifested.map((snapshot, index) => {
     const handOrdinal = handOrdinalStart + index;
-    return prepareTrainingQuestionForDelivery({
+    return dependencies.prepareQuestion({
       canonicalQuestion: snapshot.question_data,
       userId,
       gameId,
@@ -748,14 +752,14 @@ export async function recordTrainingQuestionsServedForAttempt(
   return Object.freeze({ questionCount: recordedCount });
 }
 
-export async function readTrainingAttemptContinuation({
+async function readContinuationWithReview({
   supabase,
   attemptId,
   handOrdinal,
   decisionOrdinal,
   gameId,
   level,
-}) {
+}, dependencies) {
   const slotResult = await runTrainingPersistenceQuery(
     () => supabase.from('training_attempt_decision_slots')
       .select('attempt_id, hand_ordinal, decision_ordinal, snapshot_key, parent_snapshot_key, parent_submission_id')
@@ -782,10 +786,11 @@ export async function readTrainingAttemptContinuation({
       503,
     );
   }
+  dependencies.assertQuestionReviewed(snapshot.question_data, snapshot.question_data, gameId);
   return Object.freeze({ slot, snapshot });
 }
 
-export async function registerTrainingAttemptContinuation({
+async function registerContinuationWithReview({
   supabase,
   userId,
   attemptId,
@@ -796,7 +801,7 @@ export async function registerTrainingAttemptContinuation({
   parentSubmissionId,
   gameId,
   level,
-}) {
+}, dependencies) {
   const result = await runTrainingPersistenceQuery(
     () => supabase.rpc('fn_training_register_continuation_slot_v1', {
       p_attempt_id: attemptId,
@@ -826,14 +831,14 @@ export async function registerTrainingAttemptContinuation({
       503,
     );
   }
-  return readTrainingAttemptContinuation({
+  return readContinuationWithReview({
     supabase,
     attemptId,
     handOrdinal,
     decisionOrdinal,
     gameId,
     level,
-  });
+  }, dependencies);
 }
 
 /**
@@ -842,7 +847,7 @@ export async function registerTrainingAttemptContinuation({
  * requested slot has already won a prior registration race, its snapshot is
  * sufficient to reconstruct a fresh signed delivery even if the cache changed.
  */
-export async function recoverTrainingAttemptHand({
+async function recoverHandWithReview({
   supabase,
   userId,
   clientSessionId,
@@ -856,7 +861,7 @@ export async function recoverTrainingAttemptHand({
   config = {},
   questionSelection = null,
   includeAllocatedQuestionIds = false,
-}) {
+}, dependencies) {
   if (!supabase || !userId || !clientSessionId || !gameId) {
     throw new TrainingAttemptDeliveryError('Training attempt recovery input is incomplete.', undefined, 500);
   }
@@ -919,15 +924,29 @@ export async function recoverTrainingAttemptHand({
       409,
     );
   }
+  // A slot may have been persisted by a request whose complete round then
+  // failed review. Recovery must not turn that refused slot into a receipt.
+  const manifestResult = await runTrainingPersistenceQuery(
+    () => supabase.from('training_attempt_hands')
+      .select('hand_ordinal, snapshot_key')
+      .eq('attempt_id', attemptId)
+      .gte('hand_ordinal', 1)
+      .lte('hand_ordinal', identity.targetHands)
+      .order('hand_ordinal', { ascending: true }),
+    { label: 'TrainingAttempt:recovery-manifest-read' },
+  );
+  const manifestHands = manifestResult.data || [];
   const snapshotResult = await runTrainingPersistenceQuery(
     () => supabase.from('training_question_snapshots')
       .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
-      .eq('snapshot_key', hand.snapshot_key)
-      .maybeSingle(),
+      .in('snapshot_key', manifestHands.map((row) => row.snapshot_key)),
     { label: 'TrainingAttempt:recovery-snapshot-read' },
   );
-  const manifested = [snapshotResult.data || null];
-  assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStart: ordinal });
+  const snapshotByKey = new Map((snapshotResult.data || []).map((snapshot) => [snapshot.snapshot_key, snapshot]));
+  const allManifested = manifestHands.map((row) => snapshotByKey.get(row.snapshot_key));
+  assertManifestSnapshots({ manifested: allManifested, gameId, identity, handOrdinalStart: 1 }, dependencies);
+  const manifested = [snapshotByKey.get(hand.snapshot_key) || null];
+  assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStart: ordinal }, dependencies);
   if (
     questionSelection
     && !trainingQuestionMatchesSelection(manifested[0]?.question_data, questionSelection)
@@ -946,7 +965,7 @@ export async function recoverTrainingAttemptHand({
     attemptId,
     handOrdinalStart: ordinal,
     identity,
-  });
+  }, dependencies);
 }
 
 /**
@@ -954,7 +973,7 @@ export async function recoverTrainingAttemptHand({
  * attempt, register its numbered hand slots, and return freshly signed
  * questions reconstructed from the manifest that won any concurrent race.
  */
-export async function prepareTrainingAttemptDelivery({
+async function prepareAttemptWithReview({
   supabase,
   userId,
   clientSessionId,
@@ -968,7 +987,7 @@ export async function prepareTrainingAttemptDelivery({
   parentAttemptId = null,
   config = {},
   requireFullAttempt = false,
-}) {
+}, dependencies) {
   if (!supabase || !userId || !clientSessionId || !gameId || !Array.isArray(questions)) {
     throw new TrainingAttemptDeliveryError('Training attempt delivery input is incomplete.', undefined, 500);
   }
@@ -1015,6 +1034,9 @@ export async function prepareTrainingAttemptDelivery({
       );
     }
   }
+  for (const question of questions) dependencies.assertQuestionReviewed(question, applyDifficultyToQuestion(question, safeDifficulty), gameId);
+  const variety = trainingRoundReviewEligibility(questions);
+  if (!variety.eligible) throw new TrainingQuestionReviewError(variety.reason);
 
   const candidateSnapshots = questions.map((canonicalQuestion) => buildTrainingQuestionSnapshot({
     canonicalQuestion,
@@ -1061,12 +1083,14 @@ export async function prepareTrainingAttemptDelivery({
     () => supabase.from('training_attempt_hands')
       .select('hand_ordinal, snapshot_key')
       .eq('attempt_id', attemptId)
-      .gte('hand_ordinal', start)
-      .lte('hand_ordinal', start + questions.length - 1)
+      .gte('hand_ordinal', 1)
+      .lte('hand_ordinal', targetHands)
       .order('hand_ordinal', { ascending: true }),
     { label: 'TrainingAttempt:hand-read' },
   );
-  const manifestHands = manifestResult.data || [];
+  const allManifestHands = manifestResult.data || [];
+  const manifestHands = allManifestHands.filter((hand) => hand.hand_ordinal >= start
+    && hand.hand_ordinal < start + questions.length);
   if (manifestHands.length !== questions.length) {
     throw new TrainingAttemptDeliveryError(
       'The Training hand manifest is incomplete.',
@@ -1074,7 +1098,7 @@ export async function prepareTrainingAttemptDelivery({
       503,
     );
   }
-  const snapshotKeys = manifestHands.map((hand) => hand.snapshot_key);
+  const snapshotKeys = allManifestHands.map((hand) => hand.snapshot_key);
   const snapshotResult = await runTrainingPersistenceQuery(
     () => supabase.from('training_question_snapshots')
       .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
@@ -1082,8 +1106,11 @@ export async function prepareTrainingAttemptDelivery({
     { label: 'TrainingAttempt:snapshot-read' },
   );
   const snapshotByKey = new Map((snapshotResult.data || []).map((row) => [row.snapshot_key, row]));
+  // Validate the whole registered round, including earlier incremental
+  // deliveries. A concurrent request cannot reuse another slot's scenario.
+  const allManifested = allManifestHands.map((hand) => snapshotByKey.get(hand.snapshot_key));
+  assertManifestSnapshots({ manifested: allManifested, gameId, identity, handOrdinalStart: 1 }, dependencies);
   const manifested = manifestHands.map((hand) => snapshotByKey.get(hand.snapshot_key));
-  assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStart: start });
   return deliverManifestSnapshots({
     manifested,
     userId,
@@ -1092,10 +1119,36 @@ export async function prepareTrainingAttemptDelivery({
     attemptId,
     handOrdinalStart: start,
     identity,
+  }, dependencies);
+}
+
+const runtimeReviewDependencies = Object.freeze({
+  assertQuestionReviewed: assertTrainingQuestionReviewed,
+  prepareQuestion: prepareTrainingQuestionForDelivery,
+});
+
+/** Dependency binding for isolated persistence tests; runtime exports always use the static ledger. */
+export function createTrainingAttemptDeliveryService({ assertQuestionReviewed, prepareQuestion }) {
+  if (typeof assertQuestionReviewed !== 'function' || typeof prepareQuestion !== 'function') {
+    throw new TypeError('Trusted review and receipt dependencies are required.');
+  }
+  const dependencies = Object.freeze({ assertQuestionReviewed, prepareQuestion });
+  return Object.freeze({
+    prepareTrainingAttemptDelivery: (input) => prepareAttemptWithReview(input, dependencies),
+    recoverTrainingAttemptHand: (input) => recoverHandWithReview(input, dependencies),
+    readTrainingAttemptContinuation: (input) => readContinuationWithReview(input, dependencies),
+    registerTrainingAttemptContinuation: (input) => registerContinuationWithReview(input, dependencies),
   });
 }
 
+export const prepareTrainingAttemptDelivery = (input) => prepareAttemptWithReview(input, runtimeReviewDependencies);
+export const recoverTrainingAttemptHand = (input) => recoverHandWithReview(input, runtimeReviewDependencies);
+export const readTrainingAttemptContinuation = (input) => readContinuationWithReview(input, runtimeReviewDependencies);
+export const registerTrainingAttemptContinuation = (input) => registerContinuationWithReview(input, runtimeReviewDependencies);
+
 export function isTrainingAttemptContractError(error) {
   return error instanceof TrainingAttemptDeliveryError
-    || error instanceof TrainingSessionAttemptContractError;
+    || error instanceof TrainingSessionAttemptContractError
+    || error instanceof TrainingQuestionReviewError
+    || error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED';
 }

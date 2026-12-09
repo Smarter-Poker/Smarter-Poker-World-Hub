@@ -1,3 +1,5 @@
+import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
+import { assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * BATCH QUESTION PRE-LOADER — API Endpoint
@@ -618,6 +620,10 @@ export default async function handler(req, res) {
 
       if (!gameId) {
           return res.status(400).json({ success: false, error: 'gameId is required' });
+      }
+
+      if (!trainingGameHasReviewedQuestions(gameId)) {
+          return res.status(422).json(trainingQuestionReviewUnavailableBody());
       }
 
       try {
@@ -1421,6 +1427,7 @@ export default async function handler(req, res) {
            * insufficient, the route returns an honest 422 before either write.
            */
           const canonicalizeFailures = [];
+          let reviewRejections = 0;
           const canonicalPairs = [];
           const canonicalQuestionIds = new Set();
           const questionKind = String(gameId).startsWith('psy-') ? 'SCENARIO'
@@ -1450,9 +1457,15 @@ export default async function handler(req, res) {
                           ? 'Duplicate canonical question identifier'
                           : 'Canonical question identifier is missing');
                   }
+                  assertTrainingQuestionReviewed(row.question_data, applyDifficultyToQuestion(row.question_data, difficulty), gameId);
+                  if (!trainingRoundReviewEligibility([...canonicalPairs.map((pair) => pair.row.question_data), row.question_data]).eligible) {
+                      reviewRejections += 1;
+                      continue;
+                  }
                   canonicalQuestionIds.add(canonicalQuestionId);
                   canonicalPairs.push({ question, row });
               } catch (rowError) {
+                  if (rowError?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') reviewRejections += 1;
                   canonicalizeFailures.push({
                       questionId,
                       reason: String(rowError?.message || rowError).slice(0, 200),
@@ -1468,6 +1481,7 @@ export default async function handler(req, res) {
               );
           }
           if (canonicalPairs.length < questionCount) {
+              if (reviewRejections > 0) return res.status(422).json(trainingQuestionReviewUnavailableBody());
               if (attestationContinuationPrecommit) {
                   return refuseUnavailableAttestationContinuationCohort('canonical_pair_shortfall', {
                       configuredCandidates: configuredCandidates.length,

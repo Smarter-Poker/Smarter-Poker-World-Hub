@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
-import { readablePokerCard, SUIT_SYMBOL } from '../../../lib/pokerCardMarkup';
+import { readablePokerCard } from '../../../lib/pokerCardMarkup';
 import styles from './ChartDecisionPrompt.module.css';
+import QuestionCardText, { QuestionCards } from './QuestionCardText';
 
 const positions = {
     UTG: 'under the gun', 'UTG+1': 'one seat after under the gun',
@@ -33,7 +34,7 @@ export default function ChartDecisionPrompt({ table, cards, scenario, history })
     const facingJam = table.chartNode === 'facing_jam';
     const behind = table.seatsBehind.length;
     const hero = chartPositionName(table.heroSeat);
-    const decision = facingJam ? 'Call or fold?' : 'All-in or fold?';
+    const decision = 'What Is Your Best Action?';
     const action = facingJam ? 'moves all-in' : `raises to ${table.raiseToBb} BB`;
     const firstIn = table.foldedSeats.length ? 'Everyone folds to you.' : 'You act first.';
     const spokenAction = table.openerSeat ? `${chartPositionName(table.openerSeat)} ${action.replace(' BB', ' big blinds')}.` : firstIn;
@@ -46,11 +47,7 @@ export default function ChartDecisionPrompt({ table, cards, scenario, history })
                     ? <>{term(table.openerSeat)} {action}.</>
                     : firstIn}
                 {' '}You hold{' '}
-                {cards.map((card, index) => (
-                    <React.Fragment key={card}>{index ? ' ' : ''}
-                        <span role="img" aria-label={cardName(card)}>{card[0] === 'T' ? '10' : card[0]}{SUIT_SYMBOL[card[1]]}</span>
-                    </React.Fragment>
-                ))} ({hero}). {decision}
+                <QuestionCards cards={cards} /> ({hero}). {decision}
             </h2>
             <div data-training-question-context="true" className={styles.facts}>
                 {table.tableSize}-Handed · {table.equalStackBb} {term('BB')} Stacks · {table.anteBb ? <>{table.anteBb} BB {term('ante')}</> : 'No ante'}
@@ -58,7 +55,7 @@ export default function ChartDecisionPrompt({ table, cards, scenario, history })
             </div>
             <div className={styles.details}>
                 {behind ? `${behind} ${behind === 1 ? 'player' : 'players'} behind you` : 'You close the action'}
-                <details><summary>Hand History</summary><p>{history}</p></details>
+                <details><summary>Hand History</summary><p><QuestionCardText text={history} /></p></details>
             </div>
             <div id={definitionId} role="status" data-training-term-definition="true">
                 {definition && <p>{definitions[definition]}</p>}

@@ -10,8 +10,8 @@
  *      question type on the push/fold game and offers the "Question Type"
  *      filter;
  *   2. opens /hub/training/arena/mtt-001, starts the game and, for the first
- *      question, checks there are exactly two answers (fold plus all-in, or
- *      fold plus call), no sizing preset row, no slider, and a hero stack of
+ *      question, checks four distinct choices against its signed server delivery,
+ *      no sizing preset row, no slider, and a recorded hero starting stack of
  *      8 to 13 BB; answers it and checks a Correct/Incorrect result with an
  *      explanation appears;
  *   3. does the same for one question of spins-004 (three-handed, 6 to 12 BB).
@@ -49,7 +49,9 @@ import {
   pushfoldTableProblems,
   solverTableProblems,
   solverAccountingProblems,
-  rememberPublicPioDeals,
+  observePublicTrainingDeals,
+  trainingChoiceProblems,
+  recordedTableProblems,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
@@ -187,6 +189,9 @@ async function readQuestion(page: Page) {
       .map((el) => ({
         visible: visible(el),
         action: el.getAttribute('data-action'),
+        optionId: el.getAttribute('data-training-option-id'),
+        choiceLabel: clean(el.querySelector(':scope > span:first-child')?.textContent),
+        ariaLabel: clean(el.getAttribute('aria-label')),
         label: clean(el.textContent).slice(0, 40),
         disabled: (el as HTMLButtonElement).disabled === true,
       }));
@@ -218,6 +223,7 @@ async function readQuestion(page: Page) {
         hero: el.getAttribute('data-training-seat') === 'hero',
         folded: el.getAttribute('data-training-seat-folded') === 'true',
         stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : null,
+        stackVisible: Boolean(plate && visible(plate)),
         committed: chip ? Number(chip.getAttribute('data-training-chip-amount')) : 0,
         actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
       };
@@ -227,6 +233,7 @@ async function readQuestion(page: Page) {
     const heroFromText = hero ? Number((hero.text.match(/(\d+(?:\.\d+)?)\s*BB/i) || [])[1]) : NaN;
     return {
       gameId: table?.getAttribute('data-training-game-id') || null,
+      questionId: table?.getAttribute('data-training-question-id') || null,
       street: table?.getAttribute('data-training-street') || null,
       playerCount: Number(table?.getAttribute('data-training-player-count')),
       visualState: table?.getAttribute('data-training-visual-state') || null,
@@ -236,12 +243,14 @@ async function readQuestion(page: Page) {
       seats,
       tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
       prompt: clean(document.querySelector('[data-training-question-text="true"]')?.textContent),
+      promptStructured: Boolean(document.querySelector('[data-training-structured-question="true"]')),
+      promptCardCount: document.querySelectorAll('[data-training-question-text="true"] img').length,
       subtitle: clean(document.querySelector('[data-training-question-context="true"]')?.textContent),
       chartNode: table?.getAttribute('data-training-chart-node') || null,
       chartDepth: Number(table?.getAttribute('data-training-chart-depth')),
       chartOpener: table?.getAttribute('data-training-chart-opener') || null,
       // The pot panel's own tags (ante, and formerly SPR and the ICM tag).
-      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
+      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)} ${clean(table?.querySelector('.sp-club-gto-pot')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
       rangeInputs: Array.from(document.querySelectorAll('input[type="range"]')).length,
       sizingPresets,
       heroStackBb: Number.isFinite(heroAttribute) ? heroAttribute : heroFromText,
@@ -355,10 +364,11 @@ test('lobby: the push/fold game is labelled Computed Push/Fold and the Question 
 });
 
 for (const game of PUSHFOLD_GAMES) {
-  test(`${game.gameId}: the first question is a two-answer push/fold decision and it is graded with an explanation`, async ({ page }, testInfo) => {
+  test(`${game.gameId}: the first question has four genuine server choices and is graded with an explanation`, async ({ page }, testInfo) => {
     let releaseGrade = () => {};
     const gradeGate = game.gameId === 'mtt-001' ? new Promise<void>(resolve => { releaseGrade = resolve; }) : undefined;
     const guard = await guardPage(page, gradeGate);
+    const deals = observePublicTrainingDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -397,11 +407,13 @@ for (const game of PUSHFOLD_GAMES) {
       receipt.questionScreenshot = await saveViewport(page, testInfo, `${game.gameId}-question`);
       expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
-      const questionProblems = [...pushfoldQuestionProblems(question, game), ...pushfoldTableProblems(question, game)];
+      await expect.poll(() => deals.has(question.questionId), { message: 'waiting for the signed server question displayed on the table' }).toBe(true);
+      const delivered = deals.get(question.questionId);
+      const questionProblems = [...pushfoldQuestionProblems(question, game, delivered), ...pushfoldTableProblems(question, game, delivered)];
       expect(questionProblems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
 
-      // Answer it. Fold (labelled No when the question is "Should you call?")
-      // is always one of the two answers and puts no chips in.
+      // Grade the explicit Fold option from this signed four-choice delivery.
+      // A withheld or two-action question cannot satisfy this gameplay certificate.
       const foldIndex = question.actions.findIndex((action) => pushfoldAnswerKind(action.action, action.label) === 'fold');
       expect(foldIndex, `no fold answer to click. Found: ${JSON.stringify(question.actions)}`).toBeGreaterThanOrEqual(0);
       const fold = answers.nth(foldIndex);
@@ -416,7 +428,7 @@ for (const game of PUSHFOLD_GAMES) {
         await customize.click();
         await expect(units).toBeVisible();
         await customize.click();
-        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(0);
+        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(question.seats.filter(seat => seat.folded).length);
         const definition = page.getByRole('button', { name: 'Define BB', exact: true }).last();
         await definition.click();
         await expect(page.locator('[data-training-term-definition]')).toContainText('Big blind');
@@ -502,8 +514,8 @@ for (const game of PUSHFOLD_GAMES) {
 }
 
 // ── Postflop cash games served from the validated V31 Pio catalog ─────────
-// One question each: the answers are the solved node's own actions (two or
-// three), the table is drawn at the table size the spot was solved at, the
+// One question each: four distinct answers are the solved node's own actions,
+// the table is drawn at the table size the spot was solved at, the
 // prompt states the whole line, and the graded result explains the solver's
 // strategy for the hand. Answering writes ordinary training progress only.
 const SOLVER_GAMES = [
@@ -530,23 +542,11 @@ const ACTIVE_SOLVER_GAMES = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
 // "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
 const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
-// Read the existing public delivery once. Only the seat and amount fields
-// used by the felt are kept in memory. No credentials or envelopes enter receipts.
-function observePublicPioDeals(page: Page) {
-  const deals = new Map();
-  page.on('response', async response => {
-    const url = new URL(response.url());
-    if (url.origin !== APP_ORIGIN || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
-    const payload = await response.json().catch(() => null);
-    rememberPublicPioDeals(deals, payload);
-  });
-  return deals;
-}
 
 for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
     const guard = await guardPage(page);
-    const deals = observePublicPioDeals(page);
+    const deals = observePublicTrainingDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -582,14 +582,14 @@ for (const game of ACTIVE_SOLVER_GAMES) {
       const shown = question.actions.filter((action) => action.visible);
       const questionId = await table.getAttribute('data-training-question-id');
       await expect.poll(() => deals.has(questionId), { message: 'waiting for the public solver deal displayed on the table' }).toBe(true);
-      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId))];
-      if (shown.length < 2 || shown.length > 4) problems.push(`${shown.length} answers shown; a solved node here has two to four`);
+      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId)),
+        ...trainingChoiceProblems(question, deals.get(questionId)), ...recordedTableProblems(question, deals.get(questionId))];
       for (const action of shown) {
         if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
       }
       if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
-      // The arena title-cases the prompt and words "you hold" as "You Have".
-      if (!/preflop:/i.test(question.prompt) || !/you (?:hold|have)/i.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
+      // The structured prompt places the actual hero card images in the preflop line.
+      if (!/preflop:/i.test(question.prompt) || !question.promptStructured || question.promptCardCount < 2) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
       if (question.rangeInputs !== 0) problems.push('a sizing slider is on the table');
       if (question.sizingPresets.length) problems.push(`sizing presets are on the table: ${question.sizingPresets.join(', ')}`);
       expect(problems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);

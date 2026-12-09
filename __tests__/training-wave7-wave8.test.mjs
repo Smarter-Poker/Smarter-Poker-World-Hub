@@ -318,7 +318,11 @@ test('5. Wave 7+8 Arena UX, Trust Drawer, Live Stakes, Colorblind, Pillar Nav, a
   assert.match(tableSrc, /data-training-verify-solve-btn="true"/);
   assert.match(tableSrc, /ArenaTrustAndJarvisDrawer/);
   assert.match(trustDrawerSrc, /data-training-trust-drawer="true"/);
-  assert.match(tableSrc, /data-training-ask-jarvis-btn="true"/);
+  assert.doesNotMatch(tableSrc, /data-training-ask-jarvis-btn=\"true\"/,
+    'reviewed result feedback must not introduce generated strategic advice');
+  assert.match(tableSrc, /showJarvis=\{false\}/);
+  assert.match(tableSrc, /showResultDetails && nodeInsights\?\.matrix/,
+    'source-backed solve evidence remains available on request');
   assert.match(tableSrc, /data-training-colorblind-toggle="true"/);
   assert.match(tableSrc, /data-training-suit-combos="true"/);
   assert.match(tableSrc, /data-live-stakes-toggle="true"/);

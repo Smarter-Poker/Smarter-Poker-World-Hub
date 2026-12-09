@@ -1,0 +1,61 @@
+# Individual Training question review
+
+Every displayed question requires both the existing source authority checks and an individual editorial approval. A validated warehouse row, a signed grading receipt, a published cache row, a quality badge, or a correct-looking explanation is not individual approval.
+
+## Current content release state
+
+The checked-in approval ledger is intentionally empty. No legacy solver question has been certified under this review process. The runtime returns HTTP 422 with code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting For Individually Reviewed Questions." UI work can be reviewed while content release waits for qualifying artifacts and individual reviews. Do not populate this ledger with generated approvals to make a catalog appear available.
+
+## What a review binds
+
+A record identifies the game and exact question. SHA-256 digests bind the entire canonical payload, the answer/options/explanation/policy, and the source artifact/provenance. Only session transport metadata, displayed level, and the derived question-contract report are excluded from the content digest. A changed hand, board, stack, ante, action, answer, explanation or source needs a new review. Source authority seals remain mandatory.
+
+The runtime imports approvedQuestionReviews.mjs directly. Neither browser metadata, request parameters, database quality_status nor environment flags can approve a question. Both initial receipt issue and receipt verification re-check the current ledger. A revocation overrides all approvals of that exact fingerprint, including old snapshots and saved receipts. Historical scores remain stored; the revoked instruction is no longer displayed.
+
+## Review procedure
+
+1. Export the complete canonical question after cache-policy reconciliation, including the persisted policy checksum. Keep its exact source artifact and solver inputs with the review evidence.
+2. Run:
+   node scripts/training-question-review.mjs candidate canonical-question.json --game-id mtt-001 --artifact source-artifact.json
+   The optional artifact argument compares actual file bytes with the canonical source checksum. The result is a pending review packet, never an approval.
+3. Inspect every choice, the answer, all displayed explanation, exact ranges/holding, complete prior action line, starting stacks, blinds/ante, recorded contributions, pot, and utility model. Fill the named reviewer, timestamp, evidence reference and written rationale only after completing that review.
+4. For a solver question, record its exact node/state fingerprint, artifact checksum, measured exploitability with units and permitted maximum, and the full-path reach probability for this holding. The supported training policy excludes reach probability below 0.0001; a small positive leaf weight by itself is insufficient. Explain why the prior line is relevant and why the specific answer follows. This threshold is a training inclusion policy, not proof of solver correctness.
+5. Set this one packet's status to approved, then run:
+   node scripts/training-question-review.mjs validate completed-review.json
+   The command checks evidence binding, source authority and all supported difficulty presentations. It does not run a solver or replace the review.
+6. Append the completed review record to the trusted ledger through the normal protected source review route. Include the exact question/source evidence in the change review. No command automatically edits the production ledger or database.
+7. Audit approved content against the current canonical export:
+   node scripts/training-question-review.mjs audit canonical-questions.json
+
+## Mechanical constraints
+
+A hand question must expose exactly four distinct choices, each matched to one recorded legal solver action and its exact label. Difficulty grouping may not change the reviewed choices or answer mapping. Nodes with only fold/call are excluded from this four-action catalog. Never invent illegal actions or zero-evidence padding.
+
+### Current difficulty eligibility
+
+The existing JavaScript and PostgreSQL difficulty contracts still group some four-action questions at beginner/standard difficulty. For example, Check plus bets in three different sizing bands becomes Check plus three renamed grouped choices. The individual-review gate refuses that changed presentation, and the review CLI refuses approval when any supported difficulty changes the reviewed IDs, labels, answer, frequencies or EV evidence. A question passing only the expert presentation is not eligible for the all-difficulty review workflow.
+
+Some genuine four-action questions already preserve their exact choices at every difficulty because the existing grouping would otherwise produce fewer than four choices and both contracts fall back to the original actions. This does not admit an original two- or three-choice question; the independent review gate still requires four distinct evidence-matched actions.
+
+Broader admission requires a coordinated change to `applyDifficultyToQuestion` and PostgreSQL `fn_training_grade_delivered_policy_v1`, qualified with actual database grading, EV and RNG parity checks before dependent application publication. Preserve the difficulty bound to the attempt, served event and signed receipt. Never force a receipt to `exact`, relabel its bound difficulty, change only the JavaScript grouping, or loosen review matching to work around this restriction. This release retains the existing grading contract and withholds questions whose presentations differ.
+
+### Recorded hand and round constraints
+
+Every table seat must have its recorded, distinct starting stack. The full recorded action history is replayed to verify committed chips and the displayed pot. Tournament formats require a full one-big-blind big blind ante, debited from the big blind and included in the pot. Changing displayed ante or stacks without changing and re-solving the source is forbidden. The renderer receives remaining stacks derived from this recorded vector, including folded seats.
+
+ICM instruction needs the matching ICM utility model, payouts and measured tournament utility. Chip-EV output cannot be relabeled as ICM. Explanations about range advantage, blockers, equity and frequencies must be supported by the same artifact, not inferred from generic heuristics.
+
+Round selection must use reviewed scenarios with varied starting depths. A new holding at the same state is not a new scenario. Do not randomize solved stack sizes to manufacture variety.
+
+Standalone authored concept and exact-arithmetic questions can be reviewed without a fictitious hand, stacks or ante. They still need four distinct answers, a bound correct answer and explanation, a real source/rationale, the curated source authority seal, and an individual approval. They must not claim solver-exact GTO authority.
+
+## Revocation
+
+Run:
+node scripts/training-question-review.mjs revoke completed-review.json --reason "Describe the exact defect"
+
+Complete the revoking reviewer identity and timestamp, then append the resulting revoked record through protected source review. Retain the original approval. Never remove the old record or replace its fingerprint in place. Corrected content needs a new exact fingerprint and a new individual review.
+
+## Verification
+
+Focused tests are in __tests__/training-question-review.test.mjs. Existing receipt cryptography and persistence protocol tests use explicitly bound fixture services, isolated from the runtime static ledger. Runtime exports always bind the actual reviewer. There is no test mode or request-controlled bypass.
