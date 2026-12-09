@@ -17,6 +17,8 @@
  * Never the keys themselves, award dates, reasons or any other column.
  */
 
+import { isCourseOneMilestone } from '../../content/academy/curriculum.js';
+
 export const PERFECT_SCORE_PREFIX = 'academy_perfect_score:';
 export const COURSE_COMPLETE_PREFIX = 'academy_course_complete:';
 
@@ -33,6 +35,7 @@ export function summarizeAcademyMilestones(rows) {
   const courses = new Set();
   let diamonds = 0;
   for (const row of Array.isArray(rows) ? rows : []) {
+    if (!isCourseOneMilestone(row)) continue;
     const key = typeof row?.milestone_key === 'string' ? row.milestone_key : '';
     if (key.startsWith(PERFECT_SCORE_PREFIX) && key.length > PERFECT_SCORE_PREFIX.length) perfect.add(key);
     if (key.startsWith(COURSE_COMPLETE_PREFIX) && key.length > COURSE_COMPLETE_PREFIX.length) courses.add(key);

@@ -17,6 +17,8 @@
 
 import { getLessonMetaById } from '../../content/academy/curriculum.js';
 
+import { COURSE2_ID, getCourse2LessonMeta } from '../../content/academy/course2/course2Curriculum.mjs';
+
 export const RECENT_LESSONS_LABEL = 'From The Lessons You Just Finished';
 
 function stamp(row) {
@@ -36,7 +38,7 @@ export function recentStudyScopes(progressRows) {
     if (!userId || !lessonId) continue;
     const t = stamp(row);
     const prev = best.get(userId);
-    if (!prev || t > prev.t || (t === prev.t && lessonId > prev.scope.lessonId)) {
+    if (!prev || t > prev.t || (t === prev.t && lessonId > (prev.scope?.lessonId || ''))) {
       best.set(userId, { t, scope: recentStudyScopeForLesson(lessonId, row) });
     }
   }
@@ -48,6 +50,8 @@ export function recentStudyScopes(progressRows) {
 /** Scope for one lesson id; course and phase come from the curriculum. */
 export function recentStudyScopeForLesson(lessonId, row = null) {
   const meta = lessonId ? getLessonMetaById(lessonId) : null;
+  const course2 = meta ? null : getCourse2LessonMeta(lessonId);
+  if (course2) return { lessonId, courseId: course2.quizId, phaseId: COURSE2_ID };
   const courseId = meta?.courseId || (typeof row?.course_id === 'string' ? row.course_id : '');
   const phaseId = meta?.phaseId || (typeof row?.phase_id === 'string' ? row.phase_id : '');
   if (!courseId && !phaseId) return null;
@@ -57,7 +61,7 @@ export function recentStudyScopeForLesson(lessonId, row = null) {
 /** 0 same course, 1 same phase, 2 anything else (or unknown). */
 export function recentRank(reviewLessonId, scope) {
   if (!scope || !reviewLessonId) return 2;
-  const meta = getLessonMetaById(reviewLessonId);
+  const meta = recentStudyScopeForLesson(reviewLessonId);
   if (!meta) return 2;
   if (scope.courseId && meta.courseId === scope.courseId) return 0;
   if (scope.phaseId && meta.phaseId === scope.phaseId) return 1;

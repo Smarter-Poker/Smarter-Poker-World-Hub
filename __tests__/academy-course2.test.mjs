@@ -42,7 +42,6 @@ import { summarizeCourse2Rows } from '../src/lib/academy/readerCheckpoint.server
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const require = createRequire(import.meta.url);
 
 const {
   COURSE2_UNITS, COURSE2_LESSONS, COURSE2_REWARDS, COURSE2_FINAL_EXAM_ID, course2Order, course2LessonHref,
@@ -302,6 +301,7 @@ function createDb(initial = {}, { rpcMissing = false } = {}) {
   const state = {
     academy_enrollments: [...(initial.academy_enrollments || [])],
     academy_lesson_progress: [...(initial.academy_lesson_progress || [])],
+    academy_review_queue: [...(initial.academy_review_queue || [])],
     academy_assessment_attempts: [...(initial.academy_assessment_attempts || [])],
     academy_milestones: [...(initial.academy_milestones || [])],
   };
@@ -323,15 +323,20 @@ function createDb(initial = {}, { rpcMissing = false } = {}) {
       }
       if (action === 'upsert') {
         const cols = String(options.onConflict || '').split(',').filter(Boolean);
-        const existing = rows.find((r) => cols.every((c) => r[c] === payload[c]));
-        if (!existing) rows.push({ id: `${table}-${nextId++}`, ...payload });
-        else if (!options.ignoreDuplicates) Object.assign(existing, payload);
-        return { data: null, error: null };
+        const written = [];
+        for (const item of Array.isArray(payload) ? payload : [payload]) {
+          const existing = rows.find((r) => cols.every((c) => r[c] === item[c]));
+          if (existing && options.ignoreDuplicates) continue;
+          if (existing) Object.assign(existing, item);
+          else rows.push({ id: `${table}-${nextId++}`, ...item });
+          written.push(item);
+        }
+        return { data: written, error: null };
       }
       const matched = rows.filter((r) => filters.every((f) => f(r)));
       if (action === 'update') {
         for (const r of matched) Object.assign(r, payload);
-        return { data: null, error: null };
+        return { data: matched, error: null };
       }
       let out = matched.map((r) => ({ ...r }));
       if (order) out.sort((x, y) => (order.asc ? 1 : -1) * String(x[order.col]).localeCompare(String(y[order.col])));
@@ -344,6 +349,8 @@ function createDb(initial = {}, { rpcMissing = false } = {}) {
       upsert(p, o = {}) { action = 'upsert'; payload = p; options = o; return builder; },
       update(p) { action = 'update'; payload = p; return builder; },
       eq(col, v) { filters.push((r) => r[col] === v); return builder; },
+      is(col, v) { filters.push((r) => r[col] === v); return builder; },
+      lte(col, v) { filters.push((r) => r[col] <= v); return builder; },
       in(col, vs) { filters.push((r) => vs.includes(r[col])); return builder; },
       order(col, o = {}) { order = { col, asc: o.ascending !== false }; return builder; },
       limit(n) { limit = n; return builder; },
@@ -368,13 +375,12 @@ function createDb(initial = {}, { rpcMissing = false } = {}) {
   return { from, rpc, state, calls, setRpcMissing(v) { rpcMissing = v; } };
 }
 
-function loadCourse2Api(overrides = {}) {
-  const rel = 'pages/api/training/academy/course2.js';
+function loadAcademyApi(rel) {
   const absPath = path.join(ROOT, rel);
   const out = ts.transpileModule(read(rel), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }, fileName: absPath }).outputText;
   const mod = { exports: {} };
   const localRequire = (spec) => {
-    if (Object.hasOwn(overrides, spec)) return overrides[spec];
+    if (spec === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
     if (spec.includes('supabaseServerClient')) return { createClient: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
     if (spec.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
@@ -386,14 +392,16 @@ function loadCourse2Api(overrides = {}) {
     if (spec.includes('course2QuestionBank')) return bank2;
     if (spec.includes('academyEngine.server')) return academyEngineMod;
     if (spec.includes('course2.server')) return course2Server;
-    return require(spec);
+    return createRequire(absPath)(spec);
   };
   new vm.Script(`(function(exports, require, module, __filename, __dirname) {\n${out}\n})`, { filename: absPath })
     .runInThisContext()(mod.exports, localRequire, mod, absPath, path.dirname(absPath));
   return mod.exports;
 }
 
-const { createCourse2Handler } = loadCourse2Api();
+const { createCourse2Handler } = loadAcademyApi('pages/api/training/academy/course2.js');
+const { createAcademyAssessmentHandler } = loadAcademyApi('pages/api/training/academy/assessment.js');
+const { createAcademyGradeHandler } = loadAcademyApi('pages/api/training/academy/grade.js');
 const UID = '00000000-0000-4000-8000-0000000000c2';
 const GRADUATE = { user_id: UID, graduated_at: '2026-12-01T00:00:00Z', certificate_code: 'SP-Z2H-2026-ABC123', streak_days: 3, best_streak_days: 3, streak_shields: 1, last_activity_date: '2026-12-01' };
 
@@ -511,6 +519,61 @@ async function completeUnitA(handler) {
   }
 }
 
+test('Course 2 misses flow from grading through the due warm-up and back to the right lesson', async () => {
+  const db = createDb({ academy_enrollments: [GRADUATE] });
+  const handler = handlerFor(db);
+  await completeUnitA(handler);
+  const body = { action: 'grade', targetId: 'c2-unit-a', answers: answersFor('c2-unit-a', 1),
+    bankVersion: COURSE2_QUESTION_BANK_VERSION, submissionId: 'miss-one' };
+  assert.equal((await call(handler, { method: 'POST', body })).status, 200);
+  const [card] = db.state.academy_review_queue;
+  assert.equal(db.state.academy_review_queue.length, 1);
+  const expected = ALL_COURSE2_QUESTIONS.find((item) => item.id === card.question_id);
+  assert.equal(card.review_lesson_id, expected.reviewLessonId);
+  assert.equal(card.user_id, UID);
+  assert.equal(card.target_id, 'c2-unit-a');
+  assert.equal(card.miss_count, 1);
+  assert.equal(Date.parse(card.next_review_at) - Date.parse(card.updated_at), 86400_000);
+  assert.equal((await call(handler, { method: 'POST', body })).status, 200);
+  assert.equal(card.miss_count, 1, 'a replay does not add a second miss');
+
+  const deps = { supabase: db, getUser: async () => ({ user: { id: UID } }), rateLimitFn: () => true };
+  const assessment = createAcademyAssessmentHandler(deps);
+  const warmup = createAcademyGradeHandler(deps);
+  const query = { type: 'warmup', targetId: 'mistake-vault' };
+  assert.equal((await call(assessment, { query })).body.totalQuestions, 0);
+  card.next_review_at = '2020-01-01T00:00:00.000Z';
+  const offered = await call(assessment, { query });
+  assert.equal(offered.status, 200);
+  assert.deepEqual(offered.body.questions.map((q) => q.id), [expected.id]);
+  assert.equal(offered.body.questions[0].correctOptionId, undefined);
+  const answer = { questionId: expected.id, selectedOptionId: expected.correctOptionId };
+  const older = Array.from({ length: 401 }, (_, i) => ({
+    user_id: UID, question_id: `older-${i}`, updated_at: card.updated_at, mastered_at: card.updated_at,
+  }));
+  db.state.academy_review_queue.unshift(...older);
+  const submit = (a) => call(warmup, { method: 'POST', body: { assessmentType: 'warmup', answers: [a] } });
+  assert.equal((await submit({ ...answer, questionId: ALL_COURSE2_QUESTIONS[1].id })).status, 403);
+  const result = await submit(answer);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.graded.scorePct, 100);
+  assert.equal(result.body.graded.conceptBreakdown[0].courseHref, course2LessonHref(expected.reviewLessonId));
+  assert.equal(card.leitner_box, 2);
+  assert.equal(card.target_id, 'c2-unit-a');
+  assert.equal(db.state.academy_review_queue.length, older.length + 1);
+  assert.equal((await call(handler, { method: 'POST', body })).status, 200);
+  assert.equal(card.leitner_box, 2, 'an older quiz replay preserves completed review');
+
+  card.mastered_at = card.updated_at;
+  card.leitner_box = 4;
+  card.updated_at = '2020-01-01T00:00:00.000Z';
+  const second = await call(handler, { method: 'POST', body: { ...body, submissionId: 'new-miss' } });
+  assert.equal(second.status, 200);
+  assert.equal(card.miss_count, 2);
+  assert.equal(card.leitner_box, 1);
+  assert.equal(card.mastered_at, null, 'a new missed question can re-enter practice');
+});
+
 test('a unit quiz pass pays its catalog reward once, through award_diamonds_v2, by target', async () => {
   const db = createDb({ academy_enrollments: [GRADUATE] });
   const awards = [];
@@ -598,6 +661,7 @@ test('the final exam is a phase_exam attempt at 85% and pays the final reward', 
   const nearMiss = await call(handler, { method: 'POST', body: { action: 'grade', targetId: COURSE2_FINAL_EXAM_ID, answers: answersFor(COURSE2_FINAL_EXAM_ID, 4), bankVersion: COURSE2_QUESTION_BANK_VERSION } });
   assert.equal(nearMiss.body.graded.scorePct, 80);
   assert.equal(nearMiss.body.graded.passed, false);
+  assert.equal(db.state.academy_review_queue.filter((r) => r.target_id === COURSE2_FINAL_EXAM_ID).length, 4);
   const pass = await call(handler, { method: 'POST', body: { action: 'grade', targetId: COURSE2_FINAL_EXAM_ID, answers: answersFor(COURSE2_FINAL_EXAM_ID, 3), bankVersion: COURSE2_QUESTION_BANK_VERSION } });
   assert.equal(pass.body.graded.passed, true);
   assert.equal(pass.body.finalPassed, true);
