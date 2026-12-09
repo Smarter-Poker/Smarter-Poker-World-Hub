@@ -894,6 +894,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     const cards = kind === 'platform_feature' ? (page?.items || []).filter((it) => it && (it.title || it.headline)) : [];
     const isStory = kind === 'cover_feature' || kind === 'secondary_feature';
     const headline = stripContinued(page?.headline);
+    const statsFill = isStory && !pic && !allNumbered;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
@@ -943,9 +944,11 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
             <PullQuote text={page?.pullQuote} />
             <Briefs items={cards} mode={mode} />
             {Array.isArray(page?.stats) && page.stats.length ? (
-                <div className="spm-box">
+                // A story page with no picture gives its numbers the room left over, one
+                // figure to a row, instead of leaving the bottom third of the page blank.
+                <div className={`spm-box${statsFill ? ' spm-box--fill' : ''}`}>
                     <div className="spm-box__title">By The Numbers</div>
-                    <Stats stats={page.stats} cols={3} />
+                    <Stats stats={page.stats} cols={statsFill ? 1 : 3} />
                 </div>
             ) : null}
             <div className="spm-push" data-spm-optional="3">

@@ -1556,6 +1556,46 @@
     text-wrap: balance;
 }
 
+/* A story page with no picture: By The Numbers takes the leftover room, one
+   figure to a row (figure about 4x body, inside the 3x to 6x of rule 5.4). */
+.spm-box--fill {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.spm-box--fill .spm-stats {
+    flex: 1 1 auto;
+    align-content: space-evenly;
+}
+
+.spm-box--fill .spm-stats > div {
+    display: grid;
+    grid-template-columns: 34cqw 1fr;
+    column-gap: 3cqw;
+    align-items: center;
+}
+
+.spm-box--fill .spm-stats > div + div {
+    border-top: 0.15cqw solid var(--spm-rule);
+    padding-top: 1.6cqw;
+}
+
+.spm-box--fill .spm-stat__value {
+    grid-row: span 2;
+    font-size: 6.4cqw;
+}
+
+.spm-box--fill .spm-stat__label {
+    margin-top: 0;
+    align-self: end;
+}
+
+.spm-box--fill .spm-stat__detail {
+    align-self: start;
+}
+
 /* Directory pages (rooms, tools, videos) spread their rows over the page. */
 .spm-dir-fill {
     flex: 1 1 auto;

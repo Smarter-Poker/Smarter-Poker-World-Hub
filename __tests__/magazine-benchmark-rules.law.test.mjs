@@ -166,3 +166,16 @@ test('Rule 17: the stored photo width reaches the renderer through the manifest 
     assert.equal(widths[3], 0, 'an unknown width stays 0 so the page keeps its full-width layout');
     assert.equal(widths[4], 0);
 });
+
+test('Rule 5.4: a story page with no picture gives By The Numbers the leftover room', () => {
+    // 2026-12-09: with body copy held to 1.8% of the page and set in two columns, the
+    // text-only cover story pages 13 and 15 left the bottom third of the page blank.
+    assert.match(renderer, /const statsFill = isStory && !pic && !allNumbered;/);
+    assert.match(renderer, /<Stats stats=\{page\.stats\} cols=\{statsFill \? 1 : 3\} \/>/);
+    assert.match(rule('.spm-box--fill'), /flex: 1 1 auto;/, 'the box grows into the leftover room');
+    assert.match(rule('.spm-box--fill .spm-stats'), /align-content: space-evenly;/);
+    const value = /font-size: ([\d.]+)cqw/.exec(rule('.spm-box--fill .spm-stat__value'));
+    assert.ok(value, 'the filled figure has its own size');
+    const ratio = Number(value[1]) / 1.62;
+    assert.ok(ratio >= 3 && ratio <= 6, `filled figure is ${ratio.toFixed(1)}x body, rule 5.4 wants 3x to 6x`);
+});
