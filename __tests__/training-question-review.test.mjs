@@ -12,6 +12,8 @@ import {
 import {
   assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions,
   TrainingQuestionReviewError, trainingQuestionReviewUnavailableBody,
+  reviewedTrainingQuestionCandidateIds, createTrainingReviewedCandidateReader,
+  readReviewedTrainingQuestionCandidates,
 } from '../src/lib/training/questionReviewGate.mjs';
 import {
   createTrainingGradingReceiptService, prepareTrainingQuestionForDelivery,
@@ -25,6 +27,64 @@ const clone = (value) => structuredClone(value);
 const ledger = (...reviews) => ({ contractVersion: TRAINING_QUESTION_REVIEW_VERSION, reviews });
 const reason = (question, reviews) => evaluateTrainingQuestionReview(question, reviews).reason;
 const errorIsReview = (error) => error.code === 'TRAINING_QUESTION_REVIEW_REQUIRED' && error.status === 422;
+
+test('candidate indexing excludes revocations and ambiguous fingerprints without treating IDs as approval', () => {
+  const entry = (questionId, questionFingerprint = 'a'.repeat(64), status = 'approved', gameId = 'cash-test') => ({
+    questionId, questionFingerprint, status, gameId,
+  });
+  const reviews = ledger(
+    entry('revoked'), entry('revoked', 'a'.repeat(64), 'revoked'),
+    entry('revised'), entry('revised', 'a'.repeat(64), 'revoked'), entry('revised', 'b'.repeat(64)),
+    entry('ambiguous'), entry('ambiguous'),
+    entry('unique'), entry('unique', 'b'.repeat(64)),
+    entry('pending', 'a'.repeat(64), 'pending'), entry('other-game', 'a'.repeat(64), 'approved', 'mtt-test'),
+  );
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(reviews, 'cash-test'), ['revised', 'unique']);
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds({ ...reviews, contractVersion: 'old' }, 'cash-test'), []);
+  assert.deepEqual(reviewedTrainingQuestionCandidateIds(reviews, 'missing'), []);
+  assert.throws(() => assertTrainingQuestionReviewed({ ...concept(), id: 'unique' }), errorIsReview);
+});
+
+test('reviewed candidate reader finds the approved subset through bounded ID batches and preserves level filters', async () => {
+  const entries = Array.from({ length: 123 }, (_, index) => ({
+    gameId: 'cash-test', questionId: `reviewed-${index}`, questionFingerprint: 'a'.repeat(64), status: 'approved',
+  }));
+  const read = createTrainingReviewedCandidateReader(ledger(...entries));
+  const rows = [
+    ...Array.from({ length: 200 }, (_, index) => ({ question_id: `legacy-${index}`, game_id: 'cash-test', level: 1 })),
+    ...entries.map(({ questionId }, index) => ({ question_id: questionId, game_id: 'cash-test', level: index < 100 ? 2 : 1 })),
+  ];
+  const batches = [];
+  const result = await read('cash-test', () => {
+    let ids;
+    return {
+      in(column, batch) { assert.equal(column, 'question_id'); ids = batch; batches.push([...batch]); return this; },
+      limit(count) { return { data: rows.filter((row) => row.game_id === 'cash-test' && row.level === 1 && ids.includes(row.question_id)).slice(0, count), error: null }; },
+    };
+  }, { runQuery: async (factory) => factory() });
+  assert.deepEqual(batches.map((batch) => batch.length), [50, 50, 23]);
+  assert.deepEqual(result.data.map((row) => row.question_id), entries.slice(100).map((entry) => entry.questionId));
+  assert.equal(result.error, null);
+});
+
+test('reviewed candidate reader filters warm rows, refuses partial query failure, and empty runtime ledger reads nothing', async () => {
+  const entries = Array.from({ length: 101 }, (_, index) => ({
+    gameId: 'cash-test', questionId: `reviewed-${index}`, questionFingerprint: 'a'.repeat(64), status: 'approved',
+  }));
+  const read = createTrainingReviewedCandidateReader(ledger(...entries));
+  const warmed = await read('cash-test', () => { throw new Error('warm read queried database'); }, {
+    cachedRows: [{ question_id: 'legacy' }, { question_id: 'reviewed-100' }],
+  });
+  assert.deepEqual(warmed.data, [{ question_id: 'reviewed-100' }]);
+  let calls = 0;
+  const failure = { code: 'DATABASE_UNAVAILABLE' };
+  const failed = await read('cash-test', () => ({ in() { return this; }, limit() { return this; } }), {
+    runQuery: async () => (++calls === 2 ? { data: null, error: failure } : { data: [{ question_id: 'reviewed-0' }], error: null }),
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(failed, { data: null, error: failure });
+  assert.deepEqual(await readReviewedTrainingQuestionCandidates('cash-test', () => { throw new Error('empty ledger queried database'); }), { data: [], error: null });
+});
 
 function concept() {
   return enforceTrainingQuestionContract({

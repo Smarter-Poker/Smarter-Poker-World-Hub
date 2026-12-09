@@ -2045,7 +2045,7 @@ function TrainingResultPopupModal({
                                 )}
                             </div>
 
-                            {/* The explanation is the individually reviewed question's own text. */}
+                            {/* TRAIN-FB-COPY-1: One concise takeaway, using the individually reviewed explanation. */}
                             <div
                                 style={{
                                     padding: '11px 13px',
@@ -5774,7 +5774,8 @@ function UniversalDynamicTable({
         return trainingSourcePresentation(infoPanelQuestion?.sourceClassification);
     }, [infoPanelQuestion]);
 
-    // The reviewed option set is immutable. Difficulty must not merge, pad, or
+    // TRAIN-REVIEWED-ACTIONS-1: The reviewed option set is immutable.
+    // Difficulty must not merge, pad, or
     // replace these four choices after the server binds its answer receipt.
     const displayOptions = useMemo(() => chartTable
         ? options.map(option => chartOptionPresentation(chartTable, option, formatTableAmount))

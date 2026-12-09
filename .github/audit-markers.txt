@@ -75,13 +75,14 @@
 # and (18472/1326 combos). Fix: per-hand normalize so each cell's actions
 # sum to ≤100 before applying weight, mathematically guaranteeing
 # actionTotals ≤ totalCombos regardless of input scale.
-# TRAIN-ACTIONS-COUNT-1 — UniversalDynamicTable.jsx displayOptions useMemo.
-# Question pipeline sometimes pre-trims `options` to 2 entries on a postflop
-# spot where ≥4 actions should be available. After groupActions returns, top
-# up displayOptions from `options` then computedFrequencies (highest-frequency
-# missing actions first) until length ≥ 4 in standard difficulty mode. Push/
-# fold short-stack trainers are detected via the {push, fold, allin} ID set
-# and left at 2 buttons.
+# TRAIN-REVIEWED-ACTIONS-1 — UniversalDynamicTable.jsx displayOptions useMemo.
+# The December 9 owner instruction replaces TRAIN-ACTIONS-COUNT-1's client
+# padding and binary-question exception. Delivery now requires exactly four
+# individually reviewed, evidence-matched choices. The table preserves that
+# signed set without grouping, padding, or changing the answer identities.
+# The old marker is intentionally retired; restoring its padding would invent
+# choices outside the approved question. Behavioral coverage lives in the
+# training question-review and presentation contracts.
 # TRAIN-ERROR-BOUNDARY-1 — GlobalErrorCatcher.jsx. Logged uncaught errors and
 # unhandled rejections at console.warn level, which is invisible in many
 # production log filters and silently swallowed state-corruption errors that
@@ -107,11 +108,10 @@
 # awareness so it cannot collide with any bottom-UI element.
 
 # ─── /hub/training — Surface C (post-answer feedback) IA pass ───────────────
-# TRAIN-FB-COPY-1 — UniversalDynamicTable.jsx Hand Summary header. The previous
-# wording "Hand Complete — 1 STREET PLAYED" reads awkwardly on mobile and is
-# both ambiguous (which street?) and SCREAMING-CAPS. Replaced with a natural
-# language map: 1 → "Played to flop", 2 → "Played to turn", 3 → "Played to
-# river", 4 → "Hand to showdown", and a generic fallback for higher counts.
+# TRAIN-FB-COPY-1 — UniversalDynamicTable.jsx Result explanation. Preserve one
+# concise plain-language takeaway in the centered result dialog. December 9:
+# the takeaway is the exact individually reviewed explanation, with real card
+# artwork; no local heuristic rewrites or duplicate strategy narrative.
 # TRAIN-FB-IA-1 — UniversalDynamicTable.jsx auxiliary feedback cards. The
 # post-answer feedback layer was stacking up to 10 narrative cards (PRINCIPLE
 # / POSITION / TEXTURE / SPR / VILLAIN RANGE / STREET PLAN / HAND / EQUITY /
@@ -1454,7 +1454,7 @@ REELS-DELETE-1
 REELS-DELETE-2
 TRAIN-ACHIEVEMENTS-A11Y-1
 TRAIN-ACTIONBTN-1
-TRAIN-ACTIONS-COUNT-1
+TRAIN-REVIEWED-ACTIONS-1
 TRAIN-AGGREGATE-A11Y-1
 TRAIN-AUTOPILOT-A11Y-1
 TRAIN-BANKROLL-A11Y-1

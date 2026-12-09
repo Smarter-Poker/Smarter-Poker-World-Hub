@@ -27,6 +27,15 @@ The runtime imports approvedQuestionReviews.mjs directly. Neither browser metada
 7. Audit approved content against the current canonical export:
    node scripts/training-question-review.mjs audit canonical-questions.json
 
+An approved subset can be released without approving the legacy warehouse.
+Initial batch and single-question cache reads select nonrevoked candidate IDs
+from the trusted ledger in bounded 50-ID queries, retaining game, level, source
+and drill filters. Unreviewed legacy rows cannot consume the candidate read
+or sampling caps. This ID index is only a selector: every current question body
+still must pass its exact fingerprint, source, presentation and round checks.
+Saved hands, signed duels and continuation requests retain their exact identity;
+an unavailable original question is never replaced with an unrelated one.
+
 ## Mechanical constraints
 
 A hand question must expose exactly four distinct choices, each matched to one recorded legal solver action and its exact label. Difficulty grouping may not change the reviewed choices or answer mapping. Nodes with only fold/call are excluded from this four-action catalog. Never invent illegal actions or zero-evidence padding.

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
+import { createTrainingReviewedCandidateReader } from '../src/lib/training/questionReviewGate.mjs';
+import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 
 const ROOT = process.cwd();
@@ -30,6 +32,9 @@ function loadHandler(captured, {
   emptyCache = false,
   includeSecondTurn = false,
   failFirstCanonicalBuild = false,
+  suppliedCacheQuestions = null,
+  reviewedQuestionIds = null,
+  reviewRejectedQuestionIds = [],
 } = {}) {
   const turnQuestion = {
     id: 'turn-question-7',
@@ -55,9 +60,12 @@ function loadHandler(captured, {
   const availableQuestions = includeSecondTurn
     ? [flopQuestion, turnQuestion, secondTurnQuestion]
     : [flopQuestion, turnQuestion];
-  const cacheRows = (emptyCache ? [] : availableQuestions).map((question) => ({
+  const cacheRows = (emptyCache ? [] : suppliedCacheQuestions || availableQuestions).map((question) => ({
     id: `row-${question.id}`,
     question_id: question.id,
+    game_id: question.gameId || 'cash-001',
+    level: question.level || 1,
+    quality_status: 'active',
     question_data: question,
     generated_at: '2026-09-07T00:00:00.000Z',
   }));
@@ -75,11 +83,12 @@ function loadHandler(captured, {
         captured.cacheReads += 1;
         let write = false;
         let written = null;
+        const filters = [];
         const query = {
           select() { return write ? query : query; },
-          eq() { return query; },
-          in() { return query; },
-          limit() { return result(cacheRows); },
+          eq(column, value) { filters.push((row) => String(row[column]) === String(value)); return query; },
+          in(column, values) { filters.push((row) => values.includes(row[column])); return query; },
+          limit(count) { return result(cacheRows.filter((row) => filters.every((filter) => filter(row))).slice(0, count)); },
           upsert(row) { write = true; written = row; return query; },
           maybeSingle() {
             return result({
@@ -149,7 +158,17 @@ function loadHandler(captured, {
     },
     // Isolated admission for legacy recovery protocol fixtures; real gate tests are separate.
     '../../../src/lib/training/questionReviewGate.mjs': {
-      assertTrainingQuestionReviewed() {},
+      assertTrainingQuestionReviewed(question) {
+        if ((reviewedQuestionIds && !reviewedQuestionIds.includes(question.id)) || reviewRejectedQuestionIds.includes(question.id)) {
+          const error = new Error('Question Is Not Approved In This Isolated Selection Fixture.');
+          error.code = 'TRAINING_QUESTION_REVIEW_REQUIRED';
+          throw error;
+        }
+      },
+      readReviewedTrainingQuestionCandidates: reviewedQuestionIds
+        ? createTrainingReviewedCandidateReader({ contractVersion: 'training-question-review.1', reviews: reviewedQuestionIds.map((questionId) => ({
+          gameId: 'cash-001', questionId, questionFingerprint: 'f'.repeat(64), status: 'approved',
+        })) }) : readReviewedTrainingQuestionCandidates,
       trainingGameHasReviewedQuestions: () => true,
       trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
     },
@@ -247,6 +266,40 @@ function loadHandler(captured, {
   }, routeModule, routeModule.exports);
   return routeModule.exports.default;
 }
+
+test('single-question selection finds a reviewed row beyond the old fifty-row cap without crossing game or level', async () => {
+  const fixtureQuestion = (id, context = {}) => ({
+    id, type: 'PIO', question: 'What is the reviewed fixture action?',
+    options: [{ id: 'fold', text: 'Fold' }, { id: 'call', text: 'Call' }, { id: 'raise', text: 'Raise' }, { id: 'all_in', text: 'All-In' }],
+    correctAnswer: 'call', scenario: { street: 'turn' }, policyChecksum: POLICY_CHECKSUM,
+    solverPolicy: { actions: [{ id: 'fold' }, { id: 'call' }] }, ...context,
+  });
+  const legacy = Array.from({ length: 80 }, (_, index) => fixtureQuestion(`legacy-${index}`));
+  const otherLevels = Array.from({ length: 52 }, (_, index) => fixtureQuestion(`other-level-${index}`, { level: 2 }));
+  const otherGame = fixtureQuestion('other-game', { gameId: 'mtt-001' });
+  const approved = fixtureQuestion('approved-fixture');
+  const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };
+  const handler = loadHandler(captured, {
+    suppliedCacheQuestions: [...legacy, ...otherLevels, otherGame, approved],
+    reviewedQuestionIds: [...otherLevels, otherGame, approved].map((question) => question.id),
+  });
+  const response = responseHarness();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: { gameId: 'cash-001', level: '1' } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.question.id, approved.id);
+  assert.deepEqual(captured.canonicalBuilds, [approved.id]);
+});
+
+test('single-question selection still refuses a reviewed ID whose current body fails review', async () => {
+  const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };
+  const handler = loadHandler(captured, { reviewedQuestionIds: ['turn-question-7'], reviewRejectedQuestionIds: ['turn-question-7'] });
+  const response = responseHarness();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: { gameId: 'cash-001', level: '1' } }, response);
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(captured.delivery, null);
+  assert.deepEqual(captured.servedReceipts, []);
+});
 
 test('single-question recovery preserves later ordinal and immutable drill selection', async () => {
   const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };

@@ -243,3 +243,4 @@ _legacy_sql/
 !/__tests__/vip-one-first-month-per-card.test.mjs
 !/__tests__/vip-comeback-price.test.mjs
 !/__tests__/vip-phone-offer-first.test.mjs
+!/__tests__/reward-integrity.test.mjs

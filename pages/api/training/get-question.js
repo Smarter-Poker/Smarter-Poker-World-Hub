@@ -1,5 +1,5 @@
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
-import { assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
+import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * GET /api/training/get-question
@@ -535,7 +535,8 @@ export default async function handler(req, res) {
             })
           : Promise.resolve({ data: [] });
 
-        const cachePromise = runTrainingPersistenceQuery(
+        const cachePromise = readReviewedTrainingQuestionCandidates(
+          gameId,
           () => {
             let query = getSupabase()
               .from('training_question_cache')
@@ -554,10 +555,10 @@ export default async function handler(req, res) {
             } else if (distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
               query = query.order('generated_at', { ascending: false });
             }
-            return query.limit(50);
+            return query;
           },
-          { label: 'GetQuestion:cache-read' },
-        ).then((cachedResult) => ({ data: cachedResult?.data, error: null }))
+          { runQuery: (queryFactory) => runTrainingPersistenceQuery(queryFactory, { label: 'GetQuestion:cache-read' }) },
+        ).then((cachedResult) => ({ data: cachedResult?.data, error: cachedResult?.error || null }))
           .catch((cacheError) => ({ data: null, error: cacheError }));
 
         const [seenOutcome, cacheOutcome] = await Promise.all([seenPromise, cachePromise]);

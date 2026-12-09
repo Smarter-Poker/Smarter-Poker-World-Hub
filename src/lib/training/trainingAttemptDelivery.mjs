@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { selectInBatches } from '../inBatches.mjs';
 import { applyDifficultyToQuestion, normalizeTrainingDifficultyMode } from './difficultyQuestionContract.mjs';
 import {
   prepareTrainingQuestionForDelivery,
@@ -909,11 +910,14 @@ async function recoverHandWithReview({
     );
     const keys = (allocated.data || []).map((row) => row.snapshot_key);
     if (!keys.length) return { allocatedQuestionIds: [] };
-    const snapshots = await runTrainingPersistenceQuery(
-      () => supabase.from('training_question_snapshots')
-        .select('source_question_id')
-        .in('snapshot_key', keys.slice(0, identity.targetHands)),
-      { label: 'TrainingAttempt:allocated-questions' },
+    const snapshots = await selectInBatches(
+      keys.slice(0, identity.targetHands),
+      (batch) => runTrainingPersistenceQuery(
+        () => supabase.from('training_question_snapshots')
+          .select('source_question_id')
+          .in('snapshot_key', batch),
+        { label: 'TrainingAttempt:allocated-questions' },
+      ),
     );
     return { allocatedQuestionIds: snapshots.data.map((row) => row.source_question_id) };
   }
@@ -936,11 +940,14 @@ async function recoverHandWithReview({
     { label: 'TrainingAttempt:recovery-manifest-read' },
   );
   const manifestHands = manifestResult.data || [];
-  const snapshotResult = await runTrainingPersistenceQuery(
-    () => supabase.from('training_question_snapshots')
-      .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
-      .in('snapshot_key', manifestHands.map((row) => row.snapshot_key)),
-    { label: 'TrainingAttempt:recovery-snapshot-read' },
+  const snapshotResult = await selectInBatches(
+    manifestHands.map((row) => row.snapshot_key),
+    (batch) => runTrainingPersistenceQuery(
+      () => supabase.from('training_question_snapshots')
+        .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
+        .in('snapshot_key', batch),
+      { label: 'TrainingAttempt:recovery-snapshot-read' },
+    ),
   );
   const snapshotByKey = new Map((snapshotResult.data || []).map((snapshot) => [snapshot.snapshot_key, snapshot]));
   const allManifested = manifestHands.map((row) => snapshotByKey.get(row.snapshot_key));
@@ -1099,11 +1106,14 @@ async function prepareAttemptWithReview({
     );
   }
   const snapshotKeys = allManifestHands.map((hand) => hand.snapshot_key);
-  const snapshotResult = await runTrainingPersistenceQuery(
-    () => supabase.from('training_question_snapshots')
-      .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
-      .in('snapshot_key', snapshotKeys),
-    { label: 'TrainingAttempt:snapshot-read' },
+  const snapshotResult = await selectInBatches(
+    snapshotKeys,
+    (batch) => runTrainingPersistenceQuery(
+      () => supabase.from('training_question_snapshots')
+        .select('snapshot_key, source_question_id, game_id, level, content_digest, question_data')
+        .in('snapshot_key', batch),
+      { label: 'TrainingAttempt:snapshot-read' },
+    ),
   );
   const snapshotByKey = new Map((snapshotResult.data || []).map((row) => [row.snapshot_key, row]));
   // Validate the whole registered round, including earlier incremental

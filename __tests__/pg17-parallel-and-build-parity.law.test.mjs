@@ -55,6 +55,10 @@ const EXPECTED_PG17_SUITES = [
     commandMatch: /node scripts\/qualify-operator-export-artifacts-pg17\.mjs/,
   },
   {
+    name: 'Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17',
+    commandMatch: /^node --test __tests__\/reward-integrity-postgres\.test\.mjs$/,
+  },
+  {
     name: 'Academy Milestones Grant One Shield Atomically',
     commandMatch: /^node scripts\/ci\/test-academy-milestone-postgres\.mjs$/,
   },

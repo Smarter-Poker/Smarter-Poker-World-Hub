@@ -1,4 +1,5 @@
 import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
+import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { applyDifficultyToQuestion } from '../src/lib/training/difficultyQuestionContract.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -160,6 +161,7 @@ function loadTrainingDeliveryHandler(relativePath, { recoveredDelivery = null, r
     '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion },
     '../../../src/lib/training/questionReviewGate.mjs': reviewGate || {
       assertTrainingQuestionReviewed() {},
+      readReviewedTrainingQuestionCandidates,
       trainingGameHasReviewedQuestions: () => true,
       trainingRoundReviewEligibility: () => ({ eligible: true }),
       trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),

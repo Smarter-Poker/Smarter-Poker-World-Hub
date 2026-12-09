@@ -1,5 +1,6 @@
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from './approvedQuestionReviews.mjs';
-import { evaluateTrainingQuestionReview, reviewedPresentationMatches, validateReviewedRoundVariety } from './questionReviewContract.mjs';
+import { evaluateTrainingQuestionReview, reviewedPresentationMatches, validateReviewedRoundVariety, TRAINING_QUESTION_REVIEW_VERSION } from './questionReviewContract.mjs';
+import { selectInBatches } from '../inBatches.mjs';
 
 export const TRAINING_QUESTION_REVIEW_REQUIRED = 'TRAINING_QUESTION_REVIEW_REQUIRED';
 export const TRAINING_QUESTION_REVIEW_MESSAGE = 'This Game Is Waiting For Individually Reviewed Questions.';
@@ -30,11 +31,42 @@ export function assertTrainingQuestionReviewed(question, servedQuestion = questi
   }
 }
 
+/** Candidate IDs only. Every returned body still needs its exact editorial and source checks. */
+export function reviewedTrainingQuestionCandidateIds(ledger, gameId) {
+  if (ledger?.contractVersion !== TRAINING_QUESTION_REVIEW_VERSION || !Array.isArray(ledger.reviews)) return [];
+  const reviews = ledger.reviews.filter((entry) => entry && typeof entry.questionId === 'string'
+    && entry.questionId.trim() && /^[a-f0-9]{64}$/.test(entry.questionFingerprint || ''));
+  const keyOf = (entry) => JSON.stringify([entry.questionId, entry.questionFingerprint]);
+  const revoked = new Set(reviews.filter((entry) => entry.status === 'revoked').map(keyOf));
+  const approvals = reviews.filter((entry) => entry.status === 'approved' && entry.gameId === gameId);
+  const counts = new Map();
+  for (const entry of approvals) counts.set(keyOf(entry), (counts.get(keyOf(entry)) || 0) + 1);
+  return [...new Set(approvals.filter((entry) => !revoked.has(keyOf(entry)) && counts.get(keyOf(entry)) === 1)
+    .map((entry) => entry.questionId))];
+}
+
+/** Bind the selector once; runtime callers cannot provide a different ledger. */
+export function createTrainingReviewedCandidateReader(ledger) {
+  return async function readReviewedCandidates(gameId, buildQuery, { runQuery, cachedRows = null } = {}) {
+    const questionIds = reviewedTrainingQuestionCandidateIds(ledger, gameId);
+    if (!questionIds.length) return { data: [], error: null };
+    if (Array.isArray(cachedRows)) {
+      const allowed = new Set(questionIds);
+      return { data: cachedRows.filter((row) => allowed.has(String(row?.question_id || ''))), error: null };
+    }
+    // Query only this game's individually reviewed IDs before source/level
+    // filtering and random sampling. Legacy rows cannot consume the read cap.
+    // Fifty IDs leaves room for long canonical solver IDs and other filters.
+    return selectInBatches(questionIds, (batch) => runQuery(
+      () => buildQuery().in('question_id', batch).limit(batch.length),
+    ), 50);
+  };
+}
+
+export const readReviewedTrainingQuestionCandidates = createTrainingReviewedCandidateReader(APPROVED_TRAINING_QUESTION_REVIEWS);
+
 export function trainingGameHasReviewedQuestions(gameId) {
-  const reviews = APPROVED_TRAINING_QUESTION_REVIEWS.reviews;
-  return reviews.some((entry) => entry.status === 'approved' && entry.gameId === gameId
-    && !reviews.some((revocation) => revocation.status === 'revoked'
-      && revocation.questionId === entry.questionId && revocation.questionFingerprint === entry.questionFingerprint));
+  return reviewedTrainingQuestionCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, gameId).length > 0;
 }
 
 export function trainingQuestionReviewUnavailableBody() {

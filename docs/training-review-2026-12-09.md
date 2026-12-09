@@ -4,7 +4,8 @@
 
 Checkout: `/workspace/scratch/8fbc104a1516/training-release`.
 Branch: `codex/training-vetting-release-20261209`.
-Base: `4d6117f2ab09a4bc60e2316c3053cc6e81b2116c`.
+Initial base: `4d6117f2ab09a4bc60e2316c3053cc6e81b2116c`.
+Integrated protected main: `3a0054b1f5928e35849c06b2b63a7a33572451e0`.
 This is World Hub application work. It changes no database schema, solver worker,
 engine release, financial record, or Poker Academy page. Poker Academy remains a
 separate workstream.
@@ -110,10 +111,14 @@ and same-hand continuation. Category navigation was checked at 375 and 1280,
 including all pages and return paths. These used isolated interface fixtures,
 not approved production strategy and not a signed-in production session.
 
-The final Training authority command passed its 2 + 79 prerequisite tests and
-1,087 main tests with zero failures or skips, including the ICM-wording regression.
+After the selection fixes and clean integration of protected main, the Training
+authority command passed its 2 + 79 prerequisite tests and 1,096 main tests
+with zero failures or skips, including the ICM-wording and reviewed-subset
+regressions. The integrated source was tested at
+`5e7c3d18c56530da41dd69b4312c042f83ab0cc3`; this documentation-only evidence
+update follows that run. The earlier submitted candidate passed 1,087 main tests.
 Materializer, existing Pio serving, and runtime-supervisor checks passed 43/43.
-Scoped ESLint and whitespace checks passed. Vercel packaging parity passed with
+Scoped ESLint and whitespace checks passed. Initial Vercel packaging parity passed with
 234 build entries, 498 transitive dependencies, 4,514 application modules, and
 13,763 uploaded files below its 14,000-file limit.
 
@@ -130,12 +135,20 @@ The four new transitive test helpers are explicitly retained in .vercelignore.
 
 ## Policy And Operation Record
 
-Policy 2.9 was freshly read at 2026-12-09T17:46:08.559Z, together with AGENTS.md,
+Policy 2.9 was freshly read again at 2026-12-09T18:40:17.304Z, together with AGENTS.md,
 CLAUDE.md, AGENT-PLAYBOOK.md, PUBLISHING.md, and the design standard/skill. Manifest:
 `e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
-The remote main still matched the recorded base and no PR existed for this branch
-when checked. Push, protected merge, production READY, health revision, and live
-behavior remain separate pending observations; this checkpoint does not claim them.
+The initial candidate was submitted as draft PR #3820, head
+`bace3557849eabc33e14cc27d5e31d72d7be7cdf`, tree
+`953fad2c2408973b1da11390edb687695c26e45d`. Its normal pre-push checks passed,
+including TypeScript, source/merge-tree checks, UI copy, and packaging parity.
+Authenticated GitHub object transfer preserved the local tree byte for byte;
+the actual remote commit was fetched and checked through the normal pre-push
+hook before the branch ref moved. No hook or protected check was bypassed.
+Concurrent protected main advanced to
+`3a0054b1f5928e35849c06b2b63a7a33572451e0` with separate reward integrity work.
+Protected merge, production READY, health revision, and live behavior remain
+pending observations; this checkpoint does not claim them.
 
 The initial commit hook refused the standalone clone. Its 71 reviewed file hashes
 were preserved while creating a genuine linked release worktree; the task-owned
@@ -153,3 +166,52 @@ stacks, and hidden folded balances fail. Helper and directly affected parity
 checks passed 21/21; helper and importing chart contracts passed 33/33. Both
 TypeScript specs parsed and the five-file ESLint check passed. These are local
 contract results, not a live gameplay certificate.
+
+## Hosted Checks And Connected Corrections
+
+On the initial candidate, hosted TypeScript and Vercel webpack build parity
+passed in Build Safety Gate run 48371957462. This establishes a hosted compiler
+result separately from the two local SIGKILL attempts. Required browser job
+148546279911 in run 48371957257 failed its News mobile LCP budget on all three
+attempts (3508, 3568, 3844 ms against 3500 ms). Training and Video Library
+passed their existing retries, so those results are recorded as timing
+fluctuations, not clean initial passes. The News implementation and browser
+configuration match successful PR #3818 exactly; its News LCP was 2240 ms.
+The successful runner was AWS/us-east-1 and this runner was Azure/eastus.
+That measured environment difference does not isolate the cause. The check
+now records bounded navigation, resource, and render timing evidence, labels
+unavailable cross-origin fields, and omits URL credentials/query values from
+logs. Failed mobile-budget reports are uploaded before the following browser
+invocation can overwrite them. The 58 applicable existing workflow contracts,
+TypeScript parsing, YAML parsing, ESLint, and whitespace checks pass. No
+performance budget, retry policy, wait, page content, or fixture is changed.
+
+Audit Marker Guard run 48371957483 correctly found two removed comments. The
+plain-language result explanation retains TRAIN-FB-COPY-1. The old
+TRAIN-ACTIONS-COUNT-1 deliberately padded choices and allowed binary exceptions,
+contrary to the owner's December 9 requirements; its registry entry is replaced
+by TRAIN-REVIEWED-ACTIONS-1 at the immutable reviewed-choice rendering. The
+workflow is unchanged. Its exact local scan passes all 123 registered markers.
+
+Pre-Deploy Safety Checks failed the unchanged unbatched-query ratchet on the
+new full-manifest snapshot read. All three snapshot-key reads now use the
+maintained selectInBatches helper, with the existing persistence wrapper
+inside every batch. Deadline, retry, error, and manifest checks remain intact.
+The unchanged query ratchet and 45 focused delivery/recovery/helper tests pass.
+
+The admission review also reproduced an approved-subset selection gap in the
+actual batch route: unreviewed rows could consume its pre-review candidate cap,
+preventing a complete reviewed subset later in the pool from being tried.
+Candidate selection now uses trusted nonrevoked review IDs in bounded 50-ID
+queries before database limits and sampling, while retaining exact
+review/source/round validation at delivery. Signed duels cannot fill an
+unavailable original question from an unrelated result. The focused real-route
+selection/review suite passes 101/101, including partial-query failure,
+revocation, warm-cache filtering, retained game/level limits, and final review
+refusal. This is a wiring correction for incremental individual approval, not
+approval of any existing production question.
+
+The coding executor briefly disconnected during these follow-ups. Reconnection
+was verified against the same branch, HEAD, eleven pending files, and normal
+hooks before work resumed; no remote publication or duplicate operation was
+attempted during the unknown local state.

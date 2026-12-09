@@ -1,5 +1,5 @@
 import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
-import { assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
+import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * BATCH QUESTION PRE-LOADER — API Endpoint
@@ -870,9 +870,8 @@ export default async function handler(req, res) {
           const warmHit = Array.isArray(warmCachedRows) && warmCachedRows.length > 0;
           res.setHeader('X-Training-Cache-Mode', warmHit ? 'WARM_MEM' : 'DB_READ');
 
-          const cachePromise = warmHit
-              ? Promise.resolve({ data: getWarmCachedQuestions(warmCacheKey), error: null })
-              : runTrainingPersistenceQuery(
+          const cachePromise = readReviewedTrainingQuestionCandidates(
+                  gameId,
                   () => {
                       // Catalog levels run from the clearest decisions up. A
                       // round that excludes clear decisions ("no-trivial",
@@ -912,14 +911,17 @@ export default async function handler(req, res) {
                           // while reading revised exact math slots first.
                           query = query.order('generated_at', { ascending: false });
                       }
-                      return query.limit(Math.max(100, candidateQuestionCount * 3));
+                      return query;
                   },
-                  { label: 'BatchPreload:cache-read' },
+                  {
+                      runQuery: (queryFactory) => runTrainingPersistenceQuery(queryFactory, { label: 'BatchPreload:cache-read' }),
+                      cachedRows: warmHit ? warmCachedRows : null,
+                  },
               ).then((res) => {
-                  if (!duelPayload && warmCacheKey && Array.isArray(res?.data) && res.data.length > 0) {
+                  if (!res?.error && !duelPayload && warmCacheKey && Array.isArray(res?.data) && res.data.length > 0) {
                       setWarmCachedQuestions(warmCacheKey, res?.data);
                   }
-                  return { data: res?.data, error: null };
+                  return { data: res?.data, error: res?.error || null };
               })
                .catch((err) => ({ data: null, error: err }));
 
@@ -1134,9 +1136,9 @@ export default async function handler(req, res) {
           const engineFillThreshold = declaredCfg?.validatedPioCatalog === true
               ? questionCount
               : candidateQuestionCount;
-          if (cachedQuestions.length < engineFillThreshold
+          if (!duelPayload && (cachedQuestions.length < engineFillThreshold
               || cachedNeedsClassBalance
-              || attestationContinuationPrecommit) {
+              || attestationContinuationPrecommit)) {
               const pioConfig = declaredCfg ? {
                 ...declaredCfg,
                 ...(effectiveVariant ? { variant: effectiveVariant } : {}),
@@ -1546,6 +1548,13 @@ export default async function handler(req, res) {
                   error: `Only ${selectedCanonicalPairs.length} of ${questionCount} questions satisfy this immutable drill configuration.`,
                   code: 'TRAINING_ATTEMPT_QUESTION_SHORTFALL',
               });
+          }
+          if (duelPayload?.questionIds?.length > 0
+              && (selectedCanonicalPairs.length !== duelPayload.questionIds.length
+                  || selectedCanonicalPairs.some(({ row }, index) => String(row.question_id) !== String(duelPayload.questionIds[index])))) {
+              // A signed shared round may lose eligibility, but it may never
+              // replace one of its exact questions with a different one.
+              return res.status(422).json(trainingQuestionReviewUnavailableBody());
           }
           const canonicalRows = selectedCanonicalPairs.map(({ row }) => row);
           const unchangedReceiptByQuestionId = new Map();
