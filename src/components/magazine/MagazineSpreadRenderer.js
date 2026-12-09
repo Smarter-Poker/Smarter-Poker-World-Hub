@@ -1036,6 +1036,9 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
             <Copy paragraphs={page?.paragraphs} cols />
+            {/* A results page whose list runs short carries a pull quote from its
+                facing page instead of a blank bottom; copyfit drops it first. */}
+            <PullQuote text={page?.pullQuote} />
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
@@ -1534,10 +1537,12 @@ export const MAGAZINE_MIN_FIGURE_SHARE = 0.11;
 function bodyOverflows(body) {
     if (body.scrollHeight > body.clientHeight + 1) return true;
     // A text stack that flex shrank below its content spills under the block
-    // after it (a picture) without growing the body: that is overflow too.
+    // after it (a picture) without growing the body: that is overflow too. A
+    // directory list that fills the page (spm-dir-fill) shrinks the same way and
+    // would otherwise run its last entry under the scan box.
     return Array.from(body.children || []).some(
         (el) =>
-            el.classList?.contains('spm-stack') &&
+            (el.classList?.contains('spm-stack') || el.classList?.contains('spm-dir-fill')) &&
             el.style?.display !== 'none' &&
             el.scrollHeight > el.clientHeight + 1
     );

@@ -20,6 +20,7 @@
  *            sentence the headline does not already say.
  *   Rule 17: a photo under 1260 px never prints across the full page width, and the
  *            schema carries the stored width through to the renderer.
+ *   Rule 11: no entry of a directory list runs under the scan box below it.
  *   Rule 20: an ad page is labelled Advertisement and carries the
  *            responsible-gaming helpline.
  */
@@ -190,4 +191,45 @@ test('Rule 10: copy too short to split runs as one column at a readable measure'
     assert.ok(measure, 'the single column has a measure');
     const chars = Number(measure[1]) * 2; // serif body averages about 0.5em a character
     assert.ok(chars >= 45 && chars <= 75, `about ${chars} characters a line, rule 10 wants 45 to 75`);
+});
+
+test('Rule 11: a directory list that runs under the scan box counts as overflow, so its last entry gives way', () => {
+    const src = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+    const a = src.indexOf('// COPYFIT_START');
+    const b = src.indexOf('// COPYFIT_END');
+    assert.ok(a >= 0 && b > a);
+    const code = src.slice(src.indexOf('\n', a) + 1, b).replace(/^export /gm, '');
+    const { fitMagazineBody } = new Function(`${code}\nreturn { fitMagazineBody };`)();
+    // The body never grows: the list shrank to its flex share and the third
+    // video sits under the scan box. Only the list's own scroll height shows it.
+    const props = {};
+    const last = { dataset: { spmOptional: '12' }, style: { display: '' } };
+    const list = {
+        classList: { contains: (c) => c === 'spm-dir-fill' },
+        style: { display: '' },
+        get scrollHeight() {
+            return last.style.display === 'none' ? 300 : 420;
+        },
+        clientHeight: 330,
+    };
+    const body = {
+        dataset: {},
+        style: { setProperty: (k, v) => (props[k] = v) },
+        children: [list],
+        clientHeight: 800,
+        scrollHeight: 800,
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? [last] : []),
+    };
+    fitMagazineBody(body, 1000);
+    assert.equal(last.style.display, 'none', 'the entry that would sit under the scan box leaves the page');
+});
+
+test('Rule 15: a results page that runs short can carry a pull quote, and it is the first block to give way', () => {
+    const src = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+    const start = src.indexOf('function StandingsTableLayout');
+    const end = src.indexOf('function HandOfTheMonthBox');
+    assert.ok(start > 0 && end > start);
+    assert.match(src.slice(start, end), /<Copy paragraphs=\{page\?\.paragraphs\} cols \/>[\s\S]*<PullQuote text=\{page\?\.pullQuote\} \/>/);
+    assert.match(src, /<blockquote className="spm-pullquote" data-spm-optional="6">/);
 });
