@@ -435,3 +435,42 @@ its `fn_club_invite_join_path` dependency are STABLE and execute only SELECTs.
 The concepts-only guard now permits precisely that RPC on the canonical
 Supabase origin. Invite claims, reward claims, direct mutations and unknown
 RPCs remain blocked. The failed run reached no Training answer submission.
+
+The next run, 48410930788/job 148686013211, passed authentication but stopped
+before gameplay because a concurrent protected release advanced production to
+`ee7c1b0991c95c170a80c22ff98c9666a12ba3e1`. This revision contains the Training
+merge and changed no Training application files. It was integrated normally as
+`a0af893cd0fd6fbcea9b3d60619b9dea0211d492`; the published-version assertion
+was not weakened. Run 48412913018/job 148693078125 then authenticated and
+reached the real arena, but its final screenshot showed Questions Under
+Review. Its sanitized receipt records zero Training submissions and no page
+errors. No answer retry or session-completion write occurred.
+
+The exact production runtime request at 21:48:00Z generated thirty fallback
+concepts and rejected all thirty during individual review. Read-only inspection
+confirmed that the twenty installed reviewed rows remain active. A local
+reproduction using the actual reviewed packets, runtime ledger and browser
+launch defaults returned the same 422 in both delivery routes: the generic
+preset supplied NLH cards and a Button position to a cardless standalone
+concept. The cache filters then excluded the installed concepts before review.
+The correction is being made in the owning launch and cache contracts;
+individual approval and real hand-data requirements remain mandatory.
+
+The concept verification now preserves bounded API path, HTTP status, review
+code and question-count diagnostics, excluding URL parameters, tokens,
+receipts, answer keys and response bodies. It fails immediately on the visible
+review-unavailable state and evaluates the current page for a timeout message.
+The focused live-suite contracts passed 36/36, scoped TypeScript and ESLint
+passed after correcting their initially detected type errors. These are local
+verification changes, not a passing signed-in production result.
+
+After resumption, the policy reader emitted version 2.9 at
+2026-12-09T21:53:24.675Z with unchanged manifest
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The full portable policies, AGENTS.md, CLAUDE.md, AGENT-PLAYBOOK.md,
+PUBLISHING.md, .agents/rules/00-agent-playbook.md, this checkpoint,
+QUESTION-REVIEW.md, and the design standard and skill were freshly read.
+PR #3823 remains open and draft; the live concept correction must pass the
+normal checks and publish before its signed-in proof is retried. The separate
+producer/admission changes remain source prerequisites, not new approved
+solver content.

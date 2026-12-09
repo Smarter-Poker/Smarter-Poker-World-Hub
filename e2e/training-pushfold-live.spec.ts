@@ -651,7 +651,8 @@ for (const game of ACTIVE_SOLVER_GAMES) {
 
 test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', async ({ page }, testInfo) => {
   const guard = await guardPage(page, undefined, true);
-  const deals = observePublicTrainingDeals(page);
+  const deliveryResponses: Record<string, unknown>[] = [];
+  const deals = observePublicTrainingDeals(page, deliveryResponses);
   // Read the maintained review evidence only for this explicit live mode. It
   // contains the exact authored packet, not a replacement production approval.
   const reviewedBank = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8'));
@@ -707,7 +708,11 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     receipt.designatedIdentity = true;
 
     const start = page.locator('.sp-arena-lobby__start');
-    await expect(start.or(screen).first(), `the concept intro or question did not appear: ${await describePage(page)}`).toBeVisible({ timeout: 90_000 });
+    const awaitingReview = page.getByRole('heading', { name: 'Questions Under Review', exact: true });
+    await expect(start.or(screen).or(awaitingReview).first()).toBeVisible({ timeout: 90_000 }).catch(async () => {
+      throw new Error(`The concept intro or question did not appear: ${await describePage(page)} Delivery: ${JSON.stringify(deliveryResponses)}`);
+    });
+    expect(await awaitingReview.isVisible(), `The reviewed concept round was refused: ${JSON.stringify(deliveryResponses)}`).toBe(false);
     if (!(await screen.isVisible()) && await start.isVisible()) {
       await expect(start).toBeEnabled({ timeout: 90_000 });
       await expect(start).not.toHaveText(/retry|try again/i);
@@ -778,12 +783,25 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     expect(conceptQuestionProblems(nextQuestion, nextDeal, reviewed.get(nextDeal.questionId), 2), 'Next must show the next reviewed four-choice concept at 5% completion').toEqual([]);
     receipt.next = { questionId: nextDeal.questionId, ...nextQuestion };
     receipt.nextScreenshot = await saveViewport(page, testInfo, 'cooler-cage-next');
+
+    // Exercise the other side of admission after the approved concept: the
+    // reported Bubble Pressure bank still has no individually approved hands.
+    // This navigation selects no answer and must stop before an attempt write.
+    const beforeWithheld = deliveryResponses.length;
+    await page.goto('/hub/training/arena/mtt-003?level=1&hands=20&start=1', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Questions Under Review', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-training-answer-option="true"]')).toHaveCount(0);
+    await expect.poll(() => deliveryResponses.slice(beforeWithheld).some(response =>
+      response.status === 422 && response.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'), {
+      message: 'the unreviewed tournament bank must be refused by the real delivery API',
+    }).toBe(true);
+    receipt.unreviewedBank = { gameId: 'mtt-003', status: 422, code: 'TRAINING_QUESTION_REVIEW_REQUIRED', answerCount: 0 };
     expect(guard.trainingPlay.filter(label => label.endsWith('/api/training/record-question'))).toHaveLength(1);
     expect(guard.pageErrors, context(guard)).toEqual([]);
     expect(guard.spend, context(guard)).toEqual([]);
     expect(guard.outsideWrites, context(guard)).toEqual([]);
     receipt.passed = true;
   } finally {
-    writeReceipt('cooler-cage-concepts', { ...receipt, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+    writeReceipt('cooler-cage-concepts', { ...receipt, deliveryResponses, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
   }
 });

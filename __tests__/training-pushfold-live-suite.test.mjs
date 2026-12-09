@@ -32,12 +32,27 @@ import {
   conceptDeliveryProblems,
   conceptQuestionProblems,
   conceptAnswerProblems,
+  trainingDeliveryDiagnostic,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 const APP = 'https://smarter.poker';
 const CONCEPT_TEST_TITLE = 'psy-003: reviewed Cooler Cage concepts save one answer and advance once';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('delivery diagnostics retain the refusal code without URL parameters or private grading', () => {
+  const value = trainingDeliveryDiagnostic(`${APP}/api/training/batch-preload?token=private&session=private`, 422, {
+    code: 'TRAINING_QUESTION_REVIEW_REQUIRED', error: 'private detail', receipt: 'private',
+    correctAnswer: 'a', question: { id: 'private', gradingReceipt: 'private' },
+  });
+  assert.deepEqual(value, { path: '/api/training/batch-preload', status: 422, code: 'TRAINING_QUESTION_REVIEW_REQUIRED', questionCount: 1 });
+  assert.doesNotMatch(JSON.stringify(value), /private|token|session|receipt|correctAnswer/);
+  assert.equal(trainingDeliveryDiagnostic('https://evil.example/api/training/batch-preload', 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/auth/session`, 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic('not a URL', 200, {}), null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/training/get-question`, 200, { code: 'private detail' }).code, null);
+  assert.equal(trainingDeliveryDiagnostic(`${APP}/api/training/get-question`, 200, { questions: [{}, {}] }).questionCount, 2);
+});
 
 test('reads pass and only the arena play routes may write', () => {
   assert.equal(classifyTrainingRequest('GET', `${APP}/api/training/batch-preload?gameId=mtt-001`), 'read');
@@ -905,7 +920,12 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.doesNotMatch(spec.slice(0, start), /2026-12-09-cooler-cage\.json/);
   assert.match(concept, /fs\.readFileSync[\s\S]*docs\/training\/reviews\/2026-12-09-cooler-cage\.json/);
   assert.match(concept, /guardPage\(page, undefined, true\)/);
-  assert.match(concept, /observePublicTrainingDeals\(page\)/);
+  assert.match(concept, /observePublicTrainingDeals\(page, deliveryResponses\)/);
+  assert.match(concept, /name: 'Questions Under Review', exact: true/);
+  assert.match(concept, /await awaitingReview\.isVisible\(\)[\s\S]*toBe\(false\)/);
+  assert.match(concept, /page\.goto\('\/hub\/training\/arena\/mtt-003\?level=1&hands=20&start=1'/);
+  assert.match(concept, /response\.status === 422 && response\.code === 'TRAINING_QUESTION_REVIEW_REQUIRED'/);
+  assert.match(concept, /receipt\.unreviewedBank = \{ gameId: 'mtt-003'/);
   assert.match(concept, /conceptDeliveryProblems\(deal, reviewed\.get\(deal\.questionId\), deal\.handOrdinal\)/);
   assert.match(concept, /conceptQuestionProblems\(question, delivered, source, 1\)/);
   assert.match(concept, /conceptQuestionProblems\(nextQuestion, nextDeal, reviewed\.get\(nextDeal\.questionId\), 2\)/);

@@ -31,6 +31,7 @@ import {
   distinctMathCurriculumSuffix,
   fixedMathSeatError,
   conceptFitsPokerRules,
+  isStandalonePsychologyQuestion,
   matchesFiniteMathCampaign,
   filterCachedRowsForGame,
   isAuditedTournamentChartScenarioHash,
@@ -612,11 +613,13 @@ export default async function handler(req, res) {
             && !isAuditedTournamentChartScenarioHash(q.scenario?.chartScenarioHash)) {
             return false;
           }
+          const standalonePsychology = isStandalonePsychologyQuestion(q, declaredForRow);
           if (Array.isArray(targetPositions) && targetPositions.length > 0) {
+            if (standalonePsychology && !(targetPositions.length === 1 && targetPositions[0] === 'BTN')) return false;
             const heroPos = String(q.scenario?.heroPosition || q.scenario?.position || '').toUpperCase();
             if (heroPos && !targetPositions.includes(heroPos)) return false;
           }
-          if (expectedHoleCardCount !== null) {
+          if (expectedHoleCardCount !== null && !(standalonePsychology && targetVariantFilter === 'nlh')) {
             const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
             if (cards.length !== expectedHoleCardCount) return false;
             // A sealed exact solver question states its variant in its key.

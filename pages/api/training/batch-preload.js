@@ -20,6 +20,7 @@ import {
     distinctMathCurriculumSuffix,
     fixedMathSeatError,
     conceptFitsPokerRules,
+    isStandalonePsychologyQuestion,
     matchesFiniteMathCampaign,
     filterCachedRowsForGame,
     isAuditedTournamentChartScenarioHash,
@@ -272,6 +273,13 @@ function dealNonCollidingHoleCards(basePreset, boardCards = [], holeCardsCount =
 export function adaptQuestionToVariant(question, requestedVariant, index = 0, extraOptions = {}) {
     if (!question || typeof question !== 'object') return question;
     const scenario = question.scenario && typeof question.scenario === 'object' ? question.scenario : {};
+    // The delivery service has already reviewed and signed this authored
+    // packet. Generic UI variant defaults cannot decorate it with a new hand.
+    // Source admission stays in the canonical cache/review gates above; this
+    // no-op also preserves the identical packet on one-hand recovery.
+    if (question.source === 'PSYCHOLOGY_BANK' && question.sourceClassification === 'CURATED'
+        && scenario.isPsychology === true && typeof question._gradingContext?.receipt === 'string'
+        && question._gradingContext.solverEvidenceAvailable === false) return question;
     const rawVar = String(requestedVariant || extraOptions?.variant || scenario.variant || '').trim().toLowerCase();
     const normVariant = ['plo8', 'omaha8', 'plo_hilo'].includes(rawVar)
         ? 'plo8'
@@ -1001,7 +1009,11 @@ export default async function handler(req, res) {
                   ) {
                       return false;
                   }
-                  if (expectedHoleCardCount !== null) {
+                  // Historical catalog launches attach generic NLH defaults
+                  // even to mental-game questions. They cannot create cards
+                  // or a horse-brain requirement on an authored concept.
+                  const standalonePsychology = isStandalonePsychologyQuestion(q, declaredCfg);
+                  if (expectedHoleCardCount !== null && !(standalonePsychology && targetVariantFilter === 'nlh')) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
                       // A sealed exact solver question states its own variant
@@ -1051,6 +1063,11 @@ export default async function handler(req, res) {
               : authorityEligibleRows;
           const seatMatchedRows = Array.isArray(targetPositions) && targetPositions.length > 0
               ? rows.filter((row) => {
+                  // BTN is the old generic catalog preset, not an authored
+                  // seat for a standalone concept. Other explicit seats still
+                  // require a matching question; hand rows always do.
+                  if (targetPositions.length === 1 && targetPositions[0] === 'BTN'
+                      && isStandalonePsychologyQuestion(row.question_data, declaredCfg)) return true;
                   const heroPos = String(
                       row?.question_data?.scenario?.heroPosition
                       || row?.question_data?.scenario?.position

@@ -357,13 +357,35 @@ export function rememberPublicTrainingDeals(deals, payload) {
   }
 }
 
-/** Observe successful real API responses on the page's own origin; no requests are mocked. */
-export function observePublicTrainingDeals(page) {
+/** Retain bounded delivery outcomes, never URL parameters, receipts or answer bodies. */
+export function trainingDeliveryDiagnostic(rawUrl, status, payload) {
+  let url;
+  try { url = new URL(rawUrl); } catch { return null; }
+  if (url.origin !== APP_ORIGIN || url.username || url.password
+    || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname)) return null;
+  const code = typeof payload?.code === 'string' && /^TRAINING_[A-Z0-9_]{1,80}$/.test(payload.code) ? payload.code : null;
+  return {
+    path: url.pathname,
+    status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+    code,
+    questionCount: Array.isArray(payload?.questions) ? payload.questions.length : payload?.question ? 1 : 0,
+  };
+}
+
+/**
+ * Observe real API responses on the page's own origin; no requests are mocked.
+ * @param {any} page
+ * @param {Array<Record<string, unknown>> | null} [diagnostics]
+ */
+export function observePublicTrainingDeals(page, diagnostics = null) {
   const deals = new Map();
   page.on('response', async response => {
     const url = new URL(response.url());
-    if (url.origin !== new URL(page.url()).origin || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
-    rememberPublicTrainingDeals(deals, await response.json().catch(() => null));
+    if (url.origin !== new URL(page.url()).origin || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname)) return;
+    const payload = await response.json().catch(() => null);
+    const diagnostic = trainingDeliveryDiagnostic(response.url(), response.status(), payload);
+    if (Array.isArray(diagnostics) && diagnostic && diagnostics.length < 20) diagnostics.push(diagnostic);
+    if (response.ok()) rememberPublicTrainingDeals(deals, payload);
   });
   return deals;
 }
