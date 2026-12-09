@@ -101,7 +101,9 @@ function recorder(options = {}) {
 // executes its branching/ordering, not a copied routing implementation.
 function entrypoint(path, exported, dependencies) {
   dependencies = { mayDeliverNotification, isRoutedToProductionAlerts,
-    deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }), ...dependencies };
+    deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }),
+    dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }),
+    ...dependencies };
   let source = readFileSync(new URL(path, import.meta.url), 'utf8');
   source = source.replace(/^import[^\n]+;\s*$/gm, '')
     .replace(/^export default[^\n]+;\s*$/gm, '').replace(/^export /gm, '');
@@ -308,6 +310,7 @@ for (const failed of [false, true]) {
     const response = { status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; } };
     await dispatch({}, response);
     assert.equal(response.code, failed ? 503 : 200);
+    assert.deepEqual(response.body.satelliteMessages, { sent: 0, skipped: 0, deferred: 0 });
     assert.equal(response.body.sent, 0); assert.equal(response.body.digested, 0);
     assert.equal(providerCalls, 0);
     assert.equal(response.body[failed ? 'failed' : 'skipped'], 3);

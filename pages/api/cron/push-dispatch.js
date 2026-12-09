@@ -31,6 +31,7 @@ import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryP
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { dispatchSatelliteAwardMessages } from '../../../src/lib/push/satellite-award-messages.mjs';
 import { isPushConfigured } from '../../../src/lib/push/web-push';
 import { sendPush, SUBSCRIPTION_COLUMNS } from '../../../src/lib/push/send-push';
 import { recordSendFailure } from '../../../src/lib/push/push-deliver';
@@ -233,13 +234,17 @@ async function handler(req, res) {
     // Preserve other pushes even when the email provider is unavailable.
     stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
     const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
+    // The DB retains every undelivered award. This RPC is separate from both
+    // settlement and phone delivery, including when web push is disabled.
+    stats.satelliteMessages = await dispatchSatelliteAwardMessages(supabase);
+    const messagesIncomplete = stats.satelliteMessages.unconfirmed || stats.satelliteMessages.deferred > 0;
     if (!isPushConfigured()) {
         const routing = await routeQueuedOperationalPushes(supabase);
         stats.skipped = routing.routed;
         stats.failed = routing.pending;
         const reason = routing.error ? 'operational_inbox_pending' : 'vapid_not_configured';
         await finish(reason);
-        return res.status(routing.error || emailIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
+        return res.status(routing.error || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
     }
 
     try {
@@ -282,8 +287,8 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : 'nothing_pending');
-            return res.status(routing.pending || emailIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete, ...stats, slot });
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : 'nothing_pending');
+            return res.status(routing.pending || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete, ...stats, slot });
         }
 
         // Daily-cap counts for the whole batch in one query, but ONLY for the
@@ -612,13 +617,13 @@ async function handler(req, res) {
             }
         }
 
-        const note = [ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
+        const note = [messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
             accountingFailures > 0 && `accounting_delivery_incomplete:${accountingFailures}`,
             stats.deferred > 0 && `accounting_deferred:${stats.deferred}`].filter(Boolean).join(' ');
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);

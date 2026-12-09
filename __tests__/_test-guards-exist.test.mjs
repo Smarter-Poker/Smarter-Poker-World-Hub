@@ -1406,6 +1406,7 @@ import './admin-route-secrets-are-constant-time.test.mjs';
 import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 // 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
 import './reddit-start-unproven-email-backfill-selection.test.mjs';
+import './satellite-award-messenger-dispatch.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
