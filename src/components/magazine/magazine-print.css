@@ -10,6 +10,7 @@
  */
 
 .spm-sheet {
+    --spm-body-size: 1.62cqw;
     --spm-paper: #ffffff;
     --spm-paper-tint: #f2f5f8;
     --spm-ink: #0b1520;
@@ -118,6 +119,9 @@
 }
 
 .spm-body {
+    /* The page's body size (benchmark rule 9): 9 to 10.5 pt on the printed
+       page, 1.54% to 1.8% of the page width, whatever the copyfit scale. */
+    --spm-body-size: clamp(1.54cqw, calc(1.62cqw * var(--spm-fit, 1)), 1.8cqw);
     flex: 1 1 auto;
     min-height: 0;
     padding: 4.2cqw 5cqw 2.6cqw;
@@ -211,6 +215,13 @@
     font-size: 4.4cqw;
 }
 
+/* A feature opener's headline is at least four times the body (rule 8). */
+.spm-headline--opener {
+    font-size: calc(var(--spm-body-size, 1.62cqw) * 4.2);
+    line-height: 1;
+    text-wrap: balance;
+}
+
 .spm-sheet--dark .spm-headline {
     color: #ffffff;
 }
@@ -218,8 +229,9 @@
 .spm-deck {
     font-family: var(--spm-serif);
     font-style: italic;
-    font-size: 2.35cqw;
-    line-height: 1.38;
+    /* 2.4% to 3.1% of the page width (rule 8). */
+    font-size: 2.6cqw;
+    line-height: 1.32;
     color: var(--spm-ink-soft);
 }
 
@@ -230,7 +242,8 @@
 .spm-byline {
     font-family: var(--spm-display);
     font-weight: 700;
-    font-size: 1.6cqw;
+    /* Within 2 pt of the body size (rule 8). */
+    font-size: var(--spm-body-size, 1.62cqw);
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--spm-ink);
@@ -252,9 +265,12 @@
     font-family: var(--spm-serif);
     /* --spm-fit is set per page by the copyfit pass: text grows to fill a short
        page and shrinks a little before anything is dropped from a long one. */
-    font-size: calc(2.12cqw * var(--spm-fit, 1));
-    line-height: 1.52;
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
     color: var(--spm-ink);
+    /* No one-line strand at the top or foot of a column (rule 14). */
+    orphans: 2;
+    widows: 2;
     hyphens: auto;
     hyphenate-limit-chars: 6 3 2;
     text-align: justify;
@@ -262,24 +278,48 @@
 }
 
 .spm-copy p + p {
-    margin-top: 1.1cqw;
+    margin-top: 0.7cqw;
     text-indent: 2.4cqw;
 }
 
+/* Full-width running copy is set in two columns of about 50 characters a
+   line (rule 10); a single line across the page would run past 100. */
 .spm-copy--cols {
     column-count: 2;
     column-gap: 3.6cqw;
     column-rule: 0.15cqw solid var(--spm-rule);
 }
 
+.spm-copy--cols p {
+    break-inside: auto;
+}
+
+.spm-copy--dropcap > p:first-child {
+    text-indent: 0;
+}
+
+/* A three-line drop cap (rule 12): sized from the body line, so it stays
+   three lines deep at every copyfit scale. */
 .spm-copy--dropcap > p:first-child::first-letter {
     float: left;
     font-family: var(--spm-display);
     font-weight: 800;
-    font-size: 6.6cqw;
-    line-height: 0.82;
-    padding: 0.5cqw 1.1cqw 0 0;
+    font-size: calc(var(--spm-body-size, 1.62cqw) * 1.34 * 3 * 1.18);
+    line-height: 0.8;
+    margin-top: 0.15em;
+    padding: 0 1cqw 0 0;
     color: var(--spm-teal-ink);
+}
+
+@supports (initial-letter: 3) {
+    .spm-copy--dropcap > p:first-child::first-letter {
+        float: none;
+        initial-letter: 3;
+        font-size: inherit;
+        line-height: inherit;
+        margin-top: 0;
+        padding: 0 1cqw 0 0;
+    }
 }
 
 .spm-endmark {
@@ -302,9 +342,11 @@
     border-bottom: 0.15cqw solid var(--spm-ink);
     font-family: var(--spm-display);
     font-weight: 700;
-    font-size: 3.5cqw;
+    /* 2 to 3 times the body size (rule 15). */
+    font-size: calc(var(--spm-body-size, 1.62cqw) * 2.4);
     line-height: 1.16;
     color: var(--spm-ink);
+    column-span: all;
 }
 
 .spm-pullquote::before {
@@ -580,8 +622,8 @@
 
 .spm-brief__text {
     font-family: var(--spm-serif);
-    font-size: calc(1.9cqw * var(--spm-fit, 1));
-    line-height: 1.45;
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
     /* Ragged right: justified type in a narrow column opens rivers. */
     text-align: left;
     hyphens: auto;
@@ -767,7 +809,7 @@
 .spm-hand__facts,
 .spm-hand__summary,
 .spm-hand__replay {
-    font-size: 1.9cqw;
+    font-size: 1.8cqw;
     line-height: 1.4;
     margin: 0 0 0.8cqw;
 }
@@ -1217,6 +1259,20 @@
     max-width: 80cqw;
 }
 
+/* Benchmark rule 1: a cover lead over ten words is set as a short lead and a
+   strap beneath it. */
+.spm-cover-strap {
+    margin-top: 1cqw;
+    font-family: var(--spm-sans);
+    font-size: 3.4cqw;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: var(--spm-teal);
+    text-shadow: 0 0.3cqw 1.6cqw rgba(0, 0, 0, 0.9);
+    text-wrap: balance;
+}
+
 .spm-cover-foot__address {
     letter-spacing: 0.08em;
     text-transform: none;
@@ -1256,6 +1312,29 @@
     display: flex;
     flex-direction: column;
     gap: 1.8cqw;
+}
+
+/* Benchmark rule 20: paid and house pages say what they are, and a page that
+   promotes play carries the responsible-gaming line. */
+.spm-ad__label {
+    flex: 0 0 auto;
+    padding: 1.1cqw 5cqw 0.9cqw;
+    font-family: var(--spm-sans);
+    font-size: 1.3cqw;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.62);
+    border-bottom: 0.1cqw solid rgba(255, 255, 255, 0.16);
+}
+
+.spm-ad__responsible {
+    margin-top: 1.6cqw;
+    font-family: var(--spm-sans);
+    font-size: 1.3cqw;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.66);
 }
 
 .spm-sheet--dark .spm-stats {
@@ -1312,7 +1391,8 @@
 }
 
 .spm-overlay-story .spm-copy {
-    font-size: 2.2cqw;
+    font-size: var(--spm-body-size, 1.62cqw);
+    max-width: 64cqw;
 }
 
 .spm-overlay-story--back {
@@ -1359,8 +1439,8 @@
 
 .spm-point__text {
     font-family: var(--spm-serif);
-    font-size: calc(2.12cqw * var(--spm-fit, 1));
-    line-height: 1.5;
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
     color: var(--spm-ink);
 }
 
@@ -1470,8 +1550,8 @@
 
 /* The Test answer key reads at body size, not as footnotes. */
 .spm-answer-key p {
-    font-size: calc(1.75cqw * var(--spm-fit, 1));
-    line-height: 1.45;
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
 }
 
 .spm-answer-key p + p {

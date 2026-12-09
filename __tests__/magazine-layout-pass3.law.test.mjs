@@ -183,9 +183,11 @@ test('LAW 4: contents pictures drop before contents entries, and groups read in 
     assert.match(rendererSrc, /grouped\.sort\(\(a, b\) => firstPage\(a\) - firstPage\(b\)\)/);
 });
 
-test('LAW 1: text-only story pages scale with the copyfit', () => {
-    assert.match(rendererSrc, /fontSize: 'calc\(2\.5cqw \* var\(--spm-fit, 1\)\)'/);
-    assert.doesNotMatch(rendererSrc, /fontSize: '2\.5cqw'/);
+test('LAW 1: story copy scales with the copyfit inside the body-size range', () => {
+    // Pass 4: one body size for every story, set from the copyfit scale and held
+    // between 1.54% and 1.8% of the page width (benchmark rule 9).
+    assert.match(cssSrc, /--spm-body-size: clamp\(1\.54cqw, calc\(1\.62cqw \* var\(--spm-fit, 1\)\), 1\.8cqw\);/);
+    assert.doesNotMatch(rendererSrc, /fontSize: '(calc\()?2\.5cqw/);
 });
 
 test('LAW 1: the copyfit is wired into every page sheet and re-runs after fonts, images and resizes', () => {
@@ -213,7 +215,10 @@ test('LAW 2: a lead picture can shrink, so it never covers the headline under it
 test('LAW 3: one credit line per story', () => {
     assert.doesNotMatch(rendererSrc, /`Source: \$\{leadSource\}`/);
     assert.doesNotMatch(rendererSrc, /credit=\{leadSource && !caption \? `Photo: \$\{leadSource\}`/);
-    assert.match(rendererSrc, /'Story And Photo' : 'Story'/);
+    // Since pass 4 (benchmark rule 16) the photo credit sits on the figure and the
+    // story line names only the story, so the source is still printed once each.
+    assert.match(rendererSrc, /`Story: \$\{leadSource\}`/);
+    assert.match(rendererSrc, /credit=\{photoCredit\(page, art \? leadSource : ''\)\}/);
 });
 
 test('LAW 4: contents entries read in page order inside each group', () => {
