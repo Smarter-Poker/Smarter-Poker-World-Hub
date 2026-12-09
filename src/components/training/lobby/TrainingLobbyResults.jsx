@@ -16,6 +16,7 @@ export default function TrainingLobbyResults({
   sections,
   filters = DEFAULT_LOBBY_FILTERS,
   viewMode = 'grid',
+  allowShelves = true,
   onUpdateFilters,
   ...cardProps
 }) {
@@ -67,7 +68,7 @@ export default function TrainingLobbyResults({
   }, [items, sections]);
 
   const expandedShelf = expandedShelfId ? shelfGroups.find((group) => group.id === expandedShelfId) : null;
-  const browseShelves = viewMode === 'grid' && !expandedShelf && !filters.favoritesOnly
+  const browseShelves = allowShelves && viewMode === 'grid' && !expandedShelf && !filters.favoritesOnly
     && !String(filters.query || '').trim() && filters.category === 'ALL'
     && filters.sortKey === 'recommended' && countAdvancedFilters(filters) === 0;
   const directItems = expandedShelf?.items || items;

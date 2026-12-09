@@ -3,6 +3,11 @@ import { getGameImageSources } from '../../data/GAME_IMAGES';
 import { getTrainingArt, getTrainingArtCardLayout, getTrainingArenaCardSrc, TRAINING_ART_VERSION } from '../../data/TRAINING_ART';
 import styles from './TrainingGameArt.module.css';
 
+const chipInlays = {
+  'mtt-003': '/images/training/finder/mtt-003-chip-inlay.webp',
+  'psy-003': '/images/training/finder/psy-003-chip-inlay.webp',
+};
+
 function NativeArenaCard({ card, index, count, loading }) {
   const [fallback, setFallback] = useState(0);
   useEffect(() => setFallback(0), [card]);
@@ -85,6 +90,10 @@ export default function TrainingGameArt({
           style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
         />
       </picture>
+      {chipInlays[gameId] && (
+        <img src={chipInlays[gameId]} className={styles.chipInlay} alt="" aria-hidden="true"
+          width="1024" height="576" loading={loading} decoding="async" />
+      )}
       {cards.length > 0 && (
         <span
           className="training-art-hand"
