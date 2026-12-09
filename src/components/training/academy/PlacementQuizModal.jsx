@@ -1,3 +1,5 @@
+import { studyText } from '../../../content/academy/es/studyText.mjs';
+import { academyNavigationTitle } from '../../../content/academy/es/navigation.mjs';
 /** Optional study diagnostic with one server-graded question per screen. */
 import AcademyCopy from './AcademyCopy';
 import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
@@ -66,12 +68,13 @@ function parsePlacementCard(code) {
   };
 }
 
-function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) {
+function PlacementQuestionVisual({ visual, lang, fourColorDeck = true, colorBlindDeck = false }) {
   if (!visual) return null;
+  const t = studyText(lang);
   const cardGroups = [
-    { label: 'Hero Hand', cards: visual.heroCards },
-    { label: 'Board', cards: visual.board },
-    { label: 'Opponent Hand', cards: visual.villainCards },
+    { label: t('Hero Hand'), cards: visual.heroCards },
+    { label: t('Board'), cards: visual.board },
+    { label: t('Opponent Hand'), cards: visual.villainCards },
   ].filter((g) => Array.isArray(g.cards) && g.cards.length > 0);
   const hasMeta = Boolean(
     visual.heroPosition || visual.pot != null || visual.bet != null || visual.caption
@@ -104,7 +107,7 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
                 <AcademyLessonCard
                   key={`${cardCode}-${idx}`}
                   rank={rank}
-                  suit={suit}
+                  suit={suit} lang={lang}
                   fourColorDeck={fourColorDeck}
                   colorBlindDeck={colorBlindDeck}
                   size="small"
@@ -118,17 +121,17 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
         <div style={{ fontSize: 12.5, color: '#CBD5E1', display: 'grid', gap: 3 }}>
           {visual.heroPosition && (
             <div>
-              <strong style={{ color: '#00D4FF' }}>Seat:</strong> {visual.heroPosition}
+              <strong style={{ color: '#00D4FF' }}>{t('Seat:')}</strong> {visual.heroPosition}
             </div>
           )}
           {visual.pot != null && (
             <div>
-              <strong style={{ color: '#F8FAFC' }}>Pot:</strong> {visual.pot}
+              <strong style={{ color: '#F8FAFC' }}>{t('Pot:')}</strong> {visual.pot}
             </div>
           )}
           {visual.bet != null && (
             <div>
-              <strong style={{ color: '#F8FAFC' }}>Facing Bet:</strong> {visual.bet}
+              <strong style={{ color: '#F8FAFC' }}>{t('Facing Bet:')}</strong> {visual.bet}
             </div>
           )}
           {visual.caption && <div style={{ color: '#94A3B8' }}>{visual.caption}</div>}
@@ -138,7 +141,8 @@ function PlacementQuestionVisual({ visual, fourColorDeck = true, colorBlindDeck 
   );
 }
 
-export default function PlacementQuizModal({ isOpen, onClose, onCompleted, courseOrder, userId }) {
+export default function PlacementQuizModal({ isOpen, onClose, onCompleted, courseOrder, userId, lang = 'en' }) {
+  const t = studyText(lang);
   const [prefs] = useAcademyPrefs();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -246,7 +250,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
       phaseId: 'placement',
       questionId: 'placement',
     });
-    authedFetch('/api/training/academy/assessment?type=placement&targetId=placement')
+    authedFetch(`/api/training/academy/assessment?type=placement&targetId=placement${lang === 'es' ? '&lang=es' : ''}`)
       .then(async (res) => {
         if (res.status === 401) {
           if (active) setNeedsSignIn(true);
@@ -264,11 +268,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
           } catch { /* The diagnostic also works without storage. */ }
           setQuestions(data.questions);
         } else {
-          setError(data?.error || 'Could Not Load Placement Questions.');
+          setError((lang !== 'es' && data?.error) || t('Could Not Load Placement Questions.'));
         }
       })
       .catch(() => {
-        if (active) setError('Could Not Load Placement Questions.');
+        if (active) setError(t('Could Not Load Placement Questions.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -277,7 +281,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
       active = false;
       visitVersion.current += 1;
     };
-  }, [isOpen, userId]);
+  }, [isOpen, userId, lang, t]);
 
   useEffect(() => {
     if (isOpen && !loading && !result && questionRef.current) {
@@ -319,6 +323,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
       const payload = {
         assessmentType: 'placement',
         targetId: 'placement',
+        ...(lang === 'es' ? { lang } : {}),
         answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
       };
       const res = await authedFetch('/api/training/academy/grade', {
@@ -338,10 +343,10 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         setResult(data);
         onCompleted?.(data);
       } else {
-        setError(data?.error || 'Could Not Grade Placement Check.');
+        setError((lang !== 'es' && data?.error) || t('Could Not Grade Placement Check.'));
       }
     } catch {
-      if (isCurrent()) setError('Network Error While Grading Placement Check.');
+      if (isCurrent()) setError(t('Network Error While Grading Placement Check.'));
     } finally {
       if (isCurrent()) setSubmitting(false);
     }
@@ -370,13 +375,13 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         className={styles.backdropDismiss}
         aria-hidden="true"
         tabIndex={-1}
-        aria-label="Close Study Diagnostic"
+        aria-label={t('Close Study Diagnostic')}
         onClick={onClose}
       />
       <div
         className={`smarterdesign sd-panel ${styles.dialog}`}
         ref={dialogRef}
-        role="dialog"
+        lang={lang} role="dialog"
         aria-modal="true"
         aria-labelledby="placement-quiz-modal-title"
         tabIndex={-1}
@@ -396,14 +401,14 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Compass size={20} color="#00D4FF" aria-hidden="true" />
             <h2 id="placement-quiz-modal-title" style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
-              Study Diagnostic
+              {t('Study Diagnostic')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className={styles.dialogClose}
-              aria-label="Close Study Diagnostic"
+              aria-label={t('Close Study Diagnostic')}
             style={{
               minWidth: 44,
               minHeight: 44,
@@ -424,15 +429,15 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         {loading && (
           <div role="status" style={{ padding: 28, textAlign: 'center', color: '#94A3B8' }}>
             <Loader2 size={24} aria-hidden="true" />
-            <p style={{ marginTop: 8 }}>Loading Your Questions...</p>
+            <p style={{ marginTop: 8 }}>{t('Loading Your Questions...')}</p>
           </div>
         )}
 
         {needsSignIn && !loading && (
           <div style={{ padding: 18, borderRadius: 8, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.3)', display: 'grid', gap: 12 }}>
-            <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Sign In To Save Your Study Diagnostic</strong>
+            <strong style={{ fontSize: 15, color: '#F8FAFC' }}>{t('Sign In To Save Your Study Diagnostic')}</strong>
             <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
-              Review Six Poker Topics And Save Your Results In My Study.
+              {t('Review Six Poker Topics And Save Your Results In My Study.')}
             </p>
             <Link
               href="/auth/login?redirect=/hub/poker-academy%3Ftab%3Dstudy"
@@ -452,7 +457,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 gap: 6,
               }}
             >
-              <span>Sign In To My Study</span>
+              <span>{t('Sign In To My Study')}</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -465,16 +470,16 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
         )}
 
         {!loading && !needsSignIn && savedDraft && (
-          <section aria-label="Saved Diagnostic">
-            <p>Continue From Question {savedDraft.index + 1} Of {questions.length}?</p>
+          <section aria-label={t('Saved Diagnostic')}>
+            <p>{t('Continue From Question')} {savedDraft.index + 1} {t('Of')} {questions.length}?</p>
             <button type="button" className="sd-button sd-primary" onClick={() => {
               updateDraft(savedDraft.answers, savedDraft.index);
               setSavedDraft(null);
-            }}>Resume</button>
+            }}>{t('Resume')}</button>
             <button type="button" className="sd-button" onClick={() => {
               updateDraft({}, 0);
               setSavedDraft(null);
-            }}>Start Over</button>
+            }}>{t('Start Over')}</button>
           </section>
         )}
         {!loading && !needsSignIn && !result && !savedDraft && currentQuestion && (
@@ -492,11 +497,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
               <AcademySpotHelp href="/hub/poker-academy" label={currentQuestion.id} excerpt={currentQuestion.prompt} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
-                  Question {questionIndex + 1} Of {questions.length} · {axisLabel}
+                  {t('Question')} {questionIndex + 1} {t('Of')} {questions.length} · {t(axisLabel)}
                 </span>
                 {selectedOptionId && (
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
-                    Selection Saved
+                    {t('Selection Saved')}
                   </span>
                 )}
               </div>
@@ -504,11 +509,11 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 {currentQuestion.prompt}
               </div>
               <PlacementQuestionVisual
-                visual={currentQuestion.visual}
+                visual={currentQuestion.visual} lang={lang}
                 fourColorDeck={Boolean(prefs?.fourColorDeck)}
                 colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
               />
-              <div role="group" aria-label="Choose One Answer" style={{ display: 'grid', gap: 8 }}>
+              <div role="group" aria-label={t('Choose One Answer')} style={{ display: 'grid', gap: 8 }}>
                 {currentQuestion.options.map((opt) => {
                   const selected = selectedOptionId === opt.id;
                   return (
@@ -539,15 +544,15 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 })}
               </div>
             </div>
-            <nav aria-label="Diagnostic Questions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <nav aria-label={t('Diagnostic Questions')} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button className="sd-button" type="button" disabled={questionIndex === 0 || submitting}
-                aria-label="Previous Question" onClick={() => updateDraft(answers, questionIndex - 1)}>Previous</button>
+                aria-label={t('Previous Question')} onClick={() => updateDraft(answers, questionIndex - 1)}>{t('Previous')}</button>
               <button className="sd-button sd-primary" type="button" disabled={!answers[currentQuestion.id] || submitting}
-                aria-label={questionIndex + 1 < questions.length ? 'Next Question' : 'Next, Submit Diagnostic'}
+                aria-label={questionIndex + 1 < questions.length ? t('Next Question') : t('Next, Submit Diagnostic')}
                 aria-busy={submitting || undefined} onClick={() => {
                   if (questionIndex + 1 < questions.length) updateDraft(answers, questionIndex + 1);
                   else handleSubmit();
-                }}>Next</button>
+                }}>{t('Next')}</button>
             </nav>
           </div>
         )}
@@ -558,7 +563,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4ADE80', fontWeight: 800, fontSize: 14 }}>
                 <CheckCircle2 size={18} aria-hidden="true" />
                 <span>
-                  Score: {result.graded.correctCount}/{result.graded.totalCount} ({result.graded.scorePct}%)
+                  {t('Score:')} {result.graded.correctCount}/{result.graded.totalCount} ({result.graded.scorePct}%)
                 </span>
               </div>
             </div>
@@ -566,7 +571,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
             {/* 6-Axis Diagnostic Breakdown */}
             {Array.isArray(result.graded?.results) && result.graded.results.length > 0 && (
               <div
-                aria-label="6-Axis Diagnostic Breakdown"
+                aria-label={t('6-Axis Diagnostic Breakdown')}
                 style={{
                   padding: 14,
                   borderRadius: 8,
@@ -577,7 +582,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  6-Axis Diagnostic Breakdown
+                  {t('6-Axis Diagnostic Breakdown')}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 8 }}>
                   {result.graded.results.map((item, idx) => {
@@ -601,7 +606,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <strong style={{ fontSize: 13, color: '#F8FAFC' }}>{axisLabel}</strong>
+                          <strong style={{ fontSize: 13, color: '#F8FAFC' }}>{t(axisLabel)}</strong>
                           <span
                             style={{
                               display: 'inline-flex',
@@ -617,7 +622,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                             ) : (
                               <XCircle size={14} color="#F87171" aria-hidden="true" />
                             )}
-                            <span>{item.isCorrect ? 'Passed' : 'Study Recommended'}</span>
+                            <span>{item.isCorrect ? t('Passed') : t('Study Recommended')}</span>
                           </span>
                         </div>
                         {item.explanation && (
@@ -640,7 +645,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                               textDecoration: 'none',
                             }}
                           >
-                            <span>Review Lesson: {lessonMeta.title}</span>
+                            <span>{t('Review Lesson:')} {academyNavigationTitle(lang, lessonMeta.id, lessonMeta.title)}</span>
                             <ArrowRight size={13} aria-hidden="true" />
                           </Link>
                         )}
@@ -669,7 +674,7 @@ export default function PlacementQuizModal({ isOpen, onClose, onCompleted, cours
                 gap: 6,
               }}
             >
-              <span>Return To My Study</span>
+              <span>{t('Return To My Study')}</span>
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>

@@ -282,6 +282,17 @@ export default function AcademyExamPage() {
   const elapsedRef = useRef(elapsedSec);
   elapsedRef.current = elapsedSec;
   const [gradedPayload, setGradedPayload] = useState(null);
+  const [reviewTitles, setReviewTitles] = useState(null);
+  useEffect(() => {
+    if (!gradedPayload || courseLang !== 'es' || reviewTitles) return undefined;
+    let active = true;
+    import('../../../../../src/content/academy/es/navigation.mjs')
+      .then(({ academyNavigationTitle }) => {
+        if (active) setReviewTitles(() => academyNavigationTitle);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [gradedPayload, courseLang, reviewTitles]);
   const [certificate, setCertificate] = useState(null);
   const [certificateError, setCertificateError] = useState(false);
   const [certificateRequest, setCertificateRequest] = useState(0);
@@ -425,7 +436,7 @@ export default function AcademyExamPage() {
       .then(data => {
         if (!active || fetchId.current !== request || !data?.success || getAuthUser()?.id !== assessmentOwner) return;
         setAssessment(current => (current && current.ownerId === assessmentOwner
-          ? { ...current, lang: data.lang || courseLang, questions: relabelQuestions(current.questions, data.questions) }
+          ? { ...current, lang: data.lang || courseLang, title: data.title, questions: relabelQuestions(current.questions, data.questions) }
           : current));
       })
       .catch(() => {});
@@ -1130,7 +1141,7 @@ export default function AcademyExamPage() {
                                 href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
                                 style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}
                               >
-                                <span>Review Lesson: {reviewMeta.title}</span>
+                                <span>{courseLang === 'es' ? 'Repasar la lección:' : 'Review Lesson:'} {reviewTitles?.(courseLang, reviewMeta.id, reviewMeta.title) || reviewMeta.title}</span>
                                 <ArrowRight size={13} aria-hidden="true" />
                               </Link>
                             )}

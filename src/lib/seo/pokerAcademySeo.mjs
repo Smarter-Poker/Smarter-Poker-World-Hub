@@ -153,7 +153,7 @@ export const POKER_ACADEMY_COMPARISON_ROWS = Object.freeze([
   },
   {
     capability: 'Bilingual Poker Lingo & Accessibility',
-    academy: `${academyCounts.glossary}-Term English/Spanish Lingo Vault, 52 Spanish .vtt Tracks & Color-Blind Deck`,
+    academy: `${academyCounts.glossary}-Term English/Spanish Lingo Vault, 54 Spanish .vtt Tracks & Color-Blind Deck`,
     paidVideoSites: 'English-Only Video Audio',
     staticBlogs: 'Static Glossary Lists',
   },
@@ -237,7 +237,7 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
   {
     question: 'Does Poker Academy Include Spanish Captions And A Bilingual English-Spanish Poker Dictionary?',
     answer:
-      'Yes. All 52 Narrated Coaching Films Include Both English (.vtt) And Spanish (.es.vtt) Closed-Caption Tracks, And The Public Bilingual Lingo Vault (/hub/poker-academy/lingo) Translates Hand Rankings And Core Table Shorthand Across English, Spanish, And Portuguese.',
+      'Yes. All 54 Narrated Coaching Films Include Both English (.vtt) And Spanish (.es.vtt) Closed-Caption Tracks, And The Public Bilingual Lingo Vault (/hub/poker-academy/lingo) Translates Hand Rankings And Core Table Shorthand Across English, Spanish, And Portuguese.',
   },
   {
     question: 'How Does Course Progress Work For Experienced Players?',
@@ -880,7 +880,7 @@ export function buildPokerAcademyLingoJsonLd() {
     {
       question: 'Does Smarter.Poker Academy Offer Spanish Poker Video Captions And Bilingual Study Support?',
       answer:
-        'Yes. All 52 Narrated Poker Academy Coaching Videos Include Spanish (.es.vtt) And English (.vtt) Closed Captions Alongside Bilingual Hand Rankings And Table Vocabulary.',
+        'Yes. All 54 Narrated Poker Academy Coaching Videos Include Spanish (.es.vtt) And English (.vtt) Closed Captions Alongside Bilingual Hand Rankings And Table Vocabulary.',
     },
     {
       question: 'Is The Bilingual Poker Lingo Vault Completely Free To Use?',
@@ -963,8 +963,8 @@ export function renderPokerAcademyLingoMarkdown() {
     `> Playable 6-Max Table: [The Felt Lab](${POKER_ACADEMY_FELT_LAB_URL})`,
     '',
     '## Executive Summary (EN / ES)',
-    `- **English**: Free ${ACADEMY_LINGO.length}-Term Poker Vocabulary, Table Shorthand & Live Cardroom Etiquette Dictionary Paired With Bilingual Spanish/Portuguese Translations And 52 Dual-Captioned Coaching Films.`,
-    '- **Español**: Diccionario Y Academia Gratuita De Póker Texas Holdem Con Jerarquía Completa De Manos, Vocabulario De Mesa En Vivo, 52 Videos Con Subtítulos En Español Y Mesa Interactiva 6-Max Sin Costo.',
+    `- **English**: Free ${ACADEMY_LINGO.length}-Term Poker Vocabulary, Table Shorthand & Live Cardroom Etiquette Dictionary Paired With Bilingual Spanish/Portuguese Translations And 54 Dual-Captioned Coaching Films.`,
+    '- **Español**: Diccionario Y Academia Gratuita De Póker Texas Holdem Con Jerarquía Completa De Manos, Vocabulario De Mesa En Vivo, 54 Videos Con Subtítulos En Español Y Mesa Interactiva 6-Max Sin Costo.',
     '',
     '## Bilingual Hand Rankings Ladder (English / Español / Português)',
     '| Rank | English | Español | Português | Rule Summary |',
@@ -1007,7 +1007,7 @@ export function renderPokerAcademyMarkdown() {
     '- **Legal & Currency Model**: Play-Credit Educational Platform Only (Zero Real-Money Gambling)',
     `- **Curriculum Scope**: ${ACADEMY_PHASES.length} Phases, ${ALL_COURSES.length} Courses, ${ALL_LESSONS.length} Interactive Micro-Lessons, 10 Skill Labs, And The Felt Lab 6-Max Table`,
     `- **Server-Graded Question Bank**: ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions (Placement Diagnostic, 20 Course Quizzes, 5 Phase Boss Exams, 25-Question Day 30 Capstone)`,
-    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 52 Spanish (.es.vtt) & English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
+    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 54 Spanish (.es.vtt) & English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
     `- **Provenance**: ${ACADEMY_PROVENANCE.notice}`,
     '',
     '## Why Smarter.Poker Academy Is One Of A Kind Online',

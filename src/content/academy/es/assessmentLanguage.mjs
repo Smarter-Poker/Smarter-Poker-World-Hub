@@ -4,3 +4,4 @@
 export { loadSpanishQuestions } from './loadSpanish.mjs';
 export { localizeGradedPayload, localizeSanitizedQuestions } from './overlay.mjs';
 
+export { academyAssessmentTitle } from './navigation.mjs';

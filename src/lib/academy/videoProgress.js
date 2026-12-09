@@ -9,6 +9,7 @@
  * ===========================================================================
  */
 
+import { academyMediaFilename } from '../../content/academy/videoEdition.mjs';
 import { storedAcademySessionUserId } from './storedSession.mjs';
 
 export const ACADEMY_CLIPS_BASE_URL = (
@@ -16,13 +17,13 @@ export const ACADEMY_CLIPS_BASE_URL = (
 ).replace(/\/$/, '');
 
 export const WATCHED_VIDEOS_STORAGE_KEY = 'sp_academy_watched_videos_v1';
-export const TOTAL_ACADEMY_VIDEOS = 52;
+export const TOTAL_ACADEMY_VIDEOS = 54;
 
 export function getClipAssetUrl(slug, ext) {
   const cleanSlug = typeof slug === 'string' ? slug.trim() : '';
   const cleanExt = typeof ext === 'string' ? ext.trim().replace(/^\./, '') : '';
   if (!cleanSlug || !cleanExt) return '';
-  return `${ACADEMY_CLIPS_BASE_URL}/${cleanSlug}.${cleanExt}`;
+  return `${ACADEMY_CLIPS_BASE_URL}/${academyMediaFilename(cleanSlug, cleanExt)}`;
 }
 
 function resolveWatchedStorageKey() {

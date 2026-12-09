@@ -14,6 +14,7 @@ export default function AcademyLessonCard({
   deckStyle,
   size,
   highlighted,
+  lang,
   dimmed,
 }) {
   const [prefs] = useAcademyPrefs();
@@ -23,6 +24,7 @@ export default function AcademyLessonCard({
       fourColorDeck: fourColorDeck !== undefined ? fourColorDeck : prefs.fourColorDeck,
       colorBlindDeck: colorBlindDeck !== undefined ? colorBlindDeck : prefs.colorBlindDeck,
     });
+  const cardLang = lang || prefs.courseLang;
   const value = rank === '10' ? 'T' : rank;
   const width = size === 'medium' ? 65 : 45;
   const face = value + suit + ':' + resolvedDeckStyle;
@@ -35,7 +37,7 @@ export default function AcademyLessonCard({
 
   return (
     <span ref={root} role="img" className={styles.card}
-      aria-label={`${cardAccessibleName(value, suit)}${highlighted ? ', highlighted' : ''}`}
+      aria-label={`${cardAccessibleName(value, suit, cardLang)}${highlighted ? (cardLang === 'es' ? ', resaltada' : ', highlighted') : ''}`}
       data-suit={suit} data-palette={resolvedDeckStyle}
       onLoadCapture={event => { if (event.target.tagName === 'IMG') setLoadedFace(face); }}
       onErrorCapture={() => setLoadedFace('')}

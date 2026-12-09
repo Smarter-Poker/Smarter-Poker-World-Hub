@@ -6,9 +6,9 @@
  *     Dataset includedInDataCatalog, retired /hub/series/5001340 308 + SSR SeriesStopDossierPanel,
  *     club-arena.smarter.poker 308 + subdomain X-Robots-Tag noindex, .md mirror rel="nofollow",
  *     and Compile-Time Sitemap & Internal-Link Zero-404 Fortress Gate.
- *   - Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable bundle (<=44-char titles), 52-film
+ *   - Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable bundle (<=44-char titles), 54-film
  *     First-Party Video Sitemap, 5-question Practice Problems Quiz, 143-term Bilingual Lingo Hub
- *     + 52 real .es.vtt Spanish caption tracks, compactTranscript hub payload slimming, and
+ *     + 54 real .es.vtt Spanish caption tracks, compactTranscript hub payload slimming, and
  *     W3C EducationalOccupationalCredential JSON-LD.
  *   - Wave 3 (Items 13-17): Homepage/LandingProductSummary/404 bridges, Glossary/Rules/Learn/Compare
  *     mesh bridges, 52-calculator SmarterCalculatorSaveBar two-way bridges, /api/ai/poker-academy +
@@ -121,11 +121,11 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
   // Item 1: VideoObject UTC uploadDate + embedUrl + EN/ES caption MediaObject + Clip Key Moments + compactTranscript slimming
   assert.equal(ACADEMY_VIDEO_UPLOAD_DATE, '2026-12-06T00:00:00Z');
   const clips = listAllAcademyClips('https://smarter.poker');
-  assert.equal(clips.length, 52);
+  assert.equal(clips.length, 54);
 
   const compactHubList = buildAcademyVideoListSchema('https://smarter.poker');
   const fullHubList = buildAcademyVideoListSchema('https://smarter.poker', { compactTranscript: false });
-  assert.equal(compactHubList.numberOfItems, 52);
+  assert.equal(compactHubList.numberOfItems, 54);
   const compactBytes = Buffer.byteLength(JSON.stringify(compactHubList), 'utf8');
   const fullBytes = Buffer.byteLength(JSON.stringify(fullHubList), 'utf8');
   assert.ok(
@@ -140,12 +140,12 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
 
   const sampleVideo = compactHubList.itemListElement[0].item;
   assert.equal(sampleVideo['@type'], 'VideoObject');
-  assert.equal(sampleVideo.uploadDate, '2026-12-06T00:00:00Z');
+  assert.equal(sampleVideo.uploadDate, '2026-12-09T00:00:00Z');
   assert.ok(sampleVideo.embedUrl.startsWith('https://smarter.poker/'));
   assert.equal(sampleVideo.caption.length, 2);
   assert.equal(sampleVideo.caption[0].inLanguage, 'en-US');
   assert.equal(sampleVideo.caption[1].inLanguage, 'es');
-  assert.ok(sampleVideo.caption[1].contentUrl.endsWith('.es.vtt'));
+  assert.ok(new URL(sampleVideo.caption[1].contentUrl).pathname.endsWith('.es.vtt'));
 
   // Course-level VideoObject keeps full transcript + 3 Clip Key Moments by default
   const courseVideos = buildCourseVideoSchema(['lesson-1-1-1', 'lesson-1-1-2'], 'https://smarter.poker');
@@ -254,7 +254,7 @@ test('Wave 1 (Item 6): Compile-Time Sitemap & Internal-Link Zero-404 Fortress Ga
   );
 });
 
-test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, Practice Quiz, 143-Term Lingo + 52 .es.vtt Tracks, & Credential Schema', () => {
+test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 54-Film Video Sitemap, Practice Quiz, 143-Term Lingo + 54 .es.vtt Tracks, & Credential Schema', () => {
   // Item 7: All 20 courses build valid CourseSeoGeoAeoSection bundles with <=44 raw char titles
   assert.equal(ALL_COURSES.length, 20);
   for (const phase of ACADEMY_PHASES) {
@@ -287,7 +287,7 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, P
     '[phaseId]/[courseId].js must dynamically import pokerAcademySeo.mjs inside getServerSideProps',
   );
 
-  // Item 8: 52 first-party Academy films wired in pages/sitemap-videos.xml.js
+  // Item 8: 54 first-party Academy films wired in pages/sitemap-videos.xml.js
   const videoSitemapSrc = readRepoFile('pages/sitemap-videos.xml.js');
   assert.ok(videoSitemapSrc.includes('buildAcademyFirstPartyVideoEntries'));
   assert.ok(videoSitemapSrc.includes('listAllAcademyClips'));
@@ -309,7 +309,7 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 52-Film Video Sitemap, P
   assert.ok(academyGraphTypes.has('Quiz'));
   assert.ok(academyGraphTypes.has('EducationalOccupationalCredential'));
 
-  // Item 10: 146-term Bilingual Poker Lingo Hub + 52 real .es.vtt Spanish WebVTT tracks
+  // Item 10: 146-term Bilingual Poker Lingo Hub + 54 real .es.vtt Spanish WebVTT tracks
   assert.equal(POKER_ACADEMY_LINGO_PATH, '/hub/poker-academy/lingo');
   assert.ok(POKER_ACADEMY_LINGO_SEO_TITLE.length <= 44);
   assert.ok(ACADEMY_LINGO.length >= 143);

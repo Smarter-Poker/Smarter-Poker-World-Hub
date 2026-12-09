@@ -66,7 +66,7 @@ test('a hand diagram is announced with every card in words, never as codes', () 
 test('every Academy surface that draws a card names it with the shared builder', () => {
   const lessonCard = read(A + 'AcademyLessonCard.jsx');
   assert.match(lessonCard, /role="img"/);
-  assert.match(lessonCard, /aria-label=\{`\$\{cardAccessibleName\(value, suit\)\}/);
+  assert.match(lessonCard, /aria-label=\{`\$\{cardAccessibleName\(value, suit, cardLang\)\}/);
   assert.match(lessonCard, /<span aria-hidden="true" style=\{\{ display: 'contents' \}\}>\s*<TableCard/);
 
   const exam = read('pages/hub/training/academy/exam/[examId].js');
@@ -82,7 +82,7 @@ test('every Academy surface that draws a card names it with the shared builder',
   for (const file of ['CheatSheetDrawer.jsx', 'CheatSheetEquityTab.jsx']) {
     assert.match(read(A + file), /role="img"\s+aria-label=\{cardAccessibleName\(tok\)\}/, file);
   }
-  assert.match(read(A + 'AcademyFirstHand.jsx'), /alt=\{cardAccessibleName\(rank, suit\)\}/);
+  assert.match(read(A + 'AcademyFirstHand.jsx'), /alt=\{cardAccessibleName\(rank, suit, lang\)\}/);
   const home = read('pages/hub/training/academy/index.js');
   for (const match of home.matchAll(/<img src="\/cards\/[^"]+"([^>]*)>/g)) {
     assert.match(match[1], /alt=\{cardAccessibleName\(/, 'home sample cards are named');
@@ -140,12 +140,12 @@ test('answer options are buttons with aria-pressed and a shape marker, and verdi
 
   const vault = read(A + 'MistakeVaultWarmup.jsx');
   assert.match(vault, /aria-pressed=\{selected\}[\s\S]{0,1400}<AcademyChoiceMark selected=\{selected\} \/>/);
-  assert.match(vault, /role="status" aria-live="polite"[^>]*>\s*Warm-Up Complete/);
-  assert.match(vault, /\{r\.isCorrect \? 'Correct: ' : 'Missed: '\}/);
+  assert.match(vault, /role="status" aria-live="polite"[^>]*>\s*\{t\('Warm-Up Complete:'\)\}/);
+  assert.match(vault, /\{r\.isCorrect \? t\('Correct: '\) : t\('Missed: '\)\}/);
 
   const placement = read(A + 'PlacementQuizModal.jsx');
   assert.match(placement, /aria-pressed=\{selected\}[\s\S]{0,1400}<AcademyChoiceMark selected=\{selected\} \/>/);
-  assert.match(placement, /role="group" aria-label="Choose One Answer"/);
+  assert.match(placement, /role="group" aria-label=\{t\('Choose One Answer'\)\}/);
 
   const mark = read(A + 'AcademyChoiceMark.jsx');
   assert.match(mark, /aria-hidden="true"/);

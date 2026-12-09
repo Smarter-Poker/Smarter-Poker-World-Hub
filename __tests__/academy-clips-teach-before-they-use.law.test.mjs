@@ -5,7 +5,7 @@
  * lesson that comes before the course teaches those words, a beginner is lost
  * exactly as if the lesson prose had said them. This applies the glossary
  * matcher of academy-lessons-teach-before-they-use.law.test.mjs (shared in
- * scripts/academy-video/clipGlossary.mjs) to every lesson-mapped clip: the 26
+ * scripts/academy-video/clipGlossary.mjs) to every lesson-mapped clip: the 28
  * worked-example clips in lessonVideos.json and the narrated card clips in
  * public/academy/foundations. A term counts as taught when the course has
  * taught it by the clip's FIRST mapped lesson, or when the clip's own
@@ -43,22 +43,8 @@ const slot = (topic) => {
 const lessonVideos = publishedLessonClips();
 const reshoots = reshootScripts();
 
-// clip slug -> glossary slugs its recorded narration uses before they are taught.
-// Each one has a re-shoot script; remove the entry when the clip is re-rendered.
-const AWAITING_RESHOOT = Object.freeze({
-  // Plays in lesson 1.1.2; button and blinds are taught in 1.1.3, kickers in 1.2.1.
-  'deal-to-pot': ['big-blind', 'blinds', 'dealer-button', 'kicker', 'small-blind'],
-  // "Counterfeited" pocket fives: no lesson teaches counterfeiting.
-  'best-five': ['counterfeited'],
-  // Plays in lesson 1.3.1; all-in is taught in 1.3.3.
-  'chips-and-side-pots': ['all-in'],
-  // Plays in lesson 1.1.1; showdown is taught in 1.1.2.
-  'hand-rankings-ladder': ['showdown'],
-  // Plays in lesson 3.1.1; outs are taught in 3.1.3.
-  'starting-hand-chart-and-dominance': ['outs'],
-  // "Spotting counterfeited boards": no lesson teaches counterfeiting.
-  'ten-graduation-spot-rehearsals': ['counterfeited'],
-});
+// All recordings must pass the glossary check.
+const AWAITING_RESHOOT = Object.freeze({});
 
 const sortByCourse = (ids) => [...ids].sort((a, b) => LESSON_ORDER.indexOf(a) - LESSON_ORDER.indexOf(b));
 

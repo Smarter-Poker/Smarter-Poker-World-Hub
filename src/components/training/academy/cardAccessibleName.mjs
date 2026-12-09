@@ -40,10 +40,22 @@ function splitCard(card) {
  * An unknown rank or suit is spelled out as far as it is known, so the name is
  * never a bare code.
  */
-export function cardAccessibleName(card, suitArg) {
+const RANK_ES = {
+  ace: 'as', king: 'rey', queen: 'reina', jack: 'jota', ten: 'diez', nine: 'nueve',
+  eight: 'ocho', seven: 'siete', six: 'seis', five: 'cinco', four: 'cuatro', three: 'tres', two: 'dos',
+};
+const SUIT_ES = { spades: 'picas', hearts: 'corazones', diamonds: 'diamantes', clubs: 'tréboles' };
+
+export function cardAccessibleName(card, suitArg, lang = 'en') {
   const [rank, suit] = suitArg !== undefined ? [card, suitArg] : splitCard(card);
   const r = rankWord(rank);
   const s = suitWord(suit);
+  if (lang === 'es') {
+    if (r && s) return `${RANK_ES[r]} de ${SUIT_ES[s]}`;
+    if (r) return `${RANK_ES[r]}, palo desconocido`;
+    if (s) return `carta de ${SUIT_ES[s]}`;
+    return 'carta boca abajo';
+  }
   if (r && s) return `${r} of ${s}`;
   if (r) return `${r}, suit unknown`;
   if (s) return `card of ${s}`;

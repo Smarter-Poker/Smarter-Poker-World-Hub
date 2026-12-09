@@ -99,12 +99,13 @@ export function createAcademyAssessmentHandler(deps = {}) {
 
     const rawLang = Array.isArray(req.query.lang) ? req.query.lang[0] : req.query.lang;
     const lang = typeof rawLang === 'string' && rawLang.trim().toLowerCase() === 'es' ? 'es' : 'en';
+    const languageKit = lang === 'es' ? await loadCourseLanguageKit(deps).catch(() => null) : null;
+    const learnerTitle = (fallback) => languageKit ? languageKit.academyAssessmentTitle(lang, type, targetId, fallback) : fallback;
     const learnerQuestions = async (questions) => {
       const sanitized = questions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean);
-      if (lang !== 'es') return sanitized;
+      if (!languageKit) return sanitized;
       try {
-        const kit = await loadCourseLanguageKit(deps);
-        return kit.localizeSanitizedQuestions(sanitized, lang, await kit.loadSpanishQuestions());
+        return languageKit.localizeSanitizedQuestions(sanitized, lang, await languageKit.loadSpanishQuestions());
       } catch {
         return sanitized; // Spanish text unavailable: the learner reads English.
       }
@@ -181,7 +182,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
         authority: ACADEMY_PROVENANCE.authority,
         assessmentType: 'warmup', previousHref, nextHref, passedBefore,
         targetId: 'mistake-vault',
-        title: '2-Minute Mistake Vault Warm-Up',
+        title: learnerTitle('2-Minute Mistake Vault Warm-Up'),
         passThreshold: passThresholdFor('warmup'),
         totalQuestions: deliveredWarmup.length,
         shuffled: false,
@@ -239,7 +240,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
       authority: ACADEMY_PROVENANCE.authority,
       assessmentType: type, previousHref, nextHref, passedBefore, recoverPass,
       targetId: targetId || type,
-      title,
+      title: learnerTitle(title),
       passThreshold: passThresholdFor(type),
       totalQuestions: rawQuestions.length,
       shuffled: false,

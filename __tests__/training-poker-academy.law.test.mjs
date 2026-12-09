@@ -1923,16 +1923,16 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   }
 });
 
-test('all 52 Club Arena Academy clips (26 worked-example clips covering 100/100 lessons + 26 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
+test('all 54 Club Arena Academy clips (28 worked-example clips covering 100/100 lessons + 26 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
   // Clips name lessons by topic; withClipLessonIds resolves them to slot ids.
   const clips = withClipLessonIds(JSON.parse(read('src/content/academy/lessonVideos.json')));
   const bonusClips = JSON.parse(read('src/content/academy/academyBonusVideos.json'));
   const seenLessons = new Set();
   const seenSlugs = new Set();
 
-  assert.equal(clips.length, 26);
+  assert.equal(clips.length, 28);
   assert.equal(bonusClips.length, 26);
-  assert.equal(clips.length + bonusClips.length, 52);
+  assert.equal(clips.length + bonusClips.length, 54);
 
   const verifyClipAssets = (clip) => {
     assert.ok(!seenSlugs.has(clip.slug), `duplicate clip slug: ${clip.slug}`);
