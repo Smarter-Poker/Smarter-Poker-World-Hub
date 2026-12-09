@@ -12,6 +12,7 @@ import {
 } from '../src/lib/training/cacheTruthContract.mjs';
 import {
   buildTrainingCacheRow,
+  cacheQuestionFromRow,
   cacheRowIsServingEligible,
   withPersistedCacheReceipt,
 } from '../src/lib/training/cacheTruthPersistence.mjs';
@@ -106,6 +107,11 @@ test('a served question is bound to the exact row, embedded policy, classificati
   assert.equal(cacheRow.question_data.id, cacheRow.question_id);
   assert.equal(cacheRow.source_classification, 'SOLVER_EXACT');
   assert.equal(cacheRowIsServingEligible(persisted), true);
+  assert.equal(Object.hasOwn(cacheRow.question_data, 'policyChecksum'), false);
+  assert.equal(cacheQuestionFromRow(persisted).policyChecksum, SHA256);
+  assert.equal(cacheQuestionFromRow({
+    ...persisted, question_data: { ...persisted.question_data, policyChecksum: 'f'.repeat(64) },
+  }).policyChecksum, SHA256, 'the persisted column overrides stale payload metadata');
   const served = withPersistedCacheReceipt(cacheRow.question_data, persisted);
   assert.equal(served.policyChecksum, SHA256);
   assert.equal(trainingSourcePresentation(served).label, 'EXACT SOLVER');

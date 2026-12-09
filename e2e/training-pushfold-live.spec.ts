@@ -10,8 +10,8 @@
  *      question type on the push/fold game and offers the "Question Type"
  *      filter;
  *   2. opens /hub/training/arena/mtt-001, starts the game and, for the first
- *      question, checks there are exactly two answers (fold plus all-in, or
- *      fold plus call), no sizing preset row, no slider, and a hero stack of
+ *      question, checks four distinct choices against its signed server delivery,
+ *      no sizing preset row, no slider, and a recorded hero starting stack of
  *      8 to 13 BB; answers it and checks a Correct/Incorrect result with an
  *      explanation appears;
  *   3. does the same for one question of spins-004 (three-handed, 6 to 12 BB).
@@ -31,6 +31,8 @@
  * Run only through playwright.training-pushfold-live.config.ts (the
  * `training-pushfold-live` suite of .github/workflows/e2e-tests.yml). The
  * default config ignores it.
+ * The explicit concepts-only mode checks the reviewed Cooler Cage bank,
+ * records one answer and advances once. It never completes a round.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import * as fs from 'fs';
@@ -49,13 +51,20 @@ import {
   pushfoldTableProblems,
   solverTableProblems,
   solverAccountingProblems,
-  rememberPublicPioDeals,
+  observePublicTrainingDeals,
+  trainingChoiceProblems,
+  recordedTableProblems,
+  conceptWriteAllowed,
+  conceptDeliveryProblems,
+  conceptQuestionProblems,
+  conceptAnswerProblems,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
 const OUTPUT_DIR = path.resolve(__dirname, '../test-results/training-pushfold-live');
 const SCREENSHOT_DIR = path.join(OUTPUT_DIR, 'screenshots');
 const RECEIPT_DIR = path.join(OUTPUT_DIR, 'receipts');
+let startingHealth: { ok: boolean; sha: string | null; deploymentId: string } | undefined;
 
 type Guard = {
   pageErrors: string[];
@@ -73,8 +82,9 @@ async function readHealth() {
   return { ok: response.ok && body?.status === 'ok', sha: normaliseSha(body?.commitSha), deploymentId: String(body?.deploymentId || '') };
 }
 
-async function guardPage(page: Page, gradeGate?: Promise<void>): Promise<Guard> {
+async function guardPage(page: Page, gradeGate?: Promise<void>, conceptOnly = false): Promise<Guard> {
   const guard: Guard = { pageErrors: [], trainingPlay: [], spend: [], outsideWrites: [], shell: [], telemetry: 0, sessionRefreshes: 0 };
+  let conceptAnswers = 0;
   await installRealtimeSessionGuard(page.context());
   // The page tutorial prompt is a local-only first-visit card; mark it seen so
   // it never covers a control. No server state is involved.
@@ -91,6 +101,12 @@ async function guardPage(page: Page, gradeGate?: Promise<void>): Promise<Guard> 
     if (kind === 'session') { guard.sessionRefreshes += 1; return route.continue(); }
     const label = describeRequest(request.method(), request.url());
     if (kind === 'training-play') {
+      const pathname = new URL(request.url()).pathname;
+      if (conceptOnly && !conceptWriteAllowed(request.method(), pathname, conceptAnswers)) {
+        guard.outsideWrites.push(label);
+        return route.abort('blockedbyclient');
+      }
+      if (conceptOnly && pathname === '/api/training/record-question') conceptAnswers += 1;
       guard.trainingPlay.push(label);
       if (gradeGate && new URL(request.url()).pathname === '/api/training/record-question') await gradeGate;
       return route.continue();
@@ -187,6 +203,9 @@ async function readQuestion(page: Page) {
       .map((el) => ({
         visible: visible(el),
         action: el.getAttribute('data-action'),
+        optionId: el.getAttribute('data-training-option-id'),
+        choiceLabel: clean(el.querySelector(':scope > span:first-child')?.textContent),
+        ariaLabel: clean(el.getAttribute('aria-label')),
         label: clean(el.textContent).slice(0, 40),
         disabled: (el as HTMLButtonElement).disabled === true,
       }));
@@ -218,6 +237,7 @@ async function readQuestion(page: Page) {
         hero: el.getAttribute('data-training-seat') === 'hero',
         folded: el.getAttribute('data-training-seat-folded') === 'true',
         stackBb: plate ? Number(plate.getAttribute('data-stack-bb')) : null,
+        stackVisible: Boolean(plate && visible(plate)),
         committed: chip ? Number(chip.getAttribute('data-training-chip-amount')) : 0,
         actionText: bubble && visible(bubble) ? clean(bubble.textContent) : '',
       };
@@ -227,6 +247,7 @@ async function readQuestion(page: Page) {
     const heroFromText = hero ? Number((hero.text.match(/(\d+(?:\.\d+)?)\s*BB/i) || [])[1]) : NaN;
     return {
       gameId: table?.getAttribute('data-training-game-id') || null,
+      questionId: table?.getAttribute('data-training-question-id') || null,
       street: table?.getAttribute('data-training-street') || null,
       playerCount: Number(table?.getAttribute('data-training-player-count')),
       visualState: table?.getAttribute('data-training-visual-state') || null,
@@ -236,12 +257,14 @@ async function readQuestion(page: Page) {
       seats,
       tableChip: clean(document.querySelector('[data-preset-active-summary="true"]')?.textContent),
       prompt: clean(document.querySelector('[data-training-question-text="true"]')?.textContent),
+      promptStructured: Boolean(document.querySelector('[data-training-structured-question="true"]')),
+      promptCardCount: document.querySelectorAll('[data-training-question-text="true"] img').length,
       subtitle: clean(document.querySelector('[data-training-question-context="true"]')?.textContent),
       chartNode: table?.getAttribute('data-training-chart-node') || null,
       chartDepth: Number(table?.getAttribute('data-training-chart-depth')),
       chartOpener: table?.getAttribute('data-training-chart-opener') || null,
       // The pot panel's own tags (ante, and formerly SPR and the ICM tag).
-      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
+      tableText: `${clean(document.querySelector('[data-club-arena-street-pot-pill="true"]')?.textContent)} ${clean(table?.querySelector('.sp-club-gto-pot')?.textContent)}${document.querySelector('[data-training-icm-badge="true"]') ? ' ICM' : ''}`,
       rangeInputs: Array.from(document.querySelectorAll('input[type="range"]')).length,
       sizingPresets,
       heroStackBb: Number.isFinite(heroAttribute) ? heroAttribute : heroFromText,
@@ -289,10 +312,15 @@ test.beforeAll(async () => {
   const health = await readHealth();
   expect(health.ok, 'https://smarter.poker/api/health is not healthy').toBe(true);
   expect(health.sha, `the published deployment is ${health.sha}, not the expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
+  startingHealth = health;
 });
 
 test.afterAll(async () => {
   const health = await readHealth();
+  if (process.env.TRAINING_CONCEPTS_ONLY === '1') {
+    writeReceipt('concept-deployment', { expectedSha: EXPECTED_SHA, before: startingHealth, after: health });
+    expect(health.ok, 'the published deployment became unhealthy during the concept check').toBe(true);
+  }
   expect(health.sha, `the deployment changed during the run: now ${health.sha}, expected ${EXPECTED_SHA}`).toBe(EXPECTED_SHA);
 });
 
@@ -355,10 +383,11 @@ test('lobby: the push/fold game is labelled Computed Push/Fold and the Question 
 });
 
 for (const game of PUSHFOLD_GAMES) {
-  test(`${game.gameId}: the first question is a two-answer push/fold decision and it is graded with an explanation`, async ({ page }, testInfo) => {
+  test(`${game.gameId}: the first question has four genuine server choices and is graded with an explanation`, async ({ page }, testInfo) => {
     let releaseGrade = () => {};
     const gradeGate = game.gameId === 'mtt-001' ? new Promise<void>(resolve => { releaseGrade = resolve; }) : undefined;
     const guard = await guardPage(page, gradeGate);
+    const deals = observePublicTrainingDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -397,11 +426,13 @@ for (const game of PUSHFOLD_GAMES) {
       receipt.questionScreenshot = await saveViewport(page, testInfo, `${game.gameId}-question`);
       expect(question.viewportWidth, 'the suite must run at a 375px-wide phone viewport').toBe(375);
       expect(question.gameId, `the table is for ${question.gameId}, not ${game.gameId}`).toBe(game.gameId);
-      const questionProblems = [...pushfoldQuestionProblems(question, game), ...pushfoldTableProblems(question, game)];
+      await expect.poll(() => deals.has(question.questionId), { message: 'waiting for the signed server question displayed on the table' }).toBe(true);
+      const delivered = deals.get(question.questionId);
+      const questionProblems = [...pushfoldQuestionProblems(question, game, delivered), ...pushfoldTableProblems(question, game, delivered)];
       expect(questionProblems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
 
-      // Answer it. Fold (labelled No when the question is "Should you call?")
-      // is always one of the two answers and puts no chips in.
+      // Grade the explicit Fold option from this signed four-choice delivery.
+      // A withheld or two-action question cannot satisfy this gameplay certificate.
       const foldIndex = question.actions.findIndex((action) => pushfoldAnswerKind(action.action, action.label) === 'fold');
       expect(foldIndex, `no fold answer to click. Found: ${JSON.stringify(question.actions)}`).toBeGreaterThanOrEqual(0);
       const fold = answers.nth(foldIndex);
@@ -416,7 +447,7 @@ for (const game of PUSHFOLD_GAMES) {
         await customize.click();
         await expect(units).toBeVisible();
         await customize.click();
-        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(0);
+        await expect(table.locator('[data-training-seat-folded="true"] [data-seat-stack-display]:visible')).toHaveCount(question.seats.filter(seat => seat.folded).length);
         const definition = page.getByRole('button', { name: 'Define BB', exact: true }).last();
         await definition.click();
         await expect(page.locator('[data-training-term-definition]')).toContainText('Big blind');
@@ -502,8 +533,8 @@ for (const game of PUSHFOLD_GAMES) {
 }
 
 // ── Postflop cash games served from the validated V31 Pio catalog ─────────
-// One question each: the answers are the solved node's own actions (two or
-// three), the table is drawn at the table size the spot was solved at, the
+// One question each: four distinct answers are the solved node's own actions,
+// the table is drawn at the table size the spot was solved at, the
 // prompt states the whole line, and the graded result explains the solver's
 // strategy for the hand. Answering writes ordinary training progress only.
 const SOLVER_GAMES = [
@@ -530,23 +561,11 @@ const ACTIVE_SOLVER_GAMES = process.env.TRAINING_ALL_SOLVER_GAMES === '1'
 // "Overbet · More Than 100% Pot"), so match both exact and grouped solver labels.
 const SOLVER_ANSWER_LABEL = /^(?:fold|check|call|bet|raise|all[- ]?in|yes|no|(?:small|medium|large)\s+(?:bet|raise)|overbet)(?![a-z])/i;
 
-// Read the existing public delivery once. Only the seat and amount fields
-// used by the felt are kept in memory. No credentials or envelopes enter receipts.
-function observePublicPioDeals(page: Page) {
-  const deals = new Map();
-  page.on('response', async response => {
-    const url = new URL(response.url());
-    if (url.origin !== APP_ORIGIN || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
-    const payload = await response.json().catch(() => null);
-    rememberPublicPioDeals(deals, payload);
-  });
-  return deals;
-}
 
 for (const game of ACTIVE_SOLVER_GAMES) {
   test(`${game.gameId}: a validated Pio spot is dealt with its own solver actions and graded with the solver's strategy`, async ({ page }, testInfo) => {
     const guard = await guardPage(page);
-    const deals = observePublicPioDeals(page);
+    const deals = observePublicTrainingDeals(page);
     const arenaPath = `/hub/training/arena/${game.gameId}`;
     const receipt: Record<string, unknown> = { check: game.gameId, expectedSha: EXPECTED_SHA, expected: game, viewport: page.viewportSize() };
     try {
@@ -582,14 +601,14 @@ for (const game of ACTIVE_SOLVER_GAMES) {
       const shown = question.actions.filter((action) => action.visible);
       const questionId = await table.getAttribute('data-training-question-id');
       await expect.poll(() => deals.has(questionId), { message: 'waiting for the public solver deal displayed on the table' }).toBe(true);
-      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId))];
-      if (shown.length < 2 || shown.length > 4) problems.push(`${shown.length} answers shown; a solved node here has two to four`);
+      const problems: string[] = [...solverTableProblems(question, game), ...solverAccountingProblems(question, deals.get(questionId)),
+        ...trainingChoiceProblems(question, deals.get(questionId)), ...recordedTableProblems(question, deals.get(questionId))];
       for (const action of shown) {
         if (!SOLVER_ANSWER_LABEL.test(action.label)) problems.push(`answer "${action.label}" is not a solver action`);
       }
       if (!['flop', 'turn', 'river'].includes(String(question.street || '').toLowerCase())) problems.push(`street "${question.street}" is not postflop`);
-      // The arena title-cases the prompt and words "you hold" as "You Have".
-      if (!/preflop:/i.test(question.prompt) || !/you (?:hold|have)/i.test(question.prompt)) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
+      // The structured prompt places the actual hero card images in the preflop line.
+      if (!/preflop:/i.test(question.prompt) || !question.promptStructured || question.promptCardCount < 2) problems.push(`the prompt does not state the line and the hand: "${question.prompt.slice(0, 200)}"`);
       if (question.rangeInputs !== 0) problems.push('a sizing slider is on the table');
       if (question.sizingPresets.length) problems.push(`sizing presets are on the table: ${question.sizingPresets.join(', ')}`);
       expect(problems, `${game.gameId} question. Found: ${JSON.stringify(question)}`).toEqual([]);
@@ -625,3 +644,142 @@ for (const game of ACTIVE_SOLVER_GAMES) {
     }
   });
 }
+
+test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', async ({ page }, testInfo) => {
+  const guard = await guardPage(page, undefined, true);
+  const deals = observePublicTrainingDeals(page);
+  // Read the maintained review evidence only for this explicit live mode. It
+  // contains the exact authored packet, not a replacement production approval.
+  const reviewedBank = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/training/reviews/2026-12-09-cooler-cage.json'), 'utf8'));
+  const reviewed = new Map<string, any>(reviewedBank.packets.map((packet: any) => [packet.question.id, packet.question]));
+  const arenaPath = '/hub/training/arena/psy-003';
+  const receipt: Record<string, unknown> = { check: 'cooler-cage-concepts', expectedSha: EXPECTED_SHA, health: startingHealth, viewport: page.viewportSize() };
+  const screen = page.locator('[data-training-ui="psychology-scenario"]');
+  const answers = screen.locator('[data-training-answer-option="true"]');
+  const progress = screen.getByRole('progressbar', { name: 'Round Completion' });
+
+  const readConcept = () => screen.evaluate((root) => {
+    const clean = (value: string | null | undefined) => String(value || '').replace(/\s+/g, ' ').trim();
+    const scenario = root.querySelector('[data-training-scenario-context="true"]');
+    return {
+      gameId: root.getAttribute('data-training-game-id'),
+      kind: root.getAttribute('data-training-question-kind'),
+      prompt: clean(scenario?.nextElementSibling?.textContent),
+      scenario: clean(scenario?.textContent),
+      text: clean(root.textContent),
+      tableCount: root.querySelectorAll('[data-club-arena-table-stage], [data-training-ui="club-arena-table"], [data-club-arena-racetrack]').length,
+      cardCount: root.querySelectorAll('img, [aria-label="Hero Cards"], [aria-label="Board Cards"]').length,
+      seatCount: root.querySelectorAll('[data-training-seat], [data-seat-stack-display]').length,
+      progress: Number(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')),
+      viewportWidth: window.innerWidth,
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      actions: Array.from(root.querySelectorAll('[data-training-answer-option="true"]')).map(el => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          optionId: el.getAttribute('data-training-option-id'),
+          choiceLabel: clean(el.querySelector(':scope > span:last-child')?.textContent),
+          disabled: (el as HTMLButtonElement).disabled,
+          visible: box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none',
+          width: box.width, height: box.height,
+        };
+      }),
+    };
+  });
+
+  try {
+    expect(reviewed.size, 'the maintained concept proof must bind all twenty reviewed packets').toBe(20);
+    await page.goto(`${arenaPath}?level=1&hands=20&start=1`, { waitUntil: 'domcontentloaded' });
+    await assertSignedIn(page, arenaPath);
+    const designatedIdentity = await page.evaluate(expectedEmail => {
+      try {
+        const user = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}')?.user;
+        const aliases = [user?.user_metadata?.username, user?.user_metadata?.display_name, user?.user_metadata?.full_name];
+        return Boolean(expectedEmail) && String(user?.email || '').toLowerCase() === expectedEmail.toLowerCase()
+          && !aliases.some(value => /^king\s*fish$/i.test(String(value || '').trim()));
+      } catch { return false; }
+    }, process.env.TEST_USER_EMAIL || '');
+    expect(designatedIdentity, 'the concept proof requires the configured service identity, never KingFish').toBe(true);
+    receipt.designatedIdentity = true;
+
+    const start = page.locator('.sp-arena-lobby__start');
+    await expect(start.or(screen).first(), `the concept intro or question did not appear: ${await describePage(page)}`).toBeVisible({ timeout: 90_000 });
+    if (!(await screen.isVisible()) && await start.isVisible()) {
+      await expect(start).toBeEnabled({ timeout: 90_000 });
+      await expect(start).not.toHaveText(/retry|try again/i);
+      await start.click();
+    }
+    await expect(screen).toBeVisible({ timeout: 90_000 });
+    await expect(answers).toHaveCount(4);
+    await expect(answers.first()).toBeEnabled();
+    await expect.poll(() => deals.size, { message: 'waiting for the twenty signed reviewed concepts' }).toBe(20);
+    expect([...deals.keys()].sort(), 'the live round must contain exactly the reviewed source IDs').toEqual([...reviewed.keys()].sort());
+    expect([...deals.values()].map(deal => deal.handOrdinal).sort((a, b) => a - b)).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+    for (const deal of deals.values()) {
+      expect(conceptDeliveryProblems(deal, reviewed.get(deal.questionId), deal.handOrdinal), `reviewed concept ${deal.questionId}`).toEqual([]);
+    }
+    const firstDeals = [...deals.values()].filter(deal => deal.handOrdinal === 1);
+    expect(firstDeals).toHaveLength(1);
+    const delivered = firstDeals[0];
+    const source = reviewed.get(delivered.questionId);
+    const question = await readConcept();
+    expect(conceptQuestionProblems(question, delivered, source, 1), 'the live first concept must match its signed reviewed packet').toEqual([]);
+    await expect(screen).toContainText('Question 1/20');
+    await expect(progress).toHaveAttribute('aria-valuenow', '0');
+    receipt.question = { questionId: delivered.questionId, ...question };
+    receipt.deliveredQuestionIds = [...deals.keys()];
+    receipt.questionScreenshot = await saveViewport(page, testInfo, 'cooler-cage-question');
+
+    const acknowledged = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.origin === APP_ORIGIN && url.pathname === '/api/training/record-question' && response.request().method() === 'POST';
+    }, { timeout: 90_000 });
+    // Choose one actual signed option. The server retains sole grading and
+    // persistence authority; the source packet supplies the independent expected result.
+    await screen.locator(`[data-training-answer-option="true"][data-training-option-id="${source.correctAnswer}"]`).click();
+    const response = await acknowledged;
+    expect(response.ok(), 'the normal record-question request did not succeed').toBe(true);
+    const submission = response.request().postDataJSON();
+    const payload = await response.json();
+    expect(submission.selectedAnswer).toBe(source.correctAnswer);
+    expect(conceptAnswerProblems(payload, submission, source), 'the server must acknowledge this exact authored answer without solver evidence').toEqual([]);
+    receipt.acknowledgment = { status: response.status(), exactBinding: true, isCorrect: payload.evidence.isCorrect, solverVerified: payload.evidence.solverVerified, evLossMeasured: payload.evidence.evLossMeasured };
+
+    const result = screen.locator('[data-training-feedback="verdict"]');
+    const explanation = result.locator('[data-training-feedback="explanation"]');
+    await expect(result).toBeVisible({ timeout: 30_000 });
+    await expect(result).toHaveAttribute('data-correct-action', source.correctAnswer);
+    await expect(result).toHaveAttribute('data-selected-action', source.correctAnswer);
+    await expect(result.getByText('Correct', { exact: true })).toBeVisible();
+    await expect(explanation).toBeVisible();
+    await expect(explanation).toHaveText(source.explanation);
+    await expect(result).not.toContainText(/\b(?:EV|GTO|solver|PioSOLVER)\b/i);
+    await expect(progress).toHaveAttribute('aria-valuenow', '5');
+    await expect(screen.getByText('5% Complete', { exact: true })).toBeVisible();
+    receipt.result = { verdict: 'Correct', explanation: await explanation.innerText(), completedPercent: 5 };
+    receipt.resultScreenshot = await saveViewport(page, testInfo, 'cooler-cage-result');
+
+    const next = result.locator('[data-training-next-decision]');
+    await expect(next).toHaveText('Next Question');
+    await next.click();
+    await expect(result).toBeHidden();
+    await expect(screen).toContainText('Question 2/20');
+    await expect(answers).toHaveCount(4);
+    await expect(answers.first()).toBeEnabled();
+    const nextDeals = [...deals.values()].filter(deal => deal.handOrdinal === 2);
+    expect(nextDeals).toHaveLength(1);
+    const nextDeal = nextDeals[0];
+    expect(nextDeal.questionId).not.toBe(delivered.questionId);
+    const nextQuestion = await readConcept();
+    expect(conceptQuestionProblems(nextQuestion, nextDeal, reviewed.get(nextDeal.questionId), 2), 'Next must show the next reviewed four-choice concept at 5% completion').toEqual([]);
+    receipt.next = { questionId: nextDeal.questionId, ...nextQuestion };
+    receipt.nextScreenshot = await saveViewport(page, testInfo, 'cooler-cage-next');
+    expect(guard.trainingPlay.filter(label => label.endsWith('/api/training/record-question'))).toHaveLength(1);
+    expect(guard.pageErrors, context(guard)).toEqual([]);
+    expect(guard.spend, context(guard)).toEqual([]);
+    expect(guard.outsideWrites, context(guard)).toEqual([]);
+    receipt.passed = true;
+  } finally {
+    writeReceipt('cooler-cage-concepts', { ...receipt, requests: JSON.parse(context(guard)), telemetryBlocked: guard.telemetry, sessionRefreshes: guard.sessionRefreshes });
+  }
+});

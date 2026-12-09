@@ -319,7 +319,7 @@ const Home = component('TrainingFinderHome.js', {
   '../../lib/training/trainingLobbyFilter.mjs': lobbyFilters,
 });
 const Nav = component('TrainingFinderNav.js');
-const featured = ['cash-001', 'mtt-003', 'spins-001', 'psy-003'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
 
 function renderFinder(t, games = TRAINING_LIBRARY) {
   const handlers = Object.fromEntries(['onBrowse', 'onWarmup', 'onGame', 'onTab'].map(key => [key, t.mock.fn()]));
@@ -342,17 +342,26 @@ function tiles(root) {
   return root.findAll(node => node.type === 'button' && node.props['data-finder-game']);
 }
 
-test('Finder starts with the approved four games and opens the canonical game, catalog, warmup and Leak Finder', t => {
+function categoryTiles(root) {
+  return root.findAll(node => node.type === 'a' && node.props['data-finder-category']);
+}
+
+test('Finder opens complete categories rather than a featured game, preserving catalog, warmup and Leak Finder', t => {
   const { root, handlers } = renderFinder(t);
-  assert.deepEqual(tiles(root).map(tile => tile.props['data-finder-game']), featured);
-  for (const tile of tiles(root)) {
-    const id = tile.props['data-finder-game'];
-    const game = TRAINING_LIBRARY.find(item => item.id === id);
-    assert.equal(tile.props['aria-label'], 'Open ' + game.name);
-    assert.equal(tile.findByType('img').props['data-art'], id);
-    act(() => tile.props.onClick());
-    assert.equal(handlers.onGame.mock.calls.at(-1).arguments[0], game);
+  assert.deepEqual(categoryTiles(root).map(tile => tile.props['data-finder-category']), finderCategories);
+  assert.deepEqual(tiles(root), []);
+  for (const tile of categoryTiles(root)) {
+    const id = tile.props['data-finder-category'];
+    const label = lobbyFilters.LOBBY_CATEGORY_META[id].label;
+    const count = TRAINING_LIBRARY.filter(game => game.category === id).length;
+    assert.equal(tile.props['aria-label'], `Browse ${label}: ${count} Games`);
+    assert.equal(tile.props.href, `/hub/training/category/${id.toLowerCase()}`);
+    assert.equal(tile.findByType('strong').props.children, label);
+    assert.match(text(tile), new RegExp(`View All ${count} Games`));
+    assert.equal(tile.findByType('img').props.src, `/images/smarterdesign/headers/training-category-${id.toLowerCase()}-scene.webp`);
+    assert.equal(tile.props.onClick, undefined, 'the whole native category link navigates, without opening a game preview');
   }
+  assert.equal(handlers.onGame.mock.callCount(), 0);
   const nav = root.findByType('nav');
   assert.equal(nav.props['aria-label'], 'Training Games Menu');
   const links = nav.findAllByType('a');
@@ -374,21 +383,26 @@ test('Finder starts with the approved four games and opens the canonical game, c
   assert.ok(leaks.props.children.includes('Fix My Leaks'));
 });
 
-test('every catalog game is searchable by title and clearing an empty result restores the featured grid', t => {
-  const { root } = renderFinder(t);
+test('every catalog game is searchable and opens its own preview; clearing search restores categories', t => {
+  const { root, handlers } = renderFinder(t);
   const input = root.findByType('input');
   assert.equal(input.props.type, 'search');
   assert.equal(input.props.placeholder, 'Search All ' + TRAINING_LIBRARY.length + ' Games');
   function search(query) { act(() => input.props.onChange({ target: { value: query } })); }
   for (const game of TRAINING_LIBRARY) {
     search(game.name);
-    assert.ok(tiles(root).some(tile => tile.props['data-finder-game'] === game.id), game.name);
+    assert.deepEqual(categoryTiles(root), []);
+    const tile = tiles(root).find(tile => tile.props['data-finder-game'] === game.id);
+    assert.ok(tile, game.name);
+    act(() => tile.props.onClick());
+    assert.equal(handlers.onGame.mock.calls.at(-1).arguments[0], game);
   }
   search('zzzz-nonexistent');
   assert.deepEqual(tiles(root), []);
   assert.equal(root.findByProps({ role: 'status' }).props.children, 'No Matching Games');
   search('');
-  assert.deepEqual(tiles(root).map(tile => tile.props['data-finder-game']), featured);
+  assert.deepEqual(categoryTiles(root).map(tile => tile.props['data-finder-category']), finderCategories);
+  assert.deepEqual(tiles(root), []);
 });
 
 test('the accessible help trigger opens and dismisses the named native dialog', t => {
@@ -410,6 +424,10 @@ test('the Finder labels a single available game and a single search match in the
   const { root } = renderFinder(t, [game]);
   const input = root.findByType('input');
   assert.equal(input.props.placeholder, 'Search All 1 Game');
+  const [category] = categoryTiles(root);
+  assert.equal(categoryTiles(root).length, 1);
+  assert.equal(category.props['aria-label'], 'Browse Cash Games: 1 Game');
+  assert.match(text(category), /View All 1 Game/);
   act(() => input.props.onChange({ target: { value: game.name } }));
   assert.equal(root.findByProps({ role: 'status' }).props.children, '1 Matching Game');
 });

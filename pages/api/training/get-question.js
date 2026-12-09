@@ -1,3 +1,5 @@
+import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
+import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * GET /api/training/get-question
@@ -22,7 +24,6 @@ import {
   sanitizeParam,
   withTiming,
   reconcileAnswerKey,
-  evaluateTrainingSpotWithHorseBrain,
 } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import {
@@ -67,265 +68,6 @@ import {
 import { verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
 import { fetchValidatedPioV31SpotById } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31Question, pioV31ReachedHoldings } from '../../../src/lib/training/pioV31Question.mjs';
-
-const PLO8_CURATED_HANDS = [
-  ['As', '2s', 'Kd', '3d'],
-  ['Ah', '2c', '4h', '5c'],
-  ['Ad', '3d', 'Qh', 'Jc'],
-  ['Ac', '2d', '5c', '6d'],
-  ['As', '3s', '4d', '7d'],
-  ['Ah', '2h', 'Ks', 'Qs'],
-];
-
-const PLO4_CURATED_HANDS = [
-  ['As', 'Ks', 'Qh', 'Jd'],
-  ['Ah', 'Kh', 'Tc', '9c'],
-  ['Ad', 'Kd', 'Qc', 'Jc'],
-  ['As', 'Ah', 'Ks', 'Kh'],
-  ['Qd', 'Qc', '7h', '7c'],
-  ['8h', '6c', '5d', '3h'],
-];
-
-const PLO5_CURATED_HANDS = [
-  ['As', 'Ks', 'Qh', 'Jd', 'Tc'],
-  ['Ah', 'Kh', 'Qc', 'Jc', '9d'],
-  ['Ad', 'Kd', 'Qh', 'Ts', '9s'],
-  ['As', 'Ah', 'Ks', 'Kh', 'Qd'],
-  ['Qd', 'Qc', '7h', '7c', 'Ac'],
-  ['8h', '6c', '5d', '3h', '2d'],
-];
-
-const PLO6_CURATED_HANDS = [
-  ['As', 'Ks', 'Qh', 'Jd', 'Tc', '9h'],
-  ['Ah', 'Kh', 'Qc', 'Jc', '9d', '8d'],
-  ['Ad', 'Kd', 'Qh', 'Ts', '9s', '8c'],
-  ['As', 'Ah', 'Ks', 'Kh', 'Qd', 'Jc'],
-  ['Qd', 'Qc', '7h', '7c', 'Ac', 'Kc'],
-  ['8h', '6c', '5d', '3h', '2d', '9c'],
-];
-
-const NLH_CURATED_HANDS = [
-  ['As', 'Kd'],
-  ['Ah', 'Kc'],
-  ['Ks', 'Qd'],
-  ['Ad', 'Jc'],
-  ['Qd', 'Qc'],
-  ['8h', '3d'],
-];
-
-const FALLBACK_NON_COLLIDING_DECK = [
-  'As', '2s', '3d', '4h', '5c', '6s', '7d', '8h', '9c', 'Ts', 'Jd', 'Qh', 'Kc',
-  'Ah', '2h', '3c', '4s', '5d', '6h', '7c', '8s', '9d', 'Th', 'Jc', 'Qs', 'Kd',
-  'Ad', '2d', '3s', '4c', '5h', '6c', '7s', '8d', '9h', 'Tc', 'Js', 'Qd', 'Kh',
-  'Ac', '2c', '3h', '4d', '5s', '6d', '7h', '8c', '9s', 'Td', 'Jh', 'Qc', 'Ks',
-];
-
-function dealNonCollidingHoleCards(basePreset, boardCards = [], holeCardsCount = 4) {
-  const boardSet = new Set(
-    (Array.isArray(boardCards) ? boardCards : [])
-      .map((c) => String(c || '').trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const chosen = [];
-  const chosenSet = new Set();
-  for (const card of Array.isArray(basePreset) ? basePreset : []) {
-    const clean = String(card || '').trim();
-    const lower = clean.toLowerCase();
-    if (clean.length === 2 && !boardSet.has(lower) && !chosenSet.has(lower)) {
-      chosen.push(`${clean[0].toUpperCase()}${clean[1].toLowerCase()}`);
-      chosenSet.add(lower);
-      if (chosen.length === holeCardsCount) return chosen;
-    }
-  }
-  for (const card of FALLBACK_NON_COLLIDING_DECK) {
-    const lower = card.toLowerCase();
-    if (!boardSet.has(lower) && !chosenSet.has(lower)) {
-      chosen.push(card);
-      chosenSet.add(lower);
-      if (chosen.length === holeCardsCount) return chosen;
-    }
-  }
-  return chosen.slice(0, holeCardsCount);
-}
-
-export function applyHorseBrainEnrichment(questionPayload, gameIdOrOpts = {}, reqQuery = {}) {
-  const question = questionPayload;
-  if (!question || typeof question !== 'object') return question;
-  const scenario = question.scenario && typeof question.scenario === 'object'
-    ? question.scenario
-    : {};
-
-  let gameId = null;
-  let level = question.level;
-  let rawVariantInput = null;
-  let rawBettingInput = null;
-  let rawFormatInput = null;
-
-  if (typeof gameIdOrOpts === 'string') {
-    gameId = gameIdOrOpts;
-    if (reqQuery && typeof reqQuery === 'object') {
-      if (reqQuery.level !== undefined) level = reqQuery.level;
-      rawVariantInput = reqQuery.variant;
-      rawBettingInput = reqQuery.bettingStructure;
-      rawFormatInput = reqQuery.format;
-    }
-  } else if (gameIdOrOpts && typeof gameIdOrOpts === 'object') {
-    gameId = gameIdOrOpts.gameId || reqQuery?.gameId || question.gameId;
-    if (gameIdOrOpts.level !== undefined) level = gameIdOrOpts.level;
-    else if (reqQuery?.level !== undefined) level = reqQuery.level;
-    rawVariantInput = gameIdOrOpts.variant ?? reqQuery?.variant;
-    rawBettingInput = gameIdOrOpts.bettingStructure ?? reqQuery?.bettingStructure;
-    rawFormatInput = gameIdOrOpts.format ?? reqQuery?.format;
-  }
-
-  const rawVar = String(rawVariantInput || scenario.variant || '').trim().toLowerCase();
-  const mappedVariant = ['plo8', 'omaha8', 'plo_hilo'].includes(rawVar)
-    ? 'plo8'
-    : ['plo6', 'omaha6'].includes(rawVar)
-      ? 'plo6'
-      : ['plo5', 'omaha5'].includes(rawVar)
-        ? 'plo5'
-        : ['plo4', 'omaha4', 'plo', 'omaha'].includes(rawVar)
-          ? 'plo4'
-          : (rawVar === 'nlh' || rawVar === 'holdem')
-            ? 'nlh'
-            : null;
-  const resolvedVariant = mappedVariant
-    || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh');
-
-  const normBettingRaw = String(rawBettingInput || scenario.bettingStructure || '').trim().toLowerCase();
-  const resolvedBettingStructure = ['no_limit', 'pot_limit', 'fixed_limit'].includes(normBettingRaw)
-    ? normBettingRaw
-    : String(resolvedVariant).startsWith('plo')
-      ? 'pot_limit'
-      : 'no_limit';
-
-  const normFormatRaw = String(rawFormatInput || scenario.format || '').trim().toLowerCase();
-  const resolvedFormat = ['cash', 'mtt', 'spins', 'hu', '9max'].includes(normFormatRaw)
-    ? normFormatRaw
-    : String(gameId || '').startsWith('mtt-')
-      ? 'mtt'
-      : String(gameId || '').startsWith('spins-')
-        ? 'spins'
-        : 'cash';
-
-  const expectedHoleCount = resolvedVariant === 'plo6' ? 6
-    : resolvedVariant === 'plo5' ? 5
-    : (resolvedVariant === 'plo4' || resolvedVariant === 'plo8') ? 4
-    : 2;
-
-  const boardCards = Array.isArray(question.boardCards)
-    ? question.boardCards
-    : Array.isArray(scenario.boardCards)
-      ? scenario.boardCards
-      : [];
-
-  let heroCards = Array.isArray(question.heroCards) ? [...question.heroCards] : [];
-  const presetPool = resolvedVariant === 'plo8' ? PLO8_CURATED_HANDS
-    : resolvedVariant === 'plo6' ? PLO6_CURATED_HANDS
-    : resolvedVariant === 'plo5' ? PLO5_CURATED_HANDS
-    : resolvedVariant === 'plo4' ? PLO4_CURATED_HANDS
-    : NLH_CURATED_HANDS;
-
-  const seedIdx = String(question.id || gameId || '')
-    .split('')
-    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-
-  if (
-    heroCards.length !== expectedHoleCount
-    || (resolvedVariant === 'plo8' && !scenario.hiLo && scenario.variant !== 'plo8')
-  ) {
-    const preset = presetPool[Math.abs(seedIdx) % presetPool.length];
-    heroCards = dealNonCollidingHoleCards(preset, boardCards, expectedHoleCount);
-  } else {
-    heroCards = dealNonCollidingHoleCards(heroCards, boardCards, expectedHoleCount);
-  }
-
-  let brainEval = null;
-  if (typeof evaluateTrainingSpotWithHorseBrain === 'function') {
-    try {
-      brainEval = evaluateTrainingSpotWithHorseBrain({
-        gameId,
-        variant: resolvedVariant,
-        bettingStructure: resolvedBettingStructure,
-        format: resolvedFormat,
-        street: scenario.street || (boardCards.length === 0 ? 'preflop' : boardCards.length === 3 ? 'flop' : boardCards.length === 4 ? 'turn' : 'river'),
-        heroCards,
-        boardCards: boardCards.length > 0 ? boardCards : undefined,
-        heroPosition: scenario.heroPosition || 'BTN',
-        villainPosition: scenario.villainPosition || 'BB',
-        pot: scenario.pot,
-        toCall: scenario.toCall,
-        stackDepth: scenario.stackDepth || scenario.heroStack || 100,
-        isPKO: Boolean(scenario.isPKO),
-        bountyBb: scenario.bountyBb,
-        isICM: Boolean(scenario.isICM || resolvedFormat === 'mtt'),
-        bubbleFactor: scenario.bubbleFactor,
-        villainStats: scenario.villainStats,
-      });
-    } catch (_enrichErr) {
-      brainEval = null;
-    }
-  }
-
-  const isPlo8 = resolvedVariant === 'plo8';
-  const plo8LowEvaluation = isPlo8
-    ? (brainEval?.plo8LowEvaluation || brainEval?.brainEvaluation?.plo8LowEvaluation || scenario.plo8LowEvaluation || null)
-    : (brainEval?.plo8LowEvaluation || null);
-  const engineModule = isPlo8
-    ? 'plo8-brain.js'
-    : (brainEval?.engineModule || brainEval?.brainEvaluation?.engineModule || scenario.brainEvaluation?.engineModule || null);
-
-  const mergedBrainEvaluation = brainEval?.brainEvaluation
-    ? {
-        ...brainEval.brainEvaluation,
-        ...(isPlo8 ? { engineModule: 'plo8-brain.js', hiLo: true, plo8LowEvaluation } : {}),
-        bettingStructure: resolvedBettingStructure,
-        format: resolvedFormat,
-      }
-    : (scenario.brainEvaluation
-      ? {
-          ...scenario.brainEvaluation,
-          ...(isPlo8 ? { engineModule: 'plo8-brain.js', hiLo: true, plo8LowEvaluation } : {}),
-          bettingStructure: resolvedBettingStructure,
-          format: resolvedFormat,
-        }
-      : (isPlo8
-        ? {
-            engineModule: 'plo8-brain.js',
-            variant: 'plo8',
-            hiLo: true,
-            plo8LowEvaluation,
-            bettingStructure: resolvedBettingStructure,
-            format: resolvedFormat,
-          }
-        : null));
-
-  return {
-    ...question,
-    heroCards,
-    variant: resolvedVariant,
-    bettingStructure: resolvedBettingStructure,
-    format: resolvedFormat,
-    plo8LowEvaluation,
-    ...(engineModule ? { engineModule } : {}),
-    ...(isPlo8 ? { hiLo: true } : {}),
-    scenario: {
-      ...scenario,
-      variant: resolvedVariant,
-      holeCardCount: heroCards.length,
-      bettingStructure: resolvedBettingStructure,
-      format: resolvedFormat,
-      plo8LowEvaluation,
-      ...(engineModule ? { engineModule } : {}),
-      ...(isPlo8 ? { hiLo: true } : {}),
-      ...(mergedBrainEvaluation ? { brainEvaluation: mergedBrainEvaluation } : {}),
-      madeHandCategory: brainEval?.madeHandCategory || scenario.madeHandCategory,
-      potLimitSizing: brainEval?.potLimitSizing || scenario.potLimitSizing,
-    },
-    level: level ?? question.level,
-  };
-}
 
 // ── Lazy DeterministicGTOEngine loader (off V31 hot path) ───────
 let _deterministicEnginePromise = null;
@@ -588,23 +330,37 @@ export default async function handler(req, res) {
         return res.status(404).json({ success: false, error: 'Game not found' });
       }
 
+      if (!trainingGameHasReviewedQuestions(gameId)) {
+        return res.status(422).json(trainingQuestionReviewUnavailableBody());
+      }
+
       // Get comprehensive game configuration
       const gameConfig = getGameConfig(gameId);
       const gameType = gameConfig.gameType; // 'cash', 'tournament', or 'sng'
       const preferredEngine = gameConfig.engine; // 'PIO', 'CHART', or 'SCENARIO'
       const sourceOfTruth = pioQueryService.getGameConfig(gameId)?.sourceOfTruth;
-      const buildCanonicalCandidate = (candidate, sourceRow = null, kindOverride = null) => buildTrainingCacheRow({
-        question: candidate,
-        questionId: sourceRow?.question_id || candidate?.id,
-        gameId,
-        questionKind: kindOverride || (preferredEngine === 'SCENARIO' ? 'SCENARIO'
-          : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
-        gameType: String(gameId).startsWith('mtt-') ? 'tournament'
-          : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
-        level,
-        generatedAt: sourceRow?.generated_at || new Date().toISOString(),
-        id: sourceRow?.id || null,
-      });
+      let rejectedForReview = false;
+      const buildCanonicalCandidate = (candidate, sourceRow = null, kindOverride = null) => {
+        const row = buildTrainingCacheRow({
+          question: candidate,
+          questionId: sourceRow?.question_id || candidate?.id,
+          gameId,
+          questionKind: kindOverride || (preferredEngine === 'SCENARIO' ? 'SCENARIO'
+            : sourceOfTruth === 'ICMIZER' ? 'CHART' : 'PIO'),
+          gameType: String(gameId).startsWith('mtt-') ? 'tournament'
+            : String(gameId).startsWith('spins-') ? 'sng' : 'cash',
+          level,
+          generatedAt: sourceRow?.generated_at || new Date().toISOString(),
+          id: sourceRow?.id || null,
+        });
+        try {
+          assertTrainingQuestionReviewed(row.question_data, applyDifficultyToQuestion(row.question_data, difficulty), gameId);
+        } catch (error) {
+          if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') rejectedForReview = true;
+          throw error;
+        }
+        return row;
+      };
 
       // Retry an already-registered ordinal from its immutable attempt
       // manifest before consulting the mutable serving cache. A refresh may
@@ -666,20 +422,7 @@ export default async function handler(req, res) {
           userId,
           delivery: recovered,
         });
-        const recoveredQuestion = (
-          requestedVariant
-          || requestedBettingStructure
-          || requestedFormat
-          || isDefaultPlo4Game(gameId)
-        )
-          ? applyHorseBrainEnrichment(recovered.questions[0], gameId, {
-              ...req.query,
-              level,
-              variant: requestedVariant || undefined,
-              bettingStructure: requestedBettingStructure || undefined,
-              format: requestedFormat || undefined,
-            })
-          : recovered.questions[0];
+        const recoveredQuestion = recovered.questions[0];
         const clientRecoveredQuestion = competitiveAntiCheat
           ? stripPreAnswerSolverIdentifiers(recoveredQuestion)
           : recoveredQuestion;
@@ -792,7 +535,8 @@ export default async function handler(req, res) {
             })
           : Promise.resolve({ data: [] });
 
-        const cachePromise = runTrainingPersistenceQuery(
+        const cachePromise = readReviewedTrainingQuestionCandidates(
+          gameId,
           () => {
             let query = getSupabase()
               .from('training_question_cache')
@@ -811,10 +555,10 @@ export default async function handler(req, res) {
             } else if (distinctMathCurriculumSuffix(gameId, requestedVariant || (isDefaultPlo4Game(gameId) ? 'plo4' : 'nlh'))) {
               query = query.order('generated_at', { ascending: false });
             }
-            return query.limit(50);
+            return query;
           },
-          { label: 'GetQuestion:cache-read' },
-        ).then((cachedResult) => ({ data: cachedResult?.data, error: null }))
+          { runQuery: (queryFactory) => runTrainingPersistenceQuery(queryFactory, { label: 'GetQuestion:cache-read' }) },
+        ).then((cachedResult) => ({ data: cachedResult?.data, error: cachedResult?.error || null }))
           .catch((cacheError) => ({ data: null, error: cacheError }));
 
         const [seenOutcome, cacheOutcome] = await Promise.all([seenPromise, cachePromise]);
@@ -1087,6 +831,7 @@ export default async function handler(req, res) {
       }
 
       if (!question) {
+        if (rejectedForReview) return res.status(422).json(trainingQuestionReviewUnavailableBody());
         const constrainedAttempt = gameMode === 'street' || handSelection !== 'all';
         return res.status(constrainedAttempt ? 422 : 404).json({
           success: false,
@@ -1146,6 +891,7 @@ export default async function handler(req, res) {
         });
       }
 
+      assertTrainingQuestionReviewed(question, question, gameId);
       let delivery;
       try {
         delivery = await prepareTrainingAttemptDelivery({
@@ -1173,21 +919,9 @@ export default async function handler(req, res) {
         }
         return res.status(503).json(trainingPersistenceUnavailableBody());
       }
-      let servedQuestion = delivery.questions[0];
-      if (
-        requestedVariant
-        || requestedBettingStructure
-        || requestedFormat
-        || isDefaultPlo4Game(gameId)
-      ) {
-        servedQuestion = applyHorseBrainEnrichment(servedQuestion, gameId, {
-          ...req.query,
-          level,
-          variant: requestedVariant || undefined,
-          bettingStructure: requestedBettingStructure || undefined,
-          format: requestedFormat || undefined,
-        });
-      }
+      // The signed, reviewed question is the final presentation. Variant
+      // adaptation must happen before review, never after the receipt is issued.
+      const servedQuestion = delivery.questions[0];
       try {
         await recordTrainingQuestionsServedForAttempt(getSupabase(), {
           userId,
@@ -1220,6 +954,9 @@ export default async function handler(req, res) {
         ...(activeDrillPack ? { drillPack: activeDrillPack } : {}),
       });
     } catch (error) {
+      if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') {
+        return res.status(422).json(trainingQuestionReviewUnavailableBody());
+      }
       console.warn('[Training] ✕ Get question error:', error);
       return res.status(500).json({ success: false, error: 'Internal server error' });
     }

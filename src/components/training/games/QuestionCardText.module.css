@@ -1,0 +1,7 @@
+.prompt { display: grid; gap: 10px; color: #f4f8ff; font-size: clamp(14px, 1.65vw, 17px); line-height: 1.65; text-align: left; }
+.prompt p { margin: 0; overflow-wrap: anywhere; }
+.prompt p:last-child { color: #9bdfff; font-weight: 800; }
+.cards { display: inline-flex; vertical-align: middle; align-items: center; gap: 3px; margin: 0 4px; white-space: nowrap; }
+.cards img { display: block; flex: 0 0 auto; width: 30px; height: 42px; object-fit: contain; image-rendering: auto; background: #fff; border: 0; border-radius: 3px; outline: none; box-shadow: none; filter: none; }
+.compact img { width: 25px; height: 35px; }
+@media (max-width: 600px) { .prompt { gap: 9px; line-height: 1.6; } }

@@ -1,3 +1,4 @@
+import { assertTrainingQuestionReviewed, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -472,9 +473,11 @@ async function readAttemptEvidence(attempt) {
     };
   }
   const canonicalQuestion = sealed.question;
+  assertTrainingQuestionReviewed(canonicalQuestion, canonicalQuestion, DAILY_GAME_ID);
   const servedQuestion = canonicalQuestion
     ? applyDifficultyToQuestion(canonicalQuestion, attempt.difficulty || 'standard')
     : null;
+  if (servedQuestion) assertTrainingQuestionReviewed(canonicalQuestion, servedQuestion, DAILY_GAME_ID);
   const answer = answerResult.data
     && String(answerResult.data.snapshot_key) === String(snapshotKey)
     && typeof answerResult.data.is_correct === 'boolean'
@@ -740,9 +743,11 @@ async function readRecoverablePriorScoredAttempt(userId, currentDailyId) {
           };
         }
         const canonicalQuestion = sealed.question;
+        assertTrainingQuestionReviewed(canonicalQuestion, canonicalQuestion, DAILY_GAME_ID);
         const servedQuestion = canonicalQuestion
           ? applyDifficultyToQuestion(canonicalQuestion, attempt.difficulty || 'standard')
           : null;
+        if (servedQuestion) assertTrainingQuestionReviewed(canonicalQuestion, servedQuestion, DAILY_GAME_ID);
         const feedback = postCompletionFeedback(servedQuestion, answer);
         if (!servedQuestion || !feedback) {
           return {
@@ -812,6 +817,7 @@ async function readPublicDailyQuestion(today, dailyId) {
  */
 async function servePublicDailyQuestion(res) {
   try {
+    if (!trainingGameHasReviewedQuestions(DAILY_GAME_ID)) return res.status(422).json(trainingQuestionReviewUnavailableBody());
     const today = getTodayCST();
     const dailyId = `daily-${today}`;
     const candidate = await readPublicDailyQuestion(today, dailyId);
@@ -833,6 +839,7 @@ async function servePublicDailyQuestion(res) {
       });
     }
     const servedQuestion = applyDifficultyToQuestion(candidate.question, 'standard');
+    assertTrainingQuestionReviewed(candidate.question, servedQuestion, DAILY_GAME_ID);
     return res.status(200).json({
       success: true,
       viewer: 'anonymous',
@@ -846,6 +853,7 @@ async function servePublicDailyQuestion(res) {
       expiresAt: tomorrowAtChicagoMidnight(today),
     });
   } catch (error) {
+    if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') return res.status(422).json(trainingQuestionReviewUnavailableBody());
     console.warn('[HandOfTheDay] Public read error:', error?.message || error);
     if (isTrainingPersistenceUnavailable(error)) {
       return res.status(503).json(trainingPersistenceUnavailableBody());
@@ -888,6 +896,7 @@ export default async function handler(req, res) {
     }
 
     try {
+      if (!trainingGameHasReviewedQuestions(DAILY_GAME_ID)) return res.status(422).json(trainingQuestionReviewUnavailableBody());
       const today = getTodayCST();
       const dailyId = `daily-${today}`;
       const dailyState = await readDailyRows(user.id, dailyId);
@@ -1075,6 +1084,7 @@ export default async function handler(req, res) {
         expiresAt: tomorrowAtChicagoMidnight(today),
       });
     } catch (error) {
+      if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') return res.status(422).json(trainingQuestionReviewUnavailableBody());
       console.warn('[HandOfTheDay] Error:', error?.message || error);
       if (isTrainingPersistenceUnavailable(error)) {
         return res.status(503).json(trainingPersistenceUnavailableBody());

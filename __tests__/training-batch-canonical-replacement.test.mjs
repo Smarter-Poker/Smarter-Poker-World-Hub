@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
+import { createTrainingReviewedCandidateReader } from '../src/lib/training/questionReviewGate.mjs';
+import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
 import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +26,16 @@ import {
   logTrainingAttestationCohortStage,
   TRAINING_ATTESTATION_COHORT_LOG_PREFIX,
 } from '../src/lib/training/trainingAttestationCohortDiagnostics.mjs';
+import { createSolverPolicyAnswer, createSolverPolicyKey, stablePolicyJson } from '../src/lib/training/solverPolicyContract.js';
+import { buildTrainingCacheRow, withPersistedCacheReceipt } from '../src/lib/training/cacheTruthPersistence.mjs';
+import { enforceTrainingQuestionContract } from '../src/lib/training/questionContract.mjs';
+import { trainingQuestionReviewFingerprints } from '../src/lib/training/questionReviewContract.mjs';
+import {
+  createEditorialReviewTestServices,
+  createInMemorySupabase,
+  invokeBatchPreload,
+  invokeGetQuestion,
+} from '../tests/helpers/trainingBatchPreloadHarness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nodeRequire = createRequire(import.meta.url);
@@ -54,6 +67,9 @@ function cacheRow(index, frequencies = { fold: 55, call: 45 }) {
   return {
     id: `cache-row-${index + 1}`,
     question_id: `question-${index + 1}`,
+    game_id: 'cash-001',
+    level: 1,
+    quality_status: 'active',
     generated_at: '2026-09-07T00:00:00.000Z',
     question_data: {
       id: `source-question-${index + 1}`,
@@ -80,6 +96,10 @@ function createHarness({
   attestationEligibleQuestionId = null,
   authenticatedUserId = '11111111-1111-4111-8111-111111111111',
   campaignIneligibleQuestionIds = [],
+  reviewedQuestionIds = null,
+  reviewRejectedQuestionIds = [],
+  duelQuestionIds = null,
+  cacheReadErrorAt = 0,
 }) {
   const captured = {
     buildAttempts: [],
@@ -93,6 +113,7 @@ function createHarness({
     continuationParentCalls: [],
     cohortDiagnostics: [],
     serverWarnings: [],
+    reviewedIdBatches: [],
   };
 
   const db = {
@@ -109,6 +130,7 @@ function createHarness({
       }
       if (table === 'training_question_cache') {
         let mode = 'read';
+        const filters = [];
         const query = {
           select() {
             if (mode === 'write') {
@@ -124,9 +146,18 @@ function createHarness({
             }
             return query;
           },
-          eq() { return query; },
-          in() { return query; },
-          limit() { captured.cacheReads += 1; return queryResult(cacheRows); },
+          eq(column, value) { filters.push((row) => row[column] === value); return query; },
+          in(column, values) {
+            if (column === 'question_id') captured.reviewedIdBatches.push([...values]);
+            filters.push((row) => values.includes(row[column]));
+            return query;
+          },
+          limit(count) {
+            captured.cacheReads += 1;
+            return captured.cacheReads === cacheReadErrorAt
+              ? Promise.resolve({ data: null, error: { code: '08006', message: 'Fixture cache read failed' } })
+              : queryResult(cacheRows.filter((row) => filters.every((filter) => filter(row))).slice(0, count));
+          },
           upsert(rows) {
             mode = 'write';
             captured.persistedRows = rows;
@@ -233,8 +264,27 @@ function createHarness({
         code: 'TRAINING_PERSISTENCE_UNAVAILABLE',
       }),
     },
+    // Isolated editorial admission for this source/persistence fixture.
+    '../../../src/lib/training/questionReviewGate.mjs': {
+      assertTrainingQuestionReviewed(question) {
+        if ((reviewedQuestionIds && !reviewedQuestionIds.includes(question.id)) || reviewRejectedQuestionIds.includes(question.id)) {
+          const error = new Error('Question Is Not Approved In This Isolated Selection Fixture.');
+          error.code = 'TRAINING_QUESTION_REVIEW_REQUIRED';
+          throw error;
+        }
+      },
+      readReviewedTrainingQuestionCandidates: reviewedQuestionIds
+        ? createTrainingReviewedCandidateReader({ contractVersion: 'training-question-review.1', reviews: reviewedQuestionIds.map((questionId) => ({
+          gameId: 'cash-001', questionId, questionFingerprint: 'f'.repeat(64), status: 'approved',
+        })) }) : readReviewedTrainingQuestionCandidates,
+      trainingGameHasReviewedQuestions: () => true,
+      trainingRoundReviewEligibility: () => ({ eligible: true }),
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
+    },
+    '../../../src/lib/training/difficultyQuestionContract.mjs': { applyDifficultyToQuestion: question => question },
     '../../../src/lib/training/gradingReceipt.mjs': {
       createTrainingSessionId: () => 'test-training-session',
+      verifyTrainingDuelToken: () => duelQuestionIds ? { gameId: 'cash-001', duelId: 'fixture-duel', questionIds: duelQuestionIds } : null,
     },
     '../../../src/lib/training/sessionAttemptContract.mjs': {
       trainingMasteryMinimum: () => 20,
@@ -386,6 +436,185 @@ async function invoke(harness, { count = '20', query = {}, auditUserId = null } 
   }
   return response;
 }
+
+function persistedConceptReviewFixture(count = 20) {
+  // Fictional arithmetic rows exercise the real curated authority shape. No
+  // production question or runtime approval is used by this isolated ledger.
+  const rows = Array.from({ length: count }, (_, index) => {
+    const id = `checksum-review-fixture-${index}`;
+    const options = [1, 2, 3, 4].map((offset, optionIndex) => ({
+      id: String.fromCharCode(97 + optionIndex), text: String(index + offset),
+    }));
+    const question = enforceTrainingQuestionContract({
+      id, gameId: 'psy-003', source: 'PSYCHOLOGY_BANK',
+      question: `Test-only arithmetic: what is ${index + 2} minus one?`,
+      scenario: { isPsychology: true, description: `Isolated arithmetic fixture ${index}.` },
+      options, correctAnswer: 'a', explanation: `${index + 2} minus one equals ${index + 1}.`,
+      answerKeyReconciled: true,
+      solverPolicy: createSolverPolicyAnswer({
+        key: createSolverPolicyKey({}), kind: 'curated', qualitySeal: 'CURATED',
+        node: { semantics: 'check_or_bet', actor: 'UNKNOWN' },
+        actions: options.map((option) => ({
+          id: option.id, family: option.id, label: option.text, frequency: option.id === 'a' ? 1 : 0,
+        })),
+        sourceArtifact: { system: 'PSYCHOLOGY_BANK', artifactId: id },
+        fallbackReason: 'authored_curated_policy',
+      }),
+    });
+    const row = buildTrainingCacheRow({
+      question, gameId: question.gameId, questionKind: 'SCENARIO', gameType: 'cash',
+      level: 1, generatedAt: '2026-12-09T00:00:00.000Z',
+    });
+    return {
+      ...row,
+      policy_checksum: createHash('sha256').update(stablePolicyJson(row.canonical_policy)).digest('hex'),
+    };
+  });
+  const questions = rows.map((row) => withPersistedCacheReceipt(row.question_data, row));
+  const ledger = {
+    contractVersion: 'training-question-review.1',
+    reviews: questions.map((question) => ({
+      reviewId: `test-only-${question.id}`, gameId: question.gameId, questionId: question.id,
+      status: 'approved', ...trainingQuestionReviewFingerprints(question),
+      reviewer: { id: 'test-only-fixture', name: 'Isolated Fixture Reviewer' },
+      reviewedAt: '2026-12-09T00:00:00.000Z',
+      evidence: {
+        kind: 'exact_arithmetic', reference: 'fixture://isolated-checksum-binding',
+        rationale: 'This isolated arithmetic fixture tests immutable review binding without approving runtime content.',
+        checks: { choices: true, answer: true, explanation: true, source: true },
+      },
+    })),
+  };
+  return { rows, questions, ledger };
+}
+
+test('persisted checksum binds the real initial batch and single review to snapshots and signed receipts', async (t) => {
+  const { rows, questions, ledger } = persistedConceptReviewFixture();
+  assert.ok(rows.every((row) => !Object.hasOwn(row.question_data, 'policyChecksum')),
+    'the persisted column must be the only checksum, matching the observed cache shape');
+  const editorialServices = await createEditorialReviewTestServices(ledger);
+  const authUserId = '11111111-1111-4111-8111-111111111111';
+  const secret = 'isolated-checksum-review-receipt-secret-not-for-production';
+  for (const invokeRoute of [invokeBatchPreload, invokeGetQuestion]) await t.test(
+    invokeRoute === invokeBatchPreload ? 'batch admission' : 'single admission', async () => {
+    const db = createInMemorySupabase({ tables: { training_question_cache: rows } });
+    const { response, serverLog } = await invokeRoute({
+      db, authUserId, editorialServices,
+      query: { gameId: 'psy-003', level: '1', count: '20', handSelection: 'all', difficulty: 'exact' },
+      env: { TRAINING_GRADING_RECEIPT_SECRET: secret },
+    });
+    assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }));
+    const delivered = response.body.questions || [response.body.question];
+    assert.equal(delivered.length, invokeRoute === invokeBatchPreload ? 20 : 1);
+    const snapshots = db.tables.get('training_question_snapshots');
+    assert.equal(snapshots.length, delivered.length);
+    for (const served of delivered) {
+      const snapshot = snapshots.find((row) => row.source_question_id === served.id);
+      const reviewed = questions.find((question) => question.id === served.id);
+      assert.deepEqual(trainingQuestionReviewFingerprints(snapshot.question_data), trainingQuestionReviewFingerprints(reviewed));
+      assert.equal(snapshot.question_data.policyChecksum, reviewed.policyChecksum);
+      const verified = editorialServices.receipt.verifyTrainingGradingReceipt(served._gradingContext.receipt, {
+        userId: authUserId, gameId: 'psy-003', canonicalQuestion: snapshot.question_data, secret,
+      });
+      assert.equal(verified.payload.snapshotKey, snapshot.snapshot_key);
+    }
+    },
+  );
+});
+
+test('persisted checksum normalization still refuses changed policy, source, explanation and checksum', async () => {
+  const { rows, ledger } = persistedConceptReviewFixture();
+  const editorialServices = await createEditorialReviewTestServices(ledger);
+  for (const mutate of [
+    (row) => { row.question_data.explanation += ' Changed instruction.'; },
+    (row) => {
+      row.canonical_policy.node.sourceNode = 'changed-fixture-node';
+      row.question_data.solverPolicy = structuredClone(row.canonical_policy);
+    },
+    (row) => {
+      row.canonical_policy.sourceArtifact.qualityStatus = 'changed-fixture-source';
+      row.question_data.solverPolicy = structuredClone(row.canonical_policy);
+    },
+    (row) => { row.policy_checksum = 'f'.repeat(64); },
+  ]) {
+    const changedRows = structuredClone(rows);
+    mutate(changedRows[0]);
+    const changedQuestion = withPersistedCacheReceipt(changedRows[0].question_data, changedRows[0]);
+    assert.throws(() => editorialServices.gate.assertTrainingQuestionReviewed(changedQuestion),
+      (error) => error.code === 'TRAINING_QUESTION_REVIEW_REQUIRED');
+    for (const invokeRoute of [invokeBatchPreload, invokeGetQuestion]) {
+      const db = createInMemorySupabase({ tables: {
+        training_question_cache: invokeRoute === invokeBatchPreload ? changedRows : [changedRows[0]],
+      } });
+      const { response } = await invokeRoute({
+        db, authUserId: '11111111-1111-4111-8111-111111111111', editorialServices,
+        query: { gameId: 'psy-003', level: '1', count: '20', handSelection: 'all', difficulty: 'exact' },
+      });
+      assert.equal(response.statusCode, 422, JSON.stringify(response.body));
+      assert.equal(response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+      assert.equal(db.calls.writes.length, 0, 'a changed reviewed candidate must fail before persistence');
+    }
+  }
+});
+
+test('a complete reviewed subset beyond the legacy candidate caps is selected with game and level filters intact', async () => {
+  // Editorial membership is synthetic; the actual route and bounded reader run.
+  const legacy = Array.from({ length: 160 }, (_, index) => cacheRow(index));
+  const otherLevel = Array.from({ length: 52 }, (_, index) => ({ ...cacheRow(index + 160), level: 2 }));
+  const otherGame = Array.from({ length: 5 }, (_, index) => ({ ...cacheRow(index + 212), game_id: 'mtt-001' }));
+  const reviewed = Array.from({ length: 20 }, (_, index) => cacheRow(index + 217));
+  const harness = createHarness({
+    cacheRows: [...legacy, ...otherLevel, ...otherGame, ...reviewed],
+    reviewedQuestionIds: [...otherLevel, ...otherGame, ...reviewed].map((row) => row.question_id),
+  });
+  const response = await invoke(harness, { query: { handSelection: 'all' } });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.count, 20);
+  assert.deepEqual(new Set(harness.captured.deliveredQuestions.map((question) => question.id)), new Set(reviewed.map((row) => row.question_id)));
+  assert.deepEqual(harness.captured.reviewedIdBatches.map((batch) => batch.length), [50, 27]);
+  assert.equal(harness.captured.buildAttempts.some((id) => legacy.some((row) => row.question_id === id)), false);
+});
+
+test('reviewed candidate IDs never bypass the final exact question review', async () => {
+  const cacheRows = Array.from({ length: 20 }, (_, index) => cacheRow(index));
+  const harness = createHarness({
+    cacheRows,
+    reviewedQuestionIds: cacheRows.map((row) => row.question_id),
+    reviewRejectedQuestionIds: ['question-1'],
+  });
+  const response = await invoke(harness, { query: { handSelection: 'all' } });
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(harness.captured.persistedRows.length, 0);
+  assert.equal(harness.captured.deliveredQuestions.length, 0);
+});
+
+test('a later reviewed-ID query failure cannot serve a partial batch', async () => {
+  const cacheRows = Array.from({ length: 60 }, (_, index) => cacheRow(index));
+  const harness = createHarness({ cacheRows, reviewedQuestionIds: cacheRows.map((row) => row.question_id), cacheReadErrorAt: 2 });
+  const response = await invoke(harness, { query: { handSelection: 'all' } });
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body.code, 'TRAINING_PERSISTENCE_UNAVAILABLE');
+  assert.equal(harness.captured.cacheReads, 2);
+  assert.equal(harness.captured.buildAttempts.length, 0);
+  assert.equal(harness.captured.persistedRows.length, 0);
+  assert.equal(harness.captured.deliveredQuestions.length, 0);
+});
+
+test('a signed duel with an unavailable original question never fills from another question', async () => {
+  const cacheRows = Array.from({ length: 10 }, (_, index) => cacheRow(index));
+  const harness = createHarness({
+    cacheRows,
+    reviewedQuestionIds: cacheRows.slice(0, 9).map((row) => row.question_id),
+    duelQuestionIds: cacheRows.map((row) => row.question_id),
+    generatedQuestions: Array.from({ length: 30 }, (_, index) => cacheRow(index + 100).question_data),
+  });
+  const response = await invoke(harness, { count: '10', query: { duelToken: 'fixture-token', handSelection: 'all' } });
+  assert.equal(response.statusCode, 422);
+  assert.equal(harness.captured.generateBatchCalls.length, 0);
+  assert.equal(harness.captured.persistedRows.length, 0);
+  assert.equal(harness.captured.deliveredQuestions.length, 0);
+});
 
 test('a failed canonical row build is replaced by a later valid surplus candidate', async () => {
   const harness = createHarness({ failedBuilds: 1 });

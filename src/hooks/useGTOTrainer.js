@@ -950,7 +950,7 @@ export default function useGTOTrainer(
         return null;
       }
       console.warn('[GTOTrainer] Fetch error:', err);
-      if (!throwOnError) setError(err.message);
+      if (!throwOnError) setError(err);
       if (throwOnError) throw err;
       return null;
     } finally {
@@ -1115,7 +1115,7 @@ export default function useGTOTrainer(
         assertSignedTrainingDelivery(payload, sessionIdOverride);
         return payload.questions;
       }
-      lastError = new Error(payload?.error || `Question reissue failed (${response.status})`);
+      lastError = trainingApiResponseError(payload, response, `Question reissue failed (${response.status})`);
       const retryable = response.status === 429 || response.status >= 500;
       if (!retryable || attempt === 2) break;
       await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
@@ -1145,28 +1145,22 @@ export default function useGTOTrainer(
     const sameSession = cachedQuestions.every(
       (question) => String(question?._gradingContext?.sessionId || '') === trainingSessionId,
     );
-    if (sameSession) {
-      return cachedPayload;
+    // A cached signature predates the current editorial ledger. Revalidate
+    // every cached pack on the server, including the same-session fast path.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Connect To The Internet To Verify These Questions Before Playing.');
     }
-
-    let recoveredQuestions = cachedQuestions;
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      recoveredQuestions = await reissueSignedQuestions(
-        cachedQuestions,
-        cachedSessionId,
-        effectiveLevel,
-        {
-          sessionKind: cachedSessionKind,
-          attemptId: cachedAttemptId,
-        },
-      );
-      await setOfflineQuestions(
-        gameId,
-        effectiveLevel,
-        recoveredQuestions,
-        userId,
-        offlineCacheContract,
-      );
+    const recoveredQuestions = await reissueSignedQuestions(
+      cachedQuestions,
+      cachedSessionId,
+      effectiveLevel,
+      { sessionKind: cachedSessionKind, attemptId: cachedAttemptId },
+    );
+    await setOfflineQuestions(
+      gameId, effectiveLevel, recoveredQuestions, userId, offlineCacheContract,
+    );
+    if (sameSession) {
+      return { ...cachedPayload, questions: recoveredQuestions, recovered: true };
     }
 
     // The database binds every persisted decision to the attempt's original
@@ -1539,7 +1533,8 @@ export default function useGTOTrainer(
             ? 'Training questions could not be delivered.'
             : 'Custom Training questions could not be delivered.',
         );
-        if (RECOVERABLE_ATTEMPT_START_CODES.has(responseError.code)) throw responseError;
+        if (RECOVERABLE_ATTEMPT_START_CODES.has(responseError.code)
+          || responseError.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') throw responseError;
         if (!isStandardSession || isBoundDrillSession) {
           throw responseError;
         }
@@ -1622,6 +1617,14 @@ export default function useGTOTrainer(
         recoverTerminalAttempt(err, effectiveLevel, requestLease);
         return;
       }
+      // Editorial rejection is terminal for this load. Do not revive a cached
+      // question or silently switch endpoints after the server withheld it.
+      if (err?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') {
+        setPreloadComplete(false);
+        setLoading(false);
+        setError(err);
+        return;
+      }
       if (!isCustomTrainerConfig(trainerConfig)) {
         const cachedQuestions = await getOfflineQuestions(
           gameId,
@@ -1656,6 +1659,12 @@ export default function useGTOTrainer(
             }
             throw new Error('A partial offline attempt cannot be resumed.');
           } catch (cacheContractError) {
+            if (cacheContractError?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') {
+              setPreloadComplete(false);
+              setLoading(false);
+              setError(cacheContractError);
+              return;
+            }
             console.warn('[GTOTrainer] Ignoring unsigned offline cache:', cacheContractError.message);
           }
         }
@@ -2034,6 +2043,8 @@ export default function useGTOTrainer(
         if (publicQuestion.explanation) setExplanation(publicQuestion.explanation);
         setShowFeedback(true);
         setLastSelectedAction(selectedOptionId);
+        setCurrentQuestion((active) => active?.id === publicQuestion.id
+          ? { ...active, selectedAnswer: selectedOptionId } : active);
         try {
           trainingSounds.play(isRetryCorrect ? 'correct' : 'incorrect');
         } catch (_) { /* non-critical audio */ }
@@ -2931,7 +2942,7 @@ export default function useGTOTrainer(
       setAnswerSaveRequiresRefresh(false);
       setAnswerSaveError(null);
       try {
-        await persistPendingAnswer(entry);
+        return await persistPendingAnswer(entry);
       } finally {
         if (submitAnswerInFlightRef.current === entry) submitAnswerInFlightRef.current = null;
       }
@@ -3158,31 +3169,28 @@ export default function useGTOTrainer(
     const pendingPersistence = pendingAnswerPersistenceRef.current;
 
     if (options && typeof options === 'object' && options.retry === true) {
+      const baseQ = currentQuestion || options.retryQuestion;
+      const reviewedAnswer = baseQ?.correctAnswer;
+      if (!showFeedback || typeof reviewedAnswer !== 'string'
+        || !baseQ?.options?.some((option) => option.id === reviewedAnswer)) {
+        setTransitionError({
+          kind: 'retry',
+          message: 'A Saved Reviewed Answer Is Required To Practice This Question.',
+        });
+        return;
+      }
       if (pendingPersistence) {
-        await Promise.resolve(persistPendingAnswer(pendingPersistence)).catch(() => {});
+        const saved = await persistPendingAnswer(pendingPersistence);
+        if (saved?.ok !== true || !isTrainingLeaseActive(transitionLease)) return;
       }
       pendingAnswerPersistenceRef.current = null;
       setAnswerSaveError(null);
       setTransitionError(null);
-      const baseQ = currentQuestion || options.retryQuestion;
-      if (baseQ) {
-        questionActivatedAtRef.current = Date.now();
-        setCurrentQuestion((prev) => {
-          const active = prev || baseQ;
-          const fallbackCorrect =
-            active?.correctAnswer ||
-            options?.retryQuestion?.correctAnswer ||
-            active?.scenario?.correctAnswer ||
-            active?.scenario?.brainEvaluation?.correctAnswer ||
-            active?.options?.[0]?.id ||
-            null;
-          return {
-            ...active,
-            ...(fallbackCorrect ? { correctAnswer: fallbackCorrect } : {}),
-            _retryCount: (Number(active?._retryCount) || 0) + 1,
-          };
-        });
-      }
+      questionActivatedAtRef.current = Date.now();
+      setCurrentQuestion((prev) => ({
+        ...(prev || baseQ),
+        _retryCount: (Number((prev || baseQ)?._retryCount) || 0) + 1,
+      }));
       setShowFeedback(false);
       setFeedbackResult(null);
       setLastSelectedAction(null);
@@ -3193,6 +3201,38 @@ export default function useGTOTrainer(
       ? await persistPendingAnswer(pendingPersistence)
       : { ok: true };
     if (!isTrainingLeaseActive(transitionLease)) return;
+
+    // Guided continuation owns exactly this hand. It cannot rotate a settings
+    // session, refresh into another question, complete a round, or fall through
+    // to the next hand. Keep the attempt state until ordinary settlement.
+    if (options?.continueOnly === true) {
+      if (persistenceResult?.ok !== true) {
+        setAnswerSaveError(persistenceResult?.error || 'Your Answer Could Not Be Saved. Retry Save To Continue.');
+        return;
+      }
+      const hand = multiStreetHandRef.current;
+      const answerId = String(currentQuestion?.id || '');
+      const folded = ['f', 'fold', 'simple_fold'].includes(lastSelectedAction);
+      if (!showFeedback || !isMultiStreetActive || !hand || hand.isComplete
+        || folded || Number(currentQuestion?._retryCount) > 0
+        || refreshRequiredQuestionIdsRef.current.has(answerId)) {
+        setTransitionError({ kind: 'continuation', message: 'This Branch Has No Reviewed Continuation Available Yet.' });
+        return;
+      }
+      pendingAnswerPersistenceRef.current = null;
+      setAnswerSaveError(null);
+      const advanced = await advanceToNextStreet();
+      if (!isTrainingLeaseActive(transitionLease)) return;
+      if (advanced === 'solver-boundary') {
+        setTransitionError({
+          kind: 'continuation',
+          message: 'This Branch Has No Reviewed Continuation Available Yet. Your Answer Is Saved.',
+        });
+      } else if (advanced !== true) {
+        setShowFeedback(true);
+      }
+      return;
+    }
 
     const answeredQuestionId = String(currentQuestion?.id || '');
     if (answeredQuestionId && refreshRequiredQuestionIdsRef.current.has(answeredQuestionId)) {
@@ -3237,7 +3277,6 @@ export default function useGTOTrainer(
     pendingAnswerPersistenceRef.current = null;
     setAnswerSaveError(null);
     let completedHandSummary = null;
-
     // ═══ MULTI-STREET: Try advancing street first ═══
     if (
       isMultiStreetActive &&
@@ -3407,6 +3446,7 @@ export default function useGTOTrainer(
       }
     }
   }, [
+    showFeedback,
     questionNumber,
     correctCount,
     preloadComplete,
@@ -3925,6 +3965,7 @@ export default function useGTOTrainer(
     // Multi-street state
     currentStreet,
     isMultiStreetActive,
+    canContinueCurrentHand: Boolean(isMultiStreetActive && multiStreetHandRef.current && !multiStreetHandRef.current.isComplete && !(Number(currentQuestion?._retryCount) > 0)),
     handSummary,
 
     // Completion state

@@ -303,7 +303,7 @@ test('3. CROSS-USER ISOLATION & TIMEOUT SAFETY LAWS: Outbox, trainingPresets, of
   assert.doesNotMatch(readText('src/lib/training/wave8Logic.mjs'), /\u2014/, 'wave8Logic.mjs must emit zero em dashes');
 });
 
-test('4. ARENA CORE, ERGONOMICS & COMPONENTS HARDENING LAWS: Zero dead CTAs, modifier-guarded hotkeys, Mistake Review zIndex, thumb-mode CSS, real spot props, zero banned chip colors', () => {
+test('4. ARENA CORE, ERGONOMICS & COMPONENTS HARDENING LAWS: Zero dead CTAs, modifier-guarded hotkeys, Mistake Review zIndex, removed thumb-mode controls, real spot props, zero banned chip colors', () => {
   const godMode = readText('src/components/training/GodModeArena.jsx');
   const router = readText('src/components/training/GameUIRouter.jsx');
   const udt = readText('src/components/training/games/UniversalDynamicTable.jsx');
@@ -335,8 +335,9 @@ test('4. ARENA CORE, ERGONOMICS & COMPONENTS HARDENING LAWS: Zero dead CTAs, mod
   assert.match(qCard, /e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey/, 'GTOQuestionCard must ignore modifier shortcuts');
   assert.match(perfTrends, /getAccessToken|getSessionToken/, 'useTrainingAnalytics must guard with access token before fetching /api/training/analytics');
   assert.doesNotMatch(blocker, /s:\s*['"]#e2e8f0['"]/, 'BlockerScorePanel spades on white card must use dark ink');
-  assert.match(css, /\.sp-arena-thumb-left/, 'training.css must define .sp-arena-thumb-left layout rules');
-  assert.match(css, /\.sp-arena-thumb-right/, 'training.css must define .sp-arena-thumb-right layout rules');
+  assert.doesNotMatch(css, /\.sp-arena-thumb-(?:left|right)/, 'removed Thumb Mode must not keep narrowing actions through stale styles');
+  assert.doesNotMatch(ergo, /Thumb Mode|sp_arena_thumb_mode|onThumbModeChange/, 'the owner removed Thumb Mode from the settings workflow');
+  assert.doesNotMatch(godMode, /arenaThumbMode|data-thumb-mode/, 'the Arena must not restore a removed thumb preference');
 });
 
 test('5. TRAINING PAGES HARDENING LAWS: Query handoffs, zero signed-out 401s, zero duplicate Head+SEOHead, zero raw fetch with Authorization, WCAG contrast, zero bare /auth/login', () => {

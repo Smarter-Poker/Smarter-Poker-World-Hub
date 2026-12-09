@@ -60,6 +60,7 @@ new Function('require', 'module', 'exports', compiledHeader)((name: string) => {
 const ApprovedHeaderSurface = headerModule.exports.default!;
 
 type Budget = { jsKb: number; lcpMs: number; converted: boolean };
+type LcpTimingDetails = { url: string; loadTime: number | null; renderTime: number | null };
 type BudgetFile = {
   routes: Record<string, Budget>;
   thirdParty: { metaPixel: { hosts: string[]; jsKb: number } };
@@ -133,7 +134,7 @@ for (const route of ROUTES) {
     // when nothing has painted yet, wait for the first paint (bounded) instead
     // of reading zero. Same browser, viewport and settle window otherwise.
     await page.addInitScript(() => {
-      const w = window as unknown as { __mobileBudgetLcp: number[]; __mobileBudgetLcpSupported: boolean };
+      const w = window as unknown as { __mobileBudgetLcp: number[]; __mobileBudgetLcpSupported: boolean; __mobileBudgetLcpDetails?: LcpTimingDetails };
       w.__mobileBudgetLcp = [];
       w.__mobileBudgetLcpSupported = false;
       try {
@@ -142,10 +143,27 @@ for (const route of ROUTES) {
           for (const e of list.getEntries()) {
             w.__mobileBudgetLcp.push(e.startTime);
             // Named in the failure message, so an LCP miss says WHAT painted last.
-            const el = (e as PerformanceEntry & { element?: Element | null; url?: string }).element;
-            const url = (e as PerformanceEntry & { url?: string }).url || '';
+            const entry = e as PerformanceEntry & { element?: Element | null; url?: string; loadTime?: number; renderTime?: number };
+            const el = entry.element;
+            const url = entry.url || '';
+            // Retain only the latest entry. Keep its complete URL in the browser
+            // solely to match Resource Timing; never log query values or userinfo.
+            w.__mobileBudgetLcpDetails = {
+              url,
+              loadTime: typeof entry.loadTime === 'number' && entry.loadTime > 0 ? entry.loadTime : null,
+              renderTime: typeof entry.renderTime === 'number' && entry.renderTime > 0 ? entry.renderTime : null,
+            };
+            let displayUrl = '';
+            if (url) {
+              try {
+                const parsed = new URL(url, location.href);
+                displayUrl = /^https?:$/.test(parsed.protocol)
+                  ? `${parsed.origin}${parsed.pathname}`.slice(-160)
+                  : `[${parsed.protocol} resource]`;
+              } catch { displayUrl = '[unavailable URL]'; }
+            }
             (w as unknown as { __mobileBudgetLcpWho?: string }).__mobileBudgetLcpWho =
-              `${el ? `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class') || '').slice(0, 80)}">` : '(detached)'}${url ? ` ${url.slice(-90)}` : ''}`;
+              `${el ? `<${el.tagName.toLowerCase()} class="${String(el.getAttribute('class') || '').slice(0, 80)}">` : '(detached)'}${displayUrl ? ` ${displayUrl}` : ''}`;
           }
         }).observe({ type: 'largest-contentful-paint', buffered: true });
         w.__mobileBudgetLcpSupported = true;
@@ -176,9 +194,45 @@ for (const route of ROUTES) {
     await page.waitForTimeout(300);
 
     const metrics = await page.evaluate(async () => {
-      const w = window as unknown as { __mobileBudgetLcp?: number[]; __mobileBudgetLcpSupported?: boolean };
+      const w = window as unknown as { __mobileBudgetLcp?: number[]; __mobileBudgetLcpSupported?: boolean; __mobileBudgetLcpDetails?: LcpTimingDetails };
       const lcpSupported = Boolean(w.__mobileBudgetLcpSupported);
       const lcp: number = w.__mobileBudgetLcp?.length ? w.__mobileBudgetLcp[w.__mobileBudgetLcp.length - 1] : 0;
+      // One navigation and one matching resource explain which phase was slow.
+      // These reads add no requests or waits and cannot change the budget result.
+      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      const details = w.__mobileBudgetLcpDetails;
+      const resource = details?.url
+        ? performance.getEntriesByName(details.url, 'resource').slice(-1)[0] as PerformanceResourceTiming | undefined
+        : undefined;
+      const resourceDetailsAvailable = !!resource && resource.requestStart > 0;
+      const crossOrigin = !!details?.url && new URL(details.url, location.href).origin !== location.origin;
+      const numberOrNull = (value: number | undefined | null) =>
+        typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
+      const timings = {
+        navigation: navigation ? {
+          responseStartMs: numberOrNull(navigation.responseStart),
+          responseEndMs: numberOrNull(navigation.responseEnd),
+          domContentLoadedMs: numberOrNull(navigation.domContentLoadedEventEnd),
+          loadEventEndMs: numberOrNull(navigation.loadEventEnd),
+        } : null,
+        lcpLoadTimeMs: numberOrNull(details?.loadTime),
+        lcpRenderTimeMs: numberOrNull(details?.renderTime),
+        renderTiming: details?.renderTime ? 'available'
+          : (crossOrigin ? 'unavailable_or_cross_origin_restricted' : 'unavailable'),
+        resource: resource ? {
+          timingAccess: resourceDetailsAvailable ? 'available'
+            : (crossOrigin ? 'cross_origin_details_unavailable' : 'details_unavailable'),
+          startTimeMs: numberOrNull(resource.startTime),
+          responseEndMs: numberOrNull(resource.responseEnd),
+          durationMs: numberOrNull(resource.duration),
+          requestStartMs: resourceDetailsAvailable ? numberOrNull(resource.requestStart) : null,
+          responseStartMs: resourceDetailsAvailable ? numberOrNull(resource.responseStart) : null,
+          transferBytes: resourceDetailsAvailable ? numberOrNull(resource.transferSize) : null,
+          encodedBodyBytes: resourceDetailsAvailable ? numberOrNull(resource.encodedBodySize) : null,
+          decodedBodyBytes: resourceDetailsAvailable ? numberOrNull(resource.decodedBodySize) : null,
+        } : null,
+        resourceStatus: resource ? 'recorded' : (details?.url ? 'not_recorded' : 'not_an_image'),
+      };
       const overflow = document.documentElement.scrollWidth - window.innerWidth;
       let smallText = 0;
       const smallTextNodes: string[] = [];
@@ -233,7 +287,7 @@ for (const route of ROUTES) {
           frameTop: frameRect.top, frameBottom: frameRect.bottom,
         };
       });
-      return { lcp, lcpSupported, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
+      return { lcp, lcpSupported, timings, overflow, smallText, tinyTargets, smallTextNodes, lcpElement, headerRemovals, headers, headerTargets };
     });
 
     await Promise.all(scriptMeasurements);
@@ -250,6 +304,7 @@ for (const route of ROUTES) {
     // One line per route on every run, pass or fail, so the job log shows how
     // much headroom each root has left before a change pushes it over.
     console.log(`[mobile-budget] ${route} js ${jsKb}/${budget.jsKb}KB (${Math.round((jsKb / budget.jsKb) * 100)}%) meta-pixel ${metaPixelKb.toFixed(1)}/${metaPixelAllowanceKb}KB lcp ${Math.round(metrics.lcp)}/${budget.lcpMs}ms (${Math.round((metrics.lcp / budget.lcpMs) * 100)}%)`);
+    console.log(`[mobile-budget-timing] ${route} ${metrics.lcpElement} ${JSON.stringify(metrics.timings)}`);
     if (jsKb >= budget.jsKb * 0.9) {
       // Within a tenth of the budget: name the five heaviest first-party scripts now, before it fails.
       for (const s of [...transfer.firstParty].sort((x, y) => (y.bytes || 0) - (x.bytes || 0)).slice(0, 5)) {
@@ -283,7 +338,7 @@ for (const route of ROUTES) {
     expect(jsKb, `${route} ships ${jsKb}KB of first-party JS (budget ${budget.jsKb}KB); heaviest:\n  ${heaviest}`).toBeLessThanOrEqual(budget.jsKb);
     expect(metrics.lcpSupported, `${route} ran in a browser without Largest Contentful Paint`).toBe(true);
     expect(metrics.lcp, `${route} never reported a Largest Contentful Paint`).toBeGreaterThan(0);
-    expect(metrics.lcp, `${route} LCP ${Math.round(metrics.lcp)}ms (budget ${budget.lcpMs}ms); last LCP element ${metrics.lcpElement}`).toBeLessThanOrEqual(budget.lcpMs);
+    expect(metrics.lcp, `${route} LCP ${Math.round(metrics.lcp)}ms (budget ${budget.lcpMs}ms); last LCP element ${metrics.lcpElement}; timings ${JSON.stringify(metrics.timings)}`).toBeLessThanOrEqual(budget.lcpMs);
     if (budget.converted) {
       expect(metrics.smallText, `${route} renders ${metrics.smallText} text nodes under 12px: ${metrics.smallTextNodes.join('; ')}`).toBe(0);
       expect(metrics.tinyTargets, `${route} has ${metrics.tinyTargets} tap targets under 44px`).toBe(0);

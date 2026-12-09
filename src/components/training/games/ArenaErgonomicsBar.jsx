@@ -2,7 +2,6 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { detectSessionFatigue } from '../../../lib/training/wave13Engines.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
-const THUMB_MODE_KEY = 'sp_arena_thumb_mode_v1';
 const HOTKEYS_KEY = 'sp_arena_custom_hotkeys_v1';
 
 const DEFAULT_HOTKEYS = Object.freeze({
@@ -12,29 +11,12 @@ const DEFAULT_HOTKEYS = Object.freeze({
   next: 'Enter',
 });
 
-const THUMB_MODES = [
-  { id: 'left', label: 'Left' },
-  { id: 'center', label: 'Center' },
-  { id: 'right', label: 'Right' },
-];
-
 const HOTKEY_FIELDS = [
   { key: 'fold', label: 'Fold Action' },
   { key: 'call', label: 'Check / Call Action' },
   { key: 'raise', label: 'Bet / Raise Action' },
   { key: 'next', label: 'Next Hand Advance' },
 ];
-
-function readStoredThumbMode() {
-  if (typeof window === 'undefined') return 'center';
-  try {
-    const raw = window.localStorage.getItem(THUMB_MODE_KEY);
-    if (raw === 'left' || raw === 'center' || raw === 'right') return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return 'center';
-}
 
 function readStoredHotkeys() {
   if (typeof window === 'undefined') return { ...DEFAULT_HOTKEYS };
@@ -61,12 +43,10 @@ function ArenaErgonomicsBarComponent({
   spotPromptText = '',
   verdictText = '',
   showFeedback = false,
-  onThumbModeChange = null,
   onHotkeysChange = null,
   onSaveAndReview = null,
   onResetCooldown = null,
 }) {
-  const [thumbMode, setThumbMode] = useState(readStoredThumbMode);
   const [commuteAudioEnabled, setCommuteAudioEnabled] = useState(false);
   const [hotkeyDrawerOpen, setHotkeyDrawerOpen] = useState(false);
   const [hotkeys, setHotkeys] = useState(readStoredHotkeys);
@@ -78,30 +58,12 @@ function ArenaErgonomicsBarComponent({
     && 'speechSynthesis' in window
     && typeof window.SpeechSynthesisUtterance === 'function';
 
-  // Notify parent of initial & updated thumbMode
-  useEffect(() => {
-    if (typeof onThumbModeChange === 'function') {
-      onThumbModeChange(thumbMode);
-    }
-  }, [thumbMode, onThumbModeChange]);
-
   // Notify parent of hotkey map
   useEffect(() => {
     if (typeof onHotkeysChange === 'function') {
       onHotkeysChange(hotkeys);
     }
   }, [hotkeys, onHotkeysChange]);
-
-  const handleSelectThumbMode = useCallback((mode) => {
-    setThumbMode(mode);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(THUMB_MODE_KEY, mode);
-      } catch {
-        // ignore storage errors
-      }
-    }
-  }, []);
 
   // Commute Audio: speak prompt before answer and verdict after grading
   useEffect(() => {
@@ -221,7 +183,6 @@ function ArenaErgonomicsBarComponent({
   return (
     <div
       data-arena-ergonomics="true"
-      data-thumb-mode={thumbMode}
       style={{
         display: 'grid',
         gap: 8,
@@ -241,40 +202,6 @@ function ArenaErgonomicsBarComponent({
           gap: 8,
         }}
       >
-        {/* One-Hand Thumb Mode */}
-        <div
-          style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
-          role="group"
-          aria-label="One-Hand Thumb Mode"
-        >
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8' }}>Thumb Mode:</span>
-          {THUMB_MODES.map((m) => {
-            const active = thumbMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={active}
-                data-thumb-mode-option={m.id}
-                onClick={() => handleSelectThumbMode(m.id)}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 6,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  background: active ? 'rgba(14, 165, 233, 0.28)' : 'rgba(30, 41, 59, 0.85)',
-                  border: `1px solid ${active ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)'}`,
-                  color: active ? '#f8fafc' : '#cbd5e1',
-                }}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
-
         {/* Commute Audio & Custom Hotkeys */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -294,7 +221,7 @@ function ArenaErgonomicsBarComponent({
               color: commuteAudioEnabled ? '#6ee7b7' : '#cbd5e1',
             }}
           >
-            {commuteAudioEnabled ? 'Commute Audio: On' : 'Commute Audio: Off'}
+            {commuteAudioEnabled ? 'Read Aloud: On' : 'Read Aloud: Off'}
           </button>
 
           <button

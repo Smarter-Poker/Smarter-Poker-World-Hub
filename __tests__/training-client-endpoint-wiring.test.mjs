@@ -186,7 +186,7 @@ test('failed manual transitions keep answer persistence and initial-load errors 
   const next = hook.slice(nextStart, nextEnd);
 
   assert.match(singleFetch, /if \(!throwOnError\) setError\(null\)/);
-  assert.match(singleFetch, /if \(!throwOnError\) setError\(err\.message\);\s*if \(throwOnError\) throw err/);
+  assert.match(singleFetch, /if \(!throwOnError\) setError\(err\);\s*if \(throwOnError\) throw err/);
   assert.match(hook, /kind: 'continuation'/);
   assert.match(next, /kind: 'completion'/);
   assert.match(next, /kind: 'next-hand'/);

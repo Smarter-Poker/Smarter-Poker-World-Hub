@@ -9,15 +9,22 @@ import { countLabel } from '../../lib/format/countLabel.mjs';
 import dialogStyles from './lobby/TrainingLobby.module.css';
 import styles from './TrainingFinder.module.css';
 
-const featured = ['cash-001', 'mtt-003', 'spins-001', 'psy-003'];
+const finderCategories = ['CASH', 'MTT', 'SPINS', 'PSYCHOLOGY'];
 
 export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, children }) {
   const [query, setQuery] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
-  const list = useMemo(() => {
-    if (query.trim()) return filterAndSortTrainingGames(games, { query }).map(({ game }) => game);
-    return featured.map(id => games.find(game => game.id === id)).filter(Boolean);
-  }, [games, query]);
+  const searching = Boolean(query.trim());
+  const list = useMemo(() => searching
+    ? filterAndSortTrainingGames(games, { query }).map(({ game }) => game)
+    : [], [games, query, searching]);
+  const categories = useMemo(() => finderCategories.map(id => ({
+    id,
+    label: LOBBY_CATEGORY_META[id].label,
+    count: games.filter(game => game.category === id).length,
+    path: `/hub/training/category/${id.toLowerCase()}`,
+    art: `/images/smarterdesign/headers/training-category-${id.toLowerCase()}-scene.webp`,
+  })).filter(category => category.count > 0), [games]);
 
   return (
     <div className={styles.home} data-training-finder="home">
@@ -50,22 +57,36 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
           <input type="search" aria-label="Search all training games" placeholder={`Search All ${countLabel(games.length, 'Game')}`}
             value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />
         </label>
-        {query.trim() && (
+        {searching && (
           <p role="status" className={styles.count}>
             {list.length ? countLabel(list.length, 'Matching Game') : 'No Matching Games'}
           </p>
         )}
-        <div className={styles.grid}>
-          {list.map(game => (
+        {!searching && <p className={styles.categoryHint}>Choose A Category To See Every Game</p>}
+        <div className={styles.grid} data-finder-view={searching ? 'search' : 'categories'}>
+          {searching ? list.map(game => (
             <button key={game.id} type="button" className={styles.tile}
               aria-label={`Open ${game.name}`} data-finder-game={game.id} onClick={() => onGame(game)}>
               <TrainingGameArt gameId={game.id} className={styles.cover}
-                sizes="(max-width: 640px) 46vw, 390px" loading={featured.includes(game.id) ? 'eager' : 'lazy'} />
+                sizes="(max-width: 640px) 46vw, 390px" loading="lazy" />
               <span className={styles.tileText}>
                 <strong>{game.name}</strong>
                 <span>{game.category === 'SPINS' ? 'Spins' : LOBBY_CATEGORY_META[game.category]?.label}</span>
               </span>
             </button>
+          )) : categories.map(category => (
+            <Link key={category.id} href={category.path} className={styles.tile}
+              aria-label={`Browse ${category.label}: ${countLabel(category.count, 'Game')}`}
+              data-finder-category={category.id}>
+              <img src={category.art} className={styles.cover} alt="" width="1080" height="500"
+                loading="eager" decoding="async" />
+              <span className={styles.tileText}>
+                <strong>{category.label}</strong>
+                <span className={styles.categoryCount}>
+                  View All {countLabel(category.count, 'Game')} <ChevronRight size={17} aria-hidden="true" />
+                </span>
+              </span>
+            </Link>
           ))}
         </div>
         <a className={styles.browse} href="/hub/training?tab=games" onClick={event => {
@@ -87,7 +108,7 @@ export default function TrainingFinderHome({ games, onGame, onBrowse, onWarmup, 
             onClick={() => setHelpOpen(false)}><X size={21} aria-hidden="true" /></button>
         </header>
         <div className={dialogStyles.dialogBody}>
-          <p>Search By Game Name Or Poker Topic. Open A Game To See The Drill And Start Playing.</p>
+          <p>Choose A Category To See All Of Its Games. Search By Game Name Or Poker Topic To Find A Specific Drill.</p>
           <p>All Games Opens The Full Catalog. Tools Has Preflop Charts And Labs. Study Plan Shows Your Next Practice Blocks. Progress Shows Your Results.</p>
           <p>Fix My Leaks Opens Your Personal Assistant For A Post-Session Review.</p>
         </div>

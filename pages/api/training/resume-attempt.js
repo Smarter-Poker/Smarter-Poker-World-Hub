@@ -1,3 +1,4 @@
+import { assertTrainingQuestionReviewed, trainingRoundReviewEligibility, TrainingQuestionReviewError, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -251,11 +252,17 @@ export default async function handler(req, res) {
     }
 
     const unanswered = hands.slice(answeredHands);
+    for (const { snapshot } of [...unanswered, ...(mayContinue ? latest : [])]) {
+      if (snapshot?.question_data) assertTrainingQuestionReviewed(snapshot.question_data, snapshot.question_data, attempt.game_id);
+    }
     if (unanswered.some(({ snapshot }) => !snapshotMatches(snapshot)
       || !isTrainingQuestionValid(snapshot.question_data)
       || !trainingQuestionCampaignEligibility(snapshot.question_data).eligible)) {
       return unsupported(res);
     }
+
+    const variety = trainingRoundReviewEligibility(hands.map(({ snapshot }) => snapshot.question_data));
+    if (!variety.eligible) throw new TrainingQuestionReviewError(variety.reason);
 
     const signDecision = (snapshot, handOrdinal, decisionOrdinal, receiptId) => prepareTrainingQuestionForDelivery({
       canonicalQuestion: snapshot.question_data,
@@ -297,6 +304,9 @@ export default async function handler(req, res) {
       questions: questions.map(withoutSolverIdentifiers),
     });
   } catch (error) {
+    if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') {
+      return res.status(422).json({ ...trainingQuestionReviewUnavailableBody(), state: 'review-required' });
+    }
     console.warn('[TrainingResume] Could not read or reseal the saved attempt:', error?.name);
     return fail(res, 503, 'unavailable', 'TRAINING_RESUME_UNAVAILABLE', 'Training recovery is temporarily unavailable. Try again.');
   }

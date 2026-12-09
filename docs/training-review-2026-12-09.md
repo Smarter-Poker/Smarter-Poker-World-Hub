@@ -1,0 +1,346 @@
+# Training Games: Question Review And Interface Repair
+
+## Scope And Delivery
+
+Checkout: `/workspace/scratch/8fbc104a1516/training-release`.
+Branch: `codex/training-vetting-release-20261209`.
+Initial base: `4d6117f2ab09a4bc60e2316c3053cc6e81b2116c`.
+Integrated protected main: `acba882c25ba39e136ca321c93f69a0347609eed`.
+This is World Hub application work with a bounded correction of twenty existing
+authored question-cache records. It changes no database schema, solver worker,
+engine release, financial record, historical attempt, or Poker Academy page.
+Poker Academy remains a separate workstream.
+
+The December 9 request covers the Training lobby, table, question presentation,
+results, guided hand continuation, and individual question approval. Publication
+uses the existing protected World Hub route and hub-vanguard project.
+
+## Requested Behavior And Maintained Repairs
+
+| Request | Implementation |
+| --- | --- |
+| Category artwork opens every game in its category | Full-tile Cash Games, Tournaments, Spins, and Mental Game links use the existing category routes, live catalog counts, pagination, search, and return navigation. |
+| One readable question | The duplicated subtitle is removed. Context, preflop with hero cards, board/action, and decision are separate paragraphs. Payout details are omitted unless the question concerns a pay jump. |
+| Actual cards | Prompt, results, and guided practice use the original Arena four-color card art with a same-art PNG fallback. Redundant suited/offsuit shorthand is removed. |
+| Round percentage | Progress counts completed opening hands. A retry or later signed street retains the already-completed percentage and cannot add an extra round slot. |
+| Compact toolbar | Settings, the current game summary, and Units fit the available width. Advanced controls are inside Settings. Thumb Mode and the Next Question Enter badge are removed. |
+| Clean table | Card glow is removed; pot/readout surfaces are opaque. Seat balances use recorded remaining chips, including folded seats. Actions sit above avatars. |
+| Distinct truthful stacks | The review contract requires a complete distinct starting-stack vector. The V31 materializer requires checksum-bound table-start records and replays actual contributions; it never fills missing seats from a shared maximum or randomizes solved stacks. |
+| Four choices | Only four distinct evidence-matched legal actions qualify. No choices are invented to pad a two- or three-action node. |
+| Tournament ante | Every tournament hand must include a recorded 1 BB big blind ante in stack, action, pot, and source evidence. Old solves are not relabeled. |
+| Scenario variety | Opening rounds reject repeated scenario identities and hero starting depths, including saved-manifest recovery. Changing only the holding does not create a new scenario. |
+| Premium results | One chrome/cobalt dialog presents the result, selected play, reviewed answer, and explanation. Advanced evidence is behind Study Details; Next Question is the primary action. |
+| Understandable hand practice | Play Through This Hand uses the current signed question and the normal answer API. It offers only an actual reviewed continuation of that hand, with explicit completion/unavailable states and idempotent Retry Save. |
+| Individual vetting | The trusted source ledger approves the exact question, choices, answer, explanation, and evidence fingerprint. Delivery, grading receipts, saved sessions, cache reissue, daily challenges, and continuation recheck it. |
+
+## Root Causes And Hardening
+
+The displayed prompt repeated its source text as a subtitle. The progress strip
+presented EV instead of completion. Legacy result tools filled the main feedback
+view, while the old full-hand popup supplied local heuristic actions and default
+holdings under a PioSOLVER label. Those local strategy substitutes are removed.
+
+The old V31 materializer reconstructed missing seat stacks from a symmetric solver
+cap. An effective cap is not a player's actual starting or remaining stack. The
+replacement requires `line_proof.table_start`, validates its artifact checksum,
+checks the complete seat map and ICM field mapping, and reconciles blind, ante,
+preflop, and current-street contributions. A capped bet is not called all-in when
+the recorded player still has chips.
+
+The existing Bubble Pressure question model used no ante and repeated 22.25 BB
+starts. The 1 BB ante changes the pot, balances, ranges, and solve inputs. For the
+owner's example, 2.25 + 2.25 + 0.5 + 1 is a 6 BB flop pot. After a 2.5 BB bet and
+raise to 7.5 BB, calling 5 BB costs 5/21 of the final pot in chip terms. That
+arithmetic alone does not establish the correct ICM action.
+
+Source validation and signed receipts previously did not establish individual
+editorial approval. The new ledger is independent of both. Revocations override
+old approvals and saved receipts. Runtime requests, browser caches, database
+quality flags, and environment switches cannot supply an approval.
+
+Additional connected defects fixed during verification: cached packs now require
+server reissue even within the same session; review-required errors never fall
+back to an old pack; guided continuation cannot advance to a new hand or pending
+configuration; retry practice requires an acknowledged reviewed answer; modal
+answers synchronize with the underlying table; and the table timer pauses while
+the guided dialog is open, including an already-queued expiry callback.
+
+## Review Workflow And Content Status
+
+The workflow and CLI are documented in [QUESTION-REVIEW.md](training/QUESTION-REVIEW.md).
+Candidate packets remain pending until their named reviewer has inspected every
+choice, answer, explanation, full action path, recorded balances, pot, utility
+model, artifact/node identity, convergence evidence, and path reachability.
+Changing the reviewed content or source requires a new review. Authored concept
+and exact-arithmetic questions have a separate honest evidence classification.
+
+**The ledger contains twenty individually reviewed, rewritten Cooler Cage
+concepts. This release does not certify the legacy solver catalog.** Complete
+canonical evidence and each question's actual review rationale are retained in
+[the December 9 review record](training/reviews/2026-12-09-cooler-cage.json).
+The review was performed by an independent AI agent and checked again against
+the exact stored canonical payload; it is not a human or licensed solver
+certificate. An unreviewed launch receives HTTP 422 /
+TRAINING_QUESTION_REVIEW_REQUIRED and the Questions Under Review screen.
+This implements the owner's requirement that no unvetted question reach a
+player; it does not establish a new playable bank for every game.
+
+A read-only December 9 production audit counted 54,684 active materialized rows:
+42,000 SOLVER_EXACT, 5,757 CHART_AUDITED, 6,829 CURATED, and 98
+SOLVER_DERIVED_RESPONSE. Of the exact rows, 766 had four choices and 1,200 recorded
+a 1 BB ante; none had the required complete distinct starting stacks. No existing
+materialized hand met the combined prerequisites. Standalone concepts require
+individual review separately. This audit does not prove that every underlying
+raw artifact is invalid.
+
+The serving consumer now understands bound full-table records. Today's V31
+producer/export/admission chain does not yet emit those records or the required
+ante inputs for these scenarios. Completing the new banks requires coordinated
+upstream support, a genuinely admitted input bundle, licensed solver execution,
+materialization, and individual review. No executable connection to the licensed
+M1/M2 solver host was established in this session. Historical completed worker
+heartbeats and the GitHub qualification workflow are not solver execution access.
+No legacy custom-solve shortcut or wider canary admission was activated.
+
+The existing JS/PostgreSQL difficulty contract is retained. Any difficulty that
+renames/groups the reviewed choices is refused. Broadening this later requires
+paired JS/SQL grading and receipt parity; forcing a different receipt difficulty
+is prohibited.
+
+## Verification
+
+Actual component browser checks passed at 375, 768, and 1280 CSS pixels. They
+covered four choices, the four-paragraph prompt, readable distinct balances,
+action positioning, opaque pot, no glow, correct and incorrect results,
+card-image fallback, keyboard dismissal, modal return, timer pause, save retry,
+and same-hand continuation. Category navigation was checked at 375 and 1280,
+including all pages and return paths. These used isolated interface fixtures,
+not approved production strategy and not a signed-in production session.
+
+After the selection fixes and clean integration of protected main, the Training
+authority command passed its 2 + 79 prerequisite tests and 1,096 main tests
+with zero failures or skips, including the ICM-wording and reviewed-subset
+regressions. The integrated source was tested at
+`5e7c3d18c56530da41dd69b4312c042f83ab0cc3`; this documentation-only evidence
+update follows that run. The earlier submitted candidate passed 1,087 main tests.
+Materializer, existing Pio serving, and runtime-supervisor checks passed 43/43.
+Scoped ESLint and whitespace checks passed. Initial Vercel packaging parity passed with
+234 build entries, 498 transitive dependencies, 4,514 application modules, and
+13,763 uploaded files below its 14,000-file limit.
+
+The first full application build's test stages passed, but its Next.js server
+webpack worker was killed by SIGKILL in the local runtime. A second compiler attempt used the existing production 4 GB heap ceiling,
+BUILD_CPUS=1, and supported local-cache compression, and was also killed by
+SIGKILL. No local full compilation success is claimed. Hosted build and browser
+gates must establish compilation before integration; the unresolved local compiler termination is distinct from the
+passing scoped tests. The SIGKILL signal alone does not prove an out-of-memory
+cause. Earlier environment failures were resolved by restoring
+committed sparse-checkout inputs and using the repository's required Python
+3.14 numerical dependencies; no source gate or dependency lock was weakened.
+The four new transitive test helpers are explicitly retained in .vercelignore.
+
+## Policy And Operation Record
+
+Policy 2.9 was freshly read again at 2026-12-09T18:40:17.304Z, together with AGENTS.md,
+CLAUDE.md, AGENT-PLAYBOOK.md, PUBLISHING.md, and the design standard/skill. Manifest:
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The initial candidate was submitted as draft PR #3820, head
+`bace3557849eabc33e14cc27d5e31d72d7be7cdf`, tree
+`953fad2c2408973b1da11390edb687695c26e45d`. Its normal pre-push checks passed,
+including TypeScript, source/merge-tree checks, UI copy, and packaging parity.
+Authenticated GitHub object transfer preserved the local tree byte for byte;
+the actual remote commit was fetched and checked through the normal pre-push
+hook before the branch ref moved. No hook or protected check was bypassed.
+Concurrent protected main advanced to
+`3a0054b1f5928e35849c06b2b63a7a33572451e0` with separate reward integrity work.
+Protected merge, production READY, health revision, and live behavior remain
+pending observations; this checkpoint does not claim them.
+
+The initial commit hook refused the standalone clone. Its 71 reviewed file hashes
+were preserved while creating a genuine linked release worktree; the task-owned
+dependencies moved with it without duplication or installation through a symlink.
+Normal hooks remain enabled. The common Git object store remains in the original
+clone, and the source checkpoint remains retained.
+
+The required PR browser job checks the Training lobby/footer/mobile budget and
+does not require a playable question. The separate manual full-hand and public
+Training certificates require real approved questions; the twenty standalone
+concepts do not qualify a solver full-hand certificate. The manual gameplay checks now require four distinct visible choices matching
+the actual signed response, and compare each seat with the recorded state.
+Duplicate/padded choices, absent signed data, inferred jams, equal invented
+stacks, and hidden folded balances fail. Helper and directly affected parity
+checks passed 21/21; helper and importing chart contracts passed 33/33. Both
+TypeScript specs parsed and the five-file ESLint check passed. These are local
+contract results, not a live gameplay certificate.
+
+## Hosted Checks And Connected Corrections
+
+On the initial candidate, hosted TypeScript and Vercel webpack build parity
+passed in Build Safety Gate run 48371957462. This establishes a hosted compiler
+result separately from the two local SIGKILL attempts. Required browser job
+148546279911 in run 48371957257 failed its News mobile LCP budget on all three
+attempts (3508, 3568, 3844 ms against 3500 ms). Training and Video Library
+passed their existing retries, so those results are recorded as timing
+fluctuations, not clean initial passes. The News implementation and browser
+configuration match successful PR #3818 exactly; its News LCP was 2240 ms.
+The successful runner was AWS/us-east-1 and this runner was Azure/eastus.
+That measured environment difference does not isolate the cause. The check
+now records bounded navigation, resource, and render timing evidence, labels
+unavailable cross-origin fields, and omits URL credentials/query values from
+logs. Failed mobile-budget reports are uploaded before the following browser
+invocation can overwrite them. The 58 applicable existing workflow contracts,
+TypeScript parsing, YAML parsing, ESLint, and whitespace checks pass. No
+performance budget, retry policy, wait, page content, or fixture is changed.
+
+Audit Marker Guard run 48371957483 correctly found two removed comments. The
+plain-language result explanation retains TRAIN-FB-COPY-1. The old
+TRAIN-ACTIONS-COUNT-1 deliberately padded choices and allowed binary exceptions,
+contrary to the owner's December 9 requirements; its registry entry is replaced
+by TRAIN-REVIEWED-ACTIONS-1 at the immutable reviewed-choice rendering. The
+workflow is unchanged. Its exact local scan passes all 123 registered markers.
+
+Pre-Deploy Safety Checks failed the unchanged unbatched-query ratchet on the
+new full-manifest snapshot read. All three snapshot-key reads now use the
+maintained selectInBatches helper, with the existing persistence wrapper
+inside every batch. Deadline, retry, error, and manifest checks remain intact.
+The unchanged query ratchet and 45 focused delivery/recovery/helper tests pass.
+
+The admission review also reproduced an approved-subset selection gap in the
+actual batch route: unreviewed rows could consume its pre-review candidate cap,
+preventing a complete reviewed subset later in the pool from being tried.
+Candidate selection now uses trusted nonrevoked review IDs in bounded 50-ID
+queries before database limits and sampling, while retaining exact
+review/source/round validation at delivery. Signed duels cannot fill an
+unavailable original question from an unrelated result. The focused real-route
+selection/review suite passes 101/101, including partial-query failure,
+revocation, warm-cache filtering, retained game/level limits, and final review
+refusal. This is a wiring correction for incremental individual approval, not
+approval of any existing production question.
+
+The coding executor briefly disconnected during these follow-ups. Reconnection
+was verified against the same branch, HEAD, eleven pending files, and normal
+hooks before work resumed; no remote publication or duplicate operation was
+attempted during the unknown local state.
+
+## December 9 Final Delivery Follow-Up
+
+After context resumption, the direct policy reader emitted policy 2.9 at
+2026-12-09T19:34:16.990Z with the same manifest hash recorded above. The full
+portable policies, AGENTS.md, CLAUDE.md, AGENT-PLAYBOOK.md,
+.agents/rules/00-agent-playbook.md, PUBLISHING.md, this checkpoint,
+training/QUESTION-REVIEW.md, SMARTERDESIGN.md and its skill, and the database
+migration-safety reference were freshly read. The current PR head is
+`caef460ce6e0f00b2fcbc0acd89760fe07d35687`; PR #3820 remains a draft while
+the connected fixes and exact-content approvals are being qualified.
+
+Initial cache admission omitted the persisted `policy_checksum` column, while
+final delivery added it. Since the review binds that checksum, the two forms
+had different fingerprints. `cacheQuestionFromRow` now hydrates the authoritative
+database column before the initial review, preserving all checksum and source
+checks. The regression failed first in both real batch and single routes;
+110 scoped tests passed after the repair. Mutated explanations, sources,
+policies and checksums remain refused.
+
+The Psychology presenter also supplied an invented table, equal 100 BB stacks,
+a 6.5 BB pot and default cards for standalone concepts. It now presents only
+the recorded vignette and four answers. Actual hand fields remain available
+when supplied. Pending answers disable the choices, and completion uses the
+shared completed-hand contract. Actual components passed phone, tablet and
+desktop checks at 375, 768 and 1280 pixels, including answer/reveal/retry/next,
+exit, empty states, recorded hand fields, 44-pixel targets and no overflow.
+
+The initial content review rejected eighteen of twenty sampled lessons for
+unsupported or ambiguous claims. All twenty were rewritten, individually
+reviewed again, and accepted after one ambiguous distractor was corrected.
+The independent review completed at 2026-12-09T19:28:40.452Z. The proposed
+canonical payload SHA-256 is
+`086d53902b859990e91ac2917a2481cc9f65c9100f5e216e6ab3fb6e1124da93`.
+
+A bounded twenty-row normal-trigger transaction was rehearsed and rolled back
+at 2026-12-09T19:36:37Z. Its exact SQL SHA-256 is
+`a21d2235d9de18d8796a8b8108a822d4bc0a4b1de7dcd88f6d9afd9c69cd0c33`.
+All source checks, actual trigger-derived checksums, three difficulty
+presentations and 240 PostgreSQL answer/difficulty combinations passed with no
+solver or measured-EV claims. Independent readback proved that the twenty old
+rows, forty snapshots, 192 attempt hands and 458 history events were unchanged
+after rollback. No schema or historical score was modified. Final installation
+and production publication are separate observations recorded below when proven.
+
+The real authored-bank regressions reconstruct the maintained source, match
+every actual review fingerprint, verify initial and persisted forms, and issue
+and verify all twenty receipts at all three difficulties using the runtime
+ledger. They also refuse altered choices, answer keys, explanations, sources,
+policies and checksums, and all ten remaining unreviewed Cooler Cage entries.
+Together with the bank contracts, this focused command passed 35/35 tests.
+
+Hosted caef checks passed TypeScript, webpack build parity and the required
+browser gate. CHECK 8 exposed stale layout expectations and an actual test
+isolation defect: its aggregate statically imports tests into a shared ESM
+graph, so a real review module loaded before the legacy geometry harness was
+cached ahead of the fixture hook. Explicitly bound fixture services now keep
+protocol tests isolated without changing runtime approval. Both real receipt
+and attempt modules were preloaded in the reproducer; the five affected full
+files passed 78/78 in the same graph. The real review rejection cases remain.
+
+The full shared CHECK 8 aggregate subsequently passed with 6,630 passes,
+zero failures and four existing unrelated PostgreSQL-version qualification
+skips (6,634 tests total); no Training tests were skipped. The actual command
+used the pinned Python 3.14.2 interpreter and
+`node --experimental-vm-modules --test __tests__/_test-guards-exist.test.mjs __tests__/training-question-review.test.mjs`.
+
+The twenty-row content correction committed exactly once at
+2026-12-09T19:47:49.760165Z. Its
+[executed SQL](../.agent/audits/2026-12-09-training-cooler-cage-content-repair.sql)
+retains the qualified function pins, old-row guards, normal triggers and bounded
+timeouts; the only executable difference from the rehearsal was COMMIT.
+[Independent installation evidence](training/reviews/2026-12-09-cooler-cage-installation.json)
+records twenty exact stored canonical matches, all twenty actual ledger
+admissions, all three presentations and 240 successful PostgreSQL grades.
+UUIDs, counters, usage timestamps, snapshots, attempts and event hashes were
+preserved. This data correction is already installed and must not be replayed.
+
+The ordinary source commit was `7590e9ba9383b1e03af28966b468c4a47b08614b`;
+protected main `acba882c25ba39e136ca321c93f69a0347609eed` then merged cleanly as
+`caef6b015ec147db75e57a37162a0b5bb7f7ab58`. The integrated Training authority
+command passed its prerequisites and all 1,106 main tests, zero failures or
+skips. Packaging parity passed with 237 build entries, 507 transitive
+dependencies, 4,517 application modules and 13,776 of 14,000 permitted upload
+files. Scoped ESLint and whitespace checks passed. Production application
+publication is still separate from the installed question data.
+
+The installed records were then exercised through both actual handlers with
+the real static ledger, source checks, receipt verifier and attempt logic,
+using only in-memory infrastructure and an ephemeral local signing key.
+[The retained handler evidence](training/reviews/2026-12-09-cooler-cage-handler-verification.json)
+records HTTP 200 with twenty unique questions from batch-preload and one from
+get-question for each of simple/grouped/exact. All 63 receipts, reviewed
+wording/choices, immutable snapshots and manifest ordinals verified. Responses
+exposed no answer, explanation, policy, frequency or EV evidence before grading.
+Both handlers refused an unreviewed mtt-001 request with HTTP 422 before any
+write or RPC. This proves connected handler behavior against installed content;
+it does not claim a signed-in production browser or production HTTP test.
+
+The existing manual `training-pushfold-live` workflow now has an explicit
+`training_concepts_only` input for one published Cooler Cage answer and Next.
+It retains the configured service identity, exact deployed-SHA checks, existing
+workflow/permissions and request guard, with completion, continuation and a
+second answer blocked in this mode. All twenty delivered IDs and choices are
+compared with the exact reviewed packets; acknowledgment, authored feedback,
+5% completion and the next four choices are checked. Its 31 local contracts,
+twenty packet-to-public-delivery guard checks, TypeScript/YAML parsing, ESLint
+and mode discovery passed. No signed-in production run is claimed from those
+local results. The available GitHub connector exposes job reads/reruns but no
+workflow-dispatch operation; no trigger, credential or permission workaround
+was introduced to manufacture that proof.
+
+The final resumed policy read completed at 2026-12-09T20:09:13.251Z on
+`e11cbd1062dd927be0bd7881081f425da06372ac`, with the same policy 2.9
+manifest and file hashes. All applicable references above were freshly read.
+The final inventory check found two stale test-coverage references after the
+manual concept test was added. The maintained generator refreshed only those
+references; no inventory counts or coverage requirements changed. The inventory
+and manual live-suite contracts then passed 32/32, with zero failures or skips.
+The corrected inventory SHA-256 is
+`e3e718443825091e9e89719c1268a1c664b8ebf0b721e8dc78f232e3a59fafb2`.
+The full shared CHECK 8 aggregate is being rerun on this final generated state;
+the prior interrupted/failing inventory attempt is not counted as a pass.

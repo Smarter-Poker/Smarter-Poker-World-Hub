@@ -47,6 +47,10 @@ on:
         description: Limit training-pushfold-live to the iPhone scrolling regression
         type: boolean
         default: false
+      training_concepts_only:
+        description: Limit training-pushfold-live to one reviewed Cooler Cage answer and Next Question
+        type: boolean
+        default: false
       reels_qa_setup_run:
         description: Exact private Reels QA setup run (successful for live checks, retained partial receipt for setup recovery)
         type: string
@@ -1610,6 +1614,7 @@ jobs:
     if: ${{ inputs.suite == 'training-pushfold-live' }}
     env:
       TRAINING_SCROLL_WEBKIT: ${{ inputs.training_scroll_webkit && '1' || '0' }}
+      TRAINING_CONCEPTS_ONLY: ${{ inputs.training_concepts_only && '1' || '0' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     concurrency:
@@ -1628,6 +1633,10 @@ jobs:
           DEPLOYED_SHA: ${{ inputs.expected_sha }}
         run: |
           echo "$DEPLOYED_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "expected_sha must be the full 40-character deployed commit SHA from /api/health"; exit 1; }
+          if [ "$TRAINING_CONCEPTS_ONLY" = 1 ] && [ "$TRAINING_SCROLL_WEBKIT" = 1 ]; then
+            echo "Select either concepts-only or scrolling-only verification, not both."
+            exit 1
+          fi
       - name: Verify training-pushfold-live guard
         run: node --test __tests__/training-pushfold-live-suite.test.mjs
       - name: Restore locked dependencies

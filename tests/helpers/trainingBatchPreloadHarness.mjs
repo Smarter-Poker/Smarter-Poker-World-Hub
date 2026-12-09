@@ -1,8 +1,11 @@
 /**
  * Drive the REAL `pages/api/training/batch-preload.js` handler in-process.
  *
- * Nothing under test is mocked. The route is compiled from source and given
- * its real application modules; only four infrastructure boundaries that
+ * Solver geometry, source authority, cache persistence and receipt signing
+ * use their real application modules. Editorial admission is explicitly
+ * isolated because these historical geometry fixtures are not a reviewed
+ * production corpus. The real empty-ledger API boundary has separate tests.
+ * The four infrastructure boundaries that
  * cannot exist in a unit process are replaced, and every one sits outside the
  * logic under test:
  *   - the Supabase client (an in-memory fake implementing exactly the
@@ -25,10 +28,20 @@ const nodeRequire = createRequire(import.meta.url);
 
 // Application sources import siblings without a file extension because
 // webpack resolves them in production. This hook performs that same extension
-// resolution for Node. It never substitutes a module's contents, and it leaves
-// CommonJS resolution inside node_modules alone.
+// resolution for Node. A single explicit test-only dependency binding isolates
+// editorial admission from the historical engine/geometry fixtures. It never
+// changes the runtime ledger or CommonJS resolution inside node_modules.
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (context.parentURL?.startsWith('file:')
+      && !context.parentURL.endsWith('/tests/helpers/trainingEditorialProtocolFixture.mjs')) {
+      const candidate = specifier.startsWith('file:')
+        ? fileURLToPath(specifier)
+        : specifier.startsWith('.') ? path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier) : null;
+      if (candidate === path.join(ROOT, 'src/lib/training/questionReviewGate.mjs')) {
+        return nextResolve(pathToFileURL(path.join(ROOT, 'tests/helpers/trainingEditorialProtocolFixture.mjs')).href, context);
+      }
+    }
     if ((specifier.startsWith('./') || specifier.startsWith('../'))
       && context.parentURL?.startsWith('file:')
       && !context.parentURL.includes('/node_modules/')) {
@@ -258,7 +271,7 @@ export async function loadRealBatchPreloadModule(db, { authUserId, privateNames 
   return loadQuestionRouteModule('batch-preload', db, { authUserId, privateNames });
 }
 
-async function loadQuestionRouteModule(route, db, { authUserId, privateNames = [] }) {
+async function loadQuestionRouteModule(route, db, { authUserId, privateNames = [], editorialServices = null }) {
   const compiled = compiledQuestionRoute(route);
   const dependencies = {
     '../../../src/lib/serverAuth': {
@@ -277,6 +290,16 @@ async function loadQuestionRouteModule(route, db, { authUserId, privateNames = [
     // Everything else is the real application module.
     dependencies[specifier] = { __esModule: true, ...await load(path.join('pages/api/training', specifier)) };
   }
+  // Admission regressions can bind a complete test-only ledger to the real
+  // review evaluator, delivery service and receipt signer. Legacy geometry
+  // fixtures retain their existing explicitly isolated editorial dependency.
+  if (editorialServices) {
+    for (const [specifier, service] of [
+      ['../../../src/lib/training/questionReviewGate.mjs', editorialServices.gate],
+      ['../../../src/lib/training/trainingAttemptDelivery.mjs', editorialServices.attempt],
+      ['../../../src/lib/training/gradingReceipt.mjs', editorialServices.receipt],
+    ]) dependencies[specifier] = { ...dependencies[specifier], ...service };
+  }
   const routeModule = { exports: {} };
   for (const name of privateNames) assert.match(name, /^[A-Za-z_$][\w$]*$/);
   const exposePrivate = privateNames
@@ -287,6 +310,81 @@ async function loadQuestionRouteModule(route, db, { authUserId, privateNames = [
     return dependencies[specifier];
   }, routeModule, routeModule.exports);
   return routeModule.exports;
+}
+
+/**
+ * Source/transport fixtures do not certify editorial admission. Bind that
+ * boundary explicitly instead of depending on a process-global resolve hook:
+ * CHECK 8 statically imports many suites in one graph and may already have
+ * loaded the real reviewer before this harness evaluates.
+ *
+ * The attempt module is compiled unchanged with explicit dependency bindings
+ * because its round review is a direct import, outside its receipt factory.
+ * Every source, policy, geometry, difficulty and persistence check stays real.
+ */
+export async function createEditorialProtocolTestServices() {
+  const gate = await import('./trainingEditorialProtocolFixture.mjs');
+  const receipts = await load('src/lib/training/gradingReceipt.mjs');
+  const receipt = receipts.createTrainingGradingReceiptService({
+    assertQuestionReviewed: gate.assertTrainingQuestionReviewed,
+  });
+  const filename = 'src/lib/training/trainingAttemptDelivery.mjs';
+  const compiled = nodeRequire('@babel/core').transformSync(
+    fs.readFileSync(path.join(ROOT, filename), 'utf8'),
+    {
+      babelrc: false,
+      configFile: false,
+      filename,
+      plugins: [nodeRequire('@babel/plugin-transform-modules-commonjs')],
+      sourceType: 'module',
+    },
+  ).code;
+  const dependencies = {
+    './questionReviewGate.mjs': { __esModule: true, ...gate },
+    './gradingReceipt.mjs': { __esModule: true, ...receipts, ...receipt },
+  };
+  for (const [, specifier] of compiled.matchAll(/\brequire\(["']([^"']+)["']\)/g)) {
+    if (dependencies[specifier]) continue;
+    const module = specifier.startsWith('.')
+      ? await load(path.join(path.dirname(filename), specifier))
+      : await import(specifier);
+    dependencies[specifier] = { __esModule: true, ...module };
+  }
+  const attemptModule = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)((specifier) => {
+    assert.ok(dependencies[specifier], `Unexpected attempt dependency: ${specifier}`);
+    return dependencies[specifier];
+  }, attemptModule, attemptModule.exports);
+  return { gate, receipt, attempt: attemptModule.exports };
+}
+
+/** An isolated ledger never changes the runtime approval file or database. */
+export async function createEditorialReviewTestServices(ledger) {
+  const review = await load('src/lib/training/questionReviewContract.mjs');
+  const gate = await load('src/lib/training/questionReviewGate.mjs');
+  const receipts = await load('src/lib/training/gradingReceipt.mjs');
+  const attempts = await load('src/lib/training/trainingAttemptDelivery.mjs');
+  const assertQuestionReviewed = (canonical, served = canonical, gameId = canonical?.gameId) => {
+    const verdict = review.evaluateTrainingQuestionReview(canonical, ledger, gameId);
+    if (!verdict.eligible) throw new gate.TrainingQuestionReviewError(verdict.reason);
+    if (!review.reviewedPresentationMatches(canonical, served)) {
+      throw new gate.TrainingQuestionReviewError('final_choices_differ_from_reviewed_choices');
+    }
+  };
+  const receipt = receipts.createTrainingGradingReceiptService({ assertQuestionReviewed });
+  return {
+    gate: {
+      assertTrainingQuestionReviewed: assertQuestionReviewed,
+      readReviewedTrainingQuestionCandidates: gate.createTrainingReviewedCandidateReader(ledger),
+      trainingGameHasReviewedQuestions: (gameId) => gate.reviewedTrainingQuestionCandidateIds(ledger, gameId).length > 0,
+      trainingRoundReviewEligibility: review.validateReviewedRoundVariety,
+    },
+    receipt,
+    attempt: attempts.createTrainingAttemptDeliveryService({
+      assertQuestionReviewed,
+      prepareQuestion: receipt.prepareTrainingQuestionForDelivery,
+    }),
+  };
 }
 
 export function createApiResponse() {
@@ -315,8 +413,9 @@ async function invokeQuestionRoute(route, {
   authUserId,
   env = {},
   diagnosticsPrefix = null,
+  editorialServices = null,
 }) {
-  const handler = (await loadQuestionRouteModule(route, db, { authUserId })).default;
+  const handler = (await loadQuestionRouteModule(route, db, { authUserId, editorialServices })).default;
   const response = createApiResponse();
   const previousEnv = {};
   const nextEnv = {

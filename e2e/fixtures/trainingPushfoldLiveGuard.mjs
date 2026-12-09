@@ -98,7 +98,7 @@ export function promptRaiserSeat(prompt) {
 /** The stack depth the prompt (or, failing that, the subtitle) states, in BB. */
 export function promptDepthBb(prompt, subtitle = '') {
   const text = String(prompt || '');
-  const stated = text.match(/(\d+(?:\.\d+)?)\s*BB\s+(?:stacks|effective)/i)
+  const stated = text.match(/(\d+(?:\.\d+)?)\s*BB\s+(?:stacks|effective|hero stack)/i)
     || text.match(/(?:with|at)\s+(\d+(?:\.\d+)?)\s*BB/i);
   if (stated) return { depth: Number(stated[1]), source: 'prompt' };
   const fromSubtitle = String(subtitle || '').match(/(?:^|[•·\-])\s*(\d+(?:\.\d+)?)\s*BB\b/i);
@@ -106,86 +106,77 @@ export function promptDepthBb(prompt, subtitle = '') {
   return { depth: NaN, source: 'none' };
 }
 
-/**
- * Judge the TABLE a push/fold question is drawn on: the right table size,
- * every seat on the chart depth, the all-in seat the prompt names, a pot that
- * holds the all-in, and no ICM tag. `facts` is what the spec read off the page.
- */
-export function pushfoldTableProblems(facts, game) {
+/** Compare every plate and recorded opponent action with the signed public deal. */
+export function recordedTableProblems(facts, deal) {
+  if (!deal?.signedDelivery) return ['missing signed server table state'];
   const problems = [];
+  const rows = Array.isArray(deal.stackVector) ? deal.stackVector : [];
+  const bb = Number(deal.bigBlindChips);
+  const seats = Array.isArray(facts?.seats) ? facts.seats : [];
+  if (!Number.isSafeInteger(bb) || bb <= 0 || rows.length !== deal.tableSize || rows.length < 2
+    || rows.some(row => !row.position || !Number.isInteger(row.stackChips) || row.stackChips <= 0
+      || !Number.isInteger(row.committedChips) || row.committedChips < 0 || row.committedChips > row.stackChips)
+    || new Set(rows.map(row => row.position)).size !== rows.length) return ['missing complete recorded seat balances'];
+  if (new Set(rows.map(row => row.stackChips)).size !== rows.length) problems.push('recorded starting stacks must be distinct');
+  if (facts?.questionId !== deal.questionId) problems.push('the table question differs from the signed server deal');
+  if (facts?.street !== deal.street || facts?.playerCount !== deal.tableSize || seats.length !== rows.length) problems.push('the felt street or seat count differs from the signed server deal');
+  const normalize = position => {
+    const seat = String(position || '').toUpperCase();
+    return deal.tableSize === 2 && ['BTN', 'BTN/SB', 'SB'].includes(seat) ? 'SB'
+      : deal.tableSize === 3 && seat === 'BTN/SB' ? 'BTN' : seat;
+  };
+  if (new Set(seats.map(seat => normalize(seat.position))).size !== rows.length) problems.push('the felt has duplicate or missing seat positions');
+  const history = Array.isArray(deal.actionHistory) ? deal.actionHistory : [];
+  for (const row of rows) {
+    const seat = seats.find(entry => normalize(entry.position) === normalize(row.position));
+    if (!seat) { problems.push(`missing recorded ${row.position} seat`); continue; }
+    const remainingBb = (row.stackChips - row.committedChips) / bb;
+    if (seat.stackBb == null || !Number.isFinite(Number(seat.stackBb)) || Math.abs(Number(seat.stackBb) - remainingBb) > 0.005) problems.push(`${row.position} remaining stack must be ${remainingBb} BB, found ${seat.stackBb}`);
+    if (seat.stackVisible !== true) problems.push(`${row.position} recorded balance is not visible, including folded seats`);
+    if (seat.hero !== (normalize(row.position) === normalize(deal.heroPosition))) problems.push(`${row.position} hero flag differs from the signed server deal`);
+    if (typeof row.active !== 'boolean' || seat.folded !== !row.active) problems.push(`${row.position} fold state differs from the recorded state`);
+    const recorded = history.findLast(entry => normalize(entry.position ?? entry.actor) === normalize(row.position));
+    const recordedAction = String(recorded?.action || (row.active === false ? 'fold' : '')).toLowerCase().replace(/[_ -]/g, '');
+    const shown = String(seat.actionText || '').toLowerCase();
+    // A Call choice never establishes that another player is all-in.
+    const allIn = row.allIn === true || recorded?.allIn === true || recordedAction === 'allin';
+    if (allIn && (row.active !== true || remainingBb !== 0)) problems.push(`${row.position} recorded all-in does not exhaust its actual stack`);
+    if (!seat.hero && /all[- ]?in/i.test(shown) !== allIn) problems.push(`${row.position} all-in badge differs from the recorded action`);
+    if (!seat.hero && !allIn && recordedAction && !shown.includes(recordedAction === 'fold' ? 'fold' : recordedAction)) problems.push(`${row.position} action badge differs from the recorded ${recordedAction} action`);
+    const amountBb = Number(recorded?.amount ?? recorded?.size ?? recorded?.amountBb);
+    if (!seat.hero && recorded && Number.isFinite(amountBb) && amountBb > 0
+      && !new RegExp(`\\b${String(amountBb).replace('.', '\\.')}\\s*BB\\b`, 'i').test(shown)) problems.push(`${row.position} action badge must show its recorded ${amountBb} BB amount`);
+  }
+  const totalCommittedBb = rows.reduce((sum, row) => sum + row.committedChips, 0) / bb;
+  const expectedCenter = deal.street === 'preflop' ? totalCommittedBb : Number(deal.pot);
+  if (facts?.pot == null || !Number.isFinite(Number(facts.pot)) || Math.abs(Number(facts.pot) - expectedCenter) > 0.005) problems.push(`center pot must be ${expectedCenter} BB from the recorded state, found ${facts?.pot}`);
+  if (deal.street !== 'preflop' && (facts?.livePot == null || !Number.isFinite(Number(facts.livePot)) || Math.abs(Number(facts.livePot) - totalCommittedBb) > 0.005)) problems.push(`pot including current bets must be ${totalCommittedBb} BB from recorded contributions`);
+  if (/^(mtt|spins)-/.test(String(facts?.gameId || '')) && (deal.bigBlindAnteChips !== bb || Number(deal.ante) !== 1)) problems.push('tournament state must record a 1 BB big blind ante');
+  return problems;
+}
+
+/** A chart game still proves its table, source line, ante and recorded balances. */
+export function pushfoldTableProblems(facts, game, deal) {
+  const problems = recordedTableProblems(facts, deal);
   const chip = String(facts?.tableChip || '');
   if (!chip.includes(game.tableChip)) problems.push(`expected the table chip to say ${game.tableChip}, found "${chip}"`);
   if (/heads[- ]?up/i.test(chip)) problems.push(`the table chip says heads-up for a ${game.playerCount}-handed game: "${chip}"`);
-  const seats = Array.isArray(facts?.seats) ? facts.seats : [];
-  if (seats.length !== game.playerCount) {
-    problems.push(`expected ${game.playerCount} seats on the felt, found ${seats.length}: ${seats.map((seat) => seat.position).join(', ')}`);
-  }
-  const { depth, source } = promptDepthBb(facts?.prompt, facts?.subtitle);
-  if (!Number.isFinite(depth)) {
-    problems.push(`neither the prompt nor the subtitle states the stack depth (prompt "${String(facts?.prompt || '').slice(0, 160)}", subtitle "${facts?.subtitle || ''}")`);
-    return problems;
-  }
-  if (source === 'subtitle' && !String(facts.subtitle).toLowerCase().startsWith(`${game.playerCount}-handed`)) {
-    problems.push(`the hand facts must name the ${game.playerCount}-handed table: "${facts.subtitle}"`);
-  }
-  if (Number(facts?.chartDepth) !== depth) problems.push(`the table is drawn for ${facts?.chartDepth} BB but the prompt says ${depth} BB`);
-  // Every plate shows what the seat started the hand with: the chart depth.
-  const wrongStacks = seats.filter((seat) => Number(seat.stackBb) !== depth);
-  if (wrongStacks.length > 0) {
-    problems.push(`every seat must show ${depth} BB, found: ${wrongStacks.map((seat) => `${seat.position} ${seat.stackBb} BB`).join(', ')}`);
-  }
-  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter((action) => action?.visible !== false);
-  const facingJam = actions.some((action) => pushfoldAnswerKind(action?.action, action?.label) === 'call');
-  const allInSeats = seats.filter((seat) => /all[- ]?in/i.test(String(seat.actionText || '')));
-  const pot = Number(facts?.pot);
+  if (facts?.playerCount !== game.playerCount) problems.push(`expected ${game.playerCount} seats on the felt, found ${facts?.playerCount}`);
+  const { depth } = promptDepthBb(facts?.prompt, facts?.subtitle);
+  const hero = deal?.stackVector?.find(seat => seat.position === deal.heroPosition);
+  if (!Number.isFinite(depth)) problems.push('neither the prompt nor the subtitle states the hero starting stack depth');
+  else if (!hero || Math.abs(depth - hero.stackChips / deal.bigBlindChips) > 0.005) problems.push('the prompt starting stack differs from the recorded hero stack');
   if (game?.facingRaise) {
-    // Resteal Wars: an earlier seat raised, nobody is all-in yet, and the
-    // hero's two answers are the re-jam and the fold.
     const named = promptRaiserSeat(facts?.prompt);
-    if (!named) problems.push(`the prompt does not say who raised: "${String(facts?.prompt || '').slice(0, 160)}"`);
-    if (String(facts?.chartNode || '') !== 'facing_raise') problems.push(`the table is drawn as "${facts?.chartNode || 'nothing'}", not facing a raise`);
-    if (facingJam) problems.push('facing a raise, but the answers are labelled as facing an all-in');
-    if (allInSeats.length > 0) problems.push(`facing a raise, but ${allInSeats.map((seat) => seat.position).join(', ')} is shown all-in`);
-    const raisers = seats.filter((seat) => /\braise\b/i.test(String(seat.actionText || '')));
-    if (raisers.length !== 1) {
-      problems.push(`expected exactly one raising seat, found ${raisers.length}: ${raisers.map((seat) => `${seat.position} "${seat.actionText}"`).join(', ') || 'none'}`);
-    } else {
-      const raiser = raisers[0];
-      if (named && raiser.position !== named) problems.push(`the prompt says ${named} raised but the felt shows ${raiser.position} raising`);
-      if (!new RegExp(`raise\\s+${String(game.raiseToBb).replace('.', '\\.')}\\s*BB`, 'i').test(raiser.actionText)) {
-        problems.push(`the raise badge must read RAISE ${game.raiseToBb} BB, found "${raiser.actionText}"`);
-      }
-      if (raiser.folded) problems.push(`the raising seat ${raiser.position} is drawn folded`);
-    }
-    if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the raiser, the prompt names ${named}`);
-    if (named && !new RegExp(`raises to ${game.raiseToBb} BB\\b`, 'i').test(facts.prompt)) problems.push(`the prompt must say the raise size is ${game.raiseToBb} BB`);
-    // Blinds 1.5 and the 1 BB ante, plus the raise less the blind the raiser had posted.
-    const expectedPot = Math.round((2.5 + game.raiseToBb - (named === 'SB' ? 0.5 : 0)) * 100) / 100;
-    if (named && Math.abs(pot - expectedPot) > 0.001) problems.push(`facing ${named}'s raise to ${game.raiseToBb} BB the pot must be ${expectedPot} BB, found ${facts?.pot}`);
-  } else if (facingJam) {
-    const named = promptOpenerSeat(facts?.prompt);
-    if (!named) problems.push(`the prompt does not say who moved all-in: "${String(facts?.prompt || '').slice(0, 160)}"`);
-    if (allInSeats.length !== 1) {
-      problems.push(`expected exactly one all-in seat, found ${allInSeats.length}: ${allInSeats.map((seat) => `${seat.position} "${seat.actionText}"`).join(', ') || 'none'}`);
-    } else {
-      const jammer = allInSeats[0];
-      if (named && jammer.position !== named) problems.push(`the prompt says ${named} moved all-in but the felt shows ${jammer.position} all-in`);
-      if (!new RegExp(`all[- ]?in\\s+${String(depth).replace('.', '\\.')}\\s*BB`, 'i').test(jammer.actionText)) {
-        problems.push(`the all-in badge must read ALL-IN ${depth} BB, found "${jammer.actionText}"`);
-      }
-      if (jammer.folded) problems.push(`the all-in seat ${jammer.position} is drawn folded`);
-    }
-    if (named && String(facts?.chartOpener || '') !== named) problems.push(`the table names ${facts?.chartOpener || 'nobody'} as the all-in seat, the prompt names ${named}`);
-    if (facts?.chartNode !== 'facing_jam') problems.push('the table must identify a facing-jam decision');
-    if (!(pot >= depth + 2)) problems.push(`facing a ${depth} BB all-in the pot must be at least ${depth + 2} BB, found ${facts?.pot}`);
-  } else {
-    if (allInSeats.length > 0) problems.push(`first in, but ${allInSeats.map((seat) => seat.position).join(', ')} is shown all-in`);
-    if (pot !== 2.5) problems.push(`first in, the pot is the blinds plus the 1 BB ante (2.5 BB), found ${facts?.pot}`);
+    const raise = deal?.actionHistory?.findLast(entry => /raise/i.test(String(entry.action)));
+    if (!named || named !== (raise?.position ?? raise?.actor)) problems.push('the prompt raiser differs from the recorded raise');
+    if (Number(raise?.amount ?? raise?.size ?? raise?.amountBb) !== game.raiseToBb) problems.push(`the recorded raise must be ${game.raiseToBb} BB`);
   }
+  const recordedJam = deal?.actionHistory?.findLast(entry => /all[-_ ]?in/i.test(String(entry.action)) || entry.allIn === true);
+  if (recordedJam && promptOpenerSeat(facts?.prompt) !== (recordedJam.position ?? recordedJam.actor)) problems.push('the prompt all-in actor differs from the recorded action');
   if (/\bICM\b/i.test(String(facts?.tableText || ''))) problems.push('the table shows an ICM tag on a chip-EV chart question');
-  if (/\bSPR\b/i.test(String(facts?.tableText || ''))) problems.push('the table shows an SPR number on an all-in-or-fold question');
-  const subtitle = String(facts?.subtitle || '');
-  if (subtitle.length > 80) problems.push(`the subtitle repeats the prompt (${subtitle.length} characters): "${subtitle.slice(0, 120)}"`);
+  if (/\bSPR\b/i.test(String(facts?.tableText || ''))) problems.push('the table shows an SPR number on a preflop chart question');
+  if (String(facts?.subtitle || '').length > 80) problems.push('the subtitle repeats the prompt');
   return problems;
 }
 
@@ -202,6 +193,13 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}) {
   if (SPEND_PATH.test(url.pathname)) return 'spend';
   if (url.origin === APP_ORIGIN && TRAINING_PLAY_WRITES.includes(url.pathname)) return 'training-play';
   return 'outside-write';
+}
+
+/** Narrow the concept proof to delivery and one answer, never completion/rewards. */
+export function conceptWriteAllowed(method, pathname, answerCount) {
+  if (method !== 'POST') return false;
+  if (['/api/training/get-question', '/api/training/reissue-questions'].includes(pathname)) return true;
+  return pathname === '/api/training/record-question' && answerCount === 0;
 }
 
 /**
@@ -229,36 +227,166 @@ export function pushfoldAnswerKind(dataAction, label) {
  * problems, each one naming what was actually found, so a single CI run says
  * what to fix. `facts` is what the spec read off the page.
  */
-export function pushfoldQuestionProblems(facts, game) {
-  const problems = [];
-  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter((action) => action?.visible !== false);
-  const kinds = actions.map((action) => pushfoldAnswerKind(action?.action, action?.label));
-  const visibleLabels = {
-    fold: /^fold(?=\s|\d|$)/i,
-    allin: /^all[- ]in(?=\s|\d|$)/i,
-    call: /^call\s+(?:\$[\d,.]+|[\d,.]+\s*(?:bb|chips))/i,
-  };
-  for (const [index, action] of actions.entries()) {
-    const kind = kinds[index];
-    const label = String(action.label || '').trim().replace(/^\d\s*/, '');
-    if (visibleLabels[kind] && (action.action !== kind || !visibleLabels[kind].test(label))) {
-      problems.push(`expected an explicit ${kind} action${kind === 'call' ? ' with its price' : ''}, found "${action.label}" (data-action ${action.action})`);
-    }
+const choiceText = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+
+/** Keep public fields only; never retain a grading token or private answer in evidence. */
+export function rememberPublicTrainingDeals(deals, payload) {
+  for (const question of Array.isArray(payload?.questions) ? payload.questions : [payload?.question]) {
+    if (!question?.id) continue;
+    const scenario = question.scenario || {};
+    const fields = ['street', 'pot', 'heroPosition', 'villainPosition', 'heroStack', 'villainStack',
+      'heroCommittedTotal', 'villainCommittedTotal', 'toCall', 'tableSize', 'bigBlindChips', 'bigBlindAnteChips', 'ante'];
+    deals.set(String(question.id), {
+      ...Object.fromEntries(fields.map(field => [field, scenario[field]])),
+      questionId: String(question.id),
+      signedDelivery: /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(question._gradingContext?.receipt || '')
+        && Boolean(question._gradingContext?.submissionId && question._gradingContext?.snapshotKey),
+      options: (Array.isArray(question.options) ? question.options : []).map(option => ({ id: choiceText(option?.id), text: choiceText(option?.text) })),
+      stackVector: (Array.isArray(scenario.stackVector) ? scenario.stackVector : []).map(({ position, stackChips, committedChips, active, allIn }) => ({ position, stackChips, committedChips, active, allIn })),
+      actionHistory: (Array.isArray(scenario.actionHistory) ? scenario.actionHistory : []).map(({ position, actor, action, amount, size, amountBb, allIn }) => ({ position, actor, action, amount, size, amountBb, allIn })),
+      ...(scenario.isPsychology === true ? {
+        gameId: question.gameId, level: question.level,
+        prompt: choiceText(question.question), description: choiceText(scenario.description),
+        context: choiceText(scenario.context), scenarioAction: choiceText(scenario.action),
+        source: question.source, sourceClassification: question.sourceClassification,
+        handOrdinal: question._gradingContext?.handOrdinal,
+        decisionOrdinal: question._gradingContext?.decisionOrdinal,
+        targetHands: question._gradingContext?.sessionTargetHands,
+        solverEvidenceAvailable: question._gradingContext?.solverEvidenceAvailable,
+        hasHandData: ['heroPosition', 'villainPosition', 'heroStack', 'villainStack', 'heroStackBb', 'villainStackBb', 'pot', 'stackDepth']
+          .some(field => scenario[field] != null && scenario[field] !== '')
+          || ['heroCards', 'boardCards', 'heroHand', 'board'].some(field =>
+            [question[field], scenario[field]].some(value => Array.isArray(value) ? value.length > 0 : Boolean(value)))
+          // Canonical curated policies can carry UNKNOWN/null seats. Those
+          // contain no recorded hand and must never become a displayed table.
+          || (scenario.stackVector || []).some(seat => (seat.position && seat.position !== 'UNKNOWN')
+            || seat.stackChips != null || seat.stackBb != null),
+        privateGradingExposed: ['correctAnswer', 'correctAnswerText', 'explanation', 'frequencies', 'gtoFrequencies', 'rawFrequencies', 'evData', 'actionEVs']
+          .some(field => Object.hasOwn(question, field))
+          || (question.options || []).some(option => ['frequency', 'ev', 'isCorrect'].some(field => Object.hasOwn(option, field))),
+      } : {}),
+    });
   }
-  const found = actions.map((action, index) => `${kinds[index]} (data-action ${action?.action || '?'}, "${action?.label || ''}")`).join(', ') || 'none';
-  if (actions.length !== 2) {
-    problems.push(`expected exactly two answer buttons, found ${actions.length}: ${found}`);
-  } else {
-    const other = kinds.filter((kind) => kind !== 'fold');
-    if (!kinds.includes('fold') || other.length !== 1 || !['allin', 'call'].includes(other[0])) {
-      problems.push(`expected fold plus all-in or fold plus call, found: ${found}`);
+}
+
+/** Observe successful real API responses on the page's own origin; no requests are mocked. */
+export function observePublicTrainingDeals(page) {
+  const deals = new Map();
+  page.on('response', async response => {
+    const url = new URL(response.url());
+    if (url.origin !== new URL(page.url()).origin || !['/api/training/get-question', '/api/training/batch-preload', '/api/training/reissue-questions'].includes(url.pathname) || !response.ok()) return;
+    rememberPublicTrainingDeals(deals, await response.json().catch(() => null));
+  });
+  return deals;
+}
+
+/** Four visible choices must be the four distinct choices in this signed delivery. */
+export function trainingChoiceProblems(facts, deal) {
+  if (!deal?.signedDelivery) return ['missing signed server choice delivery'];
+  const problems = [];
+  const options = Array.isArray(deal.options) ? deal.options : [];
+  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter(action => action?.visible !== false);
+  if (facts?.questionId !== deal.questionId) problems.push('the displayed choices belong to a different server question');
+  if (options.length !== 4 || new Set(options.map(option => choiceText(option.id))).size !== 4
+    || new Set(options.map(option => choiceText(option.text).toLowerCase())).size !== 4
+    || options.some(option => !choiceText(option.id) || !choiceText(option.text))) problems.push('server delivery must contain four distinct genuine options');
+  if (actions.length !== 4) problems.push(`expected exactly four answer buttons, found ${actions.length}`);
+  if (new Set(actions.map(action => choiceText(action.optionId))).size !== 4) problems.push('rendered option IDs are duplicated or missing');
+  for (const action of actions) {
+    const option = options.find(entry => entry.id === action.optionId);
+    if (!option) problems.push(`rendered option ${action.optionId || '(missing)'} is not in the signed delivery`);
+    else {
+      if (choiceText(action.choiceLabel) !== option.text) problems.push(`rendered label for ${option.id} differs from its server option`);
+      if (choiceText(action.ariaLabel) !== option.text.replace(/\bBB\b/g, 'big blinds')) problems.push(`accessible label for ${option.id} differs from its server option`);
     }
+    if (action.disabled === true) problems.push(`rendered option ${action.optionId} is disabled before answering`);
+  }
+  return problems;
+}
+
+/** Inspect each delivered concept without retaining its receipt or private answer. */
+export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
+  const problems = [];
+  if (!deal?.signedDelivery) return ['missing signed concept delivery'];
+  if (!reviewed || reviewed.id !== deal.questionId || reviewed.gameId !== 'psy-003') return ['concept is not in the reviewed Cooler Cage bank'];
+  if (deal.gameId !== 'psy-003' || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
+    || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
+  if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
+  if (deal.hasHandData || deal.privateGradingExposed) problems.push('standalone concept exposed hand data or private grading');
+  if (deal.prompt !== choiceText(reviewed.question) || deal.description !== choiceText(reviewed.scenario?.description)
+    || deal.context !== choiceText(reviewed.scenario?.context) || deal.scenarioAction !== choiceText(reviewed.scenario?.action)) problems.push('delivered question or scenario differs from its reviewed source');
+  const options = Array.isArray(deal.options) ? deal.options : [];
+  if (options.length !== 4 || new Set(options.map(option => option.id)).size !== 4
+    || new Set(options.map(option => choiceText(option.text).toLowerCase())).size !== 4
+    || options.some(option => !option.id || !option.text || !reviewed.options?.some(expected => expected.id === option.id && choiceText(expected.text) === option.text))) problems.push('concept needs four distinct choices matching the reviewed source');
+  return problems;
+}
+
+/** Compare the standalone screen with its signed delivery and reviewed source packet. */
+export function conceptQuestionProblems(facts, deal, reviewed, handOrdinal = 1) {
+  const problems = conceptDeliveryProblems(deal, reviewed, handOrdinal);
+  if (!deal?.signedDelivery || !reviewed) return problems;
+  const options = Array.isArray(deal.options) ? deal.options : [];
+  if (facts?.gameId !== 'psy-003' || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone Cooler Cage concept');
+  if (choiceText(facts?.prompt) !== deal.prompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
+  const text = choiceText(facts?.text);
+  for (const value of [deal.prompt, deal.description]) {
+    if (!value || text.split(value).length !== 2) problems.push('the question and recorded scenario must each appear once');
+  }
+  if (facts?.tableCount !== 0 || facts?.cardCount !== 0 || facts?.seatCount !== 0
+    || /\b(?:GTO|EV|PioSOLVER|solver|\d+(?:\.\d+)?\s*BB|BTN|CO)\b/i.test(text)) problems.push('standalone concept shows fabricated hand data or a solver claim');
+  const actions = Array.isArray(facts?.actions) ? facts.actions : [];
+  if (actions.length !== 4 || new Set(actions.map(action => action.optionId)).size !== 4) problems.push('the concept screen must show four distinct answer buttons');
+  for (const action of actions) {
+    if (!options.some(option => option.id === action.optionId && option.text === choiceText(action.choiceLabel))) problems.push('a displayed concept choice differs from the signed option');
+    if (action.visible !== true || action.disabled !== false || !Number.isFinite(action.height) || !Number.isFinite(action.width)
+      || action.height < 44 || action.width < 44) problems.push('a concept choice is hidden, disabled or below its touch target');
+  }
+  if (facts?.progress !== (handOrdinal - 1) * 5) problems.push('concept progress does not count completed questions');
+  if (facts?.viewportWidth !== 375 || facts?.overflow !== false) problems.push('concept screen does not fit the 375px viewport');
+  return problems;
+}
+
+/** Validate the real acknowledgment in memory; callers retain no binding IDs or tokens. */
+export function conceptAnswerProblems(payload, submission, reviewed) {
+  const problems = [];
+  if (payload?.success !== true || payload?.idempotentReplay !== false) problems.push('concept answer was not newly acknowledged');
+  for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
+    if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
+  }
+  if (submission?.gameId !== 'psy-003' || submission?.questionId !== reviewed?.id
+    || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
+    || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
+    || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true
+    || submission?.practiceOnly !== false || payload?.practiceOnly !== false) problems.push('answer acknowledgment is not the first normal concept decision');
+  if (!reviewed?.options?.some(option => option.id === submission?.selectedAnswer)
+    || payload?.evidence?.isCorrect !== (submission?.selectedAnswer === reviewed?.correctAnswer)
+    || payload?.feedback?.correctAnswer !== reviewed?.correctAnswer
+    || choiceText(payload?.feedback?.explanation) !== choiceText(reviewed?.explanation)) problems.push('answer verdict or explanation differs from the reviewed answer');
+  if (payload?.evidence?.solverVerified !== false || payload?.evidence?.evLossMeasured !== false
+    || payload?.feedback?.solverVerified !== false || Object.keys(payload?.feedback?.gtoFrequencies || {}).length
+    || payload?.evidence?.selectedFrequency != null || payload?.evidence?.optimalFrequency != null
+    || payload?.feedback?.frequencies != null || payload?.feedback?.rawFrequencies != null
+    || payload?.feedback?.evData != null || payload?.feedback?.actionEVs != null) problems.push('authored concept feedback claims solver or measured EV evidence');
+  return problems;
+}
+
+export function pushfoldQuestionProblems(facts, game, deal) {
+  const problems = trainingChoiceProblems(facts, deal);
+  const actions = (Array.isArray(facts?.actions) ? facts.actions : []).filter(action => action?.visible !== false);
+  if (!actions.some(action => pushfoldAnswerKind(action.action, action.label) === 'fold')) problems.push('the delivered preflop decision has no explicit Fold option to grade');
+  const visibleLabels = { fold: /^fold(?=\s|\d|$)/i, allin: /^all[- ]in(?=\s|\d|$)/i, call: /^call\s+(?:\$[\d,.]+|[\d,.]+\s*(?:bb|chips))/i };
+  for (const action of actions) {
+    const kind = pushfoldAnswerKind(action.action, action.label);
+    const label = String(action.label || '').trim().replace(/^\d\s*/, '');
+    if (visibleLabels[kind] && (action.action !== kind || !visibleLabels[kind].test(label))) problems.push(`expected an explicit ${kind} action${kind === 'call' ? ' with its price' : ''}, found "${action.label}" (data-action ${action.action})`);
   }
   if (Number(facts?.rangeInputs) !== 0) problems.push(`expected no slider, found ${facts?.rangeInputs} input[type=range]`);
   const presets = Array.isArray(facts?.sizingPresets) ? facts.sizingPresets : [];
   if (presets.length > 0) problems.push(`expected no sizing preset row, found: ${presets.join(', ')}`);
-  const stack = Number(facts?.heroStackBb);
-  if (!Number.isFinite(stack)) {
+  const hero = deal?.stackVector?.find(seat => seat.position === deal.heroPosition);
+  const stack = hero ? hero.stackChips / Number(deal.bigBlindChips) : NaN;
+  if (!Number.isFinite(Number(facts?.heroStackBb)) || !Number.isFinite(stack)) {
     problems.push(`could not read the hero stack (attribute "${facts?.heroStackAttribute ?? ''}", text "${facts?.heroStackText ?? ''}")`);
   } else if (stack < game.minStackBb || stack > game.maxStackBb) {
     problems.push(`expected a hero stack of ${game.minStackBb} to ${game.maxStackBb} BB, found ${stack} BB (text "${facts?.heroStackText ?? ''}")`);
@@ -326,7 +454,7 @@ export function solverAccountingProblems(felt, deal) {
       problems.push(`${name} should be ${expected}, found ${shown}`);
     }
   };
-  const street = new RegExp(`\\b${deal.street}\\s+(?:[2-9tjqka][chds]\\s+)+\\(([\\d.]+) BB Pot\\)`, 'i').exec(felt.prompt);
+  const street = new RegExp(`\\b${deal.street}\\b[^()]*\\(([\\d.]+) BB Pot\\)`, 'i').exec(felt.prompt);
   expectAmount('prompt street-start pot', street?.[1], deal.pot);
   expectAmount('center pot', felt.pot, deal.pot);
   const livePot = deal.pot + deal.heroCommittedTotal + deal.villainCommittedTotal;

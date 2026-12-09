@@ -9,10 +9,13 @@
  * scenario hash and a catalog hash has none, so every game fell back to
  * concept questions.
  *
- * NO LOGIC MOCKS, same boundary as the real-geometry attestation suite: the
+ * Same source/geometry boundary as the real-geometry attestation suite: the
  * real DeterministicGTOEngine with its runtime patches, SolverPolicyService,
  * the question and delivery contracts and the real `batch-preload` route. The
- * only substitution is the Supabase client. The catalog rows carry the
+ * infrastructure substitution is the Supabase client. Editorial admission is
+ * explicitly isolated by the shared test reviewer; this fixture is not an
+ * approved production pool. The real gate has separate refusal/revocation tests.
+ * The catalog rows carry the
  * production rows' ids, hashes, nodes, action codes, pot, stack, rake and tree
  * geometry (read 2026-11-29); the per-combo numbers are synthetic, with a
  * third of the combos outside the range as a real export has.

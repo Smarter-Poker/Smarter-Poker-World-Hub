@@ -183,7 +183,13 @@ test('3. HARDENING LAW: IndexedDB offline cache isolation & Training SEO JSON-LD
 test('4. HARDENING LAW: Wave 13 Arena UX, Flagship UI wiring, zero banned colors, zero em dashes, and Wave 13 E2E spec', () => {
   assert.match(readText('src/components/training/games/ArenaCounterfactualWhyPanel.jsx'), /data-counterfactual-why-panel="true"/);
   assert.match(readText('src/components/training/games/ArenaCounterfactualWhyPanel.jsx'), /data-equity-cdf-svg="true"/);
-  assert.match(readText('src/components/training/games/ArenaMultiStreetSimModal.jsx'), /data-multistreet-pio-modal="true"/);
+  const reviewedHand = readText('src/components/training/games/ArenaMultiStreetSimModal.jsx');
+  assert.match(reviewedHand, /data-reviewed-hand-dialog=\"true\"/);
+  assert.match(reviewedHand, /view.options.map\(\(option, index\)/);
+  assert.match(reviewedHand, /await onAnswer\(option.id\)/,
+    'guided play submits the exact current reviewed decision to the same grader');
+  assert.match(reviewedHand, /await onContinue\(\)/);
+  assert.doesNotMatch(reviewedHand, /deriveVillainAction|simulateVillainAction/);
   assert.match(readText('src/components/training/games/ArenaErgonomicsBar.jsx'), /data-arena-ergonomics="true"/);
   assert.match(readText('src/components/training/games/ArenaErgonomicsBar.jsx'), /data-commute-audio-toggle="true"/);
   assert.match(readText('src/components/training/FirstRunPlacementModal.jsx'), /data-first-run-placement="true"/);

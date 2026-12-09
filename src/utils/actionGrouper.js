@@ -326,15 +326,3 @@ export function resolveGroupedAction(selectedGroupId, actionMapping, gtoFrequenc
     }
     return bestAction;
 }
-
-/**
- * Calculate the combined frequency for a grouped action (for scoring).
- * If user picks "Medium Bet" which covers b50 (15%) and b66 (25%),
- * the total frequency is 40% — they played a "correct" range.
- */
-export function getGroupedFrequency(selectedGroupId, actionMapping, gtoFrequencies = {}) {
-    const mappedActions = actionMapping[selectedGroupId];
-    if (!mappedActions || mappedActions.length === 0) return gtoFrequencies[selectedGroupId] || 0;
-
-    return mappedActions.reduce((sum, actionId) => sum + (gtoFrequencies[actionId] || 0), 0);
-}

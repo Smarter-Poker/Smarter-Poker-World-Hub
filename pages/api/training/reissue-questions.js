@@ -1,3 +1,4 @@
+import { assertTrainingQuestionReviewed, trainingRoundReviewEligibility, TrainingQuestionReviewError, trainingQuestionReviewUnavailableBody } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -293,6 +294,9 @@ export default async function handler(req, res) {
           code: 'TRAINING_REISSUE_MANIFEST_INVALID',
         });
       }
+      for (const snapshot of snapshots) assertTrainingQuestionReviewed(snapshot.question_data, snapshot.question_data, gameId);
+      const variety = trainingRoundReviewEligibility(snapshots.map((snapshot) => snapshot.question_data));
+      if (!variety.eligible) throw new TrainingQuestionReviewError(variety.reason);
       const authorityFailure = snapshots
         .map((snapshot) => trainingQuestionCampaignEligibility(snapshot.question_data))
         .find((result) => !result.eligible);
@@ -356,6 +360,7 @@ export default async function handler(req, res) {
         questions,
       });
     } catch (error) {
+      if (error?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') return res.status(422).json(trainingQuestionReviewUnavailableBody());
       console.warn('[ReissueQuestions] Failed:', error?.message || error);
       if (isTrainingAttemptContractError(error)) {
         return res.status(error.status || 409).json({

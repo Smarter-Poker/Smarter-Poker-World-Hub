@@ -496,6 +496,7 @@ function GodModeArenaInner({
     // Multi-street state
     currentStreet,
     isMultiStreetActive,
+    canContinueCurrentHand,
     handSummary,
     // Actions
     submitAnswer,
@@ -784,7 +785,6 @@ function GodModeArenaInner({
   const [gameTreeData, setGameTreeData] = useState(null);
   const [adaptiveToast, setAdaptiveToast] = useState(null);
   const adaptiveToastTimerRef = useRef(null);
-  const [arenaThumbMode, setArenaThumbMode] = useState('center');
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
   const [earlySessionComplete, setEarlySessionComplete] = useState(false);
@@ -813,21 +813,6 @@ function GodModeArenaInner({
   const activeExploitPreset = String(
     initialConfig?.exploitPreset || trainerConfig?.exploitPreset || '',
   ).trim();
-
-  const multiStreetSeedSpot = useMemo(() => {
-    const scen = currentQuestion?.scenario || {};
-    const heroCards = currentQuestion?.heroCards || scen.heroCards || scen.heroHand || ['As', 'Kd'];
-    const boardCards = currentQuestion?.boardCards || scen.boardCards || scen.board || ['Kh', '8s', '3d'];
-    const potRaw = Number(scen.pot ?? currentQuestion?.potBb ?? 6.5);
-    const stackRaw = Number(scen.heroStack ?? scen.stackDepth ?? currentQuestion?.stackBb ?? 94);
-    return {
-      heroCards,
-      boardCards,
-      potBb: Number.isFinite(potRaw) && potRaw > 0 ? potRaw : 6.5,
-      stackBb: Number.isFinite(stackRaw) && stackRaw > 0 ? stackRaw : 94,
-      seed: `${gameId || 'arena'}-${questionNumber || 1}`,
-    };
-  }, [currentQuestion, gameId, questionNumber]);
 
   const ergonomicsPromptText = useMemo(() => {
     if (!currentQuestion) return '';
@@ -1384,6 +1369,7 @@ function GodModeArenaInner({
   if (error && !gameComplete && !currentQuestion) {
     const isAuthError = loadErrorCode === 'TRAINING_RESUME_AUTH'
       || error.toLowerCase().includes('auth') || error.toLowerCase().includes('401');
+    const awaitingReview = loadErrorCode === 'TRAINING_QUESTION_REVIEW_REQUIRED';
     const savedSessionUnavailable = ['TRAINING_RESUME_EXPIRED', 'TRAINING_RESUME_UNSUPPORTED', 'TRAINING_RESUME_NOT_FOUND'].includes(loadErrorCode);
     return (
       <div
@@ -1447,12 +1433,14 @@ function GodModeArenaInner({
               fontFamily: "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)",
             }}
           >
-            {isAuthError ? 'Sign In Required' : savedSessionUnavailable ? 'Saved session unavailable' : 'Connection Error'}
+            {isAuthError ? 'Sign In Required' : awaitingReview ? 'Questions Under Review' : savedSessionUnavailable ? 'Saved Session Unavailable' : 'Connection Error'}
           </h2>
           <p role="alert" style={{ color: '#bdd0e2', fontSize: 14, lineHeight: 1.6, margin: '0 0 24px' }}>
             {isAuthError
               ? 'You need to be signed in to access GTO training. Sign in to track your progress and compete on leaderboards.'
-              : error}
+              : awaitingReview
+                ? 'This Game Is Waiting For Individually Reviewed Questions. Each Hand Must Pass Its Poker, Accounting, And Answer Review Before You Can Play It.'
+                : error}
           </p>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             {isAuthError && (
@@ -1477,7 +1465,7 @@ function GodModeArenaInner({
                 Sign In
               </button>
             )}
-            {!isAuthError && (
+            {!isAuthError && !awaitingReview && (
               <button type="button" className="sd-button sd-primary" onClick={savedSessionUnavailable ? retryLevel : handleRetryLoad}>
                 {savedSessionUnavailable ? 'Start a new session' : 'Try Again'}
               </button>
@@ -4713,8 +4701,6 @@ function GodModeArenaInner({
           {gamePhase === 'playing' && (
             <motion.div
               key="playing"
-              data-thumb-mode={arenaThumbMode}
-              className={`sp-arena-thumb-${arenaThumbMode}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -4903,7 +4889,7 @@ function GodModeArenaInner({
                           color: '#38bdf8',
                         }}
                       >
-                        Play Full Hand Vs. Pio
+                        Play Through This Hand
                       </button>
                     </div>
                   )}
@@ -4912,7 +4898,6 @@ function GodModeArenaInner({
                     spotPromptText={ergonomicsPromptText}
                     verdictText={ergonomicsVerdictText}
                     showFeedback={showFeedback}
-                    onThumbModeChange={setArenaThumbMode}
                     onHotkeysChange={setCustomHotkeys}
                     onSaveAndReview={handleFatigueSaveAndReview}
                   />
@@ -4921,11 +4906,17 @@ function GodModeArenaInner({
                   <ArenaMultiStreetSimModal
                     isOpen={showMultiStreetSim}
                     onClose={handleCloseMultiStreetSim}
-                    heroCards={multiStreetSeedSpot.heroCards}
-                    boardCards={multiStreetSeedSpot.boardCards}
-                    potBb={multiStreetSeedSpot.potBb}
-                    stackBb={multiStreetSeedSpot.stackBb}
-                    seed={multiStreetSeedSpot.seed}
+                    question={currentQuestion}
+                    onAnswer={handleSubmitAnswer}
+                    onRetrySave={retryAnswerPersistence}
+                    canRetrySave={answerSaveCanRetry}
+                    onContinue={() => nextQuestion({ continueOnly: true })}
+                    showFeedback={showFeedback}
+                    feedbackResult={feedbackResult}
+                    explanation={explanation}
+                    isMultiStreetActive={canContinueCurrentHand}
+                    busy={loading || answerSavePending || transitionRetrying}
+                    error={answerSaveError || transitionError?.message || ''}
                   />
                 )}
                 {answerSaveNotice}
@@ -5018,11 +5009,17 @@ function GodModeArenaInner({
             <ArenaMultiStreetSimModal
               isOpen={showMultiStreetSim}
               onClose={handleCloseMultiStreetSim}
-              heroCards={multiStreetSeedSpot.heroCards}
-              boardCards={multiStreetSeedSpot.boardCards}
-              potBb={multiStreetSeedSpot.potBb}
-              stackBb={multiStreetSeedSpot.stackBb}
-              seed={multiStreetSeedSpot.seed}
+              question={currentQuestion}
+              onAnswer={handleSubmitAnswer}
+              onRetrySave={retryAnswerPersistence}
+              canRetrySave={answerSaveCanRetry}
+              onContinue={() => nextQuestion({ continueOnly: true })}
+              showFeedback={showFeedback}
+              feedbackResult={feedbackResult}
+              explanation={explanation}
+              isMultiStreetActive={canContinueCurrentHand}
+              busy={loading || answerSavePending || transitionRetrying}
+              error={answerSaveError || transitionError?.message || ''}
             />
           )}
           {answerSaveNotice}

@@ -2,13 +2,18 @@
  * Phase 6F: real-geometry regression for the production attestation
  * continuation cohort (cash-002 Level 8, `public-three-quarter-pot-aggression-v1`).
  *
- * NO LOGIC MOCKS. Every module under test is the real one: the 17k-line
+ * Every solver/geometry module under test is the real one: the 17k-line
  * DeterministicGTOEngine, its runtime patches, SolverPolicyService, the v2
  * bridge, the question and difficulty contracts, the continuation eligibility
  * resolver, cache-truth persistence, attempt delivery, the grading receipt and
  * the `batch-preload` route itself.
  *
- * The only substitutions are infrastructure boundaries that cannot exist in a
+ * Individual editorial admission is isolated by the explicit test-only
+ * reviewer dependency in trainingBatchPreloadHarness; these legacy geometric
+ * fixtures are not an approved production question pool. The real gate has
+ * dedicated rejection, mutation and revocation tests.
+ *
+ * The other substitutions are infrastructure boundaries that cannot exist in a
  * unit process, and each one sits OUTSIDE the logic under test:
  *   - the Supabase client (an in-memory fake implementing exactly the
  *     PostgREST/RPC calls the real code issues; the solver-catalog RPC applies

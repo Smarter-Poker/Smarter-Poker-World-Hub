@@ -245,11 +245,25 @@ jobs:
       # Mobile performance budget: the twelve non-Social World roots and the
       # Equity Calculator at 375px against scripts/ci/mobile-budget.json.
       - name: Mobile performance budget (twelve World roots and the Equity Calculator)
+        id: mobile_budget
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         run: npx playwright test e2e/mobile-budget.spec.ts --project=mobile-budget --workers=2
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # The next Playwright invocation replaces these shared report directories.
+      # Keep this failed measurement and its screenshots before that happens.
+      - name: Retain mobile performance budget failure evidence
+        if: ${{ always() && steps.mobile_budget.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-budget-failure-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       # High-traffic Hub routes zero-pageerror canary (/hub/messenger,
       # /hub/poker-near-me/lobby, /hub/venues/1828) catching minified TDZ,
