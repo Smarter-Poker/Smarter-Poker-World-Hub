@@ -1,6 +1,5 @@
-// The Daily Operations Digest names Club Commander rooms left in a state
-// nobody meant: unfinished events, a day never closed, seats held in a closed
-// room. Each was seen on the review room on 2026-12-06 and noticed by nobody.
+// Room health reports recorded lifecycle state; it never invents an opening
+// from a settings edit or an event outcome from an inactive clock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,27 +9,46 @@ const NOW = Date.parse('2026-12-07T12:00:00Z');
 function fakeSb(tables, errorOn = null) {
     return {
         from(table) {
+            let fields = [];
+            const filters = [];
             const q = {
-                select() { return q; }, in() { return q; }, eq() { return q; }, neq() { return q; },
-                limit() { return Promise.resolve(table === errorOn ? { data: null, error: { message: 'boom' } } : { data: tables[table] || [], error: null }); },
+                select(columns) { fields = columns.split(',').map((v) => v.trim()); return q; },
+                in(column, values) { filters.push((row) => values.includes(row[column])); return q; },
+                eq(column, value) { filters.push((row) => row[column] === value); return q; },
+                neq(column, value) { filters.push((row) => row[column] != null && row[column] !== value); return q; },
+                or(expression) {
+                    assert.equal(table, 'commander_venue_settings');
+                    assert.equal(expression, 'room_open.eq.true,desk_customization->tc_config->>room_status.ilike.open');
+                    filters.push((row) => row.room_open === true || row.desk_customization?.tc_config?.room_status?.toLowerCase() === 'open');
+                    return q;
+                },
+                limit(count) {
+                    const data = (tables[table] || []).filter((row) => filters.every((filter) => filter(row)))
+                        .slice(0, count).map((row) => Object.fromEntries(fields.map((field) => [field, row[field]])));
+                    return Promise.resolve(table === errorOn ? { data: null, error: { message: 'boom' } } : { data, error: null });
+                },
             };
             return q;
         },
     };
 }
 
-test('finds unfinished events, days left open and seats held in closed rooms', async () => {
+function openRoom(venue_id, opened_at, business_date, extra = {}) {
+    return { venue_id, room_open: true, desk_customization: { tc_config: { last_open_day: { opened_at, business_date } } }, ...extra };
+}
+
+test('finds events needing review, overdue recorded openings and stranded seats', async () => {
     const h = await loadCommanderRoomHealth(fakeSb({
         commander_tournaments: [
             { id: 'a', venue_id: 7, name: 'QA Verify $50', status: 'running', settings: { clock_state: { levelStartedAt: '2026-12-06T21:03:00Z' } } },
             { id: 'b', venue_id: 7, name: 'Tonight', status: 'running', settings: { clock_state: { levelStartedAt: '2026-12-07T11:30:00Z' } } },
         ],
         commander_venue_settings: [
-            { venue_id: 7, room_open: true, updated_at: '2026-12-06T10:00:00Z' },
-            { venue_id: 9, room_open: true, updated_at: '2026-12-07T10:00:00Z' },
+            openRoom(7, '2026-12-06T10:00:00Z', '2026-12-06'),
+            openRoom(9, '2026-12-07T10:00:00Z', '2026-12-07'),
         ],
-        commander_table_seats: [{ venue_id: 7 }, { venue_id: 7 }, { venue_id: 9 }],
-        commander_games: [{ venue_id: 9 }],
+        commander_table_seats: [{ venue_id: 7, status: 'occupied' }, { venue_id: 7, status: 'reserved' }, { venue_id: 9, status: 'occupied' }],
+        commander_games: [{ venue_id: 9, status: 'running' }],
         commander_table_sessions: [],
     }), NOW);
     assert.deepEqual(h.unfinished_events, [{ venue_id: 7, name: 'QA Verify $50' }]);
@@ -38,7 +56,76 @@ test('finds unfinished events, days left open and seats held in closed rooms', a
     assert.equal(h.stranded_seats, 2);
     assert.deepEqual(h.stranded_seat_venues, [7]);
     assert.equal(h.total, 3);
-    assert.equal(commanderRoomHealthTitle(h), 'Club Commander rooms: 1 event never finished; 1 day left open; 2 seats held in closed rooms');
+    assert.equal(commanderRoomHealthTitle(h), 'Club Commander rooms: 1 event needs result review; 1 room open over 20 hours; 2 seats held in closed rooms');
+});
+
+test('only the recorded opening ages a room, independent of settings edits', async () => {
+    const h = await loadCommanderRoomHealth(fakeSb({ commander_venue_settings: [
+        openRoom(7, '2026-12-06T10:00:00Z', '2026-12-05', { updated_at: '2026-12-07T11:59:00Z' }),
+        openRoom(9, '2026-12-07T10:00:00Z', '2026-12-07', { updated_at: '2026-12-01T10:00:00Z' }),
+        openRoom(10, '2026-12-06T16:00:00Z', '2026-12-06'),
+        openRoom(11, '2026-12-06T16:00:00.001Z', '2026-12-06'),
+    ] }), NOW);
+    assert.deepEqual(h.days_left_open, [7, 10]);
+    assert.deepEqual(h.open_days_overdue, [
+        { venue_id: 7, opened_at: '2026-12-06T10:00:00Z', business_date: '2026-12-05' },
+        { venue_id: 10, opened_at: '2026-12-06T16:00:00Z', business_date: '2026-12-06' },
+    ]);
+    assert.deepEqual(h.open_days_unknown, []);
+    assert.equal(h.total, 2);
+});
+
+test('missing, malformed and future opening records stay explicit without guessed ages', async () => {
+    const h = await loadCommanderRoomHealth(fakeSb({ commander_venue_settings: [
+        { venue_id: 1, room_open: true, updated_at: '2026-12-07T11:59:00Z' },
+        openRoom(2, null, '2026-12-06', { updated_at: '2026-12-01T10:00:00Z' }),
+        openRoom(3, 'not-a-time', '2026-12-06'),
+        openRoom(4, '2026-12-08T10:00:00Z', '2026-12-08'),
+        openRoom(5, '2026-12-06T10:00:00Z', null),
+        openRoom(6, '2026-12-06T10:00:00Z', '2026-02-30'),
+        openRoom(7, '2026-12-06T10:00:00', '2026-12-06'),
+    ] }), NOW);
+    assert.deepEqual(h.days_left_open, []);
+    assert.deepEqual(h.open_days_overdue, []);
+    assert.deepEqual(h.open_days_unknown.map((row) => [row.venue_id, row.reason]), [
+        [1, 'missing_opening_record'],
+        [2, 'invalid_opened_at'],
+        [3, 'invalid_opened_at'],
+        [4, 'future_opened_at'],
+        [5, 'invalid_business_date'],
+        [6, 'invalid_business_date'],
+        [7, 'invalid_opened_at'],
+    ]);
+    assert.equal(h.total, 7);
+    assert.equal(commanderRoomHealthTitle(h), 'Club Commander rooms: 7 open rooms have no valid opening record');
+});
+
+test('the supported open-status alias agrees with Commander open-day precedence', async () => {
+    const aliasOpen = openRoom(1, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: false });
+    aliasOpen.desk_customization.tc_config.room_status = 'OPEN';
+    const flagOpen = openRoom(2, '2026-12-06T10:00:00Z', '2026-12-06');
+    flagOpen.desk_customization.tc_config.room_status = 'closed';
+    const closed = openRoom(3, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: false });
+    closed.desk_customization.tc_config.room_status = 'closed';
+    const tables = { commander_venue_settings: [aliasOpen, flagOpen, closed] };
+    const before = structuredClone(tables);
+    const h = await loadCommanderRoomHealth(fakeSb(tables), NOW);
+    assert.deepEqual(h.days_left_open, [1, 2]);
+    assert.equal(h.total, 2);
+    assert.deepEqual(tables, before, 'the digest must not rewrite lifecycle state');
+});
+
+test('ended events stay excluded and a clock never determines an event outcome', async () => {
+    const tables = { commander_tournaments: [
+        { id: 'a', venue_id: 7, name: 'Cancelled fixture', status: 'cancelled', actual_start: '2026-01-01T10:00:00Z' },
+        { id: 'b', venue_id: 7, name: 'Completed', status: 'completed', actual_start: '2026-01-01T10:00:00Z' },
+        { id: 'c', venue_id: 7, name: 'Paused, outcome unknown', status: 'paused', actual_start: '2026-01-01T10:00:00Z' },
+    ] };
+    const before = structuredClone(tables);
+    const h = await loadCommanderRoomHealth(fakeSb(tables), NOW);
+    assert.deepEqual(h.unfinished_events, [{ venue_id: 7, name: 'Paused, outcome unknown' }]);
+    assert.equal(commanderRoomHealthTitle(h), 'Club Commander rooms: 1 event needs result review');
+    assert.deepEqual(tables, before);
 });
 
 test('a healthy fleet raises nothing, and a query error is reported, never thrown', async () => {
@@ -52,4 +139,9 @@ test('the digest raises it as an attention item only when something is wrong', (
     const src = readFileSync(new URL('../src/lib/dailyDigest/assemble.mjs', import.meta.url), 'utf8');
     assert.match(src, /rule: 'commander_room_health'/);
     assert.match(src, /!commanderRoomHealth\.error && commanderRoomHealth\.total > 0/);
+});
+
+test('the existing required safety workflow executes the room-health regression suite', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8');
+    assert.match(workflow, /run: node --test __tests__\/digest-commander-room-health\.test\.mjs/);
 });

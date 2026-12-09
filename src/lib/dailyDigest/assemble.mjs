@@ -239,12 +239,12 @@ export function commanderFailedSavesTitle(f) {
 }
 
 /**
- * Club Commander rooms left in a state nobody meant (2026-12-07). Three
- * things a room never notices on its own, each seen on the review room:
+ * Read-only lifecycle review. An inactive clock cannot establish an event's
+ * outcome, and a settings edit is not an opening timestamp. Report:
  *   - a tournament still marked live with no clock activity for twelve hours
  *     (nothing ever finishes an event by itself);
- *   - a business day still open twenty hours after it was opened (Close Day
- *     was skipped, so tonight's money lands in yesterday's count);
+ *   - a room open twenty hours after its recorded opening, or an open room
+ *     without a valid opening record; retain its business date for review;
  *   - seats still held in a room with no game running and no session open
  *     (they are refused as "taken" when the table reopens).
  */
@@ -253,7 +253,10 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
             sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
                 .in('status', ['running', 'paused', 'final_table']).limit(2000),
-            sb.from('commander_venue_settings').select('venue_id, room_open, updated_at').eq('room_open', true).limit(2000),
+            // open-day also recognizes the nested status when room_open is false.
+            // Both fields exist in the installed schema; last_open_day is JSON.
+            sb.from('commander_venue_settings').select('venue_id, room_open, desk_customization')
+                .or('room_open.eq.true,desk_customization->tc_config->>room_status.ilike.open').limit(2000),
             sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
             sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
             sb.from('commander_table_sessions').select('venue_id').in('status', ['active', 'paused', 'meal_break']).limit(5000),
@@ -268,10 +271,28 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         };
         const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
             .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
-        const daysLeftOpen = (daysRes.data || []).filter((d) => {
-            const at = Date.parse(d.updated_at || '');
-            return Number.isFinite(at) && nowMs - at >= 20 * 3600000;
-        }).map((d) => d.venue_id);
+        const validDate = (value) => {
+            if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+            const at = Date.parse(`${value}T00:00:00Z`);
+            return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value;
+        };
+        const openDaysOverdue = [];
+        const openDaysUnknown = [];
+        for (const d of daysRes.data || []) {
+            const record = d.desk_customization?.tc_config?.last_open_day;
+            const openedAt = typeof record?.opened_at === 'string' ? record.opened_at : null;
+            const businessDate = typeof record?.business_date === 'string' ? record.business_date : null;
+            const at = openedAt && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(openedAt)
+                && validDate(openedAt.slice(0, 10)) ? Date.parse(openedAt) : NaN;
+            const detail = { venue_id: d.venue_id, opened_at: openedAt, business_date: businessDate };
+            let reason = null;
+            if (!record || typeof record !== 'object' || Array.isArray(record)) reason = 'missing_opening_record';
+            else if (!Number.isFinite(at)) reason = 'invalid_opened_at';
+            else if (at > nowMs) reason = 'future_opened_at';
+            else if (!validDate(businessDate)) reason = 'invalid_business_date';
+            if (reason) openDaysUnknown.push({ ...detail, reason });
+            else if (nowMs - at >= 20 * 3600000) openDaysOverdue.push(detail);
+        }
         const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
         const strandedByVenue = {};
         for (const r of seatsRes.data || []) {
@@ -281,10 +302,12 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         const strandedSeats = Object.values(strandedByVenue).reduce((a, b) => a + b, 0);
         return {
             unfinished_events: unfinished,
-            days_left_open: daysLeftOpen,
+            days_left_open: openDaysOverdue.map((d) => d.venue_id),
+            open_days_overdue: openDaysOverdue,
+            open_days_unknown: openDaysUnknown,
             stranded_seats: strandedSeats,
             stranded_seat_venues: Object.keys(strandedByVenue).map(Number),
-            total: unfinished.length + daysLeftOpen.length + (strandedSeats > 0 ? 1 : 0),
+            total: unfinished.length + openDaysOverdue.length + openDaysUnknown.length + (strandedSeats > 0 ? 1 : 0),
         };
     } catch (err) { return { error: String(err?.message || err) }; }
 }
@@ -293,9 +316,11 @@ export function commanderRoomHealthTitle(h) {
     const parts = [];
     const ev = (h?.unfinished_events || []).length;
     const days = (h?.days_left_open || []).length;
+    const unknownDays = (h?.open_days_unknown || []).length;
     const seats = Number(h?.stranded_seats) || 0;
-    if (ev) parts.push(`${ev} event${ev === 1 ? '' : 's'} never finished`);
-    if (days) parts.push(`${days} day${days === 1 ? '' : 's'} left open`);
+    if (ev) parts.push(`${ev} event${ev === 1 ? ' needs' : 's need'} result review`);
+    if (days) parts.push(`${days} room${days === 1 ? '' : 's'} open over 20 hours`);
+    if (unknownDays) parts.push(`${unknownDays} open room${unknownDays === 1 ? ' has' : 's have'} no valid opening record`);
     if (seats) parts.push(`${seats} seat${seats === 1 ? '' : 's'} held in closed rooms`);
     return `Club Commander rooms: ${parts.join('; ')}`;
 }
