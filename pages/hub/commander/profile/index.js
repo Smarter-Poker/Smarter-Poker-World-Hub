@@ -144,7 +144,8 @@ export default function PlayerProfilePage() {
       try {
         const user = getAuthUser();
         if (user) {
-          const res = await fetch(`/api/social/pages?owner_id=${user.id}`);
+          const token = getAccessToken();
+          const res = await fetch(`/api/social/pages?owner_id=${user.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
           if (!res.ok) throw new Error(`Request failed (${res.status})`);
           const json = await res.json();
           setHasClubPage(json.success && json.data && json.data.length > 0 ? json.data[0].id : false);

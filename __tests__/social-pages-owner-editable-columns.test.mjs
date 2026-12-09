@@ -46,7 +46,7 @@ async function call(method, body, { user = OWNER, tables = seed() } = {}) {
   const route = await loadRoute(ROUTE, {
     imports: {
       supabaseServerClient: { createClient: () => db },
-      'auth-middleware': { requireAuth: async () => ({ id: user }) },
+      'auth-middleware': { requireAuth: async () => ({ id: user }), optionalAuth: async () => ({ id: user }) },
       'check-slug': {
         formatSlug: (v) => String(v).trim().toLowerCase(),
         validateSlug: (v) => (/^[a-z0-9-]{3,60}$/.test(v) ? { valid: true } : { valid: false, error: 'Invalid URL' }),

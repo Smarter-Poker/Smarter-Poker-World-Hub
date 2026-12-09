@@ -8,6 +8,7 @@
  *   Returns default test suite configuration
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { runLoadTest, getDefaultTestSuite } from '../../../src/lib/loadTest';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -29,8 +30,9 @@ async function handler(req, res) {
             console.warn('[load-test] ADMIN_API_TOKEN is not configured - rejecting request');
             return res.status(500).json({ error: 'Server misconfigured' });
         }
-        const authHeader = req.headers.authorization;
-        if (!authHeader || authHeader !== `Bearer ${adminApiToken}`) {
+        // Constant time, header only (the shared helper W3H moved the cron
+        // routes onto): `!==` leaked how many leading characters matched.
+        if (!authorizedAlert(req, adminApiToken)) {
             return res.status(403).json({ error: 'Forbidden - Admin access required' });
         }
     }

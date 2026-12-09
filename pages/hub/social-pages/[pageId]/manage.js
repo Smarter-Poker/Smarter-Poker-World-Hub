@@ -63,11 +63,12 @@ export default function ManageSocialPage() {
             // Detect UUID vs slug and use appropriate API parameter
             const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pageId);
             const param = isUUID ? `id=${pageId}` : `slug=${pageId}`;
-            const res = await fetch(`/api/social/pages?${param}&user_id=${user.id}`);
+            const ownerToken = getAccessToken();
+            const res = await fetch(`/api/social/pages?${param}&user_id=${user.id}`, { headers: ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {} });
             if (!res.ok) throw new Error(`Request failed (${res.status})`);
             const json = await res.json();
             if (json.success && json.data) {
-                if (json.data.owner_id !== user.id) {
+                if (json.data.viewer_is_owner !== true && json.data.owner_id !== user.id) {
                     router.push(`/hub/social-pages/${pageId}`);
                     return;
                 }

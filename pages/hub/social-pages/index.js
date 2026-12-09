@@ -462,7 +462,9 @@ export default function SocialPagesHub({ initialPages = [] }) {
         else if (append) setLoadingMore(true);
         try {
             const params = buildParams(off);
-            const res = await fetch(`/api/social/pages?${params}`);
+            // The Managed tab is the owner view: the route grants it from the token.
+            const listToken = getAccessToken();
+            const res = await fetch(`/api/social/pages?${params}`, { headers: listToken ? { Authorization: `Bearer ${listToken}` } : {} });
             const json = await res.json();
             if (id !== fetchIdRef.current) return; // stale
             if (json.success) {

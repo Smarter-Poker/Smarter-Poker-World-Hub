@@ -4963,7 +4963,7 @@ function SocialMediaPage() {
               } else if (json.success && json.data) {
                 // Also check by owner_id if no linked_venue_id match
                 if (user?.id) {
-                  fetch(`/api/social/pages?owner_id=${user.id}`)
+                  fetch(`/api/social/pages?owner_id=${user.id}`, { headers: getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {} })
                     .then((r2) => r2.json())
                     .then((json2) => {
                       if (json2.success && json2.data && json2.data.length > 0) {

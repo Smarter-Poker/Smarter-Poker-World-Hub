@@ -94092,8 +94092,16 @@
       },
       "functions": [
         {
+          "name": "ownerAuthInit",
+          "line": 21,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "ActiveIdentityProvider",
-          "line": 31,
+          "line": 38,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -94101,7 +94109,7 @@
         },
         {
           "name": "useActiveIdentity",
-          "line": 480,
+          "line": 491,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -94109,7 +94117,7 @@
         },
         {
           "name": "detectClubPage",
-          "line": 63,
+          "line": 70,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -94117,7 +94125,7 @@
         },
         {
           "name": "venueId",
-          "line": 87,
+          "line": 94,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -94125,7 +94133,7 @@
         },
         {
           "name": "readPages",
-          "line": 100,
+          "line": 107,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -94133,7 +94141,7 @@
         },
         {
           "name": "handleStorageChange",
-          "line": 241,
+          "line": 252,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -94141,7 +94149,7 @@
         },
         {
           "name": "validateClubPage",
-          "line": 343,
+          "line": 354,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -94149,7 +94157,7 @@
         },
         {
           "name": "refreshClubData",
-          "line": 387,
+          "line": 398,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -94157,7 +94165,7 @@
         },
         {
           "name": "handleVisibility",
-          "line": 437,
+          "line": 448,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -94170,7 +94178,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 58,
+          "line": 65,
           "excerpt": "// HARDENED: Always checks by owner_id as fallback, even without commander_staff in localStorage.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -94178,7 +94186,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 67,
+          "line": 74,
           "excerpt": "// with 3-level fallback (explicit key → legacy sb-* keys → cached header user)",
           "disposition": "identity-or-persistence-resilience",
           "review": "accepted",
@@ -207326,7 +207334,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "kind": "FALLBACK",
-        "line": 58,
+        "line": 65,
         "excerpt": "// HARDENED: Always checks by owner_id as fallback, even without commander_staff in localStorage.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -207335,7 +207343,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "kind": "FALLBACK",
-        "line": 67,
+        "line": 74,
         "excerpt": "// with 3-level fallback (explicit key → legacy sb-* keys → cached header user)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -216539,7 +216547,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "name": "ActiveIdentityProvider",
-        "line": 31,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -228762,7 +228770,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "kind": "FALLBACK",
-        "line": 58,
+        "line": 65,
         "excerpt": "// HARDENED: Always checks by owner_id as fallback, even without commander_staff in localStorage.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -228771,7 +228779,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "kind": "FALLBACK",
-        "line": 67,
+        "line": 74,
         "excerpt": "// with 3-level fallback (explicit key → legacy sb-* keys → cached header user)",
         "disposition": "identity-or-persistence-resilience",
         "review": "accepted",
@@ -237975,7 +237983,7 @@
       {
         "file": "src/contexts/ActiveIdentityContext.jsx",
         "name": "ActiveIdentityProvider",
-        "line": 31,
+        "line": 38,
         "references": 1,
         "exported": true,
         "defaultExport": false,

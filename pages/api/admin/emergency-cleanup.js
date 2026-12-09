@@ -5,6 +5,7 @@
  */
 
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -33,8 +34,8 @@ async function handler(req, res) {
       }
 
       // BUG #239 FIX: Require real env var — no hardcoded fallback
-      const authHeader = req.headers.authorization;
-      if (!process.env.CLEANUP_SECRET || authHeader !== `Bearer ${process.env.CLEANUP_SECRET}`) {
+      // Constant time, header only; an unset secret refuses everyone.
+      if (!process.env.CLEANUP_SECRET || !authorizedAlert(req, process.env.CLEANUP_SECRET)) {
           return res.status(401).json({ error: 'Unauthorized' });
       }
 
