@@ -30,6 +30,47 @@ test('canonical original receipts reach the per-type fixes without legacy label 
     assert.match(buildHtml(rendered), /terminal receipt 123/);
 });
 
+test('confirmed cohort recovery and investigation remain visible together across formats', async () => {
+    const digest = alertProofFixture();
+    const item = digest.attention[0];
+    item.status = 'in_progress';
+    item.title = 'Critical host alerts';
+    const group = item.canonical_alert_proof.groups[0];
+    Object.assign(group, { reviewed: 0, verified: 0, fixes: [] });
+    for (const row of group.proofs) Object.assign(row, {
+        reviewed: false, verified: false, kind: null, reference: null,
+        recovered: true, recovery: 'Source reported recovery after the last firing',
+    });
+
+    const formats = async () => {
+        await loadAlertFixes({}, digest);
+        const d = fixture({ attention: [item], attention_status: { in_progress: 1 } });
+        return [buildHtml(d), buildText(d)];
+    };
+    const both = await formats();
+    assert.match(both[0], /1 under investigation \(including 1 recovered\), 0 recovered without an open investigation/);
+    for (const rendered of both) {
+        assert.match(rendered, /Recovered \(Under Investigation\)/);
+        assert.match(rendered, /0 of 2 verified fixed \(no verified fix yet\)\. 2 of 2 recovered/);
+    }
+
+    // A missing, old or unsupported proof may only identify the recovered members.
+    delete group.proofs[0].recovered;
+    for (const rendered of await formats()) {
+        assert.doesNotMatch(rendered, /Recovered \(Under Investigation\)/);
+        assert.match(rendered, /1 of 2 recovered/);
+    }
+    delete group.proofs[1].recovery;
+    for (const rendered of await formats()) assert.doesNotMatch(rendered, /of 2 recovered/);
+
+    // Even unanimous recorded recovery cannot cover a missing member of the original cohort.
+    item.detail.source_events[0].expected_count = 3;
+    for (const row of group.proofs) Object.assign(row, { recovered: true, recovery: 'Source recovered' });
+    for (const rendered of await formats()) {
+        assert.doesNotMatch(rendered, /Recovered \(Under Investigation\)|of 2 recovered/);
+    }
+});
+
 test('malformed or mismatched canonical proof cannot elevate fixes through labels', async () => {
     const mutations = [
         (p) => { p.version = 2; },

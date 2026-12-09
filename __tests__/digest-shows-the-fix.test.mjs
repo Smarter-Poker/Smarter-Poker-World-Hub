@@ -106,7 +106,7 @@ test('a recovered digest item stays open and both email formats retain the recov
   assert.equal(digest.attention_status.recovered, 1);
   assert.equal(digest.attention_status.not_picked_up, 0);
   const html = attentionHtml(digest);
-  assert.match(html, /1 recovered with a fix still unverified, 0 not yet picked up/);
+  assert.match(html, /1 recovered without an open investigation, 0 not yet picked up/);
   for (const rendered of [html, buildText(digest)]) {
     const recovered = rendered.indexOf('Recovered (Fix Unverified)');
     assert.ok(recovered > rendered.indexOf('Still Open (1)'));
