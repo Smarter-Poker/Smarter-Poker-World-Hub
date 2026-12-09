@@ -1,509 +1,173 @@
-/**
- * /hub/admin/diamond-liability — Diamond economy liability dashboard
- * ═══════════════════════════════════════════════════════════════════════════
- * The money view of the reward economy. 1 diamond = $0.01, so this page leads
- * with DOLLARS: outstanding liability, what we issued, what came back, and how
- * much of it genuinely left the building.
- *
- * Client-rendered shell. Browsers never attach an Authorization header to a
- * document navigation, so gating in getServerSideProps would bounce every real
- * admin into a login loop (the exact bug fixed in /admin/auth-health). Instead
- * this page renders immediately and calls /api/admin/diamond-liability with the
- * Bearer token from localStorage; that endpoint does the full admin check.
- *
- * Visual language matches pages/hub/diamond-store.js — inline style objects,
- * black canvas, cyan (#00D4FF) accent, gold for VIP/warning, red for leakage.
- * ═══════════════════════════════════════════════════════════════════════════
- */
-import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import styles from '../../../src/components/admin/RewardIntegrity.module.css';
+import OperatorGlyph from '../../../src/components/admin/OperatorGlyph';
+import useRewardIntegrity from '../../../src/hooks/useRewardIntegrity';
+import {
+  centralTime, financialNumber, financialUsd, finiteFinancialNumber, integrityVerdict, receiptCheckState,
+} from '../../../src/lib/rewards/integrityPresentation.mjs';
 
-// ── Palette (same tokens as src/components/diamond-store/diamondStoreStyles) ──
-const C = {
-    bg: '#000000',
-    panel: 'rgba(36, 37, 38, 0.95)',
-    panelSoft: 'rgba(255, 255, 255, 0.05)',
-    border: 'rgba(255, 255, 255, 0.1)',
-    text: '#E4E6EB',
-    dim: 'rgba(255, 255, 255, 0.6)',
-    faint: 'rgba(255, 255, 255, 0.72)',
-    cyan: '#00D4FF',
-    green: '#00ff88',
-    gold: '#FFD700',
-    red: '#ef4444',
-    blue: '#1877F2',
-};
-
-const usd = (n) =>
-    (Number(n) || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-const num = (n) => (Number(n) || 0).toLocaleString('en-US');
-
-function readLocalAccessToken() {
-    try {
-        return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-    } catch (_e) {
-        return null;
-    }
+function Metric({ label, value, unit = 'Diamonds', detail }) {
+  return <div className={styles.metric}>
+    <span className={styles.label}>{label}</span>
+    <strong className={styles.value}>{financialNumber(value)}<span className={styles.unit}>{unit}</span></strong>
+    {detail && <p className={styles.detail}>{detail}</p>}
+  </div>;
 }
 
-// ───────────────────────────────────────────────────────────────────────────
-// PRIMITIVES
-// ───────────────────────────────────────────────────────────────────────────
-function Panel({ title, subtitle, children, accent }) {
-    return (
-        <section
-            className={consoleStyles.panel}
-            style={{
-                background: C.panel,
-                border: `1px solid ${accent || C.border}`,
-                borderRadius: 12,
-                padding: 20,
-                marginBottom: 20,
-            }}
-        >
-            {title && (
-                <div style={{ marginBottom: 14 }}>
-                    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: accent || C.cyan, letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                        {title}
-                    </h2>
-                    {subtitle && <div style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>{subtitle}</div>}
-                </div>
-            )}
-            {children}
-        </section>
-    );
+function Section({ title, description, children, label }) {
+  return <section className={`sd-panel ${styles.section}`} aria-label={label || title}>
+    <div className={styles.sectionHeading}><div><h2>{title}</h2>{description && <p>{description}</p>}</div></div>
+    {children}
+  </section>;
 }
 
-/** Dollars big, diamonds small — the point of the whole page. */
-function MoneyStat({ label, usdValue, diamonds, color, hint, big }) {
-    return (
-        <div
-            className={consoleStyles.metric}
-            style={{
-                background: C.panelSoft,
-                border: `1px solid ${C.border}`,
-                borderRadius: 10,
-                padding: big ? '20px 22px' : '14px 16px',
-                minWidth: 0,
-            }}
-        >
-            <div style={{ fontSize: 12, color: C.dim, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
-                {label}
-            </div>
-            <div
-                style={{
-                    fontSize: big ? 34 : 24,
-                    fontWeight: 800,
-                    color: color || C.text,
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                    lineHeight: 1.1,
-                    wordBreak: 'break-word',
-                }}
-            >
-                {usdValue}
-            </div>
-            {diamonds !== undefined && diamonds !== null && (
-                <div style={{ fontSize: 12, color: C.faint, marginTop: 6 }}>{num(diamonds)} &#9670;</div>
-            )}
-            {hint && <div style={{ fontSize: 12, color: C.faint, marginTop: 6 }}>{hint}</div>}
-        </div>
-    );
+function Badge({ state, children }) {
+  return <span className={`${styles.badge} ${styles[state] || styles.unknown}`}>
+    <OperatorGlyph kind={state === 'verified' ? 'check' : state === 'attention' ? 'alert' : 'clock'} size={16} />
+    {children}
+  </span>;
 }
 
-function Grid({ children, min = 200 }) {
-    return (
-        <div className={consoleStyles.responsiveGrid} style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`, gap: 12 }}>
-            {children}
-        </div>
-    );
-}
+function Fact({ label, value }) { return <div><dt>{label}</dt><dd>{value}</dd></div>; }
 
-/** Dependency-free horizontal bar. */
-function Bar({ label, value, total, color, right }) {
-    const pct = total > 0 ? Math.min((value / total) * 100, 100) : 0;
-    return (
-        <div style={{ marginBottom: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.text, marginBottom: 5, gap: 12 }}>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-                <span style={{ color: color, fontWeight: 700, fontFamily: 'ui-monospace, monospace', whiteSpace: 'nowrap' }}>{right}</span>
-            </div>
-            <div style={{ height: 8, background: 'rgba(255,255,255,0.07)', borderRadius: 4, overflow: 'hidden' }}>
-                <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 4 }} />
-            </div>
-        </div>
-    );
-}
-
-function Message({ tone, title, children }) {
-    const color = tone === 'error' ? C.red : tone === 'warn' ? C.gold : C.cyan;
-    return (
-        <div
-            className={`${consoleStyles.state} ${consoleStyles.panel}`}
-            role={tone === 'error' ? 'alert' : 'status'}
-            style={{
-                background: C.panel,
-                border: `1px solid ${color}`,
-                borderRadius: 12,
-                padding: 24,
-                color: C.text,
-                maxWidth: 640,
-                margin: '48px auto',
-            }}
-        >
-            <div style={{ fontSize: 16, fontWeight: 700, color, marginBottom: 10 }}>{title}</div>
-            <div style={{ fontSize: 14, color: C.dim, lineHeight: 1.6 }}>{children}</div>
-        </div>
-    );
-}
-
-// ───────────────────────────────────────────────────────────────────────────
-// PAGE
-// ───────────────────────────────────────────────────────────────────────────
 export default function DiamondLiabilityDashboard() {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const [denied, setDenied] = useState(false);
-    const [noToken, setNoToken] = useState(false);
+  const { data, status, error, stale, load } = useRewardIntegrity();
+  const loading = status === 'loading';
+  const integrity = data?.integrity;
+  const verdict = integrityVerdict(integrity, stale);
+  const checks = Array.isArray(integrity?.checks) ? integrity.checks : [];
+  const coverage = Array.isArray(integrity?.coverage) ? integrity.coverage : [];
+  const engines = Array.isArray(data?.budgets?.engines) ? data.budgets.engines : [];
+  const topEarners = Array.isArray(data?.topEarners) ? data.topEarners : [];
+  const notes = Array.isArray(data?.notes) ? data.notes : [];
+  const flow = data?.flow;
+  const circulation = data?.recirculation;
 
-    const load = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        setDenied(false);
-        setNoToken(false);
+  return <>
+    <Head><title>Reward Integrity | Smarter.Poker</title><meta name="robots" content="noindex,nofollow" /></Head>
+    <main className={`${consoleStyles.surface} smarterdesign`}>
+      <div className={styles.content}>
+        <nav className={styles.toolbar} aria-label="Financial Tools">
+          <Link href="/horses"><OperatorGlyph kind="back" />Back To Owner Console</Link>
+          <Link href="/hub/diamond-store">Marketplace And My Wallet</Link>
+        </nav>
+        <header className={`sd-masthead ${styles.header}`}>
+          <div className={styles.identity}>
+            <span className={styles.mark}><OperatorGlyph kind="shield" size={30} /></span>
+            <div><p className={styles.eyebrow}>Owner Financial Console</p><h1 className={styles.title}>Reward Integrity</h1>
+              <p className={styles.subtitle}>Actual Diamond Receipts, Issuance And Recovery Evidence</p>
+            </div>
+          </div>
+          <button type="button" className={styles.button} onClick={load} disabled={loading || status === 'signed-out' || status === 'denied'}>
+            <OperatorGlyph kind="refresh" />{loading ? 'Reading Ledger...' : 'Refresh Evidence'}
+          </button>
+        </header>
 
-        const token = readLocalAccessToken();
-        if (!token) {
-            setNoToken(true);
-            setLoading(false);
-            return;
-        }
-        try {
-            const res = await fetch('/api/admin/diamond-liability', {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            const json = await res.json().catch(() => ({}));
-            if (res.status === 401) { setNoToken(true); return; }
-            if (res.status === 403) { setDenied(true); return; }
-            if (!res.ok) { setError(json.error || `HTTP ${res.status}`); return; }
-            setData(json);
-        } catch (e) {
-            setError(e?.message || 'Network error');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
+        {status === 'signed-out' && <div className={styles.notice} role="status">
+          <strong>Sign In To Continue.</strong> This Private Financial View Requires An Authorized Owner Or Administrator.{' '}
+          <Link href="/auth/login?redirect=/hub/admin/diamond-liability">Sign In</Link>
+        </div>}
+        {status === 'denied' && <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          <strong>Access Is Restricted.</strong> Your Current Account Does Not Have Permission To Read This Financial View.
+        </div>}
+        {loading && !data && <p className={styles.empty} role="status">Reading The Private Ledger...</p>}
+        {error && <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          <strong>Refresh Failed.</strong> {error}{data && ' The Previous Snapshot Is Shown Below And Is Not Current Verification.'}
+        </div>}
 
-    useEffect(() => { load(); }, [load]);
+        {data && <>
+          <div className={styles.toolbar}>
+            <Badge state={verdict.state}>{verdict.label}</Badge>
+            <span className={styles.detail}>Read {centralTime(integrity?.checkedAt || data.generatedAt)}</span>
+          </div>
+          {stale && <div className={styles.notice} role="status">
+            <strong>Saved Observation.</strong> Refresh Evidence To Check The Current Ledger. No Payment Is Initiated By This Page.
+          </div>}
+          <Section title="Receipt Reconciliation" description="Only Matched Wallet Credits Count As Paid. This Verdict Applies To The Sources And Time Window Listed Below.">
+            <div className={styles.metrics}>
+              <Metric label="Confirmed Unpaid Historical Cases" value={integrity?.outstandingEarned?.cases} unit="Cases" />
+              <Metric label="Confirmed Unpaid Subtotal" value={integrity?.outstandingEarned?.diamonds} />
+              <Metric label="Historical Cases Requiring Receipt Review" value={integrity?.outstandingEarned?.reviewCases} unit="Cases" />
+              <Metric label="Receipt Checks Returned" value={checks.length || (Array.isArray(integrity?.checks) ? 0 : null)} unit="Checks" />
+            </div>
+            {integrity?.outstandingEarned?.totalComplete !== true && <p className={styles.notice} role="status">
+              <strong>Full Historical Unpaid Total Is Unverified.</strong> The Confirmed Subtotal Excludes Cases With Incomplete Or Conflicting Receipt Evidence. Those Cases Remain Open For Review.
+            </p>}
+            {checks.length ? <ul className={styles.checks}>{checks.map((check, index) => <li className={styles.check} key={check.key || index}>
+              <div><h3>{check.label || 'Unnamed Check'}</h3><p>{check.reason || 'No Additional Evidence Was Returned.'}</p></div>
+              <div className={styles.checkCounts}>
+                <Badge state={receiptCheckState(check, stale)}>
+                  {stale ? 'Historical Check' : receiptCheckState(check) === 'verified' ? 'Checked' : receiptCheckState(check) === 'attention' ? 'Review' : 'Unknown'}
+                </Badge>
+                <strong>{financialNumber(check.count)} <span className={styles.unit}>Records</span></strong>
+                {finiteFinancialNumber(check.diamonds) !== null && <span>{financialNumber(check.diamonds)} Diamonds</span>}
+              </div>
+            </li>)}</ul> : <p className={styles.empty}>Receipt Checks Could Not Be Verified From This Response.</p>}
+            <details className={styles.help} open={verdict.state === 'unknown'}>
+              <summary>Verification Coverage And Limits</summary>
+              {coverage.length ? <ul className={styles.coverage}>{coverage.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                : <p>Coverage Was Not Returned. No System-Wide Health Claim Is Made.</p>}
+              <p>Case Registration, Approval And Migration Installation Are Separate From Payment. A Recovery Closes Only When Its Immutable Receipt Matches The Earned Amount And Currency.</p>
+            </details>
+          </Section>
 
-    const shell = (body) => (
-        <>
-            <Head>
-                <title>Diamond Liability | Admin | Smarter.Poker</title>
-                <meta name="robots" content="noindex, nofollow" />
-            </Head>
-            <main className={consoleStyles.surface} style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'Inter, -apple-system, sans-serif' }}>
-                <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>{body}</div>
-            </main>
-        </>
-    );
+          <Section title="Diamond Supply And Flow" description="Ledger Credits, Debits And New Issuance Are Shown Separately. Transfers And Refunds Are Not Counted As Newly Earned Rewards.">
+            <div className={styles.metrics}>
+              <Metric label="Current Player Balances" value={data.outstanding?.diamonds} detail={`${financialNumber(data.outstanding?.users)} Accounts; ${financialUsd(data.outstanding?.usd)} At Catalog Value${data.outstanding?.truncated ? '. Partial Read, Total Is Unverified.' : '.'}`} />
+              <Metric label="New Issuance, Last 24 Hours" value={flow?.issued24h} />
+              <Metric label="New Issuance, Last 30 Days" value={flow?.issued30d} />
+              <Metric label="Redemptions, Last 30 Days" value={flow?.redeemed30d} />
+            </div>
+            <ul className={styles.flowRows}>
+              <li><span>All Wallet Credits, Last 30 Days</span><strong>{financialNumber(flow?.credits30d)} Diamonds</strong></li>
+              <li><span>All Wallet Debits, Last 30 Days</span><strong>{financialNumber(flow?.debits30d)} Diamonds</strong></li>
+              <li><span>Net Wallet Flow, Last 30 Days</span><strong>{financialNumber(flow?.netFlow30d)} Diamonds</strong></li>
+              <li><span>Purchased Diamonds, Last 30 Days</span><strong>{financialNumber(flow?.purchased30d)} Diamonds</strong></li>
+              <li><span>Reward Issuance, Last 30 Days</span><strong>{financialNumber(flow?.rewardIssued30d)} Diamonds</strong></li>
+              <li><span>Refund Credits, Last 30 Days</span><strong>{financialNumber(flow?.refundCredits30d)} Diamonds</strong></li>
+              <li><span>Incoming Transfers, Last 30 Days</span><strong>{financialNumber(flow?.transferCredits30d)} Diamonds</strong></li>
+              <li><span>Outgoing Transfers And Wallet Moves, Last 30 Days</span><strong>{financialNumber(circulation?.transfers)} Diamonds</strong></li>
+              <li><span>Gameplay Circulation, Last 30 Days</span><strong>{financialNumber(circulation?.recirculated)} Diamonds</strong></li>
+              <li><span>Corrections And Reversals, Last 30 Days</span><strong>{financialNumber(circulation?.clawbacks)} Diamonds</strong></li>
+              <li><span>Unclassified Outflow, Last 30 Days</span><strong>{financialNumber(circulation?.unclassified)} Diamonds</strong></li>
+            </ul>
+            {flow?.truncated && <p className={styles.notice}>This Ledger Read Is Partial. These Amounts Cannot Certify A Complete Reconciliation.</p>}
+            <details className={styles.help}><summary>Outflow By Recorded Type</summary>
+              {Array.isArray(circulation?.byType) && circulation.byType.length ? <ul className={styles.flowRows}>
+                {circulation.byType.map((row, index) => <li key={`${row.type}-${index}`}><span>{row.type} ({row.bucket})</span><strong>{financialNumber(row.diamonds)} Diamonds</strong></li>)}
+              </ul> : <p>No Classified Outflow Rows Were Returned.</p>}
+            </details>
+          </Section>
 
-    if (noToken) {
-        return shell(
-            <Message tone="warn" title="Not signed in">
-                This Dashboard Exposes The Platform&apos;S Diamond Liability And Per-User Earning Totals, So It
-                Requires An Admin Session.{' '}
-                <a href="/auth/login?redirect=/hub/admin/diamond-liability" style={{ color: C.cyan }}>Sign In</a> And
-                Reload.
-            </Message>
-        );
-    }
-    if (denied) {
-        return shell(
-            <Message tone="error" title="Forbidden - admin only">
-                Your Account Is Signed In But Is Not Flagged <code>Is_Admin</code>. Nothing On This Page Is Available
-                To Normal Users.
-            </Message>
-        );
-    }
-    if (loading && !data) {
-        return shell(<div className={consoleStyles.state} role="status" style={{ color: C.dim, padding: '64px 0', textAlign: 'center', fontSize: 14 }}>Loading Diamond Liability...</div>);
-    }
-    if (error && !data) {
-        return shell(
-            <Message tone="error" title="Could not load liability data">
-                {error}
-                <div style={{ marginTop: 16 }}>
-                    <button onClick={load} style={btnStyle}>Retry</button>
-                </div>
-            </Message>
-        );
-    }
-    if (!data) return shell(<div className={consoleStyles.state} role="status" style={{ color: C.dim }}>No Data.</div>);
+          <Section title="Reward Economy Forecast" description={`Calendar Month ${data.period || 'Unknown'}, America/Chicago. Plans Measure Actual Issuance Against Forecasts; A Forecast Does Not Withhold Earned Rewards.`}>
+            {engines.length ? <div className={styles.cards}>{engines.map((engine, index) => <article className={styles.card} key={engine.engine || index}>
+              <h3>{engine.engine || 'Unnamed Reward Source'}</h3>
+              <dl className={styles.facts}>
+                <Fact label="Planned Diamonds" value={finiteFinancialNumber(engine.budgetDiamonds) === null ? 'Not Set' : financialNumber(engine.budgetDiamonds)} />
+                <Fact label="Recorded Issuance" value={financialNumber(engine.spentDiamonds)} />
+                <Fact label="Remaining Plan" value={financialNumber(engine.remainingDiamonds)} />
+                <Fact label="Plan Status" value={engine.planStatus === 'above_plan' ? 'Above Forecast' : engine.planStatus === 'within_plan' ? 'Within Forecast' : 'Plan Not Set'} />
+              </dl>
+            </article>)}</div> : <p className={styles.empty}>No Reward Forecast Rows Were Returned. Receipt Verification Is Shown Separately Above.</p>}
+          </Section>
 
-    const { outstanding, flow, recirculation, budget, topEarners = [], notes = [] } = data;
-
-    const outflowTotal =
-        (recirculation?.recirculated || 0) +
-        (recirculation?.leaked || 0) +
-        (recirculation?.transfers || 0) +
-        (recirculation?.clawbacks || 0) +
-        (recirculation?.unclassified || 0);
-
-    const netColor30d = (flow?.netFlow30d || 0) > 0 ? C.red : C.green;
-    const netColor24h = (flow?.netFlow24h || 0) > 0 ? C.red : C.green;
-    const maxEarned = topEarners.reduce((m, e) => Math.max(m, e.diamonds || 0), 0);
-
-    return shell(
-        <>
-            {/* ── HEADER ── */}
-            <header style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24 }}>
-                <div>
-                    <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: '#fff' }}>Diamond Liability</h1>
-                    <div style={{ fontSize: 12, color: C.faint, marginTop: 6 }}>
-                        1 &#9670; = {usd(data.usdPerDiamond ?? 0.01)} &middot; Period {data.period} ({data.timezone}) &middot; generated{' '}
-                        {data.generatedAt ? new Date(data.generatedAt).toLocaleString() : '-'}
-                    </div>
-                </div>
-                <button onClick={load} disabled={loading} style={btnStyle}>
-                    {loading ? 'Refreshing…' : 'Refresh'}
-                </button>
-            </header>
-
-            {/* ── NOTES / CAVEATS ── */}
-            {notes.length > 0 && (
-                <Panel title="Notes" accent={C.gold}>
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: C.dim, lineHeight: 1.7 }}>
-                        {notes.map((n, i) => <li key={i}>{n}</li>)}
-                    </ul>
-                </Panel>
-            )}
-
-            {/* ── OUTSTANDING ── */}
-            <Panel title="Outstanding liability" subtitle="Every diamond currently sitting in a user balance, priced at face value.">
-                <Grid min={240}>
-                    <MoneyStat
-                        big
-                        label="Total outstanding"
-                        usdValue={usd(outstanding?.usd)}
-                        diamonds={outstanding?.diamonds}
-                        color={C.cyan}
-                        hint={`${num(outstanding?.users)} user balances${outstanding?.truncated ? ' (scan truncated - floor)' : ''}`}
-                    />
-                    <MoneyStat
-                        label="Net flow - 24h"
-                        usdValue={usd(flow?.netFlow24hUsd)}
-                        diamonds={flow?.netFlow24h}
-                        color={netColor24h}
-                        hint="issued minus redeemed"
-                    />
-                    <MoneyStat
-                        label="Net flow - 30d"
-                        usdValue={usd(flow?.netFlow30dUsd)}
-                        diamonds={flow?.netFlow30d}
-                        color={netColor30d}
-                        hint="positive = liability growing"
-                    />
-                </Grid>
-            </Panel>
-
-            {/* ── FLOW ── */}
-            <Panel title="Issued vs redeemed" subtitle={`${num(flow?.ledgerRows)} ledger rows scanned${flow?.truncated ? ' (truncated - figures are a floor)' : ''}.`}>
-                <Grid min={190}>
-                    <MoneyStat label="Issued - 24h" usdValue={usd(flow?.issued24hUsd)} diamonds={flow?.issued24h} color={C.gold} />
-                    <MoneyStat label="Redeemed - 24h" usdValue={usd(flow?.redeemed24hUsd)} diamonds={flow?.redeemed24h} color={C.green} />
-                    <MoneyStat label="Issued - 30d" usdValue={usd(flow?.issued30dUsd)} diamonds={flow?.issued30d} color={C.gold} />
-                    <MoneyStat label="Redeemed - 30d" usdValue={usd(flow?.redeemed30dUsd)} diamonds={flow?.redeemed30d} color={C.green} />
-                </Grid>
-            </Panel>
-
-            {/* ── RECIRCULATION ── */}
-            <Panel
-                title="Recirculation vs leakage (30d)"
-                subtitle="Arena/gameplay spend returns to the platform. VIP and merchandise redemptions are value that genuinely leaves."
-            >
-                <Grid min={190}>
-                    <MoneyStat label="Recirculated (arena)" usdValue={usd(recirculation?.recirculatedUsd)} diamonds={recirculation?.recirculated} color={C.cyan} hint="tournament / arcade entries" />
-                    <MoneyStat label="Leaked (VIP + merch)" usdValue={usd(recirculation?.leakedUsd)} diamonds={recirculation?.leaked} color={C.red} hint="real value out the door" />
-                    <MoneyStat label="Peer transfers" usdValue={usd(recirculation?.transfersUsd)} diamonds={recirculation?.transfers} color={C.blue} hint="net-zero platform-wide" />
-                    <MoneyStat label="Clawbacks" usdValue={usd(recirculation?.clawbacksUsd)} diamonds={recirculation?.clawbacks} color={C.green} hint="refunds / reversals" />
-                    <MoneyStat
-                        label="Unclassified"
-                        usdValue={usd(recirculation?.unclassifiedUsd)}
-                        diamonds={recirculation?.unclassified}
-                        color={(recirculation?.unclassified || 0) > 0 ? C.gold : C.faint}
-                        hint={recirculation?.unclassifiedTypes?.length ? recirculation.unclassifiedTypes.join(', ') : 'none'}
-                    />
-                </Grid>
-
-                {outflowTotal > 0 && (
-                    <div style={{ marginTop: 22 }}>
-                        <div style={{ fontSize: 12, color: C.dim, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 }}>
-                            Share Of All Outflow
-                        </div>
-                        <Bar label="Recirculated - arena / gameplay" value={recirculation?.recirculated || 0} total={outflowTotal} color={C.cyan} right={usd(recirculation?.recirculatedUsd)} />
-                        <Bar label="Leaked - VIP + merchandise" value={recirculation?.leaked || 0} total={outflowTotal} color={C.red} right={usd(recirculation?.leakedUsd)} />
-                        <Bar label="Peer transfers" value={recirculation?.transfers || 0} total={outflowTotal} color={C.blue} right={usd(recirculation?.transfersUsd)} />
-                        <Bar label="Clawbacks" value={recirculation?.clawbacks || 0} total={outflowTotal} color={C.green} right={usd(recirculation?.clawbacksUsd)} />
-                        <Bar label="Unclassified" value={recirculation?.unclassified || 0} total={outflowTotal} color={C.gold} right={usd(recirculation?.unclassifiedUsd)} />
-                    </div>
-                )}
-
-                {recirculation?.byType?.length > 0 && (
-                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Diamond Outflow By Transaction Type" style={{ marginTop: 24 }}>
-                        <div style={{ fontSize: 12, color: C.dim, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
-                            Outflow By Transaction_Type
-                        </div>
-                        <table style={tableStyle}>
-                            <thead>
-                                <tr>
-                                    <th style={thStyle}>Transaction_Type</th>
-                                    <th style={thStyle}>Bucket</th>
-                                    <th style={{ ...thStyle, textAlign: 'right' }}>Diamonds</th>
-                                    <th style={{ ...thStyle, textAlign: 'right' }}>USD</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {recirculation.byType.map((r) => (
-                                    <tr key={r.type} style={{ borderBottom: `1px solid ${C.border}` }}>
-                                        <td style={{ ...tdStyle, fontFamily: 'ui-monospace, monospace' }}>{r.type}</td>
-                                        <td style={{ ...tdStyle, color: r.bucket === 'leaked' ? C.red : r.bucket === 'unclassified' ? C.gold : C.dim }}>{r.bucket}</td>
-                                        <td style={{ ...tdStyle, textAlign: 'right' }}>{num(r.diamonds)}</td>
-                                        <td style={{ ...tdStyle, textAlign: 'right', color: C.text, fontWeight: 700 }}>{usd(r.usd)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </Panel>
-
-            {/* ── BUDGET ── */}
-            <Panel
-                title="Platform monthly budget"
-                subtitle="Global circuit breaker. When spent crosses budget, award_diamonds_v2 pays 0 for everyone until the month rolls."
-                accent={budget ? C.border : C.gold}
-            >
-                {!budget ? (
-                    <div style={{ fontSize: 13, color: C.gold, lineHeight: 1.7 }}>
-                        No Budget Row Available. The Circuit Breaker Is Not Reporting - See Notes Above. Configured
-                        Ceiling Is {num(data.platformMonthlyBudgetConfig?.diamonds)} &#9670; (
-                        {usd(data.platformMonthlyBudgetConfig?.usd)}) Per Month from{' '}
-                        <code>Src/Config/DiamondRewards.Js</code>.
-                    </div>
-                ) : (
-                    <>
-                        <Grid min={190}>
-                            <MoneyStat label="Budget" usdValue={usd(budget.budgetUsd)} diamonds={budget.budgetDiamonds} color={C.cyan} />
-                            <MoneyStat label="Spent" usdValue={usd(budget.spentUsd)} diamonds={budget.spentDiamonds} color={budget.percentUsed >= 80 ? C.red : C.gold} />
-                            <MoneyStat label="Remaining" usdValue={usd(budget.remainingUsd)} diamonds={budget.remainingDiamonds} color={C.green} />
-                        </Grid>
-                        <div style={{ marginTop: 18 }}>
-                            <Bar
-                                label={`${budget.period} used`}
-                                value={budget.spentDiamonds}
-                                total={budget.budgetDiamonds}
-                                color={budget.percentUsed >= 80 ? C.red : C.cyan}
-                                right={budget.percentUsed === null ? '-' : `${budget.percentUsed}%`}
-                            />
-                        </div>
-                    </>
-                )}
-            </Panel>
-
-            {/* ── TOP EARNERS ── */}
-            <Panel
-                title="Top earners - 30d"
-                subtitle={`Abuse-detection surface. Monthly cap: ${num(data.monthlyCap?.free)} diamonds free / ${num(data.monthlyCap?.vip)} diamonds VIP.`}
-            >
-                {topEarners.length === 0 ? (
-                    <div style={{ fontSize: 13, color: C.faint }}>No Positive Diamond Awards In The Last 30 Days.</div>
-                ) : (
-                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Top Diamond Earners">
-                        <table style={tableStyle}>
-                            <thead>
-                                <tr>
-                                    <th style={thStyle}>#</th>
-                                    <th style={thStyle}>User</th>
-                                    <th style={{ ...thStyle, textAlign: 'right' }}>Earned 30d</th>
-                                    <th style={{ ...thStyle, textAlign: 'right' }}>USD</th>
-                                    <th style={{ ...thStyle, textAlign: 'right' }}>Balance</th>
-                                    <th style={thStyle}>Vs Cap</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {topEarners.map((e, i) => (
-                                    <tr key={e.userId} style={{ borderBottom: `1px solid ${C.border}`, background: e.overCap ? 'rgba(239,68,68,0.08)' : 'transparent' }}>
-                                        <td style={{ ...tdStyle, color: C.faint }}>{i + 1}</td>
-                                        <td style={tdStyle}>
-                                            <div style={{ color: C.text, fontWeight: 600 }}>
-                                                {e.username || <span style={{ color: C.faint }}>(No Username)</span>}
-                                                {e.isVip && <span style={vipPill}>VIP</span>}
-                                            </div>
-                                            <div style={{ fontSize: 12, color: C.faint, fontFamily: 'ui-monospace, monospace' }}>{e.userId}</div>
-                                        </td>
-                                        <td style={{ ...tdStyle, textAlign: 'right' }}>{num(e.diamonds)}</td>
-                                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 700, color: C.text }}>{usd(e.usd)}</td>
-                                        <td style={{ ...tdStyle, textAlign: 'right', color: C.dim }}>{e.balance === null ? '-' : num(e.balance)}</td>
-                                        <td style={tdStyle}>
-                                            {e.overCap ? (
-                                                <span style={{ color: C.red, fontWeight: 700 }}>
-                                                    OVER By {num(e.overCapBy)} &#9670;
-                                                </span>
-                                            ) : (
-                                                <span style={{ color: C.faint }}>Within {num(e.monthlyCap)} &#9670;</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </Panel>
-
-            {error && (
-                <div className={consoleStyles.state} role="alert" style={{ fontSize: 12, color: '#ff7a7a', marginTop: 8 }}>Last Refresh Failed: {error}</div>
-            )}
-        </>
-    );
+          <section className={`sd-panel ${styles.section}`} aria-label="Top Diamond Earners">
+            <div className={styles.sectionHeading}><div><h2>Current Month Reward Cap Review</h2><p>Only Catalog Actions Count Toward This Review. A Flag Requires Investigation And Does Not Reverse A Credit.</p></div></div>
+            {topEarners.length ? <div className={styles.cards}>{topEarners.map((earner, index) => <article className={styles.card} key={earner.userId || index}>
+              <h3>{earner.username || `Account ${index + 1}`}</h3>
+              <dl className={styles.facts}>
+                <Fact label="Calendar Month Rewards" value={financialNumber(earner.periodDiamonds)} />
+                <Fact label="Counted Toward Cap" value={financialNumber(earner.cappedDiamonds)} />
+                <Fact label="Monthly Cap" value={financialNumber(earner.monthlyCap)} />
+                <Fact label="Review State" value={earner.capStatus === 'review' ? 'Review Required' : earner.capStatus === 'within' ? 'Within Current Cap' : 'Unknown'} />
+              </dl>
+            </article>)}</div> : <p className={styles.empty}>No Current Month Earners Were Returned.</p>}
+          </section>
+          {notes.length > 0 && <Section title="Observation Notes"><ul className={styles.coverage}>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul></Section>}
+        </>}
+      </div>
+    </main>
+  </>;
 }
-
-// ── shared inline style objects ──
-const btnStyle = {
-    padding: '10px 20px',
-    background: 'rgba(0, 212, 255, 0.15)',
-    border: `1px solid ${C.cyan}`,
-    borderRadius: 10,
-    color: C.cyan,
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: 'pointer',
-};
-
-const tableStyle = { width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 560 };
-
-const thStyle = {
-    textAlign: 'left',
-    padding: '8px 10px',
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    color: C.faint,
-    borderBottom: `1px solid ${C.border}`,
-    fontWeight: 700,
-};
-
-const tdStyle = { padding: '10px', color: C.dim, verticalAlign: 'top' };
-
-const vipPill = {
-    marginLeft: 8,
-    fontSize: 12,
-    fontWeight: 800,
-    color: '#000',
-    background: C.gold,
-    padding: '2px 6px',
-    borderRadius: 4,
-    letterSpacing: 0.5,
-};
