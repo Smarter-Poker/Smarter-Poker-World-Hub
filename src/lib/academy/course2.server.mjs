@@ -173,6 +173,7 @@ export async function recordCourse2Misses(db, { userId, targetId, results, grade
   for (let n = 0; n < 4 && pending.length; n += 1) {
     const { data, error } = await db.from('academy_review_queue')
       .select('question_id, miss_count, updated_at').eq('user_id', userId)
+      // in-list: bounded by the 40-answer grading limit; pending only shrinks.
       .in('question_id', pending.map((miss) => miss.questionId));
     if (error) throw error;
     const current = new Map((data || []).map((row) => [row.question_id, row]));

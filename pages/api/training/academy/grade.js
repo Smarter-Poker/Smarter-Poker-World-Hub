@@ -206,6 +206,7 @@ export function createAcademyGradeHandler(deps = {}) {
         .from('academy_review_queue')
         .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
         .eq('user_id', user.id)
+        // in-list: bounded to 15 distinct warm-up submissions above.
         .in('question_id', submittedIds);
       if (ownedErr) throw ownedErr;
       warmupQueueRows = ownedRows || [];
