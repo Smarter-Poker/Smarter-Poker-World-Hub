@@ -12,6 +12,7 @@
  *   - page.runIndex / page.runLength: opener versus continuation pages.
  */
 import Link from 'next/link';
+import { HELPLINE } from '../commander/ResponsibleGamingInfo';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     MAGAZINE_MASTHEAD,
@@ -262,7 +263,20 @@ function ratioNumber(ratio) {
     return w > 0 && h > 0 ? Number((w / h).toFixed(4)) : undefined;
 }
 
-function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional }) {
+/**
+ * The printed credit for a page's photo: the vault's byline when art direction
+ * recorded one, otherwise the source of the story the picture came from. House
+ * art and strategy cards are ours and carry none (benchmark rule 16).
+ */
+export function photoCredit(page, fallbackSource = '') {
+    const role = page?.imageRole;
+    if (role === 'art' || role === 'spot' || role === 'none') return '';
+    const who = cleanText(page?.imageCredit) || cleanText(fallbackSource);
+    if (!who) return '';
+    return `${role === 'video' ? 'Video' : 'Photo'}: ${who}`;
+}
+
+function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional, side = false }) {
     if (!src) return null;
     // fill: the figure takes whatever height the page has left and, through a
     // container query in magazine-print.css, drops out entirely when that space
@@ -280,7 +294,7 @@ function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = fa
     );
     return (
         <figure
-            className={`spm-figure${fill ? ' spm-figure--fill' : ''}`}
+            className={`spm-figure${fill ? ' spm-figure--fill' : ''}${side && !fill && !flex ? ' spm-figure--side' : ''}`}
             data-spm-figure="1"
             data-spm-optional={optional ? String(optional) : undefined}
             style={flex ? { flex, minHeight: '18cqw', display: 'flex', flexDirection: 'column' } : undefined}
@@ -426,7 +440,9 @@ function Briefs({ items, mode, grid = false, fill = false }) {
         <div className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : ''].filter(Boolean).join(' ') || undefined}>
             {items.map((it, i) => {
                 const thumb = itemPicture(it, mode);
-                const meta = [it.duration, magazineTitleCase(it.category), it.sourceName || it.byline]
+                const source = cleanText(it.sourceName || it.byline);
+                // A thumbnail is the source's own picture, so the credit says so (benchmark rule 16).
+                const meta = [it.duration, magazineTitleCase(it.category), source ? (thumb ? `Story And Photo: ${source}` : source) : '']
                     .filter(Boolean)
                     .map((v) => cleanText(v));
                 return (
@@ -479,6 +495,29 @@ export function parseCoverLine(raw) {
     return { label, line: line || body, pageNumber: pageMatch ? Number(pageMatch[1]) : null };
 }
 
+/** Cover lines are read in a glance, so none runs past ten words (benchmark rule 1). */
+export const COVER_LEAD_MAX_WORDS = 10;
+
+/**
+ * A cover lead over ten words splits at its colon (or, failing that, its first
+ * comma) into a short lead and a strap set beneath it, the way a newsstand
+ * cover runs "Cherokee Closes The 2026 Circuit" over "18 Rings And A $1.5M
+ * Main Event". A long lead with no break is left whole rather than cut.
+ */
+export function splitCoverLead(raw) {
+    const text = cleanText(raw);
+    const words = (t) => t.split(/\s+/).filter(Boolean).length;
+    if (words(text) <= COVER_LEAD_MAX_WORDS) return { lead: text, strap: '' };
+    for (const mark of [':', ',']) {
+        const at = text.indexOf(mark);
+        if (at <= 0) continue;
+        const lead = text.slice(0, at).trim();
+        const strap = text.slice(at + 1).trim();
+        if (lead && strap && words(lead) <= COVER_LEAD_MAX_WORDS) return { lead, strap };
+    }
+    return { lead: text, strap: '' };
+}
+
 function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
     const fromIssue = issueMeta?.coverImageUrl && !isMagazineFallbackImageUrl(issueMeta.coverImageUrl) ? issueMeta.coverImageUrl : '';
     const hero = pagePicture(page, mode) || fromIssue;
@@ -493,6 +532,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
     const iss = issueMeta?.issueNumber || page?.meta?.issueNumber || 1;
     const period = issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod);
     const headline = cleanText(page?.headline || issueMeta?.coverHeadline, 'Inside The Month In Poker');
+    const { lead: coverLead, strap: coverStrap } = splitCoverLead(headline);
     const deck = firstSentence(issueMeta?.coverSubheadline || page?.subheadline || page?.paragraphs?.[0] || '', 150);
     const canJump = !isPrint(mode) && typeof onSelectPage === 'function';
 
@@ -541,7 +581,8 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
             ) : null}
             <div className="spm-cover-story">
                 <div className="spm-kicker">Cover Story</div>
-                <h2 className="spm-headline spm-headline--xl">{headline}</h2>
+                <h2 className="spm-headline spm-headline--xl">{coverLead}</h2>
+                {coverStrap ? <p className="spm-cover-strap">{coverStrap}</p> : null}
                 {deck ? <p className="spm-deck">{deck}</p> : null}
             </div>
             <div className="spm-cover-foot">
@@ -562,6 +603,7 @@ function AdLayout({ page, mode }) {
 
     return (
         <div className="spm-ad">
+            <div className="spm-ad__label">Advertisement</div>
             {art ? (
                 <div className="spm-ad__art" data-spm-figure="1">
                     <MagImg src={art} alt={cleanText(page?.headline)} mode={mode} />
@@ -597,6 +639,9 @@ function AdLayout({ page, mode }) {
                     ) : null}
                     <QrBlock page={page} mode={mode} />
                 </div>
+                <p className="spm-ad__responsible">
+                    {`Play Responsibly. Free, Confidential Help Around The Clock: ${HELPLINE.name}, ${HELPLINE.phone}.`}
+                </p>
             </div>
         </div>
     );
@@ -691,7 +736,7 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                 </div>
             ) : null}
             {/* The contents list comes first: the picture is the first thing a crowded page drops. */}
-            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
+            {isLeft ? <Figure src={art} caption={page?.imageCaption} credit={photoCredit(page)} mode={mode} flex="1 1 auto" optional={20} /> : null}
             <div className="spm-stack">
                 {groups.map((g) => (
                     <section key={g.key} className="spm-toc-group">
@@ -700,9 +745,21 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                     </section>
                 ))}
             </div>
-            {!isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
+            {!isLeft ? <Figure src={art} caption={page?.imageCaption} credit={photoCredit(page)} mode={mode} flex="1 1 auto" optional={20} /> : null}
         </Frame>
     );
+}
+
+/**
+ * A full-width figure is about 630 CSS px wide on a 700 px desktop page, so a
+ * photo needs 1260 px to stay sharp on a 2x screen (benchmark rule 17). A
+ * smaller one runs beside its story at half width instead of being stretched.
+ */
+export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;
+
+export function isLowResolutionPhoto(page) {
+    const w = Number(page?.imageWidth || 0);
+    return w > 0 && w < MAGAZINE_SHARP_PHOTO_WIDTH;
 }
 
 function NewsRailLayout({ page, issueMeta, mode }) {
@@ -721,6 +778,10 @@ function NewsRailLayout({ page, issueMeta, mode }) {
     const leadSource = cleanText(lead?.sourceName || lead?.byline);
     // The caption names the picture; when the picture belongs to the lead story the headline already does.
     const caption = normKey(page?.imageCaption) === normKey(leadHeadline) ? '' : cleanText(page?.imageCaption);
+    // Art direction captions the lead photo with the story's first sentence, so the
+    // story copy below picks up after it rather than printing it twice.
+    const leadSummary = cleanText(lead?.summary);
+    const leadCopy = caption && leadSummary.startsWith(caption) ? leadSummary.slice(caption.length).trim() : leadSummary;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -729,14 +790,27 @@ function NewsRailLayout({ page, issueMeta, mode }) {
             ) : (
                 <div className="spm-continued">{magazineContinuedLabel(section, cleanText(page?.headline))}</div>
             )}
-            {lead ? (
+            {lead && art && isLowResolutionPhoto(page) ? (
+                <article className="spm-lead-side">
+                    <Figure src={art} mode={mode} ratio="4 / 3" caption={caption} credit={photoCredit(page, leadSource)} href={lead.url} />
+                    <div className="spm-stack spm-stack--tight">
+                        <h3 className="spm-headline spm-headline--md">
+                            <MagLink href={lead.url} mode={mode}>
+                                {leadHeadline}
+                            </MagLink>
+                        </h3>
+                        <Copy paragraphs={[leadCopy]} />
+                        {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
+                    </div>
+                </article>
+            ) : lead ? (
                 <article className="spm-stack spm-stack--tight">
                     <Figure
                         src={art}
                         mode={mode}
                         ratio={isOpener ? '16 / 8' : '16 / 9'}
                         caption={caption}
-                        credit={caption && leadSource ? `Photo: ${leadSource}` : ''}
+                        credit={photoCredit(page, art ? leadSource : '')}
                         href={lead.url}
                     />
                     <h3 className="spm-headline spm-headline--md">
@@ -744,10 +818,8 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                             {leadHeadline}
                         </MagLink>
                     </h3>
-                    <Copy paragraphs={[lead.summary]} />
-                    {leadSource ? (
-                        <div className="spm-brief__source">{`${art && !caption ? 'Story And Photo' : 'Story'}: ${leadSource}`}</div>
-                    ) : null}
+                    <Copy paragraphs={[leadCopy]} cols />
+                    {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
                 </article>
             ) : null}
             <Briefs items={rest} mode={mode} />
@@ -760,6 +832,7 @@ function CaptureTheMomentLayout({ page, mode }) {
     const isLeft = page?.kind === 'capture_the_moment_left';
     const num = Number(page?.pageNumber || 0);
     const caption = cleanText(page?.imageCaption);
+    const credit = photo ? photoCredit(page) : '';
     return (
         <>
             {photo ? (
@@ -775,11 +848,13 @@ function CaptureTheMomentLayout({ page, mode }) {
             </div>
             <div className="spm-overlay-story">
                 {isLeft ? <PullQuote text={page?.pullQuote} /> : null}
-                <h2 className="spm-headline spm-headline--md">{cleanText(page?.headline)}</h2>
+                <h2 className={`spm-headline ${isLeft ? 'spm-headline--opener' : 'spm-headline--md'}`}>{cleanText(page?.headline)}</h2>
                 <Copy paragraphs={page?.paragraphs} />
-                {caption && normKey(caption) !== normKey(page?.headline) ? (
+                {credit || (caption && normKey(caption) !== normKey(page?.headline)) ? (
                     <div className="spm-caption">
-                        <b>Photo</b> {caption}
+                        {credit ? <b>{credit}</b> : null}
+                        {credit && caption && normKey(caption) !== normKey(page?.headline) ? ' ' : null}
+                        {normKey(caption) !== normKey(page?.headline) ? caption : null}
                     </div>
                 ) : null}
             </div>
@@ -823,7 +898,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
             {isOpener ? (
-                <SectionHead kicker={kicker} headline={headline} size={headline.length > 64 ? 'md' : ''} deck={deck} byline={page?.byline} />
+                <SectionHead kicker={kicker} headline={headline} size="opener" deck={deck} byline={page?.byline} />
             ) : (
                 <div className="spm-head">
                     <div className="spm-continued">{isStory ? `${kicker} • Continued` : kicker}</div>
@@ -832,7 +907,15 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 </div>
             )}
             {/* A numbered coaching column keeps every point; its art takes only the room left over. */}
-            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} credit={cleanText(page?.imageCredit) ? `Photo: ${cleanText(page.imageCredit)}` : ''} />
+            <Figure
+                src={pic}
+                mode={mode}
+                fill={allNumbered}
+                side={isLowResolutionPhoto(page)}
+                ratio={isOpener ? '3 / 2' : '16 / 9'}
+                caption={cleanText(page?.imageCaption)}
+                credit={photoCredit(page)}
+            />
             {allNumbered ? (
                 <div className="spm-stack spm-stack--keep">
                     {numbered.map((pt) => (
@@ -840,19 +923,22 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                             <span className="spm-point__num">{pt.n}</span>
                             <div>
                                 <div className="spm-point__title">{pt.title}</div>
-                                <p className="spm-point__text">{pt.body}</p>
+                                <p className="spm-point__text">
+                                    {pt.body}
+                                    {isLast && pt === numbered[numbered.length - 1] ? (
+                                        <span className="spm-endmark" aria-hidden="true">
+                                            {'■'}
+                                        </span>
+                                    ) : null}
+                                </p>
                             </div>
                         </div>
                     ))}
                 </div>
             ) : (
-                <Copy
-                    paragraphs={paragraphs}
-                    dropcap={isOpener && kind !== 'platform_feature'}
-                    cols={!pic && isStory}
-                    endmark={isLast && isStory}
-                    style={!pic && isStory ? { fontSize: 'calc(2.5cqw * var(--spm-fit, 1))' } : undefined}
-                />
+                // Every feature opens on a drop cap and closes on the end mark
+                // (rule 12); full-width copy runs in two columns (rule 10).
+                <Copy paragraphs={paragraphs} dropcap={isOpener} cols endmark={isLast} />
             )}
             <PullQuote text={page?.pullQuote} />
             <Briefs items={cards} mode={mode} />
@@ -940,7 +1026,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             </table>
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
-            <Copy paragraphs={page?.paragraphs} />
+            <Copy paragraphs={page?.paragraphs} cols />
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
@@ -1343,10 +1429,10 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
                             {cleanText(lead.headline)}
                         </MagLink>
                     </h3>
-                    <Copy paragraphs={[lead.summary]} />
+                    <Copy paragraphs={[lead.summary]} cols />
                 </article>
             ) : (
-                <Figure src={art} mode={mode} ratio={isOpener ? '16 / 6' : '16 / 5'} caption={page?.imageCaption} />
+                <Figure src={art} mode={mode} ratio={isOpener ? '16 / 6' : '16 / 5'} caption={page?.imageCaption} credit={photoCredit(page)} />
             )}
             {isRadar ? (
                 <table className="spm-table">
