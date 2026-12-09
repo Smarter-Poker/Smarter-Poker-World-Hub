@@ -15,11 +15,13 @@
 
 import crypto from 'node:crypto';
 import {
+  ACADEMY_BONUS_REWARDS,
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_LESSONS,
   CAPSTONE_EXAM,
   FIVE_PILLARS,
+  getCourseById,
   getLessonMetaById,
   getPhaseById,
 } from '../../content/academy/curriculum.js';
@@ -521,6 +523,29 @@ export function milestoneForPassedAssessment(assessmentType, targetId) {
     };
   }
   return null;
+}
+
+/**
+ * Bonus Diamond rewards earned by a passed assessment, in addition to any
+ * phase or capstone milestone. Each one is keyed by its course or exam so it
+ * can be paid once per target, ever.
+ */
+export function bonusRewardsForAssessment(assessmentType, targetId, graded) {
+  const rewards = [];
+  if (!graded?.passed) return rewards;
+  if (assessmentType === 'course_quiz' && getCourseById(targetId)) {
+    const r = ACADEMY_BONUS_REWARDS.courseComplete;
+    rewards.push({ actionKey: r.actionKey, milestoneKey: `${r.actionKey}:${targetId}`, badgeSlug: r.badgeSlug,
+      badgeName: r.label, diamonds: r.diamonds, targetId });
+  }
+  const examTarget = assessmentType === 'capstone' ? targetId === CAPSTONE_EXAM.id :
+    assessmentType === 'phase_exam' && ACADEMY_PHASES.some(p => p.examId === targetId);
+  if (examTarget && graded.totalCount > 0 && graded.correctCount === graded.totalCount) {
+    const r = ACADEMY_BONUS_REWARDS.perfectExam;
+    rewards.push({ actionKey: r.actionKey, milestoneKey: `${r.actionKey}:${targetId}`, badgeSlug: r.badgeSlug,
+      badgeName: r.label, diamonds: r.diamonds, targetId });
+  }
+  return rewards;
 }
 
 function escapeRegex(str) {

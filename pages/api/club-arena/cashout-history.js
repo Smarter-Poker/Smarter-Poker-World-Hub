@@ -1,10 +1,11 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { isActiveClubMembership, isClubStaffMembership } from '../../../src/lib/club-arena/clubDataAuthorization.mjs';
 /**
  * GET /api/club-arena/cashout-history?clubId=xxx
  * 
- * Returns full cashout request history for the authenticated player.
+ * Returns cashout request history for the authenticated caller.
  * Includes all statuses: pending, approved, cancelled, completed.
- * Auth: Bearer token
+ * Auth: Bearer token. Who sees what is decided by cashoutHistoryScope().
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -21,6 +22,19 @@ function getSupabase() {
         _supabase = createClient(url, key);
     }
     return _supabase;
+}
+
+const AGENT_ROLES = new Set(['agent', 'sub_agent', 'super_agent']);
+
+/**
+ * 'club' only for an active owner, co-owner or admin; 'agent' only for an
+ * active agent rank; 'self' for every other value, including an unknown or
+ * missing role and a membership that is no longer active.
+ */
+function cashoutHistoryScope(member) {
+  if (isClubStaffMembership(member)) return 'club';
+  if (isActiveClubMembership(member) && AGENT_ROLES.has(member.role)) return 'agent';
+  return 'self';
 }
 
 export default async function handler(req, res) {
@@ -41,17 +55,29 @@ export default async function handler(req, res) {
     if (!isUUID(clubId)) return res.status(400).json({ success: false, error: 'Invalid clubId format' });
 
     try {
-      // Verify membership
-      const { data: member } = await getSupabase()
+      // Verify membership. A read that fails is "could not tell" and refuses;
+      // it never reads as "not restricted".
+      const { data: member, error: memberError } = await getSupabase()
         .from('club_members')
-        .select('role')
+        .select('role, status, is_active')
         .eq('club_id', clubId)
         .eq('user_id', user.id)
         .maybeSingle();
 
+      if (memberError) throw memberError;
       if (!member) return res.status(403).json({ success: false, error: 'Not a club member' });
 
-      // Owners/admins see all cashouts, agents see their downline, players see own
+      // The scope is an ALLOWLIST (security review F4.4, 2026-12-08). It used
+      // to narrow only four named roles and hand every other value the whole
+      // club, so a role of 'member', a missing role or a kept row of someone
+      // who had left all read every cash-out. It now mirrors the database's
+      // own row policy, cashout_read_scoped, which this service-role read
+      // bypasses:
+      //   active owner, co-owner or admin  -> every request of the club
+      //   active agent ranks               -> requests they handle, and their own
+      //   anyone else                      -> their own requests only
+      const scope = cashoutHistoryScope(member);
+
       let query = getSupabase()
         .from('cashout_requests')
         .select('*')
@@ -59,12 +85,13 @@ export default async function handler(req, res) {
         .order('created_at', { ascending: false })
         .limit(100);
 
-      if (member.role === 'player') {
+      if (scope === 'club') {
+        // no further filter
+      } else if (scope === 'agent') {
+        query = query.or(`agent_id.eq.${user.id},player_id.eq.${user.id}`);
+      } else {
         query = query.eq('player_id', user.id);
-      } else if (['agent', 'sub_agent', 'super_agent'].includes(member.role)) {
-        query = query.eq('agent_id', user.id);
       }
-      // owners/admins get all
 
       const { data: cashouts, error } = await query;
       if (error) throw error;

@@ -1249,7 +1249,7 @@ export default function LessonCanvas({
           {lessonId === 'lesson-1-1-2' && <AcademyFirstHand {...deckPrefs} />}
           {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
             <SvgOvalPokerTable key={index} {...buildTableHighlightProps(section.tableHighlight)} />)}
-      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-1-5') && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
           query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
             path: 'first-table' } }}>
@@ -1263,7 +1263,9 @@ export default function LessonCanvas({
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId.startsWith('lesson-1-1-') ? (
+      {/* Focused beginner practice follows its lesson: Day 1 (course 1.1) and the
+          chip, stack and format lessons of course 1.3. Lessons without a sequence render nothing. */}
+      {lessonId.startsWith('lesson-1-1-') || lessonId.startsWith('lesson-1-3-') ? (
         <>
           <AcademyWidgetErrorBoundary label="Beginner Practice">
             <AcademyBeginnerPractice lessonId={lessonId} />
@@ -1383,7 +1385,7 @@ export default function LessonCanvas({
           <InlineExploitAndPloWidget variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-5' && (
+      {lessonId === 'lesson-2-4-1' && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
           <InlineExploitAndPloWidget variant="plo" />
         </AcademyWidgetErrorBoundary>

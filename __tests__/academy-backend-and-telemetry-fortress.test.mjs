@@ -60,6 +60,7 @@ import {
 } from '../src/lib/academy/masteryIntelligence.js';
 import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as questionBankMod from '../src/content/academy/questionBank.server.js';
+import * as diamondRewardsMod from '../src/config/diamondRewards.js';
 import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
 import * as duelContractMod from '../src/lib/academy/duelContract.mjs';
 import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
@@ -380,6 +381,19 @@ function createStatefulAcademyDb(initial = {}, intercept = null) {
   return {
     state,
     async rpc(name, args) {
+      if (name === 'record_academy_reward_milestone') {
+        const pass = state.academy_assessment_attempts.find(row => row.id === args.p_attempt_id && row.user_id === args.p_user_id && row.passed);
+        assert.ok(pass, 'a reward needs the caller\'s own passing attempt');
+        const course = args.p_milestone_key === `academy_course_complete:${pass.target_id}` && pass.assessment_type === 'course_quiz';
+        const perfect = args.p_milestone_key === `academy_perfect_score:${pass.target_id}` &&
+          ['phase_exam', 'capstone'].includes(pass.assessment_type) && pass.correct_count === pass.total_count;
+        assert.ok(course || perfect, 'the reward must match its qualifying attempt');
+        const had = state.academy_milestones.some(row => row.user_id === args.p_user_id && row.milestone_key === args.p_milestone_key);
+        if (!had) state.academy_milestones.push({ id: 'milestone-' + nextId++, user_id: args.p_user_id,
+          milestone_key: args.p_milestone_key, badge_slug: args.p_badge_slug, diamonds_awarded: args.p_diamonds_awarded,
+          award_reason: args.p_award_reason, awarded_at: pass.graded_at });
+        return { data: !had, error: null };
+      }
       assert.equal(name, 'record_academy_pass_milestone');
       const pass = state.academy_assessment_attempts.find(row => row.id === args.p_attempt_id && row.user_id === args.p_user_id && row.passed);
       assert.ok(pass);
@@ -414,9 +428,11 @@ function completedFirstChapter(uid) {
 
 test('1. grade.js retries stranded unpaid milestone diamonds without extra shields and enforces concurrent duplicate idempotency', async () => {
   const phase1Questions = getAssessmentQuestions('phase_exam', 'phase-1');
-  const allCorrectAnswers = phase1Questions.map((q) => ({
+  // One miss still passes the exam but earns no perfect-score bonus, so this
+  // test exercises the phase milestone alone.
+  const allCorrectAnswers = phase1Questions.map((q, index) => ({
     questionId: q.id,
-    selectedOptionId: q.correctOptionId,
+    selectedOptionId: index === 0 ? q.options.find(option => option.id !== q.correctOptionId).id : q.correctOptionId,
   }));
 
   // Part A: Stranded diamonds_awarded === 0 retry recovery
@@ -542,6 +558,78 @@ test('1. grade.js retries stranded unpaid milestone diamonds without extra shiel
   assert.equal(dbRace.state.academy_milestones.length, 1);
   assert.equal(dbRace.state.academy_milestones[0].diamonds_awarded, 25);
   assert.equal(dbRace.state.academy_enrollments[0].streak_shields, 2, 'only +1 shield granted across race');
+});
+
+test('1b. course quizzes and perfect exams pay their Diamond bonus once per target, and a refused award is paid on the next pass', async () => {
+  const uid = 'user-bonus-1';
+  const enrollment = { user_id: uid, current_phase: 1, current_day: 5, highest_unlocked_phase: 1, goal_track: 'live_cash',
+    streak_days: 1, best_streak_days: 1, streak_shields: 1, last_activity_date: chicagoDateString(new Date()) };
+  const chapter = completedFirstChapter(uid);
+  const db = createStatefulAcademyDb({
+    academy_lesson_progress: chapter.academy_lesson_progress,
+    academy_assessment_attempts: chapter.academy_assessment_attempts.filter(row => row.target_id !== 'course-1-4'),
+    academy_enrollments: [enrollment],
+  });
+  const ledger = [];
+  let refuse = true;
+  const handler = createAcademyGradeHandler({
+    supabase: db, rateLimitFn: () => true, serviceRoleConfigured: true,
+    getUser: async () => ({ user: { id: uid }, error: null }),
+    safeAwardFn: async (_db, args) => {
+      if (ledger.some(row => row.p_reference_id === args.p_reference_id)) return { ok: true, data: { awarded: 0, reason: 'duplicate' } };
+      if (args.p_action_key === 'academy_course_complete' && refuse) return { ok: true, data: { awarded: 0, reason: 'diamond_issuance_frozen' } };
+      const amount = { academy_course_complete: 5, academy_perfect_score: 10, academy_phase_1_complete: 25 }[args.p_action_key];
+      ledger.push(args);
+      return { ok: true, data: { awarded: amount, reason: 'ok' } };
+    },
+  });
+  const submit = async (assessmentType, targetId, missFirst = false) => {
+    const questions = getAssessmentQuestions(assessmentType, targetId);
+    const res = makeRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer test-jwt' }, body: {
+      assessmentType, targetId, bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION,
+      answers: questions.map((q, index) => ({ questionId: q.id,
+        selectedOptionId: missFirst && index === 0 ? q.options.find(o => o.id !== q.correctOptionId).id : q.correctOptionId })),
+    } }, res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    return res.body;
+  };
+
+  const refused = await submit('course_quiz', 'course-1-4');
+  assert.deepEqual(refused.rewardsAwarded.map(r => [r.milestoneKey, r.diamondsAwarded, r.awardReason]),
+    [['academy_course_complete:course-1-4', 0, 'diamond_issuance_frozen']]);
+  refuse = false;
+  const paid = await submit('course_quiz', 'course-1-4');
+  assert.deepEqual(paid.rewardsAwarded.map(r => [r.milestoneKey, r.diamondsAwarded, r.firstTime]),
+    [['academy_course_complete:course-1-4', 5, false]]);
+  const again = await submit('course_quiz', 'course-1-4');
+  assert.deepEqual(again.rewardsAwarded, [], 'a course pays once');
+
+  const imperfect = await submit('phase_exam', 'phase-1', true);
+  assert.deepEqual(imperfect.rewardsAwarded.map(r => r.milestoneKey), ['academy_phase_1_complete']);
+  const perfect = await submit('phase_exam', 'phase-1');
+  assert.deepEqual(perfect.rewardsAwarded.map(r => [r.milestoneKey, r.diamondsAwarded]), [['academy_perfect_score:phase-1', 10]]);
+  await submit('phase_exam', 'phase-1');
+
+  assert.deepEqual(ledger.map(row => row.p_reference_id).sort(), [
+    'academy_course_complete:course-1-4:' + uid, 'academy_perfect_score:phase-1:' + uid, 'academy_phase_1_complete_' + uid,
+  ].sort());
+  const keys = db.state.academy_milestones.map(row => [row.milestone_key, row.diamonds_awarded]).sort();
+  assert.deepEqual(keys, [['academy_course_complete:course-1-4', 5], ['academy_perfect_score:phase-1', 10], ['academy_phase_1_complete', 25]]);
+});
+
+test('1c. the Academy reward ladder matches the Diamond catalog and its SQL rows', () => {
+  const { REWARDS } = diamondRewardsMod;
+  const { ACADEMY_BONUS_REWARDS, academyDiamondRewardTotal } = curriculumMod;
+  const sql = fs.readFileSync(new URL('../supabase/migrations/20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql', import.meta.url), 'utf8');
+  for (const reward of Object.values(ACADEMY_BONUS_REWARDS)) {
+    const entry = REWARDS[reward.actionKey];
+    assert.equal(entry?.diamonds, reward.diamonds);
+    assert.equal(entry.serverOnly, true);
+    assert.equal(entry.countsTowardDailyCap, false);
+    assert.match(sql, new RegExp(`\\('${reward.actionKey}',\\s*${reward.diamonds},`));
+  }
+  assert.deepEqual(academyDiamondRewardTotal(), { milestones: 300, courses: 100, perfect: 60, total: 460 });
 });
 
 test('2. lab-run.js advances America/Chicago streak, summarizeAcademyLabRuns reports labActiveToday, and generateCertificateCode uses Chicago year', async () => {
@@ -1521,8 +1609,8 @@ test('a new learner can finish every authored page and assessment in order and g
     serviceRoleConfigured: true,
     safeAwardFn: async (_, params) => {
       assert.equal(params.p_user_id, uid);
-      assert.ok(!awards.has(params.p_action_key), 'Milestone must only pay once');
-      awards.add(params.p_action_key);
+      assert.ok(!awards.has(params.p_reference_id), 'Each reward must only pay once');
+      awards.add(params.p_reference_id);
       return { ok: true, data: { awarded: 1 } };
     },
   };
@@ -1592,7 +1680,10 @@ test('a new learner can finish every authored page and assessment in order and g
   assert.equal(result.summary.capstonePassed, true);
   assert.ok(result.enrollment.graduatedAt && result.enrollment.certificateCode);
   assert.equal((await readerCheckpointMod.loadReaderOrder(db, uid)).order.next.kind, 'complete');
-  assert.equal(awards.size, curriculumMod.ACADEMY_PHASES.length + 1);
+  // Every answer was correct: the five phase badges and graduation, every
+  // course quiz, and a perfect score on all six exams, each paid exactly once.
+  assert.equal(awards.size, (curriculumMod.ACADEMY_PHASES.length + 1) * 2 + curriculumMod.ALL_COURSES.length);
+  assert.equal([...awards].filter(ref => ref.startsWith('academy_course_complete:')).length, curriculumMod.ALL_COURSES.length);
 });
 
 test('a pending study sync cannot overwrite a second learner’s cloud snapshot after an account change', async () => {
@@ -1862,7 +1953,11 @@ test('interrupted graduation resumes the original passing attempt once, and a fa
   });
   let awards = 0;
   const deps = { supabase: db, rateLimitFn: () => true, getUser: async () => ({ user: { id: uid } }),
-    serviceRoleConfigured: true, safeAwardFn: async () => { awards++; return { ok: true, data: { awarded: 50 } }; } };
+    serviceRoleConfigured: true, safeAwardFn: async (_db, params) => {
+      // Count the graduation milestone; the perfect-score bonus is covered by 1b.
+      if (params.p_action_key === 'academy_zero_to_hero_graduate') awards++;
+      return { ok: true, data: { awarded: 50 } };
+    } };
   const grade = createAcademyGradeHandler(deps), exam = createAcademyAssessmentHandler(deps);
   const answerSet = getAssessmentQuestions('capstone', 'capstone').map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
   const submit = async (body) => {

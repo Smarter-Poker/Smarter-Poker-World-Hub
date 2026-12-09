@@ -2,10 +2,10 @@ import { getLessonMetaById } from '../../content/academy/curriculum.js';
 
 export const FIRST_TABLE_HOME = '/hub/poker-academy#first-table';
 export const FIRST_TABLE_SKILLS = Object.freeze([
-  { id: 'lesson-1-3-1', label: 'Find the dealer button and blinds' },
+  { id: 'lesson-1-1-3', label: 'Find the dealer button and blinds' },
   { id: 'lesson-1-4-2', label: 'Know when it is your turn' },
-  { id: 'lesson-1-3-3', label: 'Choose a legal action' },
-  { id: 'lesson-1-3-2', label: 'Follow the community cards' },
+  { id: 'lesson-1-1-5', label: 'Choose a legal action' },
+  { id: 'lesson-1-1-4', label: 'Follow the community cards' },
   { id: 'lesson-1-2-3', label: 'Identify the winning hand' },
 ]);
 

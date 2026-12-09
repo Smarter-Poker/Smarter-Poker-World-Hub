@@ -934,7 +934,7 @@ export const ACADEMY_LINGO = Object.freeze([
     term: 'Rake',
     category: 'Formats & Stakes',
     shortDef: 'The small commission fee a cardroom collects from pots (or via timed seat collection) to pay dealers and run the room; beware of uncapped predatory rake in unregulated home games.',
-    example: '"Most regulated live rooms cap pot rake (e.g., 10% up to 5-7 chips); an uncapped 10% home-game rake is nearly unbeatable."',
+    example: '"Many live rooms take 10% of each pot up to a posted cap, such as 5 or 6 in a 1/2 game. An uncapped 10% rake can wipe out even a skilled player’s winnings."',
     glossarySlug: 'rake',
   },
   {

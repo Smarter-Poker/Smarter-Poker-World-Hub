@@ -4,8 +4,8 @@ import { introIllustration } from '../../../content/academy/readerIntroIllustrat
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example.
 const tableSituations = {
-  'lesson-1-1-4': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
-  'lesson-1-3-3': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
+  'lesson-1-3-5': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
+  'lesson-1-1-5': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
   'lesson-2-1-3': [['Before the flop', 'You raise'], ['On the flop', 'The caller checks. You bet again.']],
   'lesson-2-1-5': [['At the table', '“Into the muck”'], ['What it means', 'Into the pile of discarded cards']],
   'lesson-2-2-2': [['Say it', '“Twelve”'], ['Move it', 'Place the 12-chip bet']],

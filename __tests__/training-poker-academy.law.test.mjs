@@ -215,7 +215,7 @@ test('all 100 lessons have complete authored content with sections, takeaways, t
 });
 
 test('beginner opening lessons stay focused on one small concept', () => {
-  const beginnerLessons = ['lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-2-4'];
+  const beginnerLessons = ['lesson-1-3-1', 'lesson-1-3-5', 'lesson-1-2-4'];
   for (const id of beginnerLessons) {
     const lesson = getLessonContent(id);
     const teachingCopy = (lesson.sections || []).flatMap(section => [
@@ -316,7 +316,7 @@ test('the reader opens directly on teaching and keeps lesson-specific practice a
   assert.match(canvas, /practiceToolsOpen &&[\s\S]*?<AcademyBeginnerPractice/);
   assert.match(canvas, /<AcademyWorkedExample\b/);
   assert.doesNotMatch(canvas, /<summary>Optional: Read The Full Lesson|aria-label="Lesson Steps"/);
-  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
+  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-3-1', 'lesson-1-3-5', 'lesson-1-3-2']) {
     assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
   }
   assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
@@ -561,13 +561,13 @@ test('authored curriculum provenance is explicitly declared on Academy surfaces'
 });
 
 test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day Calendar, Audio Narrator, Focus Exams, Checklist & Felt Lab Hand Logger', () => {
-  // 1. Lab 9 registered in LabDispatcher (lazy-loaded via next/dynamic) & wired to Courses 1.1 and 2.4
+  // 1. Lab 9 registered in LabDispatcher (lazy-loaded via next/dynamic) & wired to Courses 1.3 and 2.4
   const dispatcher = read('src/components/training/academy/labs/LabDispatcher.jsx');
   assert.match(dispatcher, /'chip-stack-speed':\s*dynamicLab\(\(\)\s*=>\s*import\('\.\/ChipStackSpeedLab'\)\)/);
   assert.match(dispatcher, /ssr:\s*false/);
-  const c11 = ALL_COURSES.find((c) => c.id === 'course-1-1');
+  const c13 = ALL_COURSES.find((c) => c.id === 'course-1-3');
   const c24 = ALL_COURSES.find((c) => c.id === 'course-2-4');
-  assert.equal(c11?.labId, 'chip-stack-speed');
+  assert.equal(c13?.labId, 'chip-stack-speed');
   assert.equal(c24?.labId, 'chip-stack-speed');
 
   // 2. LessonCanvas resets state on lesson change and provides Web Speech audio narrator
@@ -640,7 +640,7 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
   assert.match(stringBetAns.reply, /String Bet/i);
 
   // 4. Multi-course labMode routing & UI state hardening
-  assert.equal(ALL_COURSES.find((c) => c.id === 'course-1-1')?.labMode, 'bb');
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-1-3')?.labMode, 'bb');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-2-4')?.labMode, 'pot');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-4-2')?.labMode, 'cbet');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-5-1')?.labMode, 'exploit');
@@ -1499,7 +1499,7 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
   // 3. LessonCanvas course/lesson alignment, speech sequence guard & note deletion sync
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(canvas, /lesson-5-3-4[\s\S]*InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to lesson-5-3-4 (Tilt & Stop-Losses)');
-  assert.match(canvas, /lesson-5-4-5[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-5-4-5');
+  assert.match(canvas, /lesson-2-4-1[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-2-4-1, where Omaha is taught');
   assert.doesNotMatch(canvas, /href=["']\/hub\/club-arena/, 'lessons keep table practice inside the course');
   assert.match(canvas, /speechSeqRef/, 'LessonCanvas must guard Web Speech speed toggle with speechSeqRef');
 
@@ -1900,14 +1900,14 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   }
 });
 
-test('all 52 Club Arena Academy clips (27 worked-example clips covering 100/100 lessons + 25 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
+test('all 52 Club Arena Academy clips (26 worked-example clips covering 100/100 lessons + 26 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
   const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
   const bonusClips = JSON.parse(read('src/content/academy/academyBonusVideos.json'));
   const seenLessons = new Set();
   const seenSlugs = new Set();
 
-  assert.equal(clips.length, 27);
-  assert.equal(bonusClips.length, 25);
+  assert.equal(clips.length, 26);
+  assert.equal(bonusClips.length, 26);
   assert.equal(clips.length + bonusClips.length, 52);
 
   const verifyClipAssets = (clip) => {
