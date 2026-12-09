@@ -1,4 +1,3 @@
-import { academyNavigationTitle } from '../../../../../src/content/academy/es/navigation.mjs';
 import { SUPPORTED_LAB_OVERRIDES } from '../../../../../src/lib/academy/courseContinuation.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
@@ -167,6 +166,9 @@ export default function AcademyCoursePlayerPage({
   // English lesson stays the reader authority (pages, answers, receipts).
   const [courseLang, setCourseLang] = useCourseLanguage(router);
   const [spanishByTopic, setSpanishByTopic] = useState(() => ssrSpanish?.lessons || {});
+  function lessonTitle(meta) {
+    return (courseLang === 'es' && spanishByTopic[topicForLessonId(meta.id)]?.lesson?.headline) || meta.title;
+  }
   const [spanishPhases, setSpanishPhases] = useState(() => (ssrSpanish?.phaseId ? [ssrSpanish.phaseId] : []));
   const phaseId =
     (typeof router.query.phaseId === 'string' && router.query.phaseId) || initialPhaseId;
@@ -934,7 +936,7 @@ export default function AcademyCoursePlayerPage({
           {activeTab === 'lesson' ? (
             <AcademyReaderHeader courseReference={courseReference} courseLang={courseLang} onCourseLangChange={setCourseLang}>
               <div ref={setReaderToolsHost} />
-              <AcademySpotReport label={academyNavigationTitle(courseLang, activeLessonMeta.id, activeLessonMeta.title)}
+              <AcademySpotReport label={lessonTitle(activeLessonMeta)}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
               {orderedCourse?.canTestOut?.(course.id) && (
                 <Link className="sd-button" href={academyTestOutHref(course.id)} data-academy-test-out=""
@@ -964,7 +966,7 @@ export default function AcademyCoursePlayerPage({
                         <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
                       )}
                       <span>
-                        {academyNavigationTitle(courseLang, l.id, l.title)}
+                        {lessonTitle(l)}
                       </span>
                     </button>
                   );

@@ -887,3 +887,13 @@ test('the Spanish placement and warm-up screens request and submit in the select
     else globalThis.window = previousWindow;
   }
 });
+
+
+test('the course and exam first-load bundles do not import the Spanish navigation index eagerly', () => {
+  const reader = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  const exam = read('pages/hub/training/academy/exam/[examId].js');
+  for (const page of [reader, exam]) assert.doesNotMatch(page, /^import .*es\/navigation\.mjs/m);
+  assert.match(reader, /spanishByTopic\[topicForLessonId\(meta.id\)\]\?\.lesson\?\.headline/);
+  assert.match(exam, /if \(!gradedPayload \|\| courseLang !== 'es' \|\| reviewTitles\)/);
+  assert.match(exam, /import\('.*es\/navigation\.mjs'\)/);
+});
