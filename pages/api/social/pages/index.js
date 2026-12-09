@@ -9,7 +9,7 @@
  * DELETE /api/social/pages?id=<id>    - Delete page
  */
 import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { requireAuth } from '../../../../src/lib/auth-middleware';
+import { requireAuth, optionalAuth } from '../../../../src/lib/auth-middleware';
 import { formatSlug, validateSlug } from './check-slug';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
@@ -103,6 +103,41 @@ async function callerManagesVenue(db, userId, venueId) {
     }
 }
 
+// ── What a stranger may read (2026-12-09) ──────────────────────────────────
+// GET is anonymous. It returned whole rows (select '*'), so anyone could read
+// which account owns a page (owner_id, the owner profile's id, and an
+// owner_id some pages carry inside metadata), and `?owner_id=<any id>` with
+// no sign-in returned that account's non-public and home-game pages, the
+// pages of every club it belongs to and its per-identity unread counts.
+// The owner view is now decided from the verified bearer token, never from
+// the query, and a non-owner gets the page without its owner's account id.
+function viewOfPage(row, viewerId) {
+    if (!row || typeof row !== 'object') return row;
+    const isOwner = Boolean(viewerId) && row.owner_id === viewerId;
+    if (isOwner) return { ...row, viewer_is_owner: true };
+    const { owner_id: _ownerId, ...rest } = row;
+    const out = { ...rest, viewer_is_owner: false };
+    if (isPlainObject(out.metadata) && Object.prototype.hasOwnProperty.call(out.metadata, 'owner_id')) {
+        const { owner_id: _metaOwner, ...metadata } = out.metadata;
+        out.metadata = metadata;
+    }
+    if (isPlainObject(out.owner)) {
+        const { id: _profileId, ...owner } = out.owner;
+        out.owner = owner;
+    }
+    return out;
+}
+
+/** The verified caller, or null. A token that cannot be checked is no caller. */
+async function verifiedViewerId(req, db) {
+    try {
+        const user = await optionalAuth(req, db);
+        return user?.id || null;
+    } catch (_err) {
+        return null;
+    }
+}
+
 function generateSlug(name) {
     return name
         .toLowerCase()
@@ -159,6 +194,12 @@ export default async function handler(req, res) {
           if (linked_venue_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(linked_venue_id))) {
               return res.status(400).json({ success: false, error: 'Invalid venue id' });
           }
+          // Who is asking comes from the token alone. `owner_id` in the query
+          // only selects whose pages to list; it unlocks the owner's view
+          // (private and home-game pages, memberships, unread counts) only
+          // when it is the verified caller.
+          const viewerId = await verifiedViewerId(req, getSupabase());
+          const ownerView = Boolean(owner_id) && viewerId === owner_id;
           const includeLive = safeP(req.query.include_live) !== 'false';
           if (includeLive) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -234,7 +275,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following, live_summary }
+                  data: viewOfPage({ ...data, owner, is_following, live_summary }, viewerId)
               });
           }
 
@@ -304,7 +345,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following, live_summary }
+                  data: viewOfPage({ ...data, owner, is_following, live_summary }, viewerId)
               });
           }
 
@@ -320,7 +361,7 @@ export default async function handler(req, res) {
                   console.warn('[SocialPages] linked_venue_id query error:', error);
                   return res.status(500).json({ success: false, error: 'Database query failed' });
               }
-              let rows = data || [];
+              let rows = (data || []).map((p) => viewOfPage(p, viewerId));
               if (includeLive && rows.length > 0) {
                   const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), rows);
                   rows = rows.map(p => ({ ...p, live_summary: snapMap.get(String(p.id)) || null }));
@@ -336,13 +377,14 @@ export default async function handler(req, res) {
 
           const include_memberships = safeP(req.query.include_memberships) === 'true';
 
-          // Phase 15: exclude home games from generic directory, except for owner
-          if (!owner_id) {
+          // Phase 15: exclude home games from generic directory, except for
+          // the verified owner listing their own pages.
+          if (!ownerView) {
               query = query.neq('page_type', 'home_game');
           }
 
-          // Only filter by is_public when NOT fetching own pages
-          if (!owner_id) query = query.eq('is_public', true);
+          // Non-public pages only in the verified owner's own listing.
+          if (!ownerView) query = query.eq('is_public', true);
 
           // If the caller explicitly passes page_type, honor it BUT the
           // neq('home_game') above still applies. page_type='home_game' will
@@ -351,7 +393,7 @@ export default async function handler(req, res) {
           if (page_type) query = query.eq('page_type', page_type);
           
           if (owner_id) {
-              if (include_memberships) {
+              if (include_memberships && ownerView) {
                   // Advanced Identity Lookup: find pages user owns OR is a member of (as player, agent, etc)
                   try {
                       // 1. Get clubs where user is an active member
@@ -422,7 +464,7 @@ export default async function handler(req, res) {
           });
 
           // Fetch unread counts if fetching own identities
-          if (owner_id && include_memberships && enriched.length > 0) {
+          if (ownerView && include_memberships && enriched.length > 0) {
               try {
                   const { data: unreadCounts } = await getSupabase().rpc('fn_get_all_identity_unread_counts', {
                       p_user_id: owner_id
@@ -461,6 +503,7 @@ export default async function handler(req, res) {
           }
 
           enriched = enriched.filter((p) => !isSyntheticTestClub(p));
+          enriched = enriched.map((p) => viewOfPage(p, viewerId));
 
           if (includeLive && enriched.length > 0) {
               const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), enriched);

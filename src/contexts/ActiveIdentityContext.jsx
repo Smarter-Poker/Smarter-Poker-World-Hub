@@ -14,7 +14,14 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { getAuthUser } from '../lib/authUtils';
+import { getAuthUser, getAccessToken } from '../lib/authUtils';
+
+// Bearer header for /api/social/pages calls that ask for the caller's own
+// pages: the route grants the owner view only to the verified token.
+function ownerAuthInit() {
+    const token = getAccessToken();
+    return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+}
 
 const ActiveIdentityContext = createContext({
     activeIdentity: { mode: 'personal', clubPage: null },
@@ -99,7 +106,10 @@ export function ActiveIdentityProvider({ children }) {
                 // failure path stays swallowed exactly as it was before.
                 const readPages = async (url) => {
                     try {
-                        const res = await fetch(url);
+                        // The owner view of /api/social/pages (own private
+                        // pages, memberships, unread counts) is decided from
+                        // the bearer token, never from owner_id alone.
+                        const res = await fetch(url, ownerAuthInit());
                         if (!res.ok) return null;
                         const json = await res.json();
                         if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
@@ -202,7 +212,8 @@ export function ActiveIdentityProvider({ children }) {
             const userId = authUser?.id;
             if (!userId) return;
             const res = await fetch(
-                `/api/social/pages?owner_id=${userId}&include_memberships=true`
+                `/api/social/pages?owner_id=${userId}&include_memberships=true`,
+                ownerAuthInit()
             );
             if (!res.ok) return;
             const json = await res.json();
@@ -392,7 +403,7 @@ export function ActiveIdentityProvider({ children }) {
                 const authUser = getAuthUser();
                 if (!authUser?.id) return;
                 
-                const res = await fetch(`/api/social/pages?owner_id=${authUser.id}&include_memberships=true`);
+                const res = await fetch(`/api/social/pages?owner_id=${authUser.id}&include_memberships=true`, ownerAuthInit());
                 if (!mounted || !res.ok) return;
                 const json = await res.json();
                 if (!mounted || !json.success || !json.data) return;

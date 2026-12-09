@@ -1181,11 +1181,13 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
 
             let json;
             if (isUUID) {
-                const res = await fetch(`/api/social/pages?id=${pageId}${userParam}`, { signal });
+                const pageToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?id=${pageId}${userParam}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
                 if (!res.ok) throw new Error(`Request failed (${res.status})`);
                 json = await res.json();
             } else {
-                const res = await fetch(`/api/social/pages?slug=${pageId}${userParam}`, { signal });
+                const pageToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?slug=${pageId}${userParam}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
                 json = await res.json();
 
                 // #4: Handle slug history redirect (old slug → new slug)
@@ -1199,7 +1201,7 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
             if (json.success && json.data) {
                 setPage(json.data);
                 setIsFollowing(json.data.is_following || false);
-                if (json.data.owner_id === user?.id) setUserRole('owner');
+                if (json.data.viewer_is_owner === true || (json.data.owner_id && json.data.owner_id === user?.id)) setUserRole('owner');
 
                 // SEO: Redirect UUID URLs to slug URLs for canonical consolidation
                 if (isUUID && json.data.slug && typeof window !== 'undefined') {
