@@ -254,7 +254,7 @@ export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
     let usedKey = key;
     let { data, error: insertError } = await supabase
         .from('sms_otp_codes')
-        .insert({ phone: key, code: otpCode, expires_at: expiresAt, attempts: 0 })
+        .insert({ phone: key, code: otpCode, expires_at: expiresAt, attempts: 0, user_id: userId })
         .select('id')
         .maybeSingle();
 
@@ -263,7 +263,7 @@ export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
         usedKey = phone;
         ({ data, error: insertError } = await supabase
             .from('sms_otp_codes')
-            .insert({ phone, code: otpCode, expires_at: expiresAt, attempts: 0 })
+            .insert({ phone, code: otpCode, expires_at: expiresAt, attempts: 0, user_id: userId })
             .select('id')
             .maybeSingle());
         if (insertError) {
@@ -317,8 +317,11 @@ export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
 }
 
 /** One pass of the check against a single storage key. */
-async function checkAgainstKey(supabase, key, code, challengeId) {
-    let query = supabase.from('sms_otp_codes').select('*').eq('phone', key);
+async function checkAgainstKey(supabase, key, code, challengeId, userId) {
+    // Matched on the number AND the account that asked for the code
+    // (sms_otp_codes.user_id): a code another account requested for the same
+    // number is not this account's code.
+    let query = supabase.from('sms_otp_codes').select('*').eq('phone', key).eq('user_id', userId);
     // Only trust a well-formed uuid — a malformed one would make Postgres
     // throw 22P02 instead of simply not matching.
     if (challengeId && UUID_RE.test(String(challengeId))) {
@@ -413,12 +416,17 @@ async function checkAgainstKey(supabase, key, code, challengeId) {
  */
 export async function checkSmsCode(supabase, phone, rawCode, challengeId, { userId = null } = {}) {
     const code = String(rawCode || '').trim();
+    // A code belongs to an account. Without one there is nothing to match it
+    // against, and "could not tell" is never a pass.
+    if (!userId) {
+        return { ok: false, status: 401, error: 'Sign in to verify a code' };
+    }
     if (!/^\d{4,6}$/.test(code)) {
         return { ok: false, status: 400, error: `Verification code must be ${MFA_CODE_LENGTH} digits` };
     }
 
     const lock = await durableAllow(
-        supabase, `sms-code-check:mfa:${userId || phone}`, MAX_CHECKS_PER_WINDOW, CHECK_WINDOW_SECONDS,
+        supabase, `sms-code-check:mfa:${userId}`, MAX_CHECKS_PER_WINDOW, CHECK_WINDOW_SECONDS,
     );
     if (lock === 'unavailable') {
         return { ok: false, status: 503, error: 'Unable to verify right now. Please try again.' };
@@ -441,10 +449,10 @@ export async function checkSmsCode(supabase, phone, rawCode, challengeId, { user
         .lt('expires_at', new Date().toISOString());
     if (purgeErr) console.warn('[mfaSmsCode] OTP purge failed:', purgeErr.message);
 
-    const primary = await checkAgainstKey(supabase, mfaPhoneKey(phone), code, challengeId);
+    const primary = await checkAgainstKey(supabase, mfaPhoneKey(phone), code, challengeId, userId);
     if (!primary.notFound) return primary;
 
-    const fallback = await checkAgainstKey(supabase, phone, code, challengeId);
+    const fallback = await checkAgainstKey(supabase, phone, code, challengeId, userId);
     if (!fallback.notFound) return fallback;
 
     return {

@@ -61,7 +61,7 @@ async function routes(db) {
     }
     /** A code the NEW handset really received, as /api/sms/send-otp would store it. */
     const codeForNewPhone = () => {
-        db.tables.sms_otp_codes.push({ id: 'new-phone-row', phone: NEW, code: '4321', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() });
+        db.tables.sms_otp_codes.push({ id: 'new-phone-row', phone: NEW, user_id: USER, code: '4321', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() });
         return '4321';
     };
     return { ...stack, ...loaded, codeForNewPhone };
@@ -145,7 +145,7 @@ test('restricted then legitimate: a verified number without two-factor changes o
     assert.equal(profile(db).phone, OLD);
     assert.equal(db.tables.sms_otp_codes.find(row => row.id === 'new-phone-row').attempts, 0, 'the new number code was not used up');
 
-    db.tables.sms_otp_codes.push({ id: 'old-phone-row', phone: OLD, code: '8765', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() });
+    db.tables.sms_otp_codes.push({ id: 'old-phone-row', phone: OLD, user_id: USER, code: '8765', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() });
     const moved = await r.verifyOtp({ phone: NEW, code: '4321', currentCode: '8765' });
     assert.equal(moved.statusCode, 200);
     assert.equal(profile(db).phone, NEW);

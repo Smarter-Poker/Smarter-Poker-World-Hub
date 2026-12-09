@@ -310,6 +310,10 @@ export default async function handler(req, res) {
                   code: otpCode,
                   expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
                   attempts: 0,
+                  // The code belongs to the account that asked for it
+                  // (sms_otp_codes.user_id, Club Arena 20261208170409).
+                  // verify-otp only matches a code on this account AND number.
+                  user_id: authedUserId,
               });
 
           if (insertError) {
@@ -318,7 +322,7 @@ export default async function handler(req, res) {
           }
 
           // Row is live from here on — anything that throws below must undo it.
-          persistedOtp = { phone: cleanPhone, code: otpCode };
+          persistedOtp = { phone: cleanPhone, code: otpCode, userId: authedUserId };
 
           // ── Deliver OTP via selected channel (Prelude Verify v2 / Twilio) ─
           if (usePreludeVerify) {
@@ -442,7 +446,8 @@ export default async function handler(req, res) {
                       .from('sms_otp_codes')
                       .delete()
                       .eq('phone', persistedOtp.phone)
-                      .eq('code', persistedOtp.code);
+                      .eq('code', persistedOtp.code)
+                      .eq('user_id', persistedOtp.userId);
                   if (rollbackErr) console.warn('[send-otp] OTP rollback failed:', rollbackErr.message);
               } catch (rollbackThrow) {
                   console.warn('[send-otp] OTP rollback threw:', rollbackThrow?.message || rollbackThrow);

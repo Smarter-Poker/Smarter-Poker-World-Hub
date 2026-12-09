@@ -293,10 +293,19 @@ export default async function handler(req, res) {
           if (err_sms_otp_codes_3z13v) console.warn('[Supabase] Silent mutation failed in sms_otp_codes:', err_sms_otp_codes_3z13v.message);
 
           // ── Look up stored OTP ───────────────────────────────────────────
+          // A code is matched on the number AND the signed-in account that
+          // asked for it (sms_otp_codes.user_id, written by send-otp). Keyed on
+          // the number alone, the newest code for a number was whoever asked
+          // last: a second account requesting a code for the same number
+          // replaced (and spent attempts on) the first account's code, and a
+          // code requested by one account could be redeemed by another.
+          // A row with no user_id (written before send-otp recorded it) never
+          // matches; it expires within ten minutes.
           const { data: storedOtp, error: fetchError } = await supabase
               .from('sms_otp_codes')
               .select('*')
               .eq('phone', cleanPhone)
+              .eq('user_id', authedUserId)
               .order('created_at', { ascending: false })
               .limit(1)
               .maybeSingle();
