@@ -68,6 +68,7 @@ const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 // Keep the public component name used by authored lessons and older offline packs.
 export function SvgOvalPokerTable({
   seats = SIX_MAX_SEATS,
+  lang,
   highlightSeats = [],
   buttonSeat = 'BTN',
   activeSeat,
@@ -76,6 +77,7 @@ export function SvgOvalPokerTable({
   showPostflopArrows = false,
 }) {
   const [prefs] = useAcademyPrefs();
+  const spanish = (lang || prefs.courseLang) === 'es';
   const arenaTheme = useClubArenaTableTheme();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [postflop, setPostflop] = useState(showPostflopArrows);
@@ -87,10 +89,10 @@ export function SvgOvalPokerTable({
   const turn = (firstIndex + turnIndex) % clockwise.length;
   const actor = turn === 0 ? 'hero' : 'villain_' + (turn - 1);
   return (
-    <section className={styles.content} aria-label={label || 'Action order at the table'}>
-      <strong>{label || 'Follow the Action'}</strong>
-      <div className={styles.controls} role="group" aria-label="Betting round">
-        {['Before the Flop', 'After the Flop'].map((name, idx) => (
+    <section className={styles.content} aria-label={label || (spanish ? 'Orden De Acción En La Mesa' : 'Action order at the table')}>
+      <strong>{label || (spanish ? 'Sigue La Acción' : 'Follow the Action')}</strong>
+      <div className={styles.controls} role="group" aria-label={spanish ? 'Ronda De Apuestas' : 'Betting round'}>
+        {(spanish ? ['Antes Del Flop', 'Después Del Flop'] : ['Before the Flop', 'After the Flop']).map((name, idx) => (
           <button key={name} type="button" className="sd-button" aria-pressed={Number(postflop) === idx}
             onClick={() => { setPostflop(Boolean(idx)); setTurnIndex(0); }}>
             {name}
@@ -108,13 +110,13 @@ export function SvgOvalPokerTable({
         cardBackId={arenaTheme?.cardsId}
         dealerButtonId={arenaTheme?.buttonId} />
       <p aria-live="polite" style={{ margin: 0 }}>
-        {turnIndex === 0 ? 'First to act' : 'Next to act'}: <strong>{clockwise[turn]}</strong>.
-        {' '}Action Moves Clockwise Around The Table.
+        {spanish ? (turnIndex === 0 ? 'Actúa Primero' : 'Actúa Después') : (turnIndex === 0 ? 'First to act' : 'Next to act')}: <strong>{clockwise[turn]}</strong>.
+        {' '}{spanish ? 'El Turno Avanza En El Sentido De Las Agujas Del Reloj.' : 'Action Moves Clockwise Around The Table.'}
       </p>
       <button type="button" className="sd-button" onClick={() => setTurnIndex((turnIndex + 1) % clockwise.length)}>
-        {turnIndex === clockwise.length - 1 ? 'Replay the Order' : 'Show the Next Seat'}
+        {turnIndex === clockwise.length - 1 ? (spanish ? 'Repetir El Orden' : 'Replay the Order') : (spanish ? 'Mostrar El Siguiente Asiento' : 'Show the Next Seat')}
       </button>
-      {(activeSeat || highlightSeats.length > 0) && <small>Seats In This Example: {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
+      {(activeSeat || highlightSeats.length > 0) && <small>{spanish ? 'Asientos En Este Ejemplo:' : 'Seats In This Example:'} {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
       {caption && <p style={{ margin: 0 }}>{caption}</p>}
     </section>
   );

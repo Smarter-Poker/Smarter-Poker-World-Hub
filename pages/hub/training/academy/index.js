@@ -1,3 +1,4 @@
+import { academyNavigationTitle, academyAssessmentTitle } from '../../../../src/content/academy/es/navigation.mjs';
 import { academyCourseOrder } from '../../../../src/lib/academy/courseOrder.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - COMMAND CENTER
@@ -69,6 +70,7 @@ import {
   safeGetItem,
   syncGuestProgressToAccount,
   useAcademyPrefs,
+  resolveCourseLang,
 } from '../../../../src/lib/academy/academyPrefs';
 import {
   ACADEMY_BOOKMARKS_KEY,
@@ -688,6 +690,7 @@ function AcademyForReader({
   const [duelOpen, setDuelOpen] = useState(false);
   const [dailyPaceId, setDailyPaceId] = useState('15m');
   const [prefs, updatePrefs] = useAcademyPrefs();
+  const courseLang = resolveCourseLang(router.query.lang, prefs);
   const [guestProgress, setGuestProgress] = useState(null);
   const [lastVisited, setLastVisited] = useState(null);
   const [readingPlacePending, setReadingPlacePending] = useState(false);
@@ -1400,7 +1403,7 @@ function AcademyForReader({
 
           {activeTab === 'home' && (
             <>
-              <AcademyCourseDesk continuation={continuation} signedIn={Boolean(authUser?.id)}
+              <AcademyCourseDesk lang={courseLang} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
@@ -1431,13 +1434,13 @@ function AcademyForReader({
                   aria-pressed={phase.id === selectedPhase.id} aria-controls="academy-chapter"
                   onClick={() => openChapter(phase.id)}>
                   <small>Chapter {phase.number}</small>
-                  {PHASE_NAMES[i]}
+                  {academyNavigationTitle(courseLang, phase.id, PHASE_NAMES[i])}
                 </button>
               ))}
             </div>
             <div className={styles.phaseBody} id="academy-chapter">
               <div>
-                <h3 id="academy-chapter-heading" tabIndex={-1}>{PHASE_NAMES[selectedPhase.number - 1]}</h3>
+                <h3 id="academy-chapter-heading" tabIndex={-1}>{academyNavigationTitle(courseLang, selectedPhase.id, PHASE_NAMES[selectedPhase.number - 1])}</h3>
                 <p>{selectedPhase.number > highestUnlockedPhase
                   ? 'Preview this chapter now. Pass the previous chapter’s quiz to unlock all its activities.'
                   : PHASE_OUTCOMES[selectedPhase.number - 1]}</p>
@@ -1460,7 +1463,7 @@ function AcademyForReader({
                     <li key={course.id}>
                       <ChapterEntry href={courseStart ? `${href}?lesson=${courseStart.id}` : null} className={styles.courseRow}>
                         <BookOpen size={21} aria-hidden="true" />
-                        <span><strong>{course.title}</strong><small>
+                        <span><strong>{academyNavigationTitle(courseLang, course.id, course.title)}</strong><small>
                           {done > 0 ? `${done} Of ${course.lessons.length} Lessons Complete` : countLabel(course.lessons.length, 'Lesson')}
                           {completedLabSet.has(course.id) ? ' · Practice Complete' : ''}
                           {bestScores[course.id] ? ` · Quiz ${bestScores[course.id].scorePct}%` : ''}
@@ -1473,7 +1476,7 @@ function AcademyForReader({
                           <li key={lesson.id}>
                             <ChapterEntry href={courseOrder.canReadLesson(lesson.id) ? `${href}?lesson=${lesson.id}` : null}>
                               <small>Page {LESSON_PAGES.get(lesson.id)}</small>
-                              <span>{lesson.title}</span>
+                              <span>{academyNavigationTitle(courseLang, lesson.id, lesson.title)}</span>
                               {visibleCredits.has(lesson.id) && <CheckCircle2 size={16} aria-label="Completed" />}
                             {!courseOrder.canReadLesson(lesson.id) && <Lock size={14} aria-label="Locked" />}
                             </ChapterEntry>
@@ -1849,7 +1852,7 @@ function AcademyForReader({
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>
                     MIN 3 · WEAKEST PILLAR REVIEW ({weakestSpotPlan.weakestPillar.scorePct}%)
                   </span>
-                  <strong style={{ fontSize: 13.5 }}>{weakestSpotPlan.reviewLesson.title}</strong>
+                  <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, weakestSpotPlan.reviewLesson.id, weakestSpotPlan.reviewLesson.title)}</strong>
                   <span style={{ fontSize: 12, color: '#94A3B8' }}>
                     Close Your Biggest Gap In {weakestSpotPlan.weakestPillar.name}
                   </span>
@@ -1956,7 +1959,7 @@ function AcademyForReader({
                   }}
                 >
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>STEP 3 · 2 MIN MICRO-LESSON</span>
-                  <strong style={{ fontSize: 13.5 }}>{nextLesson.title}</strong>
+                  <strong style={{ fontSize: 13.5 }}>{academyNavigationTitle(courseLang, nextLesson.id, nextLesson.title)}</strong>
                   <span style={{ fontSize: 12, color: '#94A3B8' }}>Advance Your 30-Day Journey Streak</span>
                 </Link>
               </div>
@@ -1968,6 +1971,7 @@ function AcademyForReader({
             <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>
               <AcademyWidgetErrorBoundary label="Mistake Vault Warm-Up">
                 <MistakeVaultWarmup
+                  key={courseLang} lang={courseLang}
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   recentStudy={progress?.recentStudy}
@@ -2383,7 +2387,7 @@ function AcademyForReader({
                   <Trophy size={14} aria-hidden="true" />
                   <span>Day 30 Final Certification</span>
                 </div>
-                <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{CAPSTONE_EXAM.title}</h2>
+                <h2 style={{ margin: '6px 0 6px', fontSize: 18, fontWeight: 800 }}>{academyAssessmentTitle(courseLang, 'capstone', 'capstone', CAPSTONE_EXAM.title)}</h2>
                 <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
                   Pass 25 Comprehensive Server-Graded Questions Spanning All 5 Phases (≥85%) To Earn Your
                   Verifiable Graduate Certificate, Permanent Badge, And <strong>{CAPSTONE_EXAM.rewardDiamonds} Diamonds</strong>.
@@ -2632,7 +2636,7 @@ function AcademyForReader({
       )}
       {placementOpen && (
         <PlacementQuizModal key={authUser?.id || 'guest'} userId={authUser?.id} courseOrder={courseOrder}
-          isOpen={placementOpen}
+          lang={courseLang} isOpen={placementOpen}
           onClose={() => setPlacementOpen(false)}
           onCompleted={(data) => {
             if (authUser?.id && data?.progress?.userId === authUser.id && getAuthUser()?.id === authUser.id) {

@@ -1,3 +1,4 @@
+import { academyNavigationTitle, academyAssessmentTitle } from '../src/content/academy/es/navigation.mjs';
 /**
  * SPANISH POKER ACADEMY (2026-12-09)
  * ═══════════════════════════════════════════════════════════════════════════
@@ -569,6 +570,7 @@ function createDb(uid) {
 }
 
 const SPANISH_KIT = {
+  academyAssessmentTitle,
   loadSpanishQuestions: async () => QUESTION_FIXTURE,
   localizeSanitizedQuestions,
   localizeGradedPayload,
@@ -604,6 +606,7 @@ test('the assessment API serves Spanish prompts and options blind, and English b
   for (const q of spanish.questions.filter((item) => !QUESTION_FIXTURE[item.id])) {
     assert.deepEqual(q, english.questions.find((e) => e.id === q.id), `${q.id} falls back to English`);
   }
+  assert.equal(spanish.title, 'Diagnóstico Inicial De 60 Segundos');
   const wire = JSON.stringify(spanish);
   assert.doesNotMatch(wire, /correctOptionId|"explanation"|"caption"/, 'no answer key, explanation or caption before grading');
   assert.ok(!wire.includes(QUESTION_FIXTURE['pl-1'].explanation));
@@ -772,4 +775,115 @@ test('the reader, course page, exam runner and APIs are wired to the course lang
     assert.match(src, /import\('\.\.\/\.\.\/\.\.\/\.\.\/src\/content\/academy\/es\/assessmentLanguage\.mjs'\)/);
   }
   assert.equal(topicForLessonId('lesson-1-1-1'), 'meet-the-cards');
+});
+
+test('course navigation matches every Spanish lesson and names every assessment', async () => {
+  const catalog = await Promise.all([1, 2, 3, 4, 5].map(async volume => {
+    const mod = await import(`../src/content/academy/es/lessons.phase${volume}.es.mjs`);
+    return mod[`LESSONS_ES_PHASE_${volume}`];
+  }));
+  const lessons = Object.assign({}, ...catalog);
+  for (const phase of curriculumMod.ACADEMY_PHASES) {
+    assert.notEqual(academyNavigationTitle('es', phase.id, phase.title), phase.title);
+    assert.notEqual(academyAssessmentTitle('es', 'phase_exam', phase.id, phase.examTitle), phase.examTitle);
+    for (const course of phase.courses) {
+      const title = academyNavigationTitle('es', course.id, course.title);
+      assert.notEqual(title, course.title);
+      for (const kind of ['course_quiz', 'course_testout']) {
+        const translated = academyAssessmentTitle('es', kind, course.id, 'English');
+        assert.ok(translated.includes(course.number) && translated.endsWith(title), translated);
+      }
+      for (const lesson of course.lessons) {
+        assert.equal(academyNavigationTitle('es', lesson.id, lesson.title), lessons[topicForLessonId(lesson.id)].headline);
+        assert.equal(academyNavigationTitle('en', lesson.id, lesson.title), lesson.title);
+      }
+    }
+  }
+  assert.equal(academyAssessmentTitle('es', 'warmup', 'mistake-vault', ''), 'Repaso De Errores En Dos Minutos');
+  assert.equal(academyAssessmentTitle('es', 'capstone', 'capstone', ''), 'Examen Final De Graduación Del Día 30');
+});
+
+test('first-deal narration names all Spanish cards, with both code and symbol suits', async () => {
+  const { cardAccessibleName } = await import('../src/components/training/academy/cardAccessibleName.mjs');
+  const suits = new Map([['s','picas'], ['h','corazones'], ['c','tréboles'], ['d','diamantes']]);
+  for (const rank of '23456789TJQKA') {
+    for (const [suit, name] of suits) {
+      assert.ok(cardAccessibleName(rank, suit, 'es').endsWith(' de ' + name));
+    }
+  }
+  assert.equal(cardAccessibleName('Q♠', undefined, 'es'), 'reina de picas');
+  assert.equal(cardAccessibleName('10♦', undefined, 'es'), 'diez de diamantes');
+});
+
+test('the Spanish placement and warm-up screens request and submit in the selected language', async () => {
+  const React = require('react');
+  const renderer = require('react-test-renderer');
+  const previousWindow = globalThis.window;
+  globalThis.window = { addEventListener() {}, removeEventListener() {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
+  try {
+    for (const type of ['placement', 'warmup']) {
+      const component = type === 'placement' ? 'PlacementQuizModal' : 'MistakeVaultWarmup';
+      const pathToComponent = path.join(ROOT, 'src/components/training/academy', component + '.jsx');
+      const source = fs.readFileSync(pathToComponent, 'utf8');
+      const js = ts.transpileModule(source, { fileName: pathToComponent, compilerOptions: {
+        module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
+      } }).outputText;
+      const calls = [];
+      const fetch = async (url, init) => {
+        calls.push({ url, body: init?.body && JSON.parse(init.body) });
+        const graded = { correctCount: 1, totalCount: 1, scorePct: 100, results: [{
+          questionId: 'pl-1', isCorrect: true, explanation: 'Una pareja gana.', prompt: '¿Qué mano gana?',
+        }] };
+        return { ok: true, status: 200, json: async () => init?.body ? { success: true, graded } : {
+          success: true, questions: [{ id: 'pl-1', prompt: '¿Qué mano gana?', options: [{ id: 'a', label: 'Una pareja' }] }],
+        } };
+      };
+      const noop = () => null;
+      const module = { exports: {} };
+      const fromComponent = createRequire(pathToComponent);
+      function localRequire(id) {
+        if (id.endsWith('.mjs')) return fromComponent(id);
+        if (id.endsWith('curriculum')) return curriculumMod;
+        if (id.endsWith('/academyPrefs')) return { useAcademyPrefs: () => [{}] };
+        if (id.endsWith('/authUtils')) return { getAuthUser: () => ({ id: 'learner' }), getAccessToken: () => 'token', authedFetch: fetch };
+        if (id.endsWith('/academyTelemetry')) return { recordAcademyFunnelEvent: noop };
+        if (id.endsWith('/trainingSounds')) return { trainingSounds: { play: noop } };
+        if (id.endsWith('/useHaptics')) return { useHaptics: () => noop };
+        if (id.endsWith('.css')) return {};
+        if (id === './AcademySpotReport') return { AcademySpotHelp: noop };
+        if (id.startsWith('./Academy')) return { __esModule: true, default: noop, ACADEMY_VISUALLY_HIDDEN: {} };
+        return fromComponent(id);
+      }
+      new vm.Script(`(function(exports, require, module) {\n${js}\n})`, { filename: pathToComponent })
+        .runInThisContext()(module.exports, localRequire, module);
+      let view;
+      await renderer.act(async () => {
+        view = renderer.create(React.createElement(module.exports.default, type === 'placement'
+          ? { isOpen: true, userId: 'learner', lang: 'es', courseOrder: { canReadLesson: () => false } }
+          : { dueCount: 1, lang: 'es' }));
+      });
+      try {
+        if (type === 'warmup') {
+          assert.match(JSON.stringify(view.toJSON()), /Iniciar Repaso De Dos Minutos/);
+          await renderer.act(() => view.root.findByType('button').props.onClick());
+        }
+        assert.equal(new URL(calls[0].url, 'https://example.test').searchParams.get('lang'), 'es');
+        assert.match(JSON.stringify(view.toJSON()), /¿Qué mano gana\?/);
+        const answer = view.root.findAll(node => node.type === 'button' && node.props['aria-pressed'] === false)[0];
+        await renderer.act(() => answer.props.onClick());
+        const submit = view.root.findAllByType('button').find(node => type === 'placement'
+          ? node.props['aria-label'] === 'Siguiente, Enviar Diagnóstico'
+          : node.children.includes('Calificar El Repaso Y Actualizar Las Cajas'));
+        assert.ok(submit && !submit.props.disabled);
+        await renderer.act(async () => { await submit.props.onClick(); });
+        assert.deepEqual(calls.at(-1).body.answers, [{ questionId: 'pl-1', selectedOptionId: 'a' }]);
+        assert.equal(calls.at(-1).body.lang, 'es');
+        assert.match(JSON.stringify(view.toJSON()), type === 'placement' ? /Resultados De Los Seis Temas/ : /Repaso Finalizado/);
+      } finally { await renderer.act(() => view.unmount()); }
+    }
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
 });

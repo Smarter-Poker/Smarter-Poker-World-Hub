@@ -1,3 +1,4 @@
+import { academyNavigationTitle, academyAssessmentTitle } from '../../../content/academy/es/navigation.mjs';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -16,7 +17,7 @@ const chapters = ACADEMY_PHASES.map(phase => {
   return { id: phase.id, start, end: start + count - 1 };
 });
 
-export default function AcademyCourseDesk({ continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
+export default function AcademyCourseDesk({ lang = 'en', continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -44,8 +45,8 @@ export default function AcademyCourseDesk({ continuation, signedIn, hasProgress,
           {!loading && !readingPlacePending && <button type="button" className={`sd-button ${styles.start}`} onClick={onRetry}>Retry Progress</button>}
         </> : <>
         <div className={styles.kicker}>{isFirstLesson ? 'Your First Lesson' : 'Your Place In The Course'}</div>
-        {lesson && <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {CHAPTER_NAMES[lesson.phaseNumber - 1]}</div>}
-        <h2 id="academy-start">{lesson?.title || continuation.title}</h2>
+        {lesson && <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>}
+        <h2 id="academy-start">{lesson ? academyNavigationTitle(lang, lesson.id, lesson.title) : academyAssessmentTitle(lang, courseOrder.next.kind, courseOrder.next.id, continuation.title)}</h2>
         {page > 0
           ? <p className={styles.location}>Page {page} Of {ALL_LESSONS.length}{isFirstLesson && ` · ${lesson.durationMin || 4} Min`}</p>
           : <p className={styles.location}>{continuation.copy}</p>}
@@ -67,7 +68,7 @@ export default function AcademyCourseDesk({ continuation, signedIn, hasProgress,
             <button type="submit" className="sd-button" disabled={Boolean(target && !mayJump)}>Go</button>
           </form>
           <div id="academy-page-hint" className={styles.hint} aria-live="polite" data-invalid={showError || undefined}>
-            {target ? <><strong>Page {pageNumber} · {target.title}</strong><span>Chapter {target.phaseNumber} · {target.courseTitle}</span>
+            {target ? <><strong>Page {pageNumber} · {academyNavigationTitle(lang, target.id, target.title)}</strong><span>Chapter {target.phaseNumber} · {academyNavigationTitle(lang, target.courseId, target.courseTitle)}</span>
               {!mayJump && <span>{courseOrder.canReadLesson(target.id) ? 'Sign In To Continue.' : `Complete ${courseOrder.next.title} First.`}</span>}</>
               : showError ? `Enter A Whole Page Number From 1 To ${ALL_LESSONS.length}.` : null}
           </div>
@@ -77,7 +78,7 @@ export default function AcademyCourseDesk({ continuation, signedIn, hasProgress,
             <li key={phase.id}>
               <button type="button" onClick={() => onChooseChapter(phase.id)}
                 aria-current={phase.id === currentPhase ? 'step' : undefined}>
-                <strong>{CHAPTER_NAMES[index]}</strong>
+                <strong>{academyNavigationTitle(lang, phase.id, CHAPTER_NAMES[index])}</strong>
                 <span>Pages {phase.start}-{phase.end}</span>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>

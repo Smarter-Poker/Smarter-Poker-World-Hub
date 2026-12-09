@@ -1,3 +1,4 @@
+import { academyNavigationTitle } from '../../../../../src/content/academy/es/navigation.mjs';
 import { SUPPORTED_LAB_OVERRIDES } from '../../../../../src/lib/academy/courseContinuation.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - INTERACTIVE COURSE & LESSON PLAYER
@@ -933,17 +934,17 @@ export default function AcademyCoursePlayerPage({
           {activeTab === 'lesson' ? (
             <AcademyReaderHeader courseReference={courseReference} courseLang={courseLang} onCourseLangChange={setCourseLang}>
               <div ref={setReaderToolsHost} />
-              <AcademySpotReport label={activeLessonMeta.title}
+              <AcademySpotReport label={academyNavigationTitle(courseLang, activeLessonMeta.id, activeLessonMeta.title)}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
               {orderedCourse?.canTestOut?.(course.id) && (
                 <Link className="sd-button" href={academyTestOutHref(course.id)} data-academy-test-out=""
                   style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
-                  Already Know This Course? Test Out
+                  {courseLang === 'es' ? '¿Ya Conoces Este Tema? Haz La Prueba De Nivel' : 'Already Know This Course? Test Out'}
                 </Link>
               )}
               <details className={lessonStyles.courseOutline}>
-                <summary>Course Outline · {course.lessons.length} Lessons</summary>
-                <aside aria-label="Course lessons" className={lessonStyles.syllabus}>
+                <summary>{courseLang === 'es' ? `Temario · ${course.lessons.length} Lecciones` : `Course Outline · ${course.lessons.length} Lessons`}</summary>
+                <aside aria-label={courseLang === 'es' ? 'Lecciones Del Curso' : 'Course lessons'} className={lessonStyles.syllabus}>
                 {course.lessons.map((l, idx) => {
                   const selected = activeTab === 'lesson' && l.id === activeLessonMeta.id;
                   const done = completedSet.has(l.id);
@@ -963,13 +964,13 @@ export default function AcademyCoursePlayerPage({
                         <span className={lessonStyles.lessonIndex}>{idx + 1}.</span>
                       )}
                       <span>
-                        {l.title}
+                        {academyNavigationTitle(courseLang, l.id, l.title)}
                       </span>
                     </button>
                   );
                 })}
                 <div data-course-outline-quiz="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minHeight: 44 }}>
-                  <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">Course Quiz</Link>
+                  <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">{courseLang === 'es' ? 'Cuestionario Del Curso' : 'Course Quiz'}</Link>
                   <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
                 </div>
 
@@ -979,17 +980,17 @@ export default function AcademyCoursePlayerPage({
                 Interactive Mini-Lab: {effectiveLabTitle}
               </Link>}
               {completedSet.has(activeLessonMeta.id) && <details className={lessonStyles.disclosure}>
-                <summary>Course Resources</summary>
+                <summary>{courseLang === 'es' ? 'Recursos Del Curso' : 'Course Resources'}</summary>
                 <div className={lessonStyles.resourceLinks}>
                   <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
                   {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
                   {shieldActivated && <span role="status">Streak Shield Activated</span>}
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                    <Link href={`/hub/training/academy/exam/${courseQuizId}`}>{courseLang === 'es' ? 'Tomar El Cuestionario Del Curso' : 'Take Course Quiz'}</Link>
                     <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
                   </span>
-                  <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
-                  {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
+                  <Link href={`/hub/training/academy/exam/${phase.examId}`}>{courseLang === 'es' ? 'Tomar El Examen De La Fase' : 'Take Phase Boss Exam'}</Link>
+                  {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>{courseLang === 'es' ? 'Continuar Al Siguiente Curso' : 'Continue To Next Course'}</Link>}
                   {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
                     <Link key={gid} href={`/hub/training?autoLaunch=${encodeURIComponent(gid)}`}>{bridgeGameNames[gid] || gid}</Link>
                   ))}

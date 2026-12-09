@@ -1,3 +1,4 @@
+import { studyText } from '../../../content/academy/es/studyText.mjs';
 /**
  * MistakeVaultWarmup.jsx
  * ═══════════════════════════════════════════════════════════════════════════
@@ -36,8 +37,9 @@ const LEITNER_BOX_LABELS = Object.freeze({
   4: 'Box 4 · 14d',
 });
 
-function formatLeitnerBox(boxNum) {
+function formatLeitnerBox(boxNum, lang = 'en') {
   const safe = Math.min(4, Math.max(1, Number(boxNum) || 1));
+  if (lang === 'es') return `Caja ${safe} · ${[1, 3, 7, 14][safe - 1]} d`;
   return LEITNER_BOX_LABELS[safe] || LEITNER_BOX_LABELS[1];
 }
 
@@ -47,12 +49,13 @@ function parseWarmupCard(code) {
   return { rank: (s[0] || 'A').toUpperCase(), suit: (s[1] || 's').toLowerCase() };
 }
 
-function WarmupVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) {
+function WarmupVisual({ visual, lang, fourColorDeck = true, colorBlindDeck = false }) {
   if (!visual) return null;
+  const t = studyText(lang);
   const rows = [
-    { label: 'Hero Hand', cards: visual.heroCards },
-    { label: 'Board', cards: visual.board },
-    { label: 'Opponent', cards: visual.villainCards },
+    { label: t('Hero Hand'), cards: visual.heroCards },
+    { label: t('Board'), cards: visual.board },
+    { label: t('Opponent'), cards: visual.villainCards },
   ].filter((r) => Array.isArray(r.cards) && r.cards.length > 0);
   if (rows.length === 0) return null;
   return (
@@ -67,7 +70,7 @@ function WarmupVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) 
                 <AcademyLessonCard
                   key={`${c}-${i}`}
                   rank={rank}
-                  suit={suit}
+                  suit={suit} lang={lang}
                   fourColorDeck={fourColorDeck}
                   colorBlindDeck={colorBlindDeck}
                   size="small"
@@ -81,7 +84,8 @@ function WarmupVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) 
   );
 }
 
-export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], recentStudy = null, onCompleted }) {
+export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], recentStudy = null, onCompleted, lang = 'en' }) {
+  const t = studyText(lang);
   const haptic = useHaptics();
   const [prefs] = useAcademyPrefs();
   const [active, setActive] = useState(false);
@@ -111,7 +115,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
 
   if (dueCount == null && !active) return null;
   if (dueCount === 0 && !active) {
-    return <p role="status">No Mistake Vault Cards Are Due For Review.</p>;
+    return <p role="status">{t('No Mistake Vault Cards Are Due For Review.')}</p>;
   }
 
   async function startWarmup() {
@@ -120,10 +124,10 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
     setGraded(null);
     setAnswers({});
     try {
-      const res = await authedFetch('/api/training/academy/assessment?type=warmup&targetId=mistake-vault');
+      const res = await authedFetch(`/api/training/academy/assessment?type=warmup&targetId=mistake-vault${lang === 'es' ? '&lang=es' : ''}`);
       const data = await res.json();
       if (!res.ok || !data?.success || !Array.isArray(data.questions)) {
-        setError('Could Not Load Mistake Vault Warm-Up.');
+        setError(t('Could Not Load Mistake Vault Warm-Up.'));
       } else if (data.questions.length > 0) {
         const snapshot = {};
         for (const q of data.questions) {
@@ -133,10 +137,10 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
         setQuestions(orderWarmupQuestions(data.questions, dueReviews, resolveRecentStudyScope(recentStudy)));
         setActive(true);
       } else {
-        setError('All Caught Up! No Overdue Review Cards Right Now.');
+        setError(t('All Caught Up! No Overdue Review Cards Right Now.'));
       }
     } catch {
-      setError('Could Not Load Mistake Vault Warm-Up.');
+      setError(t('Could Not Load Mistake Vault Warm-Up.'));
     } finally {
       setLoading(false);
     }
@@ -152,6 +156,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
         body: JSON.stringify({
           assessmentType: 'warmup',
           targetId: 'mistake-vault',
+          ...(lang === 'es' ? { lang } : {}),
           answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
         }),
       });
@@ -167,10 +172,10 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
         }
         onCompleted?.(data.progress);
       } else {
-        setError(data?.error || 'Could Not Submit Warm-Up.');
+        setError((lang !== 'es' && data?.error) || t('Could Not Submit Warm-Up.'));
       }
     } catch {
-      setError('Network Error Submitting Warm-Up.');
+      setError(t('Network Error Submitting Warm-Up.'));
     } finally {
       setLoading(false);
     }
@@ -180,7 +185,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
 
   return (
     <section
-      aria-label="Mistake Vault 2-Minute Brain Warm-Up"
+      lang={lang} aria-label={t('Mistake Vault 2-Minute Brain Warm-Up')}
       style={{
         padding: 18,
         borderRadius: 8,
@@ -194,14 +199,14 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
           <Brain size={20} color="#38BDF8" aria-hidden="true" />
           <div>
             <strong style={{ fontSize: 15, color: '#BAE6FD', display: 'block' }}>
-              2-Minute Mistake Vault Warm-Up ({countLabel(dueCount, 'Card')} Due)
+              {lang === 'es' ? `Repaso De Dos Minutos (${dueCount} ${dueCount === 1 ? 'Tarjeta Pendiente' : 'Tarjetas Pendientes'})` : `2-Minute Mistake Vault Warm-Up (${countLabel(dueCount, 'Card')} Due)`}
             </strong>
             <span style={{ fontSize: 13, color: '#CBD5E1' }}>
-              Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.
+              {t('Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.')}
             </span>
             {recentIds.size > 0 && (
               <span data-recent-lessons="true" style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#86EFAC' }}>
-                {countLabel(recentIds.size, 'Card')} {RECENT_LESSONS_LABEL}, Shown First
+                {lang === 'es' ? `${recentIds.size} De Tus Últimas Lecciones Para Repasar Primero` : `${countLabel(recentIds.size, 'Card')} ${RECENT_LESSONS_LABEL}, Shown First`}
               </span>
             )}
           </div>
@@ -228,7 +233,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
             }}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            <span>{loading ? 'Loading...' : 'Run 2-Min Warm-Up'}</span>
+            <span>{loading ? t('Loading...') : t('Run 2-Min Warm-Up')}</span>
           </button>
         )}
       </div>
@@ -246,7 +251,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
                     {recentIds.has(q.id) && (
                       <span data-recent-lessons="true" style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
-                        {RECENT_LESSONS_LABEL}
+                        {t(RECENT_LESSONS_LABEL)}
                       </span>
                     )}
                     {idx + 1}. {q.prompt}
@@ -263,15 +268,15 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {formatLeitnerBox(boxNum)}
+                    {formatLeitnerBox(boxNum, lang)}
                   </span>
                 </div>
                 <WarmupVisual
-                  visual={q.visual}
+                  visual={q.visual} lang={lang}
                   fourColorDeck={Boolean(prefs?.fourColorDeck)}
                   colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
                 />
-                <div role="group" aria-label={`Answers For Question ${idx + 1}`} style={{ display: 'grid', gap: 6 }}>
+                <div role="group" aria-label={`${t('Answers For Question')} ${idx + 1}`} style={{ display: 'grid', gap: 6 }}>
                   {q.options.map((opt) => {
                     const selected = answers[q.id] === opt.id;
                     return (
@@ -323,7 +328,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
               cursor: allAnswered ? 'pointer' : 'not-allowed',
             }}
           >
-            {loading ? 'Grading Warm-Up...' : 'Grade Warm-Up & Advance Leitner Boxes'}
+            {loading ? t('Grading Warm-Up...') : t('Grade Warm-Up & Advance Leitner Boxes')}
           </button>
         </div>
       )}
@@ -331,16 +336,16 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
       {active && graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
           <div role="status" aria-live="polite" style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
-            Warm-Up Complete: {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
+            {t('Warm-Up Complete:')} {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
           </div>
           {graded.results.map((r) => {
             const prevBox = Math.min(4, Math.max(1, Number(startingBoxByQid[r.questionId] || reviewBoxByQuestionId.get(r.questionId) || 1)));
             const isMastered = r.isCorrect && prevBox >= 4;
             const statusText = r.isCorrect
               ? isMastered
-                ? 'Mastered!'
-                : `Promoted -> ${formatLeitnerBox(prevBox + 1)}`
-              : 'Reset -> Box 1';
+                ? t('Mastered!')
+                : `${t('Promoted ->')} ${formatLeitnerBox(prevBox + 1, lang)}`
+              : t('Reset -> Box 1');
             return (
               <div
                 key={r.questionId}
@@ -361,7 +366,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ color: '#F8FAFC' }}><span style={ACADEMY_VISUALLY_HIDDEN}>{r.isCorrect ? 'Correct: ' : 'Missed: '}</span>{r.prompt}</strong>
+                    <strong style={{ color: '#F8FAFC' }}><span style={ACADEMY_VISUALLY_HIDDEN}>{r.isCorrect ? t('Correct: ') : t('Missed: ')}</span>{r.prompt}</strong>
                     <span
                       style={{
                         padding: '2px 8px',
@@ -395,7 +400,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
               cursor: 'pointer',
             }}
           >
-            Close Warm-Up
+            {t('Close Warm-Up')}
           </button>
         </div>
       )}

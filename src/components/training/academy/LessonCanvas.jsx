@@ -1263,21 +1263,21 @@ export default function LessonCanvas({
         if (event.currentTarget === event.target) setPracticeToolsOpen(event.currentTarget.open);
       }}>
         <summary>{ui.practiceTools}</summary>
-        {practiceToolsOpen && <div aria-label="Lesson activities" className={styles.content}>
-          {practiceTools.has('first-hand') && <AcademyFirstHand {...deckPrefs} />}
+        {practiceToolsOpen && <div aria-label={courseLang === 'es' ? 'Actividades De La Lección' : 'Lesson activities'} className={styles.content}>
+          {practiceTools.has('first-hand') && <AcademyFirstHand {...deckPrefs} lang={courseLang} />}
           {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
-            <SvgOvalPokerTable key={index} {...buildTableHighlightProps(section.tableHighlight)} />)}
+            <SvgOvalPokerTable key={index} lang={courseLang} {...buildTableHighlightProps(section.tableHighlight)} />)}
       {firstTableAction && firstTableDrill && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
           query: { drill: firstTableDrill.drill, lesson: lessonId,
             path: 'first-table' } }}>
-          {firstTableDrill.label}
+          {courseLang === 'es' ? (firstTableDrill.drill === 'showdown' ? 'Juega Hasta Mostrar Tus Cartas' : 'Practica La Opción De La Ciega Grande') : firstTableDrill.label}
         </Link>
       )}
       {lessonHasFeltSpot(lessonId) && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
           query: { spot: lessonId } }}>
-          Practice This Spot At The Table
+          {courseLang === 'es' ? 'Practica Esta Decisión En La Mesa' : 'Practice This Spot At The Table'}
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}

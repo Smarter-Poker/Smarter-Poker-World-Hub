@@ -1,3 +1,4 @@
+import { academyNavigationTitle } from '../../../../../src/content/academy/es/navigation.mjs';
 /**
  * ZERO-TO-HERO POKER ACADEMY - SERVER-GRADED EXAM & QUIZ RUNNER
  * ═══════════════════════════════════════════════════════════════════════════
@@ -425,7 +426,7 @@ export default function AcademyExamPage() {
       .then(data => {
         if (!active || fetchId.current !== request || !data?.success || getAuthUser()?.id !== assessmentOwner) return;
         setAssessment(current => (current && current.ownerId === assessmentOwner
-          ? { ...current, lang: data.lang || courseLang, questions: relabelQuestions(current.questions, data.questions) }
+          ? { ...current, lang: data.lang || courseLang, title: data.title, questions: relabelQuestions(current.questions, data.questions) }
           : current));
       })
       .catch(() => {});
@@ -1130,7 +1131,7 @@ export default function AcademyExamPage() {
                                 href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
                                 style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}
                               >
-                                <span>Review Lesson: {reviewMeta.title}</span>
+                                <span>Review Lesson: {academyNavigationTitle(courseLang, reviewMeta.id, reviewMeta.title)}</span>
                                 <ArrowRight size={13} aria-hidden="true" />
                               </Link>
                             )}

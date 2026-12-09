@@ -248,9 +248,9 @@ test('PlacementQuizModal, exam/[examId].js, duel/[code].js, ChallengeFriendDuelC
 
   assert.match(placementSrc, /PlacementQuestionVisual/);
   assert.match(placementSrc, /const currentQuestion = questions\[questionIndex\]/);
-  assert.match(placementSrc, /aria-label="Diagnostic Questions"/);
-  assert.match(placementSrc, />Previous<\/button>/);
-  assert.match(placementSrc, />Next<\/button>/);
+  assert.match(placementSrc, /aria-label=\{t\('Diagnostic Questions'\)\}/);
+  assert.match(placementSrc, />{t\('Previous'\)}<\/button>/);
+  assert.match(placementSrc, />{t\('Next'\)}<\/button>/);
   assert.match(placementSrc, /allowed\.canReadLesson\(lessonMeta\.id\)/);
   assert.doesNotMatch(placementSrc, /Fast-Track|Automatically Unlock Phase|Recommended Starting Phase/i);
   const calendar = readRel('src/components/training/academy/ThirtyDayCalendarStrip.jsx');

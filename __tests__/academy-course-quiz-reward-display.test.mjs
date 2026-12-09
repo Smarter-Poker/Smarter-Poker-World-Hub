@@ -66,5 +66,5 @@ test('every course quiz link on the course page carries the reward', () => {
     const after = page.slice(page.indexOf(link) + link.length, page.indexOf(link) + link.length + 300);
     assert.match(after, /<AcademyCourseQuizReward courseId=\{course\.id\} signedIn=\{Boolean\(authUser\?\.id\)\} milestones=\{progress\?\.milestones\} \/>/);
   }
-  assert.match(page, /<aside aria-label="Course lessons"[\s\S]*?data-course-outline-quiz[\s\S]*?<\/aside>/);
+  assert.match(page, /<aside aria-label=\{courseLang === 'es' \? 'Lecciones Del Curso' : 'Course lessons'\}[\s\S]*?data-course-outline-quiz[\s\S]*?<\/aside>/);
 });
