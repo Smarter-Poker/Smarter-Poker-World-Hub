@@ -1169,6 +1169,19 @@
     align-items: start;
 }
 
+/* The same rule for a feature photo: under 1260 px it takes 62% of the measure
+   and its caption sits beside it, the way a print feature runs a small picture. */
+.spm-figure--side {
+    display: grid;
+    grid-template-columns: 62% 1fr;
+    column-gap: 2.4cqw;
+    align-items: end;
+}
+
+.spm-figure--side > .spm-caption {
+    margin-top: 0;
+}
+
 .spm-split {
     display: grid;
     grid-template-columns: 1.55fr 1fr;

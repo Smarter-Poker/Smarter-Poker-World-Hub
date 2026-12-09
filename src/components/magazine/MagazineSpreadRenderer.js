@@ -276,7 +276,7 @@ export function photoCredit(page, fallbackSource = '') {
     return `${role === 'video' ? 'Video' : 'Photo'}: ${who}`;
 }
 
-function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional }) {
+function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional, side = false }) {
     if (!src) return null;
     // fill: the figure takes whatever height the page has left and, through a
     // container query in magazine-print.css, drops out entirely when that space
@@ -294,7 +294,7 @@ function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = fa
     );
     return (
         <figure
-            className={`spm-figure${fill ? ' spm-figure--fill' : ''}`}
+            className={`spm-figure${fill ? ' spm-figure--fill' : ''}${side && !fill && !flex ? ' spm-figure--side' : ''}`}
             data-spm-figure="1"
             data-spm-optional={optional ? String(optional) : undefined}
             style={flex ? { flex, minHeight: '18cqw', display: 'flex', flexDirection: 'column' } : undefined}
@@ -907,7 +907,15 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 </div>
             )}
             {/* A numbered coaching column keeps every point; its art takes only the room left over. */}
-            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} credit={photoCredit(page)} />
+            <Figure
+                src={pic}
+                mode={mode}
+                fill={allNumbered}
+                side={isLowResolutionPhoto(page)}
+                ratio={isOpener ? '3 / 2' : '16 / 9'}
+                caption={cleanText(page?.imageCaption)}
+                credit={photoCredit(page)}
+            />
             {allNumbered ? (
                 <div className="spm-stack spm-stack--keep">
                     {numbered.map((pt) => (

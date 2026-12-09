@@ -147,6 +147,8 @@ test('Rule 17: a photo too small for a full-width figure runs beside its story',
     assert.match(renderer, /export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;/);
     assert.match(renderer, /lead && art && isLowResolutionPhoto\(page\) \?/);
     assert.match(rule('.spm-lead-side'), /grid-template-columns: 1fr 1fr;/);
+    assert.match(renderer, /side=\{isLowResolutionPhoto\(page\)\}/, 'a small feature photo runs at 62% with a side caption');
+    assert.match(rule('.spm-figure--side'), /grid-template-columns: 62% 1fr;/);
     const art = fs.readFileSync(path.join(REPO, 'src/lib/magazine/magazineArtDirection.mjs'), 'utf8');
     assert.match(art, /p\.imageWidth = pick\.role === 'photo' \? Number\(ledger\.get\(magazineImageAssetKey\(pick\.url\)\)\?\.width \|\| 0\) : 0;/);
 });
