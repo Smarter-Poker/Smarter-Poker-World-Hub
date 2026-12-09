@@ -17,9 +17,10 @@ import {
   academyDiamondRewardTotal,
 } from '../../../content/academy/curriculum';
 
+import { summarizeAcademyMilestones } from '../../../lib/academy/certificateStats.mjs';
+
 export function earnedAcademyDiamonds(milestones) {
-  return (Array.isArray(milestones) ? milestones : [])
-    .reduce((sum, row) => sum + Math.max(0, Number(row?.diamonds_awarded) || 0), 0);
+  return summarizeAcademyMilestones(milestones).academyDiamondsEarned;
 }
 
 export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = false }) {

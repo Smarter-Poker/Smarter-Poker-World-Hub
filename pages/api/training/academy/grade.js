@@ -192,6 +192,7 @@ export function createAcademyGradeHandler(deps = {}) {
 
     // Resolve authoritative question set
     let questions = null;
+    let warmupQueueRows = null;
     if (assessmentType === 'warmup') {
       const rawSubmittedIds = Array.isArray(submittedAnswers)
         ? submittedAnswers.map((a) => a?.questionId).filter((id) => typeof id === 'string' && id.trim())
@@ -203,11 +204,12 @@ export function createAcademyGradeHandler(deps = {}) {
       // Security boundary: warmup can ONLY grade questions already owned in the caller's academy_review_queue
       const { data: ownedRows, error: ownedErr } = await supabase
         .from('academy_review_queue')
-        .select('question_id')
+        .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
         .eq('user_id', user.id)
-        .limit(400);
+        .in('question_id', submittedIds);
       if (ownedErr) throw ownedErr;
-      const ownedSet = new Set((ownedRows || []).map((r) => r.question_id));
+      warmupQueueRows = ownedRows || [];
+      const ownedSet = new Set(warmupQueueRows.map((r) => r.question_id));
       const unauthorizedIds = submittedIds.filter((id) => !ownedSet.has(id));
       if (unauthorizedIds.length > 0) {
         return res.status(403).json({
@@ -216,7 +218,7 @@ export function createAcademyGradeHandler(deps = {}) {
           error: 'Warm-up can only grade questions from your own Mistake Vault review queue.',
         });
       }
-      questions = getQuestionsByIds(submittedIds);
+      questions = getQuestionsByIds(submittedIds, { includeCourse2: true });
     } else {
       if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
         const course = getCourseById(targetId);
@@ -321,12 +323,14 @@ export function createAcademyGradeHandler(deps = {}) {
     const gradedAt = attemptRow.graded_at || nowIso;
 
     // 2. Update Adaptive Spaced-Repetition Mistake Vault (academy_review_queue)
-    const { data: existingQueueRows, error: existingQueueErr } = await supabase
-      .from('academy_review_queue')
-      .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
-      .eq('user_id', user.id)
-      .limit(400);
-    if (existingQueueErr) throw existingQueueErr;
+    let existingQueueRows = warmupQueueRows;
+    if (!existingQueueRows) {
+      const existing = await supabase.from('academy_review_queue')
+        .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
+        .eq('user_id', user.id).limit(400);
+      if (existing.error) throw existing.error;
+      existingQueueRows = existing.data;
+    }
 
     const queueMap = new Map((existingQueueRows || []).map((row) => [row.question_id, row]));
     const queueUpserts = [];

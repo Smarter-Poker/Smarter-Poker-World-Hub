@@ -1,3 +1,4 @@
+import { isCourseOneMilestone } from '../../content/academy/curriculum.js';
 import { summarizeAcademyMilestones } from './certificateStats.mjs';
 
 /** Most milestone rows read for one graduate (an Academy holds well under 100). */
@@ -32,7 +33,7 @@ export async function loadCertificateDetails(supabase, enrollment) {
   if (milestonesRes.error) throw milestonesRes.error;
 
   const profile = profileRes.data || {};
-  const milestoneRows = milestonesRes.data || [];
+  const milestoneRows = (milestonesRes.data || []).filter(isCourseOneMilestone);
   // Public counts only: never the keys, dates or reasons themselves.
   const stats = summarizeAcademyMilestones(milestoneRows);
   const displayName = profile.display_name || profile.username || 'Smarter.Poker Graduate';

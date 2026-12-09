@@ -51,6 +51,7 @@ import {
   course2ReaderPages,
   course2RewardForAssessment,
   loadCourse2State,
+  recordCourse2Misses,
   settleCourse2Reward,
   verifyCourse2Page,
 } from '../../../../src/lib/academy/course2.server.mjs';
@@ -236,6 +237,8 @@ async function grade({ supabase, user, state, body, res, deps }) {
     attempt = prior.data;
   }
   if (!attempt?.id) throw new Error('Missing saved Course 2 attempt');
+
+  await recordCourse2Misses(supabase, { userId: user.id, targetId, results: graded.results, gradedAt: attempt.graded_at });
 
   const reward = course2RewardForAssessment(targetId, graded);
   const rewardReceipt = reward ? await settleCourse2Reward(supabase, {

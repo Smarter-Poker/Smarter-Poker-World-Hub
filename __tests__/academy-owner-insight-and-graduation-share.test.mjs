@@ -344,6 +344,10 @@ test('recent study scope is the latest lesson row, and ranking is course, then p
   ]);
   assert.deepEqual(scopes.get('a'), { lessonId: lessonOf('course-1-2'), courseId: 'course-1-2', phaseId: 'phase-1' });
   assert.equal(scopes.get('b').courseId, 'course-2-1');
+  const followOn = resolveRecentStudyScope('lesson-c2-a-2');
+  assert.equal(recentRank('lesson-c2-a-3', followOn), 0);
+  assert.equal(recentRank('lesson-c2-b-1', followOn), 1);
+  assert.equal(recentRank(lessonOf('course-2-1'), followOn), 2);
   const scope = scopes.get('a');
   assert.equal(recentRank(lessonOf('course-1-2', 2), scope), 0);
   assert.equal(recentRank(lessonOf('course-1-1'), scope), 1);
@@ -474,11 +478,16 @@ const MILESTONES = [
   { milestone_key: 'academy_course_complete:course-1-2', badge_slug: 'course-complete', diamonds_awarded: 0 },
   { milestone_key: 'academy_perfect_score:phase-1', badge_slug: 'perfect-score', diamonds_awarded: 10 },
   { milestone_key: 'academy_perfect_score:', badge_slug: 'perfect-score', diamonds_awarded: 0 },
+  { milestone_key: 'academy_course2_unit_complete:c2-unit-a', badge_slug: 'course2-unit-complete', diamonds_awarded: 5 },
+  { milestone_key: 'academy_course2_final_complete:c2-final', badge_slug: 'course2-graduate', diamonds_awarded: 50 },
+  { milestone_key: 'academy_future_track', badge_slug: 'future-badge', diamonds_awarded: 87 },
   { milestone_key: 'academy_zero_to_hero_graduate', badge_slug: 'zero-to-hero-graduate', diamonds_awarded: 100 },
 ];
 
 test('milestone counts: courses passed, perfect exams and Academy Diamonds summed over the graduate rows', () => {
   assert.deepEqual(summarizeAcademyMilestones(MILESTONES), { perfectExamCount: 1, coursesPassedCount: 2, academyDiamondsEarned: 145 });
+  const rewardCard = read('src/components/training/academy/AcademyDiamondRewardsCard.jsx');
+  assert.match(rewardCard, /summarizeAcademyMilestones\(milestones\)\.academyDiamondsEarned/);
   assert.deepEqual(summarizeAcademyMilestones(null), { perfectExamCount: 0, coursesPassedCount: 0, academyDiamondsEarned: 0 });
   assert.deepEqual(summarizeAcademyMilestones([{ milestone_key: 'x', diamonds_awarded: -5 }]).academyDiamondsEarned, 0);
 });
@@ -498,6 +507,9 @@ test('certificate details read the counts on the server and expose no milestone 
   assert.equal(cert.coursesPassedCount, 2);
   assert.equal(cert.academyDiamondsEarned, 145, 'only this graduate');
   assert.equal(cert.recipientName, 'Grad Player');
+  assert.ok(cert.badgesEarned.includes('zero-to-hero-graduate'));
+  assert.ok(!cert.badgesEarned.includes('course2-graduate'));
+  assert.ok(!cert.badgesEarned.includes('future-badge'));
   const json = JSON.stringify(cert);
   assert.doesNotMatch(json, /academy_course_complete|academy_perfect_score|private reason|awarded_at|user_id|grad_user/);
   const milestoneRead = db.calls.find((c) => c.table === 'academy_milestones');

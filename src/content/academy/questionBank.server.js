@@ -18,6 +18,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { getCourse2QuestionById } from './course2QuestionBank.server.mjs';
 import { requireLessonIdForTopic } from './lessonRegistry.mjs';
 import {
   pct,
@@ -6487,11 +6488,11 @@ export function getQuestionById(questionId) {
  *
  * @param {string[]} ids
  */
-export function getQuestionsByIds(ids) {
+export function getQuestionsByIds(ids, { includeCourse2 = false } = {}) {
   if (!Array.isArray(ids)) return [];
   const results = [];
   for (const id of ids) {
-    const q = QUESTION_BY_ID.get(id);
+    const q = QUESTION_BY_ID.get(id) || (includeCourse2 && getCourse2QuestionById(id));
     if (q) results.push(q);
   }
   return results;
