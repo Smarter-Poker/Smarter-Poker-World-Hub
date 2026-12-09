@@ -788,6 +788,7 @@ function NewsRailLayout({ page, issueMeta, mode }) {
     // story copy below picks up after it rather than printing it twice.
     const leadSummary = cleanText(lead?.summary);
     const leadCopy = caption && leadSummary.startsWith(caption) ? leadSummary.slice(caption.length).trim() : leadSummary;
+    const sideLead = Boolean(lead && art && isLowResolutionPhoto(page));
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -796,7 +797,7 @@ function NewsRailLayout({ page, issueMeta, mode }) {
             ) : (
                 <div className="spm-continued">{magazineContinuedLabel(section, cleanText(page?.headline))}</div>
             )}
-            {lead && art && isLowResolutionPhoto(page) ? (
+            {sideLead ? (
                 <article className="spm-lead-side">
                     <Figure src={art} mode={mode} ratio="4 / 3" caption={caption} credit={photoCredit(page, leadSource)} href={lead.url} />
                     <div className="spm-stack spm-stack--tight">
@@ -828,7 +829,8 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                     {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
                 </article>
             ) : null}
-            <Briefs items={rest} mode={mode} />
+            {/* Beside its photo the lead story is shorter, so the briefs below share the room left. */}
+            <Briefs items={rest} mode={mode} fill={sideLead} />
         </Frame>
     );
 }
