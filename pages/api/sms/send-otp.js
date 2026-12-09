@@ -301,7 +301,7 @@ export default async function handler(req, res) {
               ? PRELUDE_VERIFY_MARKER
               : useTwilioVerify
                   ? '__TWILIO_VERIFY__'
-                  : crypto.randomInt(1000, 10000).toString();
+                  : crypto.randomInt(100000, 1000000).toString();
 
           const { error: insertError } = await supabase
               .from('sms_otp_codes')

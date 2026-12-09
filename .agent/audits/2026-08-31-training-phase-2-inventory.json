@@ -66588,7 +66588,7 @@
       "functions": [
         {
           "name": "NativeArenaCard",
-          "line": 6,
+          "line": 11,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -66596,7 +66596,7 @@
         },
         {
           "name": "TrainingGameArt",
-          "line": 51,
+          "line": 56,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -66607,7 +66607,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 7,
+          "line": 12,
           "excerpt": "const [fallback, setFallback] = useState(0);",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -66616,7 +66616,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 9,
+          "line": 14,
           "excerpt": "const src = getTrainingArenaCardSrc(card, fallback === 0 ? 'webp' : 'png');",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -66624,7 +66624,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 12,
+          "line": 17,
           "excerpt": "if (!src || fallback > 1) return null;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -83460,7 +83460,7 @@
         {
           "element": "button",
           "name": "Back To Shelves",
-          "line": 120,
+          "line": 121,
           "handler": "() => { setExpandedShelfId(null); setRequestedPage(1); }",
           "destination": null,
           "type": "button",
@@ -83470,7 +83470,7 @@
         {
           "element": "button",
           "name": "Previous",
-          "line": 128,
+          "line": 129,
           "handler": "() => goToPage(page - 1)",
           "destination": null,
           "type": "button",
@@ -83480,7 +83480,7 @@
         {
           "element": "button",
           "name": "Next",
-          "line": 130,
+          "line": 131,
           "handler": "() => goToPage(page + 1)",
           "destination": null,
           "type": "button",
@@ -83528,7 +83528,7 @@
         },
         {
           "name": "goToPage",
-          "line": 87,
+          "line": 88,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -83536,7 +83536,7 @@
         },
         {
           "name": "viewAll",
-          "line": 91,
+          "line": 92,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -150681,11 +150681,11 @@
       "effectRef": "src/components/training/lobby/TrainingLeaderboardProgress.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:120:1",
+      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:121:1",
       "file": "src/components/training/lobby/TrainingLobbyResults.jsx",
       "element": "button",
       "name": "Back To Shelves",
-      "line": 120,
+      "line": 121,
       "handler": "() => { setExpandedShelfId(null); setRequestedPage(1); }",
       "destination": null,
       "type": "button",
@@ -150694,11 +150694,11 @@
       "effectRef": "src/components/training/lobby/TrainingLobbyResults.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:128:2",
+      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:129:2",
       "file": "src/components/training/lobby/TrainingLobbyResults.jsx",
       "element": "button",
       "name": "Previous",
-      "line": 128,
+      "line": 129,
       "handler": "() => goToPage(page - 1)",
       "destination": null,
       "type": "button",
@@ -150707,11 +150707,11 @@
       "effectRef": "src/components/training/lobby/TrainingLobbyResults.jsx"
     },
     {
-      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:130:3",
+      "id": "src/components/training/lobby/TrainingLobbyResults.jsx:131:3",
       "file": "src/components/training/lobby/TrainingLobbyResults.jsx",
       "element": "button",
       "name": "Next",
-      "line": 130,
+      "line": 131,
       "handler": "() => goToPage(page + 1)",
       "destination": null,
       "type": "button",
@@ -178317,7 +178317,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/training-approved-lobby-interactions.test.mjs"
+      ]
     },
     {
       "file": "src/components/store/DiamondWalletModal.jsx",
@@ -184676,6 +184678,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/training-approved-lobby-interactions.test.mjs",
         "__tests__/training-arena-lobby-ui.test.mjs"
       ]
     },
@@ -190634,6 +190637,7 @@
       "realtime": [],
       "tests": [
         "__tests__/scroll-lock.test.mjs",
+        "__tests__/training-approved-lobby-interactions.test.mjs",
         "e2e/020-hamburger.spec.ts"
       ]
     },
@@ -195052,7 +195056,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 7,
+        "line": 12,
         "excerpt": "const [fallback, setFallback] = useState(0);",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -195062,7 +195066,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 9,
+        "line": 14,
         "excerpt": "const src = getTrainingArenaCardSrc(card, fallback === 0 ? 'webp' : 'png');",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -195071,7 +195075,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 12,
+        "line": 17,
         "excerpt": "if (!src || fallback > 1) return null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -202749,6 +202753,7 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "src/components/training/TrainingFinderHome.js",
           "src/components/training/lobby/TrainingFiltersSheet.jsx",
           "src/components/training/lobby/TrainingGamePreviewSheet.jsx",
           "src/components/training/lobby/TrainingGameWizardModal.jsx",
@@ -206259,6 +206264,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/auth/password-changed-notice.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
           "pages/api/geeves/analyze-screenshot.js",
@@ -207565,6 +207571,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/hub/diamond-store.js",
           "pages/hub/merch-store/fulfillment.js",
           "pages/hub/vip-membership/manage.js",
@@ -207594,7 +207601,9 @@
         "disposition": "assigned-or-returned-function-expression",
         "review": "accepted",
         "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
-        "externalReferenceFiles": []
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs"
+        ]
       },
       {
         "file": "src/lib/scrollLock.js",
@@ -207608,6 +207617,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js"
         ]
       },
@@ -207623,6 +207633,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js"
         ]
       },
@@ -207638,6 +207649,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js",
           "pages/hub/training.js",
           "pages/hub/training/arena/[gameId].js"
@@ -211877,7 +211889,8 @@
           "__tests__/training-game-answer-source.test.mjs",
           "__tests__/training-hub-progressive-grid.test.mjs",
           "pages/hub/training.js",
-          "pages/hub/training/category/[categoryId].js"
+          "pages/hub/training/category/[categoryId].js",
+          "src/components/training/TrainingFinderHome.js"
         ]
       },
       {
@@ -212103,6 +212116,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-session-config-contract.test.mjs",
+          "pages/hub/training.js",
           "src/components/training/lobby/TrainingLobbyHeader.jsx"
         ]
       },
@@ -214539,7 +214553,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 7,
+        "line": 12,
         "excerpt": "const [fallback, setFallback] = useState(0);",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -214549,7 +214563,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 9,
+        "line": 14,
         "excerpt": "const src = getTrainingArenaCardSrc(card, fallback === 0 ? 'webp' : 'png');",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -214558,7 +214572,7 @@
       {
         "file": "src/components/training/TrainingGameArt.jsx",
         "kind": "FALLBACK",
-        "line": 12,
+        "line": 17,
         "excerpt": "if (!src || fallback > 1) return null;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -222236,6 +222250,7 @@
         "review": "accepted",
         "rationale": "Default export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "src/components/training/TrainingFinderHome.js",
           "src/components/training/lobby/TrainingFiltersSheet.jsx",
           "src/components/training/lobby/TrainingGamePreviewSheet.jsx",
           "src/components/training/lobby/TrainingGameWizardModal.jsx",
@@ -225746,6 +225761,7 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "pages/api/assistant/leaks/detect.js",
+          "pages/api/auth/password-changed-notice.js",
           "pages/api/employee/claim.js",
           "pages/api/employee/link-by-email.js",
           "pages/api/geeves/analyze-screenshot.js",
@@ -227052,6 +227068,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/hub/diamond-store.js",
           "pages/hub/merch-store/fulfillment.js",
           "pages/hub/vip-membership/manage.js",
@@ -227081,7 +227098,9 @@
         "disposition": "assigned-or-returned-function-expression",
         "review": "accepted",
         "rationale": "Named function expression is invoked through its assigned property, variable, or returned closure.",
-        "externalReferenceFiles": []
+        "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs"
+        ]
       },
       {
         "file": "src/lib/scrollLock.js",
@@ -227095,6 +227114,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js"
         ]
       },
@@ -227110,6 +227130,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js"
         ]
       },
@@ -227125,6 +227146,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/training-approved-lobby-interactions.test.mjs",
           "pages/_app.js",
           "pages/hub/training.js",
           "pages/hub/training/arena/[gameId].js"
@@ -231364,7 +231386,8 @@
           "__tests__/training-game-answer-source.test.mjs",
           "__tests__/training-hub-progressive-grid.test.mjs",
           "pages/hub/training.js",
-          "pages/hub/training/category/[categoryId].js"
+          "pages/hub/training/category/[categoryId].js",
+          "src/components/training/TrainingFinderHome.js"
         ]
       },
       {
@@ -231590,6 +231613,7 @@
         "externalReferenceFiles": [
           "__tests__/training-approved-lobby-interactions.test.mjs",
           "__tests__/training-session-config-contract.test.mjs",
+          "pages/hub/training.js",
           "src/components/training/lobby/TrainingLobbyHeader.jsx"
         ]
       },

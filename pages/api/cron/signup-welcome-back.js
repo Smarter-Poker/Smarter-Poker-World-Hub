@@ -34,6 +34,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendBulkEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { runWelcomeBack } from '../../../src/lib/welcomeBack/run.mjs';
 import { runRelaunchNotice } from '../../../src/lib/tournamentRelaunch/notice.mjs';
@@ -47,9 +48,8 @@ export const config = { maxDuration: 300 };
 
 async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
-    const secret = (process.env.CRON_SECRET || '').trim();
-    const auth = String(req.headers.authorization || '');
-    if (!secret || auth !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized' });
+    // Header only, constant time; an unset CRON_SECRET refuses everyone.
+    if (!authorizedAlert(req, process.env.CRON_SECRET)) return res.status(401).json({ error: 'Unauthorized' });
 
     const startedAt = Date.now();
     // 60 disbursements measured at 35-320 ms each stay well inside the

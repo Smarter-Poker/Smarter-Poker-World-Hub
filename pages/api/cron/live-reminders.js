@@ -10,6 +10,7 @@
  *  4. Mark the scheduled live as "reminded" to prevent duplicates
  */
 import { createClient } from '@supabase/supabase-js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 
 const supabase = createClient(
@@ -29,8 +30,8 @@ async function handler(req, res) {
     return res.status(500).json({ error: 'Server misconfigured' });
   }
 
-  const auth = req.headers.authorization?.replace('Bearer ', '');
-  if (auth !== cronSecret) {
+  // Header only, constant time (2026-12-08, review F6.9).
+  if (!authorizedAlert(req, cronSecret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

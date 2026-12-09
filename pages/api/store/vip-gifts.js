@@ -7,7 +7,7 @@ import { VIP_MEMBERSHIP } from '../../../src/data/diamondStoreData';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipGiftOffer, sameGiftOffer, safeGiftCheckout, UUID, giftErrorCopy } from '../../../src/lib/store/vipGiftContract.mjs';
 import { classifyStripeCheckoutSessionForVip, classifyStripeSubscriptionForVip, STRIPE_VIP_AUTHORITY, BLOCKING_RECURRING_VIP_STATUSES } from '../../../src/lib/store/vipPurchaseGuards.mjs';
-const { requireEmailVerified, requireEmailVerifiedByUserId } = require('../../../src/lib/emailVerifiedGate');
+const { requireEmailVerifiedFor } = require('../../../src/lib/emailVerifiedGate');
 const { inspectStripeRuntime, isProductionRuntime } = require('../../../src/lib/store/stripeRuntimeMode');
 
 let db;
@@ -66,8 +66,7 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ success: true, accountId: user.id, gifts: (gifts || []).map(g => publicGift(g, user.id)), people, nextCursor });
     }
-    let gate = requireEmailVerified(user);
-    if (!gate.ok && typeof user.email_confirmed_at === 'undefined') gate = await requireEmailVerifiedByUserId(database(), user.id);
+    const gate = await requireEmailVerifiedFor(database(), user);
     if (!gate.ok) return res.status(gate.status).json(gate.body);
     const body = req.body || {};
     if (body.action === 'redeem' || body.action === 'return') {
