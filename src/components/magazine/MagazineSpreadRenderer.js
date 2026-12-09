@@ -766,6 +766,10 @@ function NewsRailLayout({ page, issueMeta, mode }) {
     const leadSource = cleanText(lead?.sourceName || lead?.byline);
     // The caption names the picture; when the picture belongs to the lead story the headline already does.
     const caption = normKey(page?.imageCaption) === normKey(leadHeadline) ? '' : cleanText(page?.imageCaption);
+    // Art direction captions the lead photo with the story's first sentence, so the
+    // story copy below picks up after it rather than printing it twice.
+    const leadSummary = cleanText(lead?.summary);
+    const leadCopy = caption && leadSummary.startsWith(caption) ? leadSummary.slice(caption.length).trim() : leadSummary;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -789,7 +793,7 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                             {leadHeadline}
                         </MagLink>
                     </h3>
-                    <Copy paragraphs={[lead.summary]} cols />
+                    <Copy paragraphs={[leadCopy]} cols />
                     {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
                 </article>
             ) : null}

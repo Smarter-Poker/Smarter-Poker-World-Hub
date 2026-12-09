@@ -66,7 +66,8 @@ test('Rule 8: opener headline is at least 4x body, deck 2.4% to 3.1%, byline at 
 test('Rule 10: full-width running copy is set in two columns', () => {
     assert.match(rule('.spm-copy--cols'), /column-count: 2;/);
     assert.match(renderer, /<Copy paragraphs=\{paragraphs\} dropcap=\{isOpener\} cols endmark=\{isLast\} \/>/);
-    assert.equal((renderer.match(/<Copy paragraphs=\{\[lead\.summary\]\} cols \/>/g) || []).length, 2, 'rail and video leads');
+    assert.match(renderer, /<Copy paragraphs=\{\[leadCopy\]\} cols \/>/, 'rail lead');
+    assert.match(renderer, /<Copy paragraphs=\{\[lead\.summary\]\} cols \/>/, 'video lead');
     assert.match(renderer, /<Copy paragraphs=\{page\?\.paragraphs\} cols \/>/, 'standings intro');
     assert.doesNotMatch(renderer, /fontSize: 'calc\(2\.5cqw/, 'no oversized text-only story override');
 });
@@ -118,6 +119,7 @@ test('Rule 16: photos carry credits and item captions add a sentence', () => {
     for (const where of [/credit=\{photoCredit\(page, art \? leadSource : ''\)\}/, /credit=\{photoCredit\(page\)\} mode=\{mode\} flex="1 1 auto"/, /const credit = photo \? photoCredit\(page\) : '';/]) {
         assert.match(renderer, where);
     }
+    assert.match(renderer, /const leadCopy = caption && leadSummary\.startsWith\(caption\)/, 'the caption sentence is not printed twice');
     assert.match(renderer, /thumb \? `Story And Photo: \$\{source\}` : source/, 'a brief with a thumbnail credits its photo');
     const cap = captionFromItem({
         headline: 'Ramin Hajiyev Wins His Third Triton Title',
