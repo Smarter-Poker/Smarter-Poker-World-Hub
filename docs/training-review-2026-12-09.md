@@ -344,3 +344,75 @@ The corrected inventory SHA-256 is
 `e3e718443825091e9e89719c1268a1c664b8ebf0b721e8dc78f232e3a59fafb2`.
 The full shared CHECK 8 aggregate is being rerun on this final generated state;
 the prior interrupted/failing inventory attempt is not counted as a pass.
+
+## Protected Publication And Public Verification
+
+PR #3820 passed all nine required checks on the actual submitted commit
+`edc7da6b9681e851657d11410b0add9d375df347`. The hosted Pre-Deploy Safety
+Checks job 148631711597 in run 48395793661 completed the broad aggregate with
+8,125 passes, zero failures and zero skips, and Training authority with 1,106
+passes, zero failures and zero skips. PostgreSQL 17 behavioral qualification,
+TypeScript and the additional Vercel webpack build parity also passed. The
+required browser job 148631709436 in run 48395793763 passed; its security
+scan reported no High alert. One Training mobile LCP observation was 2,888 ms
+against the 2,500 ms limit and passed on the existing configured retry.
+Neither the limit nor retry policy was changed. The final local shared-suite
+worker terminated by SIGKILL without a diagnostic OS cause; that local
+attempt is not counted as a pass. The ordinary pre-push hook passed on the
+actual submitted commit with clean tracked bytes.
+
+The protected squash merge completed at 2026-12-09T20:38:30Z as
+`c305aa7356c13f4d5d925bf360b6e443f6c4559d`. Its tree
+`998974c12e9172fb602ba37d46c9a5b630e1a769` exactly matches the checked
+candidate. The existing hub-vanguard Git integration built production
+deployment `dpl_6zVWiL9J2NCPEAnUt1QSKn2Kg7uw`, hostname
+`hub-vanguard-503x1fs96-smarter-poker.vercel.app`. Vercel READY and the public
+health endpoint's matching SHA/deployment were observed at 20:47:55Z and
+verified again at 21:02:50Z. No alternate publisher or prebuilt upload was used.
+
+The anonymous published-browser check passed from 20:55:24.768Z through
+20:56:15.982Z, with that exact SHA/deployment before and after. At both 375
+and 1280 pixels it clicked all four category images, traversed category
+pagination and return paths, and matched the full catalog's 107 exact IDs
+across fourteen pages: 25 Cash, 27 Tournaments, 10 Spins/SNGs, 20 Mental Game
+and 25 Advanced entries. Both widths had zero horizontal overflow and no
+page errors. These are catalog entries, not 107 approved playable banks.
+
+The initial final-page category screenshots were taken before image decode.
+A bounded follow-up checked the exact Table Image card at both widths,
+awaited load and decode, and visually confirmed its artwork and controls.
+All twenty observed Psychology artwork responses returned HTTP 200. This
+follow-up passed at 21:04:18.745Z with the same deployed identity and no page
+errors. It does not claim a visual review of every individual game artwork.
+
+Both public probes allowed only first-party Smarter.Poker and the canonical
+Supabase origin, blocking unrelated third-party traffic, mutation requests,
+service workers and WebSockets before transport. No signed-in gameplay
+certificate follows from those anonymous results.
+
+## Signed-In Verification Follow-Up
+
+GitHub CLI authentication became available in this workspace and was verified
+at 2026-12-09T21:02Z. The existing manual workflow can therefore be dispatched
+through its normal route. Its configured service/test identity remains the
+only identity permitted for the one-answer concept proof; no credentials are
+copied from environment files or supplied in chat.
+
+Before dispatch, follow-up branch
+`codex/training-live-proof-network-20261209`, based on the protected merge,
+tightens the concepts-only test network boundary during both authentication
+and gameplay. The prior guard treated all GET requests as reads, including
+unrelated tracking hosts. The most recent comparable hosted run 47704254682
+also authenticated successfully but failed after the global shell attempted
+the blocked daily-login reward endpoint. That known shell side effect must
+remain blocked and recorded, including during authentication; it is not an
+allowed reward claim. Exact deployed-SHA checks, one answer, one Next action,
+zero retries and refusal of other writes remain required. No trigger,
+permission, production application behavior or infrastructure change is part
+of this test-only correction. Dispatch and result remain pending observations.
+
+Policy 2.9 and all applicable repository/design references were freshly read
+after the 2026-12-09T21:01:31.469Z reader emission, with unchanged manifest
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The source/solver-bank limitations recorded above remain unresolved by either
+public navigation or the prepared authored-concept proof.

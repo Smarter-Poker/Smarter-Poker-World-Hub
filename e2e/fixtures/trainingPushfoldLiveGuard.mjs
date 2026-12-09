@@ -38,6 +38,63 @@ import {
 
 export { APP_ORIGIN, describeRequest, normaliseSha };
 
+// The concept proof needs only the app, its Arena artwork origin, and its
+// canonical Auth/data project. Keep this explicit: tracker GETs are network
+// disclosures too, even though the ordinary live guard calls them reads.
+const CONCEPT_ORIGINS = new Set([
+  APP_ORIGIN,
+  'https://ca-static.smarter.poker',
+  'https://kuklfnapbkmacvwxktbh.supabase.co',
+]);
+const CONCEPT_SUPABASE_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
+// pages/hub/index.js invokes both on authenticated shell mount. They remain
+// blocked and recorded; they are not actions the concept proof has selected.
+const CONCEPT_SHELL_REWARDS = new Set([
+  '/api/rewards/daily-login',
+  '/api/rewards/birthday-reward',
+]);
+
+export function isTrainingConceptFirstPartyUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === 'https:' && !url.username && !url.password
+      && CONCEPT_ORIGINS.has(url.origin);
+  } catch {
+    return false;
+  }
+}
+
+/** Install before login/navigation; permitted requests retain their own guards. */
+export async function installTrainingConceptNetworkGuard(context, { authOnly = false } = {}) {
+  const report = {
+    firstPartyOnly: true, blockedThirdPartyRequests: [], blockedWebSockets: [],
+    blockedShell: [], blockedSpend: [], blockedOutsideWrites: [],
+  };
+  await context.route('**/*', route => {
+    const request = route.request();
+    const label = describeRequest(request.method(), request.url());
+    if (!isTrainingConceptFirstPartyUrl(request.url())) {
+      report.blockedThirdPartyRequests.push(label);
+      return route.abort('blockedbyclient');
+    }
+    if (!authOnly) return route.fallback();
+    const kind = classifyTrainingConceptAuthRequest(request.method(), request.url(), request.headers());
+    if (kind === 'read' || kind === 'session') return route.fallback();
+    if (kind === 'shell') report.blockedShell.push(label);
+    else if (kind === 'spend') report.blockedSpend.push(label);
+    else if (kind === 'telemetry') report.blockedThirdPartyRequests.push(label);
+    else report.blockedOutsideWrites.push(label);
+    return route.abort('blockedbyclient');
+  });
+  // The one-answer concept proof does not depend on Realtime. Close all
+  // sockets before a server connection, including first-party presence.
+  await context.routeWebSocket('**/*', socket => {
+    report.blockedWebSockets.push(describeRequest('WEBSOCKET', socket.url()));
+    return socket.close();
+  });
+  return report;
+}
+
 // The non-GET routes the arena itself calls while a question is dealt and
 // answered (GodModeArena.jsx and its trainer hook, read 2026-11-29).
 export const TRAINING_PLAY_WRITES = Object.freeze([
@@ -180,7 +237,13 @@ export function pushfoldTableProblems(facts, game, deal) {
   return problems;
 }
 
-export function classifyTrainingRequest(method, rawUrl, headers = {}) {
+export function classifyTrainingRequest(method, rawUrl, headers = {}, { firstPartyOnly = false } = {}) {
+  if (firstPartyOnly && !isTrainingConceptFirstPartyUrl(rawUrl)) return 'telemetry';
+  if (firstPartyOnly) {
+    const url = new URL(rawUrl);
+    if (String(method).toUpperCase() === 'POST' && url.origin === APP_ORIGIN
+      && CONCEPT_SHELL_REWARDS.has(url.pathname)) return 'shell';
+  }
   const base = classifyReadOnlyRequest(method, rawUrl, headers);
   if (base === 'read' || base === 'session' || base === 'shell' || base === 'telemetry') return base;
   // 'data-write' and the Bankroll Manager's 'provision' are both writes here.
@@ -193,6 +256,26 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}) {
   if (SPEND_PATH.test(url.pathname)) return 'spend';
   if (url.origin === APP_ORIGIN && TRAINING_PLAY_WRITES.includes(url.pathname)) return 'training-play';
   return 'outside-write';
+}
+
+/** Auth setup permits its real token exchange and MFA check, never play/rewards. */
+export function classifyTrainingConceptAuthRequest(method, rawUrl, headers = {}) {
+  if (!isTrainingConceptFirstPartyUrl(rawUrl)) return 'telemetry';
+  const url = new URL(rawUrl);
+  const verb = String(method).toUpperCase();
+  if (verb === 'POST' && url.origin === CONCEPT_SUPABASE_ORIGIN
+    && url.pathname === '/auth/v1/token'
+    && ['password', 'refresh_token'].includes(url.searchParams.get('grant_type'))) return 'session';
+  // The normal login handler must see the real MFA decision. Never suppress
+  // it and rely on the client's error fallback to proceed past authentication.
+  if (verb === 'POST' && url.origin === APP_ORIGIN
+    && url.pathname === '/api/auth/mfa/check-trusted') return 'session';
+  const kind = classifyTrainingRequest(method, rawUrl, headers, { firstPartyOnly: true });
+  if (kind === 'training-play' || kind === 'session') return 'outside-write';
+  if (kind === 'read' && verb === 'POST'
+    && !(url.origin === CONCEPT_SUPABASE_ORIGIN && url.pathname.startsWith('/rest/v1/rpc/'))
+    && !(url.origin === APP_ORIGIN && url.pathname.startsWith('/api/'))) return 'outside-write';
+  return kind;
 }
 
 /** Narrow the concept proof to delivery and one answer, never completion/rewards. */

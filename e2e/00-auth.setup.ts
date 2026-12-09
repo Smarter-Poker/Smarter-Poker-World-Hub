@@ -3,8 +3,14 @@ import * as path from 'path';
 
 const authFile = path.resolve(__dirname, '../playwright/.auth/user.json');
 
-setup('authenticate', async ({ page }) => {
+setup('authenticate', async ({ page }, testInfo) => {
   setup.setTimeout(90000);
+  // The bounded Training concept proof must keep tracker GETs and sockets
+  // off the network before /login loads, not only after sign-in. Other
+  // suites retain their existing auth setup and transport behavior.
+  const trainingConceptNetwork = process.env.TRAINING_CONCEPTS_ONLY === '1'
+    ? await (await import('./fixtures/trainingPushfoldLiveGuard.mjs')).installTrainingConceptNetworkGuard(page.context(), { authOnly: true })
+    : null;
   /**
    * Say what is missing, rather than throwing on undefined.
    *
@@ -93,4 +99,11 @@ setup('authenticate', async ({ page }) => {
 
   // Save authentication state to persist across all remaining Playwright worker nodes
   await page.context().storageState({ path: authFile });
+  if (trainingConceptNetwork) {
+    await testInfo.attach('training-concept-auth-network', {
+      body: JSON.stringify(trainingConceptNetwork), contentType: 'application/json',
+    });
+    expect(trainingConceptNetwork.blockedSpend, 'Training auth attempted a spend (blocked)').toEqual([]);
+    expect(trainingConceptNetwork.blockedOutsideWrites, 'Training auth attempted an unrelated write (blocked)').toEqual([]);
+  }
 });

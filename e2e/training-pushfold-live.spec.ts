@@ -58,6 +58,7 @@ import {
   conceptDeliveryProblems,
   conceptQuestionProblems,
   conceptAnswerProblems,
+  installTrainingConceptNetworkGuard,
 } from './fixtures/trainingPushfoldLiveGuard.mjs';
 
 const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA);
@@ -74,6 +75,7 @@ type Guard = {
   shell: string[];
   telemetry: number;
   sessionRefreshes: number;
+  network?: { firstPartyOnly: boolean; blockedThirdPartyRequests: string[]; blockedWebSockets: string[] };
 };
 
 async function readHealth() {
@@ -85,7 +87,8 @@ async function readHealth() {
 async function guardPage(page: Page, gradeGate?: Promise<void>, conceptOnly = false): Promise<Guard> {
   const guard: Guard = { pageErrors: [], trainingPlay: [], spend: [], outsideWrites: [], shell: [], telemetry: 0, sessionRefreshes: 0 };
   let conceptAnswers = 0;
-  await installRealtimeSessionGuard(page.context());
+  if (conceptOnly) guard.network = await installTrainingConceptNetworkGuard(page.context());
+  else await installRealtimeSessionGuard(page.context());
   // The page tutorial prompt is a local-only first-visit card; mark it seen so
   // it never covers a control. No server state is involved.
   await page.addInitScript(() => {
@@ -96,7 +99,7 @@ async function guardPage(page: Page, gradeGate?: Promise<void>, conceptOnly = fa
   });
   await page.context().route('**/*', async (route) => {
     const request = route.request();
-    const kind = classifyTrainingRequest(request.method(), request.url(), request.headers());
+    const kind = classifyTrainingRequest(request.method(), request.url(), request.headers(), { firstPartyOnly: conceptOnly });
     if (kind === 'read') return route.continue();
     if (kind === 'session') { guard.sessionRefreshes += 1; return route.continue(); }
     const label = describeRequest(request.method(), request.url());
@@ -170,6 +173,7 @@ function context(guard: Guard) {
     blockedOutsideWrites: guard.outsideWrites,
     blockedShell: guard.shell,
     pageErrors: guard.pageErrors.slice(0, 5),
+    network: guard.network,
   });
 }
 
