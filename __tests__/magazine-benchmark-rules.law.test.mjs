@@ -18,7 +18,9 @@
  *            colon into a lead and a strap.
  *   Rule 16: every photo carries a credit, and an item-led caption adds a
  *            sentence the headline does not already say.
- *   Rule 17: a photo under 1260 px never prints across the full page width.
+ *   Rule 17: a photo under 1260 px never prints across the full page width, and the
+ *            schema carries the stored width through to the renderer.
+ *   Rule 11: no entry of a directory list runs under the scan box below it.
  *   Rule 20: an ad page is labelled Advertisement and carries the
  *            responsible-gaming helpline.
  */
@@ -151,4 +153,83 @@ test('Rule 17: a photo too small for a full-width figure runs beside its story',
     assert.match(rule('.spm-figure--side'), /grid-template-columns: 62% 1fr;/);
     const art = fs.readFileSync(path.join(REPO, 'src/lib/magazine/magazineArtDirection.mjs'), 'utf8');
     assert.match(art, /p\.imageWidth = pick\.role === 'photo' \? Number\(ledger\.get\(magazineImageAssetKey\(pick\.url\)\)\?\.width \|\| 0\) : 0;/);
+});
+
+test('Rule 17: the stored photo width reaches the renderer through the manifest schema', async () => {
+    // 2026-12-09: art direction stored imageWidth, but normalizeIssueManifest rebuilt each
+    // page without it, so every small photo still printed full width on the live issue.
+    const { normalizeIssueManifest } = await import('../src/lib/magazine/magazineSchema.mjs');
+    const page = (n, extra) => ({ pageNumber: n, layout: 'news_rail', headline: `Page ${n}`, imageUrl: `/img/${n}.jpg`, ...extra });
+    const manifest = normalizeIssueManifest({ pages: [page(1, { imageWidth: 700 }), page(2, { imageWidth: '1600' }), page(3, {}), page(4, { imageWidth: 'wide' })] });
+    const widths = Object.fromEntries(manifest.pages.map((p) => [p.pageNumber, p.imageWidth]));
+    assert.equal(widths[1], 700);
+    assert.equal(widths[2], 1600);
+    assert.equal(widths[3], 0, 'an unknown width stays 0 so the page keeps its full-width layout');
+    assert.equal(widths[4], 0);
+});
+
+test('Rule 5.4: a story page with no picture gives By The Numbers the leftover room', () => {
+    // 2026-12-09: with body copy held to 1.8% of the page and set in two columns, the
+    // text-only cover story pages 13 and 15 left the bottom third of the page blank.
+    assert.match(renderer, /const statsFill = isStory && !pic && !allNumbered;/);
+    assert.match(renderer, /<Stats stats=\{page\.stats\} cols=\{statsFill \? 1 : 3\} \/>/);
+    assert.match(rule('.spm-box--fill'), /flex: 1 1 auto;/, 'the box grows into the leftover room');
+    assert.match(rule('.spm-box--fill .spm-stats'), /align-content: space-evenly;/);
+    const value = /font-size: ([\d.]+)cqw/.exec(rule('.spm-box--fill .spm-stat__value'));
+    assert.ok(value, 'the filled figure has its own size');
+    const ratio = Number(value[1]) / 1.62;
+    assert.ok(ratio >= 3 && ratio <= 6, `filled figure is ${ratio.toFixed(1)}x body, rule 5.4 wants 3x to 6x`);
+});
+
+test('Rule 10: copy too short to split runs as one column at a readable measure', () => {
+    // 2026-12-09: a two-line intro on page 18 split one and a half lines to a side, and
+    // page 19's sat in the left column with the right one empty.
+    assert.match(renderer, /export const MAGAZINE_TWO_COLUMN_MIN_CHARS = 280;/);
+    assert.match(renderer, /const short = cols && list\.join\(' '\)\.length < MAGAZINE_TWO_COLUMN_MIN_CHARS;/);
+    assert.match(renderer, /cols \? \(short \? ' spm-copy--measure' : ' spm-copy--cols'\) : ''/);
+    const measure = /max-width: ([\d.]+)em;/.exec(rule('.spm-copy--measure'));
+    assert.ok(measure, 'the single column has a measure');
+    const chars = Number(measure[1]) * 2; // serif body averages about 0.5em a character
+    assert.ok(chars >= 45 && chars <= 75, `about ${chars} characters a line, rule 10 wants 45 to 75`);
+});
+
+test('Rule 11: a directory list that runs under the scan box counts as overflow, so its last entry gives way', () => {
+    const src = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+    const a = src.indexOf('// COPYFIT_START');
+    const b = src.indexOf('// COPYFIT_END');
+    assert.ok(a >= 0 && b > a);
+    const code = src.slice(src.indexOf('\n', a) + 1, b).replace(/^export /gm, '');
+    const { fitMagazineBody } = new Function(`${code}\nreturn { fitMagazineBody };`)();
+    // The body never grows: the list shrank to its flex share and the third
+    // video sits under the scan box. Only the list's own scroll height shows it.
+    const props = {};
+    const last = { dataset: { spmOptional: '12' }, style: { display: '' } };
+    const list = {
+        classList: { contains: (c) => c === 'spm-dir-fill' },
+        style: { display: '' },
+        get scrollHeight() {
+            return last.style.display === 'none' ? 300 : 420;
+        },
+        clientHeight: 330,
+    };
+    const body = {
+        dataset: {},
+        style: { setProperty: (k, v) => (props[k] = v) },
+        children: [list],
+        clientHeight: 800,
+        scrollHeight: 800,
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel === '[data-spm-optional]' ? [last] : []),
+    };
+    fitMagazineBody(body, 1000);
+    assert.equal(last.style.display, 'none', 'the entry that would sit under the scan box leaves the page');
+});
+
+test('Rule 15: a results page that runs short can carry a pull quote, and it is the first block to give way', () => {
+    const src = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
+    const start = src.indexOf('function StandingsTableLayout');
+    const end = src.indexOf('function HandOfTheMonthBox');
+    assert.ok(start > 0 && end > start);
+    assert.match(src.slice(start, end), /<Copy paragraphs=\{page\?\.paragraphs\} cols \/>[\s\S]*<PullQuote text=\{page\?\.pullQuote\} \/>/);
+    assert.match(src, /<blockquote className="spm-pullquote" data-spm-optional="6">/);
 });

@@ -1491,6 +1491,13 @@ export function buildMagazineManifestFromVault({
                 // Page 24 prints the join QR; page 25 prints the replay link instead.
                 qrUrl: withHand ? '' : `${siteOrigin}/hub/club-arena/?join=25450`,
                 ...(withHand ? { spot: handOfMonthSpot } : {}),
+                // Without the hand, page 25 runs short: a pull quote on the
+                // month's biggest event fills it instead of a blank bottom.
+                ...(idx === 1 && !withHand && kingsClubList[0] && Number(kingsClubList[0].players) > 0
+                    ? {
+                          pullQuote: `${kingsClubList[0].name} led ${monthName} with a ${kingsClubList[0].prizePoolLabel} prize pool from ${Number(kingsClubList[0].players).toLocaleString('en-US')} players.`,
+                      }
+                    : {}),
                 standings: kcSlice,
                 items: kcSlice.map((k) => ({
                     rank: k.rank,

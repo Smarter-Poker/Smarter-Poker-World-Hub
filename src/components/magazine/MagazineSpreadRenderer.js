@@ -352,11 +352,17 @@ function Stats({ stats, cols = 3 }) {
     );
 }
 
+/** Copy shorter than this cannot split across two columns (orphans and widows keep
+ *  two lines together), so it runs as one column at a readable measure instead. */
+export const MAGAZINE_TWO_COLUMN_MIN_CHARS = 280;
+
 function Copy({ paragraphs, dropcap = false, cols = false, endmark = false, style }) {
     const list = (Array.isArray(paragraphs) ? paragraphs : []).map((p) => cleanText(p)).filter(Boolean);
     if (!list.length) return null;
+    const short = cols && list.join(' ').length < MAGAZINE_TWO_COLUMN_MIN_CHARS;
+    const layout = cols ? (short ? ' spm-copy--measure' : ' spm-copy--cols') : '';
     return (
-        <div className={`spm-copy${cols ? ' spm-copy--cols' : ''}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
+        <div className={`spm-copy${layout}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
             {list.map((p, i) => (
                 <p key={i}>
                     {p}
@@ -894,6 +900,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     const cards = kind === 'platform_feature' ? (page?.items || []).filter((it) => it && (it.title || it.headline)) : [];
     const isStory = kind === 'cover_feature' || kind === 'secondary_feature';
     const headline = stripContinued(page?.headline);
+    const statsFill = isStory && !pic && !allNumbered;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
@@ -943,9 +950,11 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
             <PullQuote text={page?.pullQuote} />
             <Briefs items={cards} mode={mode} />
             {Array.isArray(page?.stats) && page.stats.length ? (
-                <div className="spm-box">
+                // A story page with no picture gives its numbers the room left over, one
+                // figure to a row, instead of leaving the bottom third of the page blank.
+                <div className={`spm-box${statsFill ? ' spm-box--fill' : ''}`}>
                     <div className="spm-box__title">By The Numbers</div>
-                    <Stats stats={page.stats} cols={3} />
+                    <Stats stats={page.stats} cols={statsFill ? 1 : 3} />
                 </div>
             ) : null}
             <div className="spm-push" data-spm-optional="3">
@@ -1027,6 +1036,9 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
             <Copy paragraphs={page?.paragraphs} cols />
+            {/* A results page whose list runs short carries a pull quote from its
+                facing page instead of a blank bottom; copyfit drops it first. */}
+            <PullQuote text={page?.pullQuote} />
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
@@ -1525,10 +1537,12 @@ export const MAGAZINE_MIN_FIGURE_SHARE = 0.11;
 function bodyOverflows(body) {
     if (body.scrollHeight > body.clientHeight + 1) return true;
     // A text stack that flex shrank below its content spills under the block
-    // after it (a picture) without growing the body: that is overflow too.
+    // after it (a picture) without growing the body: that is overflow too. A
+    // directory list that fills the page (spm-dir-fill) shrinks the same way and
+    // would otherwise run its last entry under the scan box.
     return Array.from(body.children || []).some(
         (el) =>
-            el.classList?.contains('spm-stack') &&
+            (el.classList?.contains('spm-stack') || el.classList?.contains('spm-dir-fill')) &&
             el.style?.display !== 'none' &&
             el.scrollHeight > el.clientHeight + 1
     );

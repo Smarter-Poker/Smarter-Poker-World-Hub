@@ -745,6 +745,8 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
                     : 'photo',
               imageCaption: stripMagazineDashes(p?.imageCaption || ''),
               imageCredit: stripMagazineDashes(p?.imageCredit || ''),
+              // Pixel width of the page photo, so the renderer can keep a small photo sharp (benchmark rule 17).
+              imageWidth: Number.isFinite(Number(p?.imageWidth)) && Number(p.imageWidth) > 0 ? Math.round(Number(p.imageWidth)) : 0,
               kicker: stripMagazineDashes(p?.kicker || ''),
               standingsLabels:
                   p?.standingsLabels && typeof p.standingsLabels === 'object'

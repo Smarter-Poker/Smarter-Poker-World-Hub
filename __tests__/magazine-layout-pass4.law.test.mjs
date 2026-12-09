@@ -237,5 +237,5 @@ test('LAW 7: a text stack that spills under the picture counts as overflow, so t
     const out = fitMagazineBody(body, 1000);
     assert.equal(figure.style.display, 'none', 'the picture gives way to the list it was covering');
     assert.equal(out.scale, 0.8);
-    assert.match(rendererSrc5, /el\.classList\?\.contains\('spm-stack'\) &&/);
+    assert.match(rendererSrc5, /el\.classList\?\.contains\('spm-stack'\) \|\| el\.classList\?\.contains\('spm-dir-fill'\)\) &&/);
 });
