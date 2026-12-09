@@ -76,9 +76,11 @@ function loadReaderHelpers() {
     assert.doesNotMatch(block, /^\s*import\s/m, 'the helper block must stay import-free');
     assert.doesNotMatch(block, /<[A-Za-z][^>]*>/, 'the helper block must stay JSX-free');
     const names = [
-        'SPREAD_HEADROOM',
+        'SPREAD_MIN_PAGE_WIDTH',
         'SPREAD_PAGE_ASPECT',
+        'readerShowsSpreads',
         'spreadMaxWidth',
+        'contentsEntriesFromPages',
         'readerFiniteNumber',
         'formatReaderStandingRank',
         'formatReaderStandingValue',
@@ -418,47 +420,26 @@ test('LAW 4b: reader pictures load reliably and never leave a broken box', () =>
     assert.doesNotMatch(card, /src=\{readerPicture \|\| FALLBACK_MAGAZINE_IMAGE\}/, 'never a placeholder plate in the reader');
 });
 
-// ── LAW 5: viewport-capped spread ────────────────────────────────────────────
-function evaluateSpreadWidth(expr, { vw, vh }) {
-    // min(CAPpx, max(FLOORpx, calc((100vh - calc(clamp(58px, 10.2vw, 168px) + Npx)) * F)))
-    const m = expr.match(
-        /^min\((\d+)px, max\((\d+)px, calc\(\(100vh - calc\(clamp\((\d+)px, ([\d.]+)vw, (\d+)px\) \+ (\d+)px\)\) \* ([\d.]+)\)\)\)$/
-    );
-    assert.ok(m, `unexpected spread width expression: ${expr}`);
-    const [, cap, floor, cMin, cVw, cMax, extra, factor] = m.map(Number);
-    const header = Math.min(Math.max(cMin, (cVw / 100) * vw), cMax);
-    const headroom = header + extra;
-    return Math.min(cap, Math.max(floor, (vh - headroom) * factor));
-}
-
-test('LAW 5: the spread width is capped by viewport height so a whole spread and its controls fit', () => {
+// ── LAW 5: readable pages, spreads only when both pages are wide enough ─────
+test('LAW 5: two pages sit side by side only when each is at least 600px wide; otherwise one readable page', () => {
     assert.equal(H.SPREAD_PAGE_ASPECT, 0.77, 'pages are 8.375 x 10.875');
-    const two = H.spreadMaxWidth({ pageCount: 2, zoomed: false });
-    const one = H.spreadMaxWidth({ pageCount: 1, zoomed: false });
-    const twoZoom = H.spreadMaxWidth({ pageCount: 2, zoomed: true });
-    const oneZoom = H.spreadMaxWidth({ pageCount: 1, zoomed: true });
-    assert.match(two, /^min\(1140px, /);
-    assert.match(one, /^min\(570px, /);
-    assert.match(twoZoom, /^min\(1540px, /);
-    assert.match(oneZoom, /^min\(770px, /);
-    assert.match(two, /\* 1\.54\)/);
-    assert.match(one, /\* 0\.77\)/);
-
-    // 1440 x 992: the audit measured about 390px of chrome above the spread; the
-    // prev/next controls below it take about 118px.
-    const vp = { vw: 1440, vh: 992 };
-    const width = evaluateSpreadWidth(two, vp);
-    const pageHeight = width / 2 / 0.77;
-    assert.ok(pageHeight + 390 + 118 <= vp.vh, `spread (${pageHeight.toFixed(0)}px tall) plus chrome and controls must fit 992px`);
-    assert.ok(width >= 640, 'the spread stays readable');
-    const single = evaluateSpreadWidth(one, vp);
-    assert.ok(Math.abs(single - width / 2) < 1, 'a single page is half a spread');
-    // A tall window still never exceeds the 1140px design width.
-    assert.equal(evaluateSpreadWidth(two, { vw: 1920, vh: 2000 }), 1140);
-    assert.ok(evaluateSpreadWidth(twoZoom, vp) > width, 'zoom still enlarges the spread');
-
+    assert.equal(H.SPREAD_MIN_PAGE_WIDTH, 600);
+    // Phones, tablets, portrait windows and small laptops get single pages.
+    assert.equal(H.readerShowsSpreads({ width: 390, height: 844 }), false);
+    assert.equal(H.readerShowsSpreads({ width: 1024, height: 768 }), false);
+    assert.equal(H.readerShowsSpreads({ width: 1180, height: 820 }), false);
+    assert.equal(H.readerShowsSpreads({ width: 1300, height: 1400 }), false, 'portrait never shows a spread');
+    // Wide windows show the spread with each page 600px or more.
+    assert.equal(H.readerShowsSpreads({ width: 1240, height: 800 }), true);
+    assert.equal(H.readerShowsSpreads({ width: 1440, height: 900 }), true);
+    // The width is set by the page cap, never squeezed by window height.
+    assert.equal(H.spreadMaxWidth({ pageCount: 2, zoomed: false }), '1400px');
+    assert.equal(H.spreadMaxWidth({ pageCount: 1, zoomed: false }), '760px');
+    assert.ok(parseInt(H.spreadMaxWidth({ pageCount: 2, zoomed: true }), 10) > 1400, 'zoom still enlarges the spread');
+    assert.doesNotMatch(issueSrc, /SPREAD_HEADROOM/, 'the height-squeezed spread is gone');
+    assert.match(issueSrc, /const nextSingle = !readerShowsSpreads\(\{ width: window\.innerWidth, height: window\.innerHeight \}\);/);
     assert.match(issueSrc, /maxWidth: spreadMaxWidth\(\{ pageCount: currentSpread\.pages\.length, zoomed \}\)/);
-    assert.doesNotMatch(issueSrc, /\? '1140px'/, 'the uncapped width literal is gone');
+    assert.doesNotMatch(issueSrc, /max-width: 570px !important/, 'a single page is no longer capped at 570px');
 
     // A turned spread scrolls into view (keys, buttons, scrubber and the thumbnail strip).
     assert.equal((issueSrc.match(/turnScrollPendingRef\.current = true;/g) || []).length, 4);
@@ -528,4 +509,43 @@ test('player-facing copy in the changed files has no em or en dashes', () => {
     ]) {
         assert.doesNotMatch(src, /[–—]/, `${rel} must not contain em or en dashes`);
     }
+});
+
+// ── LAW 5b: the contents drawer mirrors the printed contents pages ──────────
+test('LAW 5b: the contents drawer lists what pages 4 and 5 print, in page order', () => {
+    const pages = [
+        { kind: 'front_cover', pageNumber: 1 },
+        { kind: 'toc_left', pageNumber: 4, items: [
+            { headline: 'Taipei: Joris Ruijs Wins The APT Championship', pageNumber: 16 },
+            { headline: 'First Hand: A Letter From The Editors', pageNumber: 3 },
+        ] },
+        { kind: 'toc_right', pageNumber: 5, items: [
+            { headline: 'Live Series Radar', pageNumber: 38 },
+            { headline: 'Duplicate Of Sixteen', pageNumber: 16 },
+            { headline: '', pageNumber: 40 },
+        ] },
+    ];
+    const out = H.contentsEntriesFromPages(pages);
+    assert.deepEqual(out.map((e) => e.pageNumber), [3, 16, 38]);
+    assert.equal(out[1].headline, 'Taipei: Joris Ruijs Wins The APT Championship');
+    assert.deepEqual(H.contentsEntriesFromPages([{ kind: 'news_rail', items: [{ headline: 'x', pageNumber: 6 }] }]), []);
+    assert.match(issueSrc, /const printed = contentsEntriesFromPages\(pages\);\s*if \(printed\.length > 0\) return printed;/);
+});
+
+// ── LAW 5c: the reader reopens on the last page read ────────────────────────
+test('LAW 5c: the reader reopens on the last page read unless the link names a page', () => {
+    const block = issueSrc.slice(issueSrc.indexOf('// Reopen on the last page read'));
+    assert.match(block, /if \(router\.query\?\.page\) return;/);
+    assert.match(block, /setActivePageNumber\(savedResumePage\);/);
+    assert.match(block, /setSpreadIndex\(findSpreadIndexForPage\(spreads, savedResumePage\)\);/);
+    assert.match(issueSrc, /Start At The Cover/);
+});
+
+// ── LAW 5d: reflowed reader text is at least 16px ───────────────────────────
+test('LAW 5d: reader view body text and item summaries are 16px or larger', () => {
+    const start = issueSrc.indexOf('function ArticleReaderSectionCard');
+    const card = issueSrc.slice(start, issueSrc.indexOf('\nfunction ', start + 10));
+    const paragraphSizes = [...card.matchAll(/<p style=\{\{[^}]*fontSize: '([\d.]+)px'[^}]*lineHeight/g)].map((m) => Number(m[1]));
+    assert.ok(paragraphSizes.length >= 4, 'reader paragraphs found');
+    for (const size of paragraphSizes) assert.ok(size >= 16, `reader body text is ${size}px`);
 });
