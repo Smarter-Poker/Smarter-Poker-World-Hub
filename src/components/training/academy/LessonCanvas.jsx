@@ -1294,7 +1294,7 @@ export default function LessonCanvas({
             <details className={styles.disclosure}>
               <summary>Optional: Explore More Cards And Chip Values</summary>
               <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
-                <InlineDeckAndChipsExplorer />
+                <InlineDeckAndChipsExplorer lang={courseLang} />
               </AcademyWidgetErrorBoundary>
             </details>
           )}
@@ -1302,107 +1302,107 @@ export default function LessonCanvas({
       ) : null}
       {practiceTools.has('hand-rankings') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
-          <InlineHandRankingsExplorer />
+          <InlineHandRankingsExplorer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('bet-sizing') && (
         <AcademyWidgetErrorBoundary label="Bet Sizing Simulator">
-          <InlineBetSizingSimulator />
+          <InlineBetSizingSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('position-range') && (
         <AcademyWidgetErrorBoundary label="Position Range Heat Strip">
-          <InlinePositionRangeHeatStrip />
+          <InlinePositionRangeHeatStrip lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('table-talk') && (
         <AcademyWidgetErrorBoundary label="Table Talk Translator">
-          <InlineTableTalkTranslator />
+          <InlineTableTalkTranslator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('verbal-action') && (
         <AcademyWidgetErrorBoundary label="Verbal Action Simulator">
-          <InlineVerbalActionSimulator />
+          <InlineVerbalActionSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('etiquette') && (
         <AcademyWidgetErrorBoundary label="Etiquette Meter">
-          <InlineEtiquetteMeter />
+          <InlineEtiquetteMeter lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('first-casino') && (
         <AcademyWidgetErrorBoundary label="First Casino Walkthrough">
-          <InlineFirstCasinoWalkthrough />
+          <InlineFirstCasinoWalkthrough lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('matchup') && (
         <AcademyWidgetErrorBoundary label="Hand Matchup Visualizer">
-          <InlineMatchupVisualizer />
+          <InlineMatchupVisualizer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('facing-raise') && (
         <AcademyWidgetErrorBoundary label="Facing Raise Matrix">
-          <InlineFacingRaiseMatrix />
+          <InlineFacingRaiseMatrix lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('pot-odds') && (
         <AcademyWidgetErrorBoundary label="Pot Odds Sandbox">
-          <InlinePotOddsSandbox />
+          <InlinePotOddsSandbox lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('board-texture') && (
         <AcademyWidgetErrorBoundary label="Board Texture Classifier">
-          <InlineBoardTextureClassifier />
+          <InlineBoardTextureClassifier lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('turn-river-tree') && (
         <AcademyWidgetErrorBoundary label="Turn And River Decision Tree">
-          <InlineTurnRiverDecisionTree />
+          <InlineTurnRiverDecisionTree lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('exploit') && (
         <AcademyWidgetErrorBoundary label="Player Exploit Sandbox">
-          <InlineExploitAndPloWidget variant="exploit" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('cash-vs-tournament-variance') && (
         <AcademyWidgetErrorBoundary label="Cash Vs Tournament Variance Simulator">
-          <InlineVarianceSimulator />
+          <InlineVarianceSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('push-fold') && (
         <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Bubble Simulator">
-          <InlineMttPushFoldWidget />
+          <InlineMttPushFoldWidget lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('final-table-range') && (
         <AcademyWidgetErrorBoundary label="Short-Handed Final Table Range Strip">
-          <InlinePositionRangeHeatStrip />
+          <InlinePositionRangeHeatStrip lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('variance') && (
         <AcademyWidgetErrorBoundary label="Variance Simulator">
-          <InlineVarianceSimulator />
+          <InlineVarianceSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('tilt-reset') && (
         <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
-          <InlineTiltResetTimer />
+          <InlineTiltResetTimer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('playbook-tree') && (
         <AcademyWidgetErrorBoundary label="Street-By-Street Hold'Em Playbook Tree">
-          <InlineTurnRiverDecisionTree />
+          <InlineTurnRiverDecisionTree lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('capstone-pot-odds') && (
         <AcademyWidgetErrorBoundary label="Capstone Pot Odds Sandbox">
-          <InlinePotOddsSandbox />
+          <InlinePotOddsSandbox lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('capstone-exploit') && (
         <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
-          <InlineExploitAndPloWidget variant="exploit" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
       {practiceTools.has('first-session-card') && (
@@ -1413,7 +1413,7 @@ export default function LessonCanvas({
       )}
       {practiceTools.has('plo') && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
-          <InlineExploitAndPloWidget variant="plo" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="plo" />
         </AcademyWidgetErrorBoundary>
       )}
 

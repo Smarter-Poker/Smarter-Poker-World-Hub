@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import Card from './AcademyLessonCard';
 import Chip from '../Chip';
+import { getBilingualLingo } from '../../../content/academy/lingoBilingual';
+import * as spanish from '../../../content/academy/es/phaseFinalWidgets.mjs';
 import { ACADEMY_LINGO } from '../../../content/academy/lingo';
 import { pct, requiredEquity } from '../../../lib/learn/pokerMath';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
@@ -128,7 +130,8 @@ const CASINO_CHIPS = [
   },
 ];
 
-export function InlineDeckAndChipsExplorer() {
+export function InlineDeckAndChipsExplorer({ lang = 'en' } = {}) {
+  const es = lang === 'es';
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedSuit, setSelectedSuit] = useState('s');
@@ -136,14 +139,18 @@ export function InlineDeckAndChipsExplorer() {
   const [selectedDenom, setSelectedDenom] = useState(5);
   const [buyInGame, setBuyInGame] = useState('1/2');
 
-  const activeSuit = DECK_SUITS.find((s) => s.code === selectedSuit) || DECK_SUITS[0];
-  const activeRank = DECK_RANKS.find((r) => r.code === selectedRank) || DECK_RANKS[0];
-  const activeChip = CASINO_CHIPS.find((c) => c.denomination === selectedDenom) || CASINO_CHIPS[1];
+  const suits = es ? DECK_SUITS.map((suit) => ({ ...suit, name: spanish.SUITS[suit.code] })) : DECK_SUITS;
+  const ranks = es ? DECK_RANKS.map((rank) => ({ ...rank, ...spanish.RANKS[rank.code] })) : DECK_RANKS;
+  const chips = es ? CASINO_CHIPS.map((chip) => ({ ...chip, ...spanish.CHIPS[chip.denomination] })) : CASINO_CHIPS;
+  const activeSuit = suits.find((s) => s.code === selectedSuit) || suits[0];
+  const activeRank = ranks.find((r) => r.code === selectedRank) || ranks[0];
+  const activeChip = chips.find((c) => c.denomination === selectedDenom) || chips[1];
 
   return (
     <section
       className="sp-academy-final-widget"
-      aria-label="52-Card Deck And Casino Chip Color Explorer"
+      lang={es ? 'es' : 'en'}
+      aria-label={es ? "Explorador de la baraja de 52 cartas y las fichas" : "52-Card Deck And Casino Chip Color Explorer"}
       style={{
         padding: 18,
         borderRadius: 8,
@@ -160,7 +167,7 @@ export function InlineDeckAndChipsExplorer() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Layers size={16} color="#00D4FF" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-            Explore The Deck And Chips
+            {es ? "Explora la baraja y las fichas" : "Explore The Deck And Chips"}
           </h3>
         </div>
         <span
@@ -174,7 +181,7 @@ export function InlineDeckAndChipsExplorer() {
             fontWeight: 800,
           }}
         >
-          Suits Never Break Ties
+          {es ? "Los palos no desempatan" : "Suits Never Break Ties"}
         </span>
       </div>
 
@@ -191,10 +198,10 @@ export function InlineDeckAndChipsExplorer() {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Choose A Suit And A Rank
+            {es ? "Elige un palo y un valor" : "Choose A Suit And A Rank"}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {DECK_SUITS.map((suit) => {
+            {suits.map((suit) => {
               const active = suit.code === selectedSuit;
               return (
                 <button
@@ -223,13 +230,14 @@ export function InlineDeckAndChipsExplorer() {
 
         {/* 13 Rank Selector Buttons */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {DECK_RANKS.map((rank) => {
+          {ranks.map((rank) => {
             const active = rank.code === selectedRank;
             return (
               <button
                 key={rank.code}
                 type="button"
                 onClick={() => setSelectedRank(rank.code)}
+                aria-label={es ? `${rank.label} de ${activeSuit.name}` : `${rank.label} of ${activeSuit.name}`}
                 aria-pressed={active}
                 style={{
                   minWidth: 40,
@@ -272,15 +280,16 @@ export function InlineDeckAndChipsExplorer() {
             fourColorDeck={prefs.fourColorDeck}
             colorBlindDeck={prefs.colorBlindDeck}
             deckStyle={resolvedDeckStyle}
+            lang={lang}
           />
           <div style={{ flex: '1 1 240px', display: 'grid', gap: 4 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#F8FAFC' }}>
-              {activeRank.label} Of {activeSuit.name} ({activeRank.code === 'T' ? '10' : activeRank.code}
+              {activeRank.label} {es ? 'de' : 'Of'} {activeSuit.name} ({activeRank.code === 'T' ? '10' : activeRank.code}
               {activeSuit.symbol})
             </div>
             <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{activeRank.detail}</div>
             <div style={{ fontSize: 12.5, color: '#86EFAC', fontWeight: 700 }}>
-              Equal Suit Law: An Ace Of Spades And An Ace Of Hearts Have The Exact Same Value - Suits Never Break Ties In Hold&apos;Em.
+              {es ? "El as de picas y el as de corazones valen lo mismo. En Hold’em, el palo no deshace un empate." : "Equal Suit Law: An Ace Of Spades And An Ace Of Hearts Have The Exact Same Value - Suits Never Break Ties In Hold'Em."}
             </div>
           </div>
         </div>
@@ -300,10 +309,10 @@ export function InlineDeckAndChipsExplorer() {
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             <Coins size={14} aria-hidden="true" />
-            <span>Part 2: Standard Casino Chip Color &amp; Barrel-Of-20 Reference</span>
+            <span>{es ? "Colores y pilas de 20 fichas" : "Part 2: Standard Casino Chip Color & Barrel-Of-20 Reference"}</span>
           </div>
 
-          <div role="group" aria-label="Buy-In Stakes Toggle" style={{ display: 'inline-flex', gap: 6 }}>
+          <div role="group" aria-label={es ? "Ciegas del ejemplo de entrada" : "Buy-In Stakes Toggle"} style={{ display: 'inline-flex', gap: 6 }}>
             {['1/2', '1/3'].map((stake) => {
               const active = buyInGame === stake;
               return (
@@ -324,7 +333,7 @@ export function InlineDeckAndChipsExplorer() {
                     cursor: 'pointer',
                   }}
                 >
-                  {stake} Stack
+                  {es ? `Entrada ${stake}` : `${stake} Stack`}
                 </button>
               );
             })}
@@ -333,7 +342,7 @@ export function InlineDeckAndChipsExplorer() {
 
         {/* 5 Chip Denomination Cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 8 }}>
-          {CASINO_CHIPS.map((chip) => {
+          {chips.map((chip) => {
             const active = chip.denomination === selectedDenom;
             return (
               <button
@@ -358,7 +367,7 @@ export function InlineDeckAndChipsExplorer() {
                 <Chip denomination={chip.denomination} size="medium" animate={false} />
                 <div style={{ display: 'grid', gap: 2 }}>
                   <span style={{ fontSize: 14, fontWeight: 900, color: chip.accent }}>
-                    {chip.denomination} {chip.denomination === 1 ? 'Chip' : 'Chips'}
+                    {chip.denomination} {es ? (chip.denomination === 1 ? 'ficha' : 'fichas') : (chip.denomination === 1 ? 'Chip' : 'Chips')}
                   </span>
                   <span style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>{chip.colorName}</span>
                 </div>
@@ -380,26 +389,26 @@ export function InlineDeckAndChipsExplorer() {
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
             <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
-              <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Selected Denomination</div>
+              <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? "Valor de la ficha" : "Selected Denomination"}</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: activeChip.accent, marginTop: 2 }}>
-                {activeChip.denomination} {activeChip.denomination === 1 ? 'Chip' : 'Chips'} ({activeChip.colorName})
+                {activeChip.denomination} {es ? (activeChip.denomination === 1 ? 'ficha' : 'fichas') : (activeChip.denomination === 1 ? 'Chip' : 'Chips')} ({activeChip.colorName})
               </div>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>
-                1 Barrel ({countLabel(20, 'Chip')})
+                {es ? 'Una pila (20 fichas)' : `1 Barrel (${countLabel(20, 'Chip')})`}
               </div>
               <div style={{ fontSize: 18, fontWeight: 900, color: '#4ADE80', marginTop: 2 }}>
-                {activeChip.barrelTotal} Total Value
+                {es ? `Valor total: ${Number(activeChip.barrelTotal.replace(',', '')).toLocaleString('es')}` : `${activeChip.barrelTotal} Total Value`}
               </div>
             </div>
           </div>
 
           <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.5 }}>
-            <strong style={{ color: '#00D4FF' }}>Table Role:</strong> {activeChip.role}
+            <strong style={{ color: '#00D4FF' }}>{es ? "Uso en la mesa:" : "Table Role:"}</strong> {activeChip.role}
           </div>
           <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-            <strong style={{ color: '#86EFAC' }}>Standard {buyInGame} Buy-In Example:</strong>{' '}
+            <strong style={{ color: '#86EFAC' }}>{es ? `Ejemplo de entrada en ${buyInGame}:` : `Standard ${buyInGame} Buy-In Example:`}</strong>{' '}
             {buyInGame === '1/2' ? activeChip.stack12 : activeChip.stack13}
           </div>
         </div>
@@ -477,7 +486,7 @@ const TABLE_TALK_SENTENCES = [
       { text: ', ' },
       { label: 'the nuts', slug: 'the-nuts' },
       { text: ' won the ' },
-      { label: 'main pot', slug: 'side-pot' },
+      { label: 'side pot', slug: 'side-pot' },
       { text: ', so never ' },
       { label: 'slowroll', slug: 'slowroll' },
       { text: ' or ' },
@@ -489,7 +498,8 @@ const TABLE_TALK_SENTENCES = [
   },
 ];
 
-export function InlineTableTalkTranslator() {
+export function InlineTableTalkTranslator({ lang = 'en' } = {}) {
+  const es = lang === 'es';
   const [sentenceIdx, setSentenceIdx] = useState(0);
   const [selectedSlug, setSelectedSlug] = useState('dealer-button');
   const [decodedSlugs, setDecodedSlugs] = useState(['dealer-button']);
@@ -502,14 +512,20 @@ export function InlineTableTalkTranslator() {
     return map;
   }, []);
 
-  const currentSentence = TABLE_TALK_SENTENCES[sentenceIdx] || TABLE_TALK_SENTENCES[0];
+  const sentences = es ? spanish.TALK : TABLE_TALK_SENTENCES;
+  const currentSentence = sentences[sentenceIdx] || sentences[0];
   const currentTokens = currentSentence.parts.filter((part) => Boolean(part.slug));
-  const activeEntry = lingoBySlug.get(selectedSlug) || lingoBySlug.get(currentTokens[0]?.slug) || null;
+  const original = lingoBySlug.get(selectedSlug) || lingoBySlug.get(currentTokens[0]?.slug) || null;
+  const definition = es && original ? getBilingualLingo(original.slug, 'es') : null;
+  const activeEntry = definition ? {
+    ...original, term: definition.label, shortDef: definition.shortDef,
+    category: spanish.CATEGORIES[original.category], example: spanish.EXAMPLES[original.slug],
+  } : original;
   const decodedInSentence = currentTokens.filter((token) => decodedSlugs.includes(token.slug)).length;
 
   function handleSelectSentence(idx) {
     setSentenceIdx(idx);
-    const nextTokens = TABLE_TALK_SENTENCES[idx].parts.filter((part) => Boolean(part.slug));
+    const nextTokens = sentences[idx].parts.filter((part) => Boolean(part.slug));
     const firstSlug = nextTokens[0]?.slug || '';
     setSelectedSlug(firstSlug);
     if (firstSlug && !decodedSlugs.includes(firstSlug)) {
@@ -527,7 +543,8 @@ export function InlineTableTalkTranslator() {
   return (
     <section
       className="sp-academy-final-widget"
-      aria-label="Live Table-Talk Sentence Translator"
+      lang={es ? 'es' : 'en'}
+      aria-label={es ? "Descifra las frases de la mesa" : "Live Table-Talk Sentence Translator"}
       style={{
         padding: 18,
         borderRadius: 8,
@@ -543,7 +560,7 @@ export function InlineTableTalkTranslator() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <MessageSquare size={16} color="#38BDF8" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-            Live Table-Talk Sentence Translator
+            {es ? "Descifra las frases de la mesa" : "Live Table-Talk Sentence Translator"}
           </h3>
         </div>
         <span
@@ -557,13 +574,13 @@ export function InlineTableTalkTranslator() {
             fontWeight: 800,
           }}
         >
-          Decoded {decodedInSentence}/{countLabel(currentTokens.length, 'Term')}
+          {es ? `Términos consultados: ${decodedInSentence}/${currentTokens.length}` : `Decoded ${decodedInSentence}/${countLabel(currentTokens.length, 'Term')}`}
         </span>
       </div>
 
       {/* 4 Sentence Selector Pills */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {TABLE_TALK_SENTENCES.map((item, idx) => {
+        {sentences.map((item, idx) => {
           const active = idx === sentenceIdx;
           return (
             <button
@@ -603,7 +620,7 @@ export function InlineTableTalkTranslator() {
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', marginBottom: 8 }}>
-          Tap Any Highlighted Poker Word To Decode It Live
+          {es ? "Toca un término resaltado para ver qué significa" : "Tap Any Highlighted Poker Word To Decode It Live"}
         </div>
         <p style={{ margin: 0 }}>
           &ldquo;
@@ -673,7 +690,7 @@ export function InlineTableTalkTranslator() {
           <div style={{ fontSize: 13.5, color: '#E2E8F0', lineHeight: 1.6 }}><AcademyCopy text={activeEntry.shortDef} /></div>
           {activeEntry.example && (
             <div style={{ fontSize: 13, color: '#94A3B8', lineHeight: 1.55 }}>
-              <strong style={{ color: '#CBD5E1' }}>Table Example:</strong> {activeEntry.example}
+              <strong style={{ color: '#CBD5E1' }}>{es ? "Ejemplo en la mesa:" : "Table Example:"}</strong> {activeEntry.example}
             </div>
           )}
         </div>
@@ -749,12 +766,14 @@ const ETIQUETTE_SCENARIOS = [
   },
 ];
 
-export function InlineEtiquetteMeter() {
+export function InlineEtiquetteMeter({ lang = 'en' } = {}) {
+  const es = lang === 'es';
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [stance, setStance] = useState('pro'); // 'pro' | 'violation'
   const [checkedIds, setCheckedIds] = useState([ETIQUETTE_SCENARIOS[0].id]);
 
-  const activeScenario = ETIQUETTE_SCENARIOS[scenarioIdx] || ETIQUETTE_SCENARIOS[0];
+  const scenarios = es ? ETIQUETTE_SCENARIOS.map((item) => ({ ...item, ...spanish.ETIQUETTE[item.id] })) : ETIQUETTE_SCENARIOS;
+  const activeScenario = scenarios[scenarioIdx] || scenarios[0];
   const isPro = stance === 'pro';
 
   function handleSelectScenario(idx) {
@@ -768,7 +787,8 @@ export function InlineEtiquetteMeter() {
   return (
     <section
       className="sp-academy-final-widget"
-      aria-label="Unwritten Live Poker Etiquette Meter"
+      lang={es ? 'es' : 'en'}
+      aria-label={es ? "Práctica de etiqueta en la mesa" : "Unwritten Live Poker Etiquette Meter"}
       style={{
         padding: 18,
         borderRadius: 8,
@@ -784,7 +804,7 @@ export function InlineEtiquetteMeter() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Scale size={16} color="#4ADE80" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-            Unwritten Live Poker Etiquette Meter (6 Scenarios)
+            {es ? "Etiqueta en la mesa: seis situaciones" : "Unwritten Live Poker Etiquette Meter (6 Scenarios)"}
           </h3>
         </div>
         <span
@@ -798,13 +818,13 @@ export function InlineEtiquetteMeter() {
             fontWeight: 800,
           }}
         >
-          Reviewed {checkedIds.length}/{countLabel(ETIQUETTE_SCENARIOS.length, 'Scenario')}
+          {es ? `Situaciones vistas: ${checkedIds.length}/${scenarios.length}` : `Reviewed ${checkedIds.length}/${countLabel(ETIQUETTE_SCENARIOS.length, 'Scenario')}`}
         </span>
       </div>
 
       {/* 6 Scenario Picker Buttons */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 8 }}>
-        {ETIQUETTE_SCENARIOS.map((item, idx) => {
+        {scenarios.map((item, idx) => {
           const active = idx === scenarioIdx;
           return (
             <button
@@ -851,7 +871,7 @@ export function InlineEtiquetteMeter() {
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80', textTransform: 'uppercase' }}>
-            Pro Table Conduct
+            {es ? "Buena conducta" : "Pro Table Conduct"}
           </span>
           <span style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>{activeScenario.proMove}</span>
         </button>
@@ -874,7 +894,7 @@ export function InlineEtiquetteMeter() {
           }}
         >
           <span style={{ fontSize: 12, fontWeight: 800, color: '#F87171', textTransform: 'uppercase' }}>
-            Etiquette Violation
+            {es ? "Falta de etiqueta" : "Etiquette Violation"}
           </span>
           <span style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.45 }}>{activeScenario.violationMove}</span>
         </button>
@@ -894,8 +914,8 @@ export function InlineEtiquetteMeter() {
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800 }}>
-          <span style={{ color: '#FCA5A5' }}>Floor Warning / Friction</span>
-          <span style={{ color: '#86EFAC' }}>Pro Approval</span>
+          <span style={{ color: '#FCA5A5' }}>{es ? "Posible advertencia de sala" : "Floor Warning / Friction"}</span>
+          <span style={{ color: '#86EFAC' }}>{es ? "Conducta respetuosa" : "Pro Approval"}</span>
         </div>
         <div
           style={{
@@ -957,86 +977,87 @@ const RAISE_SIZES = [
   { id: '4x', label: '4x Open (Call 3.0 BB)', openBB: 4.0 },
 ];
 
-function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq }) {
+function evaluateBigBlindDecision({ handId, openerId, raiseId, reqEq, rawEq, es }) {
   if (handId === 'premiums') {
     return {
-      verdict: '3-Bet For Value',
+      verdict: es ? 'Resubir por valor' : '3-Bet For Value',
       tone: 'cyan',
-      rationale: `Monster Equity (${pct(rawEq, 1)}) Crushes Both UTG And BTN Ranges. Build The Pot Immediately And Deny Free Flops To Speculative Hands.`,
+      rationale: es ? `Con una probabilidad de ganar del ${pct(rawEq, 1)}, este grupo de manos va por delante de ambos rangos. Resube para que te paguen manos peores.` : `Monster Equity (${pct(rawEq, 1)}) Crushes Both UTG And BTN Ranges. Build The Pot Immediately And Deny Free Flops To Speculative Hands.`,
     };
   }
   if (handId === 'big-broadway') {
     if (openerId === 'BTN' || raiseId === '2.5x') {
       return {
-        verdict: '3-Bet For Value',
+        verdict: es ? 'Resubir por valor' : '3-Bet For Value',
         tone: 'cyan',
-        rationale: `Holding ${pct(rawEq, 1)} Equity Against This Range Easily Justifies 3-Betting For Value, Folding Out Weak Equity, And Taking Initiative.`,
+        rationale: es ? `Con un ${pct(rawEq, 1)} frente a ese rango, resubir puede extraer valor de manos peores.` : `Holding ${pct(rawEq, 1)} Equity Against This Range Easily Justifies 3-Betting For Value, Folding Out Weak Equity, And Taking Initiative.`,
       };
     }
     return {
-      verdict: 'Defend Call',
+      verdict: es ? 'Defender igualando' : 'Defend Call',
       tone: 'emerald',
-      rationale: `Facing A Large 4x UTG Open (Needs ${pct(reqEq, 1)} Equity), Calling Protects Your Big Blind Range Without Bloating A Dominated Pot Out Of Position.`,
+      rationale: es ? `Frente a una subida a 4 ciegas desde primera posición, igualar exige un ${pct(reqEq, 1)} para cubrir el precio. Así controlas el tamaño del bote estando fuera de posición.` : `Facing A Large 4x UTG Open (Needs ${pct(reqEq, 1)} Equity), Calling Protects Your Big Blind Range Without Bloating A Dominated Pot Out Of Position.`,
     };
   }
   if (handId === 'mid-broadway') {
     if (openerId === 'BTN' && raiseId === '2.5x') {
       return {
-        verdict: '3-Bet For Value',
+        verdict: es ? 'Resubir por valor' : '3-Bet For Value',
         tone: 'cyan',
-        rationale: `Against A Wide 2.5x Button Steal, AJs/KQs Dominates Many Worse Aces And Kings - 3-Betting For Value Punishes Loose Opens.`,
+        rationale: es ? `Cuando el botón abre a 2,5 ciegas con muchas manos, AJs y KQs superan a varios de sus ases y reyes. La resubida puede cobrar a esas manos.` : `Against A Wide 2.5x Button Steal, AJs/KQs Dominates Many Worse Aces And Kings - 3-Betting For Value Punishes Loose Opens.`,
       };
     }
     if (openerId === 'UTG' && raiseId === '4x') {
       return {
-        verdict: 'Disciplined Fold',
+        verdict: es ? 'Retirarse' : 'Disciplined Fold',
         tone: 'rose',
-        rationale: `A 4x UTG Open Demands ${pct(reqEq, 1)} Realized Equity Out Of Position While Risking Domination By AK/AQ/KK/QQ. Save Chips For Cleaner Spots.`,
+        rationale: es ? `La apertura a 4 ciegas desde primera posición exige realizar un ${pct(reqEq, 1)}. AK, AQ y las parejas altas pueden dominar tu mano.` : `A 4x UTG Open Demands ${pct(reqEq, 1)} Realized Equity Out Of Position While Risking Domination By AK/AQ/KK/QQ. Save Chips For Cleaner Spots.`,
       };
     }
     return {
-      verdict: 'Defend Call',
+      verdict: es ? 'Defender igualando' : 'Defend Call',
       tone: 'emerald',
-      rationale: `Suited Broadways Realize Equity Well At ${pct(reqEq, 1)} Pot Odds And Flop Strong Top Pairs Plus Nut Flush Draws.`,
+      rationale: es ? `Estas cartas altas del mismo palo pueden ligar pareja alta o proyecto de color. El precio de igualar exige un ${pct(reqEq, 1)}.` : `Suited Broadways Realize Equity Well At ${pct(reqEq, 1)} Pot Odds And Flop Strong Top Pairs Plus Nut Flush Draws.`,
     };
   }
   if (handId === 'mid-spec') {
     if (raiseId === '2.5x') {
       return {
-        verdict: 'Defend Call',
+        verdict: es ? 'Defender igualando' : 'Defend Call',
         tone: 'emerald',
-        rationale: `Calling 1.5 BB Needs Only ${pct(reqEq, 1)} Break-Even Equity. Medium Pairs & 76s Realize Great Implied Odds When Closing Preflop Action.`,
+        rationale: es ? `Igualar 1,5 ciegas exige un ${pct(reqEq, 1)}. Puedes cerrar la acción y ganar más fichas después si ligas una mano fuerte.` : `Calling 1.5 BB Needs Only ${pct(reqEq, 1)} Break-Even Equity. Medium Pairs & 76s Realize Great Implied Odds When Closing Preflop Action.`,
       };
     }
     if (openerId === 'BTN') {
       return {
-        verdict: 'Defend Call',
+        verdict: es ? 'Defender igualando' : 'Defend Call',
         tone: 'emerald',
-        rationale: `Even Against A 4x Button Open (${pct(reqEq, 1)} Price), Your Hand Retains Solid Playability Against A Wide Button Range.`,
+        rationale: es ? `Incluso ante 4 ciegas del botón, tu mano conserva posibilidades frente a un rango amplio. El precio exige un ${pct(reqEq, 1)}.` : `Even Against A 4x Button Open (${pct(reqEq, 1)} Price), Your Hand Retains Solid Playability Against A Wide Button Range.`,
       };
     }
     return {
-      verdict: 'Disciplined Fold',
+      verdict: es ? 'Retirarse' : 'Disciplined Fold',
       tone: 'rose',
-      rationale: `Calling 3 BB Out Of Position Against A Tight 4x UTG Range Demands ${pct(reqEq, 1)} Equity And Leaves You Facing Overpairs Too Often.`,
+      rationale: es ? `Pagar 3 ciegas fuera de posición exige un ${pct(reqEq, 1)}. Contra un rango estrecho, a menudo te enfrentarás a una pareja mayor.` : `Calling 3 BB Out Of Position Against A Tight 4x UTG Range Demands ${pct(reqEq, 1)} Equity And Leaves You Facing Overpairs Too Often.`,
     };
   }
   // KJo / QTo offsuit trap hands
   if (openerId === 'BTN' && raiseId === '2.5x') {
     return {
-      verdict: 'Defend Call',
+      verdict: es ? 'Defender igualando' : 'Defend Call',
       tone: 'emerald',
-      rationale: `At A Cheap 2.5x Button Price (${pct(reqEq, 1)} Break-Even), KJo/QTo Has Enough Equity (${pct(rawEq, 1)}) To Defend The Big Blind As A Call.`,
+      rationale: es ? `Ante 2,5 ciegas del botón, KJo y QTo tienen un ${pct(rawEq, 1)} frente a ese rango. El precio exige un ${pct(reqEq, 1)}.` : `At A Cheap 2.5x Button Price (${pct(reqEq, 1)} Break-Even), KJo/QTo Has Enough Equity (${pct(rawEq, 1)}) To Defend The Big Blind As A Call.`,
     };
   }
   return {
-    verdict: 'Disciplined Fold',
+    verdict: es ? 'Retirarse' : 'Disciplined Fold',
     tone: 'rose',
-    rationale: `Classic Reverse-Implied-Odds Trap! Offsuit Medium Broadways Bleed Money Out Of Position Facing Tight UTG Ranges Or Large 4x Raises (${pct(reqEq, 1)} Required).`,
+    rationale: es ? `Contra un rango fuerte o una apertura grande, una pareja media puede costarte fichas adicionales. El precio exige un ${pct(reqEq, 1)}.` : `Classic Reverse-Implied-Odds Trap! Offsuit Medium Broadways Bleed Money Out Of Position Facing Tight UTG Ranges Or Large 4x Raises (${pct(reqEq, 1)} Required).`,
   };
 }
 
-export function InlineFacingRaiseMatrix() {
+export function InlineFacingRaiseMatrix({ lang = 'en' } = {}) {
+  const es = lang === 'es';
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [handId, setHandId] = useState('mid-broadway');
@@ -1044,7 +1065,8 @@ export function InlineFacingRaiseMatrix() {
   const [raiseId, setRaiseId] = useState('2.5x');
 
   const activeHand = DEFENSE_HANDS.find((h) => h.id === handId) || DEFENSE_HANDS[0];
-  const activeOpener = OPENER_POSITIONS.find((p) => p.id === openerId) || OPENER_POSITIONS[0];
+  const openers = es ? OPENER_POSITIONS.map((item) => ({ ...item, ...spanish.OPENERS[item.id] })) : OPENER_POSITIONS;
+  const activeOpener = openers.find((p) => p.id === openerId) || openers[0];
   const activeRaise = RAISE_SIZES.find((r) => r.id === raiseId) || RAISE_SIZES[0];
 
   // BB already posted 1 BB (SB 0.5 BB + BB 1.0 BB + opener's matching 1.0 BB = 2.5 BB base)
@@ -1060,6 +1082,7 @@ export function InlineFacingRaiseMatrix() {
     raiseId: activeRaise.id,
     reqEq,
     rawEq,
+    es,
   });
 
   const tonePalette = {
@@ -1071,7 +1094,8 @@ export function InlineFacingRaiseMatrix() {
   return (
     <section
       className="sp-academy-final-widget"
-      aria-label="Facing-A-Raise And Big Blind Defense Matrix"
+      lang={es ? 'es' : 'en'}
+      aria-label={es ? "Defensa de la ciega grande ante una subida" : "Facing-A-Raise And Big Blind Defense Matrix"}
       style={{
         padding: 18,
         borderRadius: 8,
@@ -1087,7 +1111,7 @@ export function InlineFacingRaiseMatrix() {
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <Swords size={16} color="#00D4FF" aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
-            Facing-A-Raise &amp; Big Blind Defense Matrix
+            {es ? "Defiende la ciega grande ante una subida" : "Facing-A-Raise & Big Blind Defense Matrix"}
           </h3>
         </div>
         <span
@@ -1101,14 +1125,14 @@ export function InlineFacingRaiseMatrix() {
             fontWeight: 800,
           }}
         >
-          Live PokerMath Pot Odds
+          {es ? "Precio de igualar" : "Live PokerMath Pot Odds"}
         </span>
       </div>
 
       {/* Step 1: Pick Your Hand */}
       <div style={{ display: 'grid', gap: 6 }}>
         <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-          1. Pick Your Big Blind Hand
+          {es ? "1. Elige tu mano en la ciega grande" : "1. Pick Your Big Blind Hand"}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {DEFENSE_HANDS.map((hand) => {
@@ -1142,10 +1166,10 @@ export function InlineFacingRaiseMatrix() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-            2. Opener Position
+            {es ? "2. Posición de quien subió" : "2. Opener Position"}
           </div>
           <div style={{ display: 'grid', gap: 6 }}>
-            {OPENER_POSITIONS.map((pos) => {
+            {openers.map((pos) => {
               const active = pos.id === openerId;
               return (
                 <button
@@ -1175,7 +1199,7 @@ export function InlineFacingRaiseMatrix() {
 
         <div style={{ display: 'grid', gap: 6 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-            3. Open Raise Size
+            {es ? "3. Tamaño de la subida" : "3. Open Raise Size"}
           </div>
           <div style={{ display: 'grid', gap: 6 }}>
             {RAISE_SIZES.map((sz) => {
@@ -1199,7 +1223,7 @@ export function InlineFacingRaiseMatrix() {
                     cursor: 'pointer',
                   }}
                 >
-                  {sz.label}
+                  {es ? `Subida a ${sz.openBB.toLocaleString('es')} BB (igualar ${(sz.openBB - 1).toLocaleString('es')} BB)` : sz.label}
                 </button>
               );
             })}
@@ -1210,17 +1234,17 @@ export function InlineFacingRaiseMatrix() {
       {/* Live Math Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10 }}>
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Required Equity To Call</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? "Probabilidad necesaria para igualar" : "Required Equity To Call"}</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 2 }}>{pct(reqEq, 1)}</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            Call {callBB.toFixed(1)} BB Into {totalPotAfterCall} BB Final Pot
+            {es ? `Igualas ${callBB.toLocaleString('es')} BB para un bote final de ${Number(totalPotAfterCall).toLocaleString('es')} BB` : `Call ${callBB.toFixed(1)} BB Into ${totalPotAfterCall} BB Final Pot`}
           </div>
         </div>
 
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Raw Equity Vs {openerId}</div>
+          <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>{es ? 'Probabilidad de ganar frente a' : 'Raw Equity Vs'} {openerId}</div>
           <div style={{ fontSize: 20, fontWeight: 900, color: '#38BDF8', marginTop: 2 }}>{pct(rawEq, 1)}</div>
-          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>{activeOpener.id} Range Matchup</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>{es ? `Frente al rango de ${activeOpener.id}` : `${activeOpener.id} Range Matchup`}</div>
         </div>
 
         <div style={{ padding: 12, borderRadius: 6, background: '#0B1220', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1234,6 +1258,7 @@ export function InlineFacingRaiseMatrix() {
               fourColorDeck={prefs.fourColorDeck}
               colorBlindDeck={prefs.colorBlindDeck}
               deckStyle={resolvedDeckStyle}
+            lang={lang}
             />
           ))}
         </div>
@@ -1254,7 +1279,7 @@ export function InlineFacingRaiseMatrix() {
       >
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 900, color: tonePalette.text }}>
           <Sparkles size={16} aria-hidden="true" />
-          <span>Verdict: {decision.verdict}</span>
+          <span>{es ? 'Decisión:' : 'Verdict:'} {decision.verdict}</span>
         </div>
         <div style={{ fontSize: 13.5, color: '#F8FAFC', lineHeight: 1.55 }}>{decision.rationale}</div>
         <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>{activeOpener.tightness}</div>

@@ -44,6 +44,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Card from './AcademyLessonCard';
+import PracticeLanguage from './PracticeLanguage';
 import SandboxPokerTable from '../../sandbox/SandboxPokerTable';
 import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
@@ -133,7 +134,7 @@ const DRAW_PRESETS = [
   { label: 'Combo (15)', outs: 15 },
 ];
 
-export function InlinePotOddsSandbox() {
+export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
   const [outs, setOuts] = useState(9);
   const [potSize, setPotSize] = useState(100);
   const [facingBet, setFacingBet] = useState(50);
@@ -147,7 +148,7 @@ export function InlinePotOddsSandbox() {
   const oddsRatio = ((potSize + facingBet) / Math.max(facingBet, 1)).toFixed(2);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Pot Odds Sandbox"
       style={{
         padding: 18,
@@ -403,7 +404,7 @@ export function InlinePotOddsSandbox() {
           ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By +${edgePct.toFixed(1)}%.`
           : `FOLD (-EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)}% (Needs Implied Odds To Continue).`}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -543,7 +544,7 @@ const CLASSIC_MATCHUPS = [
   },
 ];
 
-export function InlineMatchupVisualizer() {
+export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedId, setSelectedId] = useState('ako-vs-a5o');
@@ -556,7 +557,7 @@ export function InlineMatchupVisualizer() {
   const insights = useMemo(() => computeMatchupMathInsights(active.matchup), [active]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Matchup Equity Visualizer"
       style={{
         padding: 18,
@@ -649,7 +650,7 @@ export function InlineMatchupVisualizer() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', gap: 6 }}>
               {active.cardsA.map((c, idx) => (
-                <Card
+                <Card lang={lang}
                   key={`a-${idx}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -693,7 +694,7 @@ export function InlineMatchupVisualizer() {
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {active.cardsB.map((c, idx) => (
-                <Card
+                <Card lang={lang}
                   key={`b-${idx}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -799,7 +800,7 @@ export function InlineMatchupVisualizer() {
           </div>
         )}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -862,7 +863,7 @@ function generateVarianceCurve(winRateBb100, sampleIndex) {
   };
 }
 
-export function InlineVarianceSimulator() {
+export function InlineVarianceSimulator({ lang = 'en' } = {}) {
   const [winRate, setWinRate] = useState(6);
   const [bankrollBuyIns, setBankrollBuyIns] = useState(30);
   const [sampleIndex, setSampleIndex] = useState(1);
@@ -907,7 +908,7 @@ export function InlineVarianceSimulator() {
   const lineColor = sim.actualEnd >= 0 ? '#4ADE80' : '#F87171';
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Play-Credit Educational Math Simulation Of 100-Session Variance"
       style={{
         padding: 18,
@@ -1137,7 +1138,7 @@ export function InlineVarianceSimulator() {
           ? `Your ${countLabel(bankrollBuyIns, 'Buy-In')} cushion sits inside the educational 30+ buy-in safety zone, absorbing a -${sim.maxDownswing.toFixed(1)} buy-in swing without forcing you out of the game.`
           : `At ${countLabel(bankrollBuyIns, 'Buy-In')}, normal short-term variance (like a -${sim.maxDownswing.toFixed(1)} buy-in swing) puts severe pressure on a winning player. Aim for at least 30 buy-ins in play-credit practice simulations.`}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1323,7 +1324,7 @@ const KICKER_PROOF_BOARD = [
   { rank: '2', suit: 'h', plays: false },
 ];
 
-export function InlineHandRankingsExplorer() {
+export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedRank, setSelectedRank] = useState(1);
@@ -1335,7 +1336,7 @@ export function InlineHandRankingsExplorer() {
   );
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive 10-Hand Rankings Ladder"
       style={{
         padding: 18,
@@ -1460,7 +1461,7 @@ export function InlineHandRankingsExplorer() {
         {/* 5-Card Visual Example */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {active.cards.map((c, idx) => (
-            <Card
+            <Card lang={lang}
               key={`${active.rank}-${c.rank}${c.suit}-${idx}`}
               rank={c.rank}
               suit={c.suit}
@@ -1532,7 +1533,7 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>Hero (Ah Kd) - Wins</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {KICKER_PROOF_HERO.map((c) => (
-                  <Card
+                  <Card lang={lang}
                     key={`kp-h-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
@@ -1551,7 +1552,7 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>Community Board (Ac 8d 8s 4c 2h)</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {KICKER_PROOF_BOARD.map((c) => (
-                  <Card
+                  <Card lang={lang}
                     key={`kp-b-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
@@ -1571,7 +1572,7 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#FCA5A5' }}>Opponent (As Js) - Loses</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {KICKER_PROOF_VILLAIN.map((c) => (
-                  <Card
+                  <Card lang={lang}
                     key={`kp-v-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
@@ -1602,7 +1603,7 @@ export function InlineHandRankingsExplorer() {
           </div>
         </div>
       )}
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1634,7 +1635,7 @@ function breakDownChipStack(amount) {
   return result;
 }
 
-export function InlineBetSizingSimulator() {
+export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
   const [blindId, setBlindId] = useState('1-2');
   const [facingBet, setFacingBet] = useState(20);
   const [yourRaise, setYourRaise] = useState(60);
@@ -1654,7 +1655,7 @@ export function InlineBetSizingSimulator() {
   const chipBreakdown = useMemo(() => breakDownChipStack(effectiveRaise), [effectiveRaise]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Legal Minimum-Raise And Pot-Builder Sandbox"
       style={{
         padding: 18,
@@ -1859,7 +1860,7 @@ export function InlineBetSizingSimulator() {
         <strong style={{ color: '#60A5FA' }}>All-In Short Raise Rule (TDA Rule 47):</strong>{' '}
         If A Short-Stacked Opponent Goes All-In For {shortAllInExample} Chips (Less Than The Full {raiseIncrement}-Chip Increment Needed To Reach {minLegalReRaise} Chips), Their All-In Stands Legally, But It Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For Players Who Already Acted.
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1919,7 +1920,7 @@ const VERBAL_ACTION_SCENARIOS = [
   },
 ];
 
-export function InlineVerbalActionSimulator() {
+export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
   const [selectedId, setSelectedId] = useState(VERBAL_ACTION_SCENARIOS[0].id);
 
   const active = useMemo(
@@ -1928,7 +1929,7 @@ export function InlineVerbalActionSimulator() {
   );
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Say It First Live Casino Action Builder"
       style={{
         padding: 18,
@@ -2058,7 +2059,7 @@ export function InlineVerbalActionSimulator() {
           <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>{active.dealerRuling}</p>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2133,12 +2134,12 @@ const CASINO_WALKTHROUGH_STEPS = [
   },
 ];
 
-export function InlineFirstCasinoWalkthrough() {
+export function InlineFirstCasinoWalkthrough({ lang = 'en' } = {}) {
   const [stepIndex, setStepIndex] = useState(0);
   const active = CASINO_WALKTHROUGH_STEPS[stepIndex] || CASINO_WALKTHROUGH_STEPS[0];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="First Live Poker Room Walkthrough"
       style={{
         padding: 18,
@@ -2301,7 +2302,7 @@ export function InlineFirstCasinoWalkthrough() {
           </button>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2391,7 +2392,7 @@ const CANONICAL_FLOP_TEXTURES = [
   },
 ];
 
-export function InlineBoardTextureClassifier() {
+export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedId, setSelectedId] = useState(CANONICAL_FLOP_TEXTURES[0].id);
@@ -2433,7 +2434,7 @@ export function InlineBoardTextureClassifier() {
           };
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Flop Board-Texture And SPR Strategy Sandbox"
       style={{
         padding: 18,
@@ -2509,7 +2510,7 @@ export function InlineBoardTextureClassifier() {
       >
         <div style={{ display: 'flex', gap: 8 }}>
           {active.cards.map((c) => (
-            <Card
+            <Card lang={lang}
               key={`${active.id}-${c.rank}${c.suit}`}
               rank={c.rank}
               suit={c.suit}
@@ -2634,7 +2635,7 @@ export function InlineBoardTextureClassifier() {
           <strong style={{ color: '#F8FAFC' }}>Multiway Adjustment:</strong> {active.multiway}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2784,7 +2785,7 @@ const PLO_BOARD_CASES = [
   },
 ];
 
-export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
+export function InlineExploitAndPloWidget({ variant = 'exploit', lang = 'en' } = {}) {
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [archetypeId, setArchetypeId] = useState(EXPLOIT_ARCHETYPES[0].id);
@@ -2802,7 +2803,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
 
   if (variant === 'plo') {
     return (
-      <section
+      <PracticeLanguage lang={lang}><section
         aria-label="PLO Exact 2-From-Hand Plus 3-From-Board Checker"
         style={{
           padding: 18,
@@ -2890,7 +2891,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {activePlo.hole.map((c) => (
-                <Card
+                <Card lang={lang}
                   key={`plo-h-${activePlo.id}-${c.rank}${c.suit}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -2912,7 +2913,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {activePlo.board.map((c) => (
-                <Card
+                <Card lang={lang}
                   key={`plo-b-${activePlo.id}-${c.rank}${c.suit}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -2950,12 +2951,12 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
           </div>
           <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activePlo.explanation}</div>
         </div>
-      </section>
+      </section></PracticeLanguage>
     );
   }
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="4-Archetype Exploit Matrix"
       style={{
         padding: 18,
@@ -3047,7 +3048,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
           <div style={{ fontSize: 13, color: '#F8FAFC', fontWeight: 700, lineHeight: 1.55 }}>{activeArchetype.profitLever}</div>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3129,14 +3130,14 @@ const SEAT_RANGE_PROFILES = [
   },
 ];
 
-export function InlinePositionRangeHeatStrip() {
+export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
   const [selectedSeat, setSelectedSeat] = useState('BTN');
 
   const activeProfile =
     SEAT_RANGE_PROFILES.find((item) => item.seat === selectedSeat) || SEAT_RANGE_PROFILES[3];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="6-Max Seat-By-Seat Opening Range Explorer"
       style={{
         padding: 18,
@@ -3322,7 +3323,7 @@ export function InlinePositionRangeHeatStrip() {
           {activeProfile.beginnerMistake}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3414,7 +3415,7 @@ const LATE_STREET_SIZINGS = [
   { id: 100, label: '100% Pot', bet: 100, pot: 100 },
 ];
 
-export function InlineTurnRiverDecisionTree() {
+export function InlineTurnRiverDecisionTree({ lang = 'en' } = {}) {
   const [handClassId, setHandClassId] = useState('bluff-catcher');
   const [sizingId, setSizingId] = useState(66);
 
@@ -3429,7 +3430,7 @@ export function InlineTurnRiverDecisionTree() {
   const activePlan = activeHand.plans[activeSizing.id];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Turn And River Decision Matrix"
       style={{
         padding: 18,
@@ -3592,7 +3593,7 @@ export function InlineTurnRiverDecisionTree() {
           <div style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.55 }}>{activePlan.river}</div>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3625,7 +3626,7 @@ const TILT_RESET_STYLES = `
   }
 `;
 
-export function InlineTiltResetTimer() {
+export function InlineTiltResetTimer({ lang = 'en' } = {}) {
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [running, setRunning] = useState(false);
   const [tiltFlags, setTiltFlags] = useState({
@@ -3676,7 +3677,7 @@ export function InlineTiltResetTimer() {
   }
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       className="sp-tilt-reset-widget"
       aria-label="60-Second Box-Breathing And Honest Tilt Check"
       style={{
@@ -3943,7 +3944,7 @@ export function InlineTiltResetTimer() {
             : 'Zero Tilt Triggers Active. Stick To Your Pre-Session Ranges, Position Discipline, And Planned Stop-Loss.'}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -4022,7 +4023,7 @@ function getMttThresholdHands(pushPct) {
   };
 }
 
-export function InlineMttPushFoldWidget() {
+export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
   const arenaTheme = useClubArenaTableTheme('MTT');
   const [stackBb, setStackBb] = useState(10);
   const [seatId, setSeatId] = useState('CO');
@@ -4097,7 +4098,7 @@ export function InlineMttPushFoldWidget() {
   }, [seatObj, stageObj, stackBb]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive MTT Push Fold And ICM Bubble Simulator"
       style={{
         padding: 18,
@@ -4409,6 +4410,6 @@ export function InlineMttPushFoldWidget() {
           <span>{computed.icmTakeaway}</span>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }

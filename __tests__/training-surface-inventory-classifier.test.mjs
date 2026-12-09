@@ -27,7 +27,7 @@ test('lazy lesson widgets retain runtime owners and removed duplicate drills sta
   const lessonCanvas = readFileSync(join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8');
   assert.match(widgets, /export function InlineHandRankingsExplorer/);
   assert.match(lessonCanvas, /m\.InlineHandRankingsExplorer/);
-  assert.match(lessonCanvas, /<InlineHandRankingsExplorer\s*\/>/);
+  assert.match(lessonCanvas, /<InlineHandRankingsExplorer lang=\{courseLang\}\s*\/>/);
   assert.equal(classificationFor('src/components/training/academy/AcademyInlineWidgets.jsx', 'InlineTwoWaysToWin'), undefined);
   assert.doesNotMatch(widgets, /InlineTwoWaysToWin|Play The Ending/);
 });
