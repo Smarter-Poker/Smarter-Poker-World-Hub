@@ -537,3 +537,17 @@ parity passed with 238 build entries, 508 transitive dependencies, 4,517 app
 modules and 13,779/14,000 uploaded files. No production question, review ledger,
 test assertion, workflow requirement or build limit was relaxed. The corrected
 hosted build and signed-in publication check remain distinct pending results.
+
+The corrected candidate `4ac7c15c83775e5e9747903c939db6b56a9c8ec7` passed
+the ordinary pre-push hook and hosted webpack parity job 148719138713 in run
+48420164343. Its packaged Training gate passed 1,114/1,114, zero failures or
+skips, and Next.js compiled successfully. The broad safety aggregate then
+passed 8,146/8,147 with zero skips; its sole failure was the older progressive
+grid source assertion still naming `resolvePresetForGame`. That assertion now
+names `resolveArenaPresetForGame` and continues enforcing the exact order of
+the custom configuration override. No application code or other assertion
+changed. All 22 tests across that full grid file, session configuration and the
+real concept-delivery regression passed afterward, zero failures or skips.
+Current protected Magazine revision `7cf8ceeca4f63d1369e7bc4b1984f17e2e06b4b0`
+also passed both simulated source-merge and packaging-merge checks with this
+Training candidate; its six unrelated Magazine files remain preserved.
