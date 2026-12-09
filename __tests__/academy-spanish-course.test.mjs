@@ -754,8 +754,11 @@ test('the reader, course page, exam runner and APIs are wired to the course lang
   assert.match(canvas, /utterance\.lang = /);
   const exam = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(exam, /<AcademyReaderHeader courseLang=\{courseLang\} onCourseLangChange=\{setCourseLang\}>/);
-  assert.match(exam, /assessment\?type=\$\{resolved\.type\}&targetId=\$\{resolved\.targetId\}&lang=\$\{courseLangRef\.current\}/);
-  assert.match(exam, /submissionId: assessment\.submissionId,\s*lang: courseLang,/);
+  // English requests stay byte-identical to before: lang is sent only for Spanish.
+  assert.match(exam, /assessment\?type=\$\{resolved\.type\}&targetId=\$\{resolved\.targetId\}\$\{courseLangRef\.current === 'es' \? '&lang=es' : ''\}/);
+  assert.match(exam, /submissionId: assessment\.submissionId,\s*\.\.\.\(courseLang === 'es' \? \{ lang: 'es' \} : \{\}\),/);
+  assert.match(exam, /restoreRecordedPass: true,\s*\.\.\.\(courseLangRef\.current === 'es' \? \{ lang: 'es' \} : \{\}\) \}/);
+  assert.doesNotMatch(exam, /lang: courseLang(?:Ref\.current)?[,\s}]/);
   assert.match(exam, /relabelQuestions\(current\.questions, data\.questions\)/);
   const hook = read('src/lib/academy/useCourseLanguage.js');
   assert.match(hook, /resolveCourseLang\(query, prefs\)/);

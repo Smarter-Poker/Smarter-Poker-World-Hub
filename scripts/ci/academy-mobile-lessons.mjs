@@ -103,7 +103,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   const pages = reader.getByRole('navigation', { name: 'Lesson pages' });
   const teaching = reader.locator('[data-reader-screen="teaching"]');
   const topic = reader.locator('[data-reader-screen]');
-  const next = pages.getByRole('button', { name: 'Next', exact: true });
+  const next = pages.getByRole('button', { name: /^Next\b/ });
   const headings = [];
   const contents = [];
   await expect(teaching.getByRole('heading', { level: 1, name: insensitive(lesson.headline) })).toBeVisible();
@@ -197,7 +197,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await expect(transferChoices).toHaveCount(example.options.length);
   const complete = progress.completedLessonIds?.includes(meta.id);
   const practiced = complete || (progress.readerPages?.[meta.id] || 1) >= buildLessonReaderPages(lesson).length;
-  const practiceNext = pages.getByRole('button', { name: 'Next', exact: true });
+  const practiceNext = pages.getByRole('button', { name: /^Next\b/ });
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
   await transfer.locator('button[data-option-id="' + ((example.answerIndex + 1) % example.options.length) + '"]').tap();
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
@@ -205,7 +205,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await transfer.locator('button[data-option-id="' + example.answerIndex + '"]').tap();
   await expect(transfer.getByRole('status')).toContainText(normalizeAcademyCopy(example.explanation));
   record.stage = 'check';
-  const finish = pages.getByRole('button', { name: 'Next', exact: true });
+  const finish = pages.getByRole('button', { name: /^Next\b/ });
   await finish.tap();
   const check = reader.locator('[data-reader-screen="check"]');
   await expect(check).toBeVisible();
@@ -279,7 +279,7 @@ async function reviewCompletedLessonTools(page, meta, record, verifiedWidgets) {
 }
 
 async function saveAndVerifyContinuation(page, baseURL, meta, auditUserId, progress) {
-  const finish = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next', exact: true });
+  const finish = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: /^Next\b/ });
   if (progress.completedLessonIds.includes(meta.id)) {
     assert.equal(progress.userId, auditUserId);
     const next = academyCourseOrder(progress.completedLessonIds, progress.bestScoresByTarget).nextAfter(meta.id).href;

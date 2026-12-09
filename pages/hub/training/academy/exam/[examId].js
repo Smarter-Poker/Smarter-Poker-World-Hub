@@ -334,7 +334,7 @@ export default function AcademyExamPage() {
     setNeedsSignIn(false);
     setLoading(true);
 
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}&lang=${courseLangRef.current}`)
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLangRef.current === 'es' ? '&lang=es' : ''}`)
       .then(async (res) => {
         if (res.status === 401) {
           if (active) setNeedsSignIn(true);
@@ -350,7 +350,8 @@ export default function AcademyExamPage() {
             const response = await authedFetch('/api/training/academy/grade', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ assessmentType: resolved.type, targetId: resolved.targetId,
-                expectedUserId: user.id, restoreRecordedPass: true, lang: courseLangRef.current }),
+                expectedUserId: user.id, restoreRecordedPass: true,
+                ...(courseLangRef.current === 'es' ? { lang: 'es' } : {}) }),
             });
             const restored = await response.json();
             if (!active || getAuthUser()?.id !== user.id) return;
@@ -419,7 +420,7 @@ export default function AcademyExamPage() {
     if (!resolved || !assessmentOwner || gradedPayload || assessmentLang === courseLang) return undefined;
     let active = true;
     const request = fetchId.current;
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}&lang=${courseLang}`)
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLang === 'es' ? '&lang=es' : ''}`)
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (!active || fetchId.current !== request || !data?.success || getAuthUser()?.id !== assessmentOwner) return;
@@ -597,7 +598,7 @@ export default function AcademyExamPage() {
           targetId: resolved.targetId,
           bankVersion: assessment.bankVersion,
           submissionId: assessment.submissionId,
-          lang: courseLang,
+          ...(courseLang === 'es' ? { lang: 'es' } : {}),
           answers: questions.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
         }),
       });

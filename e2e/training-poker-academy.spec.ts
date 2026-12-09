@@ -41,8 +41,8 @@ async function gotoReady(page: Page, url: string) {
 
 const lessonReader = (page: Page) => page.locator('article[data-academy-reader]');
 const lessonPages = (page: Page) => lessonReader(page).getByRole('navigation', { name: 'Lesson pages' });
-const nextPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Next', exact: true });
-const previousPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Previous', exact: true });
+const nextPage = (page: Page) => lessonPages(page).getByRole('button', { name: /^Next\b/ });
+const previousPage = (page: Page) => lessonPages(page).getByRole('button', { name: /^Previous\b/ });
 const screen = (page: Page, stage: 'teaching' | 'practice' | 'check') =>
   lessonReader(page).locator(`[data-reader-screen="${stage}"]`);
 const checkChoices = (page: Page) => screen(page, 'check').locator('button[aria-pressed]');
@@ -1241,7 +1241,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     const exam = page.getByRole('article', { name: 'Assessment' });
     const turns = exam.getByRole('navigation', { name: 'Assessment pages' });
-    const advance = turns.getByRole('button', { name: 'Next', exact: true });
+    const advance = turns.getByRole('button', { name: /^Next\b/ });
     await expect(turns.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(advance).toBeDisabled();
     const back = turns.getByRole('button', { name: 'Previous' });
@@ -1944,14 +1944,14 @@ test('quiz flags survive a reload and identify the exact questions in the graded
   }, MOCK_UID);
   await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1');
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
-  const next = article.getByRole('button', { name: 'Next', exact: true });
+  const next = article.getByRole('button', { name: /^Next\b/ });
   const menu = await openCourseMenu(page);
   await menu.getByRole('button', { name: 'Flag For Review', exact: true }).click();
   await menu.getByRole('button', { name: 'Close Course Menu' }).click();
   await article.getByRole('button', { name: /The Button \(BTN\)/i }).click();
   await next.click();
   await page.reload();
-  await article.getByRole('button', { name: 'Previous', exact: true }).click();
+  await article.getByRole('button', { name: /^Previous\b/ }).click();
   await openCourseMenu(page);
   await expect(menu.getByRole('button', { name: 'Flagged', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Close Course Menu' }).click();
@@ -1988,7 +1988,7 @@ test('a passed final exam can retry its certificate without grading the exam twi
   });
   await gotoReady(page, BASE + '/hub/training/academy/exam/capstone');
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
-  const next = article.getByRole('button', { name: 'Next', exact: true });
+  const next = article.getByRole('button', { name: /^Next\b/ });
   for (let i = 0; i < 2; i += 1) {
     await article.getByRole('group').getByRole('button').first().click();
     await next.click();
@@ -2043,7 +2043,7 @@ test('reopening a quiz keeps earned answers and a reported question link respect
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
   await expect(article.getByRole('heading')).toHaveText(/which seat acts last/i);
   await article.getByRole('button', { name: /The Button \(BTN\)/ }).click();
-  await article.getByRole('button', { name: 'Next', exact: true }).click();
+  await article.getByRole('button', { name: /^Next\b/ }).click();
   await expect(article.getByRole('heading')).toHaveText(/what math/i);
   const reopened = await context.newPage();
   await installMockAuthAndAcademyRoutes(reopened, MOCK_UID, 'course-1-1');
@@ -2300,7 +2300,7 @@ test.describe('Installed Academy reader', () => {
     expect((await reader.goto(bookmark))?.status()).toBe(200);
     await expect(reader.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
     await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
-    await reader.getByRole('button', { name: 'Next', exact: true }).click();
+    await reader.getByRole('button', { name: /^Next\b/ }).click();
     await expect(reader.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
     await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
       cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(13);
