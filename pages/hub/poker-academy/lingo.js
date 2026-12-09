@@ -130,7 +130,7 @@ export default function PokerAcademyBilingualLingoPage({
               <Link href="/hub/poker-academy" style={{ color: '#38BDF8', fontWeight: 700 }}>
                 Smarter.Poker Zero-To-Hero Poker Academy
               </Link>{' '}
-              Alongside 52 Narrated Coaching Films With English And Spanish Closed Captions And{' '}
+              Alongside 54 Narrated Coaching Films With English And Spanish Closed Captions And{' '}
               <Link href="/hub/training/academy/felt-lab" style={{ color: '#38BDF8', fontWeight: 700 }}>
                 The Felt Lab Playable 6-Max Practice Table
               </Link>
@@ -153,7 +153,7 @@ export default function PokerAcademyBilingualLingoPage({
                 Academia De Poker Gratis En Espanol E Ingles (Sin Suscripcion)
               </strong>
               <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#E2E8F0', lineHeight: 1.55 }}>
-                Aprende Texas Holdem Desde Cero Con 5 Fases, 20 Cursos, 100 Micro-Lecciones, 52
+                Aprende Texas Holdem Desde Cero Con 5 Fases, 20 Cursos, 100 Micro-Lecciones, 54
                 Videos Con Subtitulos En Espanol, Mesa Interactiva 6-Max Con Fichas De
                 Practica Y Certificado Verificable Totalmente Gratis.
               </p>
@@ -467,7 +467,7 @@ export default function PokerAcademyBilingualLingoPage({
                   Does Smarter.Poker Academy Offer Spanish Poker Video Captions?
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Yes. All 52 Narrated Poker Academy Coaching Videos Include Spanish And
+                  Yes. All 54 Narrated Poker Academy Coaching Videos Include Spanish And
                   English And Spanish WebVTT Closed Captions Alongside Bilingual Hand Rankings.
                 </p>
               </div>

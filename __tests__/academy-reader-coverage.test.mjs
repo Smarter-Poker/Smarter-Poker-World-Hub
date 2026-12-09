@@ -141,7 +141,7 @@ test('all three players activate authored Spanish cue times and every clip has v
   }
   const dir = new URL('../public/academy/clips/', import.meta.url);
   const tracks = readdirSync(dir).filter(name => name.endsWith('.es.vtt'));
-  assert.equal(tracks.length, 52);
+  assert.equal(tracks.length, 54);
   const marks = source => [...source.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)].map(m => m.slice(1,3));
   const transcripts = JSON.parse(read('src/content/academy/videoCaptionsEs.json'));
   for (const name of tracks) {

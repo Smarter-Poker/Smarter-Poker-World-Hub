@@ -6,40 +6,40 @@ A first-time player needs to see who acts, what the action costs, which cards co
 
 The published 100-lesson curriculum uses written explanations, worked examples, interactive diagrams, practice and quizzes. This is a production list. The separate Video Library contains footage of poker hands, including bluffs. A highlight reel gives a beginner little help unless the setup, legal options, price and result are explained.
 
-### Worked-example video clips (26 clips covering all 100 lessons)
+### Worked-example video clips (28 clips covering all 100 lessons)
 
-Every lesson plays exactly one optional narrated worked-example clip, and 26 bonus clips (intros, live-table guides and lab quick-starts) live in the video library. Each clip runs 60 seconds or less as a streamable H.264/AAC MP4 (1080x1414, moov before mdat) with a WebP poster, English WebVTT captions whose words equal the transcript exactly, Spanish captions with the same cue times, and speed control. The published clips were rendered with Remotion 4.0.547; the Remotion project and narration voice are not in this repository, so a re-render needs that source. The mapping below is `src/content/academy/lessonVideos.json` on 2026-12-09.
-
-Before re-recording anything, read `docs/academy-video-alignment-2026-12-09.md`: it lists every clip whose narration no longer matches the rewritten lessons, and `scripts/academy-video/reshootScripts.json` holds the checked re-shoot scripts, including the new `meet-the-cards` (lesson 1.1.1) and `first-real-session` (lesson 5.4.5) clips. `__tests__/academy-clips-teach-before-they-use.law.test.mjs` keeps the list honest.
+Every lesson plays exactly one optional narrated worked-example clip, and 26 bonus clips (intros, live-table guides and lab quick-starts) live in the video library. Each clip runs 60 seconds or less as a streamable H.264/AAC MP4 (1080x1414, moov before mdat) with a WebP poster, English WebVTT captions whose words equal the transcript exactly, Spanish captions with the same cue times, and speed control. Most legacy videos were rendered with Remotion. The December 9 edition adds two original worked examples and replaces thirteen recordings. Lesson mappings and spoken text are in `src/content/academy/lessonVideos.json`. The alignment audit is in `docs/academy-video-alignment-2026-12-09.md`.
 
 | Clip | Title | Lessons |
 | --- | --- | --- |
+| `meet-the-cards` | Meet The Cards: Rank, Suit And Your Best Five | 1.1.1 |
 | `deal-to-pot` | One Hand From Deal To Pot | 1.1.2, 1.1.3, 1.1.4 |
 | `your-turn` | Your Turn And Your Price | 1.1.5, 1.3.3, 1.4.2, 3.3.3 |
 | `best-five` | Which Five Cards Win? | 1.2.3, 1.2.4 |
 | `poker-formats-and-goals` | Cash Tables, Tournaments, And Good Decisions | 1.3.5 |
 | `chips-and-side-pots` | Count Chips And Build A Side Pot | 1.3.1, 1.3.2, 1.3.4 |
-| `hand-rankings-ladder` | The Ten Poker Hands And Counterfeit Boards | 1.1.1, 1.2.1, 1.2.2, 1.2.5 |
+| `hand-rankings-ladder` | The Ten Poker Hands And Where An Ace Fits | 1.2.1, 1.2.2, 1.2.5 |
 | `six-max-positions` | Six Seats And The Power Of Acting Last | 1.4.1, 1.4.3, 1.4.4, 1.4.5 |
 | `table-talk-decoded` | Plain-English Table Talk From Deal To River | 2.1.1, 2.1.2, 2.1.3, 2.1.4, 2.1.5 |
 | `first-live-table` | Your First Live Table | 2.2.1, 2.2.2, 2.2.3, 2.2.4, 2.2.5, 2.3.2, 2.4.1, 2.4.2, 2.4.5 |
 | `etiquette-and-floor-safety` | Clean Etiquette, Straddles, And Calling The Floor | 2.3.1, 2.3.3, 2.3.4, 2.3.5, 2.4.3, 2.4.4 |
 | `price-a-draw` | Price A Draw On The Turn | 3.4.1, 3.4.2, 3.4.3, 3.4.4 |
-| `starting-hand-chart-and-dominance` | Reading The 13x13 Chart & Avoiding Dominated Traps | 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.5 |
+| `starting-hand-chart-and-dominance` | Reading The 13x13 Chart And Avoiding Dominated Hands | 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.5 |
 | `open-raising-by-position` | First In: Expanding Ranges From UTG To Button | 3.2.1, 3.2.2, 3.2.3, 3.2.4, 3.2.5 |
 | `facing-raises-3bets-and-squeezes` | Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze | 3.3.1, 3.3.2, 3.3.4, 3.3.5 |
 | `stack-to-pot-ratio-commitment` | Stack-To-Pot Ratio (SPR): When One Pair Is Committed | 3.4.5 |
-| `flop-textures-and-range-advantage` | Dry Vs Wet Flops, Range Advantage & Hand Buckets | 4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5 |
-| `continuation-betting-and-multiway` | Continuation Betting: Small Range Bets, Big Polar Bets & Multiway | 4.3.1, 4.2.2, 4.2.3, 4.2.4, 4.2.5 |
+| `flop-textures-and-range-advantage` | Dry Vs Wet Flops, Range Advantage And Hand Buckets | 4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5 |
+| `continuation-betting-and-multiway` | Continuation Betting: Small Range Bets, Big Polar Bets & Multiway | 4.2.2, 4.2.3, 4.2.4, 4.2.5, 4.3.1 |
 | `value-betting-pot-control-and-raises` | Every Bet Needs A Job: Value, Pot Control & Facing Raises | 4.2.1, 4.3.2, 4.3.3, 4.3.4, 4.3.5 |
-| `semi-bluffs-blockers-and-river-reads` | Semi-Bluffs, Blockers, Turn Shifts & River Verdicts | 4.4.2, 4.4.3, 4.4.4, 4.4.1, 4.4.5 |
-| `player-archetypes-and-exploits` | Spotting Player Types & Adjusting Cleanly | 5.1.1, 5.1.2, 5.1.3, 5.1.4, 5.1.5 |
+| `semi-bluffs-blockers-and-river-reads` | Semi-Bluffs, Blockers, Turn Shifts & River Verdicts | 4.4.1, 4.4.2, 4.4.3, 4.4.4, 4.4.5 |
+| `player-archetypes-and-exploits` | Spotting Player Types And Adjusting Cleanly | 5.1.1, 5.1.2, 5.1.3, 5.1.4, 5.1.5 |
 | `tournament-stacks-and-push-fold` | Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold | 5.2.1, 5.2.2, 5.2.3 |
-| `icm-money-bubble-and-final-tables` | ICM Survival: Crushing The Money Bubble & Final Tables | 5.2.4, 5.2.5 |
-| `play-budget-variance-and-ev-review` | Play-Stack Discipline, Variance Curves & Decision-First Review | 5.3.1, 5.3.2, 5.3.3 |
+| `icm-money-bubble-and-final-tables` | ICM Survival: The Money Bubble And Final Tables | 5.2.4, 5.2.5 |
+| `play-budget-variance-and-ev-review` | Play Budget, Variance And Decision-First Review | 5.3.1, 5.3.2, 5.3.3 |
 | `tilt-reset-and-session-ritual` | Spotting Tilt Early, Pause Controls & Responsible Play | 5.3.4, 5.3.5 |
-| `four-step-hand-checklist-and-logging` | The 4-Step Decision Checklist & 15-Second Hand Logging | 5.4.1, 5.4.2, 5.4.5 |
-| `ten-graduation-spot-rehearsals` | Final Rehearsal: Five Common Spots & Five Tough Variations | 5.4.3, 5.4.4 |
+| `four-step-hand-checklist-and-logging` | Your Hand Checklist And Fifteen-Second Hand Notes | 5.4.1, 5.4.2 |
+| `ten-graduation-spot-rehearsals` | Final Rehearsal: Five Common Decisions And Five New Situations | 5.4.3, 5.4.4 |
+| `first-real-session` | Play Your First Real Session | 5.4.5 |
 
 ### Lesson-by-lesson shot list
 

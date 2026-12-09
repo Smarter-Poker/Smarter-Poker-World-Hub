@@ -2,7 +2,11 @@
 
 Every narrated Academy clip was checked against the lesson or lessons it plays in, after the December 8 rewrite of the 100-lesson course. For each lesson-mapped clip the mapped lessons in `src/content/academy/phases/phaseN.js` were read next to the clip transcript (which is, word for word, its English captions and its audio). This document records what the narration says that the lesson no longer teaches, contradicts, says before the lesson teaches it, or teaches with a different number; what was fixed in this pass; and the exact re-shoot script for every clip whose audio has to change.
 
-## Summary
+## Production completion
+
+The December 9 edition contains all thirteen revised recordings and two new ones. It includes English narration, illustrated worked examples, posters and synchronized English and Spanish caption tracks. The first lesson and the graduation lesson have dedicated recordings. The completed set spans 28 worked examples and 26 bonus clips. Published transcripts and lesson mappings are in `src/content/academy/lessonVideos.json`. The original findings and pre-production scripts below are retained as the audit record.
+
+## Original audit summary
 
 - 26 worked-example clips (`src/content/academy/lessonVideos.json`), 14 narrated card clips (`public/academy/foundations/`) and 26 bonus clips (`src/content/academy/academyBonusVideos.json`) were checked.
 - Nothing was re-rendered. No generator or narration source for these clips exists in this repository or its available history, and no text-to-speech engine is installed here (details below). Captions must equal the audio, so no caption or transcript text was edited.
