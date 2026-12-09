@@ -403,6 +403,55 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
   },
 
+  // Installed in diamond_reward_catalog on 2026-12-08 by the Poker Academy
+  // lane (Felt Lab Champion and Course 2). Values are the catalog rows as
+  // read from production; award_diamonds_v2 reads the catalog.
+  academy_felt_lab_champion: {
+    key: 'academy_felt_lab_champion',
+    label: 'Poker Academy Felt Lab Champion',
+    description: 'Become the Poker Academy Felt Lab Champion. Pays once.',
+    diamonds: 25,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'BadgeCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by the Poker Academy; lifetime once per player.',
+  },
+
+  academy_course2_unit_complete: {
+    key: 'academy_course2_unit_complete',
+    label: 'Poker Academy Course 2 Unit Passed',
+    description: 'Pass a Poker Academy Course 2 unit for the first time. Each unit pays once.',
+    diamonds: 5,
+    maxPerDay: 4,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BookOpenCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by the Poker Academy after a verified Course 2 unit pass.',
+  },
+
+  academy_course2_final_complete: {
+    key: 'academy_course2_final_complete',
+    label: 'Poker Academy Course 2 Final Passed',
+    description: 'Pass the Poker Academy Course 2 final. Pays once.',
+    diamonds: 50,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'BadgeCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by the Poker Academy after a verified Course 2 final pass; lifetime once per player.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────
