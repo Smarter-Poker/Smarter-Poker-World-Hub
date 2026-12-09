@@ -253,10 +253,10 @@ export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
         const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
             sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
                 .in('status', ['running', 'paused', 'final_table']).limit(2000),
-            // open-day also recognizes the nested status when room_open is false.
-            // Both fields exist in the installed schema; last_open_day is JSON.
+            // The explicit boolean owns room state. A legacy alias can only
+            // fill a null flag; stale aliases must not reopen a closed room.
             sb.from('commander_venue_settings').select('venue_id, room_open, desk_customization')
-                .or('room_open.eq.true,desk_customization->tc_config->>room_status.ilike.open').limit(2000),
+                .or('room_open.eq.true,and(room_open.is.null,desk_customization->tc_config->>room_status.ilike.open)').limit(2000),
             sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
             sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
             sb.from('commander_table_sessions').select('venue_id').in('status', ['active', 'paused', 'meal_break']).limit(5000),

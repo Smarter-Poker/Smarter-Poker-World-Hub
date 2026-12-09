@@ -18,8 +18,8 @@ function fakeSb(tables, errorOn = null) {
                 neq(column, value) { filters.push((row) => row[column] != null && row[column] !== value); return q; },
                 or(expression) {
                     assert.equal(table, 'commander_venue_settings');
-                    assert.equal(expression, 'room_open.eq.true,desk_customization->tc_config->>room_status.ilike.open');
-                    filters.push((row) => row.room_open === true || row.desk_customization?.tc_config?.room_status?.toLowerCase() === 'open');
+                    assert.equal(expression, 'room_open.eq.true,and(room_open.is.null,desk_customization->tc_config->>room_status.ilike.open)');
+                    filters.push((row) => row.room_open === true || (row.room_open == null && row.desk_customization?.tc_config?.room_status?.toLowerCase() === 'open'));
                     return q;
                 },
                 limit(count) {
@@ -100,18 +100,22 @@ test('missing, malformed and future opening records stay explicit without guesse
     assert.equal(commanderRoomHealthTitle(h), 'Club Commander rooms: 7 open rooms have no valid opening record');
 });
 
-test('the supported open-status alias agrees with Commander open-day precedence', async () => {
-    const aliasOpen = openRoom(1, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: false });
-    aliasOpen.desk_customization.tc_config.room_status = 'OPEN';
+test('the room-open boolean is authoritative and the legacy alias only fills unknown state', async () => {
+    const explicitlyClosed = openRoom(1, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: false });
+    explicitlyClosed.desk_customization.tc_config.room_status = 'OPEN';
     const flagOpen = openRoom(2, '2026-12-06T10:00:00Z', '2026-12-06');
     flagOpen.desk_customization.tc_config.room_status = 'closed';
     const closed = openRoom(3, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: false });
     closed.desk_customization.tc_config.room_status = 'closed';
-    const tables = { commander_venue_settings: [aliasOpen, flagOpen, closed] };
+    const legacyOpen = openRoom(4, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: null });
+    legacyOpen.desk_customization.tc_config.room_status = 'OPEN';
+    const absentFlag = openRoom(5, '2026-12-06T10:00:00Z', '2026-12-06', { room_open: undefined });
+    absentFlag.desk_customization.tc_config.room_status = 'open';
+    const tables = { commander_venue_settings: [explicitlyClosed, flagOpen, closed, legacyOpen, absentFlag] };
     const before = structuredClone(tables);
     const h = await loadCommanderRoomHealth(fakeSb(tables), NOW);
-    assert.deepEqual(h.days_left_open, [1, 2]);
-    assert.equal(h.total, 2);
+    assert.deepEqual(h.days_left_open, [2, 4, 5]);
+    assert.equal(h.total, 3);
     assert.deepEqual(tables, before, 'the digest must not rewrite lifecycle state');
 });
 
