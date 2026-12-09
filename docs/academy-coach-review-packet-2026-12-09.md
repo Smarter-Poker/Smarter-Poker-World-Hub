@@ -72,7 +72,7 @@ These are the author's picks for where a coach's judgment matters most, with the
 2. **Big blind defence of about 45%-55% against a button 2.5BB open (3.3.3).** Solver defence at 100BB with low rake is often wider; with high live rake it can be tighter. The number is an estimate and the lesson gives no rake assumption.
 3. **Never open-limp; small blind raise-or-fold at 35%-40% (3.2.1, 3.2.5).** Solver small blind strategies often limp a large share of hands against the big blind. The course treats limping as an advanced exception.
 4. **UTG 6-max opening range of about 15% and 9-max of about 11%-13% (3.2.2).** Many current charts open a little wider at 6-max UTG (around 17%-19%). The list includes all suited aces A9s-A2s but folds KJo and ATo.
-5. **Starting-hand tiers (3.1.2).** The five tiers are the author's grouping. Placement of hands such as AJo and KQo (Tier 2, "opens from every seat at six-handed"), A9s-A6s (Tier 3) and A5s-A2s (Tier 4) may not match a coach's own buckets.
+5. **Starting-hand tiers (3.1.2).** The five tiers are the author's grouping. Placement of hands such as AJo and KQo (Tier 2, "opens from every seat at six-handed"), A9s-A6s (Tier 3) and A5s-A2s (Tier 4) may not match a coach's own buckets. The early-position paragraph names 55 and A5s as occasional Tier 4 opens, while its table note lists only Tiers 1 through 3. Confirm which hands the beginner should open.
 6. **Live opening size of 3BB to 4BB plus 1BB per limper (3.2.5).** Many live 1/2 games open 5BB or more; the lesson mentions this but keeps 3BB-4BB as the standard.
 7. **Squeeze sizing of a normal 3-bet plus 2BB to 3BB per caller, and the bluff-squeeze candidates (3.3.4).**
 8. **The 15-to-1 set-mining rule (3.4.4).** The lesson's own math needs about 18BB of extra winnings per hit on a 3BB call (6 times the call on top of 7.5 to 1 direct), and it notes some players prefer 20 to 1. Is 15 to 1 the right headline number?
@@ -81,13 +81,13 @@ These are the author's picks for where a coach's judgment matters most, with the
 11. **Slow-playing is "usually a mistake" (4.3.2)** and the two-thirds to three-quarters pot sizing for value on wet boards (4.2.3, 4.3.2).
 12. **Small (about one-third pot) c-bets on dry high boards and "bet less often but bigger" on wet boards (4.2.2, 4.2.3).** Matches common solver trends but is stated as a rule.
 13. **Exploit lines against player types (5.1.2-5.1.4):** bet bigger for value against calling stations, call down lighter against maniacs, sit to the maniac's left, isolate limpers with "ace-jack or better, king-queen, big pairs".
-14. **Tournament stack bands and the shove threshold (5.2.2, 5.2.3).** Lesson 5.2.2 says shove-or-fold becomes the main choice below about 15BB, lesson 5.2.3 says below about 12BB (up to about 14 with antes), and the 5.2.2 pro tip names 12BB. These should probably agree. The 10BB shove lists by seat (UTG about 14%, CO about 30%, BTN about 48%, SB about 65% or more) are simplified charts.
+14. **Tournament stack bands and the shove threshold (5.2.2, 5.2.3).** Both lessons teach that moving all-in or folding becomes the main choice below about 12 big blinds, or up to about 14 with antes. Review where position, stack sizes behind and pressure from upcoming payouts would change that advice. The 10BB shove lists by seat (UTG about 14%, CO about 30%, BTN about 48%, SB about 65% or more) are simplified charts.
 15. **Bubble example (5.2.4, 5.4.4 Hand 10).** The ICM numbers are exact for the stated stacks and payouts (independently recomputed: 75.8%), but the practical advice (medium stacks avoid close all-ins while a short stack is alive) is a general heuristic.
 16. **Bankroll guidance of 20 to 30 buy-ins for cash and 50 to 100 or more for tournaments (5.3.1)** and the variance figures (5.3.2), which assume a 5BB/100 winner with an 80BB/100 standard deviation.
 
 ## Notes on how the numbers are produced
 
-- Every pot-odds, outs, combo, EV, implied-odds, SPR, ICM, risk-of-ruin and variance figure in Phases 3 to 5 is computed by `src/lib/learn/pokerMath.js` at build time, so the prose cannot drift from the arithmetic. The key formulas:
+- Phases 3 to 5 use `src/lib/learn/pokerMath.js` for the calculations below. Some explanations also quote values directly. Check those values against the stated inputs when reviewing a hand.
   - Required equity facing a bet: bet / (pot before bet + 2 x bet). Price of a call: call / (pot before call + call).
   - Bluff break-even fold rate: bet / (pot + bet). Minimum defence frequency: pot / (pot + bet).
   - Hit chances: next card = outs / 47 (flop) or outs / 46 (turn); by the river = 1 - ((47 - outs)/47 x (46 - outs)/46). Rule of 4 and 2 as estimates.
@@ -1295,7 +1295,7 @@ These are the author's picks for where a coach's judgment matters most, with the
 
 - **Context and assumptions:** Tournament with big blind ante. Stack bands (60+, 25-60, 10-25, under 10 BB) are author heuristics.
 - **Math source:** M = stack / (SB + BB + antes per orbit) (`mRatio`): 500/1,000 with 1,000 BBA costs 2,500, so 15,000 -> M 6, 10,000 -> M 4.
-- **Reviewer note:** Consistency point for review: this lesson says shove-or-fold becomes the main choice below about 15BB, the next lesson says below about 12BB (up to about 14 with antes), and the pro tip names 12BB.
+- **Reviewer note:** Lessons 5.2.2 and 5.2.3 use the same threshold. Would a first-time tournament player understand when an ante makes a shove attractive with a slightly larger stack?
 
 | # | Where | Exact current wording | Type | OK | Change | Coach comment |
 |---|---|---|---|---|---|---|
@@ -1304,7 +1304,7 @@ These are the author's picks for where a coach's judgment matters most, with the
 | 5.2.2-3 | S1 Four Stack Sizes: paragraph | Raw chip counts mean little on their own. Divide your stack by the big blind, as you learned in Lesson 1.3.1. Then use the result to choose a style. These ranges are rough guides: | Sizing | [ ] | [ ] |  |
 | 5.2.2-4 | S1 Four Stack Sizes: bullet | Deep (about 60 big blinds or more): Play much like a cash game. Small pairs and suited connectors can be worth playing because a big hand can win a big pot. | Sizing | [ ] | [ ] |  |
 | 5.2.2-5 | S1 Four Stack Sizes: bullet | Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Against a player who opens very often, moving all-in over their raise can win the pot. This is called a re-steal. | Sizing, Line | [ ] | [ ] |  |
-| 5.2.2-6 | S1 Four Stack Sizes: bullet | Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 15 big blinds, moving all-in or folding becomes the main choice. | Sizing | [ ] | [ ] |  |
+| 5.2.2-6 | S1 Four Stack Sizes: bullet | Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 12 big blinds (up to about 14 with antes), moving all-in or folding becomes the main choice. | Sizing | [ ] | [ ] |  |
 | 5.2.2-7 | S1 Four Stack Sizes: bullet | Danger (under 10 big blinds): There is no room to raise and then fold. When everyone folds to you, moving all-in with a reasonable hand is usually better than waiting. | Sizing, Line | [ ] | [ ] |  |
 | 5.2.2-8 | S1 Four Stack Sizes: math box | M = stack ÷ (small blind + big blind + all antes in one round) / Blinds 500/1,000 with a 1,000 big blind ante cost 2,500 per round: 15,000 chips vs 10,000 chips / 15,000 chips gives M = 6. 10,000 chips gives M = 4. That is how many rounds of the table you can survive without winning a pot. | Sizing | [ ] | [ ] |  |
 | 5.2.2-9 | S2 Why Speculative Hands Lose Value: paragraph | Holding 7♠ 6♠ with 100 big blinds is fine because, when you make a straight, there are plenty of chips left to win. With 18 big blinds, you will usually miss the flop and, even when you hit, there are not enough chips behind to repay the times you missed. | Sizing | [ ] | [ ] |  |
