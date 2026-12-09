@@ -533,6 +533,11 @@ jobs:
               node scripts/qualify-player-control-pg17.mjs
               node scripts/qualify-operator-export-artifacts-pg17.mjs
 
+          - name: Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/reward-integrity-postgres.test.mjs
+
           - name: Academy Milestones Grant One Shield Atomically
             run: node scripts/ci/test-academy-milestone-postgres.mjs
 
