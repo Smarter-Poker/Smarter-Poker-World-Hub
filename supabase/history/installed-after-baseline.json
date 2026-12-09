@@ -1285,6 +1285,18 @@
       "sha256": "496d9a577bb2cf5d708c5ffe512298357b4136f7f1d7c3a2d716c3cef4d1369e",
       "installedVersion": "20261208223926",
       "installedName": "academy_course2_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261209165352_reward_integrity_snapshot.sql",
+      "sha256": "100fe7cc7f26304260f6a8a3c28b077ae1a7d68a2f3864f3ecda9e2fa1888c41",
+      "installedVersion": "20261209173053",
+      "installedName": "reward_integrity_snapshot"
+    },
+    {
+      "path": "supabase/migrations/20261209173628_reward_integrity_bounded_receipt_plan.sql",
+      "sha256": "02033cd2e0079af8be561c28f5c7f5bb3aaec72af946dc4c21fe24eb3b0a991d",
+      "installedVersion": "20261209174204",
+      "installedName": "reward_integrity_bounded_receipt_plan"
     }
   ]
 }

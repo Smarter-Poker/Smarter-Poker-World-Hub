@@ -10,6 +10,7 @@ import { normalizeFinancialIntegritySnapshot } from '../src/lib/rewards/financia
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261209165352_reward_integrity_snapshot.sql');
+const planMigration = join(root, 'supabase/migrations/20261209173628_reward_integrity_bounded_receipt_plan.sql');
 const fixtures = join(root, 'scripts/ci/fixtures/reward-integrity');
 const NOW = '2026-12-09T18:00:00Z';
 const quote = value => `'${String(value).replaceAll("'", "''")}'`;
@@ -92,12 +93,65 @@ test('receipt reporting runs read-only on real PostgreSQL 17 with hostile and in
     execFileSync(initdb, initArgs, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     port = await reservePort();
     execFileSync(pgCtl, ['-D', data, '-l', join(scratch, 'postgres.log'), '-o',
-      `-F -p ${port} -h 127.0.0.1 -c unix_socket_directories=''`, '-w', 'start'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      `-F -p ${port} -h 127.0.0.1 -c unix_socket_directories='' -c track_functions=all`, '-w', 'start'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     started = true;
     load(join(fixtures, 'schema.sql'));
     load(join(fixtures, 'native-classifiers.sql'));
     load(migration);
     seed();
+
+    await t.test('forward plan preserves every result, caches exact native classifier inputs and avoids a full spend-journal rescan', () => {
+      run(`INSERT INTO diamond_transactions(user_id,type,transaction_type,amount,reference_id,created_at,issuance_class,metadata)
+        SELECT ${quote(uid(201))},'transfer','transfer',1,'volume-'||n,'2026-12-09T17:00:00Z','transferred',
+          jsonb_build_object('is_vip',false,'unrelated_payload',repeat('x',180))
+        FROM generate_series(1,100001) n;
+        INSERT INTO ca_diamond_engine_spend(period,engine,user_id,amount,journal_id,at)
+        SELECT '2026-12','fixture-engine',user_id,amount,id,created_at FROM diamond_transactions
+        WHERE reference_id LIKE 'volume-%' ORDER BY id LIMIT 20000;
+        ANALYZE diamond_transactions; ANALYZE ca_diamond_engine_spend;`);
+      // The spend check must retain exact coverage when a receipt is outside
+      // the bounded wallet sample. This one requires the primary-key fallback.
+      insertWallet(201, 'training_reward', 7, 'outside-wallet-window', '2025-12-09T12:00:00Z');
+      run(`INSERT INTO ca_diamond_engine_spend(period,engine,user_id,amount,journal_id,at)
+        SELECT '2026-12','fixture-engine',user_id,amount,id,'2026-12-09T12:00:00Z'
+        FROM diamond_transactions WHERE reference_id='outside-wallet-window'`);
+      const originCalls = () => Number(run(`SELECT coalesce(sum(calls),0) FROM pg_stat_user_functions
+        WHERE schemaname='public' AND funcname='fn_ca_diamond_journal_origin'`));
+      const oldCalls = originCalls();
+      const before = snapshot();
+      assert.ok(originCalls() - oldCalls >= 100001, 'reproduces redundant per-receipt native evaluation');
+      load(planMigration);
+      const newCalls = originCalls();
+      const after = snapshot();
+      const actualCalls = originCalls() - newCalls;
+      assert.equal(actualCalls, 1, '100,001 identical exact inputs invoke the native origin function once');
+      assert.deepEqual(after, before, 'optimization cannot change accounting, cap, truncation or historical results');
+      assert.equal(after.budgets.engines[0].spentDiamonds, 20007);
+      assert.equal(check(after, 'budget_receipts').count, 0, 'out-of-window receipt remains checked');
+
+      let firstQuery = run(`SELECT prosrc FROM pg_proc WHERE oid='smarter_private.reward_integrity_snapshot_at_v1(timestamptz,text[],text[])'::regprocedure`);
+      firstQuery = firstQuery.slice(firstQuery.indexOf('WITH profile_sample AS MATERIALIZED'), firstQuery.indexOf('  -- Optional recovery'))
+        .replace(' INTO v_result FROM', ' FROM');
+      const replacements = {
+        v_month_start: "'2026-12-01T06:00:00Z'::timestamptz", v_since: "'2026-11-09T18:00:00Z'::timestamptz",
+        v_period: "'2026-12'::text", v_now: "'2026-12-09T18:00:00Z'::timestamptz",
+      };
+      for (const [name, value] of Object.entries(replacements)) firstQuery = firstQuery.replace(new RegExp(`\\b${name}\\b`, 'g'), value);
+      const plan = JSON.parse(run(`EXPLAIN (FORMAT JSON) ${firstQuery}`))[0].Plan;
+      const nodes = [];
+      const visit = n => { nodes.push(n); n.Plans?.forEach(visit); };
+      visit(plan);
+      const spend = nodes.find(n => n['Subplan Name'] === 'CTE spend');
+      assert.ok(spend, 'plan includes the native spend proof');
+      const spendNodes = [];
+      const visitSpend = n => { spendNodes.push(n); n.Plans?.forEach(visitSpend); };
+      visitSpend(spend);
+      assert.ok(spendNodes.some(n => n['Index Name'] === 'diamond_transactions_pkey'), 'uncached receipts use the native primary key');
+      assert.ok(!spendNodes.some(n => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === 'diamond_transactions'),
+        'spend proof must not scan the entire wallet journal');
+      assert.throws(() => load(planMigration), /installed reward integrity functions changed/, 'replay cannot overwrite an already changed body');
+      seed();
+    });
 
     await t.test('one consistent read-only snapshot preserves the baseline and admits no client DB writes', () => {
       const s = snapshot();
