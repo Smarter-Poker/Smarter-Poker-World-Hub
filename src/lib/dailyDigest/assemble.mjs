@@ -1,5 +1,5 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
+import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 
@@ -365,6 +365,7 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         const ids = originalEventIds(source.event_ids);
         const groupIds = originalEventIds(group?.event_ids);
         if (!ids || !groupIds || JSON.stringify(ids) !== JSON.stringify(groupIds)
+            || (source.expected_count != null && source.expected_count !== ids.length)
             || group.total !== ids.length || !Array.isArray(group.proofs)) return null;
         if (ids.some((id) => seenIds.has(id))) return null;
         ids.forEach((id) => seenIds.add(id));
@@ -372,10 +373,13 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         if (!proofIds || JSON.stringify(ids) !== JSON.stringify(proofIds)) return null;
         let reviewed = 0;
         let verified = 0;
+        let recovered = 0;
         const fixes = new Set();
         for (const row of group.proofs) {
             if (typeof row.reviewed !== 'boolean' || typeof row.verified !== 'boolean') return null;
             if (row.reviewed) reviewed++;
+            if (row.recovered === true && !row.reviewed && !row.verified
+                && typeof row.recovery === 'string' && row.recovery.trim()) recovered++;
             if (row.verified) {
                 if (!row.reviewed || typeof row.kind !== 'string' || !row.kind.trim()
                     || typeof row.reference !== 'string' || !row.reference.trim()) return null;
@@ -386,7 +390,9 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         if (group.reviewed !== reviewed || group.verified !== verified || !Array.isArray(group.fixes)
             || group.fixes.some((fix) => typeof fix !== 'string')
             || JSON.stringify([...fixes].sort()) !== JSON.stringify([...new Set(group.fixes)].sort())) return null;
-        result.push({ alertname: source.alertname, total: ids.length, verified, fixes: [...fixes] });
+        const counts = { alertname: source.alertname, total: ids.length, verified, fixes: [...fixes] };
+        if (recovered) counts.recovered = recovered;
+        result.push(counts);
     }
     return result;
 }
@@ -544,9 +550,9 @@ export function pushAttention(digest, item) {
     digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
     digest.attention.push(item);
     if (!digest.attention_status || typeof digest.attention_status !== 'object') {
-        digest.attention_status = { fixed: 0, in_progress: 0, not_picked_up: 0, tracked: 0 };
+        digest.attention_status = Object.fromEntries(Object.keys(ATTENTION_STATUS_LABELS).map((status) => [status, 0]));
     }
-    const bucket = ['fixed', 'in_progress', 'not_picked_up', 'tracked'].includes(item.status)
+    const bucket = Object.hasOwn(ATTENTION_STATUS_LABELS, item.status)
         ? item.status
         : 'not_picked_up';
     digest.attention_status[bucket] = Number(digest.attention_status[bucket] || 0) + 1;

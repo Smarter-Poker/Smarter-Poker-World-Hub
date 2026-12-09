@@ -404,15 +404,32 @@ export function formatFixList(fixes, max = 260) {
     return `${cleanClip(unique[0], Math.max(40, max - suffix.length))}${suffix}`;
 }
 
-const STATUS_LABEL = { fixed: 'Resolved Or Reviewed', in_progress: 'Under Investigation', not_picked_up: 'Not Yet Picked Up', tracked: 'Recorded Alert; Assignment Unconfirmed' };
+export const ATTENTION_STATUS_LABELS = Object.freeze({
+    fixed: 'Resolved Or Reviewed',
+    in_progress: 'Under Investigation',
+    recovered: 'Recovered (Fix Unverified)',
+    not_picked_up: 'Not Yet Picked Up',
+    tracked: 'Recorded Alert; Assignment Unconfirmed',
+});
 
-/** One line per alert type: verified-fixed count and the fix that closed it. */
+function recoveredUnderInvestigation(item) {
+    return item.status === 'in_progress' && Array.isArray(item.fixes) && item.fixes.length > 0
+        && item.fixes.every((group) => group.total > 0 && group.recovered === group.total);
+}
+
+function attentionStatusLabel(item) {
+    if (recoveredUnderInvestigation(item)) return 'Recovered (Under Investigation)';
+    return ATTENTION_STATUS_LABELS[item.status] || 'Not Yet Picked Up';
+}
+
+/** One line per alert type: durable repair and recovery evidence for its original records. */
 export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
     return it.fixes.map((f) => {
         const formatted = formatFixList(f.fixes);
+        const recovery = f.recovered > 0 ? `. ${fmtInt(f.recovered)} of ${fmtInt(f.total)} recovered` : '';
         return `${f.alertname}: ${fmtInt(f.verified)} of ${fmtInt(f.total)} verified fixed${
-            formatted ? ` (Fix: ${formatted})` : f.verified < f.total ? ' (no verified fix yet)' : ''}`;
+            formatted ? ` (Fix: ${formatted})` : f.verified < f.total ? ' (no verified fix yet)' : ''}${recovery}`;
     });
 }
 
@@ -428,11 +445,13 @@ export function attentionHtml(digest) {
     const borderColor = allFixed ? C.green : C.red;
     const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
     const titleColor = allFixed ? C.green : C.red;
+    const investigatingRecovered = items.filter(recoveredUnderInvestigation).length;
+    const investigationDetail = investigatingRecovered ? ` (including ${fmtInt(investigatingRecovered)} recovered)` : '';
     const head = `<div style="color:${titleColor};font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Needs Your Attention (${items.length})</div>`
-        + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
+        + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation${investigationDetail}, ${fmtInt(s.recovered)} recovered without an open investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
     const renderItem = (it) => {
         const color = it.status === 'fixed' ? C.green : it.severity === 'critical' ? C.red : C.amber;
-        const status = STATUS_LABEL[it.status] || 'Not Yet Picked Up';
+        const status = attentionStatusLabel(it);
         const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
         return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
             + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
@@ -1583,7 +1602,7 @@ export function buildText(digest, opts = {}) {
     const fixedItems = items.filter((it) => it.status === 'fixed');
     const pushItemLines = (list) => {
         for (const it of list) {
-            lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
+            lines.push(`- ${shortTitle(it.title)} [${attentionStatusLabel(it)}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
             for (const line of alertFixLines(it)) lines.push(`    ${line}`);
         }
     };
