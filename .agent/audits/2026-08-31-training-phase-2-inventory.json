@@ -7024,7 +7024,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "empty": {
@@ -7103,7 +7104,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "error": {
@@ -7188,7 +7190,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "retry": {
@@ -7259,7 +7262,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "success": {
@@ -7339,7 +7343,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "stale": {
@@ -7422,7 +7427,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "offline": {
@@ -7486,7 +7492,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "authExpiry": {
@@ -7557,7 +7564,8 @@
             "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
             "__tests__/world-hub-connection-hardening.test.mjs",
             "__tests__/world-menu-mobile-phase3.test.mjs",
-            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+            "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
@@ -7615,7 +7623,8 @@
         "__tests__/world-hub-22wave-academy-gsc-fortress.law.test.mjs",
         "__tests__/world-hub-connection-hardening.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
-        "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs"
+        "__tests__/world-roots-fetch-only-their-own-page.law.test.mjs",
+        "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
     },
@@ -7776,7 +7785,8 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "empty": {
@@ -7811,7 +7821,8 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "error": {
@@ -7849,7 +7860,8 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "retry": {
@@ -7870,7 +7882,8 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "success": {
@@ -7902,7 +7915,8 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "stale": {
@@ -7942,7 +7956,8 @@
             "src/tutorials/index.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "offline": {
@@ -7957,7 +7972,8 @@
             "src/lib/accountState.mjs"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "authExpiry": {
@@ -7976,12 +7992,14 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
-            "__tests__/academy-course2.test.mjs"
+            "__tests__/academy-course2.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
       "existingTests": [
-        "__tests__/academy-course2.test.mjs"
+        "__tests__/academy-course2.test.mjs",
+        "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
     },
@@ -8090,7 +8108,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "empty": {
@@ -8123,7 +8142,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "error": {
@@ -8162,7 +8182,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "retry": {
@@ -8186,7 +8207,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "success": {
@@ -8219,7 +8241,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "stale": {
@@ -8256,7 +8279,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "offline": {
@@ -8274,7 +8298,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         },
         "authExpiry": {
@@ -8299,7 +8324,8 @@
             "__tests__/academy-spanish-course.test.mjs",
             "__tests__/academy-ui-and-laws-fortress.test.mjs",
             "__tests__/training-poker-academy.law.test.mjs",
-            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+            "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+            "e2e/global-footer-visual.spec.ts"
           ]
         }
       },
@@ -8311,7 +8337,8 @@
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/academy-ui-and-laws-fortress.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
-        "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs"
+        "__tests__/world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs",
+        "e2e/global-footer-visual.spec.ts"
       ],
       "uncoveredStates": []
     },
