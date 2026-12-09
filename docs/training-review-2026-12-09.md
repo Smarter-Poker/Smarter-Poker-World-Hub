@@ -512,3 +512,28 @@ one concept answer and one Next action. It permits no answer to that unreviewed
 bank and requires HTTP 422, the review-required code and zero displayed answer
 buttons. Deployment and the new signed-in result remain separate pending
 observations until the corrected application is published.
+
+## Packaged Build Follow-Up
+
+After the next resumption, the direct policy reader emitted version 2.9 at
+2026-12-09T22:22:18.271Z with the unchanged manifest and file hashes recorded
+above. All applicable portable policies, repository and publishing references,
+this checkpoint, question-review contract and design references were freshly
+read before changes. PR #3823's submitted head was
+`ce835549fee3899e453fa34bc9acfcecbd79368b`.
+
+Hosted webpack parity job 148711411400 in run 48418047235 failed before
+compilation: the deployment upload omitted the exact review JSON used by the
+new connected concept regression. The other 1,106 Training tests passed;
+the new file could not load because of that ENOENT. The maintained
+`.vercelignore` now retains that one packet file with its parent directories,
+while all other documentation remains excluded. The existing packaging law
+also checks this input and continued exclusion of unrelated review records.
+
+The actual regression then passed 8/8 inside the maintained filtered Vercel
+shadow, zero failures or skips. Both packaging law files passed 11/11, including
+their independent omission and directory-pruning negative proofs. Full static
+parity passed with 238 build entries, 508 transitive dependencies, 4,517 app
+modules and 13,779/14,000 uploaded files. No production question, review ledger,
+test assertion, workflow requirement or build limit was relaxed. The corrected
+hosted build and signed-in publication check remain distinct pending results.

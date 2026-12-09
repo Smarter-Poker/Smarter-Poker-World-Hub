@@ -90,8 +90,11 @@ test('known regression inputs survive .vercelignore while dead committed caches 
   );
   assert.equal(isIgnored('scripts/vercel-should-build.sh'), false);
   assert.equal(isIgnored('scripts/vercel-should-build.mjs'), false);
+  assert.equal(isIgnored('docs/training/reviews/2026-12-09-cooler-cage.json'), false);
 
   // Unrelated agent artifacts and dead local caches must remain excluded
+  assert.equal(isIgnored('docs/training/QUESTION-REVIEW.md'), true);
+  assert.equal(isIgnored('docs/training/reviews/2026-12-09-cooler-cage-installation.json'), true);
   assert.equal(isIgnored('.agent/audits/2026-08-31-training-phase-2-inventory.json'), true);
   assert.equal(isIgnored('.npm-cache-temp/_update-notifier-last-checked'), true);
   assert.equal(isIgnored('.p3-shots/example.png'), true);
