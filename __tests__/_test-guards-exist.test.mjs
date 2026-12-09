@@ -1395,6 +1395,18 @@ import './password-change-tells-the-account-address.test.mjs';
 import './cors-allows-only-origins-we-own.test.mjs';
 // 2026-12-08 (W3H): shared secrets are header only and compared in constant time (cron, venue trigger, lobby images).
 import './shared-secrets-are-header-only-and-constant-time.test.mjs';
+// 2026-12-09 (W5H): GET /api/social/pages gives the owner view only to the verified owner and no owner id to anyone else.
+import './social-pages-get-hides-the-owner-from-strangers.test.mjs';
+// 2026-12-09 (W5H): the messenger link preview uses the resolved-address SSRF guard on every hop.
+import './messenger-link-preview-refuses-internal-addresses.test.mjs';
+// 2026-12-09 (W5H): admin load-test, security-audit and emergency-cleanup compare their secret in constant time.
+import './admin-route-secrets-are-constant-time.test.mjs';
+// 2026-12-09 (W5H): the second-factor cookies are signed with MFA_SESSION_SECRET only, never a fallback key.
+import './mfa-signing-secret-has-no-fallback.test.mjs';
+// 2026-12-09 (W5H): a texted code is matched on the number AND the account that asked for it.
+import './sms-codes-belong-to-the-account-that-asked.test.mjs';
+// 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
+import './reddit-start-unproven-email-backfill-selection.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
