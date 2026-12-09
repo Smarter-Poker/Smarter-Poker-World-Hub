@@ -193,20 +193,47 @@ export async function getServerSideProps({ params, query, res }) {
 
 // A printed page is 8.375in x 10.875in, so width / height = 0.770.
 const SPREAD_PAGE_ASPECT = 0.77;
-// Room the site chrome above the spread (the fixed global header, which is
-// clamp(58px, 10.2vw, 168px) tall, plus this page's toolbar, search bar and
-// padding) and the prev/next controls below it take on screen. On a
-// 1440 x 992 window that is about 147 + 243 + 118 + 12 = 520px, so a whole
-// two-page spread and its controls fit without scrolling.
-const SPREAD_HEADROOM = 'calc(clamp(58px, 10.2vw, 168px) + 375px)';
+// A page is drawn wide enough to read without zooming. Two pages sit side
+// by side only when each can be at least SPREAD_MIN_PAGE_WIDTH CSS px wide
+// (benchmark rule 23, the width at which body type reaches a comfortable
+// screen size); narrower or portrait windows get one page at a time, sized
+// by width and read by scrolling down, never by scrolling sideways.
+const SPREAD_MIN_PAGE_WIDTH = 600;
+const SPREAD_PAGE_CAP = 700;
+const SINGLE_PAGE_CAP = 760;
+// The flipbook's own side padding (16px each side) plus a little air.
+const SPREAD_SIDE_GUTTER = 40;
 const SPREAD_ZOOM_SCALE = 1.35;
+
+function readerShowsSpreads({ width, height }) {
+    const w = Number(width);
+    const h = Number(height);
+    if (!Number.isFinite(w) || w <= 0) return false;
+    if (Number.isFinite(h) && h > w) return false;
+    return (w - SPREAD_SIDE_GUTTER) / 2 >= SPREAD_MIN_PAGE_WIDTH;
+}
 
 function spreadMaxWidth({ pageCount, zoomed }) {
     const isTwoPage = Number(pageCount) === 2;
-    const cap = isTwoPage ? (zoomed ? 1540 : 1140) : zoomed ? 770 : 570;
-    const floor = isTwoPage ? (zoomed ? 640 : 520) : zoomed ? 340 : 260;
-    const factor = Number((SPREAD_PAGE_ASPECT * (isTwoPage ? 2 : 1) * (zoomed ? SPREAD_ZOOM_SCALE : 1)).toFixed(4));
-    return `min(${cap}px, max(${floor}px, calc((100vh - ${SPREAD_HEADROOM}) * ${factor})))`;
+    const cap = (isTwoPage ? SPREAD_PAGE_CAP * 2 : SINGLE_PAGE_CAP) * (zoomed ? SPREAD_ZOOM_SCALE : 1);
+    return `${Math.round(cap)}px`;
+}
+
+function contentsEntriesFromPages(pages) {
+    const list = Array.isArray(pages) ? pages : [];
+    const seen = new Set();
+    const out = [];
+    for (const page of list) {
+        if (page?.kind !== 'toc_left' && page?.kind !== 'toc_right') continue;
+        for (const item of Array.isArray(page?.items) ? page.items : []) {
+            const pageNumber = Number(item?.pageNumber);
+            const headline = String(item?.headline || item?.title || '').trim();
+            if (!Number.isFinite(pageNumber) || pageNumber < 1 || !headline || seen.has(pageNumber)) continue;
+            seen.add(pageNumber);
+            out.push({ ...item, headline, title: item?.title || headline, pageNumber });
+        }
+    }
+    return out.sort((a, b) => a.pageNumber - b.pageNumber);
 }
 
 function readerFiniteNumber(raw) {
@@ -675,7 +702,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
             )}
 
             {readerDeck && (
-                <p style={{ margin: '0 0 14px 0', fontSize: '15px', lineHeight: 1.55, color: '#9fb3c8' }}>
+                <p style={{ margin: '0 0 14px 0', fontSize: '16px', lineHeight: 1.55, color: '#9fb3c8' }}>
                     {stripMagazineDashes(readerDeck)}
                 </p>
             )}
@@ -720,7 +747,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
             {Array.isArray(page.paragraphs) && page.paragraphs.length > 0 && (
                 <div style={{ display: 'grid', gap: '12px', marginBottom: '14px' }}>
                     {page.paragraphs.map((p, idx) => (
-                        <p key={idx} style={{ margin: 0, fontSize: '15.5px', lineHeight: 1.68, color: '#e2e8f0' }}>
+                        <p key={idx} style={{ margin: 0, fontSize: '17px', lineHeight: 1.65, color: '#e2e8f0' }}>
                             {stripMagazineDashes(p)}
                         </p>
                     ))}
@@ -793,7 +820,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                     {isSetupSpotHalf ? (
                         <>
                             {spot.situation && !(page.paragraphs || []).includes(spot.situation) && (
-                                <p style={{ margin: '0 0 10px 0', fontSize: '14.5px', lineHeight: 1.55, color: '#ffffff' }}>
+                                <p style={{ margin: '0 0 10px 0', fontSize: '16px', lineHeight: 1.6, color: '#ffffff' }}>
                                     {stripMagazineDashes(spot.situation)}
                                 </p>
                             )}
@@ -896,7 +923,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                                 </div>
                             )}
                             {spot.evSummary && !(page.paragraphs || []).includes(spot.evSummary) && (
-                                <p style={{ margin: '0 0 10px 0', fontSize: '13.5px', lineHeight: 1.5, color: '#cbd5e1' }}>
+                                <p style={{ margin: '0 0 10px 0', fontSize: '16px', lineHeight: 1.55, color: '#cbd5e1' }}>
                                     {stripMagazineDashes(spot.evSummary)}
                                 </p>
                             )}
@@ -1043,7 +1070,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                                     {stripMagazineDashes(item?.headline || item?.title || item?.name || item?.room_name || '')}
                                 </div>
                                 {(item?.summary || item?.excerpt || item?.tip || item?.description) && (
-                                    <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.5, color: '#9fb3c8' }}>
+                                    <p style={{ margin: 0, fontSize: '16px', lineHeight: 1.55, color: '#9fb3c8' }}>
                                         {stripMagazineDashes(item?.summary || item?.excerpt || item?.tip || item?.description)}
                                     </p>
                                 )}
@@ -1320,6 +1347,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
     const [zoomed, setZoomed] = useState(false);
     const [tocOpen, setTocOpen] = useState(false);
     const [savedResumePage, setSavedResumePage] = useState(null);
+    // The page the reader reopened on from the last visit (benchmark rule 22).
+    const [resumedFromPage, setResumedFromPage] = useState(null);
+    const resumeAppliedRef = useRef(false);
     const [bookmarkedPages, setBookmarkedPages] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [speechSupported, setSpeechSupported] = useState(false);
@@ -1422,7 +1452,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         const syncViewport = () => {
-            const nextSingle = window.innerWidth < 900;
+            const nextSingle = !readerShowsSpreads({ width: window.innerWidth, height: window.innerHeight });
             setSinglePageViewport((prevSingle) => {
                 if (prevSingle !== nextSingle) {
                     const nextSpreads = buildBookSpreads(pages, nextSingle);
@@ -1452,6 +1482,18 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
             }
         }
     }, [router?.query?.page, maxPageCount, spreads, viewMode]);
+
+    // Reopen on the last page read unless the link names a page.
+    useEffect(() => {
+        if (resumeAppliedRef.current || !router?.isReady) return;
+        if (!savedResumePage || savedResumePage <= 1) return;
+        resumeAppliedRef.current = true;
+        if (router.query?.page) return;
+        setActivePageNumber(savedResumePage);
+        activePageRef.current = savedResumePage;
+        setSpreadIndex(findSpreadIndexForPage(spreads, savedResumePage));
+        setResumedFromPage(savedResumePage);
+    }, [savedResumePage, router?.isReady, router?.query?.page, spreads]);
 
     const boundedSpreadIndex = Math.min(Math.max(0, spreadIndex), Math.max(0, spreads.length - 1));
     const currentSpread = spreads[boundedSpreadIndex] || { label: 'Page 1', pages: pages.slice(0, 1) };
@@ -1919,6 +1961,10 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
     const readerPages = useMemo(() => sortReaderPages(pages), [pages]);
 
     const tocEntries = useMemo(() => {
+        // The printed contents pages are the edited source of truth, so the
+        // drawer lists exactly what pages 4 and 5 list (benchmark rule 6).
+        const printed = contentsEntriesFromPages(pages);
+        if (printed.length > 0) return printed;
         if (Array.isArray(manifest.toc) && manifest.toc.length > 0) {
             return manifest.toc;
         }
@@ -1959,7 +2005,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 <style
                     dangerouslySetInnerHTML={{
                         __html: [
-                            '@media (max-width: 899px) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-wrap:not(.sp-mag-flipbook-spread-zoomed) { max-width: 570px !important; } .sp-mag-flipbook-spread-wrap.sp-mag-flipbook-spread-zoomed { max-width: 770px !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
+                            '@media (max-width: 1239px), (orientation: portrait) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
                             '.sp-mag-phone-reader-tip { display: none; }',
                             // Every reader control is a 44px touch target.
                             '.sp-mag-toolbar-actions button, .sp-mag-flipbook-nav button, .sp-mag-toc-drawer button, .sp-mag-thumbs button { min-height: 44px; }',
@@ -2048,7 +2094,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 cursor: 'pointer',
                             }}
                         >
-                            Two-Page Flipbook
+                            {singlePageViewport ? 'Magazine Page View' : 'Two-Page Flipbook'}
                         </button>
                         <button
                             type="button"
@@ -2065,6 +2111,24 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             }}
                         >
                             Article Reader View
+                        </button>
+
+                        {/* Contents sits beside the view switch so it is one tap on a phone. */}
+                        <button
+                            type="button"
+                            onClick={() => setTocOpen((o) => !o)}
+                            style={{
+                                background: '#05070a',
+                                color: '#60a5fa',
+                                border: '1px solid #60a5fa',
+                                borderRadius: 0,
+                                padding: '7px 12px',
+                                fontSize: '12.5px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Table Of Contents
                         </button>
 
                         {viewMode === 'flipbook' && (
@@ -2146,22 +2210,6 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             {shareCopied ? `Copied Page ${activePageNumber}` : `Share Page ${activePageNumber}`}
                         </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setTocOpen((o) => !o)}
-                            style={{
-                                background: '#05070a',
-                                color: '#60a5fa',
-                                border: '1px solid #60a5fa',
-                                borderRadius: 0,
-                                padding: '7px 12px',
-                                fontSize: '12.5px',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                            }}
-                        >
-                            Table Of Contents
-                        </button>
 
                         <a
                             href={pdfDownloadHref}
@@ -2260,10 +2308,13 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            {activePageNumber === 1 && savedResumePage && savedResumePage > 1 && (
+                            {resumedFromPage && activePageNumber !== 1 && (
                                 <button
                                     type="button"
-                                    onClick={() => handleTocItemSelect(savedResumePage)}
+                                    onClick={() => {
+                                        setResumedFromPage(null);
+                                        handleTocItemSelect(1);
+                                    }}
                                     style={{
                                         background: '#4fc1b3',
                                         color: '#05070a',
@@ -2275,7 +2326,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         cursor: 'pointer',
                                     }}
                                 >
-                                    {`Resume Page ${savedResumePage}`} &rarr;
+                                    {`Reopened At Page ${resumedFromPage}. Start At The Cover`} &rarr;
                                 </button>
                             )}
 
@@ -2557,7 +2608,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 gap: '10px',
-                                maxWidth: '570px',
+                                maxWidth: '760px',
                                 margin: '0 auto 12px auto',
                                 padding: '8px 12px',
                                 background: '#0b1520',
@@ -2591,8 +2642,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             ref={spreadWrapRef}
                             className={`sp-mag-flipbook-spread-wrap${zoomed ? ' sp-mag-flipbook-spread-zoomed' : ''}`}
                             style={{
-                                // Capped by the viewport height so a whole spread and its
-                                // prev/next controls fit on screen (pages are 8.375 x 10.875).
+                                // Sized by width so body type is readable without zooming;
+                                // a tall page scrolls down, never sideways.
                                 maxWidth: spreadMaxWidth({ pageCount: currentSpread.pages.length, zoomed }),
                                 width: zoomed ? '135%' : '100%',
                                 margin: '0 auto',
