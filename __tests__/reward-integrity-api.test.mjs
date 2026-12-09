@@ -88,6 +88,25 @@ test('a verified canonical machine credential follows the existing machine bound
   assert.equal(h.calls.rpc.length, 1);
 });
 
+test('native historical Daily Pass debits survive API normalization after the product retires', async () => {
+  const snapshot = snapshotFixture();
+  snapshot.flow.debits30d = 37;
+  snapshot.flow.redeemed30d = 37;
+  snapshot.flow.netFlow30d = -37;
+  snapshot.recirculation.leaked = 37;
+  snapshot.recirculation.byType = [{ type: 'vip_daily', bucket: 'leaked', diamonds: 37 }];
+  const h = harness({ rpcResult: { data: snapshot, error: null } });
+  const res = await h.run();
+  assert.equal(res.statusCode, 200);
+  assert.equal(h.calls.rpc.length, 1);
+  assert.equal(h.calls.rpc[0].name, 'reward_integrity_snapshot_v1');
+  assert.equal(res.body.flow.redeemed30d, 37);
+  assert.equal(res.body.flow.redeemed30dUsd, 0.37);
+  assert.equal(res.body.flow.issued30d, 0);
+  assert.deepEqual(res.body.recirculation.byType,
+    [{ type: 'vip_daily', bucket: 'leaked', diamonds: 37, usd: 0.37 }]);
+});
+
 test('missing sessions and non-admin users cannot reach the financial aggregate', async () => {
   for (const [options, status] of [
     [{ auth: { user: null, error: 'expired' } }, 401],

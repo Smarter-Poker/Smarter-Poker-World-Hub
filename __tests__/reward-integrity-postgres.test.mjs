@@ -298,6 +298,22 @@ test('receipt reporting runs read-only on real PostgreSQL 17 with hostile and in
       assert.equal(check(s, 'receipt_amount').count, 0);
     });
 
+    await t.test('retired Daily Pass wallet debits remain exact historical redemption and outflow evidence', () => {
+      seed();
+      insertWallet(201, 'vip_daily', -37, 'retired-daily-pass-receipt', '2026-12-08T12:00:00Z', 'spend');
+      const s = snapshot();
+      assert.equal(s.flow.debits30d, 37);
+      assert.equal(s.flow.redeemed30d, 37);
+      assert.equal(s.flow.redeemed24h, 0, 'historical receipt is outside the current 24-hour window');
+      assert.equal(s.recirculation.leaked, 37);
+      assert.equal(s.recirculation.unclassified, 0);
+      assert.deepEqual(s.recirculation.byType, [{ type: 'vip_daily', bucket: 'leaked', diamonds: 37 }]);
+      const normalized = normalizeFinancialIntegritySnapshot(s);
+      assert.equal(normalized.flow.redeemed30dUsd, 0.37);
+      assert.deepEqual(normalized.recirculation.byType,
+        [{ type: 'vip_daily', bucket: 'leaked', diamonds: 37, usd: 0.37 }]);
+    });
+
     await t.test('calendar caps use Central boundaries, capped catalog actions and receipt VIP evidence', () => {
       seed();
       // Nullable current profile decoration must not make the whole reader fail;
