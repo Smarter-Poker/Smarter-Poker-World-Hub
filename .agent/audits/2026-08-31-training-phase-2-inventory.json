@@ -20,7 +20,7 @@
     "realtimeFiles": 8,
     "tests": 303,
     "markerCandidates": 499,
-    "possibleUnwiredFunctions": 981,
+    "possibleUnwiredFunctions": 984,
     "routeStateCells": 848,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -38913,7 +38913,7 @@
       "functions": [
         {
           "name": "getSupabase",
-          "line": 59,
+          "line": 60,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -38921,7 +38921,7 @@
         },
         {
           "name": "snapshotBody",
-          "line": 69,
+          "line": 70,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -38929,7 +38929,7 @@
         },
         {
           "name": "createCourse2Handler",
-          "line": 74,
+          "line": 75,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -38937,7 +38937,7 @@
         },
         {
           "name": "handler",
-          "line": 75,
+          "line": 76,
           "references": 1,
           "exported": false,
           "defaultExport": false,
@@ -38945,7 +38945,7 @@
         },
         {
           "name": "readerCheckpoint",
-          "line": 141,
+          "line": 142,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -38953,7 +38953,7 @@
         },
         {
           "name": "grade",
-          "line": 191,
+          "line": 192,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -38961,7 +38961,7 @@
         },
         {
           "name": "receipt",
-          "line": 147,
+          "line": 148,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -71624,7 +71624,8 @@
     {
       "file": "src/components/training/academy/AcademyDiamondRewardsCard.jsx",
       "imports": [
-        "src/content/academy/curriculum.js"
+        "src/content/academy/curriculum.js",
+        "src/lib/academy/certificateStats.mjs"
       ],
       "links": [],
       "apiReferences": [],
@@ -71662,7 +71663,7 @@
       "functions": [
         {
           "name": "earnedAcademyDiamonds",
-          "line": 20,
+          "line": 22,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -71670,7 +71671,7 @@
         },
         {
           "name": "AcademyDiamondRewardsCard",
-          "line": 25,
+          "line": 26,
           "references": 2,
           "exported": true,
           "defaultExport": true,
@@ -92295,8 +92296,16 @@
       },
       "functions": [
         {
+          "name": "getCourse2QuestionById",
+          "line": 756,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "getCourse2AssessmentQuestions",
-          "line": 757,
+          "line": 761,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92312,6 +92321,7 @@
         }
       ],
       "possibleUnwiredFunctions": [
+        "getCourse2QuestionById",
         "getCourse2AssessmentQuestions"
       ],
       "markers": []
@@ -92383,8 +92393,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "isCourseOneMilestone",
+          "line": 815,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "getPhaseById",
-          "line": 826,
+          "line": 842,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92392,7 +92410,7 @@
         },
         {
           "name": "getCourseById",
-          "line": 830,
+          "line": 846,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92400,7 +92418,7 @@
         },
         {
           "name": "getLessonMetaById",
-          "line": 834,
+          "line": 850,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92408,7 +92426,7 @@
         },
         {
           "name": "getLessonsForDay",
-          "line": 838,
+          "line": 854,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92416,7 +92434,7 @@
         },
         {
           "name": "getMilestoneMetaByKey",
-          "line": 842,
+          "line": 858,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -92426,6 +92444,7 @@
       "possibleUnwiredFunctions": [
         "getGoalTrackPhase5Note",
         "academyDiamondRewardTotal",
+        "isCourseOneMilestone",
         "getPhaseById",
         "getCourseById",
         "getLessonMetaById",
@@ -93665,6 +93684,7 @@
     {
       "file": "src/content/academy/questionBank.server.js",
       "imports": [
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/lessonRegistry.mjs",
         "src/lib/learn/pokerMath.js"
       ],
@@ -93704,7 +93724,7 @@
       "functions": [
         {
           "name": "getAssessmentQuestions",
-          "line": 6459,
+          "line": 6460,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -93712,7 +93732,7 @@
         },
         {
           "name": "getQuestionById",
-          "line": 6480,
+          "line": 6481,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -93720,7 +93740,7 @@
         },
         {
           "name": "getQuestionsByIds",
-          "line": 6490,
+          "line": 6491,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99529,6 +99549,7 @@
     {
       "file": "src/lib/academy/academyEngine.server.js",
       "imports": [
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/lessonsIndex.js",
         "src/content/academy/lingo.js",
@@ -99578,7 +99599,7 @@
       "functions": [
         {
           "name": "chicagoDateString",
-          "line": 49,
+          "line": 50,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -99586,7 +99607,7 @@
         },
         {
           "name": "sanitizeQuestionForClient",
-          "line": 62,
+          "line": 63,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99594,7 +99615,7 @@
         },
         {
           "name": "passThresholdFor",
-          "line": 90,
+          "line": 91,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -99602,7 +99623,7 @@
         },
         {
           "name": "makePrng",
-          "line": 100,
+          "line": 101,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -99610,7 +99631,7 @@
         },
         {
           "name": "fisherYates",
-          "line": 118,
+          "line": 119,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -99618,7 +99639,7 @@
         },
         {
           "name": "shuffleAssessmentForAttempt",
-          "line": 133,
+          "line": 134,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -99626,7 +99647,7 @@
         },
         {
           "name": "selectCourseTestoutQuestions",
-          "line": 147,
+          "line": 148,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99634,7 +99655,7 @@
         },
         {
           "name": "gradeAssessment",
-          "line": 178,
+          "line": 179,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99642,7 +99663,7 @@
         },
         {
           "name": "officialSubmissionReceiptId",
-          "line": 235,
+          "line": 236,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99650,7 +99671,7 @@
         },
         {
           "name": "matchesRecordedSelections",
-          "line": 244,
+          "line": 245,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99658,7 +99679,7 @@
         },
         {
           "name": "restoreRecordedAssessment",
-          "line": 254,
+          "line": 255,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99666,7 +99687,7 @@
         },
         {
           "name": "computeConceptBreakdown",
-          "line": 289,
+          "line": 290,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -99674,7 +99695,7 @@
         },
         {
           "name": "placementRecommendation",
-          "line": 326,
+          "line": 327,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99682,7 +99703,7 @@
         },
         {
           "name": "computeUpdatedStreak",
-          "line": 356,
+          "line": 357,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99690,7 +99711,7 @@
         },
         {
           "name": "nextLeitnerState",
-          "line": 404,
+          "line": 405,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99698,7 +99719,7 @@
         },
         {
           "name": "computeFivePillarReadiness",
-          "line": 440,
+          "line": 441,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99706,7 +99727,7 @@
         },
         {
           "name": "computeNextRecommendedLesson",
-          "line": 477,
+          "line": 478,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99714,7 +99735,7 @@
         },
         {
           "name": "chicagoCalendarYear",
-          "line": 485,
+          "line": 486,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -99722,7 +99743,7 @@
         },
         {
           "name": "generateCertificateCode",
-          "line": 493,
+          "line": 494,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99730,7 +99751,7 @@
         },
         {
           "name": "milestoneForPassedAssessment",
-          "line": 503,
+          "line": 504,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99738,7 +99759,7 @@
         },
         {
           "name": "bonusRewardsForAssessment",
-          "line": 534,
+          "line": 535,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99746,7 +99767,7 @@
         },
         {
           "name": "escapeRegex",
-          "line": 554,
+          "line": 555,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -99754,7 +99775,7 @@
         },
         {
           "name": "matchesWholePhrase",
-          "line": 560,
+          "line": 561,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -99762,7 +99783,7 @@
         },
         {
           "name": "firstCleanSentence",
-          "line": 575,
+          "line": 576,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -99770,7 +99791,7 @@
         },
         {
           "name": "findMatchingLingo",
-          "line": 586,
+          "line": 587,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -99778,7 +99799,7 @@
         },
         {
           "name": "classifyTopicDomain",
-          "line": 603,
+          "line": 604,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -99786,7 +99807,7 @@
         },
         {
           "name": "buildExampleHandFollowUp",
-          "line": 634,
+          "line": 635,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -99794,7 +99815,7 @@
         },
         {
           "name": "buildQuizMeFollowUp",
-          "line": 829,
+          "line": 830,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -99802,7 +99823,7 @@
         },
         {
           "name": "buildOneSentenceFollowUp",
-          "line": 1048,
+          "line": 1049,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -99810,7 +99831,7 @@
         },
         {
           "name": "buildBeginnerAnswer",
-          "line": 1094,
+          "line": 1095,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99818,7 +99839,7 @@
         },
         {
           "name": "formatConceptLabel",
-          "line": 1383,
+          "line": 1384,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -99826,7 +99847,7 @@
         },
         {
           "name": "labIdForConceptTag",
-          "line": 1397,
+          "line": 1398,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -99834,7 +99855,7 @@
         },
         {
           "name": "computeBeginnerLeakRadar",
-          "line": 1414,
+          "line": 1415,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99842,7 +99863,7 @@
         },
         {
           "name": "summarizeAcademyLabRuns",
-          "line": 1497,
+          "line": 1499,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99850,7 +99871,7 @@
         },
         {
           "name": "buildDays31To60Roadmap",
-          "line": 1582,
+          "line": 1584,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -99880,7 +99901,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 575,
+          "line": 576,
           "excerpt": "function firstCleanSentence(text, fallback) {",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -99888,7 +99909,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 581,
+          "line": 582,
           "excerpt": "if (!cleaned) return fallback;",
           "disposition": "input-normalization-default",
           "review": "accepted",
@@ -99896,7 +99917,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1320,
+          "line": 1321,
           "excerpt": "// 5f. Non-definition lingo fallback if no broader topic handler matched",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -99904,7 +99925,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 1333,
+          "line": 1334,
           "excerpt": "// 6. Lesson-specific context fallback",
           "disposition": "training-data-provenance-fallback",
           "review": "accepted",
@@ -100560,6 +100581,7 @@
     {
       "file": "src/lib/academy/certificateDetails.server.mjs",
       "imports": [
+        "src/content/academy/curriculum.js",
         "src/lib/academy/certificateStats.mjs"
       ],
       "links": [],
@@ -100598,7 +100620,7 @@
       "functions": [
         {
           "name": "loadCertificateDetails",
-          "line": 6,
+          "line": 7,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100612,7 +100634,9 @@
     },
     {
       "file": "src/lib/academy/certificateStats.mjs",
-      "imports": [],
+      "imports": [
+        "src/content/academy/curriculum.js"
+      ],
       "links": [],
       "apiReferences": [],
       "apiReferencePrefixes": [],
@@ -100649,7 +100673,7 @@
       "functions": [
         {
           "name": "whole",
-          "line": 25,
+          "line": 27,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -100657,7 +100681,7 @@
         },
         {
           "name": "summarizeAcademyMilestones",
-          "line": 31,
+          "line": 33,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100665,7 +100689,7 @@
         },
         {
           "name": "publicCertificateStats",
-          "line": 49,
+          "line": 52,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -100673,7 +100697,7 @@
         },
         {
           "name": "certificateAchievementLine",
-          "line": 60,
+          "line": 63,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100681,7 +100705,7 @@
         },
         {
           "name": "certificateVerifyUrl",
-          "line": 71,
+          "line": 74,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100689,7 +100713,7 @@
         },
         {
           "name": "buildCertificateSharePayload",
-          "line": 78,
+          "line": 81,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100697,7 +100721,7 @@
         },
         {
           "name": "fetchVerifiedCertificateStats",
-          "line": 98,
+          "line": 101,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100715,7 +100739,8 @@
       "imports": [
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/course2/course2Curriculum.mjs",
-        "src/content/academy/course2/course2Lessons.mjs"
+        "src/content/academy/course2/course2Lessons.mjs",
+        "src/lib/academy/academyEngine.server.js"
       ],
       "links": [],
       "apiReferences": [],
@@ -100728,9 +100753,9 @@
       },
       "states": {
         "loading": false,
-        "empty": false,
+        "empty": true,
         "error": true,
-        "retry": false,
+        "retry": true,
         "offline": false,
         "stale": false,
         "success": true,
@@ -100739,8 +100764,8 @@
       "persistenceWrites": {
         "localStorage": 0,
         "sessionStorage": 0,
-        "inserts": 0,
-        "updates": 1,
+        "inserts": 1,
+        "updates": 2,
         "deletes": 0,
         "rpc": 1
       },
@@ -100753,7 +100778,7 @@
       "functions": [
         {
           "name": "course2ReceiptUnavailable",
-          "line": 46,
+          "line": 48,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100761,7 +100786,7 @@
         },
         {
           "name": "checkpointError",
-          "line": 52,
+          "line": 54,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -100769,7 +100794,7 @@
         },
         {
           "name": "course2ReaderPages",
-          "line": 58,
+          "line": 60,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100777,7 +100802,7 @@
         },
         {
           "name": "verifyCourse2Page",
-          "line": 70,
+          "line": 72,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100785,7 +100810,7 @@
         },
         {
           "name": "bestAttempt",
-          "line": 83,
+          "line": 85,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -100793,7 +100818,7 @@
         },
         {
           "name": "isCourse2Attempt",
-          "line": 93,
+          "line": 95,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100801,7 +100826,7 @@
         },
         {
           "name": "summarizeCourse2Rows",
-          "line": 98,
+          "line": 100,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100809,7 +100834,7 @@
         },
         {
           "name": "loadCourse2Enrollment",
-          "line": 123,
+          "line": 125,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -100817,7 +100842,15 @@
         },
         {
           "name": "loadCourse2State",
-          "line": 130,
+          "line": 132,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recordCourse2Misses",
+          "line": 155,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100825,7 +100858,7 @@
         },
         {
           "name": "course2RewardForAssessment",
-          "line": 149,
+          "line": 196,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100833,7 +100866,7 @@
         },
         {
           "name": "settleCourse2Reward",
-          "line": 162,
+          "line": 209,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -100841,9 +100874,17 @@
         },
         {
           "name": "course2Outline",
-          "line": 206,
+          "line": 253,
           "references": 1,
           "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "rowFor",
+          "line": 159,
+          "references": 3,
+          "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         }
@@ -100851,6 +100892,7 @@
       "possibleUnwiredFunctions": [
         "verifyCourse2Page",
         "loadCourse2State",
+        "recordCourse2Misses",
         "course2RewardForAssessment",
         "settleCourse2Reward",
         "course2Outline"
@@ -102849,6 +102891,7 @@
     {
       "file": "src/lib/academy/recentStudyFocus.mjs",
       "imports": [
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js"
       ],
       "links": [],
@@ -102887,7 +102930,7 @@
       "functions": [
         {
           "name": "stamp",
-          "line": 22,
+          "line": 24,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -102895,7 +102938,7 @@
         },
         {
           "name": "recentStudyScopes",
-          "line": 31,
+          "line": 33,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -102903,15 +102946,15 @@
         },
         {
           "name": "recentStudyScopeForLesson",
-          "line": 49,
-          "references": 4,
+          "line": 51,
+          "references": 5,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "recentRank",
-          "line": 58,
+          "line": 62,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -102919,7 +102962,7 @@
         },
         {
           "name": "reviewLessonOf",
-          "line": 67,
+          "line": 71,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -102927,7 +102970,7 @@
         },
         {
           "name": "prioritizeByRecentStudy",
-          "line": 72,
+          "line": 76,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -102935,7 +102978,7 @@
         },
         {
           "name": "countRecentItems",
-          "line": 81,
+          "line": 85,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -102943,7 +102986,7 @@
         },
         {
           "name": "recentQuestionIds",
-          "line": 90,
+          "line": 94,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -102951,7 +102994,7 @@
         },
         {
           "name": "resolveRecentStudyScope",
-          "line": 100,
+          "line": 104,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -102959,7 +103002,7 @@
         },
         {
           "name": "orderWarmupQuestions",
-          "line": 115,
+          "line": 119,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -137096,6 +137139,10 @@
       "to": "src/content/academy/curriculum.js"
     },
     {
+      "from": "src/components/training/academy/AcademyDiamondRewardsCard.jsx",
+      "to": "src/lib/academy/certificateStats.mjs"
+    },
+    {
       "from": "src/components/training/academy/AcademyFirstHand.jsx",
       "to": "src/components/training/academy/AcademyLessonCard.jsx"
     },
@@ -139433,6 +139480,10 @@
     },
     {
       "from": "src/content/academy/questionBank.server.js",
+      "to": "src/content/academy/course2QuestionBank.server.mjs"
+    },
+    {
+      "from": "src/content/academy/questionBank.server.js",
       "to": "src/content/academy/lessonRegistry.mjs"
     },
     {
@@ -139833,6 +139884,10 @@
     },
     {
       "from": "src/lib/academy/academyEngine.server.js",
+      "to": "src/content/academy/course2/course2Curriculum.mjs"
+    },
+    {
+      "from": "src/lib/academy/academyEngine.server.js",
       "to": "src/content/academy/curriculum.js"
     },
     {
@@ -139873,7 +139928,15 @@
     },
     {
       "from": "src/lib/academy/certificateDetails.server.mjs",
+      "to": "src/content/academy/curriculum.js"
+    },
+    {
+      "from": "src/lib/academy/certificateDetails.server.mjs",
       "to": "src/lib/academy/certificateStats.mjs"
+    },
+    {
+      "from": "src/lib/academy/certificateStats.mjs",
+      "to": "src/content/academy/curriculum.js"
     },
     {
       "from": "src/lib/academy/course2.server.mjs",
@@ -139886,6 +139949,10 @@
     {
       "from": "src/lib/academy/course2.server.mjs",
       "to": "src/content/academy/course2/course2Lessons.mjs"
+    },
+    {
+      "from": "src/lib/academy/course2.server.mjs",
+      "to": "src/lib/academy/academyEngine.server.js"
     },
     {
       "from": "src/lib/academy/course2Display.mjs",
@@ -140014,6 +140081,10 @@
     {
       "from": "src/lib/academy/readerCheckpoint.server.mjs",
       "to": "src/lib/academy/courseOrder.mjs"
+    },
+    {
+      "from": "src/lib/academy/recentStudyFocus.mjs",
+      "to": "src/content/academy/course2/course2Curriculum.mjs"
     },
     {
       "from": "src/lib/academy/recentStudyFocus.mjs",
@@ -142339,8 +142410,8 @@
       "writes": {
         "localStorage": 0,
         "sessionStorage": 0,
-        "inserts": 0,
-        "updates": 1,
+        "inserts": 1,
+        "updates": 2,
         "deletes": 0,
         "rpc": 1
       }
@@ -160169,6 +160240,8 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/es/assessmentLanguage.mjs",
         "src/content/academy/es/loadSpanish.mjs",
@@ -160196,6 +160269,7 @@
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/horses/playerSessionAccess.mjs",
+        "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js",
         "src/lib/serverAuth.js",
         "src/lib/supabaseServerClient.js",
@@ -160203,6 +160277,17 @@
       ],
       "apiReferences": [],
       "persistence": [
+        {
+          "file": "src/content/academy/course2QuestionBank.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
         {
           "file": "src/content/academy/questionBank.server.js",
           "writes": {
@@ -160262,6 +160347,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-course2.test.mjs",
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -160394,8 +160480,8 @@
           "writes": {
             "localStorage": 0,
             "sessionStorage": 0,
-            "inserts": 0,
-            "updates": 1,
+            "inserts": 1,
+            "updates": 2,
             "deletes": 0,
             "rpc": 1
           }
@@ -160571,6 +160657,8 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/es/assessmentLanguage.mjs",
         "src/content/academy/es/loadSpanish.mjs",
@@ -160599,6 +160687,7 @@
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/horses/playerSessionAccess.mjs",
+        "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js",
         "src/lib/rewards/awardGuard.js",
         "src/lib/serverAuth.js",
@@ -160625,6 +160714,17 @@
             "sessionStorage": 0,
             "inserts": 1,
             "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/content/academy/course2QuestionBank.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
             "deletes": 0,
             "rpc": 0
           }
@@ -160699,6 +160799,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-course2.test.mjs",
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs"
       ]
@@ -160711,6 +160812,7 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/es/overlay.mjs",
         "src/content/academy/es/readerUi.mjs",
@@ -160836,6 +160938,7 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/es/overlay.mjs",
         "src/content/academy/es/readerUi.mjs",
@@ -160945,6 +161048,8 @@
         "src/components/training/academy/labs/phasePracticePackMeta.js",
         "src/components/training/academy/labs/phasePracticePacks.js",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonRegistry.mjs",
@@ -160965,6 +161070,7 @@
         "src/lib/apiErrorHandler.js",
         "src/lib/apiRateLimit.js",
         "src/lib/horses/playerSessionAccess.mjs",
+        "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js",
         "src/lib/serverAuth.js",
         "src/lib/supabaseServerClient.js",
@@ -160972,6 +161078,17 @@
       ],
       "apiReferences": [],
       "persistence": [
+        {
+          "file": "src/content/academy/course2QuestionBank.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
         {
           "file": "src/content/academy/questionBank.server.js",
           "writes": {
@@ -161040,6 +161157,7 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/es/overlay.mjs",
         "src/content/academy/es/readerUi.mjs",
@@ -161195,6 +161313,7 @@
       "reachableFiles": [
         "pages/api/training/academy/tutor.js",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonRegistry.mjs",
@@ -190851,13 +190970,15 @@
       "reachableFiles": [
         "src/components/training/academy/AcademyDiamondRewardsCard.jsx",
         "src/content/academy/curriculum.js",
-        "src/content/academy/lessonRegistry.mjs"
+        "src/content/academy/lessonRegistry.mjs",
+        "src/lib/academy/certificateStats.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
       "tests": [
-        "__tests__/academy-accessibility.law.test.mjs"
+        "__tests__/academy-accessibility.law.test.mjs",
+        "__tests__/academy-owner-insight-and-graduation-share.test.mjs"
       ]
     },
     {
@@ -192570,6 +192691,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/MistakeVaultWarmup.jsx",
         "src/components/training/academy/cardAccessibleName.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/lessonRegistry.mjs",
         "src/hooks/useHaptics.js",
@@ -197444,12 +197566,26 @@
     {
       "file": "src/content/academy/questionBank.server.js",
       "reachableFiles": [
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/lessonRegistry.mjs",
         "src/content/academy/questionBank.server.js",
+        "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js"
       ],
       "apiReferences": [],
       "persistence": [
+        {
+          "file": "src/content/academy/course2QuestionBank.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
         {
           "file": "src/content/academy/questionBank.server.js",
           "writes": {
@@ -199421,6 +199557,7 @@
       "file": "src/lib/academy/academyEngine.server.js",
       "reachableFiles": [
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonRegistry.mjs",
@@ -199539,6 +199676,8 @@
     {
       "file": "src/lib/academy/certificateDetails.server.mjs",
       "reachableFiles": [
+        "src/content/academy/curriculum.js",
+        "src/content/academy/lessonRegistry.mjs",
         "src/lib/academy/certificateDetails.server.mjs",
         "src/lib/academy/certificateStats.mjs"
       ],
@@ -199553,6 +199692,8 @@
     {
       "file": "src/lib/academy/certificateStats.mjs",
       "reachableFiles": [
+        "src/content/academy/curriculum.js",
+        "src/content/academy/lessonRegistry.mjs",
         "src/lib/academy/certificateStats.mjs"
       ],
       "apiReferences": [],
@@ -199574,24 +199715,47 @@
         "src/content/academy/course2/unitB.mjs",
         "src/content/academy/course2/unitC.mjs",
         "src/content/academy/course2/unitD.mjs",
+        "src/content/academy/curriculum.js",
         "src/content/academy/es/overlay.mjs",
         "src/content/academy/es/readerUi.mjs",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonRegistry.mjs",
+        "src/content/academy/lessonsIndex.js",
+        "src/content/academy/lingo.js",
+        "src/content/academy/phases/phase1.js",
+        "src/content/academy/phases/phase2.js",
+        "src/content/academy/phases/phase3.js",
+        "src/content/academy/phases/phase4.js",
+        "src/content/academy/phases/phase5.js",
         "src/content/academy/readerIntroIllustrations.mjs",
+        "src/content/academy/transferExamples.js",
+        "src/lib/academy/academyEngine.server.js",
         "src/lib/academy/course2.server.mjs",
+        "src/lib/academy/courseOrder.mjs",
+        "src/lib/academy/duelContract.mjs",
         "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js"
       ],
       "apiReferences": [],
       "persistence": [
         {
-          "file": "src/lib/academy/course2.server.mjs",
+          "file": "src/lib/academy/academyEngine.server.js",
           "writes": {
             "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/course2.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 1,
+            "updates": 2,
             "deletes": 0,
             "rpc": 1
           }
@@ -199969,6 +200133,8 @@
         "src/components/training/academy/labs/phasePracticePackMeta.js",
         "src/components/training/academy/labs/phasePracticePacks.js",
         "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2QuestionBank.server.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/firstHand.js",
         "src/content/academy/lessonRegistry.mjs",
@@ -199986,10 +200152,22 @@
         "src/lib/academy/duelContract.mjs",
         "src/lib/academy/phasePracticeReview.mjs",
         "src/lib/academy/phasePracticeVault.server.mjs",
+        "src/lib/learn/course2Math.mjs",
         "src/lib/learn/pokerMath.js"
       ],
       "apiReferences": [],
       "persistence": [
+        {
+          "file": "src/content/academy/course2QuestionBank.server.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 1,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
         {
           "file": "src/content/academy/questionBank.server.js",
           "writes": {
@@ -200098,6 +200276,7 @@
     {
       "file": "src/lib/academy/recentStudyFocus.mjs",
       "reachableFiles": [
+        "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/lessonRegistry.mjs",
         "src/lib/academy/recentStudyFocus.mjs"
@@ -207958,7 +208137,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 575,
+        "line": 576,
         "excerpt": "function firstCleanSentence(text, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -207967,7 +208146,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 581,
+        "line": 582,
         "excerpt": "if (!cleaned) return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -207976,7 +208155,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 1320,
+        "line": 1321,
         "excerpt": "// 5f. Non-definition lingo fallback if no broader topic handler matched",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -207985,7 +208164,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 1333,
+        "line": 1334,
         "excerpt": "// 6. Lesson-specific context fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -209887,7 +210066,7 @@
       {
         "file": "pages/api/training/academy/course2.js",
         "name": "handler",
-        "line": 75,
+        "line": 76,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -215663,8 +215842,24 @@
       },
       {
         "file": "src/content/academy/course2QuestionBank.server.mjs",
+        "name": "getCourse2QuestionById",
+        "line": 756,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2.test.mjs",
+          "src/content/academy/questionBank.server.js"
+        ]
+      },
+      {
+        "file": "src/content/academy/course2QuestionBank.server.mjs",
         "name": "getCourse2AssessmentQuestions",
-        "line": 757,
+        "line": 761,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215722,8 +215917,29 @@
       },
       {
         "file": "src/content/academy/curriculum.js",
+        "name": "isCourseOneMilestone",
+        "line": 815,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "__tests__/academy-spanish-course.test.mjs",
+          "src/lib/academy/certificateDetails.server.mjs",
+          "src/lib/academy/certificateStats.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/curriculum.js",
         "name": "getPhaseById",
-        "line": 826,
+        "line": 842,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215749,7 +215965,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getCourseById",
-        "line": 830,
+        "line": 846,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215776,7 +215992,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonMetaById",
-        "line": 834,
+        "line": 850,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215808,7 +216024,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonsForDay",
-        "line": 838,
+        "line": 854,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -215830,7 +216046,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getMilestoneMetaByKey",
-        "line": 842,
+        "line": 858,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -216328,7 +216544,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getAssessmentQuestions",
-        "line": 6459,
+        "line": 6460,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -216351,7 +216567,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getQuestionById",
-        "line": 6480,
+        "line": 6481,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -216372,7 +216588,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getQuestionsByIds",
-        "line": 6490,
+        "line": 6491,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217170,7 +217386,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "sanitizeQuestionForClient",
-        "line": 62,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217195,7 +217411,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "selectCourseTestoutQuestions",
-        "line": 147,
+        "line": 148,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217215,7 +217431,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "gradeAssessment",
-        "line": 178,
+        "line": 179,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217239,7 +217455,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "officialSubmissionReceiptId",
-        "line": 235,
+        "line": 236,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217260,7 +217476,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "matchesRecordedSelections",
-        "line": 244,
+        "line": 245,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217281,7 +217497,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "restoreRecordedAssessment",
-        "line": 254,
+        "line": 255,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217301,7 +217517,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "placementRecommendation",
-        "line": 326,
+        "line": 327,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217322,7 +217538,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeUpdatedStreak",
-        "line": 356,
+        "line": 357,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217345,7 +217561,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "nextLeitnerState",
-        "line": 404,
+        "line": 405,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217361,13 +217577,14 @@
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js",
+          "src/lib/academy/course2.server.mjs",
           "src/lib/academy/phasePracticeVault.server.mjs"
         ]
       },
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeFivePillarReadiness",
-        "line": 440,
+        "line": 441,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217388,7 +217605,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeNextRecommendedLesson",
-        "line": 477,
+        "line": 478,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217409,7 +217626,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "generateCertificateCode",
-        "line": 493,
+        "line": 494,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217431,7 +217648,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "milestoneForPassedAssessment",
-        "line": 503,
+        "line": 504,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217452,7 +217669,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "bonusRewardsForAssessment",
-        "line": 534,
+        "line": 535,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217473,7 +217690,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "buildBeginnerAnswer",
-        "line": 1094,
+        "line": 1095,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217494,7 +217711,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeBeginnerLeakRadar",
-        "line": 1414,
+        "line": 1415,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217515,7 +217732,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "summarizeAcademyLabRuns",
-        "line": 1497,
+        "line": 1499,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217537,7 +217754,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "buildDays31To60Roadmap",
-        "line": 1582,
+        "line": 1584,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217907,7 +218124,7 @@
       {
         "file": "src/lib/academy/certificateDetails.server.mjs",
         "name": "loadCertificateDetails",
-        "line": 6,
+        "line": 7,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217925,7 +218142,7 @@
       {
         "file": "src/lib/academy/certificateStats.mjs",
         "name": "summarizeAcademyMilestones",
-        "line": 31,
+        "line": 33,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217935,13 +218152,14 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/AcademyDiamondRewardsCard.jsx",
           "src/lib/academy/certificateDetails.server.mjs"
         ]
       },
       {
         "file": "src/lib/academy/certificateStats.mjs",
         "name": "buildCertificateSharePayload",
-        "line": 78,
+        "line": 81,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217957,7 +218175,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "verifyCourse2Page",
-        "line": 70,
+        "line": 72,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217973,7 +218191,23 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "loadCourse2State",
-        "line": 130,
+        "line": 132,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2.test.mjs",
+          "pages/api/training/academy/course2.js"
+        ]
+      },
+      {
+        "file": "src/lib/academy/course2.server.mjs",
+        "name": "recordCourse2Misses",
+        "line": 155,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -217989,7 +218223,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "course2RewardForAssessment",
-        "line": 149,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218005,7 +218239,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "settleCourse2Reward",
-        "line": 162,
+        "line": 209,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218021,7 +218255,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "course2Outline",
-        "line": 206,
+        "line": 253,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218851,7 +219085,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "recentStudyScopes",
-        "line": 31,
+        "line": 33,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218872,7 +219106,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "countRecentItems",
-        "line": 81,
+        "line": 85,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218890,7 +219124,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "recentQuestionIds",
-        "line": 90,
+        "line": 94,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218909,7 +219143,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "resolveRecentStudyScope",
-        "line": 100,
+        "line": 104,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -218928,7 +219162,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "orderWarmupQuestions",
-        "line": 115,
+        "line": 119,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -229394,7 +229628,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 575,
+        "line": 576,
         "excerpt": "function firstCleanSentence(text, fallback) {",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -229403,7 +229637,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 581,
+        "line": 582,
         "excerpt": "if (!cleaned) return fallback;",
         "disposition": "input-normalization-default",
         "review": "accepted",
@@ -229412,7 +229646,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 1320,
+        "line": 1321,
         "excerpt": "// 5f. Non-definition lingo fallback if no broader topic handler matched",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -229421,7 +229655,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "kind": "FALLBACK",
-        "line": 1333,
+        "line": 1334,
         "excerpt": "// 6. Lesson-specific context fallback",
         "disposition": "training-data-provenance-fallback",
         "review": "accepted",
@@ -231323,7 +231557,7 @@
       {
         "file": "pages/api/training/academy/course2.js",
         "name": "handler",
-        "line": 75,
+        "line": 76,
         "references": 1,
         "exported": false,
         "defaultExport": false,
@@ -237099,8 +237333,24 @@
       },
       {
         "file": "src/content/academy/course2QuestionBank.server.mjs",
+        "name": "getCourse2QuestionById",
+        "line": 756,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2.test.mjs",
+          "src/content/academy/questionBank.server.js"
+        ]
+      },
+      {
+        "file": "src/content/academy/course2QuestionBank.server.mjs",
         "name": "getCourse2AssessmentQuestions",
-        "line": 757,
+        "line": 761,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237158,8 +237408,29 @@
       },
       {
         "file": "src/content/academy/curriculum.js",
+        "name": "isCourseOneMilestone",
+        "line": 815,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-backend-and-telemetry-fortress.test.mjs",
+          "__tests__/academy-course-testout.test.mjs",
+          "__tests__/academy-felt-champion-run.test.mjs",
+          "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "__tests__/academy-spanish-course.test.mjs",
+          "src/lib/academy/certificateDetails.server.mjs",
+          "src/lib/academy/certificateStats.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/curriculum.js",
         "name": "getPhaseById",
-        "line": 826,
+        "line": 842,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237185,7 +237456,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getCourseById",
-        "line": 830,
+        "line": 846,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237212,7 +237483,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonMetaById",
-        "line": 834,
+        "line": 850,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237244,7 +237515,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getLessonsForDay",
-        "line": 838,
+        "line": 854,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237266,7 +237537,7 @@
       {
         "file": "src/content/academy/curriculum.js",
         "name": "getMilestoneMetaByKey",
-        "line": 842,
+        "line": 858,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237764,7 +238035,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getAssessmentQuestions",
-        "line": 6459,
+        "line": 6460,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237787,7 +238058,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getQuestionById",
-        "line": 6480,
+        "line": 6481,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -237808,7 +238079,7 @@
       {
         "file": "src/content/academy/questionBank.server.js",
         "name": "getQuestionsByIds",
-        "line": 6490,
+        "line": 6491,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238606,7 +238877,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "sanitizeQuestionForClient",
-        "line": 62,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238631,7 +238902,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "selectCourseTestoutQuestions",
-        "line": 147,
+        "line": 148,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238651,7 +238922,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "gradeAssessment",
-        "line": 178,
+        "line": 179,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238675,7 +238946,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "officialSubmissionReceiptId",
-        "line": 235,
+        "line": 236,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238696,7 +238967,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "matchesRecordedSelections",
-        "line": 244,
+        "line": 245,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238717,7 +238988,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "restoreRecordedAssessment",
-        "line": 254,
+        "line": 255,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238737,7 +239008,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "placementRecommendation",
-        "line": 326,
+        "line": 327,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238758,7 +239029,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeUpdatedStreak",
-        "line": 356,
+        "line": 357,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238781,7 +239052,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "nextLeitnerState",
-        "line": 404,
+        "line": 405,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238797,13 +239068,14 @@
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/training-poker-academy.law.test.mjs",
           "pages/api/training/academy/grade.js",
+          "src/lib/academy/course2.server.mjs",
           "src/lib/academy/phasePracticeVault.server.mjs"
         ]
       },
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeFivePillarReadiness",
-        "line": 440,
+        "line": 441,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238824,7 +239096,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeNextRecommendedLesson",
-        "line": 477,
+        "line": 478,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238845,7 +239117,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "generateCertificateCode",
-        "line": 493,
+        "line": 494,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238867,7 +239139,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "milestoneForPassedAssessment",
-        "line": 503,
+        "line": 504,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238888,7 +239160,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "bonusRewardsForAssessment",
-        "line": 534,
+        "line": 535,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238909,7 +239181,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "buildBeginnerAnswer",
-        "line": 1094,
+        "line": 1095,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238930,7 +239202,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "computeBeginnerLeakRadar",
-        "line": 1414,
+        "line": 1415,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238951,7 +239223,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "summarizeAcademyLabRuns",
-        "line": 1497,
+        "line": 1499,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -238973,7 +239245,7 @@
       {
         "file": "src/lib/academy/academyEngine.server.js",
         "name": "buildDays31To60Roadmap",
-        "line": 1582,
+        "line": 1584,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239343,7 +239615,7 @@
       {
         "file": "src/lib/academy/certificateDetails.server.mjs",
         "name": "loadCertificateDetails",
-        "line": 6,
+        "line": 7,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239361,7 +239633,7 @@
       {
         "file": "src/lib/academy/certificateStats.mjs",
         "name": "summarizeAcademyMilestones",
-        "line": 31,
+        "line": 33,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239371,13 +239643,14 @@
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-owner-insight-and-graduation-share.test.mjs",
+          "src/components/training/academy/AcademyDiamondRewardsCard.jsx",
           "src/lib/academy/certificateDetails.server.mjs"
         ]
       },
       {
         "file": "src/lib/academy/certificateStats.mjs",
         "name": "buildCertificateSharePayload",
-        "line": 78,
+        "line": 81,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239393,7 +239666,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "verifyCourse2Page",
-        "line": 70,
+        "line": 72,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239409,7 +239682,23 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "loadCourse2State",
-        "line": 130,
+        "line": 132,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2.test.mjs",
+          "pages/api/training/academy/course2.js"
+        ]
+      },
+      {
+        "file": "src/lib/academy/course2.server.mjs",
+        "name": "recordCourse2Misses",
+        "line": 155,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239425,7 +239714,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "course2RewardForAssessment",
-        "line": 149,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239441,7 +239730,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "settleCourse2Reward",
-        "line": 162,
+        "line": 209,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -239457,7 +239746,7 @@
       {
         "file": "src/lib/academy/course2.server.mjs",
         "name": "course2Outline",
-        "line": 206,
+        "line": 253,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240287,7 +240576,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "recentStudyScopes",
-        "line": 31,
+        "line": 33,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240308,7 +240597,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "countRecentItems",
-        "line": 81,
+        "line": 85,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240326,7 +240615,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "recentQuestionIds",
-        "line": 90,
+        "line": 94,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240345,7 +240634,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "resolveRecentStudyScope",
-        "line": 100,
+        "line": 104,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240364,7 +240653,7 @@
       {
         "file": "src/lib/academy/recentStudyFocus.mjs",
         "name": "orderWarmupQuestions",
-        "line": 115,
+        "line": 119,
         "references": 1,
         "exported": true,
         "defaultExport": false,
