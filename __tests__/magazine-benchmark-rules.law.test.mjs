@@ -18,7 +18,8 @@
  *            colon into a lead and a strap.
  *   Rule 16: every photo carries a credit, and an item-led caption adds a
  *            sentence the headline does not already say.
- *   Rule 17: a photo under 1260 px never prints across the full page width.
+ *   Rule 17: a photo under 1260 px never prints across the full page width, and the
+ *            schema carries the stored width through to the renderer.
  *   Rule 20: an ad page is labelled Advertisement and carries the
  *            responsible-gaming helpline.
  */
@@ -151,4 +152,17 @@ test('Rule 17: a photo too small for a full-width figure runs beside its story',
     assert.match(rule('.spm-figure--side'), /grid-template-columns: 62% 1fr;/);
     const art = fs.readFileSync(path.join(REPO, 'src/lib/magazine/magazineArtDirection.mjs'), 'utf8');
     assert.match(art, /p\.imageWidth = pick\.role === 'photo' \? Number\(ledger\.get\(magazineImageAssetKey\(pick\.url\)\)\?\.width \|\| 0\) : 0;/);
+});
+
+test('Rule 17: the stored photo width reaches the renderer through the manifest schema', async () => {
+    // 2026-12-09: art direction stored imageWidth, but normalizeIssueManifest rebuilt each
+    // page without it, so every small photo still printed full width on the live issue.
+    const { normalizeIssueManifest } = await import('../src/lib/magazine/magazineSchema.mjs');
+    const page = (n, extra) => ({ pageNumber: n, layout: 'news_rail', headline: `Page ${n}`, imageUrl: `/img/${n}.jpg`, ...extra });
+    const manifest = normalizeIssueManifest({ pages: [page(1, { imageWidth: 700 }), page(2, { imageWidth: '1600' }), page(3, {}), page(4, { imageWidth: 'wide' })] });
+    const widths = Object.fromEntries(manifest.pages.map((p) => [p.pageNumber, p.imageWidth]));
+    assert.equal(widths[1], 700);
+    assert.equal(widths[2], 1600);
+    assert.equal(widths[3], 0, 'an unknown width stays 0 so the page keeps its full-width layout');
+    assert.equal(widths[4], 0);
 });
