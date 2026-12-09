@@ -32,7 +32,7 @@ import {
   ARENA_BACKDROP_COLOR,
 } from '../../../../src/lib/clubArenaTheme';
 import LabDispatcher from '../../../../src/components/training/academy/labs/LabDispatcher';
-import { phaseTableHandoff } from '../../../../src/lib/academy/graduationHandoff.mjs';
+import { phaseTableHandoff } from '../../../../src/lib/academy/phaseTableHandoff.mjs';
 
 const FeltLabChampionRun = dynamic(() => import('../../../../src/components/training/academy/labs/FeltLabChampionRun'), { ssr: false });
 

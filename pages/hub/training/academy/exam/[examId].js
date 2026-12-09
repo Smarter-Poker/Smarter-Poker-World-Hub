@@ -61,7 +61,7 @@ import AcademyWidgetErrorBoundary from '../../../../../src/components/training/a
 import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
 import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
-import { phaseExamPracticeCta } from '../../../../../src/lib/academy/graduationHandoff.mjs';
+import { phaseExamPracticeCta } from '../../../../../src/lib/academy/phaseTableHandoff.mjs';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
 import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';

@@ -76,11 +76,20 @@ import {
 } from './feltLabPracticePacks';
 import {
   getPhasePracticePack,
-  getPhasePracticeHands,
   isPhasePracticePackId,
   phasePracticePackIdFor,
-} from './phasePracticePacks';
-import PhasePracticeReview from '../PhasePracticeReview';
+} from './phasePracticePackMeta';
+
+// The end-of-phase sessions' scripted hands and their review load only when a
+// session opens, so the Felt Lab page does not ship 80 hands to everyone.
+const PhasePracticeReview = dynamic(() => import('../PhasePracticeReview'), { ssr: false });
+let phasePracticeHandsModule = null;
+function loadPhasePracticeHands() {
+  return import('./phasePracticePacks').then((mod) => {
+    phasePracticeHandsModule = mod;
+    return mod;
+  });
+}
 
 const FeltLabReplayScrubber = dynamic(() => import('./FeltLabReplayScrubber'), {
   ssr: false,
@@ -508,7 +517,8 @@ function getAnyPracticePack(id) {
 }
 
 function getAnyPracticePackHands(id, startHandId = null) {
-  return isPhasePracticePackId(id) ? getPhasePracticeHands(id) : getPracticePackHands(id, startHandId);
+  if (isPhasePracticePackId(id)) return phasePracticeHandsModule ? phasePracticeHandsModule.getPhasePracticeHands(id) : [];
+  return getPracticePackHands(id, startHandId);
 }
 
 function openingChips(hand) {
@@ -1000,6 +1010,7 @@ export default function FeltLabPracticeTable({
       if (!isPracticePackId(nextPackId) && !isPhasePracticePackId(nextPackId)) return;
       const nextHands = getAnyPracticePackHands(nextPackId, options.startHandId || null);
       const firstHand = nextHands[0];
+      if (!firstHand) return;
       const opening = packOpening(firstHand);
       endlessReceipt.current = null;
       setPackId(nextPackId);
@@ -1067,7 +1078,9 @@ export default function FeltLabPracticeTable({
     appliedDeepLinkRef.current = linkKey;
     const spot = initialSpot ? resolveLessonFeltSpot(initialSpot) : null;
     if (sessionPackId) {
-      startPack(sessionPackId, { silent: true });
+      loadPhasePracticeHands().then(() => {
+        if (appliedDeepLinkRef.current === linkKey) startPack(sessionPackId, { silent: true });
+      }).catch(() => {});
     } else if (spot) {
       startPack(spot.packId, { silent: true, startHandId: spot.handId, note: spot.note });
     } else if (isPracticePackId(initialPack)) {
