@@ -67,6 +67,7 @@ import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../src/lib/t
 import {
   resolvePresetForGame,
   loadResumableTrainingSession,
+  trainingLobbyReplayFocus,
   VARIANT_METADATA,
 } from '../../src/lib/training/trainingPresets.mjs';
 import {
@@ -78,7 +79,9 @@ import {
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
-import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
+import TrainingFinderHome from '../../src/components/training/TrainingFinderHome';
+import TrainingFinderNav from '../../src/components/training/TrainingFinderNav';
+import { resolveTrainingFinderTab } from '../../src/lib/training/trainingFinderTabs.mjs';
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
@@ -111,7 +114,7 @@ import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.modul
 const TRAINING_WORKSPACES = Object.freeze([
   { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
   { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
-  { id: 'ranges-preflop', label: 'Ranges & Preflop', subtitle: '13x13 Charts & Builder', href: '/hub/training/preflop-charts' },
+  { id: 'ranges-preflop', label: 'Preflop Charts', subtitle: '13x13 Charts & Range Builder', href: '/hub/training/preflop-charts' },
   { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
   { id: 'analytics-leaks', label: 'Analytics & Leaks', subtitle: 'BB/100 Diagnostic', href: '/hub/training/diagnostic' },
   { id: 'pvp-groups', label: 'PvP & Groups', subtitle: 'Blitz Elo & Study Rooms', href: '/hub/training/pvp-lobby' },
@@ -179,6 +182,19 @@ function formatSignedValue(value) {
 
 export default function TrainingPage() {
   const router = useRouter();
+  const [fragment, setFragment] = useState('');
+  useEffect(() => {
+    const readFragment = () => setFragment(window.location.hash);
+    readFragment();
+    window.addEventListener('hashchange', readFragment);
+    return () => window.removeEventListener('hashchange', readFragment);
+  }, [router.asPath]);
+  const tab = resolveTrainingFinderTab(router.query, fragment);
+  useEffect(() => {
+    if (fragment) document.getElementById(fragment.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [fragment, tab]);
+
+
   // Mobile phase 5 foundation (docs/mobile-standard/ROLLOUT-PLAN.md).
   const haptic = useHaptics();
   const online = useOnlineStatus();
@@ -198,6 +214,12 @@ export default function TrainingPage() {
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const selectTab = (nextTab) => {
+    if (nextTab === 'games') setFilters(DEFAULT_LOBBY_FILTERS);
+    const query = { ...router.query, tab: nextTab };
+    setFragment('');
+    void router.push({ pathname: '/hub/training', query }, undefined, { shallow: true });
+  };
   const [viewMode, setViewMode] = useState('grid');
   useEffect(() => {
     if (!router.isReady || router.query.resumeCatalog !== '1' || initializing) return;
@@ -327,7 +349,7 @@ export default function TrainingPage() {
     if (safeReturnTo) {
       query.returnTo = safeReturnTo;
     }
-    const userPickedVariant = filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
       ? String(filters.variant).toLowerCase()
       : null;
     const effectiveVariant = userPickedVariant || focus?.variant || null;
@@ -353,15 +375,16 @@ export default function TrainingPage() {
     const journeySession = query.source === 'training-home' ? startTrainingJourney(game.id) : null;
     if (journeySession) query.session = journeySession;
     if (!query.returnTo && query.source === 'training-home') {
-      const returnTo = rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode });
-      if (returnTo) query.returnTo = returnTo;
+      query.returnTo = tab === 'games'
+        ? rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode }) || '/hub/training?tab=games'
+        : tab === 'home' ? '/hub/training' : `/hub/training?tab=${tab}`;
     }
     const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
     const navigation = focus?.replace === true ? router.replace(navTarget) : router.push(navTarget);
     void navigation.then((navigated) => {
       if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
     }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
-  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, viewMode]);
+  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, tab, viewMode]);
 
   const heroGame = jarvisPick || TRAINING_LIBRARY[0];
   const continueTarget = useMemo(() => {
@@ -652,13 +675,7 @@ export default function TrainingPage() {
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       >
-        <link
-          rel="preload"
-          as="image"
-          type="image/avif"
-          imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
-          imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
-        />
+        {tab === 'home' && <link rel="preload" as="image" href="/images/training/finder/training-games-hero.webp" />}
       </SEOHead>
 
       <GlobalStyle />
@@ -671,13 +688,29 @@ export default function TrainingPage() {
           <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
-            <TrainingLobbyHeader
-              heroGame={heroGame}
-              continueTarget={continueTarget}
-              fiveMinuteLeakFix={fiveMinuteLeakFix}
-              onPlayGame={playGame}
-            />
+            {tab === 'home' ? (
+              <TrainingFinderHome
+                games={TRAINING_LIBRARY}
+                onGame={(game) => setPreviewItem({
+                  game,
+                  meta: metaMap.get(game.id),
+                  progress: progressById[game.id] || 0,
+                })}
+                onBrowse={() => selectTab('games')}
+                onWarmup={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
+              >
+                <TrainingFinderNav tab={tab} onTab={selectTab} />
+              </TrainingFinderHome>
+            ) : (
+              <>
+                <TrainingFinderNav tab={tab} onTab={selectTab} />
+                <h1 className="sp-finder-subheading">
+                  {{ games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
+                </h1>
+              </>
+            )}
 
+            {tab === 'tools' && <>
             {/* Beginner Quick-Entry Escape Hatch */}
             <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
               <Link
@@ -759,6 +792,9 @@ export default function TrainingPage() {
               </div>
             </nav>
 
+            </>}
+
+            {tab === 'plan' && <>
             {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
             <section
               data-autopilot-curriculum="true"
@@ -855,6 +891,9 @@ export default function TrainingPage() {
               </div>
             )}
 
+            </>}
+
+            {tab === 'games' && (
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls
                 filters={filters}
@@ -895,6 +934,7 @@ export default function TrainingPage() {
               {filters.favoritesOnly && favoritesUnavailable ? null : filtered.length > 0 ? (
                 <TrainingLobbyResults
                   key={JSON.stringify(filters)}
+                  allowShelves={false}
                   sections={sections}
                   filters={filters}
                   viewMode={viewMode}
@@ -921,6 +961,8 @@ export default function TrainingPage() {
                 </div>
               )}
             </section>
+
+            )}
 
             <TrainingFiltersSheet
               isOpen={filtersSheetOpen}
@@ -949,7 +991,7 @@ export default function TrainingPage() {
               onLaunch={playGame}
               favoritesUnavailable={favoritesUnavailable}
               onToggleFavorite={toggleFavorite}
-              defaultVariant={filters.variant}
+              defaultVariant={tab === 'games' ? filters.variant : 'ALL'}
             />
 
             {placementModalOpen && (
@@ -967,6 +1009,15 @@ export default function TrainingPage() {
               />
             )}
 
+            {tab === 'progress' && <>
+            <div className="sp-finder-progress-actions">
+              <Link href="/hub/personal-assistant/leaks?source=training-home" className="sd-button sd-primary">
+                Fix My Leaks
+              </Link>
+              <button type="button" className="sd-button" onClick={() => playGame(continueTarget?.game || heroGame, trainingLobbyReplayFocus(continueTarget))}>
+                {continueTarget?.game ? 'Play Again' : 'Quick Play'}
+              </button>
+            </div>
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">
                 <div>
@@ -1103,6 +1154,9 @@ export default function TrainingPage() {
               />
             </section>
 
+            </>}
+
+            {tab === 'tools' && (
             <section className="sd-panel sp-training-section" aria-labelledby="pro-labs-h" data-pro-labs-discovery="true">
               <div className="sp-section-head">
                 <h2 id="pro-labs-h" className="sp-section-title">Pro Solver Labs &amp; Diagnostic</h2>
@@ -1127,7 +1181,15 @@ export default function TrainingPage() {
               </div>
             </section>
 
-            <HubPageSummary page="training" />
+            )}
+
+            {tab === 'home' && (
+              <details className="sp-finder-directory">
+                <summary>Training Guide And Tools Directory</summary>
+                <HubPageSummary page="training" />
+              </details>
+            )}
+            {tab === 'tools' && <HubPageSummary page="training" />}
 
           </main>
           </PullToRefresh>
@@ -1711,6 +1773,10 @@ function fmtTrend(curr, prev, unit = '') {
 function GlobalStyle() {
   return (
     <style jsx global>{`
+      .sp-finder-subheading { font-size: clamp(24px, 5vw, 36px); line-height: 1.15; margin: .5rem 0; }
+      .sp-finder-progress-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .sp-finder-progress-actions > * { min-height: 44px; padding: 10px 16px; }
+      .sp-finder-directory summary { cursor: pointer; padding: 12px 8px; color: #b9cddf; }
       .sp-skip { position: absolute; left: -9999px; }
       .sp-skip:focus { left: 16px; top: 16px; padding: 10px 14px; background: var(--sp-primary); color: var(--sp-primary-ink); border-radius: var(--sp-r-md); z-index: 1000; }
       .sp-num { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-feature-settings: 'tnum'; letter-spacing: 0.5px; }

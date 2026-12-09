@@ -2813,7 +2813,7 @@ body.world-training .sp-training-tool--tournaments button[aria-pressed='true'] {
         max-width: 100%;
     }
 
-    body.world-training .sp-training-page-stage :where(h1):not(.universal-header *) {
+    body.world-training .sp-training-page-stage :where(h1):not(.universal-header *, [data-training-finder="home"] *) {
         font-size: clamp(24px, 8vw, 38px) !important;
         line-height: 1.05 !important;
     }
