@@ -2,7 +2,7 @@
  * ZERO-TO-HERO POKER ACADEMY - PHASE 5 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
  * Phase 5: Putting It Together (Days 24 to 30)
- * Courses 5.1 to 5.4 | Lessons lesson-5-1-1 through lesson-5-4-5 (20 lessons)
+ * Courses 5.1 to 5.4 | 20 lessons keyed by topic; lessonRegistry.mjs places each one
  *
  * Course 5.1 reads opponents and tables, 5.2 covers tournaments (stack in big
  * blinds, short stacks, the money bubble, final tables), 5.3 covers budget,
@@ -84,8 +84,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.1: OBSERVE YOUR OPPONENTS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-1-1': {
-    id: 'lesson-5-1-1',
+  'playing-patterns': {
     phaseNumber: 5,
     headline: 'Notice Playing Patterns',
     summary:
@@ -160,8 +159,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-2': {
-    id: 'lesson-5-1-2',
+  'frequent-callers': {
     phaseNumber: 5,
     headline: 'Play Against Frequent Callers',
     summary:
@@ -228,8 +226,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-3': {
-    id: 'lesson-5-1-3',
+  'selective-opponents': {
     phaseNumber: 5,
     headline: 'Play Against Selective Opponents',
     summary:
@@ -291,8 +288,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-4': {
-    id: 'lesson-5-1-4',
+  'frequent-raisers': {
     phaseNumber: 5,
     headline: 'Play Against Frequent Raisers',
     summary:
@@ -352,8 +348,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-1-5': {
-    id: 'lesson-5-1-5',
+  'comfortable-table': {
     phaseNumber: 5,
     headline: 'Choose a Comfortable Table',
     summary:
@@ -416,8 +411,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.2: PRACTICE TOURNAMENT DECISIONS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-2-1': {
-    id: 'lesson-5-2-1',
+  'cash-games-and-tournaments': {
     phaseNumber: 5,
     headline: 'Cash Games and Tournaments',
     summary:
@@ -473,8 +467,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-2': {
-    id: 'lesson-5-2-2',
+  'tournament-stack': {
     phaseNumber: 5,
     headline: 'Measure a Tournament Stack',
     summary:
@@ -491,7 +484,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         bullets: [
           'Deep (about 60 big blinds or more): Play much like a cash game. Small pairs and suited connectors can be worth playing because a big hand can win a big pot.',
           'Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Against a player who opens very often, moving all-in over their raise can win the pot. This is called a re-steal.',
-          'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 15 big blinds, moving all-in or folding becomes the main choice.',
+          'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 12 big blinds (up to about 14 with antes), moving all-in or folding becomes the main choice.',
           'Danger (under 10 big blinds): There is no room to raise and then fold. When everyone folds to you, moving all-in with a reasonable hand is usually better than waiting.',
         ],
         mathBox: {
@@ -538,8 +531,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-3': {
-    id: 'lesson-5-2-3',
+  'short-stack': {
     phaseNumber: 5,
     headline: 'When a Stack Gets Short',
     summary:
@@ -618,8 +610,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-4': {
-    id: 'lesson-5-2-4',
+  'money-bubble': {
     phaseNumber: 5,
     headline: 'Understand the Money Bubble',
     summary:
@@ -690,8 +681,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-2-5': {
-    id: 'lesson-5-2-5',
+  'final-table': {
     phaseNumber: 5,
     headline: 'Adjust at a Final Table',
     summary:
@@ -761,8 +751,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.3: MANAGE YOUR BUDGET AND FOCUS
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-3-1': {
-    id: 'lesson-5-3-1',
+  'play-budget': {
     phaseNumber: 5,
     headline: 'Set a Play Budget',
     summary:
@@ -774,7 +763,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       {
         heading: 'Start With What You Can Afford to Lose',
         paragraphs: [
-          'Smarter.Poker uses play credits only, with no real-money gambling, so you can practice here without financial risk. The habits in this lesson are for the day you play a real-money game in a cardroom or online.',
+          'Smarter.Poker uses play credits only, with no real-money gambling, so you can practice here without financial risk. The habits in this lesson are for the day you play a real-money game in a cardroom or online. Real-money gambling is for adults only. Most US cardrooms and casinos require players to be 21, some allow 18, and the rules differ by state and country, so check the local law before you play anywhere for money.',
           'Poker for real money is gambling. Your poker budget must be money you can afford to lose, kept separate from rent, bills, food and savings. Decide the amount before you play, not during a session.',
         ],
       },
@@ -828,8 +817,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-2': {
-    id: 'lesson-5-3-2',
+  'ups-and-downs': {
     phaseNumber: 5,
     headline: 'Expect Ups and Downs',
     summary:
@@ -901,8 +889,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-3': {
-    id: 'lesson-5-3-3',
+  'review-the-decision': {
     phaseNumber: 5,
     headline: 'Review the Decision',
     summary:
@@ -962,8 +949,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-4': {
-    id: 'lesson-5-3-4',
+  'know-when-to-pause': {
     phaseNumber: 5,
     headline: 'Know When to Pause',
     summary:
@@ -998,7 +984,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       {
         heading: 'When Playing Stops Being Fun',
         paragraphs: [
-          'Poker for real money is gambling. Only play with money you can afford to lose, and never with money meant for rent, bills, food or savings. A limit only works if you set it before you sit down and keep it when you are losing.',
+          'Poker for real money is gambling. Only play with money you can afford to lose, and never with money meant for rent, bills, food or savings. A limit only works if you set it before you sit down and keep it when you are losing. Real-money gambling is also for adults only: most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law. Smarter.Poker itself uses play credits only.',
           'Some signs that play has become a problem: chasing losses, hiding how much you play or spend, borrowing to play, or feeling unable to stop. If any of these sound familiar, or you are worried about someone close to you, talk to someone. In the United States, the National Problem Gambling Helpline is free and open 24 hours a day: call 1-800-GAMBLER, text 800GAM, or chat at ncpgambling.org/chat. Outside the United States, search for the problem gambling helpline in your country.',
         ],
         bullets: [
@@ -1035,8 +1021,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-3-5': {
-    id: 'lesson-5-3-5',
+  'prepare-and-reflect': {
     phaseNumber: 5,
     headline: 'Prepare and Reflect',
     summary:
@@ -1100,8 +1085,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
   // COURSE 5.4: REVIEW HANDS AND PLAY FOR REAL
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-5-4-1': {
-    id: 'lesson-5-4-1',
+  'hand-checklist': {
     phaseNumber: 5,
     headline: 'Use a Hand Checklist',
     summary:
@@ -1172,8 +1156,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-2': {
-    id: 'lesson-5-4-2',
+  'record-a-hand': {
     phaseNumber: 5,
     headline: 'Record a Hand',
     summary:
@@ -1241,8 +1224,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-3': {
-    id: 'lesson-5-4-3',
+  'five-common-decisions': {
     phaseNumber: 5,
     headline: 'Practice Five Common Decisions',
     summary:
@@ -1315,8 +1297,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-4': {
-    id: 'lesson-5-4-4',
+  'five-new-situations': {
     phaseNumber: 5,
     headline: 'Practice Five New Situations',
     summary:
@@ -1375,8 +1356,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-5-4-5': {
-    id: 'lesson-5-4-5',
+  'first-real-session': {
     phaseNumber: 5,
     headline: 'Play Your First Real Session',
     summary:
@@ -1408,7 +1388,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
           'Game and stakes: Choose the smallest game that is available to you, where one buy-in is a small part of that budget. A cash game lets you leave between hands. A tournament needs several free hours.',
           'Limits: Write down a stop time and a stop-loss, such as one or two buy-ins.',
           'One focus: Pick one skill for the session, such as folding weak hands from early seats.',
-          'Readiness: If you are tired, upset or rushed, wait for another day.',
+          'Readiness: Real-money poker is for adults only. Most US cardrooms and casinos require players to be 21, and some allow 18, so check the local law and bring photo ID. Everything you practiced on Smarter.Poker used play credits, never real money. If you are tired, upset or rushed, wait for another day.',
         ],
       },
       {

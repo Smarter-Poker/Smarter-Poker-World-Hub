@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AcademyCopy from './AcademyCopy';
-import clips from '../../../content/academy/lessonVideos.json';
+import lessonVideoClips from '../../../content/academy/lessonVideos.json';
+import { withClipLessonIds } from '../../../content/academy/lessonVideoLessons.mjs';
 import {
   getClipAssetUrl,
   getWatchedVideoSlugs,
@@ -9,6 +10,7 @@ import {
 } from '../../../lib/academy/videoProgress';
 import styles from './AcademyLesson.module.css';
 
+const clips = withClipLessonIds(lessonVideoClips);
 const clipsByLesson = new Map(clips.flatMap(clip => clip.lessons.map(id => [id, clip])));
 
 function LessonVideo({ clip }) {

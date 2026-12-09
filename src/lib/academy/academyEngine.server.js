@@ -35,6 +35,7 @@ import {
   stackToPot,
 } from '../learn/pokerMath.js';
 import { DUEL_CODE_RE, normalizeDuelCode } from './duelContract.mjs';
+import { ACADEMY_TESTOUT_PASS_PCT } from './courseOrder.mjs';
 
 export { DUEL_CODE_RE, normalizeDuelCode };
 
@@ -87,9 +88,9 @@ export function sanitizeQuestionForClient(question, learnerId) {
  * Return the minimum passing percentage for a given assessment type.
  */
 export function passThresholdFor(assessmentType) {
-  if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
-    return ACADEMY_PROVENANCE.coursePassPct;
-  }
+  if (assessmentType === 'course_quiz') return ACADEMY_PROVENANCE.coursePassPct;
+  // A test-out skips the course's lessons, so it asks for more than the quiz.
+  if (assessmentType === 'course_testout') return ACADEMY_TESTOUT_PASS_PCT;
   if (assessmentType === 'phase_exam') return ACADEMY_PROVENANCE.examPassPct;
   if (assessmentType === 'capstone') return ACADEMY_PROVENANCE.capstonePassPct;
   if (assessmentType === 'warmup') return 70;
@@ -533,7 +534,9 @@ export function milestoneForPassedAssessment(assessmentType, targetId) {
 export function bonusRewardsForAssessment(assessmentType, targetId, graded) {
   const rewards = [];
   if (!graded?.passed) return rewards;
-  if (assessmentType === 'course_quiz' && getCourseById(targetId)) {
+  // A passed test-out counts as passing the course quiz. Both share one
+  // milestone key and one ledger reference, so the course pays once, ever.
+  if ((assessmentType === 'course_quiz' || assessmentType === 'course_testout') && getCourseById(targetId)) {
     const r = ACADEMY_BONUS_REWARDS.courseComplete;
     rewards.push({ actionKey: r.actionKey, milestoneKey: `${r.actionKey}:${targetId}`, badgeSlug: r.badgeSlug,
       badgeName: r.label, diamonds: r.diamonds, targetId });

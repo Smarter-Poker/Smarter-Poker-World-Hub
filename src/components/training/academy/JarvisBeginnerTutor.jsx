@@ -664,7 +664,7 @@ export default function JarvisBeginnerTutor({
                           )}
                         </span>
                         {timeLabel && (
-                          <span style={{ color: '#64748B', fontWeight: 600 }}>{timeLabel}</span>
+                          <span style={{ color: '#94A3B8', fontWeight: 600 }}>{timeLabel}</span>
                         )}
                       </div>
 

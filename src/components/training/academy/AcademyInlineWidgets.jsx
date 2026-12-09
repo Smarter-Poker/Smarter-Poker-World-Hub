@@ -738,7 +738,7 @@ export function InlineMatchupVisualizer() {
               style={{
                 width: `${active.matchup.equityB}%`,
                 background: 'linear-gradient(90deg, #3B82F6 0%, #F87171 100%)',
-                color: '#FFFFFF',
+                color: '#06101F',
                 fontSize: 12,
                 fontWeight: 900,
                 display: 'flex',

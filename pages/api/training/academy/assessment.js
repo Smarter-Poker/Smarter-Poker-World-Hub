@@ -4,6 +4,8 @@
  * Delivers blind assessment questions for:
  *   - type=placement&targetId=placement
  *   - type=course_quiz&targetId=course-1-1..course-5-4
+ *   - type=course_testout&targetId=course-1-1..course-5-4 (same course quiz
+ *     questions, 90% bar; once per course, for the course being read)
  *   - type=phase_exam&targetId=phase-1..phase-5
  *   - type=capstone&targetId=capstone
  *   - type=warmup&targetId=mistake-vault (Adaptive Spaced-Repetition Warm-Up)
@@ -12,9 +14,15 @@
  *   Every returned question passes through sanitizeQuestionForClient() which
  *   strips `correctOptionId` and `explanation` so the browser can never inspect
  *   or forge grading answers.
+ *
+ * LANGUAGE: lang=es returns the Spanish prompt and option labels (by option
+ *   id) from src/content/academy/es/questions.phaseN.es.mjs, laid over the
+ *   sanitized English question. Nothing is added: no caption, explanation or
+ *   answer key. Grading stays by question id, versionId and option id.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { prioritizeByRecentStudy, recentStudyScopes } from '../../../../src/lib/academy/recentStudyFocus.mjs';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -36,7 +44,13 @@ import {
   sanitizeQuestionForClient,
 } from '../../../../src/lib/academy/academyEngine.server';
 
-import { loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { loadReaderOrder, outOfOrder, testOutEligibility } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+
+// The Spanish question text is loaded only for a lang=es request.
+function loadCourseLanguageKit(deps) {
+  return deps.courseLanguageKit ? Promise.resolve(deps.courseLanguageKit)
+    : import('../../../../src/content/academy/es/assessmentLanguage.mjs');
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -83,6 +97,18 @@ export function createAcademyAssessmentHandler(deps = {}) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
+    const rawLang = Array.isArray(req.query.lang) ? req.query.lang[0] : req.query.lang;
+    const lang = typeof rawLang === 'string' && rawLang.trim().toLowerCase() === 'es' ? 'es' : 'en';
+    const learnerQuestions = async (questions) => {
+      const sanitized = questions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean);
+      if (lang !== 'es') return sanitized;
+      try {
+        const kit = await loadCourseLanguageKit(deps);
+        return kit.localizeSanitizedQuestions(sanitized, lang, await kit.loadSpanishQuestions());
+      } catch {
+        return sanitized; // Spanish text unavailable: the learner reads English.
+      }
+    };
     const type = String(req.query.type || '').trim();
     const rawTargetId = String(req.query.targetId || '').trim();
     const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
@@ -95,9 +121,19 @@ export function createAcademyAssessmentHandler(deps = {}) {
     }
 
     let previousHref = null, nextHref = null, passedBefore = false, recoverPass = false;
-    if (!['placement', 'warmup'].includes(type)) {
+    if (type === 'course_testout') {
+      const { order } = await loadReaderOrder(supabase, user.id);
+      const { data: enrolled, error: enrolledErr } = await supabase.from('academy_enrollments')
+        .select('highest_unlocked_phase').eq('user_id', user.id).maybeSingle();
+      if (enrolledErr) throw enrolledErr;
+      const blocked = await testOutEligibility(supabase, user.id, {
+        order, courseId: targetId, highestUnlockedPhase: enrolled?.highest_unlocked_phase || 1 });
+      if (blocked) return res.status(blocked.status).json(blocked.data);
+      // Leaving the test-out returns to the lesson the learner was reading.
+      previousHref = order.next.href;
+    } else if (!['placement', 'warmup'].includes(type)) {
       const { order, scores } = await loadReaderOrder(supabase, user.id);
-      if (type === 'course_testout' || !order.canTakeAssessment(targetId)) {
+      if (!order.canTakeAssessment(targetId)) {
         const blocked = outOfOrder(order.next);
         return res.status(blocked.status).json(blocked.data);
       }
@@ -120,15 +156,24 @@ export function createAcademyAssessmentHandler(deps = {}) {
     if (type === 'warmup') {
       const { data: dueRows, error: dueErr } = await supabase
         .from('academy_review_queue')
-        .select('question_id')
+        .select('question_id, review_lesson_id')
         .eq('user_id', user.id)
         .is('mastered_at', null)
         .lte('next_review_at', new Date().toISOString())
         .order('next_review_at', { ascending: true })
-        .limit(5);
+        .limit(25);
 
       if (dueErr) throw dueErr;
-      const ids = (dueRows || []).map((r) => r.question_id);
+      // The five delivered questions favour the course, then the phase, the
+      // learner studied most recently. A failed read keeps the oldest-due order.
+      const { data: latestRows, error: latestErr } = await supabase
+        .from('academy_lesson_progress')
+        .select('user_id, lesson_id, course_id, phase_id, updated_at')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      const scope = latestErr ? null : recentStudyScopes(latestRows || []).get(user.id) || null;
+      const ids = prioritizeByRecentStudy(dueRows || [], scope).slice(0, 5).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids);
       const deliveredWarmup = rawQuestions;
       return res.status(200).json({
@@ -141,14 +186,15 @@ export function createAcademyAssessmentHandler(deps = {}) {
         totalQuestions: deliveredWarmup.length,
         shuffled: false,
       bankVersion: ACADEMY_QUESTION_BANK_VERSION,
-        questions: deliveredWarmup.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
+        lang,
+        questions: await learnerQuestions(deliveredWarmup),
       });
     }
 
     let title = 'Academy Assessment';
     if (type === 'placement') {
       title = '60-Second Diagnostic Placement Check';
-    } else if (type === 'course_quiz') {
+    } else if (type === 'course_quiz' || type === 'course_testout') {
       const course = getCourseById(targetId);
       if (!course) return res.status(404).json({ success: false, error: 'Course not found' });
       const phase = getPhaseById(course.phaseId);
@@ -159,7 +205,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
           error: `Unlock Phase ${phase.number} first to take this quiz.`,
         });
       }
-      title = `Course ${course.number} Quiz: ${course.title}`;
+      title = type === 'course_testout' ? `Course ${course.number} Test-Out: ${course.title}`
+        : `Course ${course.number} Quiz: ${course.title}`;
     } else if (type === 'phase_exam') {
       const phase = getPhaseById(targetId);
       if (!phase) return res.status(404).json({ success: false, error: 'Phase not found' });
@@ -197,7 +244,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
       totalQuestions: rawQuestions.length,
       shuffled: false,
       bankVersion: ACADEMY_QUESTION_BANK_VERSION,
-      questions: rawQuestions.map(question => sanitizeQuestionForClient(question, user.id)).filter(Boolean),
+      lang,
+      questions: await learnerQuestions(rawQuestions),
     });
   } catch (error) {
     try {

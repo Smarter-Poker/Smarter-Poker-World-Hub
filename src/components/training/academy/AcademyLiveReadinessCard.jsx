@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { courseHrefForTopic, lessonIdForTopic } from '../../../content/academy/lessonRegistry.mjs';
 
 const BANKROLL_FORMATS = Object.freeze([
   {
@@ -532,9 +533,9 @@ export default function AcademyLiveReadinessCard({
               <span>Open Live Break Companion</span>
             </button>
 
-            {courseOrder?.canReadLesson('lesson-2-4-1') ? (
+            {courseOrder?.canReadLesson(lessonIdForTopic('before-your-first-visit')) ? (
               <Link
-                href="/hub/training/academy/phase-2/course-2-4"
+                href={courseHrefForTopic('before-your-first-visit')}
                 style={{
                   minHeight: 44,
                   padding: '0 14px',

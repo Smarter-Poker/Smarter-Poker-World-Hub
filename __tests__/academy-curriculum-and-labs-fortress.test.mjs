@@ -390,25 +390,25 @@ test('5. 100/100 lessons include Myth-Busters, actionLinks wire lobby & logging 
   }
 });
 
-test('6. Card.tsx & CardGroup render color-blind safe CVD palette (#0F172A [S], #DC2626 [H], #1D4ED8 [D], #0D9488 [C]) with accessible aria-labels', () => {
+test('6. Card.tsx & CardGroup render color-blind safe CVD palette (#0F172A [S], #B91C1C [H], #1D4ED8 [D], #0F766E [C]) with accessible aria-labels', () => {
   const { default: Card, CardGroup, COLORBLIND_SUIT_META } = loadTranspiledModule(
     'src/components/training/Card.tsx'
   );
 
   assert.equal(COLORBLIND_SUIT_META.spades.fg, '#0F172A');
   assert.equal(COLORBLIND_SUIT_META.spades.badge, 'S');
-  assert.equal(COLORBLIND_SUIT_META.hearts.fg, '#DC2626');
+  assert.equal(COLORBLIND_SUIT_META.hearts.fg, '#B91C1C');
   assert.equal(COLORBLIND_SUIT_META.hearts.badge, 'H');
   assert.equal(COLORBLIND_SUIT_META.diamonds.fg, '#1D4ED8');
   assert.equal(COLORBLIND_SUIT_META.diamonds.badge, 'D');
-  assert.equal(COLORBLIND_SUIT_META.clubs.fg, '#0D9488');
+  assert.equal(COLORBLIND_SUIT_META.clubs.fg, '#0F766E');
   assert.equal(COLORBLIND_SUIT_META.clubs.badge, 'C');
 
   for (const [suit, hex, letter, suitWord] of [
     ['s', '#0F172A', 'S', 'Spades'],
-    ['h', '#DC2626', 'H', 'Hearts'],
+    ['h', '#B91C1C', 'H', 'Hearts'],
     ['d', '#1D4ED8', 'D', 'Diamonds'],
-    ['c', '#0D9488', 'C', 'Clubs'],
+    ['c', '#0F766E', 'C', 'Clubs'],
   ]) {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(Card, { rank: 'A', suit, colorBlind: true, animate: 'none' })

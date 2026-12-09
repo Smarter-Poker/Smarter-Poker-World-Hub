@@ -15,6 +15,19 @@
  *
  * Returns zero-PII funnel KPIs, Phase 1-5 drop-off, top courses, interactive
  * lab breakdowns, and recent signed Friend Duels.
+ *
+ * Learning report (owner decision views), computed on the server:
+ *   - lessonFunnel: every lesson in curriculum order with learners who reached
+ *     it, completed it, and how many of those completers never reached the
+ *     next lesson (drop-off).
+ *   - missedQuestions: the most-missed graded questions of the CURRENT bank
+ *     release (an answer counts only when its saved versionId equals the live
+ *     question's versionId), with the review lesson and open Mistake Vault
+ *     cards. Prompt text only: no options, keys or explanations leave here.
+ * Counting runs in public.academy_learning_report (migration
+ * 20261209220100_academy_learning_report.sql). When that function is not
+ * installed the same math runs over bounded, paged reads and the response
+ * says the sample was capped.
  * ===========================================================================
  */
 
@@ -24,7 +37,8 @@ import { getServiceSupabase } from '../../../src/lib/apiSupabase.js';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
-import { ACADEMY_PHASES, ALL_COURSES } from '../../../src/content/academy/curriculum.js';
+import { ACADEMY_PHASES, ALL_COURSES, ALL_LESSONS, getLessonMetaById } from '../../../src/content/academy/curriculum.js';
+import { getQuestionById } from '../../../src/content/academy/questionBank.server.js';
 
 const ALLOWED_DAYS = new Set([7, 30, 90]);
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
@@ -303,6 +317,264 @@ export function aggregateAcademyAnalytics(
   };
 }
 
+// ─── Learning report ────────────────────────────────────────────────────────
+
+export const LEARNING_REPORT_RPC = 'academy_learning_report';
+/** A question needs this many answers before its miss rate is ranked. */
+export const MISSED_QUESTION_MIN_ANSWERS = 5;
+export const MISSED_QUESTION_LIMIT = 25;
+/** Paged-read ceilings when the aggregate RPC is absent (rows per page, pages). */
+export const PAGED_READ_SIZE = 1000;
+export const PAGED_PROGRESS_PAGES = 20;
+export const PAGED_ATTEMPT_READ_SIZE = 250;
+export const PAGED_ATTEMPT_PAGES = 4;
+export const PAGED_VAULT_PAGES = 10;
+
+function count(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function pct(part, whole) {
+  return whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0;
+}
+
+function isMissingFunctionError(err) {
+  if (!err) return false;
+  const code = String(err.code || '');
+  return code === 'PGRST202' || code === '42883' || /could not find the function|function .* does not exist/i.test(String(err.message || ''));
+}
+
+/**
+ * Per-lesson learner counts from raw progress rows (user_id, lesson_id,
+ * status). `continued` is exact: completers of a lesson who have any row for
+ * the next lesson in curriculum order.
+ */
+export function lessonStatsFromProgressRows(rows, lessonOrder = ALL_LESSONS.map((l) => l.id)) {
+  const reachedBy = new Map();
+  const completedBy = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const lessonId = typeof row?.lesson_id === 'string' ? row.lesson_id : '';
+    const userId = typeof row?.user_id === 'string' ? row.user_id : '';
+    if (!lessonId || !userId) continue;
+    if (!reachedBy.has(lessonId)) reachedBy.set(lessonId, new Set());
+    reachedBy.get(lessonId).add(userId);
+    if (row.status === 'completed') {
+      if (!completedBy.has(lessonId)) completedBy.set(lessonId, new Set());
+      completedBy.get(lessonId).add(userId);
+    }
+  }
+  const stats = new Map();
+  lessonOrder.forEach((lessonId, index) => {
+    const reached = reachedBy.get(lessonId) || new Set();
+    const completed = completedBy.get(lessonId) || new Set();
+    const nextReached = reachedBy.get(lessonOrder[index + 1]) || new Set();
+    let continued = 0;
+    for (const userId of completed) if (nextReached.has(userId)) continued += 1;
+    stats.set(lessonId, { reached: reached.size, completed: completed.size, continued });
+  });
+  return stats;
+}
+
+/** Where learners stop: every lesson in curriculum order. */
+export function buildLessonFunnel(lessonStats, { viewsByLesson } = {}) {
+  const stats = lessonStats instanceof Map ? lessonStats : new Map();
+  const views = viewsByLesson instanceof Map ? viewsByLesson : new Map();
+  return ALL_LESSONS.map((lesson, index) => {
+    const row = stats.get(lesson.id) || {};
+    const reached = count(row.reached);
+    const completed = Math.min(count(row.completed), reached || count(row.completed));
+    const isLast = index === ALL_LESSONS.length - 1;
+    const continued = isLast ? 0 : Math.min(count(row.continued), completed);
+    const stoppedAfter = isLast ? 0 : completed - continued;
+    return {
+      order: index + 1,
+      lessonId: lesson.id,
+      title: lesson.title,
+      courseId: lesson.courseId,
+      courseTitle: lesson.courseTitle,
+      phaseId: lesson.phaseId,
+      reached,
+      completed,
+      completionPct: pct(completed, reached),
+      stalledInLesson: Math.max(0, reached - completed),
+      nextLessonId: isLast ? null : ALL_LESSONS[index + 1].id,
+      continuedToNext: continued,
+      stoppedAfter,
+      dropOffPct: isLast ? null : pct(stoppedAfter, completed),
+      views: count(views.get(lesson.id)),
+    };
+  });
+}
+
+/**
+ * Most-missed graded questions of the current bank release.
+ * `questionStats` rows: { question_id, version_id, attempts, misses }.
+ */
+export function buildMissedQuestions(questionStats, {
+  vaultOpen,
+  minAnswers = MISSED_QUESTION_MIN_ANSWERS,
+  limit = MISSED_QUESTION_LIMIT,
+  lookupQuestion = getQuestionById,
+} = {}) {
+  const vault = vaultOpen instanceof Map ? vaultOpen : new Map();
+  const totals = new Map();
+  let staleAnswers = 0;
+  for (const row of Array.isArray(questionStats) ? questionStats : []) {
+    const questionId = typeof row?.question_id === 'string' ? row.question_id : '';
+    const question = questionId ? lookupQuestion(questionId) : null;
+    const attempts = count(row?.attempts);
+    if (!question || !question.versionId || row.version_id !== question.versionId) {
+      staleAnswers += attempts;
+      continue;
+    }
+    const entry = totals.get(questionId) || { question, attempts: 0, misses: 0 };
+    entry.attempts += attempts;
+    entry.misses += Math.min(count(row.misses), attempts);
+    totals.set(questionId, entry);
+  }
+  const floor = Math.max(1, count(minAnswers));
+  const ranked = [...totals.values()]
+    .filter((entry) => entry.attempts >= floor && entry.misses > 0)
+    .map(({ question, attempts, misses }) => {
+      const lesson = question.reviewLessonId ? getLessonMetaById(question.reviewLessonId) : null;
+      return {
+        questionId: question.id,
+        prompt: question.prompt,
+        reviewLessonId: question.reviewLessonId || null,
+        reviewLessonTitle: lesson?.title || null,
+        courseTitle: lesson?.courseTitle || null,
+        attempts,
+        misses,
+        missRatePct: pct(misses, attempts),
+        openVaultCards: count(vault.get(question.id)),
+      };
+    })
+    .sort((a, b) => b.missRatePct - a.missRatePct || b.misses - a.misses || (a.questionId < b.questionId ? -1 : 1));
+  return {
+    questions: ranked.slice(0, Math.max(0, count(limit))),
+    rankedCount: ranked.length,
+    minAnswers: floor,
+    staleAnswersExcluded: staleAnswers,
+  };
+}
+
+/** Graded answers grouped by (questionId, versionId) from attempt rows. */
+export function questionStatsFromAttemptRows(rows) {
+  const grouped = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (row?.assessment_type === 'warmup') continue;
+    const entries = Array.isArray(row?.submitted_answers) ? row.submitted_answers : [];
+    for (const entry of entries) {
+      if (typeof entry?.questionId !== 'string' || typeof entry.isCorrect !== 'boolean') continue;
+      const key = `${entry.questionId}\u0000${entry.versionId || ''}`;
+      const item = grouped.get(key) || { question_id: entry.questionId, version_id: entry.versionId || null, attempts: 0, misses: 0 };
+      item.attempts += 1;
+      if (!entry.isCorrect) item.misses += 1;
+      grouped.set(key, item);
+    }
+  }
+  return [...grouped.values()];
+}
+
+async function readPaged(build, pageSize, maxPages) {
+  const rows = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const from = page * pageSize;
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error) return { rows, error, capped: false };
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { rows, error: null, capped: false };
+  }
+  return { rows, error: null, capped: true };
+}
+
+/**
+ * Load the learning report: aggregate RPC first, bounded paged reads when the
+ * RPC is not installed. Never throws for a missing object; returns warnings.
+ */
+export async function loadLearningReport(supabase, { cutoffIso, viewsByLesson } = {}) {
+  const warnings = [];
+  let lessonStats = new Map();
+  let questionStats = [];
+  let vaultOpen = new Map();
+  let source = 'aggregate';
+  let sampled = false;
+
+  const rpc = typeof supabase?.rpc === 'function'
+    ? await supabase.rpc(LEARNING_REPORT_RPC, {
+        p_since: cutoffIso,
+        p_lesson_order: ALL_LESSONS.map((l) => l.id),
+      })
+    : { data: null, error: { code: 'PGRST202', message: 'rpc unavailable' } };
+
+  if (!rpc.error && rpc.data && typeof rpc.data === 'object') {
+    for (const row of Array.isArray(rpc.data.lessons) ? rpc.data.lessons : []) {
+      if (typeof row?.lesson_id === 'string') lessonStats.set(row.lesson_id, row);
+    }
+    questionStats = Array.isArray(rpc.data.questions) ? rpc.data.questions : [];
+    for (const row of Array.isArray(rpc.data.vault) ? rpc.data.vault : []) {
+      if (typeof row?.question_id === 'string') vaultOpen.set(row.question_id, count(row.open));
+    }
+  } else if (rpc.error && !isMissingFunctionError(rpc.error)) {
+    throw rpc.error;
+  } else {
+    source = 'paged';
+    const [progress, attempts, vault] = await Promise.all([
+      readPaged(() => supabase
+        .from('academy_lesson_progress')
+        .select('user_id, lesson_id, status')
+        .order('id', { ascending: true }), PAGED_READ_SIZE, PAGED_PROGRESS_PAGES),
+      readPaged(() => supabase
+        .from('academy_assessment_attempts')
+        .select('assessment_type, submitted_answers')
+        .neq('assessment_type', 'warmup')
+        .gte('graded_at', cutoffIso)
+        .order('graded_at', { ascending: false }), PAGED_ATTEMPT_READ_SIZE, PAGED_ATTEMPT_PAGES),
+      readPaged(() => supabase
+        .from('academy_review_queue')
+        .select('question_id')
+        .is('mastered_at', null)
+        .order('id', { ascending: true }), PAGED_READ_SIZE, PAGED_VAULT_PAGES),
+    ]);
+    for (const [name, result] of [['academy_lesson_progress', progress], ['academy_assessment_attempts', attempts], ['academy_review_queue', vault]]) {
+      if (result.error) {
+        if (isMissingRelationError(result.error)) warnings.push(`${name} table not yet migrated`);
+        else throw result.error;
+      }
+      if (result.capped) sampled = true;
+    }
+    lessonStats = lessonStatsFromProgressRows(progress.rows);
+    questionStats = questionStatsFromAttemptRows(attempts.rows);
+    for (const row of vault.rows) {
+      if (typeof row?.question_id === 'string') vaultOpen.set(row.question_id, (vaultOpen.get(row.question_id) || 0) + 1);
+    }
+    if (sampled) warnings.push('learning report read a capped sample; install academy_learning_report for full counts');
+  }
+
+  return {
+    warnings,
+    learningReport: {
+      source,
+      sampled,
+      lessonFunnel: buildLessonFunnel(lessonStats, { viewsByLesson }),
+      missedQuestions: buildMissedQuestions(questionStats, { vaultOpen }),
+    },
+  };
+}
+
+/** Anonymous lesson_view telemetry per lesson (already bounded upstream). */
+export function lessonViewsFromEvents(events) {
+  const views = new Map();
+  for (const row of Array.isArray(events) ? events : []) {
+    if (String(row?.event_type || '').toLowerCase() !== 'lesson_view') continue;
+    const lessonId = typeof row?.lesson_id === 'string' ? row.lesson_id.trim() : '';
+    if (lessonId) views.set(lessonId, (views.get(lessonId) || 0) + 1);
+  }
+  return views;
+}
+
 export function createAcademyAnalyticsHandler(deps = {}) {
   return async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -385,11 +657,29 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       placementAttempts: placementAttemptRows,
     });
 
+    // The learning report is additive: a failure there is reported and named
+    // in warnings, and never takes the funnel and duel views down with it.
+    let learning = { warnings: [], learningReport: null };
+    try {
+      learning = await loadLearningReport(supabase, {
+        cutoffIso,
+        viewsByLesson: lessonViewsFromEvents(eventRows),
+      });
+    } catch (learningErr) {
+      try {
+        reportApiError(learningErr, req);
+      } catch (_) {}
+      console.warn('[admin/academy-analytics] Learning report error:', learningErr?.message || learningErr);
+      learning.warnings.push('learning report unavailable');
+    }
+    warnings.push(...learning.warnings);
+
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
       warnings,
       ...report,
+      learningReport: learning.learningReport,
     });
   } catch (err) {
     try {

@@ -52,6 +52,7 @@ import {
   ALL_COURSES,
   ALL_LESSONS,
   getCourseById,
+  getGoalTrackPhase5Note,
   getPhaseById,
 } from '../../../../../src/content/academy/curriculum';
 import { buildCourseVideoSchema } from '../../../../../src/content/academy/videoSchema';
@@ -62,12 +63,17 @@ import {
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
 import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
-import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
+import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
 import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import lessonStyles from '../../../../../src/components/training/academy/AcademyLesson.module.css';
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
+import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
+import { normalizeCourseLangPref } from '../../../../../src/lib/academy/academyPrefs';
+import { lessonForCourseLang, loadSpanishLessonsForPhase } from '../../../../../src/content/academy/es/loadSpanish.mjs';
+import { topicForLessonId } from '../../../../../src/content/academy/lessonRegistry.mjs';
+import AcademyCourseQuizReward from '../../../../../src/components/training/academy/AcademyCourseQuizReward';
 import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
@@ -152,8 +158,15 @@ export default function AcademyCoursePlayerPage({
   courseJsonLd = null,
   courseSeoSectionData = null,
   bridgeGameNames = {},
+  ssrSpanish = null,
 }) {
   const router = useRouter();
+  // Course language: ?lang=en|es for this view, else the saved preference,
+  // else English. Spanish text is a lazy overlay on the English lesson; the
+  // English lesson stays the reader authority (pages, answers, receipts).
+  const [courseLang, setCourseLang] = useCourseLanguage(router);
+  const [spanishByTopic, setSpanishByTopic] = useState(() => ssrSpanish?.lessons || {});
+  const [spanishPhases, setSpanishPhases] = useState(() => (ssrSpanish?.phaseId ? [ssrSpanish.phaseId] : []));
   const phaseId =
     (typeof router.query.phaseId === 'string' && router.query.phaseId) || initialPhaseId;
   const courseId =
@@ -472,6 +485,21 @@ export default function AcademyCoursePlayerPage({
     labRequestRef.current += 1;
   }, [courseId, queryTab, queryLab, authUser?.id]);
 
+  useEffect(() => {
+    if (courseLang !== 'es' || !phase?.id || spanishPhases.includes(phase.id)) return undefined;
+    let cancelled = false;
+    loadSpanishLessonsForPhase(phase.id)
+      .then((entries) => {
+        if (cancelled) return;
+        setSpanishByTopic((prev) => ({ ...prev, ...entries }));
+        setSpanishPhases((prev) => (prev.includes(phase.id) ? prev : [...prev, phase.id]));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [courseLang, phase?.id, spanishPhases]);
+
   // Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons
   useEffect(() => {
     const targetId = activeLessonMeta?.id;
@@ -602,6 +630,7 @@ export default function AcademyCoursePlayerPage({
 
   const goalTrack = progress?.enrollment?.goalTrack || 'live_cash';
   const phase5Coaching = PHASE5_GOAL_TRACK_COACHING[goalTrack] || PHASE5_GOAL_TRACK_COACHING.live_cash;
+  const phase5CourseNote = phase?.number === 5 ? getGoalTrackPhase5Note(goalTrack, course.id) : null;
   const courseQuizId = course.quizId || course.id;
   const effectiveLabTitle =
     (labOverrideId && SUPPORTED_LAB_OVERRIDES[labOverrideId]) || course.labTitle;
@@ -610,11 +639,12 @@ export default function AcademyCoursePlayerPage({
     labCompletedLocal ||
     (effectiveLabId === course.labId && progress?.completedLabCourseIds?.includes(course.id)) ||
     progress?.completedCourseLabs?.[course.id]?.includes(effectiveLabId);
-  const lessonContent =
+  const englishLessonContent =
     ssrLessons?.[activeLessonMeta.id] ||
     clientLessonMap?.[activeLessonMeta.id] ||
     offlinePack?.lessons?.[activeLessonMeta.id] ||
     null;
+  const lessonContent = lessonForCourseLang(englishLessonContent, courseLang, spanishByTopic);
   const lessonIdx = course.lessons.findIndex((l) => l.id === activeLessonMeta.id);
   const nextLessonMeta = course.lessons[lessonIdx + 1] || null;
   const doneInCourse = course.lessons.filter((l) => completedSet.has(l.id)).length;
@@ -901,10 +931,16 @@ export default function AcademyCoursePlayerPage({
           data-training-authority={ACADEMY_PROVENANCE.authority}
         >
           {activeTab === 'lesson' ? (
-            <AcademyReaderHeader courseReference={courseReference}>
+            <AcademyReaderHeader courseReference={courseReference} courseLang={courseLang} onCourseLangChange={setCourseLang}>
               <div ref={setReaderToolsHost} />
               <AcademySpotReport label={activeLessonMeta.title}
                 href={`/hub/training/academy/${phaseId}/${courseId}?lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`} />
+              {orderedCourse?.canTestOut?.(course.id) && (
+                <Link className="sd-button" href={academyTestOutHref(course.id)} data-academy-test-out=""
+                  style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+                  Already Know This Course? Test Out
+                </Link>
+              )}
               <details className={lessonStyles.courseOutline}>
                 <summary>Course Outline · {course.lessons.length} Lessons</summary>
                 <aside aria-label="Course lessons" className={lessonStyles.syllabus}>
@@ -932,6 +968,10 @@ export default function AcademyCoursePlayerPage({
                     </button>
                   );
                 })}
+                <div data-course-outline-quiz="" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', minHeight: 44 }}>
+                  <Link href={`/hub/training/academy/exam/${courseQuizId}`} data-close-reader-menu="">Course Quiz</Link>
+                  <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
+                </div>
 
                 </aside>
               </details>
@@ -944,7 +984,10 @@ export default function AcademyCoursePlayerPage({
                   <span>Course Progress: {doneInCourse}/{course.lessons.length} Lessons</span>
                   {verifiedPhase && verifiedPhase === phase?.id && <span data-offline-ready="true">Offline Ready</span>}
                   {shieldActivated && <span role="status">Streak Shield Activated</span>}
-                  <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Link href={`/hub/training/academy/exam/${courseQuizId}`}>Take Course Quiz</Link>
+                    <AcademyCourseQuizReward courseId={course.id} signedIn={Boolean(authUser?.id)} milestones={progress?.milestones} />
+                  </span>
                   <Link href={`/hub/training/academy/exam/${phase.examId}`}>Take Phase Boss Exam</Link>
                   {nextCourseMeta && <Link href={`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`}>Continue To Next Course</Link>}
                   {(coursePct === 100 || phase.number >= 3) && course.gtoBridgeGames?.map(gid => (
@@ -953,6 +996,11 @@ export default function AcademyCoursePlayerPage({
                   {phase.number === 5 && <div>
                     <strong>{phase5Coaching.headline}</strong><p>{phase5Coaching.detail}</p>
                     <Link href={phase5Coaching.ctaHref}>{phase5Coaching.ctaLabel}</Link>
+                  </div>}
+                  {phase5CourseNote && <div data-goal-track-course-note={phase5CourseNote.courseId}>
+                    <strong>{phase5CourseNote.headline}</strong><p>{phase5CourseNote.callout}</p>
+                    <Link href={phase5CourseNote.actionHref}>{phase5CourseNote.actionLabel}</Link>
+                    {phase5CourseNote.courseId === 'course-5-4' && <Link href="/hub/training/academy/first-session-card">Print Your First Session Card</Link>}
                   </div>}
                 </div>
               </details>}
@@ -1263,6 +1311,7 @@ export default function AcademyCoursePlayerPage({
                       }}
                       key={activeLessonMeta.id}
                       lesson={lessonContent}
+                      lang={courseLang}
                       onLessonView={recordLessonView}
                       course={course}
                       playlistMode={playlistMode}
@@ -1292,7 +1341,7 @@ export default function AcademyCoursePlayerPage({
   );
 }
 
-export async function getServerSideProps({ params, res }) {
+export async function getServerSideProps({ params, res, query }) {
   const phaseId = typeof params?.phaseId === 'string' ? params.phaseId : '';
   const courseId = typeof params?.courseId === 'string' ? params.courseId : '';
   const phase = getPhaseById(phaseId);
@@ -1325,6 +1374,15 @@ export async function getServerSideProps({ params, res }) {
     pagePath: `/hub/training/academy/${phase.id}/${course.id}`,
   });
   const seoBundle = buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons, courseVideoSchema);
+  // ?lang=es renders the reader in Spanish on the server. Only this course's
+  // Spanish entries travel with the page; the canonical stays the English URL.
+  let ssrSpanish = null;
+  if (normalizeCourseLangPref(Array.isArray(query?.lang) ? query.lang[0] : query?.lang) === 'es') {
+    const phaseSpanish = await loadSpanishLessonsForPhase(phase.id);
+    const courseTopics = new Set((course.lessons || []).map((l) => topicForLessonId(l.id)));
+    const lessons = Object.fromEntries(Object.entries(phaseSpanish).filter(([topic]) => courseTopics.has(topic)));
+    ssrSpanish = { phaseId: null, lessons };
+  }
 
   return {
     props: {
@@ -1337,6 +1395,7 @@ export async function getServerSideProps({ params, res }) {
       courseJsonLd: seoBundle?.jsonLd || null,
       courseSeoSectionData: seoBundle?.sectionData || null,
       bridgeGameNames,
+      ...(ssrSpanish ? { ssrSpanish } : {}),
     },
   };
 }

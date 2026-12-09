@@ -43,13 +43,20 @@ const pages = manifest.pages || {};
 const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 
 // Protective raw JS byte budgets (page-specific chunks excluding shared /_app)
+// 2026-12-09: the course reader rose to 314 KB, the Felt Lab to 256 KB and the
+// certificate page to 281 KB with the lesson registry (every Academy page now
+// resolves lessons by topic), the Spanish course toggle and interface text,
+// the course test-out and the per-lesson practice tools. The Felt Lab was
+// first cut back by 22 KB (the phase practice hands and Academy device
+// preferences now load only when a practice session opens), and the
+// ceilings were raised by the measured remainder plus about 5 KB, not more.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 300 },
-  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 250 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 320 },
+  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 315 },
-  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 275 },
+  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 285 },
   { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];

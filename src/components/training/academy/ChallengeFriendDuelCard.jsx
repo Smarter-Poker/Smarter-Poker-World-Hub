@@ -38,6 +38,7 @@ import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import { authedFetch } from '../../../lib/authUtils';
+import { FIRST_LESSON_HREF } from '../../../content/academy/lessonRegistry.mjs';
 
 const SERVER_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
 
@@ -1448,7 +1449,7 @@ export default function ChallengeFriendDuelCard({
             </a>
 
             <Link
-              href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+              href={FIRST_LESSON_HREF}
               style={{
                 minHeight: 44,
                 padding: '0 16px',

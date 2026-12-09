@@ -98,7 +98,7 @@ test('a reader jumps by page number and returns to their actual last lesson', as
   await expect(page).toHaveURL(/course-1-1\?lesson=lesson-1-1-2$/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').lessonId)).toBe('lesson-1-1-2');
   const pager = page.getByRole('navigation', { name: 'Lesson pages' });
-  await advanceGuestCheckpoint(pager.getByRole('button', { name: 'Next', exact: true }));
+  await advanceGuestCheckpoint(pager.getByRole('button', { name: /^Next\b/ }));
   await expect(page).toHaveURL(/lesson=lesson-1-1-2&step=2$/);
   const topic = await page.locator('article[data-academy-reader] h1').innerText();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_last_visited_v1') || '{}').readerPage)).toBe(2);

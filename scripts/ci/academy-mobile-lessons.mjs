@@ -9,6 +9,7 @@ import { normalizeAcademyCopy } from '../../src/lib/world-copy-policy.mjs';
 import { academyCourseOrder } from '../../src/lib/academy/courseOrder.mjs';
 import { getTransferExample } from '../../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../../src/content/academy/lessonsIndex.js';
+import { bySlotId, topicForLessonId } from '../../src/content/academy/lessonRegistry.mjs';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
 const insensitive = text => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
@@ -102,7 +103,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
   const pages = reader.getByRole('navigation', { name: 'Lesson pages' });
   const teaching = reader.locator('[data-reader-screen="teaching"]');
   const topic = reader.locator('[data-reader-screen]');
-  const next = pages.getByRole('button', { name: 'Next', exact: true });
+  const next = pages.getByRole('button', { name: /^Next\b/ });
   const headings = [];
   const contents = [];
   await expect(teaching.getByRole('heading', { level: 1, name: insensitive(lesson.headline) })).toBeVisible();
@@ -115,7 +116,7 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
     await next.tap();
     await expect(topic).toHaveAttribute('data-reader-page', String(pageNumber + 1));
   }
-  if (lessonId === 'lesson-1-1-1') {
+  if (topicForLessonId(lessonId) === 'meet-the-cards') {
     assert.deepEqual(headings, foundationPages.map(topic => topic.title.toLowerCase()));
   } else {
     let position = 0;
@@ -132,13 +133,14 @@ export async function learnIdeasAndStartPractice(reader, lesson, lessonId) {
 }
 
 // Check the visible controls and poker answers independently of the UI data.
-const openingPracticeAnswers = {
-  'lesson-1-1-1': ['Its rank', 'Hearts', 'The two fours'],
-  'lesson-1-1-2': ['You collect it now', 'They compare their best five cards'],
-  'lesson-1-3-1': ['75 chips', '20 big blinds'],
-  'lesson-1-3-5': ['A tournament', 'A cash game'],
-  'lesson-1-3-2': ['100 chips', '110 chips'],
-};
+// Keyed by lesson topic and resolved to slot ids (lessonRegistry.mjs).
+const openingPracticeAnswers = bySlotId({
+  'meet-the-cards': ['Its rank', 'Hearts', 'The two fours'],
+  'how-a-hand-is-won': ['You collect it now', 'They compare their best five cards'],
+  'count-your-chips': ['75 chips', '20 big blinds'],
+  'choose-a-game-format': ['A tournament', 'A cash game'],
+  'read-a-stack': ['100 chips', '110 chips'],
+});
 
 async function exerciseOpeningPractice(widget, answers) {
   const before = digest(await widget.innerText());
@@ -195,7 +197,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await expect(transferChoices).toHaveCount(example.options.length);
   const complete = progress.completedLessonIds?.includes(meta.id);
   const practiced = complete || (progress.readerPages?.[meta.id] || 1) >= buildLessonReaderPages(lesson).length;
-  const practiceNext = pages.getByRole('button', { name: 'Next', exact: true });
+  const practiceNext = pages.getByRole('button', { name: /^Next\b/ });
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
   await transfer.locator('button[data-option-id="' + ((example.answerIndex + 1) % example.options.length) + '"]').tap();
   await expect(practiceNext).toBeEnabled({ enabled: Boolean(practiced) });
@@ -203,7 +205,7 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   await transfer.locator('button[data-option-id="' + example.answerIndex + '"]').tap();
   await expect(transfer.getByRole('status')).toContainText(normalizeAcademyCopy(example.explanation));
   record.stage = 'check';
-  const finish = pages.getByRole('button', { name: 'Next', exact: true });
+  const finish = pages.getByRole('button', { name: /^Next\b/ });
   await finish.tap();
   const check = reader.locator('[data-reader-screen="check"]');
   await expect(check).toBeVisible();
@@ -277,7 +279,7 @@ async function reviewCompletedLessonTools(page, meta, record, verifiedWidgets) {
 }
 
 async function saveAndVerifyContinuation(page, baseURL, meta, auditUserId, progress) {
-  const finish = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: 'Next', exact: true });
+  const finish = page.getByRole('navigation', { name: 'Lesson pages' }).getByRole('button', { name: /^Next\b/ });
   if (progress.completedLessonIds.includes(meta.id)) {
     assert.equal(progress.userId, auditUserId);
     const next = academyCourseOrder(progress.completedLessonIds, progress.bestScoresByTarget).nextAfter(meta.id).href;

@@ -5,15 +5,21 @@
  * verification URL (/hub/training/academy/verify/[code]), Print Diploma
  * support, and direct graduation bridges into Smarter.Poker's 107 GTO
  * Training Games & Club Arena.
+ *
+ * Shows the graduate's capstone score, perfect exams, courses passed and
+ * Academy Diamonds earned (all read on the server by
+ * certificateDetails.server.mjs) and a one-tap Share Certificate button:
+ * Web Share API first, then a copied link (shareUtils.shareOrCopy).
  * ===========================================================================
  */
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Award, Check, Copy, ExternalLink, Printer, ShieldCheck, Trophy } from 'lucide-react';
+import { Award, Check, Copy, ExternalLink, Printer, Share2, ShieldCheck, Trophy } from 'lucide-react';
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
-import { copyAcademyText } from '../../../lib/academy/shareUtils';
+import { copyAcademyText, shareOrCopy } from '../../../lib/academy/shareUtils';
+import { buildCertificateSharePayload, publicCertificateStats } from '../../../lib/academy/certificateStats.mjs';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import {
@@ -57,10 +63,13 @@ export default function GraduationCertificateCard({
 }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
+  const [shareState, setShareState] = useState('');
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
 
   if (!certificate?.code) return null;
+
+  const stats = publicCertificateStats(certificate);
 
   const verifyPath = `/hub/training/academy/verify/${certificate.code}`;
   const track = GOAL_TRACKS.find((t) => t.id === certificate.goalTrack) || GOAL_TRACKS[0];
@@ -82,6 +91,22 @@ export default function GraduationCertificateCard({
     setCopied(result.ok);
     setCopyError(result.ok ? '' : 'Open Verify Certificate To Select And Copy The Link.');
     if (result.ok) setTimeout(() => setCopied(false), 2200);
+  }
+
+  async function shareCertificate() {
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://smarter.poker';
+    const payload = buildCertificateSharePayload(certificate, origin);
+    if (!payload) return;
+    const result = await shareOrCopy(payload);
+    if (result?.cancelled) return;
+    if (result?.ok) {
+      setShareState(result.method === 'native' ? 'shared' : 'copied');
+      setCopyError('');
+      setTimeout(() => setShareState(''), 2400);
+    } else {
+      setShareState('');
+      setCopyError('Open Verify Certificate To Select And Copy The Link.');
+    }
   }
 
   function handlePrintDiploma() {
@@ -124,23 +149,35 @@ export default function GraduationCertificateCard({
         <strong>Zero-To-Hero Poker Academy</strong> (Rules, Lingo, TDA Casino Etiquette, Preflop &amp; Poker Math, Postflop Tactics, Exploits &amp; Mindset).
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10, marginBottom: 18 }}>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>GRADUATED</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>GRADUATED</div>
           <strong style={{ fontSize: 13.5 }}>{gradDate}</strong>
         </div>
-        {certificate.capstoneScorePct != null && (
+        {stats.capstoneScorePct != null && (
           <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-            <div style={{ fontSize: 12, color: '#94A3B8' }}>CAPSTONE SCORE</div>
-            <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{certificate.capstoneScorePct}%</strong>
+            <div style={{ fontSize: 12, color: '#CBD5E1' }}>CAPSTONE SCORE</div>
+            <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{stats.capstoneScorePct}%</strong>
           </div>
         )}
+        <div data-certificate-stat="courses" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>COURSES PASSED</div>
+          <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{countLabel(stats.coursesPassedCount, 'Course')}</strong>
+        </div>
+        <div data-certificate-stat="perfect" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>PERFECT EXAMS</div>
+          <strong style={{ fontSize: 13.5, color: '#4ADE80' }}>{countLabel(stats.perfectExamCount, 'Perfect Exam')}</strong>
+        </div>
+        <div data-certificate-stat="diamonds" style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>ACADEMY DIAMONDS</div>
+          <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>{countLabel(stats.academyDiamondsEarned, 'Diamond')} Earned</strong>
+        </div>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>GOAL TRACK</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>GOAL TRACK</div>
           <strong style={{ fontSize: 13.5, color: '#00D4FF' }}>{track.name}</strong>
         </div>
         <div style={{ padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(148,163,184,0.16)' }}>
-          <div style={{ fontSize: 12, color: '#94A3B8' }}>BADGES EARNED</div>
+          <div style={{ fontSize: 12, color: '#CBD5E1' }}>BADGES EARNED</div>
           <strong style={{ fontSize: 13.5, color: '#38BDF8' }}>
             {countLabel((certificate.badgesEarned || []).length, 'Badge')}
           </strong>
@@ -148,6 +185,29 @@ export default function GraduationCertificateCard({
       </div>
 
       <div className="sp-academy-diploma-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {showStandaloneActions && <button
+          type="button"
+          onClick={shareCertificate}
+          data-one-tap-share="true"
+          style={{
+            minHeight: 44,
+            padding: '0 16px',
+            borderRadius: 8,
+            border: 'none',
+            background: '#38BDF8',
+            color: '#06101F',
+            fontWeight: 800,
+            fontSize: 13,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          {shareState ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
+          <span>{shareState === 'shared' ? 'Certificate Shared' : shareState === 'copied' ? 'Certificate Link Copied' : 'Share Certificate'}</span>
+        </button>}
+
         {showStandaloneActions && <button
           type="button"
           onClick={handlePrintDiploma}

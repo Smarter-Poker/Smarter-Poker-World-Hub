@@ -74,7 +74,7 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     expect(await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(36);
     const queen = reader.getByRole('img', { name: /^queen of spades$/i });
     expect((await queen.boundingBox())?.width).toBeGreaterThanOrEqual(170);
-    const next = pager.getByRole('button', { name: 'Next', exact: true });
+    const next = pager.getByRole('button', { name: /^Next\b/ });
     const nextBounds = await next.boundingBox();
     expect(nextBounds?.height).toBeGreaterThanOrEqual(48);
     expect(nextBounds && nextBounds.y + nextBounds.height).toBeGreaterThanOrEqual(844 * .9);

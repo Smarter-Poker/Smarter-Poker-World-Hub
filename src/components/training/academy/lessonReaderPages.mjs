@@ -1,31 +1,35 @@
 import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
+import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
+import { overlayStrings } from '../../../content/academy/es/overlay.mjs';
+import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 
 // Table situations without an illustrated board use the actual decision or
-// sequence from the authored worked example.
+// sequence from the authored worked example. Keyed by lesson topic.
 const tableSituations = {
-  'lesson-1-3-5': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
-  'lesson-1-1-5': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
-  'lesson-2-1-3': [['Before the flop', 'You raise'], ['On the flop', 'The caller checks. You bet again.']],
-  'lesson-2-1-5': [['At the table', '“Into the muck”'], ['What it means', 'Into the pile of discarded cards']],
-  'lesson-2-2-2': [['Say it', '“Twelve”'], ['Move it', 'Place the 12-chip bet']],
-  'lesson-2-2-3': [['Ask first', '“How much is the bet?”'], ['Then decide', 'Say “call” to match that amount']],
-  'lesson-2-2-4': [['Player before you', 'Still counting chips'], ['Your turn', 'Act after their decision']],
-  'lesson-2-3-1': [['You folded', 'A seven'], ['Another seven appears', 'Keep your folded card private']],
-  'lesson-2-3-2': [['The bet', '10 chips'], ['Your call', 'Place one visible stack worth 10']],
-  'lesson-2-3-3': [['Action is unclear', 'Leave your cards and chips in place'], ['Next', 'Ask the dealer to confirm the action']],
-  'lesson-2-3-4': [['A player asks', '“How much to call?”'], ['At the table', 'Let the dealer give the price']],
-  'lesson-2-3-5': [['Highlighted seat', 'Your turn'], ['Call 4', 'Match the 4-chip price']],
-  'lesson-2-4-1': [['Before leaving', 'Check the game and waiting list'], ['At the room', 'Follow the check-in instructions']],
-  'lesson-2-4-2': [['The floor', 'Shows you your seat'], ['The dealer', 'Explains when to post your blind']],
-  'lesson-2-4-4': [['The request', '“Run it twice?”'], ['Your response', 'Ask the dealer how the rule works']],
-  'lesson-2-4-5': [['Find', 'Your cards and the button'], ['Read', 'The amount to call']],
-  'lesson-5-1-1': [['Observation 1', 'Joins many pots'], ['Observation 2', 'Rarely raises']],
-  'lesson-5-2-1': [['At 50 / 100 blinds', '2,000 chips = 20 big blinds'], ['At 100 / 200 blinds', '2,000 chips = 10 big blinds']],
-  'lesson-5-3-3': [['Turn decision', 'Call at a good price'], ['River result', 'The draw misses']],
-  'lesson-5-3-4': [['Notice', 'Wanting to win back the last pot'], ['Respond', 'Sit out before the next decision']],
-  'lesson-5-3-5': [['Before play', 'Pick one habit to practice'], ['After play', 'Find one hand where you used it']],
-  'lesson-5-4-1': [['On the flop', 'Position, hand, price'], ['On the turn', 'Update all three before acting']],
+  'choose-a-game-format': [['Cash game', 'Leave between hands'], ['Tournament', 'Play until you finish or the event ends']],
+  'the-five-actions': [['No bet to you', 'Check for 0'], ['Facing 6 chips', 'Call 6 to match']],
+  'name-bets-after-the-flop': [['Before the flop', 'You raise'], ['On the flop', 'The caller checks. You bet again.']],
+  'table-talk': [['At the table', '“Into the muck”'], ['What it means', 'Into the pile of discarded cards']],
+  'bet-in-one-motion': [['Say it', '“Twelve”'], ['Move it', 'Place the 12-chip bet']],
+  'say-what-you-mean': [['Ask first', '“How much is the bet?”'], ['Then decide', 'Say “call” to match that amount']],
+  'protect-your-cards': [['Player before you', 'Still counting chips'], ['Your turn', 'Act after their decision']],
+  'let-each-player-decide': [['You folded', 'A seven'], ['Another seven appears', 'Keep your folded card private']],
+  'move-chips-clearly': [['The bet', '10 chips'], ['Your call', 'Place one visible stack worth 10']],
+  'ask-for-a-ruling': [['Action is unclear', 'Leave your cards and chips in place'], ['Next', 'Ask the dealer to confirm the action']],
+  'keep-the-game-moving': [['A player asks', '“How much to call?”'], ['At the table', 'Let the dealer give the price']],
+  'take-your-seat-online': [['Highlighted seat', 'Your turn'], ['Call 4', 'Match the 4-chip price']],
+  'before-your-first-visit': [['Before leaving', 'Check the game and waiting list'], ['At the room', 'Follow the check-in instructions']],
+  'join-a-live-table': [['The floor', 'Shows you your seat'], ['The dealer', 'Explains when to post your blind']],
+  'optional-rules': [['The request', '“Run it twice?”'], ['Your response', 'Ask the dealer how the rule works']],
+  'rehearse-first-session': [['Find', 'Your cards and the button'], ['Read', 'The amount to call']],
+  'playing-patterns': [['Observation 1', 'Joins many pots'], ['Observation 2', 'Rarely raises']],
+  'cash-games-and-tournaments': [['At 50 / 100 blinds', '2,000 chips = 20 big blinds'], ['At 100 / 200 blinds', '2,000 chips = 10 big blinds']],
+  'review-the-decision': [['Turn decision', 'Call at a good price'], ['River result', 'The draw misses']],
+  'know-when-to-pause': [['Notice', 'Wanting to win back the last pot'], ['Respond', 'Sit out before the next decision']],
+  'prepare-and-reflect': [['Before play', 'Pick one habit to practice'], ['After play', 'Find one hand where you used it']],
+  'hand-checklist': [['On the flop', 'Position, hand, price'], ['On the turn', 'Update all three before acting']],
 };
 
 function illustrations(section) {
@@ -34,50 +38,108 @@ function illustrations(section) {
     .map(key => ({ [key]: section[key] }));
 }
 
-function pagesForSection(section) {
-  const text = [
+const PAGE_TEXT_LIMIT = 280;
+
+function sectionBlocks(section) {
+  return [
     ...(section.paragraphs || []).map(value => ({ type: 'paragraph', text: value })),
     ...(section.bullets || []).map(value => ({ type: 'bullet', text: value })),
   ];
-  const topics = [];
+}
+
+// How many authored blocks each page of a section holds. Measured on the
+// English text, which is the reader authority on the server
+// (readerCheckpoint.server.mjs): a translated lesson reuses this layout so it
+// has the same pages, and the same question pages, in the same order.
+export function sectionPageLayout(section) {
+  const layout = [];
   let size = 0;
-  for (const block of text) {
+  for (const block of sectionBlocks(section)) {
     // Preserve authored paragraphs and individual list items. Combine adjacent
     // small passages while keeping each phone screen readable.
-    if (!topics.length || size + block.text.length > 280 || topics.at(-1).blocks.length >= 3) {
-      topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
+    if (!layout.length || size + block.text.length > PAGE_TEXT_LIMIT || layout.at(-1) >= 3) {
+      layout.push(0);
       size = 0;
     }
-    topics.at(-1).blocks.push(block);
+    layout[layout.length - 1] += 1;
     size += block.text.length;
+  }
+  return layout;
+}
+
+export function lessonReaderLayout(lesson) {
+  return (lesson?.sections || []).map(sectionPageLayout);
+}
+
+function usableLayout(layout, blockCount) {
+  return Array.isArray(layout) && layout.every(n => Number.isInteger(n) && n > 0) &&
+    layout.reduce((sum, n) => sum + n, 0) === blockCount;
+}
+
+function pagesForSection(section, layout, ui) {
+  const text = sectionBlocks(section);
+  const counts = usableLayout(layout, text.length) ? layout : sectionPageLayout(section);
+  const topics = [];
+  let next = 0;
+  for (const count of counts) {
+    topics.push({ kind: 'teaching', title: section.heading, blocks: text.slice(next, next + count) });
+    next += count;
   }
   const visuals = illustrations(section);
   for (const [index, visual] of visuals.entries()) {
     if (!topics[index]) topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
     Object.assign(topics[index], visual);
   }
+  // Narrated card clips (public/academy/foundations) open on the page that
+  // teaches them: the page holding the authored block that starts with `at`.
+  for (const clip of section.clips || []) {
+    const topic = topics.find(page => page.blocks.some(block => block.text.startsWith(clip.at)));
+    if (topic && !topic.videoId) Object.assign(topic, { id: 'clip-' + clip.videoId, videoId: clip.videoId });
+  }
   if (topics.length > 1) {
     for (const [index, topic] of topics.entries()) {
       const opening = topic.blocks[0]?.text.match(/^([^:]{3,65}):\s/)?.[1];
-      topic.topicHeading = opening || `${section.heading} · ${index + 1} Of ${topics.length}`;
+      topic.topicHeading = opening || ui.pageOf(section.heading, index + 1, topics.length);
     }
   }
   return topics;
 }
 
+// The opening page illustration, with the Spanish reader extras applied when
+// the lesson carries them (es/readerExtras.es.mjs). Cards and seats stay.
+function openingIllustration(lesson, topic) {
+  const base = introIllustration(lesson.id) ||
+    { situation: topic && Object.hasOwn(tableSituations, topic) ? tableSituations[topic] : undefined };
+  const extras = lesson.reader;
+  if (!extras) return base;
+  const out = { ...base };
+  if (out.cards && typeof extras.introCaption === 'string' && extras.introCaption.trim()) {
+    out.cards = { ...out.cards, caption: extras.introCaption };
+  }
+  if (out.situation && Array.isArray(extras.situation)) out.situation = overlayStrings(out.situation, extras.situation);
+  if (out.tableHighlight && extras.introTableHighlight) {
+    out.tableHighlight = overlayStrings(out.tableHighlight, extras.introTableHighlight, 'tableHighlight');
+  }
+  return out;
+}
+
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
-  const pages = lesson.id === 'lesson-1-1-1' ? foundationPages.map(topic => ({
+  const topic = topicForLessonId(lesson.id);
+  const ui = academyUi(lesson.lang);
+  const foundations = lesson.reader?.foundationPages
+    ? overlayStrings(foundationPages, lesson.reader.foundationPages) : foundationPages;
+  const pages = topic === 'meet-the-cards' ? foundations.map(topic => ({
     kind: 'teaching', id: topic.id, title: topic.title, copy: topic.body,
     examples: topic.examples, videoId: topic.videoId,
   })) : [
     {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
-      ...(introIllustration(lesson.id) || { situation: tableSituations[lesson.id] }),
+      ...openingIllustration(lesson, topic),
     },
-    ...sections.flatMap(pagesForSection),
-    ...(lesson.workedExample ? [{ kind: 'teaching', title: 'At the Table', copy: lesson.workedExample }] : []),
+    ...sections.flatMap((section, index) => pagesForSection(section, lesson.readerLayout?.[index], ui)),
+    ...(lesson.workedExample ? [{ kind: 'teaching', title: ui.atTheTable, copy: lesson.workedExample }] : []),
   ];
   const practice = lesson.transferExample;
   if (practice) pages.push({
@@ -97,34 +159,28 @@ export function resolveLessonReaderPage(raw, count) {
   return Number.isSafeInteger(number) ? Math.max(1, Math.min(count, number)) : 1;
 }
 
-const seatNames = { BTN: 'button', SB: 'small blind', BB: 'big blind', CO: 'cutoff', UTG: 'under the gun',
-  'UTG+1': 'one seat after under the gun', 'UTG+2': 'two seats after under the gun', LJ: 'lojack', HJ: 'hijack', MP: 'middle position' };
-const rankNames = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: 'ten' };
-const suitNames = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
-function sayCard(code) {
-  const rank = code.slice(0, -1);
-  return (rankNames[rank] || rank) + ' of ' + suitNames[code.slice(-1)];
-}
+const sayCard = code => cardAccessibleName(code);
 
-export function readerPageNarration(page) {
+export function readerPageNarration(page, lang = 'en') {
+  const ui = academyUi(lang);
   const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
   for (const example of page.examples || []) {
     parts.push(example.label, example.cards.map(sayCard).join(', '), example.note);
   }
-  const groups = Array.isArray(page.cards) ? [['Cards shown', page.cards]]
-    : [['Your cards', page.cards?.hero], ['Shared cards', page.cards?.board], ['Opponent’s cards', page.cards?.villain]];
+  const groups = Array.isArray(page.cards) ? [[ui.cardsShown, page.cards]]
+    : [[ui.yourCards, page.cards?.hero], [ui.sharedCards, page.cards?.board], [ui.opponentCards, page.cards?.villain]];
   for (const [label, cards] of groups) {
     if (cards?.length) parts.push(label + ': ' + cards.map(sayCard).join(', '));
   }
   if (page.cards?.caption) parts.push(page.cards.caption);
   for (const chip of page.chips || []) {
-    parts.push([chip.label, chip.count == null ? 'denomination ' + chip.denomination : chip.count + ' chips worth ' + chip.denomination + ' each'].filter(Boolean).join(', '));
+    parts.push([chip.label, chip.count == null ? ui.chipDenomination(chip.denomination) : ui.chipCount(chip.count, chip.denomination)].filter(Boolean).join(', '));
   }
   if (page.situation) parts.push(...page.situation.flat());
   if (page.tableHighlight) {
     const { label, active, seats, note } = page.tableHighlight;
-    const highlighted = (active || seats || []).map(seat => seatNames[seat] || seat);
-    parts.push(label, highlighted.length ? 'Highlighted seats: ' + highlighted.join(' and ') : '', note);
+    const highlighted = (active || seats || []).map(seat => ui.seatNames[seat] || seat);
+    parts.push(label, highlighted.length ? ui.highlightedSeats + highlighted.join(lang === 'es' ? ' y ' : ' and ') : '', note);
   }
   if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result, page.mathBox.ruleOf4And2);
   if (page.question) parts.push(...page.question.options);

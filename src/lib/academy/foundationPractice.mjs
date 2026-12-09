@@ -1,21 +1,23 @@
 import { resolveShowdown } from './showdownEvaluator.js';
+import { requireLessonIdForTopic } from '../../content/academy/lessonRegistry.mjs';
 
+// Each drill names the lesson it practices by topic (lessonRegistry.mjs).
 export const FOUNDATION_DRILLS = {
   showdown: {
-    title: 'Your First Showdown', lesson: 'lesson-1-2-3', hero: ['As', 'Kd'], opponent: ['Qh', 'Js'],
+    title: 'Your First Showdown', lesson: requireLessonIdForTopic('best-five-cards'), hero: ['As', 'Kd'], opponent: ['Qh', 'Js'],
     board: ['Ac', 'Qd', '8h', '6s', '2c'], pot: 12,
     prompt: 'Both players checked the river. Turn over the hands and compare each player’s best five cards.',
     reason: 'Your ace pairs the ace on the table. Their queen pairs the queen on the table. A pair of aces beats a pair of queens.',
   },
   check: {
-    title: 'Check Your Big Blind', lesson: 'lesson-1-1-5', hero: ['8h', '5c'], board: [], flop: ['Kd', '6s', '2h'],
+    title: 'Check Your Big Blind', lesson: requireLessonIdForTopic('the-five-actions'), hero: ['8h', '5c'], board: [], flop: ['Kd', '6s', '2h'],
     pot: 4, prompt: 'The blinds are 1 and 2. You posted 2. The small blind added 1 to match you. How can you see the flop for free?',
     choices: [['check', 'Check · Add 0'], ['raise', 'Raise To 4 · Add 2']],
     correct: 'check', reason: 'You already matched the highest bet. Checking keeps both players in and puts no more chips into the pot.',
     alternative: 'Raising to 4 is legal, but it costs you another 2. The opponent calls those 2 in this example.',
   },
   fold: {
-    title: 'Make a Good Fold', lesson: 'lesson-1-1-5', hero: ['Qh', 'Jh'], opponent: ['As', 'Ad'],
+    title: 'Make a Good Fold', lesson: requireLessonIdForTopic('the-five-actions'), hero: ['Qh', 'Jh'], opponent: ['As', 'Ad'],
     board: ['Kd', '7h', '2h', '4s'], river: '9h', pot: 20, bet: 60,
     prompt: 'Your opponent goes all-in for 60 into a pot of 20. You have 60 left. You think you need a heart to win. Which decision keeps those chips?',
     choices: [['fold', 'Fold · Add 0'], ['call', 'Call · Add 60']], correct: 'fold',
@@ -23,13 +25,13 @@ export const FOUNDATION_DRILLS = {
     alternative: 'Calling risks your last 60. If only a heart helps, about 20% of river cards help. That falls short of the roughly 43% you need.',
   },
   split: {
-    title: 'Share a Split Pot', lesson: 'lesson-1-2-4', hero: ['2h', '3d'], opponent: ['5s', '6d'],
+    title: 'Share a Split Pot', lesson: requireLessonIdForTopic('break-a-tie'), hero: ['2h', '3d'], opponent: ['5s', '6d'],
     board: ['As', 'Ks', 'Qs', 'Js', 'Ts'], pot: 24,
     prompt: 'Both players stayed to the river. Turn over their cards and decide who gets the 24 chips.',
     reason: 'The five shared spades make an ace-high straight flush for both players. Neither player can improve it with a private card. Each gets 12 of the 24 chips.',
   },
   uncalled: {
-    title: 'Return an Uncalled Bet', lesson: 'lesson-1-3-4', hero: ['Ah', 'Kd'],
+    title: 'Return an Uncalled Bet', lesson: requireLessonIdForTopic('what-all-in-means'), hero: ['Ah', 'Kd'],
     board: ['Ac', '9s', '4h', '7d', '2c'], pot: 12, bet: 20,
     prompt: 'The pot held 12. You bet 20 on the river and the other player folded. How much of your own bet comes back uncalled?',
     choices: [['twelve', '12 Chips'], ['twenty', '20 Chips'], ['all', '32 Chips']], correct: 'twenty',

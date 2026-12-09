@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 import { FIRST_TABLE_SKILLS, firstTableFreePlayHref, firstTableLessonHref, firstTableProgress } from '../../../lib/academy/firstTablePath.mjs';
 import styles from './AcademyCourse.module.css';
+import { academyScrollBehavior } from './reducedMotion.mjs';
 
 export default function FirstTablePath({ confirmedLessons, signedIn, courseOrder }) {
   const { saved, finished } = firstTableProgress(confirmedLessons || []);
@@ -14,7 +15,7 @@ export default function FirstTablePath({ confirmedLessons, signedIn, courseOrder
       if (event?.detail === 'first-table') {
         setOpen(true);
         requestAnimationFrame(() => {
-          sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+          sectionRef.current?.scrollIntoView?.({ behavior: academyScrollBehavior(), block: 'start' });
         });
       }
     }

@@ -155,7 +155,7 @@ test('lesson-3-2-2: the UTG lists count to the printed 6-max and 9-max percentag
   assert.ok(Math.abs(comboCount(six) - printedCombos) <= 15, `6-max UTG counts to ${comboCount(six)} combos`);
 
   // The hands the lesson says are missing from UTG are missing.
-  const missingText = bullet(lesson, 0, 'Notice what is MISSING');
+  const missingText = bullet(lesson, 0, 'Notice what is missing');
   for (const h of handsIn(missingText.slice(0, missingText.indexOf('and low offsuit')))) {
     assert.ok(!six.has(h), `${h} is described as missing from UTG`);
   }

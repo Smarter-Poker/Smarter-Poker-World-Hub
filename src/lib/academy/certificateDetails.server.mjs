@@ -1,3 +1,8 @@
+import { summarizeAcademyMilestones } from './certificateStats.mjs';
+
+/** Most milestone rows read for one graduate (an Academy holds well under 100). */
+export const CERTIFICATE_MILESTONE_READ_LIMIT = 500;
+
 export async function loadCertificateDetails(supabase, enrollment) {
   const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
     supabase
@@ -16,8 +21,10 @@ export async function loadCertificateDetails(supabase, enrollment) {
       .maybeSingle(),
     supabase
       .from('academy_milestones')
-      .select('badge_slug')
-      .eq('user_id', enrollment.user_id),
+      .select('milestone_key, badge_slug, diamonds_awarded')
+      .eq('user_id', enrollment.user_id)
+      .order('awarded_at', { ascending: true })
+      .limit(CERTIFICATE_MILESTONE_READ_LIMIT),
   ]);
 
   if (profileRes.error) throw profileRes.error;
@@ -25,6 +32,9 @@ export async function loadCertificateDetails(supabase, enrollment) {
   if (milestonesRes.error) throw milestonesRes.error;
 
   const profile = profileRes.data || {};
+  const milestoneRows = milestonesRes.data || [];
+  // Public counts only: never the keys, dates or reasons themselves.
+  const stats = summarizeAcademyMilestones(milestoneRows);
   const displayName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
 
   return {
@@ -35,7 +45,10 @@ export async function loadCertificateDetails(supabase, enrollment) {
     goalTrack: enrollment.goal_track,
     bestStreakDays: enrollment.best_streak_days || 0,
     capstoneScorePct: capstoneRes.data?.score_pct ?? null,
-    badgesEarned: (milestonesRes.data || []).map((m) => m.badge_slug),
+    badgesEarned: milestoneRows.map((m) => m.badge_slug),
+    perfectExamCount: stats.perfectExamCount,
+    coursesPassedCount: stats.coursesPassedCount,
+    academyDiamondsEarned: stats.academyDiamondsEarned,
     issuer: 'Smarter.Poker Training Academy',
   };
 }

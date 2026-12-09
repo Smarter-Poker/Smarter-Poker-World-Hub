@@ -67,6 +67,7 @@ import * as storePracticeRunMod from '../src/lib/academy/storePracticeRun.mjs';
 import * as courseLabResultMod from '../src/lib/academy/courseLabResult.mjs';
 
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
+import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -104,6 +105,7 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('storePracticeRun')) return storePracticeRunMod;
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
+    if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');
@@ -621,7 +623,10 @@ test('1b. course quizzes and perfect exams pay their Diamond bonus once per targ
 test('1c. the Academy reward ladder matches the Diamond catalog and its SQL rows', () => {
   const { REWARDS } = diamondRewardsMod;
   const { ACADEMY_BONUS_REWARDS, academyDiamondRewardTotal } = curriculumMod;
-  const sql = fs.readFileSync(new URL('../supabase/migrations/20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql', import.meta.url), 'utf8');
+  const sql = [
+    '20261208213100_academy_bonus_reward_catalog_and_lesson_order.sql',
+    '20261209231000_academy_felt_lab_champion_reward.sql',
+  ].map(file => fs.readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')).join('\n');
   for (const reward of Object.values(ACADEMY_BONUS_REWARDS)) {
     const entry = REWARDS[reward.actionKey];
     assert.equal(entry?.diamonds, reward.diamonds);
@@ -629,7 +634,7 @@ test('1c. the Academy reward ladder matches the Diamond catalog and its SQL rows
     assert.equal(entry.countsTowardDailyCap, false);
     assert.match(sql, new RegExp(`\\('${reward.actionKey}',\\s*${reward.diamonds},`));
   }
-  assert.deepEqual(academyDiamondRewardTotal(), { milestones: 300, courses: 100, perfect: 60, total: 460 });
+  assert.deepEqual(academyDiamondRewardTotal(), { milestones: 300, courses: 100, perfect: 60, labs: 25, total: 485 });
 });
 
 test('2. lab-run.js advances America/Chicago streak, summarizeAcademyLabRuns reports labActiveToday, and generateCertificateCode uses Chicago year', async () => {
@@ -1446,7 +1451,10 @@ test('official assessments require preceding lessons and quizzes on fetch and su
   }
   const bank = questionBankMod.getAssessmentQuestions('course_quiz', course.id);
   const answers = bank.map(q => ({ questionId: q.id, selectedOptionId: q.correctOptionId }));
-  for (const [type, target] of [['course_quiz', course.id], ['course_testout', course.id], ['phase_exam', 'phase-1'], ['capstone', 'capstone']]) {
+  // A test-out is offered only for the course being read (course 1-1 here), so
+  // a later course's test-out is refused like any out-of-order assessment.
+  const laterCourse = curriculumMod.ACADEMY_PHASES[0].courses[1];
+  for (const [type, target] of [['course_quiz', course.id], ['course_testout', laterCourse.id], ['phase_exam', 'phase-1'], ['capstone', 'capstone']]) {
     assert.equal((await exam(type, target)).statusCode, 409);
     assert.equal((await exam(type, target, answers)).statusCode, 409);
   }

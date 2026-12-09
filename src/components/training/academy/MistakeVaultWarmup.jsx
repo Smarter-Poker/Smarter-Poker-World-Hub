@@ -3,6 +3,11 @@
  * ═══════════════════════════════════════════════════════════════════════════
  * Adaptive Spaced-Repetition 2-Minute Brain Warm-Up powered by
  * academy_review_queue (Leitner Boxes 1 -> 4: 1d, 3d, 7d, 14d).
+ *
+ * When the learner's most recent lesson is known (`recentStudy`: a lesson id
+ * or { courseId, phaseId }), due cards whose review lesson is in that course
+ * or phase are counted in the header, shown first and labelled
+ * "From The Lessons You Just Finished" (src/lib/academy/recentStudyFocus.mjs).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -14,8 +19,15 @@ import AcademyLessonCard from './AcademyLessonCard';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { authedFetch } from '../../../lib/authUtils';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import {
+  RECENT_LESSONS_LABEL,
+  orderWarmupQuestions,
+  recentQuestionIds,
+  resolveRecentStudyScope,
+} from '../../../lib/academy/recentStudyFocus.mjs';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+import AcademyChoiceMark, { ACADEMY_VISUALLY_HIDDEN } from './AcademyChoiceMark';
 
 const LEITNER_BOX_LABELS = Object.freeze({
   1: 'Box 1 · 1d',
@@ -69,7 +81,7 @@ function WarmupVisual({ visual, fourColorDeck = true, colorBlindDeck = false }) 
   );
 }
 
-export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], onCompleted }) {
+export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], recentStudy = null, onCompleted }) {
   const haptic = useHaptics();
   const [prefs] = useAcademyPrefs();
   const [active, setActive] = useState(false);
@@ -92,6 +104,11 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
     return map;
   }, [dueReviews]);
 
+  const recentIds = useMemo(
+    () => recentQuestionIds(dueReviews, resolveRecentStudyScope(recentStudy)),
+    [dueReviews, recentStudy]
+  );
+
   if (dueCount == null && !active) return null;
   if (dueCount === 0 && !active) {
     return <p role="status">No Mistake Vault Cards Are Due For Review.</p>;
@@ -113,7 +130,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
           snapshot[q.id] = reviewBoxByQuestionId.get(q.id) || 1;
         }
         setStartingBoxByQid(snapshot);
-        setQuestions(data.questions);
+        setQuestions(orderWarmupQuestions(data.questions, dueReviews, resolveRecentStudyScope(recentStudy)));
         setActive(true);
       } else {
         setError('All Caught Up! No Overdue Review Cards Right Now.');
@@ -182,6 +199,11 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
             <span style={{ fontSize: 13, color: '#CBD5E1' }}>
               Spaced Repetition Surfaces Earlier Missed Spots Right Before You Forget Them.
             </span>
+            {recentIds.size > 0 && (
+              <span data-recent-lessons="true" style={{ display: 'block', marginTop: 4, fontSize: 13, fontWeight: 700, color: '#86EFAC' }}>
+                {countLabel(recentIds.size, 'Card')} {RECENT_LESSONS_LABEL}, Shown First
+              </span>
+            )}
           </div>
         </div>
 
@@ -222,6 +244,11 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
       <AcademySpotHelp href="/hub/poker-academy" label={q.id} excerpt={q.prompt} />
                                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: '#F8FAFC', flex: '1 1 240px' }}>
+                    {recentIds.has(q.id) && (
+                      <span data-recent-lessons="true" style={{ display: 'block', marginBottom: 4, fontSize: 12, fontWeight: 800, color: '#86EFAC' }}>
+                        {RECENT_LESSONS_LABEL}
+                      </span>
+                    )}
                     {idx + 1}. {q.prompt}
                   </div>
                   <span
@@ -244,7 +271,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
                   fourColorDeck={Boolean(prefs?.fourColorDeck)}
                   colorBlindDeck={Boolean(prefs?.colorBlindDeck)}
                 />
-                <div style={{ display: 'grid', gap: 6 }}>
+                <div role="group" aria-label={`Answers For Question ${idx + 1}`} style={{ display: 'grid', gap: 6 }}>
                   {q.options.map((opt) => {
                     const selected = answers[q.id] === opt.id;
                     return (
@@ -267,9 +294,13 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
                           textAlign: 'left',
                           fontSize: 13,
                           cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
                         }}
                       >
-                        {opt.label}
+                        <AcademyChoiceMark selected={selected} />
+                        <span style={{ minWidth: 0 }}>{opt.label}</span>
                       </button>
                     );
                   })}
@@ -299,7 +330,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
 
       {active && graded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          <div style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
+          <div role="status" aria-live="polite" style={{ fontWeight: 800, color: '#4ADE80', fontSize: 14 }}>
             Warm-Up Complete: {graded.correctCount}/{graded.totalCount} ({graded.scorePct}%)
           </div>
           {graded.results.map((r) => {
@@ -330,7 +361,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], o
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ color: '#F8FAFC' }}>{r.prompt}</strong>
+                    <strong style={{ color: '#F8FAFC' }}><span style={ACADEMY_VISUALLY_HIDDEN}>{r.isCorrect ? 'Correct: ' : 'Missed: '}</span>{r.prompt}</strong>
                     <span
                       style={{
                         padding: '2px 8px',

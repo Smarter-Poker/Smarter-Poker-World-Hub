@@ -122,3 +122,12 @@ export function prepareClubArenaGraduationHandoff({
 
   return payload;
 }
+
+// End-of-phase table hand-off: see ./phaseTableHandoff.mjs.
+export {
+  PHASE_PRACTICE_SESSION_HANDS,
+  FELT_LAB_PRACTICE_PATH,
+  buildPhasePracticeSessionHref,
+  phaseTableHandoff,
+  phaseExamPracticeCta,
+} from './phaseTableHandoff.mjs';

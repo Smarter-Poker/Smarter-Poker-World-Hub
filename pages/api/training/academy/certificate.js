@@ -5,6 +5,11 @@
  *   - Public verification mode: GET ?code=SP-Z2H-2026-XXXXXX
  *   - Authenticated self mode: GET with Bearer token
  * Never fabricates a certificate; only returns rows where graduated_at IS NOT NULL.
+ * The certificate carries public counts read on the server from the graduate's
+ * own academy_milestones (perfectExamCount, coursesPassedCount,
+ * academyDiamondsEarned) beside the capstone score; never milestone keys,
+ * award dates or reasons. The OpenGraph diploma reads this endpoint so the
+ * shared image prints the same verified numbers.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 

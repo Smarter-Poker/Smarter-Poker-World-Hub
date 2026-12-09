@@ -65,7 +65,9 @@ test('all one hundred transfer questions have different worked retries in both p
 
 test('all introductions are illustrated, all dealt cards are legal, and narration includes every group and quantity', () => {
   const catalog = lessons.map(buildLessonReaderPages);
-  assert.equal(catalog.slice(1).flat().length, 1127);
+  // Pinned page count; recomputed whenever lesson content deliberately changes (2026-12-09: lesson 1 slimmed, range shorthand and age rule added;
+  // wave 3 style sweep of Phase 3 prose re-split five lessons' pages, net one fewer).
+  assert.equal(catalog.slice(1).flat().length, 1132);
   for (const [opening, ...rest] of catalog) {
     assert.ok(opening.examples?.length || opening.situation || opening.cards || opening.chips || opening.tableHighlight || opening.mathBox);
     for (const page of [opening, ...rest]) {
@@ -100,10 +102,19 @@ test('all introductions are illustrated, all dealt cards are legal, and narratio
   assert.deepEqual([result.winner, result.playerA.categoryName, result.playerB.categoryName], ['A','One Pair','One Pair']);
 });
 
+// The 14 narrated card clips: six open lesson 1 (cards, deal, best five and the
+// pair preview); the eight hand-ranking clips open on the course 1.2 pages that
+// teach those hands.
+const CARD_CLIP_LESSONS = ['lesson-1-1-1', 'lesson-1-2-1', 'lesson-1-2-2', 'lesson-1-2-3', 'lesson-1-2-4', 'lesson-1-2-5'];
+const cardClipPages = () => CARD_CLIP_LESSONS.flatMap(id =>
+  buildLessonReaderPages(ALL_LESSON_CONTENT[id]).filter(page => page.videoId).map(page => ({ lessonId: id, page })));
+
 test('the opening demonstrations have real MP4 media and synchronized bilingual captions', () => {
-  const pages = buildLessonReaderPages(ALL_LESSON_CONTENT['lesson-1-1-1']);
-  const clips = [...new Set(pages.map(page => page.videoId).filter(Boolean))];
+  const clips = [...new Set(cardClipPages().map(({ page }) => page.videoId))];
   assert.equal(clips.length, 14);
+  const onDisk = readdirSync(new URL('../public/academy/foundations/', import.meta.url))
+    .filter(name => name.endsWith('.mp4')).map(name => name.slice(0, -4));
+  assert.deepEqual([...onDisk].sort(), [...clips].sort(), 'every narrated card clip is wired to a reader page');
   for (const id of clips) {
     const base = '../public/academy/foundations/' + id;
     const mp4 = readFileSync(new URL(base + '.mp4', import.meta.url));
@@ -148,5 +159,38 @@ test('all three players activate authored Spanish cue times and every clip has v
     assert.ok(english.length, name);
     assert.ok(spanish.every(([start, end], i) => start < end && (!i || spanish[i-1][1] <= start)), name);
     assert.equal(spanish.at(-1)[1], english.at(-1)[1], name);
+  }
+});
+
+test('lesson 1 teaches only the deck, the deal and the best five, and course 1.2 owns every hand ranking', () => {
+  const lesson = ALL_LESSON_CONTENT['lesson-1-1-1'];
+  const pages = buildLessonReaderPages(lesson);
+  assert.ok(pages.length >= 6 && pages.length <= 9, `lesson 1 has ${pages.length} reader pages`);
+  assert.ok(lesson.durationMin >= 4 && lesson.durationMin <= 7, `lesson 1 lasts ${lesson.durationMin} minutes`);
+  const lessonOne = pages.map(page => [page.title, page.copy, ...(page.examples || []).map(example => example.note)].join(' ')).join(' ').toLowerCase();
+  for (const later of ['two pair', 'three of a kind', 'straight', 'flush', 'full house', 'four of a kind', 'quads', 'royal', ' set ', 'trips', 'kicker']) {
+    assert.ok(!lessonOne.includes(later) || (later === 'flush' && /five cards of one suit/.test(lessonOne)), `lesson 1 must leave ${later.trim()} to course 1.2`);
+  }
+  for (const needed of ['52 cards', '13 ranks', 'ten is written as t', 'lowest card', 'no suit ranks above another', 'two private cards', 'five shared cards', 'five-card', 'pair', 'course 1.2']) {
+    assert.ok(lessonOne.includes(needed), `lesson 1 must still teach: ${needed}`);
+  }
+  const check = lesson.quickCheck;
+  assert.ok(check.options[check.answerIndex] && check.cards.hero.length === 2 && check.cards.board.length === 5);
+  const courseTwo = ['lesson-1-2-1', 'lesson-1-2-2', 'lesson-1-2-3', 'lesson-1-2-4', 'lesson-1-2-5']
+    .map(id => JSON.stringify(ALL_LESSON_CONTENT[id].sections)).join(' ').toLowerCase();
+  for (const hand of ['high card', 'one pair', 'two pair', 'three of a kind', 'set', 'trips', 'straight', 'flush', 'full house',
+    'four of a kind', 'straight flush', 'royal flush', 'wheel', 'playing the board', 'not the color', 'rank of the three first']) {
+    assert.ok(courseTwo.includes(hand), `course 1.2 must teach ${hand}`);
+  }
+  const placed = cardClipPages().filter(({ lessonId }) => lessonId !== 'lesson-1-1-1');
+  assert.deepEqual(placed.map(({ page }) => page.videoId).sort(),
+    ['flush', 'full-house', 'high-card', 'quads', 'straight', 'straight-flush', 'three-kind', 'two-pair']);
+  const labels = { 'high-card': 'high card', 'two-pair': 'two pair', 'three-kind': 'pocket pair', straight: 'straight:',
+    flush: 'flush:', 'full-house': 'full house:', quads: 'four of a kind', 'straight-flush': 'straight flush:' };
+  for (const { page } of placed) {
+    assert.ok(page.blocks.some(block => block.text.toLowerCase().includes(labels[page.videoId])), `${page.videoId} opens on the page that teaches it`);
+  }
+  for (const id of CARD_CLIP_LESSONS.slice(1)) for (const section of ALL_LESSON_CONTENT[id].sections) for (const clip of section.clips || []) {
+    assert.ok(buildLessonReaderPages(ALL_LESSON_CONTENT[id]).some(page => page.videoId === clip.videoId), `${id}: clip ${clip.videoId} lost its page`);
   }
 });

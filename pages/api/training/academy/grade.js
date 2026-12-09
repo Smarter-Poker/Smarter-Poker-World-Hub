@@ -2,7 +2,12 @@
  * POST /api/training/academy/grade
  * ═══════════════════════════════════════════════════════════════════════════
  * Server-authoritative blind grader for all Academy assessments:
- *   - placement, course_quiz, phase_exam, capstone, warmup
+ *   - placement, course_quiz, course_testout, phase_exam, capstone, warmup
+ *
+ * Course test-out: the official course quiz questions, graded here at 90%.
+ * Offered once per course, only for the course the learner is reading. A pass
+ * counts as the course quiz pass and credits the course's lessons (written
+ * below, server-side). A miss records the attempt and nothing else.
  *
  * Responsibilities:
  *   1. Grades exclusively against questionBank.server.js (client never supplies scores).
@@ -48,7 +53,15 @@ import {
 } from '../../../../src/lib/academy/academyEngine.server.js';
 import { loadAcademyProgressSnapshot } from './progress.js';
 
-import { loadReaderEnrollment, loadReaderOrder, outOfOrder } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import {
+  creditTestedOutLessons, loadReaderEnrollment, loadReaderOrder, outOfOrder, testOutEligibility,
+} from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+
+// The Spanish question text is loaded only for a lang=es request.
+function loadCourseLanguageKit(deps) {
+  return deps.courseLanguageKit ? Promise.resolve(deps.courseLanguageKit)
+    : import('../../../../src/content/academy/es/assessmentLanguage.mjs');
+}
 
 let _supabase = null;
 function getSupabase() {
@@ -59,6 +72,12 @@ function getSupabase() {
     );
   }
   return _supabase;
+}
+
+// The installed receipt function predates test-outs and refuses them with
+// 22023; a missing function is 42883 (SQL) or PGRST202 (PostgREST).
+function testOutReceiptUnavailable(error) {
+  return ['22023', '42883', 'PGRST202'].includes(String(error?.code || ''));
 }
 
 const ACADEMY_ENROLLMENT_COLUMNS = 'user_id, current_phase, current_day, highest_unlocked_phase, goal_track, placement_completed, placement_score_pct, streak_days, best_streak_days, streak_shields, last_activity_date, started_at, graduated_at, certificate_code, updated_at';
@@ -103,6 +122,19 @@ export function createAcademyGradeHandler(deps = {}) {
       return res.status(409).json({ success: false, code: 'ACADEMY_READER_ACCOUNT_CHANGED',
         error: 'Reopen this assessment under the current account.' });
     }
+    // lang=es returns Spanish prompts, options, captions and explanations in
+    // the graded results. The stored attempt and the grading stay English and
+    // id-based; nothing here changes what is correct.
+    const lang = typeof body.lang === 'string' && body.lang.trim().toLowerCase() === 'es' ? 'es' : 'en';
+    const forLearner = async (gradedPayload) => {
+      if (lang !== 'es') return gradedPayload;
+      try {
+        const kit = await loadCourseLanguageKit(deps);
+        return kit.localizeGradedPayload(gradedPayload, lang, await kit.loadSpanishQuestions());
+      } catch {
+        return gradedPayload; // Spanish text unavailable: the results read in English.
+      }
+    };
     const assessmentType = String(body.assessmentType || body.type || '').trim();
     const rawTargetId = String(body.targetId || assessmentType).trim();
     const targetId = assessmentType === 'capstone' ? CAPSTONE_EXAM.id :
@@ -116,7 +148,15 @@ export function createAcademyGradeHandler(deps = {}) {
     if (!['placement', 'warmup'].includes(assessmentType)) {
       const { order, scores } = await loadReaderOrder(supabase, user.id);
       unfinishedAward = scores[targetId]?.pendingFinalization === true;
-      if (assessmentType === 'course_testout' || !order.canTakeAssessment(targetId)) {
+      if (assessmentType === 'course_testout') {
+        const validId = typeof body.submissionId === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(body.submissionId);
+        const receiptId = validId ? officialSubmissionReceiptId(user.id, assessmentType, targetId,
+          ACADEMY_QUESTION_BANK_VERSION, body.submissionId) : null;
+        const enrolled = await loadReaderEnrollment(supabase, user.id, 'highest_unlocked_phase');
+        const blocked = await testOutEligibility(supabase, user.id, {
+          order, courseId: targetId, highestUnlockedPhase: enrolled.highest_unlocked_phase, receiptId });
+        if (blocked) return res.status(blocked.status).json(blocked.data);
+      } else if (!order.canTakeAssessment(targetId)) {
         const blocked = outOfOrder(order.next);
         return res.status(blocked.status).json(blocked.data);
       }
@@ -229,7 +269,7 @@ export function createAcademyGradeHandler(deps = {}) {
       if (!unfinishedAward) {
         const progress = await (deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot)(supabase, user.id);
         return res.status(200).json({ success: true, authority: ACADEMY_PROVENANCE.authority,
-          attemptId: recordedPass.id, graded, placementResult: null, milestoneAwarded: null,
+          attemptId: recordedPass.id, graded: await forLearner(graded), placementResult: null, milestoneAwarded: null,
           testedOutLessonIds: [], progress });
       }
     }
@@ -290,8 +330,9 @@ export function createAcademyGradeHandler(deps = {}) {
 
     const queueMap = new Map((existingQueueRows || []).map((row) => [row.question_id, row]));
     const queueUpserts = [];
+    const failedTestOut = assessmentType === 'course_testout' && !graded.passed;
 
-    for (const r of graded.results) {
+    for (const r of (failedTestOut ? [] : graded.results)) {
       const existing = queueMap.get(r.questionId);
       if (replayed && existing?.updated_at && Date.parse(existing.updated_at) >= Date.parse(gradedAt)) continue;
       if (assessmentType === 'warmup') {
@@ -504,10 +545,35 @@ export function createAcademyGradeHandler(deps = {}) {
     // and the next pass of the same assessment pays it.
     const rewardsAwarded = milestoneAwarded ? [milestoneAwarded] : [];
     for (const reward of bonusRewardsForAssessment(assessmentType, targetId, graded)) {
-      const { data: held, error: heldErr } = await supabase.from('academy_milestones')
+      const { data: heldRow, error: heldErr } = await supabase.from('academy_milestones')
         .select('id, diamonds_awarded').eq('user_id', user.id).eq('milestone_key', reward.milestoneKey).maybeSingle();
       if (heldErr) throw heldErr;
+      let held = heldRow;
       if (held && Number(held.diamonds_awarded) > 0) continue;
+      let receiptFirstTime = null;
+      if (!held && assessmentType === 'course_testout') {
+        // A test-out records its receipt before any Diamonds move. Until the
+        // receipt function accepts test-outs (20261209220000), nothing is paid
+        // and the reward stays pending for the next pass of this course quiz.
+        const { data: firstTime, error: recordErr } = await supabase.rpc('record_academy_reward_milestone', {
+          p_user_id: user.id, p_attempt_id: attemptRow.id, p_milestone_key: reward.milestoneKey,
+          p_badge_slug: reward.badgeSlug, p_diamonds_awarded: 0, p_award_reason: 'pending',
+        });
+        if (recordErr) {
+          if (!testOutReceiptUnavailable(recordErr)) throw recordErr;
+          rewardsAwarded.push({ milestoneKey: reward.milestoneKey, badgeSlug: reward.badgeSlug, badgeName: reward.badgeName,
+            diamondsAwarded: 0, awardReason: 'pending', firstTime: false });
+          continue;
+        }
+        if (typeof firstTime !== 'boolean') throw new Error('Missing Academy reward receipt');
+        receiptFirstTime = firstTime;
+        const { data: recorded, error: recordedErr } = await supabase.from('academy_milestones')
+          .select('id, diamonds_awarded').eq('user_id', user.id).eq('milestone_key', reward.milestoneKey).maybeSingle();
+        if (recordedErr) throw recordedErr;
+        if (!recorded) throw new Error('Missing Academy reward receipt');
+        if (Number(recorded.diamonds_awarded) > 0) continue;
+        held = recorded;
+      }
       let awardedDiamonds = 0;
       let awardReason = 'pending';
       const canAward = deps.serviceRoleConfigured !== undefined
@@ -544,10 +610,14 @@ export function createAcademyGradeHandler(deps = {}) {
         const { error } = await supabase.from('academy_milestones')
           .update({ diamonds_awarded: awardedDiamonds, award_reason: awardReason }).eq('id', held.id);
         if (error) throw error;
+      } else if (receiptFirstTime !== null && awardReason !== 'pending') {
+        const { error } = await supabase.from('academy_milestones')
+          .update({ award_reason: awardReason }).eq('id', held.id).eq('diamonds_awarded', 0);
+        if (error) throw error;
       }
-      if (!held || awardedDiamonds > 0) {
+      if (!held || awardedDiamonds > 0 || receiptFirstTime) {
         rewardsAwarded.push({ milestoneKey: reward.milestoneKey, badgeSlug: reward.badgeSlug, badgeName: reward.badgeName,
-          diamondsAwarded: awardedDiamonds, awardReason, firstTime: !held });
+          diamondsAwarded: awardedDiamonds, awardReason, firstTime: receiptFirstTime ?? !held });
       }
     }
 
@@ -573,6 +643,17 @@ export function createAcademyGradeHandler(deps = {}) {
       }
     }
 
+    // A passed test-out completes this course's lessons for ordering, written
+    // here by the grading service. Repeating it on a replay is harmless.
+    let testedOutLessonIds = [];
+    if (assessmentType === 'course_testout' && graded.passed) {
+      testedOutLessonIds = await creditTestedOutLessons(supabase, user.id, targetId, gradedAt);
+    }
+    // A missed test-out is a one-time check, not a study sheet: it reports the
+    // score and concept gaps, and the course quiz keeps its questions unseen.
+    const gradedForLearner = assessmentType === 'course_testout' && !graded.passed
+      ? { ...graded, results: [] } : graded;
+
     const loadSnapshot = deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot;
     const snapshot = await loadSnapshot(supabase, user.id);
 
@@ -580,11 +661,11 @@ export function createAcademyGradeHandler(deps = {}) {
       success: true,
       authority: ACADEMY_PROVENANCE.authority,
       attemptId: attemptRow?.id || null,
-      graded,
+      graded: await forLearner(gradedForLearner),
       placementResult,
       milestoneAwarded,
       rewardsAwarded,
-      testedOutLessonIds: [],
+      testedOutLessonIds,
       progress: snapshot,
     });
   } catch (error) {

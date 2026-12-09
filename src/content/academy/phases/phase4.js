@@ -2,7 +2,7 @@
  * ZERO-TO-HERO POKER ACADEMY - PHASE 4 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
  * Phase 4: Postflop Mastery (Days 17-23)
- * Courses 4.1 to 4.4 | Lessons lesson-4-1-1 through lesson-4-4-5 (20 lessons)
+ * Courses 4.1 to 4.4 | 20 lessons keyed by topic; lessonRegistry.mjs places each one
  *
  * Course order (each lesson builds only on what came before):
  *   4.1 Read the flop: what you hold, board texture, who the board favors, ranges.
@@ -62,8 +62,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
   // COURSE 4.1: READ THE FLOP
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-4-1-1': {
-    id: 'lesson-4-1-1',
+  'what-the-flop-gave-you': {
     phaseNumber: 4,
     headline: 'What Did the Flop Give You?',
     summary:
@@ -137,8 +136,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-1-2': {
-    id: 'lesson-4-1-2',
+  'read-the-flop': {
     phaseNumber: 4,
     headline: 'Read the Flop',
     summary:
@@ -209,8 +207,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-1-3': {
-    id: 'lesson-4-1-3',
+  'paired-and-single-suit-boards': {
     phaseNumber: 4,
     headline: 'Spot Paired and Single-Suit Boards',
     summary:
@@ -275,8 +272,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-1-4': {
-    id: 'lesson-4-1-4',
+  'strongest-possible-hand': {
     phaseNumber: 4,
     headline: 'Who Can Have the Strongest Hand?',
     summary:
@@ -334,8 +330,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-1-5': {
-    id: 'lesson-4-1-5',
+  'groups-of-hands': {
     phaseNumber: 4,
     headline: 'Think in Groups of Hands',
     summary:
@@ -401,8 +396,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
   // COURSE 4.2: BETTING AFTER THE FLOP
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-4-2-1': {
-    id: 'lesson-4-2-1',
+  'bet-with-a-purpose': {
     phaseNumber: 4,
     headline: 'Give Your Bet a Purpose',
     summary:
@@ -462,8 +456,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-2-2': {
-    id: 'lesson-4-2-2',
+  'small-flop-bet': {
     phaseNumber: 4,
     headline: 'Try a Small Flop Bet',
     summary:
@@ -528,8 +521,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-2-3': {
-    id: 'lesson-4-2-3',
+  'larger-bet': {
     phaseNumber: 4,
     headline: 'When a Larger Bet Makes Sense',
     summary:
@@ -590,8 +582,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-2-4': {
-    id: 'lesson-4-2-4',
+  'check-behind': {
     phaseNumber: 4,
     headline: 'Check Behind',
     summary:
@@ -652,8 +643,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-2-5': {
-    id: 'lesson-4-2-5',
+  'several-opponents': {
     phaseNumber: 4,
     headline: 'Play Against Several Opponents',
     summary:
@@ -711,8 +701,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
   // COURSE 4.3: WHEN TO BET, CHECK OR FOLD
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-4-3-1': {
-    id: 'lesson-4-3-1',
+  'bet-again': {
     phaseNumber: 4,
     headline: 'Decide Whether to Bet Again',
     summary:
@@ -772,8 +761,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-3-2': {
-    id: 'lesson-4-3-2',
+  'build-a-pot': {
     phaseNumber: 4,
     headline: 'Build a Pot With a Strong Hand',
     summary:
@@ -785,7 +773,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Bet Your Strong Hands Early',
         paragraphs: [
-          'When beginners flop a set, like 7♠ 7♥ on K♦ 7♣ 4♠, they often check to avoid scaring anyone away. Checking strong hands to trap opponents is called slow-playing, and it is usually a mistake.',
+          'When beginners flop a set, like 7♠ 7♥ on K♦ 7♣ 4♠, they often check to avoid scaring anyone away. Checking a strong hand to lure opponents in is called slow-playing, and it is usually a mistake.',
           'Pots grow quickly when each bet is a share of a bigger pot. Start with 6 big blinds in the pot. Bet 4 on the flop, 10 on the turn and 25 on the river, each about two-thirds to three-quarters of the pot. If you are called each time, the pot ends at 84. Check the flop and make the same-sized bets on the turn (4) and river (10), and it ends at only 34.',
         ],
         bullets: [
@@ -829,8 +817,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-3-3': {
-    id: 'lesson-4-3-3',
+  'small-river-value-bet': {
     phaseNumber: 4,
     headline: 'Find a Small River Value Bet',
     summary:
@@ -889,8 +876,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-3-4': {
-    id: 'lesson-4-3-4',
+  'medium-hand-control': {
     phaseNumber: 4,
     headline: 'Keep a Medium Hand Manageable',
     summary:
@@ -946,8 +932,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-3-5': {
-    id: 'lesson-4-3-5',
+  'big-raise-reconsider': {
     phaseNumber: 4,
     headline: 'Reconsider After a Big Raise',
     summary:
@@ -1011,8 +996,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
   // COURSE 4.4: THE TURN, BLUFFS AND THE RIVER
   // ═════════════════════════════════════════════════════════════════════════
 
-  'lesson-4-4-1': {
-    id: 'lesson-4-4-1',
+  'read-the-turn-card': {
     phaseNumber: 4,
     headline: 'Read the Turn Card',
     summary:
@@ -1072,8 +1056,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-4-2': {
-    id: 'lesson-4-4-2',
+  'bluff-with-a-draw': {
     phaseNumber: 4,
     headline: 'Bluff With a Draw',
     summary:
@@ -1132,8 +1115,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-4-3': {
-    id: 'lesson-4-4-3',
+  'bluff-candidate': {
     phaseNumber: 4,
     headline: 'Choose a Bluff Candidate',
     summary:
@@ -1193,8 +1175,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-4-4': {
-    id: 'lesson-4-4-4',
+  'who-to-bluff': {
     phaseNumber: 4,
     headline: 'Choose Who to Bluff',
     summary:
@@ -1253,8 +1234,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-4-4-5': {
-    id: 'lesson-4-4-5',
+  'decide-on-the-river': {
     phaseNumber: 4,
     headline: 'Decide on the River',
     summary:

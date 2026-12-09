@@ -125,6 +125,9 @@ const reachableRouteOverrides: Record<string, string> = {
   // The quiz page resolves only authored topic slugs; the generic "sample"
   // placeholder correctly renders its not-found state without a world footer.
   '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
+  // Course 2 resolves only its authored unit and assessment ids; "sample" 404s.
+  '/hub/training/academy/course-2/[unitId]': '/hub/training/academy/course-2/unit-a',
+  '/hub/training/academy/course-2/exam/[examId]': '/hub/training/academy/course-2/exam/c2-unit-a',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never

@@ -157,7 +157,7 @@ test('resolveAcademyDeckStyle and getSuitPalette support 4color, 2color, and col
   );
 
   const cbClubsLight = getSuitPalette('c', true, true, true);
-  assert.equal(cbClubsLight.fg, '#0D9488');
+  assert.equal(cbClubsLight.fg, '#0F766E');
   assert.equal(cbClubsLight.bg, '#CCFBF1');
   assert.equal(cbClubsLight.symbol, '♣');
 
@@ -166,8 +166,8 @@ test('resolveAcademyDeckStyle and getSuitPalette support 4color, 2color, and col
   assert.equal(cbDiamondsLight.bg, '#BFDBFE');
 
   const cbHeartsLight = getSuitPalette('h', true, true, true);
-  assert.equal(cbHeartsLight.fg, '#DC2626');
-  assert.equal(cbHeartsLight.bg, '#FECACA');
+  assert.equal(cbHeartsLight.fg, '#B91C1C');
+  assert.equal(cbHeartsLight.bg, '#FEE2E2');
 
   const cbSpadesLight = getSuitPalette('s', true, true, true);
   assert.equal(cbSpadesLight.fg, '#0F172A');
@@ -453,11 +453,11 @@ test('TableCard renders zero-network CVD-safe faces in colorblind mode and prese
 
   assert.equal(COLORBLIND_SUIT.s.color, '#0F172A');
   assert.equal(COLORBLIND_SUIT.s.badge, 'S');
-  assert.equal(COLORBLIND_SUIT.h.color, '#DC2626');
+  assert.equal(COLORBLIND_SUIT.h.color, '#B91C1C');
   assert.equal(COLORBLIND_SUIT.h.badge, 'H');
   assert.equal(COLORBLIND_SUIT.d.color, '#1D4ED8');
   assert.equal(COLORBLIND_SUIT.d.badge, 'D');
-  assert.equal(COLORBLIND_SUIT.c.color, '#0D9488');
+  assert.equal(COLORBLIND_SUIT.c.color, '#0F766E');
   assert.equal(COLORBLIND_SUIT.c.badge, 'C');
 
   const tenSpadesHtml = ReactDOMServer.renderToStaticMarkup(
@@ -472,9 +472,9 @@ test('TableCard renders zero-network CVD-safe faces in colorblind mode and prese
   assert.match(tenSpadesHtml, /2px solid #0F172A/i);
 
   for (const [card, hex, pip, badge] of [
-    ['Ah', '#DC2626', '♥', 'H'],
+    ['Ah', '#B91C1C', '♥', 'H'],
     ['Kd', '#1D4ED8', '♦', 'D'],
-    ['Qc', '#0D9488', '♣', 'C'],
+    ['Qc', '#0F766E', '♣', 'C'],
   ]) {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(TableCard, { card, deckStyle: 'colorblind' })

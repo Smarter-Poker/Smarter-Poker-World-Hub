@@ -1,12 +1,15 @@
 import { getLessonMetaById } from '../../content/academy/curriculum.js';
+import { requireLessonIdForTopic } from '../../content/academy/lessonRegistry.mjs';
 
 export const FIRST_TABLE_HOME = '/hub/poker-academy#first-table';
+// The first-table path, in path order. Each step names its lesson by topic
+// (lessonRegistry.mjs), so it follows the lesson to any slot.
 export const FIRST_TABLE_SKILLS = Object.freeze([
-  { id: 'lesson-1-1-3', label: 'Find the dealer button and blinds' },
-  { id: 'lesson-1-4-2', label: 'Know when it is your turn' },
-  { id: 'lesson-1-1-5', label: 'Choose a legal action' },
-  { id: 'lesson-1-1-4', label: 'Follow the community cards' },
-  { id: 'lesson-1-2-3', label: 'Identify the winning hand' },
+  { id: requireLessonIdForTopic('find-button-and-blinds'), label: 'Find the dealer button and blinds' },
+  { id: requireLessonIdForTopic('whose-turn-is-it'), label: 'Know when it is your turn' },
+  { id: requireLessonIdForTopic('the-five-actions'), label: 'Choose a legal action' },
+  { id: requireLessonIdForTopic('follow-the-deal'), label: 'Follow the community cards' },
+  { id: requireLessonIdForTopic('best-five-cards'), label: 'Identify the winning hand' },
 ]);
 
 export function firstTableLessonHref(id) {

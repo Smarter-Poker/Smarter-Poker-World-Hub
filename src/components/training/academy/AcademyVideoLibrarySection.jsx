@@ -3,7 +3,8 @@ import AcademyCopy from './AcademyCopy';
 import Link from 'next/link';
 import { Check, ChevronRight, Play, Video } from 'lucide-react';
 import { ALL_LESSONS } from '../../../content/academy/curriculum';
-import lessonVideos from '../../../content/academy/lessonVideos.json';
+import lessonVideoClips from '../../../content/academy/lessonVideos.json';
+import { withClipLessonIds } from '../../../content/academy/lessonVideoLessons.mjs';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
 import {
   TOTAL_ACADEMY_VIDEOS,
@@ -13,6 +14,8 @@ import {
   markVideoWatched,
 } from '../../../lib/academy/videoProgress';
 import styles from './AcademyVideos.module.css';
+
+const lessonVideos = withClipLessonIds(lessonVideoClips);
 
 const CATEGORIES = [
   'Academy Intros & Graduation',

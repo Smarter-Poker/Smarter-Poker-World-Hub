@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { lessonIdForTopic } from '../src/content/academy/lessonRegistry.mjs';
+import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('the pause lesson tells a learner where to get help with problem gambling', () => {
-  const phase5 = read('src/content/academy/phases/phase5.js');
-  const start = phase5.indexOf("id: 'lesson-5-3-4'");
-  const end = phase5.indexOf("id: 'lesson-5-3-5'");
-  assert.ok(start > 0 && end > start);
-  const lesson = phase5.slice(start, end);
+  // The lesson is found by topic (lessonRegistry.mjs), wherever it is taught.
+  const id = lessonIdForTopic('know-when-to-pause');
+  assert.ok(id);
+  const { transferExample: _practice, ...authored } = getLessonContent(id);
+  const lesson = JSON.stringify(authored);
   assert.match(lesson, /1-800-GAMBLER/);
   assert.match(lesson, /afford to lose/);
   assert.match(lesson, /self-exclusion/);

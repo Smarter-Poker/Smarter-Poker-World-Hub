@@ -41,8 +41,8 @@ async function gotoReady(page: Page, url: string) {
 
 const lessonReader = (page: Page) => page.locator('article[data-academy-reader]');
 const lessonPages = (page: Page) => lessonReader(page).getByRole('navigation', { name: 'Lesson pages' });
-const nextPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Next', exact: true });
-const previousPage = (page: Page) => lessonPages(page).getByRole('button', { name: 'Previous', exact: true });
+const nextPage = (page: Page) => lessonPages(page).getByRole('button', { name: /^Next\b/ });
+const previousPage = (page: Page) => lessonPages(page).getByRole('button', { name: /^Previous\b/ });
 const screen = (page: Page, stage: 'teaching' | 'practice' | 'check') =>
   lessonReader(page).locator(`[data-reader-screen="${stage}"]`);
 const checkChoices = (page: Page) => screen(page, 'check').locator('button[aria-pressed]');
@@ -714,10 +714,10 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(previousPage(page)).toBeDisabled();
     await expect(screen(page, 'teaching').getByRole('heading', { name: 'Meet The Cards', level: 1 })).toBeVisible();
     const teaching = screen(page, 'teaching');
+    // Lesson 1 is the deck, the deal, the best five of seven and a one-page
+    // preview of the hand ladder. Every hand ranking is taught in course 1.2.
     expect(foundationPages.map(topic => topic.id)).toEqual([
-      'read-card', 'ranks', 'suits', 'deal', 'best-five', 'both-private-cards', 'play-the-board',
-      'high-card', 'pair', 'two-pair', 'three-kind', 'trips', 'straight', 'ace-in-a-straight',
-      'flush', 'full-house', 'quads', 'straight-flush', 'royal-flush',
+      'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
     ]);
     for (const [index, topic] of foundationPages.entries()) {
       await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
@@ -744,8 +744,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await transfer.getByRole('button', { name: /^the two queens$/i }).click();
     await expect(transfer.getByRole('status')).toContainText(/both queens carry the letter Q/i);
     await nextPage(page).click();
-    await expect(screen(page, 'check')).toContainText(/which three cards make your set/i);
-    await expect(screen(page, 'check').getByRole('button', { name: /both private eights and the shared eight/i })).toBeVisible();
+    await expect(screen(page, 'check')).toContainText(/which cards make your hand/i);
+    await expect(screen(page, 'check').getByRole('button', { name: /the best five of all seven cards/i })).toBeVisible();
     const menu = await openMenuSection(page, 'Practice Tools');
     const practice = menu.getByRole('region', { name: 'Practice: Read A Card And Find A Pair' });
     await expect(practice).toBeVisible();
@@ -1241,7 +1241,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     const exam = page.getByRole('article', { name: 'Assessment' });
     const turns = exam.getByRole('navigation', { name: 'Assessment pages' });
-    const advance = turns.getByRole('button', { name: 'Next', exact: true });
+    const advance = turns.getByRole('button', { name: /^Next\b/ });
     await expect(turns.getByRole('button')).toHaveText(['Previous', 'Next']);
     await expect(advance).toBeDisabled();
     const back = turns.getByRole('button', { name: 'Previous' });
@@ -1425,7 +1425,8 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
 test('World Hub Academy home connects Training Games, the practice table and study roadmaps', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoReady(page, `${BASE}/hub/training`);
+  // The Poker Academy card lives on the Training Games My Study Plan tab.
+  await gotoReady(page, `${BASE}/hub/training?tab=plan`);
   await page.getByRole('link', { name: 'Open Poker Academy', exact: true }).click();
   await expect(page).toHaveURL(/\/hub\/poker-academy$/);
   const navigation = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
@@ -1866,7 +1867,8 @@ test('a guest continues through both opening lessons and can resume sign-in from
 
 test('entering Poker Academy clears the global signup prompt already showing on Training', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await gotoReady(page, BASE + '/hub/training');
+  // The Poker Academy card lives on the Training Games My Study Plan tab.
+  await gotoReady(page, BASE + '/hub/training?tab=plan');
   const openAcademy = page.getByRole('link', { name: 'Open Poker Academy', exact: true });
   await expect(openAcademy).toBeVisible();
   await expect(async () => {
@@ -1944,14 +1946,14 @@ test('quiz flags survive a reload and identify the exact questions in the graded
   }, MOCK_UID);
   await gotoReady(page, BASE + '/hub/training/academy/exam/course-1-1');
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
-  const next = article.getByRole('button', { name: 'Next', exact: true });
+  const next = article.getByRole('button', { name: /^Next\b/ });
   const menu = await openCourseMenu(page);
   await menu.getByRole('button', { name: 'Flag For Review', exact: true }).click();
   await menu.getByRole('button', { name: 'Close Course Menu' }).click();
   await article.getByRole('button', { name: /The Button \(BTN\)/i }).click();
   await next.click();
   await page.reload();
-  await article.getByRole('button', { name: 'Previous', exact: true }).click();
+  await article.getByRole('button', { name: /^Previous\b/ }).click();
   await openCourseMenu(page);
   await expect(menu.getByRole('button', { name: 'Flagged', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await menu.getByRole('button', { name: 'Close Course Menu' }).click();
@@ -1988,7 +1990,7 @@ test('a passed final exam can retry its certificate without grading the exam twi
   });
   await gotoReady(page, BASE + '/hub/training/academy/exam/capstone');
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
-  const next = article.getByRole('button', { name: 'Next', exact: true });
+  const next = article.getByRole('button', { name: /^Next\b/ });
   for (let i = 0; i < 2; i += 1) {
     await article.getByRole('group').getByRole('button').first().click();
     await next.click();
@@ -2043,7 +2045,7 @@ test('reopening a quiz keeps earned answers and a reported question link respect
   const article = page.getByRole('article', { name: 'Assessment', exact: true });
   await expect(article.getByRole('heading')).toHaveText(/which seat acts last/i);
   await article.getByRole('button', { name: /The Button \(BTN\)/ }).click();
-  await article.getByRole('button', { name: 'Next', exact: true }).click();
+  await article.getByRole('button', { name: /^Next\b/ }).click();
   await expect(article.getByRole('heading')).toHaveText(/what math/i);
   const reopened = await context.newPage();
   await installMockAuthAndAcademyRoutes(reopened, MOCK_UID, 'course-1-1');
@@ -2300,7 +2302,7 @@ test.describe('Installed Academy reader', () => {
     expect((await reader.goto(bookmark))?.status()).toBe(200);
     await expect(reader.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
     await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
-    await reader.getByRole('button', { name: 'Next', exact: true }).click();
+    await reader.getByRole('button', { name: /^Next\b/ }).click();
     await expect(reader.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
     await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
       cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(13);

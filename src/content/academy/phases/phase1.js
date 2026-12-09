@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PHASE 1 LESSONS (THE ABSOLUTE BASICS)
  * ═══════════════════════════════════════════════════════════════════════════
- * All 20 lessons (lesson-1-1-1 through lesson-1-4-5) covering Courses 1.1 to 1.4.
+ * The 20 lessons written for Courses 1.1 to 1.4. Keyed by topic; lessonRegistry.mjs places each one.
  * Plain JS, NO JSX - safe to import from Next.js pages, API routes, and Node.
  *
  * Smarter.Poker is play-credit only with no real-money gambling.
@@ -15,43 +15,41 @@ import { withTransferExamples } from '../transferExamples.js';
 
 export const PHASE_1_LESSONS = withTransferExamples({
   // ─── COURSE 1.1: CARDS, BLINDS AND YOUR FIRST HAND ────────────────────────
-  'lesson-1-1-1': {
-    id: 'lesson-1-1-1',
+  'meet-the-cards': {
     phaseNumber: 1,
     headline: 'Meet the Cards',
     summary:
-      'Read the rank and suit of a card. Then use your two private cards and the five shared cards to build and name a five-card Hold’em hand.',
+      'Read the rank and suit of a card. Then see how your two private cards and the five shared cards make one five-card Hold’em hand.',
     workedExample:
-      'You hold 8♦ 8♣. The five shared cards are K♠ 8♥ 4♦ 2♣ 9♥. Both private eights and the shared eight form a set. The king and nine fill the other two places in your five-card hand.',
-    durationMin: 14,
+      'You hold A♣ 4♦. The five shared cards are A♥ K♠ K♦ 7♣ 2♠. Keep your ace, the shared ace, both kings and the seven. Your four and the shared two are left out of your five-card hand.',
+    durationMin: 6,
     sections: foundationPages.map(page => ({
       heading: page.title,
       paragraphs: [page.body, ...page.examples.filter(example => example.note).map(example => example.note)],
       cards: page.examples[page.examples.length - 1].cards,
     })),
     keyTakeaways: [
-      'A deck has 52 cards: 13 ranks, from 2 up to ace, in each of four suits. No suit ranks above another.',
-      'Choose five cards from the seven available. You can use both private cards, one, or neither.',
-      'Hand names climb from high card and one pair up to the royal flush. Course 1.2 practices the full ladder.',
+      'A deck has 52 cards: 13 ranks, from 2 up to ace, in each of four suits. Ten is written as T. No suit ranks above another.',
+      'You get two private cards and share five cards on the board. Your hand is the best five of those seven, using both, one or neither of your private cards.',
+      'Hands rank on a ladder from weakest to strongest. A pair is the first step up, and Course 1.2 teaches the whole ladder.',
     ],
     mythBuster: {
       myth: 'I have to use both of my private cards.',
       truth: 'Your best five can include zero, one or two private cards.',
     },
-    beginnerTrap: 'Four consecutive ranks are one card short of a straight. Count all five before naming the hand.',
-    proTip: 'Name the five cards you are keeping. For a pair, say the two matching ranks first.',
-    lingoSlugs: ['suited', 'offsuit', 'set', 'trips', 'wheel'],
+    beginnerTrap: 'Hearts and diamonds are both red. Read the shape on the card, not its color, before you name its suit.',
+    proTip: 'Name the five cards you are keeping out loud, highest rank first.',
+    lingoSlugs: ['rank', 'suit', 'flop', 'turn', 'river'],
     quickCheck: {
-      prompt: 'You hold two eights on K♠ 8♥ 4♦ 2♣ 9♥. Which three cards make your set?',
-      cards: { hero: ['8d', '8c'], board: ['Ks', '8h', '4d', '2c', '9h'] },
-      options: ['Both private eights and the shared eight', 'One private eight and the king and nine', 'The shared eight and the king and nine'],
+      prompt: 'You hold A♣ 4♦. The five shared cards are A♥ K♠ K♦ 7♣ 2♠. Which cards make your hand?',
+      cards: { hero: ['Ac', '4d'], board: ['Ah', 'Ks', 'Kd', '7c', '2s'] },
+      options: ['The best five of all seven cards', 'All seven cards', 'Only your two private cards'],
       answerIndex: 0,
-      feedback: 'Your pocket pair, 8♦ 8♣, combines with 8♥ to make three eights. The king and nine complete the five-card hand.',
+      feedback: 'You choose from seven cards, two private and five shared, and your hand is always the best five of them: A♣ A♥ K♠ K♦ 7♣.',
     },
   },
 
-  'lesson-1-1-2': {
-    id: 'lesson-1-1-2',
+  'how-a-hand-is-won': {
     phaseNumber: 1,
     headline: 'How a Hand Is Won',
     summary:
@@ -99,8 +97,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-3': {
-    id: 'lesson-1-1-3',
+  'find-button-and-blinds': {
     phaseNumber: 1,
     headline: 'Find the Button and Blinds',
     summary:
@@ -158,7 +155,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       'Forgetting to post your blind at a live table. Watch the button: when it sits one or two seats to your right, a blind is due from you before the cards come out.',
     proTip:
       'Before you look at your cards, find the button and say which seats post the blinds. It takes two seconds and helps you know when your turn is coming.',
-    lingoSlugs: ['dealer-button', 'small-blind', 'big-blind', 'ante'],
+    lingoSlugs: ['blinds', 'dealer-button', 'small-blind', 'big-blind', 'ante'],
     quickCheck: {
       prompt: "The big blind is 2. You already posted it and someone raises to 6. How many more chips would you call?",
       options: [
@@ -172,8 +169,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-4': {
-    id: 'lesson-1-1-4',
+  'follow-the-deal': {
     phaseNumber: 1,
     headline: 'Follow the Deal',
     summary:
@@ -244,8 +240,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-1-5': {
-    id: 'lesson-1-1-5',
+  'the-five-actions': {
     phaseNumber: 1,
     headline: 'Check, Bet, Call, Raise or Fold',
     summary:
@@ -272,7 +267,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         bullets: [
           'Fold: give up your cards. You put in nothing more, and any chips you already put in stay in the pot.',
           'Call: put in just enough to match the current bet. Calling only the big blind before the flop is called limping.',
-          'Raise: match the bet and add more, so everyone else must put in more to stay. A raise has a minimum size, which course 1.3 shows you how to work out. In no-limit Hold’em the most you can raise is every chip you have.',
+          'Raise: match the bet and add more, so everyone else must put in more to stay. A raise has a minimum size, which Course 1.3 shows you how to work out. In no-limit Hold’em the most you can raise is every chip you have.',
         ],
       },
       {
@@ -315,20 +310,19 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.2: WHICH HAND WINS? ────────────────────────────────────────
-  'lesson-1-2-1': {
-    id: 'lesson-1-2-1',
+  'spot-a-pair': {
     phaseNumber: 1,
     headline: 'Spot a Pair',
     summary:
       'Two cards of one rank make a pair. Any pair beats high card, two pair beats one pair, and three of a kind beats two pair.',
     workedExample:
       'Compare a pair of threes with ace-high. Start with the hand category. The pair wins even though the ace is the highest single card.',
-    durationMin: 5,
+    durationMin: 6,
     sections: [
       {
         heading: 'The Four Most Common Hands',
         paragraphs: [
-          'In lesson 1 you met every hand name. Course 1.2 puts them in order so you can judge any showdown. Start with the four hands you will make most often.',
+          'In lesson 1 you saw that hands climb a ladder, with a pair one step above no pair. Course 1.2 teaches every step of that ladder so you can judge any showdown. Start with the four hands you will make most often.',
           'Every poker hand is exactly five cards. When your hand is one pair, the other three cards still count. Those leftover cards are called kickers, and they can decide a close showdown.',
         ],
         bullets: [
@@ -343,6 +337,10 @@ export const PHASE_1_LESSONS = withTransferExamples({
           villain: ['Ks', '7d'],
           caption: 'Three of a kind (8-8-8-K-7) beats two pair (K-K-7-7-8).',
         },
+        clips: [
+          { at: 'High card (weakest):', videoId: 'high-card' },
+          { at: 'Two pair:', videoId: 'two-pair' },
+        ],
       },
       {
         heading: 'Set or Trips: Two Names for Three of a Kind',
@@ -355,6 +353,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'Trips: one card in your hand plus a pair on the board.',
           'Between two three-of-a-kind hands, the higher rank wins: three nines beat three eights.',
         ],
+        clips: [{ at: 'With a pocket pair', videoId: 'three-kind' }],
       },
     ],
     keyTakeaways: [
@@ -384,15 +383,14 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-2': {
-    id: 'lesson-1-2-2',
+  'stronger-hands': {
     phaseNumber: 1,
     headline: 'Recognize the Stronger Hands',
     summary:
       'A straight uses five ranks in a row. A flush uses five cards of one suit. A full house combines three of one rank with two of another.',
     workedExample:
       'One player has five hearts. Another has five ranks in a row in different suits. The flush beats the straight.',
-    durationMin: 5,
+    durationMin: 7,
     sections: [
       {
         heading: 'The Six Stronger Hands',
@@ -401,10 +399,10 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Straight: five ranks in a row in mixed suits. 9♠ 8♦ 7♣ 6♥ 5♠ is a nine-high straight. The higher top card wins.',
-          'Flush: five cards of one suit that do not run in order. A♥ J♥ 9♥ 5♥ 2♥ is an ace-high flush. Compare the highest card first, then the next, down to the fifth.',
-          'Full house: three of one rank plus two of another. K♠ K♦ K♣ 6♥ 6♠ is kings full of sixes. Compare the three-of-a-kind part first.',
-          'Four of a kind, also called quads: all four cards of one rank plus a kicker, as in J♠ J♥ J♦ J♣ A♠.',
-          'Straight flush: five cards in a row, all of one suit, as in 8♦ 7♦ 6♦ 5♦ 4♦.',
+          'Flush: five cards of one suit that do not run in order. A♥ J♥ 9♥ 5♥ 2♥ is an ace-high flush. Hearts and diamonds are both red, so match the shape on each card, not the color. Compare the highest card first, then the next, down to the fifth.',
+          'Full house: three of one rank plus two of another. K♠ K♦ K♣ 6♥ 6♠ is kings full of sixes: say the rank of the three first, then the rank of the pair. Compare the three-of-a-kind part first.',
+          'Four of a kind, also called quads: all four cards of one rank plus a kicker, as in J♠ J♥ J♦ J♣ A♠. The deck holds one jack in each suit, so quads use every one of them.',
+          'Straight flush: five cards in a row, all of one suit, as in 8♦ 7♦ 6♦ 5♦ 4♦. It is a straight and a flush in the same five cards, so it beats four of a kind.',
           'Royal flush: the ace-high straight flush, as in A♠ K♠ Q♠ J♠ T♠. No hand beats it.',
         ],
         cards: {
@@ -413,6 +411,13 @@ export const PHASE_1_LESSONS = withTransferExamples({
           villain: ['Qh', 'Qd'],
           caption: 'A royal flush (A♠ K♠ Q♠ J♠ T♠) beats the opponent’s set of queens.',
         },
+        clips: [
+          { at: 'Straight:', videoId: 'straight' },
+          { at: 'Flush:', videoId: 'flush' },
+          { at: 'Full house:', videoId: 'full-house' },
+          { at: 'Four of a kind', videoId: 'quads' },
+          { at: 'Straight flush:', videoId: 'straight-flush' },
+        ],
       },
       {
         heading: 'Comparing Two Full Houses or Two Flushes',
@@ -453,8 +458,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-3': {
-    id: 'lesson-1-2-3',
+  'best-five-cards': {
     phaseNumber: 1,
     headline: 'Pick Your Best Five Cards',
     summary:
@@ -521,8 +525,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-4': {
-    id: 'lesson-1-2-4',
+  'break-a-tie': {
     phaseNumber: 1,
     headline: 'Break a Tie',
     summary:
@@ -584,8 +587,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-2-5': {
-    id: 'lesson-1-2-5',
+  'where-an-ace-fits': {
     phaseNumber: 1,
     headline: 'Where an Ace Fits',
     summary:
@@ -617,7 +619,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         paragraphs: [
           'Does a wheel in spades beat a wheel in hearts? No. Suits never break ties, so two identical straights split the pot. The only exception is when one player’s five cards are all one suit, because that hand is a straight flush.',
           'Can six cards in a row beat a five-card straight? A hand is only ever five cards, so use the highest five in the run. On 8-7-6-5-2 with 9-4 in your hand, your hand is a nine-high straight, 9-8-7-6-5.',
-          'That completes the hand rankings. Course 1.3 moves from cards to chips: counting your stack, sizing a legal raise and handling an all-in.',
+          'That completes the hand rankings. Course 1.3 moves from cards to chips: counting your stack, sizing a legal raise and what happens when a player bets every chip they have.',
         ],
         bullets: [
           'A♠ 2♠ 3♠ 4♠ 5♠ is a straight flush, sometimes called a steel wheel.',
@@ -653,8 +655,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.3: CHIPS, RAISES AND ALL-IN ───────────────────────────────
-  'lesson-1-3-1': {
-    id: 'lesson-1-3-1',
+  'count-your-chips': {
     phaseNumber: 1,
     headline: 'Count Your Chips',
     summary:
@@ -677,7 +678,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Measure Your Stack in Big Blinds',
         paragraphs: [
-          'You met the big blind in course 1.1: the larger forced bet. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
+          'You met the big blind in Course 1.1: the larger forced bet. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
         ],
         bullets: [
           '40 chips ÷ a 2-chip big blind = 20 big blinds.',
@@ -709,8 +710,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-2': {
-    id: 'lesson-1-3-2',
+  'read-a-stack': {
     phaseNumber: 1,
     headline: 'Read a Stack at a Glance',
     summary:
@@ -739,7 +739,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Read the Other Stacks Too',
         paragraphs: [
-          'Before you bet, glance at the stacks of the other players still in the hand. Nobody can win or lose more in one hand than the chips they started it with, so a small stack across from you limits what is really at stake. The all-in lesson later in this course shows how that works.',
+          'Before you bet, glance at the stacks of the other players still in the hand. Nobody can win or lose more in one hand than the chips they started it with, so a small stack across from you limits what is really at stake. A later lesson in this course shows how that works when a player bets every chip they have.',
           'Smarter.Poker uses play credits, never real money, so you can practice reading stacks over hundreds of hands before you sit down in a live game.',
         ],
         bullets: [
@@ -775,8 +775,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-3': {
-    id: 'lesson-1-3-3',
+  'size-a-legal-raise': {
     phaseNumber: 1,
     headline: 'Size a Legal Raise',
     summary:
@@ -843,8 +842,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-4': {
-    id: 'lesson-1-3-4',
+  'what-all-in-means': {
     phaseNumber: 1,
     headline: 'What All-In Means',
     summary:
@@ -921,8 +919,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-3-5': {
-    id: 'lesson-1-3-5',
+  'choose-a-game-format': {
     phaseNumber: 1,
     headline: 'Choose a Game Format',
     summary:
@@ -944,7 +941,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Before You Join',
         paragraphs: [
-          'Choose a format that fits the time you have. Smarter.Poker uses play credits, not real-money gambling. Next, course 1.4 shows why your seat matters too.',
+          'Choose a format that fits the time you have. Smarter.Poker uses play credits, not real-money gambling. Next, Course 1.4 shows why your seat matters too.',
         ],
       },
     ],
@@ -974,8 +971,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
   },
 
   // ─── COURSE 1.4: WHERE YOU SIT ──────────────────────────────────────────
-  'lesson-1-4-1': {
-    id: 'lesson-1-4-1',
+  'find-your-seat': {
     phaseNumber: 1,
     headline: 'Find Your Seat',
     summary:
@@ -987,8 +983,8 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Six Seat Names at a Six-Player Table',
         paragraphs: [
-          'Your seat name comes from where you sit compared with the dealer button, not from the number printed at your seat. The button moves one seat clockwise (to the left) after every hand, so your seat name changes every hand even if you never move.',
-          'You already know three seats from course 1.1: the button and the two blinds. A table for six players, often called 6-max, has six seat names. Here they are in the order they act before the flop:',
+          'Your seat name comes from where you sit compared with the dealer button, not from the number printed at your seat. Where you sit compared with the button is called your position. The button moves one seat clockwise (to the left) after every hand, so your seat name changes every hand even if you never move.',
+          'You already know three seats from Course 1.1: the button and the two blinds. A table for six players, often called 6-max, has six seat names. Here they are in the order they act before the flop:',
         ],
         bullets: [
           '1. Under the gun (UTG): the first seat clockwise after the big blind. Acts first before the flop.',
@@ -1035,7 +1031,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       'Counting from seat 1 instead of from the button. Find the button first: the cutoff is one seat to its right, the hijack two and the lojack three; the small blind is one seat to its left and the big blind two.',
     proTip:
       'At the start of every hand, find the button and name your seat before you look at your cards. Later in this course you will see why your seat changes which cards are worth playing.',
-    lingoSlugs: ['under-the-gun', 'hijack', 'cutoff', 'dealer-button', 'six-max'],
+    lingoSlugs: ['position', 'under-the-gun', 'hijack', 'cutoff', 'dealer-button', 'six-max'],
     quickCheck: {
       prompt: "At a six-player table, which seat is immediately before the dealer button in clockwise order?",
       options: [
@@ -1049,8 +1045,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-2': {
-    id: 'lesson-1-4-2',
+  'whose-turn-is-it': {
     phaseNumber: 1,
     headline: 'Whose Turn Is It?',
     summary:
@@ -1117,8 +1112,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-3': {
-    id: 'lesson-1-4-3',
+  'why-acting-last-helps': {
     phaseNumber: 1,
     headline: 'See Why Acting Last Helps',
     summary:
@@ -1185,8 +1179,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-4': {
-    id: 'lesson-1-4-4',
+  'play-from-the-button': {
     phaseNumber: 1,
     headline: 'Play From the Button',
     summary:
@@ -1252,8 +1245,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     },
   },
 
-  'lesson-1-4-5': {
-    id: 'lesson-1-4-5',
+  'hands-by-position': {
     phaseNumber: 1,
     headline: 'Choose Hands by Position',
     summary:
