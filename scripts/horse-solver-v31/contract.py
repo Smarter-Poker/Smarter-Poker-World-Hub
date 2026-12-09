@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import base64
+import binascii
 import json
 import math
 import re
 import uuid as uuidlib
 from dataclasses import dataclass, field
+from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterable
@@ -212,6 +215,137 @@ def validate_postflop_positions(scenario: dict[str, Any]) -> None:
 
 
 JSON_MAX_SAFE_INTEGER = (1 << 53) - 1
+RECORDED_SCENARIO_FIELDS = frozenset({"table_start", "preflop_line", "icm_source_snapshot"})
+RECORDED_SCENARIOS_CONTRACT = "smarter-poker.horse-solver-v31-recorded-scenarios.v1"
+RECORDED_LINE_PROOF_SCHEMA = "smarter-poker.pio-line-proof.v2"
+RECORDED_PREFLOP_ORDER = {
+    2: ("SB", "BB"),
+    3: ("BTN", "SB", "BB"),
+    4: ("CO", "BTN", "SB", "BB"),
+    5: ("HJ", "CO", "BTN", "SB", "BB"),
+    6: ("UTG", "HJ", "CO", "BTN", "SB", "BB"),
+    7: ("UTG", "MP", "HJ", "CO", "BTN", "SB", "BB"),
+}
+
+
+def validate_recorded_table_source(
+    scenario: dict[str, Any], *, icm_model: dict[str, Any] | None = None,
+    require_icm_model: bool = False,
+) -> dict[str, Any] | None:
+    """Validate supplied pre-hand evidence without filling or changing a solve.
+
+    This opt-in version covers a single raise and call at a 2..7-seat table.
+    Effective Pio stacks remain symmetric; actual seat stacks are recorded
+    independently and may differ. An ICM field snapshot is chips BEHIND after
+    the recorded preflop contributions, never a substitute for table_start.
+    """
+    present = RECORDED_SCENARIO_FIELDS.intersection(scenario)
+    if not present:
+        return None
+    if present != RECORDED_SCENARIO_FIELDS:
+        raise ContractError("recorded source requires table_start, preflop_line and icm_source_snapshot together")
+    size = scenario.get("table_size")
+    if type(size) is not int or size not in RECORDED_PREFLOP_ORDER or scenario.get("pot_type") != "srp":
+        raise ContractError("recorded source v2 supports only 2..7-seat single-raised pots")
+    if any(key in scenario for key in ("conditional_root_action", "conditional_history", "subgame_inputs")) or scenario.get("range_construction") in ("forced", "subgame"):
+        raise ContractError("recorded source v2 requires an unforced original flop-root solve")
+    validate_postflop_positions(scenario)
+    order = RECORDED_PREFLOP_ORDER[size]
+
+    def chips(value: Any, label: str, minimum: int = 0) -> int:
+        if type(value) is not int or not minimum <= value <= JSON_MAX_SAFE_INTEGER:
+            raise ContractError(f"recorded source {label} must be an exact safe integer >= {minimum}")
+        return value
+
+    bb = chips(scenario.get("chips_per_bb"), "chips_per_bb", 2)
+    if bb % 2:
+        raise ContractError("recorded source requires an integral half-big-blind")
+    family, objective = scenario.get("game_family"), scenario.get("objective")
+    if family not in ("cash", "spin", "tourney_ev", "tourney_icm"):
+        raise ContractError("recorded source game family is unsupported")
+    expected_ante = 0 if family == "cash" else bb
+    table = _exact_keys(scenario["table_start"], {"schema", "chips_per_bb", "big_blind_ante_chips", "seats"}, "table_start")
+    if table["schema"] != "smarter-poker.pio-table-start.v1" or chips(table["chips_per_bb"], "table BB", 2) != bb or chips(table["big_blind_ante_chips"], "BB ante") != expected_ante:
+        raise ContractError("recorded source table blind/ante disagrees with the scenario")
+    seats = table["seats"]
+    if not isinstance(seats, list) or len(seats) != size:
+        raise ContractError("recorded source requires every table seat")
+    by_position = {}
+    for raw in seats:
+        seat = _exact_keys(raw, {"position", "starting_chips"} | ({"icm_field_index"} if objective == "icm" else set()), "recorded seat")
+        position = seat["position"]
+        if not isinstance(position, str) or position not in order or position in by_position:
+            raise ContractError("recorded source seat positions must be complete and unique")
+        chips(seat["starting_chips"], "starting stack", 1)
+        by_position[position] = seat
+    if len({seat["starting_chips"] for seat in seats}) != size:
+        raise ContractError("recorded source requires distinct starting stacks")
+    chips(sum(seat["starting_chips"] for seat in seats), "total table starting chips", 1)
+    preflop = _exact_keys(scenario["preflop_line"], {"pot_type", "opener", "open_chips", "caller", "ante_chips"}, "recorded preflop line")
+    opener, caller = preflop["opener"], preflop["caller"]
+    positions = [scenario["oop_position"], scenario["ip_position"]]
+    aggressor = scenario.get("preflop_aggressor_solver_player")
+    if preflop["pot_type"] != "srp" or not isinstance(opener, str) or not isinstance(caller, str) or opener == caller or {opener, caller} != set(positions) or order.index(opener) >= order.index(caller) or type(aggressor) is not int or aggressor not in (0, 1) or positions[aggressor] != opener:
+        raise ContractError("recorded source opener/caller or preflop aggressor is inconsistent")
+    opened = chips(preflop["open_chips"], "opening raise", 2 * bb)
+    if chips(preflop["ante_chips"], "preflop ante") != expected_ante:
+        raise ContractError("recorded preflop ante disagrees with the full BB ante")
+    # All other seats fold after posting their blind. The BB ante is dead,
+    # charged exactly once in addition to that seat's live contribution.
+    commitments = {position: (opened if position in positions else bb // 2 if position == "SB" else bb if position == "BB" else 0) + (expected_ante if position == "BB" else 0) for position in order}
+    pot = chips(sum(commitments.values()), "root pot", 1)
+    if chips(scenario.get("pot_chips"), "scenario root pot", 1) != pot:
+        raise ContractError("recorded preflop payments do not equal the solver root pot")
+    remaining = {position: by_position[position]["starting_chips"] - commitments[position] for position in order}
+    if any(value <= 0 for value in remaining.values()):
+        raise ContractError("recorded source v2 requires every seat to remain live behind the flop root")
+    effective = chips(scenario.get("effective_stack_chips"), "effective stack", 1)
+    if min(remaining[position] for position in positions) != effective:
+        raise ContractError("recorded source actual remaining stacks disagree with the solver effective stack")
+
+    frozen = scenario["icm_source_snapshot"]
+    if objective != "icm":
+        if frozen is not None:
+            raise ContractError("non-ICM recorded source must have null icm_source_snapshot")
+    else:
+        frozen = _exact_keys(frozen, {"base64", "checksum"}, "recorded ICM source snapshot")
+        encoded = frozen["base64"]
+        if not isinstance(encoded, str) or len(encoded) > 87384:
+            raise ContractError("recorded ICM snapshot exceeds 64 KiB")
+        try:
+            payload = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error) as error:
+            raise ContractError("recorded ICM snapshot is not strict base64") from error
+        if not payload or len(payload) > 65536 or base64.b64encode(payload).decode("ascii") != encoded or hashlib.sha256(payload).hexdigest() != _nonzero_hex(frozen["checksum"], 64, "recorded ICM checksum"):
+            raise ContractError("recorded ICM snapshot bytes/checksum are inconsistent")
+        snapshot = _exact_keys(_json_bytes(payload, "recorded ICM snapshot"), {"contract", "utility_unit", "field_stacks_chips", "payouts", "oop_index", "ip_index", "root_pot_chips"}, "recorded ICM snapshot")
+        if snapshot["contract"] != "smarter-poker.horse-solver-v31-icm-snapshot.v1" or snapshot["utility_unit"] != "payout":
+            raise ContractError("recorded ICM snapshot contract or units are invalid")
+        stacks, payouts = snapshot["field_stacks_chips"], snapshot["payouts"]
+        if not isinstance(stacks, list) or not size <= len(stacks) <= 10:
+            raise ContractError("recorded ICM snapshot must include every table seat and at most 10 field players")
+        for stack in stacks:
+            chips(stack, "ICM field stack", 1)
+        if not isinstance(payouts, list) or not 1 <= len(payouts) <= len(stacks):
+            raise ContractError("recorded ICM payout count is invalid")
+        values = [_finite_number(value, "recorded ICM payout", 0) for value in payouts]
+        if not math.isfinite(sum(values)) or sum(values) <= 0 or any(a < b for a, b in zip(values, values[1:])):
+            raise ContractError("recorded ICM payouts must descend with a positive finite pool")
+        indexes = [chips(seat["icm_field_index"], "ICM field index") for seat in seats]
+        oop, ip = chips(snapshot["oop_index"], "ICM OOP index"), chips(snapshot["ip_index"], "ICM IP index")
+        if len(set(indexes)) != size or any(index >= len(stacks) for index in indexes) or oop == ip or max(oop, ip) >= len(stacks) or by_position[positions[0]]["icm_field_index"] != oop or by_position[positions[1]]["icm_field_index"] != ip or chips(snapshot["root_pot_chips"], "ICM root pot", 1) != pot:
+            raise ContractError("recorded ICM seat mapping or root pot is inconsistent")
+        if any(remaining[position] != stacks[seat["icm_field_index"]] for position, seat in by_position.items()):
+            raise ContractError("recorded table remaining stacks do not match the frozen ICM field")
+        normalization = sum(values) / chips(sum(stacks) + pot, "conserved ICM chips", 1)
+        if not math.isfinite(normalization) or normalization <= 0:
+            raise ContractError("recorded ICM normalization is invalid")
+        if require_icm_model and icm_model is None:
+            raise ContractError("recorded ICM source requires its verified compiled model")
+        if icm_model is not None:
+            if icm_model.get("model_id") != scenario.get("icm_model_id") or icm_model.get("source_snapshot_checksum") != frozen["checksum"] or icm_model.get("oop_stack_chips") != stacks[oop] or icm_model.get("ip_stack_chips") != stacks[ip] or icm_model.get("root_pot_chips") != pot or not math.isclose(_finite_number(icm_model.get("payout_per_chip"), "recorded model normalization", 0), normalization, rel_tol=1e-9, abs_tol=1e-12):
+                raise ContractError("recorded ICM snapshot disagrees with the verified compiled model")
+    return {key: deepcopy(scenario[key]) for key in sorted(RECORDED_SCENARIO_FIELDS)}
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -893,7 +1027,7 @@ def _validate_scenario(
     icm_models: dict[str, dict[str, Any]],
     verify_inputs: bool,
 ) -> dict[str, Any]:
-    keys = SCENARIO_KEYS | ({"purpose", "conditional_root_action", "conditional_history", "range_construction", "subgame_inputs", "cell_contract"} & set(raw) if isinstance(raw, dict) else set())
+    keys = SCENARIO_KEYS | (({"purpose", "conditional_root_action", "conditional_history", "range_construction", "subgame_inputs", "cell_contract"} | RECORDED_SCENARIO_FIELDS) & set(raw) if isinstance(raw, dict) else set())
     scenario = _exact_keys(raw, keys, f"scenarios[{index}]")
     if scenario.get("purpose", "harvest") not in ("harvest", "self_test"):
         raise ContractError(f"scenarios[{index}].purpose must be harvest or self_test")
@@ -1035,6 +1169,7 @@ def _validate_scenario(
     validate_conditional_root_action(scenario)
     validate_conditional_history(scenario)
     validate_range_construction(scenario)
+    validate_recorded_table_source(scenario, icm_model=icm_models.get(icm_model_id), require_icm_model=verify_inputs)
     return scenario
 
 
@@ -1306,6 +1441,8 @@ def load_manifest(
         scenario = _validate_scenario(
             raw, index, root, range_receipts, icm_models, verify_inputs
         )
+        if RECORDED_SCENARIO_FIELDS.intersection(scenario) and policy_export_schema(manifest) != "smarter-poker.pio-policy.v4":
+            raise ContractError("recorded table source requires explicit policy export v4")
         if scenario["scenario_id"] in scenario_ids:
             raise ContractError(f"duplicate scenario_id: {scenario['scenario_id']}")
         scenario_ids.add(scenario["scenario_id"])

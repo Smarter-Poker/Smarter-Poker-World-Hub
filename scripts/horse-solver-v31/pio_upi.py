@@ -23,6 +23,8 @@ from contract import (
     validate_postflop_positions,
     validate_conditional_root_action,
     validate_conditional_history,
+    validate_recorded_table_source,
+    RECORDED_LINE_PROOF_SCHEMA,
 )
 
 
@@ -1328,6 +1330,12 @@ def harvest_node(
 ) -> dict[str, Any]:
     if policy_export_schema not in ("smarter-poker.pio-policy.v3", "smarter-poker.pio-policy.v4"):
         raise PioError("unknown policy export schema")
+    try:
+        recorded_source = validate_recorded_table_source(scenario, icm_model=icm_model, require_icm_model=True)
+    except ContractError as error:
+        raise PioError(str(error)) from error
+    if recorded_source is not None and policy_export_schema != "smarter-poker.pio-policy.v4":
+        raise PioError("recorded table source requires explicit policy export v4")
     context = target_context(scenario, target)
     line = analyze_node(
         target["node"],
@@ -1442,6 +1450,8 @@ def harvest_node(
         "range_bundle_checksum": range_bundle_checksum,
     }
     if policy_export_schema == "smarter-poker.pio-policy.v4":
+        if recorded_source is not None:
+            result["line_proof"].update({"schema": RECORDED_LINE_PROOF_SCHEMA, **recorded_source})
         ranges = {player: reach}
         other = "IP" if player == "OOP" else "OOP"
         ranges[other] = parse_vector(pio(f"show_range {other} {node}"), allow_nan=False, label="show_range")

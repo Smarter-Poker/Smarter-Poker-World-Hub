@@ -485,10 +485,11 @@ function sourceArtifactMatches(row) {
 }
 
 /**
- * Consumer contract for a future source-recorded full table. Today's V31
- * scenario/export/admission contracts do not emit this evidence; they must be
- * qualified separately before real rows can carry it. A local caller, ICM
- * model alone, or an effective-stack vector cannot supply missing seats.
+ * Consumer for source-recorded full tables. The opt-in v2 producer and paired
+ * admission contract must be independently qualified before real rows carry
+ * this evidence. A local caller, ICM model alone, or effective-stack vector
+ * cannot supply missing seats. The reader strictly checks v2 before this
+ * common replay; the trusted ICM registry remains a separate requirement.
  *
  * line_proof.table_start = { schema, chips_per_bb, big_blind_ante_chips,
  *   seats: [{ position, starting_chips, icm_field_index? }] }
