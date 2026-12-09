@@ -75,6 +75,8 @@ test('the concept proof refuses third-party reads before the ordinary read class
     `${SUPABASE}/rest/v1/profiles`,
   ]) assert.equal(classifyTrainingRequest('GET', url, {}, scope), 'read', url);
   assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/auth/v1/token?grant_type=refresh_token`, {}, scope), 'session');
+  assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_pending`, {}, scope), 'read');
+  assert.equal(classifyTrainingRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_claim`, {}, scope), 'outside-write');
   assert.equal(classifyTrainingRequest('POST', `${APP}/api/training/record-question`, {}, scope), 'training-play');
   assert.equal(classifyTrainingRequest('POST', `${APP}/api/diamonds/spend`, {}, scope), 'spend');
   assert.equal(classifyTrainingRequest('PATCH', `${SUPABASE}/rest/v1/profiles`, {}, scope), 'outside-write');
@@ -87,6 +89,8 @@ test('concept authentication permits only normal auth and reviewed reads while b
   }
   assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}/api/auth/mfa/check-trusted`), 'session');
   assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/get_my_full_profile`), 'read');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_pending`), 'read');
+  assert.equal(classifyTrainingConceptAuthRequest('POST', `${SUPABASE}/rest/v1/rpc/fn_club_invite_claim`), 'outside-write');
   assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}/api/messenger/get-conversations`), 'read');
   for (const pathname of ['/api/rewards/daily-login', '/api/rewards/birthday-reward', '/api/auth/ensure-profile', '/api/rewards/eggs/evaluate']) {
     assert.equal(classifyTrainingConceptAuthRequest('POST', `${APP}${pathname}`), 'shell', pathname);

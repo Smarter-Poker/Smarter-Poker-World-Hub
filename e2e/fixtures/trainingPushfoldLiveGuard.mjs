@@ -241,6 +241,11 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}, { firstPar
   if (firstPartyOnly && !isTrainingConceptFirstPartyUrl(rawUrl)) return 'telemetry';
   if (firstPartyOnly) {
     const url = new URL(rawUrl);
+    // Installed public.fn_club_invite_pending() and its join-path helper
+    // were inspected on 2026-12-09: both are STABLE SELECT-only functions.
+    // The signed-in shell reads the caller's own pending invite on mount.
+    if (String(method).toUpperCase() === 'POST' && url.origin === CONCEPT_SUPABASE_ORIGIN
+      && url.pathname === '/rest/v1/rpc/fn_club_invite_pending') return 'read';
     if (String(method).toUpperCase() === 'POST' && url.origin === APP_ORIGIN
       && CONCEPT_SHELL_REWARDS.has(url.pathname)) return 'shell';
   }

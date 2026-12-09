@@ -427,3 +427,11 @@ existing live spec. All 54 affected contracts then passed with zero failures
 or skips, and actual Playwright discovery loaded both the auth setup and the
 one selected concept test. This is a verification-harness correction; the
 published application revision remains unchanged.
+
+The next manual run, 48409229667/job 148679911201, signed in successfully
+but its auth guard refused the shell's POST to `fn_club_invite_pending`.
+Read-only production catalog inspection established that this function and
+its `fn_club_invite_join_path` dependency are STABLE and execute only SELECTs.
+The concepts-only guard now permits precisely that RPC on the canonical
+Supabase origin. Invite claims, reward claims, direct mutations and unknown
+RPCs remain blocked. The failed run reached no Training answer submission.
