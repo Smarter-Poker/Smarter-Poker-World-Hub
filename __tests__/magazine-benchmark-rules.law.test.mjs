@@ -147,7 +147,11 @@ test('Rule 17: a photo too small for a full-width figure runs beside its story',
     assert.equal(lowRes({ imageWidth: 1600 }), false);
     assert.equal(lowRes({}), false, 'an unknown width keeps the full-width layout');
     assert.match(renderer, /export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;/);
-    assert.match(renderer, /lead && art && isLowResolutionPhoto\(page\) \?/);
+    assert.match(renderer, /const sideLead = Boolean\(lead && art && isLowResolutionPhoto\(page\)\);/);
+    assert.match(renderer, /\{sideLead \? \(/);
+    // The shorter lead hands its room to the briefs, and its narrow column is ragged right.
+    assert.match(renderer, /<Briefs items=\{rest\} mode=\{mode\} fill=\{sideLead\} \/>/);
+    assert.match(rule('.spm-lead-side .spm-copy'), /text-align: left;/);
     assert.match(rule('.spm-lead-side'), /grid-template-columns: 1fr 1fr;/);
     assert.match(renderer, /side=\{isLowResolutionPhoto\(page\)\}/, 'a small feature photo runs at 62% with a side caption');
     assert.match(rule('.spm-figure--side'), /grid-template-columns: 62% 1fr;/);
@@ -189,6 +193,7 @@ test('Rule 10: copy too short to split runs as one column at a readable measure'
     assert.match(renderer, /cols \? \(short \? ' spm-copy--measure' : ' spm-copy--cols'\) : ''/);
     const measure = /max-width: ([\d.]+)em;/.exec(rule('.spm-copy--measure'));
     assert.ok(measure, 'the single column has a measure');
+    assert.match(rule('.spm-copy--measure'), /text-align: left;/, 'a single short column is ragged right, never stretched');
     const chars = Number(measure[1]) * 2; // serif body averages about 0.5em a character
     assert.ok(chars >= 45 && chars <= 75, `about ${chars} characters a line, rule 10 wants 45 to 75`);
 });

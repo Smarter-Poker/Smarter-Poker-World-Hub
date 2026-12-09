@@ -298,6 +298,13 @@
    68 characters a line (rule 10, 45 to 75 for a single column). */
 .spm-copy--measure {
     max-width: 34em;
+    text-align: left;
+}
+
+/* A lead story set beside its photo runs about 40 characters a line; justified,
+   that opens rivers, so it is ragged right like the two-column copy. */
+.spm-lead-side .spm-copy {
+    text-align: left;
 }
 
 .spm-copy--dropcap > p:first-child {
