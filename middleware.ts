@@ -347,10 +347,9 @@ export async function middleware(request: NextRequest) {
         // (src/lib/adminSecondFactor.js). No signing secret = refuse.
         // Each variable is read by name: the edge runtime guarantees
         // `process.env.NAME`, not enumeration of `process.env`.
+        // MFA_SESSION_SECRET only: no other key signs or verifies (F2.11).
         const signing = resolveMfaSigningSecret({
           MFA_SESSION_SECRET: process.env.MFA_SESSION_SECRET,
-          SUPABASE_JWT_SECRET: process.env.SUPABASE_JWT_SECRET,
-          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
         });
         if (!signing) {
           return NextResponse.json(

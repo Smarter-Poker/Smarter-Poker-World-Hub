@@ -32,6 +32,7 @@
  */
 
 import crypto from 'crypto';
+import { resolveMfaSigningSecret } from './adminMfaProof.js';
 
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12h — matches challenge.js
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30d — matches challenge.js Max-Age=2592000
@@ -64,13 +65,9 @@ function parseCookie(header, name) {
     return null;
 }
 
+// The dedicated secret only, never another key (F2.11): see adminMfaProof.js.
 function getSigningSecret() {
-    return (
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        null
-    );
+    return resolveMfaSigningSecret(process.env)?.secret || null;
 }
 
 /**
@@ -101,7 +98,7 @@ function verifySignedCookie(req, { cookieName, ttlMs, expectedUserId, messages }
         const secret = getSigningSecret();
         if (!secret) {
             console.warn('[mfaGate] MFA_SESSION_SECRET not configured');
-            return { ok: false, reason: 'MFA service not configured', status: 500 };
+            return { ok: false, reason: 'MFA service not configured', status: 503 };
         }
 
         const expectedSig = crypto
