@@ -17,7 +17,7 @@
  *
  * BUMP THIS when changing push behaviour so devices pick up the new worker.
  */
-const SP_SW_VERSION = 'sp-push-v5-authenticated-rotation';
+const SP_SW_VERSION = 'sp-push-v6-public-api-cache-only';
 
 // ---------------------------------------------------------------------------
 // Activation. Claim clients so a fresh worker takes over without a reload.
@@ -105,10 +105,34 @@ async function retireStaleTriviaArt() {
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// API CACHES FROM BEFORE 2026-12-08 (security review F6.5). The worker used to
+// keep API answers by URL whatever account had asked for them, so a signed-in
+// player's venue-manager view and private leaderboard rank could be replayed
+// to the next account on the device. The rules in next.config.js now cache
+// only public answers, under new names (src/lib/pwa/apiCachePolicy.js); the
+// old caches are deleted here so an installed app drops what it already holds.
+// A cache that cannot be deleted is never read again, so this does not hold
+// activation.
+// ---------------------------------------------------------------------------
+const LEGACY_API_CACHES = ['public-api', 'venues-api', 'pnm-offline-catalog', 'apis'];
+
+async function retireLegacyApiCaches() {
+    const cacheStorage = self.caches;
+    if (!cacheStorage) return false;
+    await Promise.all(LEGACY_API_CACHES.map((name) => cacheStorage.delete(name).catch(() => false)));
+    return true;
+}
+
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         (async () => {
             await retireStaleTriviaArt();
+            try {
+                await retireLegacyApiCaches();
+            } catch (_) {
+                /* the old caches are unreachable from the new rules either way */
+            }
             // This is the sole clients.claim() for the generated root worker.
             // next.config.js disables Workbox's parallel default so no page can
             // observe or reload into the new release before cleanup succeeds.

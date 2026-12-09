@@ -214,8 +214,6 @@ const WALLET_REVIEWED = {
   'pages/api/club-arena/rakeback.js': "SELF: the caller's own wallet",
   'pages/api/club-arena/smart-recommendations.js': 'STAFF: club owner/admin/super_agent',
   'pages/api/club-arena/spin-activation.js': "not a member's: the union's own wallet, union lead or platform admin",
-  'pages/api/club-arena/table-chips.js': 'SELF, or club owner/admin/super_agent, or the engine key',
-  'pages/api/club-arena/transfer-chips.js': "SELF: the sender's own balance; the recipient's is read only to prove membership",
   'pages/api/club-arena/union-wallet.js': "not a member's: the union's own wallet, union lead or platform admin",
   'pages/api/horses/club-arena-admin.js': 'STAFF: withOperatorRoute clubs.read / clubs.write',
   'pages/api/horses/fleet-admin.js': 'STAFF: withOperatorRoute fleet.read',

@@ -53,6 +53,108 @@ const PRACTICE = Object.freeze({
     ],
   },
   'lesson-1-1-3': {
+    title: 'Find The Button And Blinds',
+    rounds: [
+      {
+        prompt: 'The dealer button sits one seat to your right. Which forced bet do you post this hand?',
+        options: ['No blind this hand', 'The small blind', 'The big blind'],
+        answer: 1,
+        hint: 'Count clockwise from the button. The first seat to its left posts the small blind.',
+        feedback: 'You sit one seat clockwise from the button, so you post the small blind.',
+      },
+      {
+        prompt: 'The game is 1/2. How many chips does the big blind post before the cards are dealt?',
+        options: ['1 chip', '2 chips', '3 chips'],
+        answer: 1,
+        hint: 'Stakes are written as small blind, then big blind.',
+        feedback: 'In a 1/2 game the small blind posts 1 chip and the big blind posts 2.',
+      },
+      {
+        prompt: 'You posted a 2-chip big blind. Another player makes the price 6. How many more chips do you add to call?',
+        chips: [{ denomination: 1, count: 2 }],
+        options: ['2 chips', '4 chips', '6 chips'],
+        answer: 1,
+        hint: 'The 2 chips you posted already count toward the 6.',
+        feedback: 'Your blind counts as part of your bet. Add 4 more to make 6.',
+      },
+      {
+        prompt: 'The hand is over. Which way does the dealer button move?',
+        options: ['One seat clockwise, to the left', 'To the player who won the pot', 'It stays in the same seat'],
+        answer: 0,
+        hint: 'The button moves the same way every hand so everyone takes turns paying the blinds.',
+        feedback: 'The button moves one seat clockwise after every hand, so the blinds move too.',
+      },
+    ],
+  },
+  'lesson-1-1-4': {
+    title: 'Follow The Deal',
+    rounds: [
+      {
+        prompt: 'These three shared cards were just turned up together. Which street is this?',
+        cards: [{ rank: 'Q', suit: 'd' }, { rank: '6', suit: 's' }, { rank: '2', suit: 'h' }],
+        options: ['The turn', 'The flop', 'The river'],
+        answer: 1,
+        hint: 'One street brings three shared cards at once. The other two bring one card each.',
+        feedback: 'Three shared cards at once make the flop. A betting round follows.',
+      },
+      {
+        prompt: 'The turn has added a fourth shared card. How many shared cards are still to come?',
+        cards: [{ rank: 'Q', suit: 'd' }, { rank: '6', suit: 's' }, { rank: '2', suit: 'h' }, { rank: 'T', suit: 'c' }],
+        options: ['Two more', 'None', 'One more, the river'],
+        answer: 2,
+        hint: 'The board stops at five shared cards.',
+        feedback: 'The river is the fifth and last shared card. After its betting round, the hand is over.',
+      },
+      {
+        prompt: 'What does the dealer do just before turning up the flop, the turn and the river?',
+        options: ['Burns one card face down', 'Shows each player one card', 'Shuffles the deck again'],
+        answer: 0,
+        hint: 'The top card is moved aside so nobody can use a glimpse of it.',
+        feedback: 'The dealer burns one card face down before each of those streets, three in a full hand.',
+      },
+      {
+        prompt: 'A hand reaches the river. How many betting rounds can it have had?',
+        options: ['Four: preflop, flop, turn and river', 'Three: flop, turn and river', 'One, after all five cards are out'],
+        answer: 0,
+        hint: 'The first betting round happens before any shared cards appear.',
+        feedback: 'There is a betting round preflop and one after each new set of shared cards: four in all.',
+      },
+    ],
+  },
+  'lesson-1-1-5': {
+    title: 'Choose A Legal Action',
+    rounds: [
+      {
+        prompt: 'Nobody has bet on this flop and it is your turn. Which two actions are you choosing between?',
+        options: ['Call or raise', 'Check or bet', 'Call or fold'],
+        answer: 1,
+        hint: 'With no bet to match, there is nothing to call.',
+        feedback: 'With no bet in front of you, you can check for free or make the first bet.',
+      },
+      {
+        prompt: 'An opponent bets 6 and you have put in nothing this round. Which action is no longer allowed?',
+        options: ['Call', 'Raise', 'Check', 'Fold'],
+        answer: 2,
+        hint: 'Checking means putting in nothing. Is that enough to stay in now?',
+        feedback: 'Facing a bet, you must call, raise or fold. Checking is only allowed when there is nothing to match.',
+      },
+      {
+        prompt: 'An opponent bets 6 and you have put in nothing this round. How many chips is a call?',
+        options: ['6 chips', '0 chips', '12 chips'],
+        answer: 0,
+        hint: 'A call matches the current bet, no more and no less.',
+        feedback: 'Calling puts in exactly 6 to match the bet.',
+      },
+      {
+        prompt: 'You are the big blind. Everyone else only called your blind. Which action sees the flop without adding chips?',
+        options: ['Fold', 'Call', 'Check'],
+        answer: 2,
+        hint: 'You already put in the full price when you posted your big blind.',
+        feedback: 'Nobody raised, so you owe nothing more. Check and see the flop for free.',
+      },
+    ],
+  },
+  'lesson-1-3-1': {
     title: 'Count One Chip Stack',
     rounds: [
       {
@@ -76,7 +178,7 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-4': {
+  'lesson-1-3-5': {
     title: 'Choose The Game Type',
     rounds: [
       {
@@ -95,11 +197,11 @@ const PRACTICE = Object.freeze({
       },
     ],
   },
-  'lesson-1-1-5': {
+  'lesson-1-3-2': {
     title: 'Count A Stack By Its Groups',
     rounds: [
       {
-        prompt: 'One 20-chip stack is worth 5 chips each. What is the stack worth?',
+        prompt: 'A stack holds twenty chips, each worth 5. What is the stack worth?',
         chips: [{ denomination: 5, count: 20 }],
         options: ['25 chips', '100 chips', '200 chips'],
         answer: 1,

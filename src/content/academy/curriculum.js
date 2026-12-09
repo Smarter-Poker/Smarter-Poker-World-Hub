@@ -250,7 +250,7 @@ export const ACADEMY_PHASES = Object.freeze([
     slug: 'absolute-basics',
     pillarId: 'rules',
     title: 'Phase 1: The Absolute Basics',
-    subtitle: 'Read the cards, build your best five-card hand, then follow the action.',
+    subtitle: 'Read the cards, follow a hand from the deal to the pot, then learn which hand wins and where you sit.',
     daysLabel: 'Days 1-5',
     dayRange: [1, 5],
     color: '#00D4FF',
@@ -266,22 +266,21 @@ export const ACADEMY_PHASES = Object.freeze([
     courses: [
       {
         id: 'course-1-1',
-        headerArt: 'training-quick-warmup',
+        headerArt: 'training-scenario-demo',
         phaseId: 'phase-1',
         number: '1.1',
-        title: 'Cards, Chips and the Pot',
+        title: 'Cards, Blinds and Your First Hand',
         days: [1],
         estMinutes: 28,
-        labId: 'chip-stack-speed',
-        labMode: 'bb',
-        labTitle: 'Chip Stack & BB Converter Lab',
+        labId: 'table-flow',
+        labTitle: 'Animated 6-Max Hand Walkthrough',
         gtoBridgeGames: [],
         lessons: [
           { id: 'lesson-1-1-1', searchTerms: 'rank, suit, deck, hole cards, board, best five, high card, one pair, two pair, set, trips, three of a kind, straight, flush, full house, four of a kind, quads, straight flush, royal flush, suited, offsuit', day: 1, title: 'Meet the Cards', previewFree: true },
           { id: 'lesson-1-1-2', searchTerms: 'showdown, split pot, muck', day: 1, title: 'How a Hand Is Won', previewFree: true },
-          { id: 'lesson-1-1-3', searchTerms: 'big blind, small blind, effective stack, buy in', day: 1, title: 'Count Your Chips' },
-          { id: 'lesson-1-1-4', searchTerms: 'cash game, mtt, sng, play credit', day: 1, title: 'Choose a Game Format' },
-          { id: 'lesson-1-1-5', searchTerms: 'buy in, effective stack, big chips in front, play credit', day: 1, title: 'Read a Stack at a Glance' },
+          { id: 'lesson-1-1-3', searchTerms: 'dealer button, small blind, big blind, ante', day: 1, title: 'Find the Button and Blinds' },
+          { id: 'lesson-1-1-4', searchTerms: 'flop, turn, river, burn card', day: 1, title: 'Follow the Deal' },
+          { id: 'lesson-1-1-5', searchTerms: 'check raise, verbal is binding, string bet, all in', day: 1, title: 'Check, Bet, Call, Raise or Fold' },
         ],
       },
       {
@@ -305,21 +304,22 @@ export const ACADEMY_PHASES = Object.freeze([
       },
       {
         id: 'course-1-3',
-        headerArt: 'training-scenario-demo',
+        headerArt: 'training-quick-warmup',
         phaseId: 'phase-1',
         number: '1.3',
-        title: 'The Deal and Your Actions',
+        title: 'Chips, Raises and All-In',
         days: [3],
         estMinutes: 22,
-        labId: 'table-flow',
-        labTitle: 'Animated 6-Max Hand Walkthrough',
+        labId: 'chip-stack-speed',
+        labMode: 'bb',
+        labTitle: 'Chip Stack & BB Converter Lab',
         gtoBridgeGames: [],
         lessons: [
-          { id: 'lesson-1-3-1', searchTerms: 'dealer button, small blind, big blind, ante', day: 3, title: 'Find the Button and Blinds' },
-          { id: 'lesson-1-3-2', searchTerms: 'flop, turn, river, burn card', day: 3, title: 'Follow the Deal' },
-          { id: 'lesson-1-3-3', searchTerms: 'check raise, verbal is binding, string bet, all in', day: 3, title: 'Check, Bet, Call, Raise or Fold' },
+          { id: 'lesson-1-3-1', searchTerms: 'big blind, small blind, effective stack, buy in', day: 3, title: 'Count Your Chips' },
+          { id: 'lesson-1-3-2', searchTerms: 'buy in, effective stack, big chips in front, play credit', day: 3, title: 'Read a Stack at a Glance' },
+          { id: 'lesson-1-3-3', searchTerms: 'min raise, 3 bet, all in, big blind', day: 3, title: 'Size a Legal Raise' },
           { id: 'lesson-1-3-4', searchTerms: 'all in, effective stack, side pot, showdown', day: 3, title: 'What All-In Means' },
-          { id: 'lesson-1-3-5', searchTerms: 'min raise, 3 bet, all in, big blind', day: 3, title: 'Size a Legal Raise' },
+          { id: 'lesson-1-3-5', searchTerms: 'cash game, mtt, sng, play credit', day: 3, title: 'Choose a Game Format' },
         ],
       },
       {
@@ -434,11 +434,11 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Live Chip-Stack & Pot Counting Drill',
         gtoBridgeGames: [],
         lessons: [
-          { id: 'lesson-2-4-1', searchTerms: 'waitlist, must move table, cash game, buy in', day: 9, title: 'Before Your First Visit' },
-          { id: 'lesson-2-4-2', searchTerms: 'buy in, big blind, small blind, dealer button', day: 9, title: 'Join a Live Table' },
-          { id: 'lesson-2-4-3', searchTerms: 'color up, big chips in front, cash game, table balancing', day: 9, title: 'Stack and Count Chips' },
+          { id: 'lesson-2-4-1', searchTerms: 'waitlist, must move table, cash game, buy in, rake, pot limit omaha, brush', day: 9, title: 'Before Your First Visit' },
+          { id: 'lesson-2-4-2', searchTerms: 'buy in, big blind, small blind, dealer button, table stakes, wait for the big blind, big chips in front', day: 9, title: 'Join a Live Table' },
+          { id: 'lesson-2-4-3', searchTerms: 'color up, big chips in front, cash game, table balancing, cash out', day: 9, title: 'Stack and Count Chips' },
           { id: 'lesson-2-4-4', searchTerms: 'straddle, chop the blinds, run it twice, bomb pot, bad beat jackpot', day: 10, title: 'Ask About Optional Rules' },
-          { id: 'lesson-2-4-5', searchTerms: 'play credit, six max, time bank, waitlist, tag', day: 10, title: 'Rehearse Your First Session' },
+          { id: 'lesson-2-4-5', searchTerms: 'play credit, six max, time bank, waitlist, verbal is binding', day: 10, title: 'Rehearse Your First Session' },
         ],
       },
     ],
@@ -575,11 +575,11 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Board Texture & Advantage Classifier',
         gtoBridgeGames: ['cash-022', 'adv-008'],
         lessons: [
-          { id: 'lesson-4-1-1', searchTerms: 'board texture, value bet, semi bluff, spr', day: 17, title: 'What Did the Flop Give You?' },
-          { id: 'lesson-4-1-2', searchTerms: 'board texture, wet board, c bet, pot odds', day: 17, title: 'Read the Flop' },
-          { id: 'lesson-4-1-3', searchTerms: 'board texture, c bet, blocker, range advantage', day: 17, title: 'Spot Paired and Single-Suit Boards' },
-          { id: 'lesson-4-1-4', searchTerms: 'range advantage, nut advantage, capped range, board texture', day: 17, title: 'Who Can Have the Strongest Hand?' },
-          { id: 'lesson-4-1-5', searchTerms: 'range, combo, capped range, villain', day: 17, title: 'Think in Groups of Hands' },
+          { id: 'lesson-4-1-1', searchTerms: 'top pair top kicker, overpair, outs, board texture', day: 17, title: 'What Did the Flop Give You?' },
+          { id: 'lesson-4-1-2', searchTerms: 'board texture, dry board, wet board, rainbow board', day: 17, title: 'Read the Flop' },
+          { id: 'lesson-4-1-3', searchTerms: 'paired board, monotone board, blocker, overpair', day: 17, title: 'Spot Paired and Single-Suit Boards' },
+          { id: 'lesson-4-1-4', searchTerms: 'range, range advantage, nut advantage, the nuts', day: 17, title: 'Who Can Have the Strongest Hand?' },
+          { id: 'lesson-4-1-5', searchTerms: 'range, combo, villain, showdown', day: 17, title: 'Think in Groups of Hands' },
         ],
       },
       {
@@ -595,11 +595,11 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'C-Bet Sizing & Frequency Lab',
         gtoBridgeGames: ['cash-002', 'cash-006'],
         lessons: [
-          { id: 'lesson-4-2-1', searchTerms: 'c bet, in position, out of position, fold equity', day: 18, title: 'Decide Whether to Bet Again' },
-          { id: 'lesson-4-2-2', searchTerms: 'c bet, mdf, range advantage, sizing tell', day: 18, title: 'Try a Small Flop Bet' },
-          { id: 'lesson-4-2-3', searchTerms: 'wet board, c bet, polarized range, semi bluff', day: 19, title: 'When a Larger Bet Makes Sense' },
-          { id: 'lesson-4-2-4', searchTerms: 'c bet, probe bet, in position, capped range', day: 19, title: 'Check Behind' },
-          { id: 'lesson-4-2-5', searchTerms: 'c bet, value bet, fold equity, semi bluff', day: 19, title: 'Play Against Several Opponents' },
+          { id: 'lesson-4-2-1', searchTerms: 'value bet, bluff, showdown, expected value', day: 18, title: 'Give Your Bet a Purpose' },
+          { id: 'lesson-4-2-2', searchTerms: 'c bet, dry board, range advantage, sizing tell', day: 18, title: 'Try a Small Flop Bet' },
+          { id: 'lesson-4-2-3', searchTerms: 'wet board, pot odds, value bet, semi bluff', day: 19, title: 'When a Larger Bet Makes Sense' },
+          { id: 'lesson-4-2-4', searchTerms: 'check back, pot control, in position, probe bet', day: 19, title: 'Check Behind' },
+          { id: 'lesson-4-2-5', searchTerms: 'bluff, fold equity, value bet, c bet', day: 19, title: 'Play Against Several Opponents' },
         ],
       },
       {
@@ -615,11 +615,11 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Value vs. Pot Control Trainer',
         gtoBridgeGames: ['cash-004', 'cash-024'],
         lessons: [
-          { id: 'lesson-4-3-1', searchTerms: 'value bet, semi bluff, thin value bet, expected value', day: 20, title: 'Give Your Bet a Purpose' },
-          { id: 'lesson-4-3-2', searchTerms: 'slow play, value bet, geometric sizing, trap', day: 20, title: 'Build a Pot With a Strong Hand' },
-          { id: 'lesson-4-3-3', searchTerms: 'thin value bet, value bet, expected value, block bet', day: 21, title: 'Find a Small River Value Bet' },
-          { id: 'lesson-4-3-4', searchTerms: 'in position, value bet, thin value bet, spr', day: 21, title: 'Keep a Medium Hand Manageable' },
-          { id: 'lesson-4-3-5', searchTerms: 'exploitative play, value bet, spr, villain', day: 21, title: 'Reconsider After a Big Raise' },
+          { id: 'lesson-4-3-1', searchTerms: 'c bet, in position, out of position, fold equity', day: 20, title: 'Decide Whether to Bet Again' },
+          { id: 'lesson-4-3-2', searchTerms: 'slow play, value bet, monster hand, set', day: 20, title: 'Build a Pot With a Strong Hand' },
+          { id: 'lesson-4-3-3', searchTerms: 'thin value bet, value bet, river, calling station', day: 21, title: 'Find a Small River Value Bet' },
+          { id: 'lesson-4-3-4', searchTerms: 'pot control, in position, thin value bet, spr', day: 21, title: 'Keep a Medium Hand Manageable' },
+          { id: 'lesson-4-3-5', searchTerms: 'check raise, exploitative play, villain, spr', day: 21, title: 'Reconsider After a Big Raise' },
         ],
       },
       {
@@ -627,7 +627,7 @@ export const ACADEMY_PHASES = Object.freeze([
         headerArt: 'training-villain-range',
         phaseId: 'phase-4',
         number: '4.4',
-        title: 'Bluffs and Later Decisions',
+        title: 'The Turn, Bluffs and the River',
         days: [22, 23],
         estMinutes: 26,
         labId: 'board-texture',
@@ -635,11 +635,11 @@ export const ACADEMY_PHASES = Object.freeze([
         labTitle: 'Semi-Bluff & River Decision Lab',
         gtoBridgeGames: ['cash-005', 'cash-012'],
         lessons: [
-          { id: 'lesson-4-4-1', searchTerms: 'semi bluff, fold equity, outs, equity', day: 22, title: 'Bluff With a Draw' },
-          { id: 'lesson-4-4-2', searchTerms: 'blocker, fold equity, polarized range, range', day: 22, title: 'Choose a Bluff Candidate' },
-          { id: 'lesson-4-4-3', searchTerms: 'capped range, exploitative play, fold equity, barrel', day: 22, title: 'Choose Who to Bluff' },
-          { id: 'lesson-4-4-4', searchTerms: 'barrel, board texture, range advantage, wet board', day: 23, title: 'Read the Turn Card' },
-          { id: 'lesson-4-4-5', searchTerms: 'polarized range, overbet, pot odds, blocker', day: 23, title: 'Decide on the River' },
+          { id: 'lesson-4-4-1', searchTerms: 'turn, brick, scare card, barrel', day: 22, title: 'Read the Turn Card' },
+          { id: 'lesson-4-4-2', searchTerms: 'semi bluff, fold equity, outs, equity', day: 22, title: 'Bluff With a Draw' },
+          { id: 'lesson-4-4-3', searchTerms: 'blocker, bluff, fold equity, range', day: 22, title: 'Choose a Bluff Candidate' },
+          { id: 'lesson-4-4-4', searchTerms: 'calling station, capped range, fold equity, nit', day: 23, title: 'Choose Who to Bluff' },
+          { id: 'lesson-4-4-5', searchTerms: 'polarized range, pot odds, river, thin value bet', day: 23, title: 'Decide on the River' },
         ],
       },
     ],
@@ -650,7 +650,7 @@ export const ACADEMY_PHASES = Object.freeze([
     slug: 'winning-player-blueprint',
     pillarId: 'winning_mindset',
     title: 'Phase 5: Putting It Together',
-    subtitle: 'Practice a full session, choose limits and review a hand.',
+    subtitle: 'Read opponents, handle tournaments, manage your budget and play your first real session.',
     daysLabel: 'Days 24-30',
     dayRange: [24, 30],
     color: '#60A5FA',
@@ -728,7 +728,7 @@ export const ACADEMY_PHASES = Object.freeze([
         headerArt: 'training-my-playbook',
         phaseId: 'phase-5',
         number: '5.4',
-        title: 'Review a Complete Hand',
+        title: 'Review Hands and Play for Real',
         days: [29, 30],
         estMinutes: 28,
         labId: 'felt-lab',
@@ -739,7 +739,7 @@ export const ACADEMY_PHASES = Object.freeze([
           { id: 'lesson-5-4-2', searchTerms: 'effective stack, villain, range, gto', day: 29, title: 'Record a Hand' },
           { id: 'lesson-5-4-3', searchTerms: 'c bet, pot odds, thin value bet, spr', day: 29, title: 'Practice Five Common Decisions' },
           { id: 'lesson-5-4-4', searchTerms: 'exploitative play, icm, fold equity, value bet', day: 30, title: 'Practice Five New Situations' },
-          { id: 'lesson-5-4-5', searchTerms: 'showdown, equity, outs, wet board', day: 30, title: 'Try Omaha’s Two-Card Rule' },
+          { id: 'lesson-5-4-5', searchTerms: 'first real session, session plan, stop-loss, budget, hand review', day: 30, title: 'Play Your First Real Session' },
         ],
       },
     ],
@@ -757,6 +757,37 @@ export const CAPSTONE_EXAM = Object.freeze({
   rewardActionKey: 'academy_zero_to_hero_graduate',
   rewardDiamonds: 100,
 });
+
+/**
+ * Diamond rewards for getting things right along the way. Every amount is
+ * resolved on the server from diamond_reward_catalog through award_diamonds_v2,
+ * and each reward is paid at most once per course or exam for each account
+ * (its ledger reference carries the course or exam id). The phase and capstone
+ * milestone amounts live on ACADEMY_PHASES and CAPSTONE_EXAM.
+ */
+export const ACADEMY_BONUS_REWARDS = Object.freeze({
+  courseComplete: Object.freeze({
+    actionKey: 'academy_course_complete',
+    diamonds: 5,
+    badgeSlug: 'course-complete',
+    label: 'Course Quiz Passed',
+    description: 'Pass a course quiz for the first time.',
+  }),
+  perfectExam: Object.freeze({
+    actionKey: 'academy_perfect_score',
+    diamonds: 10,
+    badgeSlug: 'perfect-score',
+    label: 'Perfect Exam Score',
+    description: 'Answer every question correctly on a phase exam or the graduation capstone.',
+  }),
+});
+
+export function academyDiamondRewardTotal() {
+  const milestones = ACADEMY_PHASES.reduce((sum, phase) => sum + phase.rewardDiamonds, 0) + CAPSTONE_EXAM.rewardDiamonds;
+  const courses = ACADEMY_PHASES.reduce((sum, phase) => sum + phase.courses.length, 0) * ACADEMY_BONUS_REWARDS.courseComplete.diamonds;
+  const perfect = (ACADEMY_PHASES.length + 1) * ACADEMY_BONUS_REWARDS.perfectExam.diamonds;
+  return { milestones, courses, perfect, total: milestones + courses + perfect };
+}
 
 // ─── Lookup Helpers ─────────────────────────────────────────────────────────
 

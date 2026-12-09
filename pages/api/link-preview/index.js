@@ -1,46 +1,13 @@
 // API endpoint to fetch OpenGraph metadata from URLs for rich link previews
 // Returns: { title, description, image, siteName, url }
 
-/**
- * SSRF protection — block private/internal IPs and cloud metadata endpoints.
- */
-function isBlockedUrl(urlStr) {
-    try {
-        const parsed = new URL(urlStr);
-        
-        // Only allow http/https
-        if (!['http:', 'https:'].includes(parsed.protocol)) return true;
-        
-        const hostname = parsed.hostname.toLowerCase();
-        
-        // Block known metadata endpoints
-        const blocked = ['169.254.169.254', 'metadata.google.internal', '100.100.100.200',
-                         'localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1'];
-        if (blocked.includes(hostname)) return true;
-        
-        // Block private IPv4 ranges
-        const parts = hostname.split('.');
-        if (parts.length === 4 && parts.every(p => /^\d+$/.test(p))) {
-            const [a, b] = parts.map(Number);
-            if (a === 0 || a === 10 || a === 127) return true;
-            if (a === 172 && b >= 16 && b <= 31) return true;
-            if (a === 192 && b === 168) return true;
-            if (a === 169 && b === 254) return true;
-        }
-        
-        // Block decimal/hex/octal IP tricks
-        if (/^\d+$/.test(hostname) || /^0x[0-9a-f]+$/i.test(hostname)) return true;
-        if (parts.some(p => p.startsWith('0') && p.length > 1 && /^\d+$/.test(p))) return true;
-        
-        return false;
-    } catch {
-        return true;
-    }
-}
-
+// SSRF protection lives in src/lib/security/linkPreviewFetch.mjs: the caller's
+// URL and every redirect hop are judged on RESOLVED addresses (security review
+// F6.6, 2026-12-08). The text-only host check that used to sit here is gone.
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { assertPreviewUrl, fetchPreviewPage } from '../../../src/lib/security/linkPreviewFetch.mjs';
 
 // Wrap fetch with an AbortController so a hanging upstream (Cloudflare,
 // slow CDN, dead origin) can't pin the function until Vercel's 504.
@@ -325,9 +292,16 @@ export default async function handler(req, res) {
     if (!url) {
         return res.status(400).json({ error: 'URL parameter is required' });
     }
+    // A repeated ?url= arrives as an array: one URL only.
+    if (typeof url !== 'string') {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(400).json({ error: 'URL parameter must be a single URL' });
+    }
 
-    // SSRF protection
-    if (isBlockedUrl(url)) {
+    // SSRF protection: shape, then every address the host resolves to. A URL
+    // that cannot be judged is refused, and a refusal is never CDN-cached.
+    if (!(await assertPreviewUrl(url))) {
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(403).json({ error: 'This URL is not allowed' });
     }
 
@@ -445,8 +419,10 @@ export default async function handler(req, res) {
     }
 
     try {
-        // Use realistic browser headers to bypass Cloudflare and similar protections
-        const response = await fetchWithTimeout(url, {
+        // Use realistic browser headers to bypass Cloudflare and similar protections.
+        // fetchPreviewPage follows redirects itself, judging every hop, with
+        // one deadline and a byte cap on the body.
+        const response = await fetchPreviewPage(url, {
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
@@ -460,13 +436,13 @@ export default async function handler(req, res) {
                 'Sec-Fetch-User': '?1',
                 'Upgrade-Insecure-Requests': '1',
             },
-        }, 6000);
+        });
 
         if (!response.ok) {
             throw new Error(`Failed to fetch URL: ${response.status}`);
         }
 
-        const html = await response.text();
+        const html = response.text;
 
         // Check if we got a Cloudflare challenge page
         if (html.includes('Just a moment...') || html.includes('cf_chl_opt')) {
@@ -480,6 +456,13 @@ export default async function handler(req, res) {
 
     } catch (error) {
         console.warn('Direct fetch failed:', error.message);
+
+        // A redirect to an address that is not allowed is a refusal, not a
+        // miss: no third-party scraper is asked to fetch it instead.
+        if (error?.code === 'BLOCKED_URL' || error?.code === 'BLOCKED_REDIRECT' || error?.code === 'BAD_REDIRECT') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(403).json({ error: 'This URL is not allowed' });
+        }
 
         // Try using Microlink.io API as fallback - bypasses Cloudflare
         try {

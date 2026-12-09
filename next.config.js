@@ -1,4 +1,8 @@
 const { academyReaderOfflineFallback } = require('./src/lib/academy/offlineWorker');
+const {
+  isPublicApiRequest, isVenuesApiRequest, isPnmCatalogRequest, isAnyApiRequest, storeOnlyPublicAnswers,
+  PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
+} = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
 const {
   getStorageCdnBaseUrl,
@@ -437,33 +441,48 @@ const withPWA = require('@ducanh2912/next-pwa').default({
           expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
-      // Cache public API data - NetworkFirst for venues (must always be fresh, stale causes 0-venue blank page)
+      // ─── API ANSWERS (security review F6.5, 2026-12-08) ───────────────────
+      // Workbox stores a response under its URL and ignores both the
+      // Authorization header and `Cache-Control: private, no-store`. The three
+      // rules that stood here matched whole path families, so answers computed
+      // for a signed-in player were kept by URL and replayed to the next
+      // account on the same device. Now an API answer is cached only for a
+      // same-origin GET with NO Authorization header whose path is on the
+      // explicit list in src/lib/pwa/apiCachePolicy.js, the response is checked
+      // again before it is stored, and every other /api/ request is
+      // NetworkOnly (the last rule below). The cache names carry -v2: the old
+      // caches are never read again and worker/index.js deletes them.
+      //
+      // Public API data: StaleWhileRevalidate, 5 minutes.
       {
-        urlPattern:
-          /\/api\/(public|poker\/daily-tournaments|training\/leaderboard|arcade\/leaderboard)/,
+        urlPattern: isPublicApiRequest,
         handler: 'StaleWhileRevalidate',
         options: {
-          cacheName: 'public-api',
+          cacheName: PUBLIC_API_CACHE,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 100, maxAgeSeconds: 60 * 5 }, // 5 min
         },
       },
       // Venues API — ALWAYS fetch from network (location-sensitive, must never serve stale 0-venue cache)
       {
-        urlPattern: /\/api\/poker\/venues/,
+        urlPattern: isVenuesApiRequest,
         handler: 'NetworkFirst',
         options: {
-          cacheName: 'venues-api',
+          cacheName: VENUES_API_CACHE,
           networkTimeoutSeconds: 8,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 50, maxAgeSeconds: 60 * 2 }, // 2 min fallback only
         },
       },
       // Offline-first casino floor cache for PNM schedules, series, tours, live-tables & directory snapshot
+      // (cache name pnm-offline-catalog-v2).
       {
-        urlPattern: /\/(?:api\/poker\/(?:series|tours|live-tables)|data\/poker-venue-directory-snapshot\.json)/,
+        urlPattern: isPnmCatalogRequest,
         handler: 'NetworkFirst',
         options: {
-          cacheName: 'pnm-offline-catalog',
+          cacheName: PNM_CATALOG_CACHE,
           networkTimeoutSeconds: 6,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 12 }, // 12h casino-basement fallback
         },
       },
@@ -475,6 +494,12 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         options: {
           cacheName: 'no-cache-auth',
         },
+      },
+      // Every other same-origin API request: the network, and nothing else.
+      // This must stay the LAST api rule; the cacheable ones above match first.
+      {
+        urlPattern: isAnyApiRequest,
+        handler: 'NetworkOnly',
       },
     ],
   },
