@@ -18,6 +18,7 @@
  *            colon into a lead and a strap.
  *   Rule 16: every photo carries a credit, and an item-led caption adds a
  *            sentence the headline does not already say.
+ *   Rule 17: a photo under 1260 px never prints across the full page width.
  *   Rule 20: an ad page is labelled Advertisement and carries the
  *            responsible-gaming helpline.
  */
@@ -136,4 +137,16 @@ test('Rule 20: ad pages are labelled and carry the responsible-gaming line', () 
     assert.match(renderer, /className="spm-ad__responsible"/);
     assert.match(renderer, /\$\{HELPLINE\.name\}, \$\{HELPLINE\.phone\}/);
     assert.ok(css.includes('\n.spm-ad__label {') && css.includes('\n.spm-ad__responsible {'));
+});
+
+test('Rule 17: a photo too small for a full-width figure runs beside its story', () => {
+    const lowRes = rendererFunction('isLowResolutionPhoto', { MAGAZINE_SHARP_PHOTO_WIDTH: 1260 });
+    assert.equal(lowRes({ imageWidth: 700 }), true);
+    assert.equal(lowRes({ imageWidth: 1600 }), false);
+    assert.equal(lowRes({}), false, 'an unknown width keeps the full-width layout');
+    assert.match(renderer, /export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;/);
+    assert.match(renderer, /lead && art && isLowResolutionPhoto\(page\) \?/);
+    assert.match(rule('.spm-lead-side'), /grid-template-columns: 1fr 1fr;/);
+    const art = fs.readFileSync(path.join(REPO, 'src/lib/magazine/magazineArtDirection.mjs'), 'utf8');
+    assert.match(art, /p\.imageWidth = pick\.role === 'photo' \? Number\(ledger\.get\(magazineImageAssetKey\(pick\.url\)\)\?\.width \|\| 0\) : 0;/);
 });

@@ -377,7 +377,11 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
                     ? ledger.get(magazineImageAssetKey(pick.url))?.credit || pick.credit || ''
                     : '';
             p.leadItemIndex = Number.isInteger(pick.leadItemIndex) ? pick.leadItemIndex : -1;
+            // Pixel width of the photo, so the renderer never prints it wider than it
+            // stays sharp at (benchmark rule 17).
+            p.imageWidth = pick.role === 'photo' ? Number(ledger.get(magazineImageAssetKey(pick.url))?.width || 0) : 0;
         } else {
+            p.imageWidth = 0;
             p.imageCredit = '';
             p.imageUrl = '';
             p.masterImageUrl = '';

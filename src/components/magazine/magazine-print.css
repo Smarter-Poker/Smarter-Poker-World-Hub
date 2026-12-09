@@ -1160,6 +1160,15 @@
     flex-shrink: 0;
 }
 
+/* Benchmark rule 17: a lead photo under 1260 px runs beside its story at half
+   width, where it stays sharp on a 2x screen, instead of across the page. */
+.spm-lead-side {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3.6cqw;
+    align-items: start;
+}
+
 .spm-split {
     display: grid;
     grid-template-columns: 1.55fr 1fr;

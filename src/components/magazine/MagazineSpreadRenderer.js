@@ -750,6 +750,18 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
     );
 }
 
+/**
+ * A full-width figure is about 630 CSS px wide on a 700 px desktop page, so a
+ * photo needs 1260 px to stay sharp on a 2x screen (benchmark rule 17). A
+ * smaller one runs beside its story at half width instead of being stretched.
+ */
+export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;
+
+export function isLowResolutionPhoto(page) {
+    const w = Number(page?.imageWidth || 0);
+    return w > 0 && w < MAGAZINE_SHARP_PHOTO_WIDTH;
+}
+
 function NewsRailLayout({ page, issueMeta, mode }) {
     const items = (Array.isArray(page?.items) ? page.items : []).filter((it) => it && (it.headline || it.title));
     const art = pagePicture(page, mode);
@@ -778,7 +790,20 @@ function NewsRailLayout({ page, issueMeta, mode }) {
             ) : (
                 <div className="spm-continued">{magazineContinuedLabel(section, cleanText(page?.headline))}</div>
             )}
-            {lead ? (
+            {lead && art && isLowResolutionPhoto(page) ? (
+                <article className="spm-lead-side">
+                    <Figure src={art} mode={mode} ratio="4 / 3" caption={caption} credit={photoCredit(page, leadSource)} href={lead.url} />
+                    <div className="spm-stack spm-stack--tight">
+                        <h3 className="spm-headline spm-headline--md">
+                            <MagLink href={lead.url} mode={mode}>
+                                {leadHeadline}
+                            </MagLink>
+                        </h3>
+                        <Copy paragraphs={[leadCopy]} />
+                        {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
+                    </div>
+                </article>
+            ) : lead ? (
                 <article className="spm-stack spm-stack--tight">
                     <Figure
                         src={art}
