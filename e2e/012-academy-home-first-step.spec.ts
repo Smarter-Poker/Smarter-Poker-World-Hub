@@ -39,11 +39,13 @@ test('a fresh phone opens each Academy destination without starting a lesson', a
   const library = page.locator('#video-library');
   await expect(library).toBeVisible();
   const guides = library.getByRole('button', { name: /Watch Club Arena Guide/i });
-  await expect(guides).toHaveCount(52);
+  await expect(guides).toHaveCount(54);
   expect(await guides.first().locator('img').evaluate(image => image.getBoundingClientRect().width)).toBeGreaterThanOrEqual(70);
   expect(await guides.first().locator('strong').evaluate(title => parseFloat(getComputedStyle(title).fontSize))).toBeGreaterThanOrEqual(18);
   await library.getByRole('button', { name: /Lesson Examples/i }).click();
-  await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(26);
+  await expect(guides).toHaveCount(28);
+  await expect(guides.filter({ hasText: 'Meet The Cards: Rank, Suit And Your Best Five' })).toHaveCount(1);
+  await expect(guides.filter({ hasText: 'Play Your First Real Session' })).toHaveCount(1);
   await library.getByRole('button', { name: /On-Demand Guides/i }).click();
   await expect(library.getByRole('button', { name: /Watch Club Arena Guide/i })).toHaveCount(26);
   await library.getByRole('button', { name: /Watch Club Arena Guide/i }).first().click();
