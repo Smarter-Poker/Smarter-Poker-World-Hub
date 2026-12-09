@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { REWARD_INTEGRITY_RPC } from '../src/lib/rewards/financialIntegrity.mjs';
 
 const ROOT = process.cwd();
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -109,9 +110,16 @@ test('the retired Daily Pass stays retired', () => {
   assert.match(retiredRoute, /Cache-Control/);
   assert.doesNotMatch(retiredRoute, /stripe|supabase|purchase_vip_with_diamonds/i);
 
-  // The reader side is deliberately unchanged: these two read history.
-  assert.match(read('pages/api/admin/diamond-liability.js'), /vip_daily/);
-  assert.match(read('pages/api/store/order-ledger.js'), /vip_daily/);});
+  // The reporting route delegates history classification to the native RPC.
+  // Its behavioral suite proves historical types survive the API response;
+  // the PostgreSQL suite proves the native classification on actual receipts.
+  const readerCode = read('pages/api/admin/diamond-liability.js')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  assert.equal(REWARD_INTEGRITY_RPC, 'reward_integrity_snapshot_v1');
+  assert.match(readerCode, /client\.rpc\(REWARD_INTEGRITY_RPC\s*,/);
+  assert.match(readerCode, /res\.status\(200\)\.json\(normalizeFinancialIntegritySnapshot\(data\)\)/);
+  assert.match(read('pages/api/store/order-ledger.js'), /vip_daily/);
+});
 
 test('production readiness is observable without exposing secrets', () => {
   const endpoint = 'pages/api/store/readiness.js';
