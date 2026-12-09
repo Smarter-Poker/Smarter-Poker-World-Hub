@@ -1,4 +1,5 @@
 import { toCardCodes } from './leakRecord.js';
+import { maskHandRowForViewer, maskHandRowsForViewer } from '../club-arena/handHistoryForViewer.mjs';
 import { checkSandboxAccess } from './contextAuthority.js';
 import { attachPersonalAssistantTiming } from './serverTiming.mjs';
 import {
@@ -641,7 +642,10 @@ async function handleSuggestedHands(req, res, supabase, user, { checkAccess }) {
       if (histErr) {
         console.warn('[saved-hands] suggested hand_history enrichment failed:', histErr.message || histErr);
       } else if (Array.isArray(historyRows)) {
-        for (const hr of historyRows) {
+        // 2026-12-08: service-role read; an anonymous hand is shown by the
+        // hand_history_for_viewer rule (summary withheld, seats aliased).
+        const { rows: visibleHistoryRows } = await maskHandRowsForViewer(supabase, historyRows, user.id);
+        for (const hr of visibleHistoryRows) {
           const hid = String(hr?.id || '').trim().toLowerCase();
           if (hid) {
             handHistoryById.set(hid, hr);
@@ -781,7 +785,15 @@ async function handleImportClubArenaHands(req, res, supabase, user) {
 
   const handHistoryById = new Map();
   const tableIds = new Set();
-  for (const hr of Array.isArray(historyRows) ? historyRows : []) {
+  // 2026-12-08: the saved copy of an anonymous hand carries every other seat
+  // aliased by the hand_history_for_viewer rule, never a real account id or
+  // name. A hand that cannot be aliased is not imported.
+  const { rows: visibleHistoryRows } = await maskHandRowsForViewer(
+    supabase,
+    Array.isArray(historyRows) ? historyRows : [],
+    user.id,
+  );
+  for (const hr of visibleHistoryRows) {
     const hid = String(hr?.id || '').trim().toLowerCase();
     if (!hid) continue;
     handHistoryById.set(hid, hr);
@@ -1097,11 +1109,12 @@ async function handleClubArenaSave(req, res, supabase, user, { probeConfig }) {
     });
   }
 
-  const { data: handRow, error: handError } = await supabase
+  const { data: storedHandRow, error: handError } = await supabase
     .from('hand_history')
     .select(CLUB_ARENA_SOURCE_HAND_SELECT)
     .eq('id', handId)
     .maybeSingle();
+  let handRow = storedHandRow;
 
   if (handError) {
     console.warn('[saved-hands] authoritative hand lookup failed:', handError.message);
@@ -1123,6 +1136,17 @@ async function handleClubArenaSave(req, res, supabase, user, { probeConfig }) {
         error: 'Too Many Invalid Hand Lookups. Please Wait Before Trying Again.',
       });
     }
+    return res.status(404).json({
+      success: false,
+      error: 'Completed Hand Not Found In Your Club Arena History',
+    });
+  }
+
+  // 2026-12-08: the participant check above reads the stored row; what is
+  // saved is the hand as the hand_history_for_viewer view shows it, so an
+  // anonymous hand never stores another seat's account id or name.
+  handRow = await maskHandRowForViewer(supabase, handRow, user.id);
+  if (!handRow) {
     return res.status(404).json({
       success: false,
       error: 'Completed Hand Not Found In Your Club Arena History',

@@ -1381,6 +1381,12 @@ import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 import './sms-code-limits-survive-code-replacement.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
+// 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased
+// (browser reads hand_history_for_viewer; service-role routes pass rows through the viewer rule).
+import './anonymous-hands-reach-players-aliased.test.mjs';
+import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
+// 2026-12-08 security review F5.10: messenger attachments are stored as paths and shown through signed URLs.
+import './messenger-media-is-signed-not-public.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.

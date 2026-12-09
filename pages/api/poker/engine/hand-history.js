@@ -4,6 +4,7 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { settleArenaReferrals } from '../../../../src/lib/growth/growthServer.mjs';
+import { maskHandRowsForViewer } from '../../../../src/lib/club-arena/handHistoryForViewer.mjs';
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -134,8 +135,13 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'Failed to fetch hand history' });
       }
 
+      // 2026-12-08: the service role reads every column, so an anonymous
+      // hand's other seats are aliased here by the same rule as the
+      // hand_history_for_viewer view before they reach the player.
+      const visible = await maskHandRowsForViewer(getSupabase(), data || [], user.id);
+
       return res.status(200).json({
-        hands: data || [],
+        hands: visible.rows,
         total: count || 0,
         page: parseInt(page),
         limit: lim,

@@ -20,6 +20,7 @@ import {
 import { executeSingleHandAudit } from '../src/lib/personal-assistant/handAuditRouteCore.mjs';
 import { normalizeUserLeakRow, leakTypeTitle } from '../src/lib/personal-assistant/leakRecord.js';
 import { sealDrillBatch, openDrillBatch } from '../src/lib/personal-assistant/drillTelemetry.js';
+import * as handHistoryForViewer from '../src/lib/club-arena/handHistoryForViewer.mjs';
 
 let buildCoachingSnapshot = ({ liveTable = null, decisions = [] } = {}) => {
   const liveStateKnown = Boolean(liveTable) && typeof liveTable === 'object';
@@ -71,6 +72,9 @@ function compileRoute(relPath, deps = {}) {
     for (const [key, val] of Object.entries(deps)) {
       if (name === key || name.endsWith(key) || key.endsWith(name)) return val;
     }
+    // The anonymous-hand viewer rule is pure and always runs for real: a
+    // route under test must not be able to skip it through a mock.
+    if (name.endsWith('club-arena/handHistoryForViewer.mjs')) return handHistoryForViewer;
     throw new Error(`Unmocked dependency in compileRoute(${relPath}): ${name}`);
   }, module, module.exports);
   return module.exports;
@@ -293,9 +297,12 @@ test('Section 5.1 [data-controls.js runtime]: owner-scoped export/summary includ
       solution_bookmarks: [],
       leak_hand_examples: [{ id: 'ex-a-1', leak_id: 'leak-a-1' }],
       ca_hand_facts: [{ hand_id: 'hand-1', user_id: OWNER_A }],
+      // The anonymous-hand viewer rule reads the hand's table (an ordinary one here).
+      tables: [{ id: 'table-1', is_anonymous: false }],
       hand_history: [
         {
           id: 'hand-1',
+          table_id: 'table-1',
           created_at: '2026-11-25T10:00:00Z',
           players: [
             { userId: OWNER_A, cards: ['As', 'Ks'], showed: false },

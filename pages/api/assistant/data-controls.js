@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { openDeletionChallenge, retentionDays, sanitizeExportHandRow, sealDeletionChallenge } from '../../../src/lib/personal-assistant/dataLifecycle.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { maskHandRowsForViewer } from '../../../src/lib/club-arena/handHistoryForViewer.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 
 export const config = { maxDuration: 60, api: { responseLimit: '8mb' } };
@@ -60,7 +61,11 @@ async function clubArenaHands(userId) {
     readAll(() => db().from('hand_history').select('*')
       .contains('players', JSON.stringify([{ id: userId }])).order('created_at', { ascending: true }), 'Club Arena Hands'),
   ]);
-  return [...new Map([...modern, ...legacy].map(row => [String(row.id), sanitizeExportHandRow(row, userId)])).values()]
+  // 2026-12-08: an anonymous hand leaves in the export with every other seat
+  // aliased, exactly as the hand_history_for_viewer view shows it.
+  const unique = [...new Map([...modern, ...legacy].map(row => [String(row.id), row])).values()];
+  const { rows: visible } = await maskHandRowsForViewer(db(), unique, userId);
+  return visible.map(row => sanitizeExportHandRow(row, userId))
     .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id || '').localeCompare(String(b.id || '')));
 }
 

@@ -173,8 +173,11 @@ function HandHistorySidebar({ supabase, tableId, clubId, currentHandId, onSelect
   useEffect(() => {
     if (!supabase || (!tableId && !clubId)) { setLoading(false); return; }
     
+    // 2026-12-08: the signed-in player reads stored hands through the
+    // participant view, which aliases every other seat of an anonymous hand
+    // (Club Arena 20261208201041). Never the raw table from the browser.
     let q = supabase
-      .from('hand_history')
+      .from('hand_history_for_viewer')
       // 2026-08-15 CHECK 13: real columns are pot_size/rake_amount (aliased
       // to keep downstream field names); the full hand record is JSON in
       // summary (winner_ids never existed and was unused).
@@ -416,7 +419,7 @@ export default function HandReplayerModal({ handId: initialHandId, supabase, cur
     const fetchHistory = async () => {
       try {
         const { data, error: fetchErr } = await supabase
-          .from('hand_history')
+          .from('hand_history_for_viewer')
           // 2026-08-15 CHECK 13: the hand record is JSON in summary; rake
           // is rake_amount (hand_data/rake never existed).
           .select('summary, rake_amount')
