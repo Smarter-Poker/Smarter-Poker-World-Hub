@@ -37,10 +37,12 @@ import { pioQueryService } from '../src/services/PIOQueryService.js';
 import { classifyGameAnswerSource } from '../src/lib/training/gameAnswerSource.mjs';
 
 // These authored source/geometry fixtures are not an approved editorial corpus.
-// Install the shared test-only dependency before loading attempt delivery;
-// loading it afterward leaves the real empty-ledger binding cached by Node.
-await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
-const { trainingQuestionCampaignEligibility } = await import('../src/lib/training/trainingAttemptDelivery.mjs');
+// The real source, geometry, policy and transport remain under test. Bind the
+// editorial fixture explicitly even when CHECK 8 has preloaded the real gate.
+const { createEditorialProtocolTestServices, createEditorialReviewTestServices } =
+  await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+const protocolServices = await createEditorialProtocolTestServices();
+const { trainingQuestionCampaignEligibility } = protocolServices.attempt;
 
 const R8 = 'horse-v31-public215-cash-r8-20261107';
 const R7 = 'horse-v31-public215-independent-20261030-r7-corrected-r1';
@@ -221,7 +223,7 @@ test('a line the row cannot prove is refused', () => {
   assert.equal(refused((row, node) => { node.node_context.pot_type = 'limped'; }), 'pot_type_not_single_raised');
 });
 
-test('one row and one holding become a sealed SOLVER_EXACT question every gate accepts', () => {
+test('one row and one holding satisfy SOLVER_EXACT source and geometry checks independently of editorial approval', () => {
   const built = buildPioV31Question(turnFacingBetRow(), HERO, { gameId: 'cash-025' });
   assert.equal(built.ok, true, built.reason);
   const question = enforceTrainingQuestionContract(built.question);
@@ -289,7 +291,7 @@ test('rows and holdings outside what is proved are refused', () => {
   }), ['Kd', 'Tc']), 'table_size_not_servable_for_dataset');
 });
 
-test('only a complete exact solver node may serve fewer than four choices', () => {
+test('the source materializer preserves a complete exact node without padding its choices', () => {
   const question = buildPioV31Question(turnFacingBetRow(), HERO).question;
   assert.equal(getDecisionType(question), 'solver-node');
   // Drop one solver action: no longer the complete node.
@@ -370,7 +372,7 @@ test('levels run from the clearest decisions to the closest mixes', () => {
 });
 
 // ── The real batch route over a seeded cache ──────────────────────────────
-test('route: a catalog game deals a full round of its sealed Pio questions and nothing else', async () => {
+test('route: explicit editorial isolation preserves Pio source filtering, while an empty review ledger refuses the same fixtures', async () => {
   const { createHash } = await import('node:crypto');
   const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
   const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
@@ -420,8 +422,23 @@ test('route: a catalog game deals a full round of its sealed Pio questions and n
   legacy.question_id = 'legacy_cash_025_row';
   legacy.source_classification = 'LEGACY_UNVERIFIED';
   const db = createInMemorySupabase({ tables: { training_question_cache: [...cacheRows, legacy] } });
+  const unreviewed = await invokeBatchPreload({
+    db,
+    authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
+    editorialServices: await createEditorialReviewTestServices({
+      contractVersion: 'training-question-review.1', reviews: [],
+    }),
+    query: {
+      gameId: 'cash-025', level: '1', count: '20', gameMode: 'full', handSelection: 'all',
+      difficulty: 'standard', sessionId: 'pio-v31-unreviewed-source-fixtures',
+    },
+  });
+  assert.equal(unreviewed.response.statusCode, 422);
+  assert.equal(unreviewed.response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(db.calls.rpc.includes('fn_start_training_attempt_v2'), false);
   const { response } = await invokeBatchPreload({
     db,
+    editorialServices: protocolServices,
     authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
     query: {
       gameId: 'cash-025', level: '1', count: '20', gameMode: 'full', handSelection: 'all',
@@ -459,7 +476,7 @@ test('every difficulty serves and grades the same solver actions', async () => {
   }
 });
 
-test('route: a catalog game still deals its solver spots for an nlh variant, a default hero seat and close-decision rounds', async () => {
+test('route with explicit editorial isolation: Pio source selection honors nlh, default hero seat and close-decision filters', async () => {
   const { createHash } = await import('node:crypto');
   const { buildTrainingCacheRow } = await import('../src/lib/training/cacheTruthPersistence.mjs');
   const { stablePolicyJson } = await import('../src/lib/training/solverPolicyContract.js');
@@ -489,6 +506,7 @@ test('route: a catalog game still deals its solver spots for an nlh variant, a d
     const db = createInMemorySupabase({ tables: { training_question_cache: rows } });
     const { response } = await invokeBatchPreload({
       db,
+      editorialServices: protocolServices,
       authUserId: '3f2b6c1e-8d4a-4b7f-9e2c-1a5d7f9b3c6e',
       query: { gameId: 'cash-025', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'standard', sessionId: `pio-v31-${JSON.stringify(query)}`, ...query },
     });

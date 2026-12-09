@@ -33,6 +33,10 @@
  *     because the real ones were not installed yet.
  *   - Route infrastructure replaced by the harness: Supabase client (in
  *     memory), request auth, rate limiter, error reporter.
+ *   - Editorial approval is explicitly isolated for these historical binary
+ *     chart fixtures. They are not individually approved four-choice hands.
+ *     Passing this suite certifies chart source/transport behavior only; the
+ *     real review contract and empty-ledger rejection have separate coverage.
  *   - The seat configuration and position resolver are the same ones imported
  *     by the table component. Nothing is rendered.
  *
@@ -47,11 +51,13 @@ import { TRAINING_SEAT_CONFIGS, getHeroSeatIndex } from '../src/lib/training/clu
 import {
   ROOT,
   createInMemorySupabase,
+  createEditorialProtocolTestServices,
   invokeBatchPreload,
   load,
   loadRealBatchPreloadModule,
 } from '../tests/helpers/trainingBatchPreloadHarness.mjs';
 
+const protocolServices = await createEditorialProtocolTestServices();
 const { DeterministicGTOEngine } = await load('src/engines/DeterministicGTOEngine.js');
 const clearChartRowCache = () => DeterministicGTOEngine.clearChartRowCache();
 const { applyDeterministicEnginePatches } = await load('src/engines/deterministicEnginePatches.js');
@@ -404,6 +410,7 @@ for (const gameId of CHART_GAMES) {
     db.from = (table) => { if (table === 'memory_charts_gold') chartReads += 1; return from(table); };
     const { response, serverLog } = await invokeBatchPreload({
       db,
+      editorialServices: protocolServices,
       authUserId: USER_ID,
       query: {
         gameId, level: '1', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'grouped',
@@ -568,6 +575,7 @@ test('the real route serves facing-a-jam questions for mtt-001 with at most two 
     db.from = (table) => { if (table === 'memory_charts_gold') chartReads += 1; return from(table); };
     const { response, serverLog } = await invokeBatchPreload({
       db,
+      editorialServices: protocolServices,
       authUserId: USER_ID,
       query: {
         gameId: 'mtt-001', level: '1', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'grouped',
@@ -638,6 +646,7 @@ test('a chart game reads its question cache newest first; other games are unchan
     };
     const { response } = await invokeBatchPreload({
       db,
+      editorialServices: protocolServices,
       authUserId: USER_ID,
       query: {
         gameId, level: '1', count: '20', gameMode: 'full', handSelection: 'all', difficulty: 'grouped',

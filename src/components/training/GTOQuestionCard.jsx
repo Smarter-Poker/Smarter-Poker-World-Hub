@@ -13,6 +13,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useTrainingSettings } from '../../contexts/TrainingSettingsContext';
 import { formatScenario } from '../../utils/formatScenario';
 import { formatTrainingQuestionPrompt } from '../../lib/training/formatQuestionPrompt.mjs';
+import { roundCompletion } from '../../lib/training/questionPresentation.mjs';
 import TrainingQuestionReport from './TrainingQuestionReport';
 
 const SD_DISPLAY_FONT = "var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif)";
@@ -71,6 +72,7 @@ const styles = {
         fontWeight: '600',
         marginBottom: '10px',
         lineHeight: '1.5',
+        whiteSpace: 'pre-line',
     },
 
     questionText: {
@@ -92,7 +94,7 @@ const styles = {
 
     answersGrid: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
         gap: '10px',
         maxWidth: '680px',
         margin: '0 auto',
@@ -103,6 +105,9 @@ const styles = {
         border: '1px solid rgba(134, 218, 255, 0.36)',
         padding: '14px 16px',
         minHeight: '48px',
+        minWidth: 0,
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
         color: '#f2f7ff',
         fontSize: '14px',
         fontWeight: '600',
@@ -175,7 +180,7 @@ const styles = {
         justifyContent: 'center',
         overflowY: 'auto',
         padding: 'clamp(16px, 3vw, 26px) clamp(14px, 4vw, 28px)',
-        background: 'radial-gradient(circle at 50% 8%, rgba(41,116,148,.32), transparent 36%), linear-gradient(145deg, rgba(19,32,44,.985), rgba(2,6,12,.99) 56%, rgba(0,2,5,.995))',
+        background: 'radial-gradient(circle at 50% 8%, rgba(41,116,148,.32), transparent 36%), linear-gradient(145deg, #13202c, #02060c 56%, #000205)',
         zIndex: 10,
     },
 
@@ -228,6 +233,7 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 export default function GTOQuestionCard({
     gameId,
     question,
+    scenarioDescription,
     level = 1,
     questionNumber = 1,
     totalQuestions = 25,
@@ -396,6 +402,12 @@ export default function GTOQuestionCard({
         return null;
     }
 
+    // A caller can supply the authored vignette without rewriting the signed
+    // question. An explicit empty string suppresses duplicate poker summaries.
+    const scenarioText = scenarioDescription !== undefined
+        ? scenarioDescription : question.scenario ? formatScenario(question.scenario, viewMode) : '';
+    const progress = roundCompletion(questionNumber, totalQuestions, showFeedback, question);
+
     return (
         <div
             data-training-question-card="true"
@@ -403,13 +415,16 @@ export default function GTOQuestionCard({
             style={{ ...styles.container, position: 'relative' }}
         >
             {/* Progress Bar */}
-            <div style={styles.progressBar}>
+            <div role="progressbar" aria-label="Round Completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} style={styles.progressBar}>
                 <div
                     style={{
                         ...styles.progressFill,
-                        width: `${Math.min(100, Math.max(0, (Number(questionNumber || 0) / Math.max(1, Number(totalQuestions) || 1)) * 100))}%`
+                        width: `${progress.percent}%`
                     }}
                 />
+            </div>
+            <div style={{ padding: '8px 16px 0', textAlign: 'right', color: 'var(--sd-silver, #bdd0e2)', fontSize: 12, fontWeight: 700 }}>
+                {progress.percent}% Complete
             </div>
 
             {/* Question Area */}
@@ -419,9 +434,9 @@ export default function GTOQuestionCard({
                 </div>
 
                 <div style={styles.questionBox}>
-                    {question.scenario && (
-                        <div style={styles.scenarioText}>
-                            {formatScenario(question.scenario, viewMode)}
+                    {scenarioText && (
+                        <div data-training-scenario-context="true" style={styles.scenarioText}>
+                            {scenarioText}
                         </div>
                     )}
                     <div style={styles.questionText}>{formatTrainingQuestionPrompt(question.question)}</div>
@@ -435,6 +450,7 @@ export default function GTOQuestionCard({
                         <button
                             key={option.id}
                             type="button"
+                            className="sd-button"
                             data-training-answer-option="true"
                             data-training-option-id={option.id}
                             aria-pressed={selectedId === option.id}
@@ -442,7 +458,7 @@ export default function GTOQuestionCard({
                             onClick={() => handleSelect(option.id)}
                             onMouseEnter={() => setHoveredId(option.id)}
                             onMouseLeave={() => setHoveredId(null)}
-                            disabled={showFeedback}
+                            disabled={showFeedback || answerSaveState !== 'ready'}
                         >
                             <span style={styles.answerLetter}>{LETTERS[index]}</span>
                             <span>{option.text}</span>

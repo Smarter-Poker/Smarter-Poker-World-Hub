@@ -22,6 +22,13 @@ import {
 import { buildTrainingQuestionSnapshot, createTrainingAttemptDeliveryService, prepareTrainingAttemptDelivery } from '../src/lib/training/trainingAttemptDelivery.mjs';
 import { enforceTrainingQuestionContract } from '../src/lib/training/questionContract.mjs';
 import { candidateReviewPackage } from '../scripts/training-question-review.mjs';
+import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../src/lib/training/approvedQuestionReviews.mjs';
+import { getPsychologyQuestions } from '../src/data/psychologyQuestionBank.js';
+import { SolverPolicyService } from '../src/services/SolverPolicyService.js';
+import { alignQuestionToCanonicalPolicy } from '../src/lib/training/cacheTruthContract.mjs';
+import { buildTrainingCacheRow, cacheQuestionFromRow, withPersistedCacheReceipt } from '../src/lib/training/cacheTruthPersistence.mjs';
+import { reconcileAnswerKey } from '../src/utils/trainingApiUtils.js';
+import { enforceSolverClaimHonesty } from '../src/lib/training/solverDecisionEvidence.js';
 
 const clone = (value) => structuredClone(value);
 const ledger = (...reviews) => ({ contractVersion: TRAINING_QUESTION_REVIEW_VERSION, reviews });
@@ -67,7 +74,7 @@ test('reviewed candidate reader finds the approved subset through bounded ID bat
   assert.equal(result.error, null);
 });
 
-test('reviewed candidate reader filters warm rows, refuses partial query failure, and empty runtime ledger reads nothing', async () => {
+test('reviewed candidate reader filters warm rows, refuses partial query failure, and an unreviewed game reads nothing', async () => {
   const entries = Array.from({ length: 101 }, (_, index) => ({
     gameId: 'cash-test', questionId: `reviewed-${index}`, questionFingerprint: 'a'.repeat(64), status: 'approved',
   }));
@@ -164,7 +171,7 @@ function approval(question, overrides = {}) {
   };
 }
 
-test('runtime ledger is closed; question metadata and input callbacks cannot approve content', () => {
+test('runtime ledger refuses unreviewed content; question metadata and input callbacks cannot approve it', () => {
   const question = concept();
   question.approved = true;
   question.review = approval(question);
@@ -445,4 +452,91 @@ test('malformed recorded state fails closed with an auditable reason', () => {
     const question = hand(); mutate(question);
     assert.equal(reviewedHandAccounting(question).eligible, false);
   }
+});
+
+function currentCoolerCageQuestions() {
+  const service = new SolverPolicyService();
+  const approved = new Map(APPROVED_TRAINING_QUESTION_REVIEWS.reviews
+    .filter((review) => review.gameId === 'psy-003' && review.status === 'approved')
+    .map((review) => [review.questionId, review]));
+  return getPsychologyQuestions('psy-003', 1, 30, []).map((raw) => {
+    const question = alignQuestionToCanonicalPolicy(service.attachToQuestion(raw, 'get-question'));
+    reconcileAnswerKey(question);
+    const canonical = enforceTrainingQuestionContract(enforceSolverClaimHonesty(question));
+    const row = buildTrainingCacheRow({
+      question: canonical, questionId: canonical.id, gameId: 'psy-003',
+      questionKind: 'SCENARIO', gameType: 'cash', level: 1,
+    });
+    const review = approved.get(canonical.id);
+    // This is the recorded PostgreSQL-derived checksum from the actual normal-trigger
+    // rehearsal. No test-generated editorial approval or replacement policy is used.
+    if (review) row.policy_checksum = review.evidence.policyChecksum;
+    return { row, review, question: cacheQuestionFromRow(row) };
+  });
+}
+
+test('the rewritten Cooler Cage bank matches each actual individual review and persisted receipt fingerprint', () => {
+  const reviewed = currentCoolerCageQuestions().filter(({ review }) => review);
+  assert.equal(reviewed.length, 20);
+  assert.equal(trainingGameHasReviewedQuestions('psy-003'), true);
+  for (const { question, row, review } of reviewed) {
+    assert.equal(question.solverPolicy.kind, 'curated');
+    assert.equal(trainingQuestionHasFourChoices(question), true);
+    assert.equal(question.heroCards, undefined);
+    assert.equal(question.boardCards, undefined);
+    assert.equal(question.scenario.heroStack, undefined);
+    assert.equal(question.scenario.villainStack, undefined);
+    assert.deepEqual(trainingQuestionReviewFingerprints(question), {
+      questionFingerprint: review.questionFingerprint,
+      solutionFingerprint: review.solutionFingerprint,
+      sourceFingerprint: review.sourceFingerprint,
+    }, question.id);
+    assert.doesNotThrow(() => assertTrainingQuestionReviewed(question));
+    const persisted = withPersistedCacheReceipt(question, row);
+    assert.deepEqual(trainingQuestionReviewFingerprints(persisted), trainingQuestionReviewFingerprints(question));
+    assert.doesNotThrow(() => assertTrainingQuestionReviewed(persisted));
+  }
+  assert.equal(validateReviewedRoundVariety(reviewed.map(({ question }) => question)).eligible, true);
+});
+
+test('the real runtime reviewer signs and verifies all twenty exact authored questions at every difficulty', () => {
+  const questions = currentCoolerCageQuestions().filter(({ review }) => review).map(({ question }) => question);
+  for (const [index, question] of questions.entries()) {
+    const snapshot = buildTrainingQuestionSnapshot({ canonicalQuestion: question, gameId: question.gameId, level: 1 });
+    for (const difficultyMode of ['simple', 'grouped', 'exact']) {
+      const input = { ...signingInput(question), difficultyMode, handOrdinal: index + 1, snapshotKey: snapshot.snapshot_key };
+      const served = prepareTrainingQuestionForDelivery(input);
+      const verified = verifyTrainingGradingReceipt(served._gradingContext.receipt, {
+        userId: input.userId, canonicalQuestion: question, secret: input.secret,
+      });
+      assert.equal(verified.payload.questionId, question.id);
+      assert.equal(verified.payload.handOrdinal, index + 1);
+      assert.equal(reviewedPresentationMatches(question, verified.servedQuestion), true);
+      const publicQuestion = toPublicTrainingQuestion(served);
+      assert.equal(publicQuestion.options.length, 4);
+      assert.equal(publicQuestion.correctAnswer, undefined);
+      assert.equal(publicQuestion.solverPolicy, undefined);
+    }
+  }
+});
+
+test('actual authored approvals refuse altered explanations, choices, answer keys, source seals and saved checksums', () => {
+  const [{ question }] = currentCoolerCageQuestions().filter(({ review }) => review);
+  for (const mutate of [
+    q => { q.explanation += ' Unreviewed strategy claim.'; },
+    q => { q.options[0].text += ' Changed'; },
+    q => { q.correctAnswer = q.options.find((option) => option.id !== q.correctAnswer).id; },
+    q => { q.source = 'UNREVIEWED_SOURCE'; },
+    q => { q.policyChecksum = 'f'.repeat(64); },
+    q => { q.solverPolicy.actions[0].frequency += 0.01; },
+  ]) {
+    const changed = clone(question);
+    mutate(changed);
+    assert.throws(() => assertTrainingQuestionReviewed(changed), errorIsReview);
+    assert.throws(() => prepareTrainingQuestionForDelivery(signingInput(changed)), errorIsReview);
+  }
+  const unreviewed = currentCoolerCageQuestions().filter(({ review }) => !review);
+  assert.equal(unreviewed.length, 10);
+  for (const { question: legacy } of unreviewed) assert.throws(() => assertTrainingQuestionReviewed(legacy), errorIsReview);
+  assert.equal(trainingGameHasReviewedQuestions('mtt-003'), false);
 });

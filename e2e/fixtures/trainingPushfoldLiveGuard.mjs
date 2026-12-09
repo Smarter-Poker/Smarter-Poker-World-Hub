@@ -195,6 +195,13 @@ export function classifyTrainingRequest(method, rawUrl, headers = {}) {
   return 'outside-write';
 }
 
+/** Narrow the concept proof to delivery and one answer, never completion/rewards. */
+export function conceptWriteAllowed(method, pathname, answerCount) {
+  if (method !== 'POST') return false;
+  if (['/api/training/get-question', '/api/training/reissue-questions'].includes(pathname)) return true;
+  return pathname === '/api/training/record-question' && answerCount === 0;
+}
+
 /**
  * Which of the two push/fold answers a button is. A first-in decision is
  * labelled Fold and an all-in ("Push", "Raise All-In"); facing an all-in the
@@ -237,6 +244,27 @@ export function rememberPublicTrainingDeals(deals, payload) {
       options: (Array.isArray(question.options) ? question.options : []).map(option => ({ id: choiceText(option?.id), text: choiceText(option?.text) })),
       stackVector: (Array.isArray(scenario.stackVector) ? scenario.stackVector : []).map(({ position, stackChips, committedChips, active, allIn }) => ({ position, stackChips, committedChips, active, allIn })),
       actionHistory: (Array.isArray(scenario.actionHistory) ? scenario.actionHistory : []).map(({ position, actor, action, amount, size, amountBb, allIn }) => ({ position, actor, action, amount, size, amountBb, allIn })),
+      ...(scenario.isPsychology === true ? {
+        gameId: question.gameId, level: question.level,
+        prompt: choiceText(question.question), description: choiceText(scenario.description),
+        context: choiceText(scenario.context), scenarioAction: choiceText(scenario.action),
+        source: question.source, sourceClassification: question.sourceClassification,
+        handOrdinal: question._gradingContext?.handOrdinal,
+        decisionOrdinal: question._gradingContext?.decisionOrdinal,
+        targetHands: question._gradingContext?.sessionTargetHands,
+        solverEvidenceAvailable: question._gradingContext?.solverEvidenceAvailable,
+        hasHandData: ['heroPosition', 'villainPosition', 'heroStack', 'villainStack', 'heroStackBb', 'villainStackBb', 'pot', 'stackDepth']
+          .some(field => scenario[field] != null && scenario[field] !== '')
+          || ['heroCards', 'boardCards', 'heroHand', 'board'].some(field =>
+            [question[field], scenario[field]].some(value => Array.isArray(value) ? value.length > 0 : Boolean(value)))
+          // Canonical curated policies can carry UNKNOWN/null seats. Those
+          // contain no recorded hand and must never become a displayed table.
+          || (scenario.stackVector || []).some(seat => (seat.position && seat.position !== 'UNKNOWN')
+            || seat.stackChips != null || seat.stackBb != null),
+        privateGradingExposed: ['correctAnswer', 'correctAnswerText', 'explanation', 'frequencies', 'gtoFrequencies', 'rawFrequencies', 'evData', 'actionEVs']
+          .some(field => Object.hasOwn(question, field))
+          || (question.options || []).some(option => ['frequency', 'ev', 'isCorrect'].some(field => Object.hasOwn(option, field))),
+      } : {}),
     });
   }
 }
@@ -273,6 +301,73 @@ export function trainingChoiceProblems(facts, deal) {
     }
     if (action.disabled === true) problems.push(`rendered option ${action.optionId} is disabled before answering`);
   }
+  return problems;
+}
+
+/** Inspect each delivered concept without retaining its receipt or private answer. */
+export function conceptDeliveryProblems(deal, reviewed, handOrdinal) {
+  const problems = [];
+  if (!deal?.signedDelivery) return ['missing signed concept delivery'];
+  if (!reviewed || reviewed.id !== deal.questionId || reviewed.gameId !== 'psy-003') return ['concept is not in the reviewed Cooler Cage bank'];
+  if (deal.gameId !== 'psy-003' || Number(deal.level) !== 1 || deal.source !== 'PSYCHOLOGY_BANK'
+    || deal.sourceClassification !== 'CURATED' || deal.solverEvidenceAvailable !== false) problems.push('concept delivery has the wrong game, level or authored source');
+  if (deal.handOrdinal !== handOrdinal || deal.decisionOrdinal !== 1 || deal.targetHands !== 20) problems.push('concept delivery is not the expected opening hand in a twenty-question round');
+  if (deal.hasHandData || deal.privateGradingExposed) problems.push('standalone concept exposed hand data or private grading');
+  if (deal.prompt !== choiceText(reviewed.question) || deal.description !== choiceText(reviewed.scenario?.description)
+    || deal.context !== choiceText(reviewed.scenario?.context) || deal.scenarioAction !== choiceText(reviewed.scenario?.action)) problems.push('delivered question or scenario differs from its reviewed source');
+  const options = Array.isArray(deal.options) ? deal.options : [];
+  if (options.length !== 4 || new Set(options.map(option => option.id)).size !== 4
+    || new Set(options.map(option => choiceText(option.text).toLowerCase())).size !== 4
+    || options.some(option => !option.id || !option.text || !reviewed.options?.some(expected => expected.id === option.id && choiceText(expected.text) === option.text))) problems.push('concept needs four distinct choices matching the reviewed source');
+  return problems;
+}
+
+/** Compare the standalone screen with its signed delivery and reviewed source packet. */
+export function conceptQuestionProblems(facts, deal, reviewed, handOrdinal = 1) {
+  const problems = conceptDeliveryProblems(deal, reviewed, handOrdinal);
+  if (!deal?.signedDelivery || !reviewed) return problems;
+  const options = Array.isArray(deal.options) ? deal.options : [];
+  if (facts?.gameId !== 'psy-003' || facts?.kind !== 'standalone-concept') problems.push('the displayed game is not a standalone Cooler Cage concept');
+  if (choiceText(facts?.prompt) !== deal.prompt || choiceText(facts?.scenario) !== deal.description) problems.push('the displayed question or scenario differs from the signed delivery');
+  const text = choiceText(facts?.text);
+  for (const value of [deal.prompt, deal.description]) {
+    if (!value || text.split(value).length !== 2) problems.push('the question and recorded scenario must each appear once');
+  }
+  if (facts?.tableCount !== 0 || facts?.cardCount !== 0 || facts?.seatCount !== 0
+    || /\b(?:GTO|EV|PioSOLVER|solver|\d+(?:\.\d+)?\s*BB|BTN|CO)\b/i.test(text)) problems.push('standalone concept shows fabricated hand data or a solver claim');
+  const actions = Array.isArray(facts?.actions) ? facts.actions : [];
+  if (actions.length !== 4 || new Set(actions.map(action => action.optionId)).size !== 4) problems.push('the concept screen must show four distinct answer buttons');
+  for (const action of actions) {
+    if (!options.some(option => option.id === action.optionId && option.text === choiceText(action.choiceLabel))) problems.push('a displayed concept choice differs from the signed option');
+    if (action.visible !== true || action.disabled !== false || !Number.isFinite(action.height) || !Number.isFinite(action.width)
+      || action.height < 44 || action.width < 44) problems.push('a concept choice is hidden, disabled or below its touch target');
+  }
+  if (facts?.progress !== (handOrdinal - 1) * 5) problems.push('concept progress does not count completed questions');
+  if (facts?.viewportWidth !== 375 || facts?.overflow !== false) problems.push('concept screen does not fit the 375px viewport');
+  return problems;
+}
+
+/** Validate the real acknowledgment in memory; callers retain no binding IDs or tokens. */
+export function conceptAnswerProblems(payload, submission, reviewed) {
+  const problems = [];
+  if (payload?.success !== true || payload?.idempotentReplay !== false) problems.push('concept answer was not newly acknowledged');
+  for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
+    if (!submission?.[key] || payload?.[key] !== submission[key]) problems.push(`answer acknowledgment has a different ${key}`);
+  }
+  if (submission?.gameId !== 'psy-003' || submission?.questionId !== reviewed?.id
+    || submission?.sessionTargetHands !== 20 || submission?.handOrdinal !== 1 || submission?.decisionOrdinal !== 1
+    || payload?.handOrdinal !== 1 || payload?.decisionOrdinal !== 1
+    || submission?.countsTowardCompletion !== true || payload?.countsTowardCompletion !== true
+    || submission?.practiceOnly !== false || payload?.practiceOnly !== false) problems.push('answer acknowledgment is not the first normal concept decision');
+  if (!reviewed?.options?.some(option => option.id === submission?.selectedAnswer)
+    || payload?.evidence?.isCorrect !== (submission?.selectedAnswer === reviewed?.correctAnswer)
+    || payload?.feedback?.correctAnswer !== reviewed?.correctAnswer
+    || choiceText(payload?.feedback?.explanation) !== choiceText(reviewed?.explanation)) problems.push('answer verdict or explanation differs from the reviewed answer');
+  if (payload?.evidence?.solverVerified !== false || payload?.evidence?.evLossMeasured !== false
+    || payload?.feedback?.solverVerified !== false || Object.keys(payload?.feedback?.gtoFrequencies || {}).length
+    || payload?.evidence?.selectedFrequency != null || payload?.evidence?.optimalFrequency != null
+    || payload?.feedback?.frequencies != null || payload?.feedback?.rawFrequencies != null
+    || payload?.feedback?.evData != null || payload?.feedback?.actionEVs != null) problems.push('authored concept feedback claims solver or measured EV evidence');
   return problems;
 }
 

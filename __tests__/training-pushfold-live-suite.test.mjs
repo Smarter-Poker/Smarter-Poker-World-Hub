@@ -26,10 +26,15 @@ import {
   rememberPublicTrainingDeals,
   trainingChoiceProblems,
   recordedTableProblems,
+  conceptWriteAllowed,
+  conceptDeliveryProblems,
+  conceptQuestionProblems,
+  conceptAnswerProblems,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 const APP = 'https://smarter.poker';
+const CONCEPT_TEST_TITLE = 'psy-003: reviewed Cooler Cage concepts save one answer and advance once';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
 test('reads pass and only the arena play routes may write', () => {
@@ -252,10 +257,11 @@ test('the spec reads real selectors, saves viewport screenshots and clicks one a
   assert.match(spec, /expect\(guard\.outsideWrites/);
   assert.match(spec, /TRAINING_PUSHFOLD_LIVE_EXPECTED_SHA/);
   // One answer per game, and only the scoped mobile drill advances once.
-  assert.equal((spec.match(/await fold\.click\(\)/g) || []).length, 1);
-  assert.equal((spec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
+  const legacySpec = spec.split("test('" + CONCEPT_TEST_TITLE + "'")[0];
+  assert.equal((legacySpec.match(/await fold\.click\(\)/g) || []).length, 1);
+  assert.equal((legacySpec.match(/\.click\(\)/g) || []).length, 14, 'seven play/lobby clicks plus two settings clicks, two glossary clicks, chart, hand inspection and next question');
   // The Pio games answer exactly one question each, the first answer shown.
-  assert.equal((spec.match(/await first\.click\(\)/g) || []).length, 1);
+  assert.equal((legacySpec.match(/await first\.click\(\)/g) || []).length, 1);
   assert.match(spec, /const SOLVER_GAMES = \[\s*\{ gameId: 'cash-025', tableSizes: \[2, 6\] \},\s*\{ gameId: 'cash-007', tableSizes: \[6\] \},\s*\{ gameId: 'cash-008', tableSizes: \[6\] \},\s*\{ gameId: 'cash-010', tableSizes: \[9\] \},\s*\{ gameId: 'cash-015', tableSizes: \[6\] \},\s*\{ gameId: 'cash-004', tableSizes: \[2, 6, 9\] \},\s*\{ gameId: 'spins-003', tableSizes: \[3\] \},\s*\{ gameId: 'spins-010', tableSizes: \[3\] \},\s*\{ gameId: 'mtt-003' \},\s*\{ gameId: 'mtt-010', tableSizes: \[9\] \},\s*\{ gameId: 'mtt-019', tableSizes: \[9\] \},\s*\{ gameId: 'spins-002', tableSizes: \[3\] \},\s*\{ gameId: 'adv-003', tableSizes: \[6\] \},\s*\];/);
   assert.match(spec, /solverTableProblems\(question, game\)/);
   assert.match(spec, /solverAccountingProblems\(question, deals\.get\(questionId\)\)/);
@@ -462,4 +468,351 @@ test('observed public choices retain no receipt or answer and reject unsigned or
   rememberPublicTrainingDeals(empty, { code: 'TRAINING_QUESTION_REVIEW_REQUIRED', questions: [] });
   assert.equal(empty.size, 0);
   assert.match(trainingChoiceProblems(goodQuestion(), empty.get(question.id)).join(' '), /missing signed server/);
+});
+
+// Explicit protocol-only content. No production approval, review document or
+// real account is loaded to exercise these observation and request guards.
+function conceptFixture({ handOrdinal = 1, selectedAnswer = 'a' } = {}) {
+  const reviewed = {
+    id: 'protocol-only-cooler-concept', gameId: 'psy-003', level: 1,
+    question: 'Which Detail Is Known?',
+    scenario: { isPsychology: true, description: 'You Noticed That Your Attention Wandered.', context: '', action: '' },
+    options: [
+      { id: 'a', text: 'Your Attention Wandered' },
+      { id: 'b', text: 'Your Next Result Is Guaranteed' },
+      { id: 'c', text: 'Every Prior Decision Was Correct' },
+      { id: 'd', text: 'The Session Must End In A Win' },
+    ],
+    correctAnswer: 'a',
+    explanation: 'The scenario records wandering attention and does not establish any future result.',
+  };
+  const submission = {
+    submissionId: 'protocol-submission', sessionId: 'protocol-session',
+    attemptId: 'protocol-attempt', snapshotKey: 'protocol-snapshot',
+    questionId: reviewed.id, gameId: 'psy-003', selectedAnswer,
+    sessionTargetHands: 20, handOrdinal: 1, decisionOrdinal: 1,
+    countsTowardCompletion: true, practiceOnly: false,
+  };
+  const deal = {
+    questionId: reviewed.id, signedDelivery: true, gameId: 'psy-003', level: 1,
+    source: 'PSYCHOLOGY_BANK', sourceClassification: 'CURATED',
+    prompt: reviewed.question, description: reviewed.scenario.description, context: '', scenarioAction: '',
+    options: structuredClone(reviewed.options), handOrdinal, decisionOrdinal: 1, targetHands: 20,
+    solverEvidenceAvailable: false, hasHandData: false, privateGradingExposed: false,
+  };
+  const facts = {
+    gameId: 'psy-003', kind: 'standalone-concept',
+    prompt: reviewed.question, scenario: reviewed.scenario.description,
+    text: reviewed.scenario.description + ' ' + reviewed.question + ' ' + reviewed.options.map(option => option.text).join(' '),
+    tableCount: 0, cardCount: 0, seatCount: 0,
+    progress: (handOrdinal - 1) * 5, viewportWidth: 375, overflow: false,
+    actions: reviewed.options.map(option => ({
+      optionId: option.id, choiceLabel: option.text, visible: true, disabled: false, width: 300, height: 44,
+    })),
+  };
+  const payload = {
+    success: true, idempotentReplay: false,
+    submissionId: submission.submissionId, sessionId: submission.sessionId,
+    attemptId: submission.attemptId, snapshotKey: submission.snapshotKey,
+    handOrdinal: 1, decisionOrdinal: 1, countsTowardCompletion: true, practiceOnly: false,
+    evidence: {
+      isCorrect: selectedAnswer === reviewed.correctAnswer, solverVerified: false, evLossMeasured: false,
+      evLoss: 0, selectedFrequency: null, optimalFrequency: null,
+    },
+    feedback: {
+      correctAnswer: reviewed.correctAnswer, explanation: reviewed.explanation, solverVerified: false,
+      gtoFrequencies: {}, frequencies: null, rawFrequencies: null, evData: null, actionEVs: null,
+    },
+  };
+  const publicQuestion = {
+    id: reviewed.id, gameId: reviewed.gameId, level: reviewed.level, question: reviewed.question,
+    scenario: structuredClone(reviewed.scenario), options: structuredClone(reviewed.options),
+    source: deal.source, sourceClassification: deal.sourceClassification,
+    _gradingContext: {
+      receipt: 'protocolOnly.' + 'a'.repeat(43),
+      submissionId: submission.submissionId, sessionId: submission.sessionId,
+      attemptId: submission.attemptId, snapshotKey: submission.snapshotKey,
+      handOrdinal, decisionOrdinal: 1, sessionTargetHands: 20, solverEvidenceAvailable: false,
+    },
+  };
+  return { reviewed, submission, deal, facts, payload, publicQuestion };
+}
+
+test('the concept write guard permits delivery and exactly one answer while refusing completion and spending', () => {
+  for (const pathname of ['/api/training/get-question', '/api/training/reissue-questions']) {
+    for (const answerCount of [0, 1]) assert.equal(conceptWriteAllowed('POST', pathname, answerCount), true);
+  }
+  assert.equal(conceptWriteAllowed('POST', '/api/training/record-question', 0), true);
+  for (const count of [1, 2, -1, undefined, null, '0', NaN]) {
+    assert.equal(conceptWriteAllowed('POST', '/api/training/record-question', count), false, String(count));
+  }
+  for (const method of ['GET', 'PUT', 'PATCH', 'DELETE', 'post']) {
+    assert.equal(conceptWriteAllowed(method, '/api/training/record-question', 0), false, method);
+  }
+  for (const pathname of [
+    '/api/training/save-progress', '/api/training/save-session', '/api/training/next-street',
+    '/api/diamonds/spend', '/api/training/daily-bonus', '/rest/v1/rpc/award_diamonds_v2',
+    '/api/training/record-question/extra', '/api/training/share',
+  ]) assert.equal(conceptWriteAllowed('POST', pathname, 0), false, pathname);
+});
+
+test('all twenty concept ordinals retain the reviewed delivery and completed-question progress', () => {
+  for (let handOrdinal = 1; handOrdinal <= 20; handOrdinal += 1) {
+    const { reviewed, deal, facts } = conceptFixture({ handOrdinal });
+    assert.deepEqual(conceptDeliveryProblems(deal, reviewed, handOrdinal), [], String(handOrdinal));
+    assert.deepEqual(conceptQuestionProblems(facts, deal, reviewed, handOrdinal), [], String(handOrdinal));
+  }
+  const { reviewed, deal, facts } = conceptFixture({ handOrdinal: 2 });
+  assert.equal(facts.progress, 5);
+  assert.match(conceptQuestionProblems({ ...facts, progress: 10 }, deal, reviewed, 2).join(' '), /completed questions/);
+});
+
+test('concept delivery refuses absent signatures, a different reviewed source and wrong round bindings', () => {
+  const { reviewed, deal } = conceptFixture();
+  const problems = (change, source = reviewed) => conceptDeliveryProblems({ ...deal, ...change }, source, 1).join(' ');
+  assert.match(conceptDeliveryProblems(null, reviewed, 1).join(' '), /missing signed concept/);
+  assert.match(problems({ signedDelivery: false }), /missing signed concept/);
+  assert.match(problems({}, null), /reviewed Cooler Cage bank/);
+  assert.match(problems({}, { ...reviewed, id: 'another-question' }), /reviewed Cooler Cage bank/);
+  assert.match(problems({}, { ...reviewed, gameId: 'psy-004' }), /reviewed Cooler Cage bank/);
+  for (const changed of [
+    { gameId: 'psy-004' }, { level: 2 }, { source: 'SOLVER' },
+    { sourceClassification: 'SOLVER_EXACT' }, { solverEvidenceAvailable: true },
+    { solverEvidenceAvailable: undefined },
+  ]) assert.match(problems(changed), /authored source/, JSON.stringify(changed));
+  for (const changed of [{ handOrdinal: 2 }, { decisionOrdinal: 2 }, { targetHands: 19 }, { targetHands: undefined }]) {
+    assert.match(problems(changed), /twenty-question round/, JSON.stringify(changed));
+  }
+  for (const changed of [{ hasHandData: true }, { privateGradingExposed: true }]) {
+    assert.match(problems(changed), /hand data or private grading/);
+  }
+});
+
+test('concept source comparisons refuse changed scenarios, prompts and duplicate or substituted choices', () => {
+  const { reviewed, deal, facts } = conceptFixture();
+  for (const key of ['prompt', 'description', 'context', 'scenarioAction']) {
+    assert.match(conceptDeliveryProblems({ ...deal, [key]: 'Changed content' }, reviewed, 1).join(' '), /differs from its reviewed source/, key);
+  }
+  for (const options of [
+    deal.options.slice(0, 2),
+    [...deal.options.slice(0, 3), deal.options[0]],
+    deal.options.map((option, index) => index === 3 ? { ...option, text: ' your attention wandered ' } : option),
+    deal.options.map((option, index) => index === 0 ? { ...option, text: 'An unsupported substitute' } : option),
+    deal.options.map((option, index) => index === 0 ? { ...option, id: 'invented' } : option),
+    deal.options.map((option, index) => index === 0 ? { ...option, text: '' } : option),
+  ]) assert.match(conceptDeliveryProblems({ ...deal, options }, reviewed, 1).join(' '), /four distinct choices/);
+  for (const changed of [{ prompt: 'Different prompt' }, { scenario: 'Different scenario' }]) {
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /differs from the signed delivery/);
+  }
+  for (const value of [deal.prompt, deal.description]) {
+    assert.match(conceptQuestionProblems({ ...facts, text: facts.text + ' ' + value }, deal, reviewed).join(' '), /each appear once/);
+    assert.match(conceptQuestionProblems({ ...facts, text: facts.text.replace(value, '') }, deal, reviewed).join(' '), /each appear once/);
+  }
+});
+
+test('the concept screen refuses fabricated hand presentation and solver claims', () => {
+  const { reviewed, deal, facts } = conceptFixture();
+  for (const changed of [{ tableCount: 1 }, { cardCount: 2 }, { seatCount: 2 }]) {
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /fabricated hand data/);
+  }
+  for (const claim of ['GTO', 'EV', 'PioSOLVER', 'solver', '22.25 BB', 'BTN', 'CO']) {
+    assert.match(conceptQuestionProblems({ ...facts, text: facts.text + ' ' + claim }, deal, reviewed).join(' '), /solver claim/, claim);
+  }
+  for (const changed of [{ gameId: 'psy-004' }, { kind: 'recorded-hand' }]) {
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /not a standalone Cooler Cage/);
+  }
+});
+
+test('concept choices remain distinct, enabled and at least 44px within the phone viewport', () => {
+  const { reviewed, deal, facts } = conceptFixture();
+  for (const actions of [facts.actions.slice(0, 3), [...facts.actions.slice(0, 3), facts.actions[0]]]) {
+    assert.match(conceptQuestionProblems({ ...facts, actions }, deal, reviewed).join(' '), /four distinct answer buttons/);
+  }
+  for (const changed of [{ optionId: 'invented' }, { choiceLabel: 'Changed answer' }]) {
+    assert.match(conceptQuestionProblems({ ...facts, actions: [{ ...facts.actions[0], ...changed }, ...facts.actions.slice(1)] }, deal, reviewed).join(' '), /differs from the signed option/);
+  }
+  for (const changed of [
+    { visible: false }, { disabled: true }, { width: 43 }, { height: 43 },
+    { width: NaN }, { height: Infinity }, { width: undefined }, { height: undefined },
+  ]) {
+    assert.match(conceptQuestionProblems({ ...facts, actions: [{ ...facts.actions[0], ...changed }, ...facts.actions.slice(1)] }, deal, reviewed).join(' '), /touch target/, JSON.stringify(changed));
+  }
+  for (const changed of [{ viewportWidth: 374 }, { overflow: true }, { overflow: undefined }]) {
+    assert.match(conceptQuestionProblems({ ...facts, ...changed }, deal, reviewed).join(' '), /375px viewport/);
+  }
+  assert.match(conceptQuestionProblems({ ...facts, progress: 5 }, deal, reviewed).join(' '), /completed questions/);
+});
+
+test('concept observations flag private grading without retaining answers, explanations or transport credentials', () => {
+  const { publicQuestion, reviewed } = conceptFixture();
+  const observed = new Map();
+  rememberPublicTrainingDeals(observed, { questions: [publicQuestion] });
+  const clean = observed.get(reviewed.id);
+  assert.deepEqual(conceptDeliveryProblems(clean, reviewed, 1), []);
+  assert.equal(clean.privateGradingExposed, false);
+  const secretValues = ['private-correct-answer', 'private-correct-text', 'private-explanation'];
+  const exposed = {
+    ...publicQuestion, correctAnswer: secretValues[0], correctAnswerText: secretValues[1],
+    explanation: secretValues[2], gtoFrequencies: { a: 100 }, rawFrequencies: { a: 1 },
+  };
+  rememberPublicTrainingDeals(observed, { question: exposed });
+  const safe = observed.get(reviewed.id);
+  assert.equal(safe.signedDelivery, true);
+  assert.equal(safe.privateGradingExposed, true);
+  assert.match(conceptDeliveryProblems(safe, reviewed, 1).join(' '), /private grading/);
+  assert.deepEqual(safe.options, reviewed.options);
+  for (const key of ['receipt', '_gradingContext', 'submissionId', 'sessionId', 'attemptId', 'snapshotKey',
+    'correctAnswer', 'correctAnswerText', 'explanation', 'gtoFrequencies', 'rawFrequencies']) {
+    assert.equal(Object.hasOwn(safe, key), false, key);
+  }
+  for (const value of [...secretValues, publicQuestion._gradingContext.receipt,
+    publicQuestion._gradingContext.submissionId, publicQuestion._gradingContext.sessionId,
+    publicQuestion._gradingContext.attemptId, publicQuestion._gradingContext.snapshotKey]) {
+    assert.equal(JSON.stringify(safe).includes(value), false, 'private value retained');
+  }
+  for (const key of ['correctAnswer', 'correctAnswerText', 'explanation', 'frequencies', 'gtoFrequencies', 'rawFrequencies', 'evData', 'actionEVs']) {
+    rememberPublicTrainingDeals(observed, { question: { ...publicQuestion, [key]: 'private-marker' } });
+    assert.equal(observed.get(reviewed.id).privateGradingExposed, true, key);
+    assert.equal(JSON.stringify(observed.get(reviewed.id)).includes('private-marker'), false, key);
+  }
+  for (const key of ['frequency', 'ev', 'isCorrect']) {
+    const options = publicQuestion.options.map((option, index) => index ? option : { ...option, [key]: 'private-option-marker' });
+    rememberPublicTrainingDeals(observed, { question: { ...publicQuestion, options } });
+    assert.equal(observed.get(reviewed.id).privateGradingExposed, true, key);
+    assert.deepEqual(observed.get(reviewed.id).options, reviewed.options);
+  }
+});
+
+test('concept observation flags invented cards, stacks and positions and refuses missing signed bindings', () => {
+  const { publicQuestion, reviewed } = conceptFixture();
+  const observe = (question) => {
+    const values = new Map();
+    rememberPublicTrainingDeals(values, { question });
+    return values.get(reviewed.id);
+  };
+  const unknownSeats = [
+    { position: 'UNKNOWN', stackChips: null, stackBb: null, committedChips: 0, active: true },
+    { position: 'UNKNOWN', stackChips: null, stackBb: null, committedChips: 0, active: false },
+  ];
+  const canonicalUnknown = {
+    ...publicQuestion, scenario: { ...publicQuestion.scenario, bigBlindChips: null, stackVector: unknownSeats },
+  };
+  assert.equal(observe(canonicalUnknown).hasHandData, false, 'canonical unknown/null seats are not a recorded hand');
+  assert.deepEqual(conceptDeliveryProblems(observe(canonicalUnknown), reviewed, 1), []);
+  for (const changed of [{ position: 'BB' }, { stackChips: 0 }, { stackBb: 100 }]) {
+    const stackVector = [{ ...unknownSeats[0], ...changed }, unknownSeats[1]];
+    assert.equal(observe({ ...canonicalUnknown, scenario: { ...canonicalUnknown.scenario, stackVector } }).hasHandData, true, JSON.stringify(changed));
+  }
+  for (const [key, value] of [['heroPosition', 'BTN'], ['villainPosition', 'CO'], ['heroStack', 100], ['villainStack', 100], ['pot', 6.5], ['heroCards', ['As', 'Kh']], ['board', ['2c', '3d', '4h']], ['stackVector', [{ stackChips: 10000 }]]]) {
+    assert.equal(observe({ ...publicQuestion, scenario: { ...publicQuestion.scenario, [key]: value } }).hasHandData, true, key);
+  }
+  assert.equal(observe({ ...publicQuestion, heroCards: ['As', 'Kh'] }).hasHandData, true);
+  for (const key of ['receipt', 'submissionId', 'snapshotKey']) {
+    const deal = observe({ ...publicQuestion, _gradingContext: { ...publicQuestion._gradingContext, [key]: undefined } });
+    assert.equal(deal.signedDelivery, false, key);
+    assert.match(conceptDeliveryProblems(deal, reviewed, 1).join(' '), /missing signed concept/);
+  }
+});
+
+test('concept acknowledgments bind either verdict to the exact reviewed answer and normal first decision', () => {
+  for (const selectedAnswer of ['a', 'b']) {
+    const { payload, submission, reviewed } = conceptFixture({ selectedAnswer });
+    assert.deepEqual(conceptAnswerProblems(payload, submission, reviewed), []);
+    assert.equal(payload.evidence.isCorrect, selectedAnswer === 'a');
+  }
+  const { payload, submission, reviewed } = conceptFixture();
+  for (const key of ['submissionId', 'sessionId', 'attemptId', 'snapshotKey']) {
+    for (const value of ['wrong-binding', undefined, '']) {
+      assert.match(conceptAnswerProblems({ ...payload, [key]: value }, submission, reviewed).join(' '), new RegExp('different ' + key));
+    }
+    assert.match(conceptAnswerProblems(payload, { ...submission, [key]: undefined }, reviewed).join(' '), new RegExp('different ' + key));
+  }
+  for (const changed of [{ success: false }, { success: undefined }, { idempotentReplay: true }, { idempotentReplay: undefined }]) {
+    assert.match(conceptAnswerProblems({ ...payload, ...changed }, submission, reviewed).join(' '), /not newly acknowledged/);
+  }
+  for (const changed of [
+    { gameId: 'psy-004' }, { questionId: 'another-question' }, { sessionTargetHands: 19 },
+    { handOrdinal: 2 }, { decisionOrdinal: 2 }, { countsTowardCompletion: false }, { practiceOnly: true },
+  ]) assert.match(conceptAnswerProblems(payload, { ...submission, ...changed }, reviewed).join(' '), /first normal concept decision/, JSON.stringify(changed));
+  for (const changed of [{ handOrdinal: 2 }, { decisionOrdinal: 2 }, { countsTowardCompletion: undefined }, { countsTowardCompletion: 1 }, { practiceOnly: true }, { practiceOnly: undefined }]) {
+    assert.match(conceptAnswerProblems({ ...payload, ...changed }, submission, reviewed).join(' '), /first normal concept decision/, JSON.stringify(changed));
+  }
+});
+
+test('concept acknowledgments refuse changed verdicts, explanations and solver or measured EV claims', () => {
+  const { payload, submission, reviewed } = conceptFixture();
+  const problems = (changed) => conceptAnswerProblems({ ...payload, ...changed }, submission, reviewed).join(' ');
+  assert.match(conceptAnswerProblems(payload, { ...submission, selectedAnswer: 'invented' }, reviewed).join(' '), /reviewed answer/);
+  assert.match(problems({ evidence: { ...payload.evidence, isCorrect: false } }), /reviewed answer/);
+  for (const changed of [{ correctAnswer: 'b' }, { explanation: 'An unreviewed explanation' }, { explanation: undefined }]) {
+    assert.match(problems({ feedback: { ...payload.feedback, ...changed } }), /reviewed answer/);
+  }
+  for (const changed of [
+    { solverVerified: true }, { evLossMeasured: true }, { solverVerified: undefined }, { evLossMeasured: undefined },
+    { selectedFrequency: 0 }, { optimalFrequency: 1 },
+  ]) {
+    assert.match(problems({ evidence: { ...payload.evidence, ...changed } }), /solver or measured EV/);
+  }
+  for (const changed of [
+    { solverVerified: true }, { gtoFrequencies: { a: 100 } },
+    { frequencies: {} }, { rawFrequencies: { a: 1 } }, { evData: { a: 1 } }, { actionEVs: { a: 1 } },
+  ]) assert.match(problems({ feedback: { ...payload.feedback, ...changed } }), /solver or measured EV/);
+  assert.ok(conceptAnswerProblems(null, submission, reviewed).length > 0);
+  assert.ok(conceptAnswerProblems(payload, null, reviewed).length > 0);
+});
+
+test('concept-only dispatch reuses the service account and selects exactly the dedicated live test', () => {
+  const workflow = read('.github/workflows/e2e-tests.yml');
+  const config = read('playwright.training-pushfold-live.config.ts');
+  const job = workflow.match(/^  training-pushfold-live:\n[\s\S]*?(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m)?.[0] || '';
+  assert.match(workflow, /training_concepts_only:\n\s+description:[^\n]*\n\s+type: boolean\n\s+default: false/);
+  assert.match(job, /TRAINING_CONCEPTS_ONLY: \$\{\{ inputs\.training_concepts_only && '1' \|\| '0' \}\}/);
+  assert.match(job, /if \[ "\$TRAINING_CONCEPTS_ONLY" = 1 \] && \[ "\$TRAINING_SCROLL_WEBKIT" = 1 \]/);
+  assert.match(config, /const verifyConceptsOnly = process\.env\.TRAINING_CONCEPTS_ONLY === '1'/);
+  assert.match(config, /const conceptTitle = \/psy-003: reviewed Cooler Cage concepts save one answer and advance once\$\//);
+  assert.match(config, /grep: verifyConceptsOnly \? conceptTitle : verifySafariScroll \? \/mtt-001:\/ : undefined/);
+  assert.match(config, /grepInvert: verifyConceptsOnly \? undefined : conceptTitle/);
+  assert.match(config, /if \(verifyConceptsOnly && verifySafariScroll\) \{\s*throw new Error/);
+  assert.doesNotMatch(job, /SERVICE_ROLE|playwright\/\.auth|schedule:/);
+});
+
+test('the concept live proof loads review evidence lazily and preserves one-answer sanitized scope', () => {
+  const spec = read('e2e/training-pushfold-live.spec.ts');
+  const start = spec.indexOf("test('" + CONCEPT_TEST_TITLE + "'");
+  assert.ok(start > 0, 'the concept live test must be appended after the existing suites');
+  const concept = spec.slice(start);
+  const psychology = read('src/components/training/games/PsychologyTiltControlUI.jsx');
+  assert.match(psychology, /<GTOQuestionCard/);
+  const presenter = psychology + read('src/components/training/GTOQuestionCard.jsx');
+  assert.equal((spec.match(new RegExp(CONCEPT_TEST_TITLE, 'g')) || []).length, 1);
+  assert.doesNotMatch(spec.slice(0, start), /2026-12-09-cooler-cage\.json/);
+  assert.match(concept, /fs\.readFileSync[\s\S]*docs\/training\/reviews\/2026-12-09-cooler-cage\.json/);
+  assert.match(concept, /guardPage\(page, undefined, true\)/);
+  assert.match(concept, /observePublicTrainingDeals\(page\)/);
+  assert.match(concept, /conceptDeliveryProblems\(deal, reviewed\.get\(deal\.questionId\), deal\.handOrdinal\)/);
+  assert.match(concept, /conceptQuestionProblems\(question, delivered, source, 1\)/);
+  assert.match(concept, /conceptQuestionProblems\(nextQuestion, nextDeal, reviewed\.get\(nextDeal\.questionId\), 2\)/);
+  assert.match(concept, /conceptAnswerProblems\(payload, submission, source\)/);
+  assert.match(concept, /toBe\(20\)/);
+  assert.match(concept, /toEqual\(\[\.\.\.reviewed\.keys\(\)\]\.sort\(\)\)/);
+  assert.match(concept, /toBe\(source\.correctAnswer\)/);
+  assert.match(concept, /exactBinding: true/);
+  assert.match(concept, /toContainText\('Question 2\/20'\)/);
+  assert.match(concept, /toHaveAttribute\('aria-valuenow', '5'\)/);
+  assert.match(concept, /guard\.trainingPlay\.filter[\s\S]*toHaveLength\(1\)/);
+  assert.match(concept, /process\.env\.TEST_USER_EMAIL \|\| ''/);
+  assert.match(concept, /!\s*aliases\.some/);
+  assert.match(concept, /receipt\.designatedIdentity = true/);
+  assert.match(concept, /writeReceipt\('cooler-cage-concepts'/);
+  assert.equal((concept.match(/\.click\(\)/g) || []).length, 3, 'only optional Start, one answer, and one Next');
+  for (const selector of ['data-training-ui="psychology-scenario"', 'data-training-answer-option="true"',
+    'data-training-scenario-context="true"', 'data-training-question-kind', 'data-training-option-id',
+    'data-training-feedback="verdict"', 'data-training-feedback="explanation"', 'data-training-next-decision']) {
+    assert.ok(concept.includes(selector), selector + ' absent from the concept proof');
+    assert.ok(presenter.includes(selector), selector + ' absent from the real presenter');
+  }
+  assert.match(spec, /if \(conceptOnly && !conceptWriteAllowed[\s\S]*?return route\.abort\('blockedbyclient'\)/);
+  assert.match(spec, /conceptAnswers \+= 1;[\s\S]*?return route\.continue\(\)/);
+  assert.doesNotMatch(concept, /route\.fulfill|page\.request|\.rpc\(|SERVICE_ROLE|TEST_USER_PASSWORD|console\.log/);
+  assert.doesNotMatch(concept, /receipt\.[\w]+\s*=\s*(?:payload|submission)\s*;|\.\.\.payload|\.\.\.submission/);
 });

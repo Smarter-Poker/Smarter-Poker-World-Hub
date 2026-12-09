@@ -4,7 +4,21 @@ Every displayed question requires both the existing source authority checks and 
 
 ## Current content release state
 
-The checked-in approval ledger is intentionally empty. No legacy solver question has been certified under this review process. The runtime returns HTTP 422 with code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting For Individually Reviewed Questions." UI work can be reviewed while content release waits for qualifying artifacts and individual reviews. Do not populate this ledger with generated approvals to make a catalog appear available.
+The checked-in ledger contains twenty individually reviewed, rewritten Cooler
+Cage (`psy-003`) standalone concepts. The exact canonical questions, reviewer
+identity, review time, per-question rationale, checksums and validation results
+are retained in [the December 9 review evidence](reviews/2026-12-09-cooler-cage.json).
+The reviewer is an independent AI agent, not a human reviewer or a licensed
+solver certificate. The record follows inspection of every question, each of
+its four alternatives, the selected answer and its explanation; mechanical
+validation alone did not create an approval.
+
+No legacy solver question has been certified under this process. A request
+without enough eligible individually reviewed questions returns HTTP 422 with
+code TRAINING_QUESTION_REVIEW_REQUIRED and the message "This Game Is Waiting
+For Individually Reviewed Questions." Do not populate this ledger with
+invented approvals to make the remaining catalog appear available. Corrected
+authored concepts do not certify tournament or GTO strategy banks.
 
 ## What a review binds
 

@@ -135,7 +135,13 @@ test('1-tap start flow, preset summary, and progressive disclosures are wired ac
 
   const table = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.ok(table.includes('data-table-study-tools-disclosure="true"'), 'UniversalDynamicTable must wrap secondary table & study tools inside a collapsible disclosure');
-  assert.ok(table.includes('data-posthand-simulators-disclosure="true"'), 'UniversalDynamicTable must wrap post-hand simulators inside a collapsible disclosure');
+  assert.match(table, /const \[showResultDetails, setShowResultDetails\] = React\.useState\(false\)/);
+  assert.match(table, /data-result-details-toggle="true" aria-expanded=\{showResultDetails\}/);
+  assert.match(table, /showResultDetails && typeof onOpenMultiStreetSim === 'function'/,
+    'Guided hand practice must stay behind Study Details until the player opens it');
+  assert.match(table, /data-play-full-hand-pio="true"[\s\S]*?onClick=\{onOpenMultiStreetSim\}/);
+  assert.doesNotMatch(table, /data-posthand-simulators-disclosure/,
+    'The retired local simulator panel must not return beside reviewed hand practice');
   assert.ok(
     /\.sp-club-gto-desktop-rail\s*\{[\s\S]*?pointer-events:\s*none;/m.test(table),
     'sp-club-gto-desktop-rail must have pointer-events: none so it never intercepts clicks on action or raise controls',
@@ -1372,7 +1378,7 @@ test('Phase 23 deep forensic root-cause hardening: Practice Again spot replay, C
   );
 });
 
-test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-driven simulators, interactive branch replay, archetype replay, hotkeys, and top-leak lobby pill', async () => {
+test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-driven analysis, reviewed hand practice, hotkeys, and top-leak lobby pill', async () => {
   const {
     evaluateTrainingSpotWithHorseBrain,
     evaluateFullHandLineAndBranchComparison,
@@ -1439,23 +1445,28 @@ test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-drive
     'batch-preload.js must maintain a 5-minute, 256-entry warm question cache',
   );
 
-  // 3. Verify demand-driven simulator gating, interactive branch replay, archetype replay, and hotkeys in UniversalDynamicTable.jsx
+  // 3. Analysis remains demand-gated. Interactive practice uses the signed
+  // question and the normal grader; the old local branch/archetype simulators
+  // were intentionally removed by the December 9 individual-review contract.
   const udtSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.ok(
     udtSrc.includes('if (!showFeedback && continuedBoardCards.length === 0) return null;'),
     'UniversalDynamicTable must demand-gate whatIfEvaluation during pre-answer decision phase',
   );
-  assert.ok(
-    udtSrc.includes('data-play-rewound-branch-on-felt="true"') &&
-      udtSrc.includes('handlePlayRewoundBranchOnFelt') &&
-      udtSrc.includes('data-active-branch-replay="true"'),
-    'UniversalDynamicTable must wire interactive multi-street branch replay on felt',
-  );
-  assert.ok(
-    udtSrc.includes('data-replay-vs-archetype-strip="true"') &&
-      udtSrc.includes('data-replay-vs-archetype={prof.key}'),
-    'UniversalDynamicTable must wire 1-tap Replay Vs Exploitative Archetype buttons on verdict banner',
-  );
+  assert.match(udtSrc, /data-play-full-hand-pio="true"[\s\S]*?onClick=\{onOpenMultiStreetSim\}/);
+  assert.match(udtSrc, /onOpenMultiStreetSim=\{onOpenMultiStreetSim\}/);
+  assert.doesNotMatch(udtSrc, /data-play-rewound-branch-on-felt|data-active-branch-replay|data-replay-vs-archetype-strip|data-replay-vs-archetype=/);
+  const arenaSrc = read('src/components/training/GodModeArena.jsx');
+  assert.match(arenaSrc, /showMultiStreetSim && \(\s*<ArenaMultiStreetSimModal/);
+  assert.match(arenaSrc, /question=\{currentQuestion\}\s+onAnswer=\{handleSubmitAnswer\}/);
+  assert.match(arenaSrc, /onContinue=\{\(\) => nextQuestion\(\{ continueOnly: true \}\)\}/);
+  const practiceSrc = read('src/components/training/games/ArenaMultiStreetSimModal.jsx');
+  assert.match(practiceSrc, /const view = reviewedHandPresentation\(question,/);
+  assert.match(practiceSrc, /!view\.playable \? \(/);
+  assert.match(practiceSrc, /view\.options\.map\(\(option, index\)/);
+  assert.match(practiceSrc, /await onAnswer\(option\.id\)/);
+  assert.match(practiceSrc, /view\.canContinue \? \(/);
+  assert.doesNotMatch(practiceSrc, /evaluateTrainingSpotWithHorseBrain|evaluateFullHandLineAndBranchComparison/);
   assert.ok(
     udtSrc.includes("showFeedback && onNextHand && !isMultiStreetActive && (key === 'r' || key === 'R')") &&
       udtSrc.includes("presetOnlyProp && (key === 'k' || key === 'K' || (e.shiftKey && (key === 'c' || key === 'C')))"),
@@ -1478,12 +1489,19 @@ test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-drive
 
 test('Phase 25: mobile action-state table geometry floor, synchronous Practice Again reset, and GTOQuestionCard hotkeys', () => {
   const udtSrc = read('src/components/training/games/UniversalDynamicTable.jsx');
+  const presentationCss = read('src/components/training/games/TrainingGamePresentation.module.css');
   assert.ok(
     udtSrc.includes('.gto-trainer-container .sp-club-gto-table-area {') &&
       udtSrc.includes('min-height: 220px !important;') &&
-      udtSrc.includes("flexWrap: isMobile ? 'nowrap' : 'wrap'"),
-    'UniversalDynamicTable must preserve mobile action-state table min-height and keep mobile telemetry strip single-line scrollable',
+      udtSrc.includes('className={presentationStyles.toolbar}'),
+    'UniversalDynamicTable must preserve mobile action-state height and connect its compact settings toolbar',
   );
+  assert.match(presentationCss, /\.toolbar\s*\{[^}]*flex-wrap:\s*wrap;[^}]*min-width:\s*0;[^}]*width:\s*100%;/,
+    'The compact toolbar must wrap within the available width instead of clipping controls');
+  assert.match(presentationCss, /\.toolbar > button\s*\{[^}]*min-height:\s*44px;/,
+    'Toolbar controls must retain accessible touch targets when they wrap');
+  assert.match(presentationCss, /\.summary\s*\{[^}]*flex:\s*1 1 [^;]+;[^}]*min-width:\s*0;/,
+    'The current-question summary must shrink or wrap alongside Settings and Units');
   assert.ok(
     udtSrc.includes('aria-pressed={customizeOpen}') &&
       udtSrc.includes('presetOnlyProp, isMultiStreetActive, question]);'),

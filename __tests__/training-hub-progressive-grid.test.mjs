@@ -85,9 +85,16 @@ test('preset play keeps study tooling out of the shared game table', () => {
   assert.match(game, /<GameUIRouter\s+presetOnly=\{presetOnly\}/);
   assert.match(router, /<UniversalDynamicTable\s+presetOnly=\{presetOnly\}/);
   assert.match(game, /onConfigClick=\{presetOnly \? null : handleConfigClick\}/);
-  assert.match(table, /!presetOnly && brainMeta && \(\s*<div/);
+  assert.match(table, /const \[customizeOpen, setCustomizeOpen\] = React\.useState\(false\)/);
+  assert.match(table, /const showTableCustomControls = customizeOpen;/);
+  assert.match(table, /data-customize-table-toggle="true"[\s\S]*?aria-expanded=\{customizeOpen\}[\s\S]*?onClick=\{\(\) => setCustomizeOpen\(\(prev\) => !prev\)\}/);
+  assert.match(table, /!showTableCustomControls && \([\s\S]*?data-preset-active-summary="true"/);
+  assert.match(table, /showTableCustomControls && <details[^>]*data-table-study-tools-disclosure/);
+  assert.match(table, /open=\{studyToolboxOpen\}[\s\S]*?onToggle=\{\(e\) => setStudyToolboxOpen\(Boolean\(e\.currentTarget\.open\)\)\}/);
   assert.match(table, /data-training-feedback="verdict"/);
-  for (const attribute of ['data-table-study-tools-disclosure', 'data-posthand-simulators-disclosure']) {
-    assert.match(table, new RegExp('!presetOnly && <details[^>]*' + attribute));
-  }
+  assert.match(table, /const \[showResultDetails, setShowResultDetails\] = React\.useState\(false\)/);
+  assert.match(table, /data-result-details-toggle="true" aria-expanded=\{showResultDetails\}/);
+  assert.match(table, /showResultDetails && typeof onOpenMultiStreetSim === 'function'/);
+  assert.match(table, /data-play-full-hand-pio="true"[\s\S]*?onClick=\{onOpenMultiStreetSim\}/);
+  assert.doesNotMatch(table, /data-posthand-simulators-disclosure|data-play-rewound-branch-on-felt|data-replay-vs-archetype-strip/);
 });

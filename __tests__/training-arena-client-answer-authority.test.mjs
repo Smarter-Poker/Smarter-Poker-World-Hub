@@ -6,6 +6,169 @@ import test from 'node:test';
 const ROOT = process.cwd();
 const read = (relativePath) => fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
 
+async function loadPsychologyPresentation() {
+  process.env.NODE_ENV = 'test';
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const presentation = await import('../src/lib/training/questionPresentation.mjs');
+  const prompt = await import('../src/lib/training/formatQuestionPrompt.mjs');
+  const themeCalls = [];
+  const theme = {
+    getClubArenaTheme: () => ({ feltUrl: '/recorded-theme.webp', fromCache: true }),
+    readCachedArenaAvatar: () => null,
+    fetchClubArenaThemeFromSupabase: async () => { themeCalls.push('theme'); return null; },
+    fetchClubArenaAvatarFromSupabase: async () => { themeCalls.push('avatar'); return null; },
+    onClubArenaThemeChange: () => () => {},
+  };
+  const compile = (filename, deps) => {
+    const compiled = require('esbuild').transformSync(read(filename), { loader: 'jsx', format: 'cjs' }).code;
+    const loaded = { exports: {} };
+    Function('require', 'module', 'exports', compiled)(name => deps[name] ?? require(name), loaded, loaded.exports);
+    return loaded.exports;
+  };
+  const Card = compile('src/components/training/GTOQuestionCard.jsx', {
+    react: React,
+    'framer-motion': { motion: { div: 'div' }, AnimatePresence: React.Fragment, useReducedMotion: () => true },
+    '../../contexts/TrainingSettingsContext': { useTrainingSettings: () => ({ viewMode: 'standard' }) },
+    '../../utils/formatScenario': compile('src/utils/formatScenario.js', {}),
+    '../../lib/training/formatQuestionPrompt.mjs': prompt,
+    '../../lib/training/questionPresentation.mjs': presentation,
+    './TrainingQuestionReport': props => React.createElement('button', { 'data-report-question': props.question }, 'Report Question'),
+  }).default;
+  const Psychology = compile('src/components/training/games/PsychologyTiltControlUI.jsx', {
+    react: React,
+    '../GTOQuestionCard': Card,
+    '../../poker/PlayingCard': compile('src/components/poker/PlayingCard.jsx', { react: React }).default,
+    '../../../lib/clubArenaTheme': theme,
+    '../../../lib/training/questionPresentation.mjs': presentation,
+  }).default;
+  return { React, act, create, Psychology, themeCalls };
+}
+
+const standalonePsychologyQuestion = () => ({
+  id: 'standalone-concept-fixture',
+  _gradingContext: { submissionId: 'recorded-concept-decision' },
+  question: 'How does a well-defined stop-loss interact with a night of coolers?',
+  scenario: {
+    isPsychology: true,
+    description: 'Your stop-loss is three buy-ins and you have lost exactly three, all as a large favourite.',
+    action: '',
+    context: '',
+  },
+  options: [
+    { id: 'follow-plan', text: 'Follow the limit you set before play.' },
+    { id: 'increase-limit', text: 'Increase the limit for this session.' },
+    { id: 'chase-result', text: 'Keep playing until you recover the losses.' },
+    { id: 'change-game', text: 'Move up in stakes to recover more quickly.' },
+  ],
+});
+
+const renderedText = node => typeof node === 'string' || typeof node === 'number'
+  ? String(node) : (node?.children || []).map(renderedText).join(' ');
+
+test('standalone psychology presents the authored vignette and four choices without inventing a hand', async (t) => {
+  const { React, act, create, Psychology, themeCalls } = await loadPsychologyPresentation();
+  const question = standalonePsychologyQuestion();
+  const original = JSON.stringify(question);
+  const submitted = [];
+  let exits = 0;
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  act(() => { view = create(React.createElement(Psychology, {
+    gameId: 'psy-003', gameName: 'Cooler Cage', question,
+    questionNumber: 1, totalQuestions: 20,
+    onAnswer: id => submitted.push(id), onExit: () => { exits += 1; },
+  })); });
+  assert.equal(view.root.findAllByProps({ 'data-club-arena-table-stage': 'true' }).length, 0,
+    'a concept without recorded hand data must not acquire a sample table');
+  assert.equal(view.root.findAllByType('img').length, 0, 'no fictional seats, dealer or cards');
+  assert.doesNotMatch(renderedText(view.toJSON()), /\b(?:POT|BB|BTN|CO|6-Max Cash)\b/);
+  assert.ok(renderedText(view.toJSON()).includes(question.scenario.description));
+  const choices = view.root.findAllByProps({ 'data-training-answer-option': 'true' });
+  assert.equal(choices.length, 4);
+  assert.deepEqual(choices.map(node => node.props['data-training-option-id']).sort(), question.options.map(option => option.id).sort());
+  for (const choice of choices) {
+    const signedOption = question.options.find(option => option.id === choice.props['data-training-option-id']);
+    assert.ok(renderedText(choice).includes(signedOption.text));
+    assert.ok(Number.parseFloat(choice.props.style.minHeight) >= 44);
+  }
+  act(() => choices[0].props.onClick());
+  assert.deepEqual(submitted, [choices[0].props['data-training-option-id']]);
+  const exit = view.root.findByProps({ 'data-psychology-exit-btn': 'true' });
+  assert.ok(Number.parseFloat(exit.props.style.minHeight) >= 44);
+  act(() => exit.props.onClick());
+  assert.equal(exits, 1);
+  assert.equal(view.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 0);
+  assert.equal(JSON.stringify(question), original, 'presentation must not rewrite reviewed content');
+  assert.deepEqual(themeCalls, [], 'standalone concepts do not load table or avatar state');
+});
+
+test('psychology preserves recorded hand fields and never copies an effective cap into seat balances', async (t) => {
+  const { React, act, create, Psychology } = await loadPsychologyPresentation();
+  const concept = standalonePsychologyQuestion();
+  const question = { ...concept, scenario: {
+    ...concept.scenario, heroCards: ['Qc', 'Jh'], board: ['Qh', '8d', '3c'],
+    heroPosition: 'HJ', villainPosition: 'BB', pot: 14.5, stackDepth: 100,
+    heroStack: 999, villainStack: 999,
+    stackVector: [{ position: 'HJ', remainingStackBb: 31.25 }, { position: 'BB', remainingStackBb: 47.5 }],
+  } };
+  let view;
+  t.after(() => { if (view) act(() => view.unmount()); });
+  act(() => { view = create(React.createElement(Psychology, { question })); });
+  assert.equal(view.root.findAllByProps({ 'data-club-arena-table-stage': 'true' }).length, 1);
+  const text = renderedText(view.toJSON()).replace(/\s+/g, ' ');
+  assert.match(text, /14\.5 BB/);
+  assert.match(text, /31\.25 BB/);
+  assert.match(text, /47\.5 BB/);
+  assert.doesNotMatch(text, /(?:100|999) BB/);
+  const sources = view.root.findAllByType('img').map(img => img.props.src);
+  for (const card of ['clubs_q', 'hearts_j', 'hearts_q', 'diamonds_8', 'clubs_3']) {
+    assert.ok(sources.includes(`/hub/club-arena/cards/4color/${card}.webp`), `${card} must preserve its recorded suit`);
+  }
+  act(() => view.update(React.createElement(Psychology, { question: {
+    ...concept, scenario: { heroCards: ['Qc', 'Jh'], stackDepth: 100, pot: null, heroStack: null, villainStack: '' },
+  } })));
+  assert.equal(view.root.findAllByType('img').filter(img => /\/avatars\//.test(img.props.src)).length, 0,
+    'a holding alone does not supply seated identities');
+  assert.doesNotMatch(renderedText(view.toJSON()), /\b(?:POT|BB|BTN|CO|HJ)\b/);
+});
+
+test('psychology suppresses duplicate context and preserves authoritative reveal, pending, retry and next paths', async (t) => {
+  const { React, act, create, Psychology } = await loadPsychologyPresentation();
+  const question = standalonePsychologyQuestion();
+  const calls = [];
+  let view;
+  const render = (value, props = {}) => React.createElement(Psychology, {
+    gameId: 'psy-003', question: value, questionNumber: 2, totalQuestions: 20,
+    onAnswer: id => calls.push(['answer', id]), onNextHand: event => calls.push(['next', event]), ...props,
+  });
+  t.after(() => { if (view) act(() => view.unmount()); });
+  act(() => { view = create(render({ ...question, question: `${question.scenario.description} ${question.question}` })); });
+  assert.equal(view.root.findAllByProps({ 'data-training-scenario-context': 'true' }).length, 0);
+  act(() => view.update(render(question, { answerSaveState: 'saving' })));
+  for (const choice of view.root.findAllByProps({ 'data-training-answer-option': 'true' })) {
+    assert.equal(choice.props.disabled, true);
+    act(() => choice.props.onClick());
+  }
+  assert.deepEqual(calls, []);
+  const reveal = { ...question, selectedAnswer: 'chase-result', correctAnswer: 'follow-plan',
+    explanation: 'The stop-loss was agreed before the session, so follow the recorded plan.' };
+  act(() => view.update(render(reveal, { showFeedback: true, feedbackResult: 'wrong' })));
+  const verdict = view.root.findByProps({ 'data-training-feedback': 'verdict' });
+  assert.equal(verdict.props['data-selected-action'], reveal.selectedAnswer);
+  assert.equal(verdict.props['data-correct-action'], reveal.correctAnswer);
+  assert.ok(renderedText(verdict).includes(reveal.explanation));
+  assert.doesNotMatch(renderedText(verdict), /\b(?:EV|GTO|solver|equity|BB)\b/i);
+  assert.equal(view.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'], 10);
+  assert.equal(view.root.findByProps({ 'data-report-question': reveal }).props['data-report-question'], reveal);
+  act(() => view.root.findByProps({ 'data-training-next-decision': true }).props.onClick());
+  act(() => view.root.findByProps({ 'data-replay-current-hand': 'true' }).props.onClick());
+  assert.equal(calls[0][0], 'next');
+  assert.deepEqual(calls[1], ['next', { retry: true, retryQuestion: reveal }]);
+});
+
 test('the Arena hook cannot statically reach authored answer banks', () => {
   const hook = read('src/hooks/useGTOTrainer.js');
 
@@ -71,12 +234,14 @@ test('psychology reveal retains the submitted option across replacement, remount
   const compiled = require('esbuild').transformSync(read(filename), { loader: 'jsx', format: 'cjs' }).code;
   const cardModule = { exports: {} };
   const formatPromptMod = await import('../src/lib/training/formatQuestionPrompt.mjs');
+  const presentationMod = await import('../src/lib/training/questionPresentation.mjs');
   const deps = {
     react: React,
     'framer-motion': { motion: { div: 'div' }, AnimatePresence: React.Fragment, useReducedMotion: () => true },
     '../../contexts/TrainingSettingsContext': { useTrainingSettings: () => ({ viewMode: 'standard' }) },
     '../../utils/formatScenario': { formatScenario: () => '' },
     '../../lib/training/formatQuestionPrompt.mjs': formatPromptMod,
+    '../../lib/training/questionPresentation.mjs': presentationMod,
     './TrainingQuestionReport': () => null,
   };
   Function('require', 'module', 'exports', compiled)(name => deps[name] ?? require(name), cardModule, cardModule.exports);

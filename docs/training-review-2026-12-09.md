@@ -5,10 +5,11 @@
 Checkout: `/workspace/scratch/8fbc104a1516/training-release`.
 Branch: `codex/training-vetting-release-20261209`.
 Initial base: `4d6117f2ab09a4bc60e2316c3053cc6e81b2116c`.
-Integrated protected main: `3a0054b1f5928e35849c06b2b63a7a33572451e0`.
-This is World Hub application work. It changes no database schema, solver worker,
-engine release, financial record, or Poker Academy page. Poker Academy remains a
-separate workstream.
+Integrated protected main: `acba882c25ba39e136ca321c93f69a0347609eed`.
+This is World Hub application work with a bounded correction of twenty existing
+authored question-cache records. It changes no database schema, solver worker,
+engine release, financial record, historical attempt, or Poker Academy page.
+Poker Academy remains a separate workstream.
 
 The December 9 request covers the Training lobby, table, question presentation,
 results, guided hand continuation, and individual question approval. Publication
@@ -73,11 +74,16 @@ model, artifact/node identity, convergence evidence, and path reachability.
 Changing the reviewed content or source requires a new review. Authored concept
 and exact-arithmetic questions have a separate honest evidence classification.
 
-**The initial ledger is empty. This release does not certify the legacy catalog.**
-An unreviewed launch receives HTTP 422 / TRAINING_QUESTION_REVIEW_REQUIRED and the
-Questions Under Review screen. This is a deliberate implementation of the owner's
-requirement that no unvetted question reach a player, not a claim that every game
-has a new playable bank.
+**The ledger contains twenty individually reviewed, rewritten Cooler Cage
+concepts. This release does not certify the legacy solver catalog.** Complete
+canonical evidence and each question's actual review rationale are retained in
+[the December 9 review record](training/reviews/2026-12-09-cooler-cage.json).
+The review was performed by an independent AI agent and checked again against
+the exact stored canonical payload; it is not a human or licensed solver
+certificate. An unreviewed launch receives HTTP 422 /
+TRAINING_QUESTION_REVIEW_REQUIRED and the Questions Under Review screen.
+This implements the owner's requirement that no unvetted question reach a
+player; it does not establish a new playable bank for every game.
 
 A read-only December 9 production audit counted 54,684 active materialized rows:
 42,000 SOLVER_EXACT, 5,757 CHART_AUDITED, 6,829 CURATED, and 98
@@ -158,8 +164,8 @@ clone, and the source checkpoint remains retained.
 
 The required PR browser job checks the Training lobby/footer/mobile budget and
 does not require a playable question. The separate manual full-hand and public
-Training certificates require real approved questions; none can be reported as
-passing while the ledger is empty. The manual gameplay checks now require four distinct visible choices matching
+Training certificates require real approved questions; the twenty standalone
+concepts do not qualify a solver full-hand certificate. The manual gameplay checks now require four distinct visible choices matching
 the actual signed response, and compare each seat with the recorded state.
 Duplicate/padded choices, absent signed data, inferred jams, equal invented
 stacks, and hidden folded balances fail. Helper and directly affected parity
@@ -215,3 +221,126 @@ The coding executor briefly disconnected during these follow-ups. Reconnection
 was verified against the same branch, HEAD, eleven pending files, and normal
 hooks before work resumed; no remote publication or duplicate operation was
 attempted during the unknown local state.
+
+## December 9 Final Delivery Follow-Up
+
+After context resumption, the direct policy reader emitted policy 2.9 at
+2026-12-09T19:34:16.990Z with the same manifest hash recorded above. The full
+portable policies, AGENTS.md, CLAUDE.md, AGENT-PLAYBOOK.md,
+.agents/rules/00-agent-playbook.md, PUBLISHING.md, this checkpoint,
+training/QUESTION-REVIEW.md, SMARTERDESIGN.md and its skill, and the database
+migration-safety reference were freshly read. The current PR head is
+`caef460ce6e0f00b2fcbc0acd89760fe07d35687`; PR #3820 remains a draft while
+the connected fixes and exact-content approvals are being qualified.
+
+Initial cache admission omitted the persisted `policy_checksum` column, while
+final delivery added it. Since the review binds that checksum, the two forms
+had different fingerprints. `cacheQuestionFromRow` now hydrates the authoritative
+database column before the initial review, preserving all checksum and source
+checks. The regression failed first in both real batch and single routes;
+110 scoped tests passed after the repair. Mutated explanations, sources,
+policies and checksums remain refused.
+
+The Psychology presenter also supplied an invented table, equal 100 BB stacks,
+a 6.5 BB pot and default cards for standalone concepts. It now presents only
+the recorded vignette and four answers. Actual hand fields remain available
+when supplied. Pending answers disable the choices, and completion uses the
+shared completed-hand contract. Actual components passed phone, tablet and
+desktop checks at 375, 768 and 1280 pixels, including answer/reveal/retry/next,
+exit, empty states, recorded hand fields, 44-pixel targets and no overflow.
+
+The initial content review rejected eighteen of twenty sampled lessons for
+unsupported or ambiguous claims. All twenty were rewritten, individually
+reviewed again, and accepted after one ambiguous distractor was corrected.
+The independent review completed at 2026-12-09T19:28:40.452Z. The proposed
+canonical payload SHA-256 is
+`086d53902b859990e91ac2917a2481cc9f65c9100f5e216e6ab3fb6e1124da93`.
+
+A bounded twenty-row normal-trigger transaction was rehearsed and rolled back
+at 2026-12-09T19:36:37Z. Its exact SQL SHA-256 is
+`a21d2235d9de18d8796a8b8108a822d4bc0a4b1de7dcd88f6d9afd9c69cd0c33`.
+All source checks, actual trigger-derived checksums, three difficulty
+presentations and 240 PostgreSQL answer/difficulty combinations passed with no
+solver or measured-EV claims. Independent readback proved that the twenty old
+rows, forty snapshots, 192 attempt hands and 458 history events were unchanged
+after rollback. No schema or historical score was modified. Final installation
+and production publication are separate observations recorded below when proven.
+
+The real authored-bank regressions reconstruct the maintained source, match
+every actual review fingerprint, verify initial and persisted forms, and issue
+and verify all twenty receipts at all three difficulties using the runtime
+ledger. They also refuse altered choices, answer keys, explanations, sources,
+policies and checksums, and all ten remaining unreviewed Cooler Cage entries.
+Together with the bank contracts, this focused command passed 35/35 tests.
+
+Hosted caef checks passed TypeScript, webpack build parity and the required
+browser gate. CHECK 8 exposed stale layout expectations and an actual test
+isolation defect: its aggregate statically imports tests into a shared ESM
+graph, so a real review module loaded before the legacy geometry harness was
+cached ahead of the fixture hook. Explicitly bound fixture services now keep
+protocol tests isolated without changing runtime approval. Both real receipt
+and attempt modules were preloaded in the reproducer; the five affected full
+files passed 78/78 in the same graph. The real review rejection cases remain.
+
+The full shared CHECK 8 aggregate subsequently passed with 6,630 passes,
+zero failures and four existing unrelated PostgreSQL-version qualification
+skips (6,634 tests total); no Training tests were skipped. The actual command
+used the pinned Python 3.14.2 interpreter and
+`node --experimental-vm-modules --test __tests__/_test-guards-exist.test.mjs __tests__/training-question-review.test.mjs`.
+
+The twenty-row content correction committed exactly once at
+2026-12-09T19:47:49.760165Z. Its
+[executed SQL](../.agent/audits/2026-12-09-training-cooler-cage-content-repair.sql)
+retains the qualified function pins, old-row guards, normal triggers and bounded
+timeouts; the only executable difference from the rehearsal was COMMIT.
+[Independent installation evidence](training/reviews/2026-12-09-cooler-cage-installation.json)
+records twenty exact stored canonical matches, all twenty actual ledger
+admissions, all three presentations and 240 successful PostgreSQL grades.
+UUIDs, counters, usage timestamps, snapshots, attempts and event hashes were
+preserved. This data correction is already installed and must not be replayed.
+
+The ordinary source commit was `7590e9ba9383b1e03af28966b468c4a47b08614b`;
+protected main `acba882c25ba39e136ca321c93f69a0347609eed` then merged cleanly as
+`caef6b015ec147db75e57a37162a0b5bb7f7ab58`. The integrated Training authority
+command passed its prerequisites and all 1,106 main tests, zero failures or
+skips. Packaging parity passed with 237 build entries, 507 transitive
+dependencies, 4,517 application modules and 13,776 of 14,000 permitted upload
+files. Scoped ESLint and whitespace checks passed. Production application
+publication is still separate from the installed question data.
+
+The installed records were then exercised through both actual handlers with
+the real static ledger, source checks, receipt verifier and attempt logic,
+using only in-memory infrastructure and an ephemeral local signing key.
+[The retained handler evidence](training/reviews/2026-12-09-cooler-cage-handler-verification.json)
+records HTTP 200 with twenty unique questions from batch-preload and one from
+get-question for each of simple/grouped/exact. All 63 receipts, reviewed
+wording/choices, immutable snapshots and manifest ordinals verified. Responses
+exposed no answer, explanation, policy, frequency or EV evidence before grading.
+Both handlers refused an unreviewed mtt-001 request with HTTP 422 before any
+write or RPC. This proves connected handler behavior against installed content;
+it does not claim a signed-in production browser or production HTTP test.
+
+The existing manual `training-pushfold-live` workflow now has an explicit
+`training_concepts_only` input for one published Cooler Cage answer and Next.
+It retains the configured service identity, exact deployed-SHA checks, existing
+workflow/permissions and request guard, with completion, continuation and a
+second answer blocked in this mode. All twenty delivered IDs and choices are
+compared with the exact reviewed packets; acknowledgment, authored feedback,
+5% completion and the next four choices are checked. Its 31 local contracts,
+twenty packet-to-public-delivery guard checks, TypeScript/YAML parsing, ESLint
+and mode discovery passed. No signed-in production run is claimed from those
+local results. The available GitHub connector exposes job reads/reruns but no
+workflow-dispatch operation; no trigger, credential or permission workaround
+was introduced to manufacture that proof.
+
+The final resumed policy read completed at 2026-12-09T20:09:13.251Z on
+`e11cbd1062dd927be0bd7881081f425da06372ac`, with the same policy 2.9
+manifest and file hashes. All applicable references above were freshly read.
+The final inventory check found two stale test-coverage references after the
+manual concept test was added. The maintained generator refreshed only those
+references; no inventory counts or coverage requirements changed. The inventory
+and manual live-suite contracts then passed 32/32, with zero failures or skips.
+The corrected inventory SHA-256 is
+`e3e718443825091e9e89719c1268a1c664b8ebf0b721e8dc78f232e3a59fafb2`.
+The full shared CHECK 8 aggregate is being rerun on this final generated state;
+the prior interrupted/failing inventory attempt is not counted as a pass.
