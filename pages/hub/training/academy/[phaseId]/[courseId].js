@@ -74,9 +74,12 @@ import { normalizeCourseLangPref } from '../../../../../src/lib/academy/academyP
 import { lessonForCourseLang, loadSpanishLessonsForPhase } from '../../../../../src/content/academy/es/loadSpanish.mjs';
 import { topicForLessonId } from '../../../../../src/content/academy/lessonRegistry.mjs';
 import AcademyCourseQuizReward from '../../../../../src/components/training/academy/AcademyCourseQuizReward';
-import LabDispatcher from '../../../../../src/components/training/academy/labs/LabDispatcher';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+
+// Readers load the lab catalogue when they enter a lab. The direct lab route
+// still server-renders the same component and its accessible controls.
+const LabDispatcher = dynamic(() => import('../../../../../src/components/training/academy/labs/LabDispatcher'));
 
 const FirstSessionChecklist = dynamic(
   () => import('../../../../../src/components/training/academy/FirstSessionChecklist'),

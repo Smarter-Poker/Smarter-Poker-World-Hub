@@ -47064,7 +47064,7 @@
         {
           "element": "link",
           "name": "Return To Course Home",
-          "line": 626,
+          "line": 629,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -47074,7 +47074,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 942,
+          "line": 945,
           "handler": null,
           "destination": "academyTestOutHref(course.id)",
           "type": null,
@@ -47084,7 +47084,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 954,
+          "line": 957,
           "handler": "() => selectLesson(l.id, { scrollTop: true })",
           "destination": null,
           "type": "button",
@@ -47094,7 +47094,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 975,
+          "line": 978,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${courseQuizId}`",
           "type": null,
@@ -47104,7 +47104,7 @@
         {
           "element": "link",
           "name": "Interactive Mini-Lab:",
-          "line": 981,
+          "line": 984,
           "handler": null,
           "destination": "`/hub/training/academy/${phase.id}/${course.id}?tab=lab&lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`",
           "type": null,
@@ -47114,7 +47114,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 991,
+          "line": 994,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${courseQuizId}`",
           "type": null,
@@ -47124,7 +47124,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 994,
+          "line": 997,
           "handler": null,
           "destination": "`/hub/training/academy/exam/${phase.examId}`",
           "type": null,
@@ -47134,7 +47134,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 995,
+          "line": 998,
           "handler": null,
           "destination": "`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`",
           "type": null,
@@ -47144,7 +47144,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 997,
+          "line": 1000,
           "handler": null,
           "destination": "`/hub/training?autoLaunch=${encodeURIComponent(gid)}`",
           "type": null,
@@ -47154,7 +47154,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1001,
+          "line": 1004,
           "handler": null,
           "destination": "phase5Coaching.ctaHref",
           "type": null,
@@ -47164,7 +47164,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1005,
+          "line": 1008,
           "handler": null,
           "destination": "phase5CourseNote.actionHref",
           "type": null,
@@ -47174,7 +47174,7 @@
         {
           "element": "link",
           "name": "Print Your First Session Card",
-          "line": 1006,
+          "line": 1009,
           "handler": null,
           "destination": "/hub/training/academy/first-session-card",
           "type": null,
@@ -47184,7 +47184,7 @@
         {
           "element": "button",
           "name": "Return To The Lesson",
-          "line": 1029,
+          "line": 1032,
           "handler": "() => selectTab('lesson', { scrollTop: true })",
           "destination": null,
           "type": "button",
@@ -47194,7 +47194,7 @@
         {
           "element": "button",
           "name": "Try Again",
-          "line": 1046,
+          "line": 1049,
           "handler": "() => setProgressRequest(n => n + 1)",
           "destination": null,
           "type": "button",
@@ -47204,7 +47204,7 @@
         {
           "element": "link",
           "name": "Go To My Next Page",
-          "line": 1050,
+          "line": 1053,
           "handler": null,
           "destination": "orderedCourse.next.href",
           "type": null,
@@ -47214,7 +47214,7 @@
         {
           "element": "link",
           "name": "Course Home",
-          "line": 1080,
+          "line": 1083,
           "handler": null,
           "destination": "/hub/poker-academy",
           "type": null,
@@ -47224,7 +47224,7 @@
         {
           "element": "link",
           "name": "Sign In To Save Your Lab Badge",
-          "line": 1133,
+          "line": 1136,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -47234,7 +47234,7 @@
         {
           "element": "link",
           "name": "Sign In To Save Your Lab Badge",
-          "line": 1220,
+          "line": 1223,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -47244,7 +47244,7 @@
         {
           "element": "link",
           "name": "Sign In To Continue",
-          "line": 1280,
+          "line": 1283,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
           "type": null,
@@ -47284,7 +47284,7 @@
       "functions": [
         {
           "name": "AcademyCoursePlayerPage",
-          "line": 150,
+          "line": 153,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -47292,7 +47292,7 @@
         },
         {
           "name": "lessonTitle",
-          "line": 169,
+          "line": 172,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -47300,7 +47300,7 @@
         },
         {
           "name": "refreshIdentity",
-          "line": 444,
+          "line": 447,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -47308,7 +47308,7 @@
         },
         {
           "name": "handleLabComplete",
-          "line": 743,
+          "line": 746,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47316,7 +47316,7 @@
         },
         {
           "name": "rememberEarnedPage",
-          "line": 796,
+          "line": 799,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -47324,7 +47324,7 @@
         },
         {
           "name": "withReceipt",
-          "line": 800,
+          "line": 803,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47332,7 +47332,7 @@
         },
         {
           "name": "changeReaderPage",
-          "line": 809,
+          "line": 812,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -47340,7 +47340,7 @@
         },
         {
           "name": "previousReaderLesson",
-          "line": 818,
+          "line": 821,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -47348,7 +47348,7 @@
         },
         {
           "name": "resetGuestPreview",
-          "line": 827,
+          "line": 830,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -47356,7 +47356,7 @@
         },
         {
           "name": "markLessonComplete",
-          "line": 836,
+          "line": 839,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -47364,7 +47364,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 1347,
+          "line": 1350,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -47372,7 +47372,7 @@
         },
         {
           "name": "update",
-          "line": 207,
+          "line": 210,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -47380,7 +47380,7 @@
         },
         {
           "name": "handleOnline",
-          "line": 462,
+          "line": 465,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47388,7 +47388,7 @@
         },
         {
           "name": "updateScroll",
-          "line": 586,
+          "line": 589,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -47396,7 +47396,7 @@
         },
         {
           "name": "queueOfflineFallback",
-          "line": 856,
+          "line": 859,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -47410,7 +47410,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 348,
+          "line": 351,
           "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -47419,7 +47419,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 506,
+          "line": 509,
           "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -77182,7 +77182,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 284,
+          "line": 286,
           "handler": "() => setOpen(!open)",
           "destination": null,
           "type": "button",
@@ -77192,7 +77192,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1014,
+          "line": 1016,
           "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
           "destination": null,
           "type": "button",
@@ -77202,7 +77202,7 @@
         {
           "element": "button",
           "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-          "line": 1034,
+          "line": 1036,
           "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
           "destination": null,
           "type": "button",
@@ -77212,7 +77212,7 @@
         {
           "element": "button",
           "name": "isLast ? ui.nextFinish : ui.nextPage",
-          "line": 1039,
+          "line": 1041,
           "handler": "goNext",
           "destination": null,
           "type": "button",
@@ -77222,7 +77222,7 @@
         {
           "element": "button",
           "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-          "line": 1055,
+          "line": 1057,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -77232,7 +77232,7 @@
         {
           "element": "button",
           "name": "opt.ariaLabel",
-          "line": 1097,
+          "line": 1099,
           "handler": "() => handleSelectFontSize(opt.id)",
           "destination": null,
           "type": "button",
@@ -77242,7 +77242,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1122,
+          "line": 1124,
           "handler": "handleToggleReadingComfort",
           "destination": null,
           "type": "button",
@@ -77252,7 +77252,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1147,
+          "line": 1149,
           "handler": "handleToggleSpeech",
           "destination": null,
           "type": "button",
@@ -77262,7 +77262,7 @@
         {
           "element": "button",
           "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-          "line": 1169,
+          "line": 1171,
           "handler": "handleToggleAudioPlaylist",
           "destination": null,
           "type": "button",
@@ -77272,7 +77272,7 @@
         {
           "element": "button",
           "name": "`Set narration playback speed to ${opt.label}`",
-          "line": 1204,
+          "line": 1206,
           "handler": "() => handleSelectSpeechRate(opt.rate)",
           "destination": null,
           "type": "button",
@@ -77282,7 +77282,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1271,
+          "line": 1273,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -77292,7 +77292,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1278,
+          "line": 1280,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
           "type": null,
@@ -77302,7 +77302,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1409,
+          "line": 1411,
           "handler": null,
           "destination": "/hub/training/academy/first-session-card",
           "type": null,
@@ -77312,7 +77312,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1455,
+          "line": 1457,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -77322,7 +77322,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1492,
+          "line": 1494,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -77332,7 +77332,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1533,
+          "line": 1535,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -77342,7 +77342,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1574,
+          "line": 1576,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -77352,7 +77352,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1682,
+          "line": 1684,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -77362,7 +77362,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1706,
+          "line": 1708,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -77402,7 +77402,7 @@
       "functions": [
         {
           "name": "renderTextWithCardPills",
-          "line": 146,
+          "line": 148,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -77410,7 +77410,7 @@
         },
         {
           "name": "readBookmarksSafe",
-          "line": 228,
+          "line": 230,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -77418,7 +77418,7 @@
         },
         {
           "name": "writeBookmarksSafe",
-          "line": 240,
+          "line": 242,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77426,7 +77426,7 @@
         },
         {
           "name": "readLessonNotesSafe",
-          "line": 248,
+          "line": 250,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -77434,7 +77434,7 @@
         },
         {
           "name": "writeLessonNotesSafe",
-          "line": 260,
+          "line": 262,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77442,7 +77442,7 @@
         },
         {
           "name": "ReaderCards",
-          "line": 268,
+          "line": 270,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77450,7 +77450,7 @@
         },
         {
           "name": "FoundationVideo",
-          "line": 280,
+          "line": 282,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77458,7 +77458,7 @@
         },
         {
           "name": "ReaderIllustration",
-          "line": 295,
+          "line": 297,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77466,7 +77466,7 @@
         },
         {
           "name": "buildTableHighlightProps",
-          "line": 359,
+          "line": 361,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77474,7 +77474,7 @@
         },
         {
           "name": "LessonCanvas",
-          "line": 393,
+          "line": 395,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -77482,7 +77482,7 @@
         },
         {
           "name": "handleToggleFourColorDeck",
-          "line": 721,
+          "line": 723,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77490,7 +77490,7 @@
         },
         {
           "name": "handleSelectFontSize",
-          "line": 730,
+          "line": 732,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77498,7 +77498,7 @@
         },
         {
           "name": "handleToggleReadingComfort",
-          "line": 739,
+          "line": 741,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77506,7 +77506,7 @@
         },
         {
           "name": "isBookmarked",
-          "line": 751,
+          "line": 753,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -77514,7 +77514,7 @@
         },
         {
           "name": "handleToggleBookmark",
-          "line": 756,
+          "line": 758,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -77522,7 +77522,7 @@
         },
         {
           "name": "buildLessonSpeechText",
-          "line": 788,
+          "line": 790,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77530,7 +77530,7 @@
         },
         {
           "name": "stopSpeech",
-          "line": 799,
+          "line": 801,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77538,7 +77538,7 @@
         },
         {
           "name": "startSpeechWithRate",
-          "line": 809,
+          "line": 811,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -77546,7 +77546,7 @@
         },
         {
           "name": "handleToggleSpeech",
-          "line": 854,
+          "line": 856,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77554,7 +77554,7 @@
         },
         {
           "name": "handleToggleAudioPlaylist",
-          "line": 863,
+          "line": 865,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77562,7 +77562,7 @@
         },
         {
           "name": "handleSelectSpeechRate",
-          "line": 880,
+          "line": 882,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77570,7 +77570,7 @@
         },
         {
           "name": "handleSaveLessonNote",
-          "line": 889,
+          "line": 891,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77578,7 +77578,7 @@
         },
         {
           "name": "handleDeleteLessonNote",
-          "line": 916,
+          "line": 918,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77586,7 +77586,7 @@
         },
         {
           "name": "handleSelectQuick",
-          "line": 936,
+          "line": 938,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77594,7 +77594,7 @@
         },
         {
           "name": "turnPage",
-          "line": 957,
+          "line": 959,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77602,7 +77602,7 @@
         },
         {
           "name": "goNext",
-          "line": 977,
+          "line": 979,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -77610,7 +77610,7 @@
         },
         {
           "name": "syncBookmarks",
-          "line": 543,
+          "line": 545,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -77618,7 +77618,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 617,
+          "line": 619,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77626,7 +77626,7 @@
         },
         {
           "name": "handleNativePlay",
-          "line": 622,
+          "line": 624,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77634,7 +77634,7 @@
         },
         {
           "name": "renderText",
-          "line": 971,
+          "line": 973,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -77647,7 +77647,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1664,
+          "line": 1666,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -143848,11 +143848,11 @@
   ],
   "ctaLedger": [
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:626:1",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:629:1",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Return To Course Home",
-      "line": 626,
+      "line": 629,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -143861,11 +143861,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:942:2",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:945:2",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 942,
+      "line": 945,
       "handler": null,
       "destination": "academyTestOutHref(course.id)",
       "type": null,
@@ -143874,11 +143874,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:954:3",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:957:3",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "<dynamic>",
-      "line": 954,
+      "line": 957,
       "handler": "() => selectLesson(l.id, { scrollTop: true })",
       "destination": null,
       "type": "button",
@@ -143887,11 +143887,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:975:4",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:978:4",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 975,
+      "line": 978,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${courseQuizId}`",
       "type": null,
@@ -143900,11 +143900,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:981:5",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:984:5",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Interactive Mini-Lab:",
-      "line": 981,
+      "line": 984,
       "handler": null,
       "destination": "`/hub/training/academy/${phase.id}/${course.id}?tab=lab&lesson=${activeLessonMeta.id}${readerPageSuffix(readerPage)}`",
       "type": null,
@@ -143913,11 +143913,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:991:6",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:994:6",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 991,
+      "line": 994,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${courseQuizId}`",
       "type": null,
@@ -143926,11 +143926,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:994:7",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:997:7",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 994,
+      "line": 997,
       "handler": null,
       "destination": "`/hub/training/academy/exam/${phase.examId}`",
       "type": null,
@@ -143939,11 +143939,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:995:8",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:998:8",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 995,
+      "line": 998,
       "handler": null,
       "destination": "`/hub/training/academy/${nextCourseMeta.phaseId}/${nextCourseMeta.id}?lesson=${nextCourseMeta.lessons[0].id}`",
       "type": null,
@@ -143952,11 +143952,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:997:9",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1000:9",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 997,
+      "line": 1000,
       "handler": null,
       "destination": "`/hub/training?autoLaunch=${encodeURIComponent(gid)}`",
       "type": null,
@@ -143965,11 +143965,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1001:10",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1004:10",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1001,
+      "line": 1004,
       "handler": null,
       "destination": "phase5Coaching.ctaHref",
       "type": null,
@@ -143978,11 +143978,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1005:11",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1008:11",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1005,
+      "line": 1008,
       "handler": null,
       "destination": "phase5CourseNote.actionHref",
       "type": null,
@@ -143991,11 +143991,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1006:12",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1009:12",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Print Your First Session Card",
-      "line": 1006,
+      "line": 1009,
       "handler": null,
       "destination": "/hub/training/academy/first-session-card",
       "type": null,
@@ -144004,11 +144004,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1029:13",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1032:13",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "Return To The Lesson",
-      "line": 1029,
+      "line": 1032,
       "handler": "() => selectTab('lesson', { scrollTop: true })",
       "destination": null,
       "type": "button",
@@ -144017,11 +144017,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1046:14",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1049:14",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "button",
       "name": "Try Again",
-      "line": 1046,
+      "line": 1049,
       "handler": "() => setProgressRequest(n => n + 1)",
       "destination": null,
       "type": "button",
@@ -144030,11 +144030,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1050:15",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1053:15",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Go To My Next Page",
-      "line": 1050,
+      "line": 1053,
       "handler": null,
       "destination": "orderedCourse.next.href",
       "type": null,
@@ -144043,11 +144043,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1080:16",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1083:16",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Course Home",
-      "line": 1080,
+      "line": 1083,
       "handler": null,
       "destination": "/hub/poker-academy",
       "type": null,
@@ -144056,11 +144056,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1133:17",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1136:17",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Save Your Lab Badge",
-      "line": 1133,
+      "line": 1136,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -144069,11 +144069,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1220:18",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1223:18",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Save Your Lab Badge",
-      "line": 1220,
+      "line": 1223,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -144082,11 +144082,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1280:19",
+      "id": "pages/hub/training/academy/[phaseId]/[courseId].js:1283:19",
       "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
       "element": "link",
       "name": "Sign In To Continue",
-      "line": 1280,
+      "line": 1283,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(router.asPath)}`",
       "type": null,
@@ -154469,11 +154469,11 @@
       "effectRef": "src/components/training/academy/JarvisBeginnerTutor.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:284:1",
+      "id": "src/components/training/academy/LessonCanvas.jsx:286:1",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 284,
+      "line": 286,
       "handler": "() => setOpen(!open)",
       "destination": null,
       "type": "button",
@@ -154482,11 +154482,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1014:2",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1016:2",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1014,
+      "line": 1016,
       "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
       "destination": null,
       "type": "button",
@@ -154495,11 +154495,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1034:3",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1036:3",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-      "line": 1034,
+      "line": 1036,
       "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
       "destination": null,
       "type": "button",
@@ -154508,11 +154508,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1039:4",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1041:4",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "isLast ? ui.nextFinish : ui.nextPage",
-      "line": 1039,
+      "line": 1041,
       "handler": "goNext",
       "destination": null,
       "type": "button",
@@ -154521,11 +154521,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1055:5",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1057:5",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-      "line": 1055,
+      "line": 1057,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -154534,11 +154534,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1097:6",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1099:6",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "opt.ariaLabel",
-      "line": 1097,
+      "line": 1099,
       "handler": "() => handleSelectFontSize(opt.id)",
       "destination": null,
       "type": "button",
@@ -154547,11 +154547,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1122:7",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1124:7",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1122,
+      "line": 1124,
       "handler": "handleToggleReadingComfort",
       "destination": null,
       "type": "button",
@@ -154560,11 +154560,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1147:8",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1149:8",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1147,
+      "line": 1149,
       "handler": "handleToggleSpeech",
       "destination": null,
       "type": "button",
@@ -154573,11 +154573,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1169:9",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1171:9",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-      "line": 1169,
+      "line": 1171,
       "handler": "handleToggleAudioPlaylist",
       "destination": null,
       "type": "button",
@@ -154586,11 +154586,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1204:10",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1206:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "`Set narration playback speed to ${opt.label}`",
-      "line": 1204,
+      "line": 1206,
       "handler": "() => handleSelectSpeechRate(opt.rate)",
       "destination": null,
       "type": "button",
@@ -154599,11 +154599,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1271:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1273:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1271,
+      "line": 1273,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -154612,11 +154612,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1278:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1280:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1278,
+      "line": 1280,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
       "type": null,
@@ -154625,11 +154625,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1409:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1411:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1409,
+      "line": 1411,
       "handler": null,
       "destination": "/hub/training/academy/first-session-card",
       "type": null,
@@ -154638,11 +154638,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1455:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1457:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1455,
+      "line": 1457,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -154651,11 +154651,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1492:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1494:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1492,
+      "line": 1494,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -154664,11 +154664,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1533:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1535:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1533,
+      "line": 1535,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -154677,11 +154677,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1574:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1576:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1574,
+      "line": 1576,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -154690,11 +154690,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1682:18",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1684:18",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1682,
+      "line": 1684,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -154703,11 +154703,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1706:19",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1708:19",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1706,
+      "line": 1708,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -206727,7 +206727,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 348,
+        "line": 351,
         "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -206737,7 +206737,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 506,
+        "line": 509,
         "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -207843,7 +207843,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1664,
+        "line": 1666,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -212152,7 +212152,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 150,
+        "line": 153,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -212165,7 +212165,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1347,
+        "line": 1350,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -214946,7 +214946,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 393,
+        "line": 395,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -228486,7 +228486,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 348,
+        "line": 351,
         "excerpt": "// Offline Commute / Flight Mode Pack detection + seamless lesson body fallback",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -228496,7 +228496,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "kind": "FALLBACK",
-        "line": 506,
+        "line": 509,
         "excerpt": "// Lazy per-phase fallback ONLY if client navigation ever requests a lesson not in ssrLessons",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -229602,7 +229602,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1664,
+        "line": 1666,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -233911,7 +233911,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "AcademyCoursePlayerPage",
-        "line": 150,
+        "line": 153,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -233924,7 +233924,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1347,
+        "line": 1350,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -236705,7 +236705,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 393,
+        "line": 395,
         "references": 1,
         "exported": true,
         "defaultExport": true,

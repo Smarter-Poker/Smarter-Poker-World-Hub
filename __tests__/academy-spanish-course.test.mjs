@@ -897,3 +897,14 @@ test('the course and exam first-load bundles do not import the Spanish navigatio
   assert.match(exam, /if \(!gradedPayload \|\| courseLang !== 'es' \|\| reviewTitles\)/);
   assert.match(exam, /import\('.*es\/navigation\.mjs'\)/);
 });
+
+test('completed lesson tools and the course lab load outside the initial reading bundle', () => {
+  const canvas = fs.readFileSync(path.join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8');
+  const page = fs.readFileSync(path.join(ROOT, 'pages/hub/training/academy/[phaseId]/[courseId].js'), 'utf8');
+  for (const name of ['AcademyWorkedExample', 'AcademyFirstHand']) {
+    assert.ok(canvas.includes("dynamic(() => import('./" + name + "'))"), name);
+    assert.ok(!canvas.includes('import ' + name + ' from'), name);
+  }
+  assert.match(page, /const LabDispatcher = dynamic\(\(\) => import\(.*?labs\/LabDispatcher/);
+  assert.doesNotMatch(page, /import LabDispatcher from/);
+});

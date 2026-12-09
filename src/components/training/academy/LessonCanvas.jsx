@@ -23,8 +23,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
-import AcademyWorkedExample from './AcademyWorkedExample';
-import AcademyFirstHand from './AcademyFirstHand';
 import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
@@ -52,6 +50,10 @@ import { countLabel } from '../../../lib/format/countLabel.mjs';
 // chips in the lesson HTML; every other lesson no longer downloads the
 // animation library to read text.
 const Chip = dynamic(() => import('../Chip'));
+
+// Both tools are reached only through the menu once the lesson is complete.
+const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
+const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
