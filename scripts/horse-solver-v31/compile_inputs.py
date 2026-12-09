@@ -6,6 +6,10 @@ and models [{model_id,snapshot_path,snapshot_checksum}]. Range provenance names
 origin (authored_reviewed or solver_export), source_reference, game_family,
 table_size, depth_bucket, pot_type, player_position, action_line and reviewed_by.
 Paths are relative to --source-root. Outputs are written into a NEW directory.
+Recipe v2 adds complete supplied scenarios with table_start, preflop_line and
+icm_source_snapshot. It validates the records against compiled ranges/models
+and emits inputs/recorded-scenarios.json for prepare_bundle.py. It never fills
+missing seats or adds an ante to an existing solve. Recipe v1 is unchanged.
 ICM is evaluated at every reachable integer stack, preserving the exact source
 snapshot and payout units. No network, gateway, solver, or credentials are used.
 Payouts are absolute remaining funded places: a sole terminal elimination earns
@@ -24,9 +28,11 @@ import re
 
 from contract import (ContractError, ICM_MODEL_CONTRACT, RANGE_BUNDLE_CONTRACT,
                       canonical_hand_order_tokens, load_range_vector,
-                      parse_source_combo_order, _json_bytes)
+                      parse_source_combo_order, _json_bytes, _validate_scenario,
+                      RECORDED_SCENARIO_FIELDS, RECORDED_SCENARIOS_CONTRACT)
 
 RECIPE_CONTRACT = "smarter-poker.horse-solver-v31-input-recipe.v1"
+RECORDED_RECIPE_CONTRACT = "smarter-poker.horse-solver-v31-input-recipe.v2"
 SNAPSHOT_CONTRACT = "smarter-poker.horse-solver-v31-icm-snapshot.v1"
 PROVENANCE_KEYS = {"origin", "source_reference", "game_family", "table_size",
                    "depth_bucket", "pot_type", "player_position", "action_line", "reviewed_by"}
@@ -167,10 +173,13 @@ def compile_recipe(recipe_path, source_root, output_root, *, cell_contract=None)
         raise ContractError("cell contract must be v3 when requested")
     depth_buckets = DEPTH_BUCKETS_V3 if cell_contract == "v3" else DEPTH_BUCKETS_V2
     recipe_bytes = recipe_path.read_bytes()
-    recipe = exact(_json_bytes(recipe_bytes, "input recipe"), {"contract", "ranges", "models"}, "recipe")
-    if recipe["contract"] != RECIPE_CONTRACT or not isinstance(recipe["ranges"], list) or not recipe["ranges"] or not isinstance(recipe["models"], list):
+    recipe = _json_bytes(recipe_bytes, "input recipe")
+    recorded = isinstance(recipe, dict) and recipe.get("contract") == RECORDED_RECIPE_CONTRACT
+    recipe = exact(recipe, {"contract", "ranges", "models"} | ({"scenarios"} if recorded else set()), "recipe")
+    if recipe["contract"] not in (RECIPE_CONTRACT, RECORDED_RECIPE_CONTRACT) or not isinstance(recipe["ranges"], list) or not recipe["ranges"] or not isinstance(recipe["models"], list):
         raise ContractError("recipe needs supplied ranges and model array")
     outputs, receipts, range_files, models = {}, [], [], []
+    range_provenance, normalized_models = {}, {}
     seen = set()
     canonical = {frozenset((token[:2], token[2:])): index for index, token in enumerate(canonical_hand_order_tokens())}
     for item in recipe["ranges"]:
@@ -201,6 +210,7 @@ def compile_recipe(recipe_path, source_root, output_root, *, cell_contract=None)
         outputs[f"sources/ranges/{name}.source"] = raw
         outputs[f"sources/ranges/{name}.order"] = order_bytes
         range_files.append({"path": relative, "checksum": sha(payload)})
+        range_provenance[relative] = provenance
         receipts.append({"kind": "range", "id": name, "source_checksum": sha(raw), "source_order_checksum": sha(order_bytes), "output_path": relative, "output_checksum": sha(payload), "provenance": provenance})
     seen = set()
     for item in recipe["models"]:
@@ -215,9 +225,37 @@ def compile_recipe(recipe_path, source_root, output_root, *, cell_contract=None)
         model = compile_model(name, snapshot, relative, sha(raw))
         outputs[relative] = raw
         models.append(model)
+        normalized_models[name] = {**model, "payout_per_chip": sum(snapshot["payouts"]) / (sum(snapshot["field_stacks_chips"]) + snapshot["root_pot_chips"])}
         receipts.append({"kind": "icm", "id": name, "source_path": relative, "source_checksum": sha(raw), "algorithm": "exact_malmuth_harville", "sampling": "every_reachable_integer_stack", "utility_unit": "payout", "conserved_chips": sum(snapshot["field_stacks_chips"]) + snapshot["root_pot_chips"]})
     outputs["ranges/range-bundle.json"] = encoded({"contract": RANGE_BUNDLE_CONTRACT, "files": range_files})
     outputs["inputs/icm-model.json"] = encoded({"contract": ICM_MODEL_CONTRACT, "models": models})
+    if recorded:
+        scenarios = recipe["scenarios"]
+        if not isinstance(scenarios, list) or not scenarios:
+            raise ContractError("recorded recipe requires supplied complete scenarios")
+        range_checksums = {item["path"]: item["checksum"] for item in range_files}
+        scenario_ids = set()
+        for index, scenario in enumerate(scenarios):
+            if not isinstance(scenario, dict) or not RECORDED_SCENARIO_FIELDS <= scenario.keys():
+                raise ContractError("recorded recipe cannot infer absent full-table evidence")
+            _validate_scenario(scenario, index, output_root, {}, normalized_models, False)
+            if scenario["scenario_id"] in scenario_ids or scenario.get("cell_contract") != cell_contract:
+                raise ContractError("recorded recipe repeats a scenario or disagrees with its requested cell contract")
+            scenario_ids.add(scenario["scenario_id"])
+            if scenario["objective"] == "icm" and scenario["icm_model_id"] not in normalized_models:
+                raise ContractError("recorded recipe requires the supplied source model for every ICM scenario")
+            for side in ("oop", "ip"):
+                path = scenario[f"{side}_range_path"]
+                if range_checksums.get(path) != scenario[f"{side}_range_checksum"]:
+                    raise ContractError("recorded scenario range differs from the compiled input")
+                provenance = range_provenance[path]
+                if any(provenance[key] != scenario[key] for key in ("game_family", "table_size", "depth_bucket", "pot_type")) or provenance["player_position"] != scenario[f"{side}_position"]:
+                    raise ContractError("recorded scenario range provenance differs from the supplied table context")
+        relative = "inputs/recorded-scenarios.json"
+        outputs[relative] = encoded({"contract": RECORDED_SCENARIOS_CONTRACT,
+                                     "policy_export_schema": "smarter-poker.pio-policy.v4", "scenarios": scenarios})
+        receipts.append({"kind": "recorded_scenarios", "output_path": relative,
+                         "output_checksum": sha(outputs[relative]), "scenario_ids": [scenario["scenario_id"] for scenario in scenarios]})
     outputs["sources/input-recipe.json"] = recipe_bytes
     outputs["derivation-receipt.json"] = encoded({"contract": "smarter-poker.horse-solver-v31-input-derivation.v1", "recipe_checksum": sha(recipe_bytes), "approved": False, "derivations": receipts, "files": [{"path": path, "checksum": sha(payload)} for path, payload in sorted(outputs.items())],
                                                   **({"cell_contract": "v3"} if cell_contract == "v3" else {})})
@@ -228,7 +266,8 @@ def compile_recipe(recipe_path, source_root, output_root, *, cell_contract=None)
         destination.parent.mkdir(parents=True, exist_ok=True)
         with destination.open("xb") as handle:
             handle.write(payload)
-    return {"approved": False, "ranges": len(range_files), "models": len(models), "receipt_checksum": sha(outputs["derivation-receipt.json"])}
+    return {"approved": False, "ranges": len(range_files), "models": len(models), "receipt_checksum": sha(outputs["derivation-receipt.json"]),
+            **({"recorded_scenarios": len(recipe["scenarios"])} if recorded else {})}
 
 
 def main():

@@ -104,6 +104,92 @@ fails closed.
 
 ## Deployment order
 
+### Opt-in recorded table source for Training
+
+`smarter-poker.horse-solver-v31-input-recipe.v2` adds a required `scenarios`
+array to the existing `contract`, `ranges`, and `models` recipe fields. Each
+scenario supplies its complete existing manifest fields and all three new
+records: `table_start`, `preflop_line`, and `icm_source_snapshot`. The compiler
+validates supplied records against the compiled range checksums, range context,
+and actual byte-pinned ICM model source. It writes
+`inputs/recorded-scenarios.json` with contract
+`smarter-poker.horse-solver-v31-recorded-scenarios.v1`, explicit policy export
+V4, and the exact scenarios. The derivation receipt pins that file and the
+complete original recipe. Omitted records are not reconstructed.
+
+The initial recorded source contract covers only 2–7-seat single-raised pots
+from an original, unforced flop-root solve. Limped, reraised, straddled,
+conditional/forced, subgame, and 8–10-seat inputs are explicitly unsupported
+by this version. Ordinary legacy recipes/scenarios keep their old contract.
+The current exact ICM compiler still supports at most ten live field players;
+the table can be a subset of that field only with an explicit unique index for
+every table seat. This does not qualify an arbitrary large-field ICM solve.
+
+`table_start` contains exactly `schema: "smarter-poker.pio-table-start.v1"`,
+`chips_per_bb`, `big_blind_ante_chips`, and `seats`. Each seat contains
+`position` and `starting_chips`; an ICM seat also contains `icm_field_index`.
+These are actual pre-hand chips, before posting. Every seat is present, the
+starting amounts are distinct, and all chip amounts and conserved totals fit
+JavaScript's safe integer range. The supported position maps use SB/BB; add
+BTN at three seats, CO at four, HJ at five, UTG at six, and MP at seven.
+The preflop action order is early positions through BTN, SB, BB, except that
+heads-up SB acts first. Postflop OOP/IP retains the existing physical-order rule.
+
+`preflop_line` contains exactly `pot_type: "srp"`, `opener`, `open_chips`,
+`caller`, and `ante_chips`. The opener precedes the caller; they are exactly the
+two solved players. An opening raise is at least two BB. Every other seat folds
+after posting its blind. Cash uses zero ante; Spin and tournament formats use
+one full BB ante, paid by BB once as dead chips in addition to its live blind
+or call. Every seat must retain chips after its recorded preflop payment.
+The root pot equals all live contributions plus that ante, and the symmetric
+Pio stack cap equals the smaller actual OOP/IP remaining stack. For example,
+a BTN 2.25 BB raise, BB call, folded SB 0.5 BB, and BB ante 1 BB produce a
+6 BB root pot. BTN 22.25 BB and BB 23.25 BB can both have 20 BB behind.
+Those values must be authored real inputs for a new solve; they may never be
+attached to an old 5 BB solve or randomized to create apparent variety.
+
+`icm_source_snapshot` is null for cash/chip EV. For ICM it contains exactly
+`base64` and `checksum`: canonical base64 of at most 64 KiB of the original
+strict UTF-8 snapshot bytes, and their SHA-256. The decoded snapshot keeps the
+existing seven-field `horse-solver-v31-icm-snapshot.v1` contract and payout units.
+Duplicate JSON keys, nonfinite or unsafe numbers, unknown fields, invalid
+payouts/indexes, or a mismatched compiled-model source checksum fail closed.
+Every table seat's root remaining chips must equal its indexed field stack.
+The model's normalization must equal remaining payout pool / (field chips
+behind + root pot), within relative tolerance 1e-9 or absolute tolerance 1e-12.
+
+For the existing preparer, give the V4 manifest draft an empty `scenarios`
+array and pass `--recorded-scenarios inputs/recorded-scenarios.json`. The
+preparer copies those exact compiled scenarios, validates the full manifest
+and pinned inputs, and creates the ordinary unapproved immutable manifest
+and approval payload. It refuses to overwrite already supplied scenarios.
+The existing separately approved full-manifest receipt binds every new record;
+the existing input-bundle identity deliberately still excludes that receipt
+to avoid its documented hash cycle. A changed table record changes the full
+manifest checksum and cannot reuse the prior approval or worker checkpoint.
+
+The exporter emits exactly ten `line_proof` keys for these scenarios: the seven
+existing keys, with `schema: "smarter-poker.pio-line-proof.v2"`, plus the three
+new records. It requires explicit policy export V4. Ordinary scenarios still
+emit byte-identical line-proof V1 data and the same UPI commands. Checkpoint
+reuse also compares the complete recorded proof with the validated scenario.
+
+This version is an independent source prerequisite. Deploy the paired Arena
+V4 admission qualification before ingesting any v2 node, then use the existing
+approved input, single-writer licensed solver, convergence, materialization,
+and individual review routes. No source change admits a dataset or approves a
+question. Training additionally retains its trusted ICM snapshot registry:
+matching embedded bytes prove integrity/accounting, but an unknown model stays
+unservable until independently qualified and explicitly reviewed there.
+
+Hermetic verification uses `test_compile_inputs.py`, `test_pipeline.py`, and
+`__tests__/training-pio-recorded-source.test.mjs`, imported by the existing
+required solver pipeline suite. The JS suite consumes actual Python compiler
+and exporter output, with explicitly synthetic Pio transcripts. The fixture
+export command is `python3 -B scripts/horse-solver-v31/test_compile_inputs.py
+--export-recorded-fixtures`; it includes full source-manifest and executable
+hashes. These test outputs are neither licensed solves nor content approvals.
+
 ### Explicit complete solver-state export
 
 The optional manifest field `policy_export_schema: "smarter-poker.pio-policy.v4"`

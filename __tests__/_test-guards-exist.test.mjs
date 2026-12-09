@@ -1272,6 +1272,7 @@ import './training-pko-bounty-charts.test.mjs';
 import './training-hardening-invariants.law.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
+import './training-pio-recorded-source.test.mjs';
 import './training-folded-cards-guard.test.mjs';
 // 2026-12-01: gto_scenarios is filled only from pure cells of solved push/fold
 // charts (source chart-solved-spot-v1), checked by an independent text-reading verifier.

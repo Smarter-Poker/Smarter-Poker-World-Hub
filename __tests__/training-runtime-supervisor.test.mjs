@@ -200,6 +200,7 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-reviewed-hand-flow',
     'training-guided-hand-boundaries',
     'training-pio-recorded-stacks',
+    'training-standalone-concept-delivery',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(

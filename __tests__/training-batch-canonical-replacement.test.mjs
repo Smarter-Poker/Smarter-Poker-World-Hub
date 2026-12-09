@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { createTrainingReviewedCandidateReader } from '../src/lib/training/questionReviewGate.mjs';
 import { readReviewedTrainingQuestionCandidates } from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
-import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
+import { DISTINCT_MATH_CURRICULUM_SIZE, conceptFitsPokerRules, distinctMathCurriculumSuffix, fixedMathSeatError, isStandalonePsychologyQuestion, matchesFiniteMathCampaign } from '../src/lib/training/cacheContract.mjs';
 import * as solverSpotTypesModule from '../src/lib/training/solverSpotTypes.mjs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -236,6 +236,7 @@ function createHarness({
       distinctMathCurriculumSuffix,
       fixedMathSeatError,
       conceptFitsPokerRules,
+      isStandalonePsychologyQuestion,
       matchesFiniteMathCampaign,
       filterCachedRowsForGame: (rows) => rows,
       isDefaultPlo4Game: (gameId) => gameId === 'cash-005' || gameId === 'mtt-018',

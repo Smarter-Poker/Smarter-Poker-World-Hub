@@ -344,3 +344,210 @@ The corrected inventory SHA-256 is
 `e3e718443825091e9e89719c1268a1c664b8ebf0b721e8dc78f232e3a59fafb2`.
 The full shared CHECK 8 aggregate is being rerun on this final generated state;
 the prior interrupted/failing inventory attempt is not counted as a pass.
+
+## Protected Publication And Public Verification
+
+PR #3820 passed all nine required checks on the actual submitted commit
+`edc7da6b9681e851657d11410b0add9d375df347`. The hosted Pre-Deploy Safety
+Checks job 148631711597 in run 48395793661 completed the broad aggregate with
+8,125 passes, zero failures and zero skips, and Training authority with 1,106
+passes, zero failures and zero skips. PostgreSQL 17 behavioral qualification,
+TypeScript and the additional Vercel webpack build parity also passed. The
+required browser job 148631709436 in run 48395793763 passed; its security
+scan reported no High alert. One Training mobile LCP observation was 2,888 ms
+against the 2,500 ms limit and passed on the existing configured retry.
+Neither the limit nor retry policy was changed. The final local shared-suite
+worker terminated by SIGKILL without a diagnostic OS cause; that local
+attempt is not counted as a pass. The ordinary pre-push hook passed on the
+actual submitted commit with clean tracked bytes.
+
+The protected squash merge completed at 2026-12-09T20:38:30Z as
+`c305aa7356c13f4d5d925bf360b6e443f6c4559d`. Its tree
+`998974c12e9172fb602ba37d46c9a5b630e1a769` exactly matches the checked
+candidate. The existing hub-vanguard Git integration built production
+deployment `dpl_6zVWiL9J2NCPEAnUt1QSKn2Kg7uw`, hostname
+`hub-vanguard-503x1fs96-smarter-poker.vercel.app`. Vercel READY and the public
+health endpoint's matching SHA/deployment were observed at 20:47:55Z and
+verified again at 21:02:50Z. No alternate publisher or prebuilt upload was used.
+
+The anonymous published-browser check passed from 20:55:24.768Z through
+20:56:15.982Z, with that exact SHA/deployment before and after. At both 375
+and 1280 pixels it clicked all four category images, traversed category
+pagination and return paths, and matched the full catalog's 107 exact IDs
+across fourteen pages: 25 Cash, 27 Tournaments, 10 Spins/SNGs, 20 Mental Game
+and 25 Advanced entries. Both widths had zero horizontal overflow and no
+page errors. These are catalog entries, not 107 approved playable banks.
+
+The initial final-page category screenshots were taken before image decode.
+A bounded follow-up checked the exact Table Image card at both widths,
+awaited load and decode, and visually confirmed its artwork and controls.
+All twenty observed Psychology artwork responses returned HTTP 200. This
+follow-up passed at 21:04:18.745Z with the same deployed identity and no page
+errors. It does not claim a visual review of every individual game artwork.
+
+Both public probes allowed only first-party Smarter.Poker and the canonical
+Supabase origin, blocking unrelated third-party traffic, mutation requests,
+service workers and WebSockets before transport. No signed-in gameplay
+certificate follows from those anonymous results.
+
+## Signed-In Verification Follow-Up
+
+GitHub CLI authentication became available in this workspace and was verified
+at 2026-12-09T21:02Z. The existing manual workflow can therefore be dispatched
+through its normal route. Its configured service/test identity remains the
+only identity permitted for the one-answer concept proof; no credentials are
+copied from environment files or supplied in chat.
+
+Before dispatch, follow-up branch
+`codex/training-live-proof-network-20261209`, based on the protected merge,
+tightens the concepts-only test network boundary during both authentication
+and gameplay. The prior guard treated all GET requests as reads, including
+unrelated tracking hosts. The most recent comparable hosted run 47704254682
+also authenticated successfully but failed after the global shell attempted
+the blocked daily-login reward endpoint. That known shell side effect must
+remain blocked and recorded, including during authentication; it is not an
+allowed reward claim. Exact deployed-SHA checks, one answer, one Next action,
+zero retries and refusal of other writes remain required. No trigger,
+permission, production application behavior or infrastructure change is part
+of this test-only correction. Dispatch and result remain pending observations.
+
+Policy 2.9 and all applicable repository/design references were freshly read
+after the 2026-12-09T21:01:31.469Z reader emission, with unchanged manifest
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The source/solver-bank limitations recorded above remain unresolved by either
+public navigation or the prepared authored-concept proof.
+
+The follow-up's ordinary pre-push passed and PR #3823 retains the test-only
+change in draft while verification runs. Manual run 48407637832, job
+148674197336, failed at 21:20:36Z before navigation or authentication:
+Playwright transformed the dynamically imported `.mjs` guard as CommonJS
+and native ESM loading rejected `exports`. No answer or account write was
+attempted. The auth setup now uses the same static module boundary as the
+existing live spec. All 54 affected contracts then passed with zero failures
+or skips, and actual Playwright discovery loaded both the auth setup and the
+one selected concept test. This is a verification-harness correction; the
+published application revision remains unchanged.
+
+The next manual run, 48409229667/job 148679911201, signed in successfully
+but its auth guard refused the shell's POST to `fn_club_invite_pending`.
+Read-only production catalog inspection established that this function and
+its `fn_club_invite_join_path` dependency are STABLE and execute only SELECTs.
+The concepts-only guard now permits precisely that RPC on the canonical
+Supabase origin. Invite claims, reward claims, direct mutations and unknown
+RPCs remain blocked. The failed run reached no Training answer submission.
+
+The next run, 48410930788/job 148686013211, passed authentication but stopped
+before gameplay because a concurrent protected release advanced production to
+`ee7c1b0991c95c170a80c22ff98c9666a12ba3e1`. This revision contains the Training
+merge and changed no Training application files. It was integrated normally as
+`a0af893cd0fd6fbcea9b3d60619b9dea0211d492`; the published-version assertion
+was not weakened. Run 48412913018/job 148693078125 then authenticated and
+reached the real arena, but its final screenshot showed Questions Under
+Review. Its sanitized receipt records zero Training submissions and no page
+errors. No answer retry or session-completion write occurred.
+
+The exact production runtime request at 21:48:00Z generated thirty fallback
+concepts and rejected all thirty during individual review. Read-only inspection
+confirmed that the twenty installed reviewed rows remain active. A local
+reproduction using the actual reviewed packets, runtime ledger and browser
+launch defaults returned the same 422 in both delivery routes: the generic
+preset supplied NLH cards and a Button position to a cardless standalone
+concept. The cache filters then excluded the installed concepts before review.
+The correction is being made in the owning launch and cache contracts;
+individual approval and real hand-data requirements remain mandatory.
+
+The concept verification now preserves bounded API path, HTTP status, review
+code and question-count diagnostics, excluding URL parameters, tokens,
+receipts, answer keys and response bodies. It fails immediately on the visible
+review-unavailable state and evaluates the current page for a timeout message.
+The focused live-suite contracts passed 36/36, scoped TypeScript and ESLint
+passed after correcting their initially detected type errors. These are local
+verification changes, not a passing signed-in production result.
+
+After resumption, the policy reader emitted version 2.9 at
+2026-12-09T21:53:24.675Z with unchanged manifest
+`e78254a8d7b401b5e9f8fdcefa1f6f36088fa1a7128e1c2d18622c2a952ac2cb`.
+The full portable policies, AGENTS.md, CLAUDE.md, AGENT-PLAYBOOK.md,
+PUBLISHING.md, .agents/rules/00-agent-playbook.md, this checkpoint,
+QUESTION-REVIEW.md, and the design standard and skill were freshly read.
+PR #3823 remains open and draft; the live concept correction must pass the
+normal checks and publish before its signed-in proof is retried. The separate
+producer/admission changes remain source prerequisites, not new approved
+solver content.
+
+## Connected Concept Launch Correction
+
+The default-launch regression reproduced HTTP 422 in both actual handlers
+before the source correction. Mental-game catalog launches now omit invented
+variant, seat, stack and blind fields. Both cache paths recognize only a
+strictly classified standalone authored Psychology question when accommodating
+historical NLH/Button defaults; hand, source, exact-review and explicit
+hand-sensitive selection checks remain. The post-signing variant adapter also
+preserves the reviewed concept instead of adding sample Ace-King cards.
+
+Eight new cases exercise both handlers with the actual twenty-question review
+packet, runtime approval ledger, receipt verification and attempt logic. They
+cover current and historical launch defaults, exact public content and choices,
+unchanged immutable configuration, recovery, and refusals for changed content,
+partial hand context and incompatible selections. The four affected existing
+fixture/source contracts and these cases passed 53/53. An independent source
+review found no blocking defect. The new file is required by the maintained
+Training authority command and its explicit command-manifest assertion.
+
+The first broad authority run passed 1,113/1,114; its sole failure correctly
+identified that the command-manifest assertion did not yet list the new test.
+That assertion was updated without removing any existing file. After normal
+source commit `84198b5f` and clean integration of Magazine PR #3824, exact
+revision `e51f1b575d3f30a07aac6f711e992a71f50c5a1f` passed all 1,114 authority
+tests, zero failures or skips. Both inventory contracts passed, scoped ESLint
+reported zero errors, and the policy integrity check retained version 2.9.
+The source integration changed no Training application or test bytes. The
+mistaken invocation of the browser runtime collector with an unsupported
+check flag could not launch the missing local Chromium; no runtime-browser
+result is claimed from it. The maintained inventory contract tests above are
+the intended checks and passed.
+
+The live concept proof also checks the actual Bubble Pressure refusal after
+one concept answer and one Next action. It permits no answer to that unreviewed
+bank and requires HTTP 422, the review-required code and zero displayed answer
+buttons. Deployment and the new signed-in result remain separate pending
+observations until the corrected application is published.
+
+## Packaged Build Follow-Up
+
+After the next resumption, the direct policy reader emitted version 2.9 at
+2026-12-09T22:22:18.271Z with the unchanged manifest and file hashes recorded
+above. All applicable portable policies, repository and publishing references,
+this checkpoint, question-review contract and design references were freshly
+read before changes. PR #3823's submitted head was
+`ce835549fee3899e453fa34bc9acfcecbd79368b`.
+
+Hosted webpack parity job 148711411400 in run 48418047235 failed before
+compilation: the deployment upload omitted the exact review JSON used by the
+new connected concept regression. The other 1,106 Training tests passed;
+the new file could not load because of that ENOENT. The maintained
+`.vercelignore` now retains that one packet file with its parent directories,
+while all other documentation remains excluded. The existing packaging law
+also checks this input and continued exclusion of unrelated review records.
+
+The actual regression then passed 8/8 inside the maintained filtered Vercel
+shadow, zero failures or skips. Both packaging law files passed 11/11, including
+their independent omission and directory-pruning negative proofs. Full static
+parity passed with 238 build entries, 508 transitive dependencies, 4,517 app
+modules and 13,779/14,000 uploaded files. No production question, review ledger,
+test assertion, workflow requirement or build limit was relaxed. The corrected
+hosted build and signed-in publication check remain distinct pending results.
+
+The corrected candidate `4ac7c15c83775e5e9747903c939db6b56a9c8ec7` passed
+the ordinary pre-push hook and hosted webpack parity job 148719138713 in run
+48420164343. Its packaged Training gate passed 1,114/1,114, zero failures or
+skips, and Next.js compiled successfully. The broad safety aggregate then
+passed 8,146/8,147 with zero skips; its sole failure was the older progressive
+grid source assertion still naming `resolvePresetForGame`. That assertion now
+names `resolveArenaPresetForGame` and continues enforcing the exact order of
+the custom configuration override. No application code or other assertion
+changed. All 22 tests across that full grid file, session configuration and the
+real concept-delivery regression passed afterward, zero failures or skips.
+Current protected Magazine revision `7cf8ceeca4f63d1369e7bc4b1984f17e2e06b4b0`
+also passed both simulated source-merge and packaging-merge checks with this
+Training candidate; its six unrelated Magazine files remain preserved.
