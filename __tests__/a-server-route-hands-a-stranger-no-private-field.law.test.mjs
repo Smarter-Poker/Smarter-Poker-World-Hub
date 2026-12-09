@@ -46,7 +46,6 @@ const REVIEWED = {
   'pages/api/admin/check-auth-uuid.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-notification-actors.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-profiles-avatars.js': 'STAFF: 404 in production before any read',
-  'pages/api/admin/diamond-liability.js': 'STAFF: ADMIN_ROUTE_SECRET or a verified is_admin caller',
   'pages/api/admin/list-profiles.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/verify-profile-schema.js': 'STAFF: 404 in production before any read',
   'pages/api/auth/mfa/setup.js': "SELF: the caller's own phone for their own MFA",
