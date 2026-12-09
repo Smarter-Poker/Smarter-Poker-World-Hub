@@ -1057,7 +1057,6 @@ export default function App({ Component, pageProps }) {
   const isClubArenaRoute = isClubArenaOwnedRoute(resolvedPath);
   const isOperatorConsole = isOperatorConsoleRoute(resolvedPath);
   const isPrintProofRoute =
-    router.pathname === '/hub/training/academy/first-session-card' ||
     router.pathname === '/hub/magazine/print/[issue]' ||
     router.pathname === '/hub/magazine/table-tent' ||
     resolvedPath.startsWith('/hub/magazine/print/') ||
