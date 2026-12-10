@@ -112,10 +112,12 @@ export function ActiveIdentityProvider({ children }) {
                         const res = await fetch(url, ownerAuthInit());
                         if (!res.ok) return null;
                         const json = await res.json();
-                        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-                            return json.data;
-                        }
-                        return null;
+                        // A `restricted` row says only that a page exists; it
+                        // is not a page this viewer can act as.
+                        const pages = json?.success && Array.isArray(json.data)
+                            ? json.data.filter((p) => p && !p.restricted)
+                            : [];
+                        return pages.length > 0 ? pages : null;
                     } catch (e) {
                         console.warn('[App] Handled exception:', e?.message || e);
                         return null;
@@ -353,7 +355,10 @@ export function ActiveIdentityProvider({ children }) {
         let mounted = true; // Unmount guard — prevents state update after unmount
         const validateClubPage = async () => {
             try {
-                const res = await fetch(`/api/social/pages?id=${activeIdentity.clubPage.id}`);
+                // With the token: a page that is not public answers 404 to
+                // anyone the route cannot verify, and a 404 here drops the
+                // identity.
+                const res = await fetch(`/api/social/pages?id=${activeIdentity.clubPage.id}`, ownerAuthInit());
                 if (!mounted) return; // Guard: component unmounted during fetch
                 if (!res.ok) {
                     // ONLY a 404 means "this page is gone". Treating every

@@ -1455,6 +1455,12 @@ import './venue-review-reward-goes-through-the-capped-award-function.test.mjs';
 // 2026-12-10 (WH-D4): deleting a post removes only storage objects in the author's own folder.
 import './deleting-a-post-removes-only-the-authors-own-media.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
+// 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
+import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
+import './social-pages-viewer-comes-from-the-token.test.mjs';
+import './no-credential-literals-in-the-tree.law.test.mjs';
+// 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
+import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -79,10 +79,15 @@ function ClubPagesView({
         else if (category === 'groups') params.set('page_type', 'group');
 
         if (search) params.set('search', search);
-        if (authedUser?.id) params.set('user_id', authedUser.id);
         if (showFollowedOnly && authedUser?.id) params.set('followed_only', 'true');
 
-        const res = await fetch(`/api/social/pages?${params.toString()}`, { cache: 'no-store' });
+        // Follow state is reported for the verified caller: the route reads
+        // the viewer from the bearer token, never from the query.
+        const listToken = getAccessToken();
+        const res = await fetch(`/api/social/pages?${params.toString()}`, {
+          cache: 'no-store',
+          headers: listToken ? { Authorization: `Bearer ${listToken}` } : {},
+        });
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const json = await res.json();
         if (json.success) {

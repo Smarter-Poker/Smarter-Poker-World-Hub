@@ -30,6 +30,7 @@ import {
     computeVariantSignificance,
     evaluateAuthProviderReadiness,
 } from '../../src/lib/acquisition/abSignificance.mjs';
+import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
 
 /**
  * [2026-07-25] REACHABILITY FIX — same as /admin/auth-health: browsers never
@@ -39,9 +40,7 @@ import {
  * /api/admin/auth-health-data?view=signup with the localStorage token.
  */
 export async function getServerSideProps({ req, res }) {
-    const adminSecret = req.headers['x-admin-secret'];
-    const envSecret = process.env.ADMIN_ROUTE_SECRET;
-    const hasAdminSecret = envSecret && adminSecret === envSecret;
+    const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
     const googleOneTapConfigured = Boolean(
         typeof process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID === 'string' &&
         process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID.trim().length > 0

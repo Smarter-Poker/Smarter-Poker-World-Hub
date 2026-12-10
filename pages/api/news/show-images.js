@@ -3,6 +3,7 @@
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -20,9 +21,9 @@ function getSupabase() {
 // Debug/introspection guard: CRON_SECRET bearer, x-admin-key, or non-production.
 function isAuthorized(req) {
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) return true;
+    if (authorizedAlert(req, cronSecret)) return true;
     const adminKey = process.env.ADMIN_API_KEY;
-    if (adminKey && req.headers['x-admin-key'] === adminKey) return true;
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) return true;
     return process.env.NODE_ENV !== 'production';
 }
 

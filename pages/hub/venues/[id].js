@@ -1202,7 +1202,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     return {
       venue: venueData,
       followerCount: fj.success ? (fj.follower_count || 0) : 0,
-      socialPageSlug: sj.success && sj.data && sj.data.length > 0 ? (sj.data[0].slug || sj.data[0].id) : null
+      socialPageSlug: sj.success && sj.data && sj.data.length > 0 && !sj.data[0].restricted ? (sj.data[0].slug || sj.data[0].id) : null
     };
   }, { fallbackData: swrFallback });
   const liveVenue = swrData?.venue || null;

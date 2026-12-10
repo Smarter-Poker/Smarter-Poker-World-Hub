@@ -25,6 +25,7 @@ import {
     buildMagazineIssuePdfBuffer,
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 120 };
 
@@ -84,11 +85,11 @@ function sanitizeFileSlug(raw) {
 
 async function authorizeAdminOrCron(req, sbClient) {
     const cronSecret = String(process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req?.headers?.authorization === `Bearer ${cronSecret}`) {
+    if (req?.headers && authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = String(process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req?.headers?.['x-admin-key'] === adminKey) {
+    if (req?.headers && authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
     try {

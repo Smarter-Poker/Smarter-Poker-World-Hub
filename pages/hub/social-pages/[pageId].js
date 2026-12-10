@@ -1157,9 +1157,12 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         if (!user || !page || isPageOwner) { setSuggestedSidebarPages([]); return; }
         const fetchSugg = async () => {
             try {
-                const p = new URLSearchParams({ limit: '5', user_id: user.id });
+                // is_following is reported for the verified caller: the route
+                // reads the viewer from the bearer token, never from the query.
+                const p = new URLSearchParams({ limit: '5' });
                 if (page.page_type) p.set('page_type', page.page_type);
-                const res = await fetch(`/api/social/pages?${p}`);
+                const suggToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?${p}`, { headers: suggToken ? { Authorization: `Bearer ${suggToken}` } : {} });
                 const json = await res.json();
                 if (json.success) {
                     setSuggestedSidebarPages(
@@ -1177,17 +1180,16 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         if (!silent) setLoading(true);
         try {
             const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pageId);
-            const userParam = user?.id ? `&user_id=${user.id}` : '';
 
             let json;
             if (isUUID) {
                 const pageToken = getAccessToken();
-                const res = await fetch(`/api/social/pages?id=${pageId}${userParam}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
+                const res = await fetch(`/api/social/pages?id=${pageId}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
                 if (!res.ok) throw new Error(`Request failed (${res.status})`);
                 json = await res.json();
             } else {
                 const pageToken = getAccessToken();
-                const res = await fetch(`/api/social/pages?slug=${pageId}${userParam}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
+                const res = await fetch(`/api/social/pages?slug=${pageId}`, { signal, headers: pageToken ? { Authorization: `Bearer ${pageToken}` } : {} });
                 json = await res.json();
 
                 // #4: Handle slug history redirect (old slug → new slug)

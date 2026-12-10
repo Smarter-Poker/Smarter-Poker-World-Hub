@@ -16,6 +16,7 @@
  */
 
 import { createClient } from './supabaseServerClient';
+import { secretMatches } from './operationalAlerts.mjs';
 
 let _supabase = null;
 
@@ -90,7 +91,7 @@ export async function optionalAuth(req, supabaseClient) {
  */
 export async function requireAuthOrInternal(req, res) {
   const internalSecret = req.headers['x-internal-secret'];
-  if (internalSecret && internalSecret === process.env.CRON_SECRET) {
+  if (secretMatches(internalSecret, process.env.CRON_SECRET)) {
     // Server-to-server call — trust user_id from body
     return req.body.user_id || null;
   }

@@ -26,6 +26,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { enqueuePush } from '../../../src/lib/push/push-enqueue';
 import { isPushConfigured } from '../../../src/lib/push/web-push';
 import { LEGACY_PREF_COLUMNS } from '../../../src/lib/push/push-prefs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -48,9 +49,7 @@ export default async function handler(req, res) {
       }
 
       // ── Auth: verify JWT identity OR admin secret (internal server-to-server) ──
-      const adminSecret = req.headers['x-admin-secret'];
-      const envSecret = process.env.ADMIN_ROUTE_SECRET;
-      const hasAdminAuth = envSecret && adminSecret === envSecret;
+      const hasAdminAuth = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
       if (!hasAdminAuth) {
           const supabaseForAuth = getSupabase();

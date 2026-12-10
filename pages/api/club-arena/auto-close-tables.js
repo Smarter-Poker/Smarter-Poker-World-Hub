@@ -13,6 +13,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { checkIdempotency, cacheResponse } from '../../../src/lib/club-arena/idempotency';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
 
       // Auth: engine-key or admin bearer token
       const engineKey = req.headers['x-engine-key'] || req.body?.engineKey;
-      const validEngineKey = engineKey && engineKey === process.env.ENGINE_INTERNAL_SECRET;
+      const validEngineKey = secretMatches(engineKey, process.env.ENGINE_INTERNAL_SECRET);
 
       
 

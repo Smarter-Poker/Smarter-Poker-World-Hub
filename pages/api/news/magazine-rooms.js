@@ -17,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isExcludedVenueId } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 const DEFAULT_CARDROOM_FROM = 'Smarter.Poker Magazine <news@smarter.poker>';
@@ -386,11 +387,11 @@ export async function sendCardroomConfirmationEmail(
 
 async function authorizeRoomAdmin(req, sbClient = null) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 
