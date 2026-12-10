@@ -9,16 +9,23 @@ import { studyText } from '../../../content/academy/es/studyText.mjs';
  * or { courseId, phaseId }), due cards whose review lesson is in that course
  * or phase are counted in the header, shown first and labelled
  * "From The Lessons You Just Finished" (src/lib/academy/recentStudyFocus.mjs).
+ *
+ * The warm-up is a server-issued attempt. Switching the course language while
+ * it is open keeps the same attempt, cards, order and entered answers: the
+ * same attempt is fetched in the new language and only the text changes. A
+ * late reply for an earlier language or account is dropped
+ * (src/lib/academy/examRequestGuard.mjs).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import AcademyCopy from './AcademyCopy';
 import { AcademySpotHelp } from './AcademySpotReport';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Brain, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
-import { authedFetch } from '../../../lib/authUtils';
+import { authedFetch, getAuthUser } from '../../../lib/authUtils';
+import { applyLanguageSwitch, createExamRequestGuard } from '../../../lib/academy/examRequestGuard.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import {
   RECENT_LESSONS_LABEL,
@@ -95,6 +102,34 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
   const [startingBoxByQid, setStartingBoxByQid] = useState({});
   const [graded, setGraded] = useState(null);
   const [error, setError] = useState(null);
+  // The open attempt: its owner, language and signed token.
+  const [attempt, setAttempt] = useState(null);
+  const guard = useRef(null);
+  if (!guard.current) guard.current = createExamRequestGuard();
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  const attemptRef = useRef(attempt);
+  attemptRef.current = attempt;
+
+  // Language switch mid warm-up: same attempt, same cards, new text only.
+  useEffect(() => {
+    if (!active || graded || !attempt || attempt.lang === lang) return undefined;
+    let live = true;
+    const ticket = guard.current.begin({ accountId: attempt.ownerId, language: lang, attemptId: attempt.id });
+    authedFetch(`/api/training/academy/assessment?type=warmup&targetId=mistake-vault${lang === 'es' ? '&lang=es' : ''}&attempt=${encodeURIComponent(attempt.token)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!live || !guard.current.accepts(ticket, { accountId: getAuthUser()?.id, language: langRef.current, attemptId: attemptRef.current?.id })) return;
+        const next = applyLanguageSwitch({ ownerId: attempt.ownerId, questions, attempt: { id: attempt.id } }, data,
+          { accountId: attempt.ownerId, language: lang });
+        if (!next) return;
+        setQuestions(next.questions);
+        setAttempt((current) => (current && current.id === attempt.id ? { ...current, lang, token: data.attempt?.token || current.token } : current));
+      })
+      .catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, active, graded, attempt?.id, attempt?.lang]);
 
   const reviewBoxByQuestionId = useMemo(() => {
     const map = new Map();
@@ -123,9 +158,13 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
     setError(null);
     setGraded(null);
     setAnswers({});
+    setAttempt(null);
+    const ownerId = getAuthUser()?.id || null;
+    const ticket = guard.current.begin({ accountId: ownerId, language: lang });
     try {
       const res = await authedFetch(`/api/training/academy/assessment?type=warmup&targetId=mistake-vault${lang === 'es' ? '&lang=es' : ''}`);
       const data = await res.json();
+      if (!guard.current.accepts(ticket, { accountId: getAuthUser()?.id || null, language: langRef.current })) return;
       if (!res.ok || !data?.success || !Array.isArray(data.questions)) {
         setError(t('Could Not Load Mistake Vault Warm-Up.'));
       } else if (data.questions.length > 0) {
@@ -135,6 +174,7 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
         }
         setStartingBoxByQid(snapshot);
         setQuestions(orderWarmupQuestions(data.questions, dueReviews, resolveRecentStudyScope(recentStudy)));
+        setAttempt(data.attempt?.token ? { id: data.attempt.id, token: data.attempt.token, ownerId, lang: data.lang || lang } : null);
         setActive(true);
       } else {
         setError(t('All Caught Up! No Overdue Review Cards Right Now.'));
@@ -149,6 +189,8 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
   async function submitWarmup() {
     setLoading(true);
     setError(null);
+    const ownerId = attempt?.ownerId || getAuthUser()?.id || null;
+    const ticket = guard.current.begin({ accountId: ownerId, language: lang, attemptId: attempt?.id || null });
     try {
       const res = await authedFetch('/api/training/academy/grade', {
         method: 'POST',
@@ -157,10 +199,13 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
           assessmentType: 'warmup',
           targetId: 'mistake-vault',
           ...(lang === 'es' ? { lang } : {}),
+          ...(attempt?.token ? { attempt: attempt.token, expectedUserId: ownerId } : {}),
           answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
         }),
       });
       const data = await res.json();
+      // A grade for another account or attempt is never shown.
+      if (ticket.accountId !== (getAuthUser()?.id || null) || ticket.attemptId !== (attemptRef.current?.id || null)) return;
       if (data?.success) {
         setGraded(data.graded);
         if (data.graded?.correctCount === data.graded?.totalCount) {

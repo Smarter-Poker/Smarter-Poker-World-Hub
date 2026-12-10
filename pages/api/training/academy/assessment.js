@@ -15,6 +15,11 @@
  *   strips `correctOptionId` and `explanation` so the browser can never inspect
  *   or forge grading answers.
  *
+ * ATTEMPTS: every delivery carries a signed attempt (src/lib/academy/
+ *   assessmentAttempt.server.mjs) naming this learner, the assessment, the
+ *   bank version and the exact question revisions. Pass it back as
+ *   ?attempt=<token> (language switch, reload) to continue the same attempt.
+ *
  * LANGUAGE: lang=es returns the Spanish prompt and option labels (by option
  *   id) from src/content/academy/es/questions.phaseN.es.mjs, laid over the
  *   sanitized English question. Nothing is added: no caption, explanation or
@@ -45,6 +50,7 @@ import {
 } from '../../../../src/lib/academy/academyEngine.server';
 
 import { loadReaderOrder, outOfOrder, testOutEligibility } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import { assessmentAttemptSecret, issueAssessmentAttempt, resumableWarmupQuestionIds } from '../../../../src/lib/academy/assessmentAttempt.server.mjs';
 
 // The Spanish question text is loaded only for a lang=es request.
 function loadCourseLanguageKit(deps) {
@@ -113,6 +119,13 @@ export function createAcademyAssessmentHandler(deps = {}) {
     const type = String(req.query.type || '').trim();
     const rawTargetId = String(req.query.targetId || '').trim();
     const targetId = type === 'capstone' ? CAPSTONE_EXAM.id : rawTargetId;
+    const rawAttempt = Array.isArray(req.query.attempt) ? req.query.attempt[0] : req.query.attempt;
+    // One attempt per delivery; a genuine attempt for the same questions resumes.
+    const attemptFor = (attemptTarget, questions) => issueAssessmentAttempt({
+      secret: deps.attemptSecret ?? assessmentAttemptSecret(), userId: user.id, assessmentType: type,
+      targetId: attemptTarget, bankVersion: ACADEMY_QUESTION_BANK_VERSION, questions,
+      resumeToken: typeof rawAttempt === 'string' ? rawAttempt : null, now: deps.now ? deps.now() : Date.now(),
+    });
 
     if (!ALLOWED_TYPES.has(type)) {
       return res.status(400).json({ success: false, error: 'Invalid assessment type' });
@@ -174,7 +187,10 @@ export function createAcademyAssessmentHandler(deps = {}) {
         .order('updated_at', { ascending: false })
         .limit(1);
       const scope = latestErr ? null : recentStudyScopes(latestRows || []).get(user.id) || null;
-      const ids = prioritizeByRecentStudy(dueRows || [], scope).slice(0, 5).map((r) => r.question_id);
+      // A warm-up in progress (language switch, reload) keeps its own cards.
+      const resumedIds = typeof rawAttempt === 'string' ? resumableWarmupQuestionIds(rawAttempt, {
+        secret: deps.attemptSecret ?? assessmentAttemptSecret(), userId: user.id, now: deps.now ? deps.now() : Date.now() }) : null;
+      const ids = resumedIds || prioritizeByRecentStudy(dueRows || [], scope).slice(0, 5).map((r) => r.question_id);
       const rawQuestions = getQuestionsByIds(ids, { includeCourse2: true });
       const deliveredWarmup = rawQuestions;
       return res.status(200).json({
@@ -186,7 +202,8 @@ export function createAcademyAssessmentHandler(deps = {}) {
         passThreshold: passThresholdFor('warmup'),
         totalQuestions: deliveredWarmup.length,
         shuffled: false,
-      bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+        bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+        attempt: attemptFor('mistake-vault', deliveredWarmup),
         lang,
         questions: await learnerQuestions(deliveredWarmup),
       });
@@ -245,6 +262,7 @@ export function createAcademyAssessmentHandler(deps = {}) {
       totalQuestions: rawQuestions.length,
       shuffled: false,
       bankVersion: ACADEMY_QUESTION_BANK_VERSION,
+      attempt: attemptFor(targetId || type, rawQuestions),
       lang,
       questions: await learnerQuestions(rawQuestions),
     });

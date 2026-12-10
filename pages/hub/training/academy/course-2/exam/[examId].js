@@ -7,7 +7,8 @@
  *
  * BLIND GRADING CONTRACT (same as Course 1): questions arrive from
  * GET /api/training/academy/course2?assessment=<id> without keys or coaching,
- * in an order fixed per learner. Grading, saved attempts and Diamonds happen
+ * in an order fixed per learner, with a signed attempt for this learner and
+ * these question revisions. Grading, saved attempts and Diamonds happen
  * only on POST /api/training/academy/course2 { action: 'grade' }.
  * ═══════════════════════════════════════════════════════════════════════════
  */
@@ -40,10 +41,6 @@ const panel = {
   gap: 12,
 };
 
-function newSubmissionId() {
-  return `c2-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export default function Course2ExamPage({ examId }) {
   const unit = getCourse2UnitByQuizId(examId);
   const title = unit ? `${unit.quizTitle}: ${unit.title}` : COURSE2_FINAL_EXAM.title;
@@ -52,7 +49,6 @@ export default function Course2ExamPage({ examId }) {
   const questions = useMemo(() => data?.assessment?.questions || [], [data]);
   const [answers, setAnswers] = useState({});
   const [current, setCurrent] = useState(0);
-  const [submissionId] = useState(newSubmissionId);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [result, setResult] = useState(null);
@@ -69,7 +65,9 @@ export default function Course2ExamPage({ examId }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'grade', expectedUserId: user?.id, targetId: examId, submissionId,
+          // The server-issued attempt is the submission identity: a retry after a
+          // lost response replays the same graded receipt.
+          action: 'grade', expectedUserId: user?.id, targetId: examId, attempt: data.assessment.attempt?.token,
           bankVersion: data.assessment.bankVersion,
           answers: questions.map((q) => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
         }),

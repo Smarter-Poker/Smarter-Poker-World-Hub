@@ -1698,7 +1698,7 @@ function AcademyForReader({
             <div id="mistake-vault" style={{ scrollMarginTop: 80 }}>
               <AcademyWidgetErrorBoundary label="Mistake Vault Warm-Up">
                 <MistakeVaultWarmup
-                  key={courseLang} lang={courseLang}
+                  key={authUser.id} lang={courseLang}
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   recentStudy={progress?.recentStudy}
@@ -2092,7 +2092,7 @@ function AcademyForReader({
 
             {/* Every Academy Diamond reward, in course order, with the learner's earned total */}
             <AcademyWidgetErrorBoundary label="Academy Diamond Rewards">
-              <AcademyDiamondRewardsCard milestones={progress?.milestones || []} signedIn={Boolean(authUser?.id)} />
+              <AcademyDiamondRewardsCard milestones={progress?.milestones || []} signedIn={Boolean(authUser?.id)} userId={authUser?.id || null} />
             </AcademyWidgetErrorBoundary>
 
             {/* Day 30 Capstone Card */}
