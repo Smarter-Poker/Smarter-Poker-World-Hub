@@ -39,14 +39,18 @@
  * into an oracle for guessing the credential.
  */
 
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+
 export default function handler(req, res) {
-  // Byte-identical to pages/api/mlb/statsapi-relay.ts:24-26 and pages/api/cron/*.
-  // Kept identical on purpose: if this probe accepted a secret the real routes
-  // rejected, the watchdog would be worse than having no watchdog at all.
-  const auth = req.headers.authorization || '';
+  // The same constant-time compare the pages/api/cron routes use
+  // (authorizedAlert). Kept the same on purpose: if this probe accepted a
+  // secret the real routes rejected, the watchdog would be worse than having
+  // no watchdog at all. Like those routes it ignores surrounding whitespace on
+  // both sides, so a deployment whose own copy is malformed still answers the
+  // dispatcher and reports `secretMalformed` below.
   const secret = process.env.CRON_SECRET;
 
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !authorizedAlert(req, secret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

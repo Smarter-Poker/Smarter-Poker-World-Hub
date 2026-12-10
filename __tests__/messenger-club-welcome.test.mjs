@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { authorizedAlert } from '../src/lib/operationalAlerts.mjs';
 import assert from 'node:assert/strict';
 import { executeClubWelcomeRequest } from '../src/lib/clubWelcomeMessages.mjs';
 import { enrichMessengerClubRelationships } from '../src/lib/messengerClubRelationships.mjs';
@@ -62,7 +63,9 @@ test('the cron dispatches both queues independently and preserves each failure r
         for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
     }, { context });
     await module.link(name => name.includes('apiRateLimit') ? synthetic({ applyRateLimit: () => true, LIMITS: { write: {} } })
-        : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db }) : synthetic({ reportApiError() {} }));
+        : name.includes('supabaseServerClient') ? synthetic({ createClient: () => db })
+        : name.includes('operationalAlerts') ? synthetic({ authorizedAlert })
+        : synthetic({ reportApiError() {} }));
     await module.evaluate();
     async function invoke(token = 'isolated-cron') {
         calls.length = 0;

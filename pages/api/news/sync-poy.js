@@ -8,6 +8,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -17,9 +18,9 @@ function getSupabase() {
 
 function authorized(req) {
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) return true;
+    if (authorizedAlert(req, cronSecret)) return true;
     const adminKey = process.env.ADMIN_API_KEY;
-    return Boolean(adminKey && req.headers['x-admin-key'] === adminKey);
+    return authorizedAlert(req, adminKey, 'x-admin-key');
 }
 
 function pickRows(payload) {

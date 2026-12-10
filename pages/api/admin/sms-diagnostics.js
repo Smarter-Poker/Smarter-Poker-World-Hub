@@ -26,6 +26,7 @@
 
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const SID = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const TOKEN = (process.env.TWILIO_AUTH_TOKEN || '').trim();
@@ -36,12 +37,11 @@ async function handler(req, res) {
     try {
         if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-        const auth = req.headers.authorization || '';
         const secret = (process.env.CRON_SECRET || '').trim();
         const adminSecret = process.env.ADMIN_ROUTE_SECRET;
         const ok =
-            (secret && auth === `Bearer ${secret}`) ||
-            (adminSecret && req.headers['x-admin-secret'] === adminSecret);
+            authorizedAlert(req, secret) ||
+            authorizedAlert(req, adminSecret, 'x-admin-secret');
         if (!ok) return res.status(401).json({ error: 'Unauthorized' });
 
         if (!SID || !TOKEN) {

@@ -26,6 +26,7 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const BUCKET = 'daily-content';
 const SIGNED_URL_SECONDS = 3600;
@@ -43,7 +44,7 @@ function validScope(scope) {
 
 async function authorize(req, res, url, anonKey, srKey) {
     const envSecret = process.env.ADMIN_ROUTE_SECRET;
-    const hasAdminSecret = !!envSecret && req.headers['x-admin-secret'] === envSecret;
+    const hasAdminSecret = authorizedAlert(req, envSecret, 'x-admin-secret');
     if (hasAdminSecret) return { actor: 'admin-secret' };
 
     const auth = req.headers.authorization;

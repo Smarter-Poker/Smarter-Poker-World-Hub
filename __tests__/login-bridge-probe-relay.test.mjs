@@ -17,7 +17,7 @@ const relay = fs.readFileSync(path.join(root, 'pages', 'api', 'internal', 'login
 const dispatcher = fs.readFileSync(path.join(root, 'scripts', 'openclaw-cron-dispatcher.py'), 'utf8');
 
 test('the relay checks the CRON_SECRET bearer exactly like cron-auth-probe, and signs a ticket', () => {
-  assert.match(relay, /if \(!secret \|\| auth !== `Bearer \$\{secret\}`\)/);
+  assert.match(relay, /if \(!secret \|\| !authorizedAlert\(req, secret\)\)/);
   assert.match(relay, /'x-probe-ticket': mintProbeTicket\(ticketSecret\)/);
   assert.match(relay, /process\.env\.SUPABASE_JWT_SECRET/);
   assert.doesNotMatch(relay, /supabase-js/, 'no database client in the relay');

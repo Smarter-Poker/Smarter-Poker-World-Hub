@@ -10,6 +10,7 @@ import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.m
 const resend = new Resend(resendApiKey());
 
 import { COMMANDER_FREE_MODE, COMMANDER_FREE_TAGLINE } from '../../../src/lib/commander/tierConfig';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export default async function handler(req, res) {
   try {
@@ -24,10 +25,7 @@ export default async function handler(req, res) {
 
   // Internal-only endpoint — called server-side by create-subscription.js.
   // Require admin secret to prevent external abuse (phishing via branded emails).
-  const adminSecret = req.headers['x-admin-secret'];
-  const envSecret = process.env.ADMIN_ROUTE_SECRET;
-
-  if (!envSecret || !adminSecret || adminSecret !== envSecret) {
+  if (!authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) {
     return res.status(403).json({ success: false, error: 'This endpoint is for internal use only' });
   }
 

@@ -17,6 +17,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { authorizedAlert } from './operationalAlerts.mjs';
 
 // ─── Supabase Admin Client (service role) ───────────────────────────
 let _supabase = null;
@@ -193,7 +194,7 @@ export function verifyCronAuth(req) {
     return false;
   }
   
-  return req.headers.authorization === `Bearer ${cronSecret}`;
+  return authorizedAlert(req, cronSecret);
 }
 
 // ─── GitHub API Client ──────────────────────────────────────────────

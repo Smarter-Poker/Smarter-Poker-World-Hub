@@ -32,6 +32,7 @@ import {
     importMarketingLeads,
     verifyOperatorTestSignature,
 } from '../../../src/lib/promoCampaigns/dispatch.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -45,11 +46,11 @@ function getSupabase() {
 
 async function authorizeAdmin(req) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null, email: '', phone: '' };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null, email: '', phone: '' };
     }
 

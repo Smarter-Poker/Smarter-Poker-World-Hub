@@ -21,6 +21,7 @@
  */
 import crypto from 'crypto';
 import { mintProbeTicket } from '../../../src/lib/probeTicket.js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const COMMANDER_PROBE_URL =
   process.env.COMMANDER_PROBE_URL || 'https://commander.smarter.poker/api/internal/login-bridge-probe';
@@ -48,11 +49,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // Byte-identical to pages/api/internal/cron-auth-probe.js: the bearer this
+  // The same compare as pages/api/internal/cron-auth-probe.js: the bearer this
   // relay accepts must be exactly the one every other gated route accepts.
-  const auth = req.headers.authorization || '';
   const secret = process.env.CRON_SECRET;
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !authorizedAlert(req, secret)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

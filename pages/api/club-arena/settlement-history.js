@@ -19,6 +19,7 @@ const { logAudit, extractIP } = require('../../../src/lib/club-arena/auditLogger
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { isUUID } = require('../../../src/lib/club-arena/validate');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
 let _supabase = null;
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
               return res.status(500).json({ error: 'Server misconfigured' });
           }
           const secret = req.headers['x-admin-secret'] || req.body.secret;
-          if (secret !== envAdminSecret) {
+          if (!secretMatches(secret, envAdminSecret)) {
               return res.status(403).json({ error: 'Unauthorized cron call' });
           }
 

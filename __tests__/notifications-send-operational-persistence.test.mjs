@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { authorizedAlert } from '../src/lib/operationalAlerts.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { enqueueOperationalPush, ALERT_OWNER_ID } from '../src/lib/push/operational-push-routing.mjs';
@@ -18,7 +19,7 @@ function endpoint(enqueuePush, overrides = {}) {
     createClient: () => ({}),
     getServerUserWithFallback: async () => ({ user: null }),
     applyRateLimit: () => true, LIMITS: { write: {} }, reportApiError: () => {},
-    enqueuePush, isPushConfigured: () => true, LEGACY_PREF_COLUMNS: [],
+    enqueuePush, isPushConfigured: () => true, LEGACY_PREF_COLUMNS: [], authorizedAlert,
     process: { env: { ADMIN_ROUTE_SECRET: 'fixture-admin' } },
     ...overrides,
   };

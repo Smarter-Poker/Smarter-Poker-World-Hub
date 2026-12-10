@@ -12,10 +12,11 @@ import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 async function authorize(req, res, url, anonKey, srKey) {
   const envSecret = process.env.ADMIN_ROUTE_SECRET;
-  if (envSecret && req.headers['x-admin-secret'] === envSecret) return true;
+  if (authorizedAlert(req, envSecret, 'x-admin-secret')) return true;
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) {
     res.status(401).json({ success: false, error: 'Auth token required' });

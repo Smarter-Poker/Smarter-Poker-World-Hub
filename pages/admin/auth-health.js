@@ -18,6 +18,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
 
 /**
  * [2026-07-25] REACHABILITY FIX. The old getServerSideProps demanded an
@@ -32,9 +33,7 @@ import consoleStyles from '../../src/components/admin/OperatorAdminSurface.modul
  * Bearer token from localStorage.
  */
 export async function getServerSideProps({ req }) {
-    const adminSecret = req.headers['x-admin-secret'];
-    const envSecret = process.env.ADMIN_ROUTE_SECRET;
-    const hasAdminSecret = envSecret && adminSecret === envSecret;
+    const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
     if (!hasAdminSecret) {
         // Browser path — render the client-mode shell; auth happens against

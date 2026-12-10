@@ -40,6 +40,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -56,9 +57,9 @@ function getSupabase() {
 // pushes to real devices, so there is deliberately no NODE_ENV escape hatch.
 function isAuthorized(req) {
     const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) return true;
+    if (authorizedAlert(req, cronSecret)) return true;
     const adminKey = process.env.ADMIN_API_KEY;
-    if (adminKey && req.headers['x-admin-key'] === adminKey) return true;
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) return true;
     return false;
 }
 

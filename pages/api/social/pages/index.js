@@ -128,6 +128,50 @@ function viewOfPage(row, viewerId) {
     return out;
 }
 
+// ── Who may read a page that is not public (2026-12-10) ────────────────────
+// "Public Page" off means the page is not to be found or viewed by strangers.
+// The list already honoured that; the single-page reads by id, by slug and by
+// linked venue did not, and handed the whole row to anyone who had the id.
+// A non-public page is now read only by the people who already reach it
+// through their own identity list: its owner, an active member of the club it
+// is linked to, and the staff of the venue it is linked to. The viewer is the
+// verified bearer token. A read that fails answers "no".
+async function viewerMaySeePrivatePage(db, viewerId, page) {
+    if (!viewerId || !page) return false;
+    if (page.owner_id && page.owner_id === viewerId) return true;
+    try {
+        if (page.linked_entity_type === 'club' && page.linked_entity_id) {
+            const { data: member, error } = await db.from('club_members')
+                .select('club_id').eq('club_id', page.linked_entity_id).eq('user_id', viewerId)
+                .eq('status', 'active').limit(1);
+            if (!error && Array.isArray(member) && member.length > 0) return true;
+        }
+        const venue = String(page.linked_venue_id ?? '').trim();
+        if (/^[0-9]{1,12}$|^[0-9a-f-]{36}$/i.test(venue)) {
+            if (/^[0-9]+$/.test(venue)) {
+                const { data: grant, error } = await db.from('venue_managers')
+                    .select('id').eq('venue_id', Number(venue)).eq('user_id', viewerId).eq('is_active', true)
+                    .limit(1);
+                if (!error && Array.isArray(grant) && grant.length > 0) return true;
+            }
+            const { data: staff, error: staffError } = await db.from('commander_staff')
+                .select('id').eq('venue_id', venue).eq('is_active', true)
+                .or(`user_id.eq.${viewerId},linked_user_id.eq.${viewerId}`)
+                .limit(1);
+            if (!staffError && Array.isArray(staff) && staff.length > 0) return true;
+        }
+    } catch (_err) {
+        return false;
+    }
+    return false;
+}
+
+/** True when this viewer may be handed the page row. */
+async function pageIsReadableBy(db, viewerId, page) {
+    if (page?.is_public !== false) return true;
+    return viewerMaySeePrivatePage(db, viewerId, page);
+}
+
 /** The verified caller, or null. A token that cannot be checked is no caller. */
 async function verifiedViewerId(req, db) {
     try {
@@ -179,7 +223,6 @@ export default async function handler(req, res) {
           const rawSearch = safeP(req.query.search);
           // Sanitize: strip LIKE wildcards, cap at 200 chars
           const search = rawSearch ? rawSearch.slice(0, 200).replace(/[%_\\]/g, (c) => '\\' + c) : null;
-          let user_id = safeP(req.query.user_id);
           const followed_only = safeP(req.query.followed_only);
           const linked_venue_id = safeP(req.query.linked_venue_id);
           // These ids are written into filter text below. Anything that is not
@@ -188,9 +231,6 @@ export default async function handler(req, res) {
           if (owner_id && !ID_RE.test(owner_id)) {
               return res.status(400).json({ success: false, error: 'Invalid id' });
           }
-          // A viewer id that is not an id (a signed-out page sends none, or
-          // the text "undefined") is the same as no viewer.
-          if (user_id && !ID_RE.test(user_id)) user_id = '';
           if (linked_venue_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(linked_venue_id))) {
               return res.status(400).json({ success: false, error: 'Invalid venue id' });
           }
@@ -200,6 +240,12 @@ export default async function handler(req, res) {
           // when it is the verified caller.
           const viewerId = await verifiedViewerId(req, getSupabase());
           const ownerView = Boolean(owner_id) && viewerId === owner_id;
+          // Whose follows are reported (is_following, followed_only) is the
+          // verified caller as well. It used to be `?user_id=<any account>`,
+          // so anyone could ask whether a given account follows a given page,
+          // or list every page that account follows. The query value is no
+          // longer read at all.
+          const user_id = viewerId || '';
           const includeLive = safeP(req.query.include_live) !== 'false';
           if (includeLive) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -243,6 +289,11 @@ export default async function handler(req, res) {
                   .maybeSingle();
 
               if (error || !data) return res.status(404).json({ success: false, error: 'Page not found' });
+              // A page that is not public answers exactly like a page that
+              // does not exist, unless the verified viewer may see it.
+              if (!(await pageIsReadableBy(getSupabase(), viewerId, data))) {
+                  return res.status(404).json({ success: false, error: 'Page not found' });
+              }
 
               // Get owner profile
               let owner = null;
@@ -308,6 +359,12 @@ export default async function handler(req, res) {
                   return res.status(404).json({ success: false, error: 'Page not found' });
               }
 
+              // A page that is not public answers exactly like a page that
+              // does not exist, unless the verified viewer may see it.
+              if (!(await pageIsReadableBy(getSupabase(), viewerId, data))) {
+                  return res.status(404).json({ success: false, error: 'Page not found' });
+              }
+
               // #8: Fire-and-forget view count increment
               getSupabase()
                   .rpc('increment_page_views', { page_uuid: data.id })
@@ -361,12 +418,23 @@ export default async function handler(req, res) {
                   console.warn('[SocialPages] linked_venue_id query error:', error);
                   return res.status(500).json({ success: false, error: 'Database query failed' });
               }
-              let rows = (data || []).map((p) => viewOfPage(p, viewerId));
+              // A non-public page is handed whole only to a viewer who may see
+              // it. Anyone else gets the fact that the venue has a page and
+              // nothing about it: the Commander app (another repository) asks
+              // this without a token to decide whether to offer "create your
+              // club page", and must keep getting a yes.
+              const readable = [];
+              for (const row of (data || [])) {
+                  readable.push(await pageIsReadableBy(getSupabase(), viewerId, row));
+              }
+              let rows = (data || []).filter((_row, i) => readable[i]).map((p) => viewOfPage(p, viewerId));
               if (includeLive && rows.length > 0) {
                   const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), rows);
                   rows = rows.map(p => ({ ...p, live_summary: snapMap.get(String(p.id)) || null }));
               }
-              return res.status(200).json({ success: true, data: rows });
+              const withheld = (data || []).filter((_row, i) => !readable[i])
+                  .map((p) => ({ id: p.id, is_public: false, restricted: true, viewer_is_owner: false }));
+              return res.status(200).json({ success: true, data: [...rows, ...withheld] });
           }
 
           // List pages with filters (count:exact so `total` paginates —
@@ -423,7 +491,10 @@ export default async function handler(req, res) {
           if (category && category !== 'all') query = query.eq('category', category);
           if (search) query = query.ilike('name', `%${search}%`);
 
-          // If followed_only, join with followers
+          // If followed_only, join with followers. Nobody verified follows nothing.
+          if (followed_only === 'true' && !user_id) {
+              return res.status(200).json({ success: true, data: [], total: 0 });
+          }
           if (followed_only === 'true' && user_id) {
               const { data: followedIds } = await getSupabase()
                   .from('social_page_followers')

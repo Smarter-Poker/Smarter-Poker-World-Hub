@@ -28,6 +28,7 @@ import {
     runLifecycleRetention,
     sendTestLifecycleEmail,
 } from '../../../src/lib/promoCampaigns/lifecycleEngine.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -47,11 +48,11 @@ function clampInt(value, fallback, min, max) {
 
 async function authorize(req) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 

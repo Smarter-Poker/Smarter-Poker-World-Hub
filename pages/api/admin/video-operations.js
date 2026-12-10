@@ -1,6 +1,7 @@
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 const { buildAlerts } = require('../../../lib/videoOperationsAlerts');
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 const {
@@ -21,7 +22,7 @@ function clients() {
 
 async function authorize(req, res, connection) {
   const configured = (process.env.ADMIN_ROUTE_SECRET || '').trim();
-  if (configured && req.headers['x-admin-secret'] === configured) return { id: null };
+  if (authorizedAlert(req, configured, 'x-admin-secret')) return { id: null };
   const authorization = req.headers.authorization || '';
   if (!authorization.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Admin session required' });

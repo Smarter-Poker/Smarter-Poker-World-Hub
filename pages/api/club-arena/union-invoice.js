@@ -40,6 +40,7 @@ const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const MIDWAY_UNION_ID = 'fade0000-0000-0000-0000-000000000001';
 
@@ -61,9 +62,7 @@ const isUUID = (v) =>
 function isCronCall(req) {
     const secret = process.env.CRON_SECRET;
     if (!secret) return false;
-    const header = req.headers.authorization || '';
-    const bearer = header.startsWith('Bearer ') ? header.slice(7) : null;
-    return bearer === secret || req.headers['x-cron-secret'] === secret;
+    return authorizedAlert(req, secret) || authorizedAlert(req, secret, 'x-cron-secret');
 }
 
 /** Union owner, union admin, or platform admin. */

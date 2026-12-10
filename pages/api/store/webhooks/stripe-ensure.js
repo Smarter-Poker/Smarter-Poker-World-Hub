@@ -25,6 +25,7 @@
  * exactly as pages/api/cron/* do.
  */
 import Stripe from 'stripe';
+import { authorizedAlert } from '../../../../src/lib/operationalAlerts.mjs';
 
 export const WEBHOOK_URL = 'https://smarter.poker/api/store/webhooks/stripe';
 
@@ -46,12 +47,10 @@ export const REQUIRED_EVENTS = [
 ];
 
 function authorized(req) {
-    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const cronSecret = process.env.CRON_SECRET;
     const adminSecret = process.env.ADMIN_ROUTE_SECRET;
-    if (cronSecret && (req.headers['x-cron-secret'] === cronSecret || bearer === cronSecret)) return true;
-    if (adminSecret && req.headers['x-admin-secret'] === adminSecret) return true;
-    return false;
+    return authorizedAlert(req, cronSecret, 'x-cron-secret') || authorizedAlert(req, cronSecret)
+        || authorizedAlert(req, adminSecret, 'x-admin-secret');
 }
 
 export function missingEvents(enabled) {

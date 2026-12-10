@@ -22,6 +22,7 @@
  */
 import { submitToIndexNow, submitToGoogleIndexing, SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -39,8 +40,13 @@ export default async function handler(req, res) {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
   ].filter(Boolean);
 
-  const isAuthorized = validSecrets.length > 0 && validSecrets.includes(token);
-  // Also allow in dev/test when explicitly requested with dry_run
+  // Constant time, no early exit: every configured secret costs one compare.
+  let isAuthorized = false;
+  for (const secret of validSecrets) {
+    if (secretMatches(token, secret)) isAuthorized = true;
+  }
+  // Development and preview may call without a secret, for a dry run only
+  // (see dryRun below): nothing is submitted for a caller who proved nothing.
   const isDevOrTest = process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview';
 
   if (!isAuthorized && !isDevOrTest) {
@@ -49,7 +55,7 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const dryRun = Boolean(body.dry_run);
+    const dryRun = Boolean(body.dry_run) || !isAuthorized;
     const action = body.action === 'URL_DELETED' ? 'URL_DELETED' : 'URL_UPDATED';
 
     const rawUrls = [];

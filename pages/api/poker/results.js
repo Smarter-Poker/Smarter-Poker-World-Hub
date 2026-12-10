@@ -5,6 +5,7 @@ const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -194,13 +195,8 @@ async function handleGet(req, res) {
 async function handlePost(req, res) {
     // BUG #241 FIX: Require admin auth for writing tournament results
     // POST is used by scrapers/cron — require cron secret or admin token
-    const cronSecret = req.headers.authorization?.replace('Bearer ', '');
-    const adminSecret = req.headers['x-admin-secret'];
-    const envCronSecret = process.env.CRON_SECRET;
-    const envAdminSecret = process.env.ADMIN_ROUTE_SECRET;
-
-    const isCron = envCronSecret && cronSecret === envCronSecret;
-    const isAdmin = envAdminSecret && adminSecret === envAdminSecret;
+    const isCron = authorizedAlert(req, process.env.CRON_SECRET);
+    const isAdmin = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
     if (!isCron && !isAdmin) {
         // Fall back to JWT + platform admin role check

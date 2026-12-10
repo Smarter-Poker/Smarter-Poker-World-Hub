@@ -17,6 +17,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { toBrowserPost } from '../../../src/lib/socialPostShape';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -59,7 +60,7 @@ export default async function handler(req, res) {
       // simply omitted the x-internal-secret header, so an anonymous caller
       // took the internal branch and could publish posts as any existing user.
       const envCronSecret = process.env.CRON_SECRET;
-      const isInternalCall = Boolean(envCronSecret) && internalSecret === envCronSecret;
+      const isInternalCall = secretMatches(internalSecret, envCronSecret);
 
       if (isInternalCall) {
           // Internal server-to-server call — validate user_id exists before trusting it

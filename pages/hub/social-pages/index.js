@@ -335,7 +335,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
         const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(off), include_live: 'true' });
         if (typeFilter !== 'all') p.set('page_type', typeFilter);
         if (search) p.set('search', search);
-        if (user?.id) p.set('user_id', user.id);
+        // No user_id: the route reads the viewer (is_following, followed_only)
+        // from the bearer token sent with the request.
         if (tab === 'following') p.set('followed_only', 'true');
         if (tab === 'managed' && user?.id) p.set('owner_id', user.id);
         return p;
@@ -534,9 +535,10 @@ export default function SocialPagesHub({ initialPages = [] }) {
         if (tab !== 'discover' || search) return;
         const fetchTrending = async () => {
             try {
+                // is_following is reported for the verified caller (bearer token).
                 const p = new URLSearchParams({ limit: '8', sort: 'popular' });
-                if (user?.id) p.set('user_id', user.id);
-                const res = await fetch(`/api/social/pages?${p}`);
+                const trendingToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?${p}`, { headers: trendingToken ? { Authorization: `Bearer ${trendingToken}` } : {} });
                 const json = await res.json();
                 if (json.success) setTrendingPages((json.data || []).filter(pg => (pg.follower_count || 0) > 0).slice(0, 8));
             } catch (e) { console.warn('[App] Handled exception:', e); }
@@ -550,8 +552,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
         const fetchSuggested = async () => {
             try {
                 const p = new URLSearchParams({ limit: '6' });
-                p.set('user_id', user.id);
-                const res = await fetch(`/api/social/pages?${p}`);
+                const suggestedToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?${p}`, { headers: suggestedToken ? { Authorization: `Bearer ${suggestedToken}` } : {} });
                 const json = await res.json();
                 if (json.success) {
                     const notFollowed = (json.data || []).filter(pg => !followingIds.has(pg.id));

@@ -24,6 +24,7 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -39,9 +40,7 @@ function getSupabase() {
 function isCronCall(req) {
     const secret = process.env.CRON_SECRET;
     if (!secret) return false;
-    const header = req.headers.authorization || '';
-    const bearer = header.startsWith('Bearer ') ? header.slice(7) : null;
-    return bearer === secret || req.headers['x-cron-secret'] === secret;
+    return authorizedAlert(req, secret) || authorizedAlert(req, secret, 'x-cron-secret');
 }
 
 export default async function handler(req, res) {

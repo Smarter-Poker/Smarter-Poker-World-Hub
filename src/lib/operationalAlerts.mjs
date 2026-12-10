@@ -10,6 +10,16 @@ function stable(value) {
 export function alertEventKey(value) {
   return createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 }
+// One shared secret against one presented value, in constant time. For a value
+// that does not arrive in a header authorizedAlert can read by name (a body
+// field, a header already read into a variable). Anything that is not a
+// non-empty string refuses, and so does an unset or empty secret.
+export function secretMatches(supplied, expected) {
+  if (typeof supplied !== 'string' || typeof expected !== 'string') return false;
+  const a = Buffer.from(expected.trim());
+  const b = Buffer.from(supplied.trim());
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
 export function authorizedAlert(req, expected, header = 'authorization') {
   const supplied = header === 'authorization'
     ? String(req.headers?.authorization || req.headers?.Authorization || '').replace(/^Bearer\s+/i, '')
