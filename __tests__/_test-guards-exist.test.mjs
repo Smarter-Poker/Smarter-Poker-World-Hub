@@ -917,6 +917,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-pdf-photos.law.test.mjs',
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/magazine-benchmark-rules.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
@@ -1103,6 +1104,8 @@ import './smarter-poker-magazine.law.test.mjs';
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+// Magazine pass 5 (2026-12-10): the PDF prints page photos at their own shape and ends copy on whole sentences.
+import './magazine-pdf-photos.law.test.mjs';
 import './magazine-layout-pass4.law.test.mjs';
 import './magazine-benchmark-rules.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
