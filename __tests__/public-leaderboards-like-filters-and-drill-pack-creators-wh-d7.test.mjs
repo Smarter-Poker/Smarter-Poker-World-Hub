@@ -20,6 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -341,7 +342,7 @@ test('restricted: runout lookups for different flops share one solver index read
 test('restricted: the public venue listing does not publish home game host account ids (FAILS before the fix)', async () => {
     const { readFile } = await import('node:fs/promises');
     const { resolve: resolvePath } = await import('node:path');
-    const root = process.env.API_ROUTE_VM_ROOT ? resolvePath(process.env.API_ROUTE_VM_ROOT) : resolvePath(new URL('..', import.meta.url).pathname);
+    const root = process.env.API_ROUTE_VM_ROOT ? resolvePath(process.env.API_ROUTE_VM_ROOT) : resolvePath(fileURLToPath(new URL('..', import.meta.url)));
     const source = await readFile(`${root}/pages/api/poker/venues.js`, 'utf8');
     const start = source.indexOf('async function fetchPublicHomeGroups(');
     const end = source.indexOf('// NOTE: the former `findDailyTournaments`', start);
