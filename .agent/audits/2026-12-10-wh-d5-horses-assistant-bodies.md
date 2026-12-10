@@ -11,7 +11,7 @@ files against stand-in clients.
 
 | How it was read | Files | What that means |
 |---|---|---|
-| L: every code line | 68 | Read in a view that dropped blank lines and comment-only lines and kept everything else, log lines included. Some views cut lines at 260 to 900 characters; every code line longer than its cut was listed afterwards and read in full (`assistant/leaks/detect.js:745`, a 756 character column list, was the only one). |
+| L: every code line | 66 | Read in a view that dropped blank lines and comment-only lines and kept everything else, log lines included. Some views cut lines at 260 to 900 characters; every code line longer than its cut was listed afterwards and read in full (`assistant/leaks/detect.js:745`, a 756 character column list, was the only one). |
 | I: every input, data access and response line; static text not read | 31 | `datasets/catalog.js`, `feeds/research.js` and 29 static `ai/*` answer routes. Listed by pattern: every `req.query` / `req.body` / `req.headers` use, every `.from(` / `.rpc(` / `fetch(` / `createClient` / `process.env`, and the handler. None of the 31 opens a database client, fetches, or reads the environment. Their long literal answer text was not read line by line. |
 | Not read | libraries | `src/lib/horses/emergencyStops.js`, `tournamentOperations.js`, `engineOperatorControl.js`, `hgOperator.js`, `fleetPolicy.js`, `platformAdmin.js`, `floorAdmin.js` (only its permission map), `playerRestrictions.js`, `src/lib/store/printful*.js`, `src/lib/personal-assistant/*` except `handAuditRouteCore.mjs` (identity and data access lines only), `src/lib/training/handAuditEngine`. |
 
@@ -32,7 +32,7 @@ Read line by line by this lane (L):
   `trivia-bootstrap-strategy` (lines 1 to 180; WH-D3 read 180 to 325), `trivia-pool-curate`
   (lines 140 to 528; WH-D3 read 1 to 152), `academy-analytics`, `scraper-health`, `load-test`,
   `emergency-cleanup`.
-- Others (9): `gto/generate-scenario.js`, `messenger/bug-reports.js` and `src/lib/bugReportInbox.mjs`,
+- Others (7, plus four handlers): `gto/generate-scenario.js`, `messenger/bug-reports.js` and `src/lib/bugReportInbox.mjs`,
   `datasets/notebook.js`, `datasets/citation.js`, `club-arena/table-chat.js`, `ai/icm.js`,
   the handlers of `ai/odds.js`, `ai/batch-solve.js`, `ai/solve-question.js`, `ai/freerolls.js`.
 
@@ -165,7 +165,7 @@ The ICM 500 answer no longer returns the exception text.
   `admin-reviews`, `hg-*`, `platform-admin`, `club-arena-admin`, `grinder-stats`.
 - Second factor: `withOperatorRoute` asks for the operator proof on every non-GET, so money,
   role and fleet writes are covered by the wrapper (WH-D3 read the rule itself).
-- `export-artifacts`: the report is one of 27 registry entries, each bound to a console section
+- `export-artifacts`: the report is one of 26 registry entries, each bound to a console section
   and a permission; filters are validated per key against fixed vocabularies; the object path is
   `<requester>/<op id>.csv` built by the server and read back from the job row; a job is read
   only by its requester; the bytes are checked against the recorded hash; cells that start with
@@ -224,8 +224,14 @@ Node 22. Dependencies installed once with the shared lock.
 - New: `__tests__/operator-console-bounds-and-anonymous-table-chat.test.mjs`, 19 cases, 19 pass.
   With `H2_SOURCE_ROOT` at a checkout of 524e778e: 13 fail, 6 pass (the six are the "legitimate
   flow still works" cases).
-- Existing tests that load a changed file, re-run and passing: see the lane report for the list
-  and counts.
+- 34 existing test files that name a changed file were run one by one and all pass, among them
+  `horses-phase2-server` (101), `horses-phase2-client` (104), `horses-routes-group-a` (68),
+  `horses-phase4-server` (41), `horses-phase6-server` (26), `horses-export-artifacts-review` (16),
+  `admin-wrapper-requires-the-admin-role.law` (5), `admin-routes-verify-the-second-factor.law` (8),
+  `internal-routes-need-a-real-credential` (12), `admin-route-secrets-are-constant-time` (8),
+  `aeo-ai-agent-api` (15), `a-server-route-hands-a-stranger-no-private-field.law` (6),
+  `api-routes-exist` (4), `unbatched-in-lists-guard` (4).
+- `scripts/ci/check-explicit-table-access.mjs` and `scripts/ci/check-unbatched-in-lists.mjs` pass.
 
 Not run or not verified: the full suite, `_test-guards-exist.test.mjs` as a whole, a production
 build, lint, any browser or live check.
