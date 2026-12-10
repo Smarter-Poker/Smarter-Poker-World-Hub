@@ -25,12 +25,13 @@ import {
   ROOT, assessmentAttemptMod, createAwardLedger, createDb, curriculumMod, loadApi, makeRes, questionBankMod,
 } from './helpers/academy-api-harness.mjs';
 import {
-  academyRewardReference, academyRewardSource, collectionMessage, isUnpaidAcademyReward, unpaidAcademyRewards,
+  COURSE2_REWARD_KEYS, academyRewardReference, academyRewardSource, collectionMessage, isUnpaidAcademyReward, unpaidAcademyRewards,
 } from '../src/lib/academy/academyRewardCatalog.mjs';
 import {
   ACADEMY_REWARD_ACTION_KEYS, academyAwardVerdict, collectUnpaidAcademyRewards, summarizeAcademyRewardLedger,
 } from '../src/lib/academy/academyRewardLedger.server.mjs';
 import { settleCourse2Reward } from '../src/lib/academy/course2.server.mjs';
+import { COURSE2_REWARDS, COURSE2_UNIT_QUIZ_PATTERN, course2MilestoneKey } from '../src/content/academy/course2/course2Curriculum.mjs';
 
 const U = '00000000-0000-4000-8000-0000000000d1';
 const SECRET = 'academy-reward-ledger-secret';
@@ -62,6 +63,16 @@ test('each paying milestone maps to one catalog action and the reference its pay
   assert.match(read('pages/api/training/academy/felt-champion-run.js'), /p_reference_id: `\$\{REWARD\.actionKey\}:\$\{userId\}`/);
   for (const key of ['academy_course_complete:course-9-9', 'academy_perfect_score:course-1-1', 'lab_badge', '', null]) {
     assert.equal(academyRewardSource(key), null, String(key));
+  }
+  // The home bundle's copy of the Course 2 keys matches the Course 2 curriculum.
+  for (const [name, reward] of Object.entries(COURSE2_REWARD_KEYS)) {
+    assert.equal(reward.actionKey, COURSE2_REWARDS[name].actionKey);
+    assert.equal(reward.diamonds, COURSE2_REWARDS[name].diamonds);
+  }
+  for (const target of ['c2-unit-a', 'c2-unit-b', 'c2-unit-c', 'c2-unit-d', 'c2-unit-e', 'c2-final', 'c2-finale']) {
+    const key = course2MilestoneKey(target);
+    assert.equal(Boolean(key && academyRewardSource(key)), Boolean(key), target);
+    assert.equal(Boolean(academyRewardSource(`academy_course2_unit_complete:${target}`)), COURSE2_UNIT_QUIZ_PATTERN.test(target), target);
   }
   assert.equal(ACADEMY_REWARD_ACTION_KEYS.length, 11);
   assert.equal(new Set(ACADEMY_REWARD_ACTION_KEYS).size, 11);

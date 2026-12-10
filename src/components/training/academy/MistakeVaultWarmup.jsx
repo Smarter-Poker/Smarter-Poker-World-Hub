@@ -128,7 +128,6 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
       })
       .catch(() => {});
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, active, graded, attempt?.id, attempt?.lang]);
 
   const reviewBoxByQuestionId = useMemo(() => {

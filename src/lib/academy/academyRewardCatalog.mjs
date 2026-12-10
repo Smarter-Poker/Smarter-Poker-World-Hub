@@ -27,11 +27,14 @@ import {
   CAPSTONE_EXAM,
   getCourseById,
 } from '../../content/academy/curriculum.js';
-import {
-  COURSE2_REWARDS,
-  course2MilestoneKey,
-  isCourse2AssessmentTarget,
-} from '../../content/academy/course2/course2Curriculum.mjs';
+
+// Course 2's reward keys, kept here so the Academy home bundle does not load
+// the Course 2 curriculum. __tests__/academy-reward-ledger.test.mjs pins them
+// to COURSE2_REWARDS and COURSE2_UNIT_QUIZ_PATTERN in course2Curriculum.mjs.
+export const COURSE2_REWARD_KEYS = Object.freeze({
+  unitQuiz: Object.freeze({ actionKey: 'academy_course2_unit_complete', diamonds: 5, targetPattern: /^c2-unit-[a-d]$/ }),
+  finalExam: Object.freeze({ actionKey: 'academy_course2_final_complete', diamonds: 50, targetPattern: /^c2-final$/ }),
+});
 
 /**
  * Receipt reasons that never represent an earned payment: the legacy Felt Lab
@@ -74,9 +77,10 @@ export function academyRewardSource(milestoneKey) {
   if (prefix === ACADEMY_BONUS_REWARDS.perfectExam.actionKey && PERFECT_TARGETS.has(targetId)) {
     return { milestoneKey: key, actionKey: prefix, targetId, diamonds: ACADEMY_BONUS_REWARDS.perfectExam.diamonds, referenceStyle: 'colon' };
   }
-  if (isCourse2AssessmentTarget(targetId) && course2MilestoneKey(targetId) === key) {
-    const reward = prefix === COURSE2_REWARDS.finalExam.actionKey ? COURSE2_REWARDS.finalExam : COURSE2_REWARDS.unitQuiz;
-    return { milestoneKey: key, actionKey: reward.actionKey, targetId, diamonds: reward.diamonds, referenceStyle: 'colon' };
+  for (const reward of Object.values(COURSE2_REWARD_KEYS)) {
+    if (prefix === reward.actionKey && reward.targetPattern.test(targetId)) {
+      return { milestoneKey: key, actionKey: reward.actionKey, targetId, diamonds: reward.diamonds, referenceStyle: 'colon' };
+    }
   }
   return null;
 }
