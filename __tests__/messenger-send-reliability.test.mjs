@@ -208,6 +208,7 @@ test('failed or malformed persistence receipts cannot become send success', asyn
         const f = fixture(options);
         assert.equal((await f.run()).status, 503);
         assert.equal(f.deliveries.length, 0);
+        assert.equal(f.presence.length, 0, 'unconfirmed persistence cannot mark the sender active');
     }
 });
 
@@ -287,11 +288,13 @@ test('a missing notification migration or malformed atomic receipt cannot silent
         const f = fixture({ receipt: { ...valid, ...change } });
         assert.equal((await f.run()).status, 503);
         assert.equal(f.deliveries.length, 0);
+        assert.equal(f.presence.length, 0, 'the complete atomic receipt is required before stamping presence');
         assert.equal(f.calls.filter(call => call.name).length, 1, 'no fallback RPC or second message');
     }
     const missing = fixture({ rpcError: { code: 'PGRST202', message: 'Seven-argument overload missing' } });
     assert.equal((await missing.run()).status, 503);
     assert.equal(missing.calls.filter(call => call.name).length, 1);
+    assert.equal(missing.presence.length, 0, 'a missing overload cannot mark the sender active');
 });
 
 test('legacy replays and committed empty fanout never manufacture a push', async () => {

@@ -131,3 +131,47 @@ seven-argument/null-claim PostgREST probe. This local qualification is not an
 installation, hosted-check result, or publication claim. No fallback to the old
 RPC, required-check exemption, synthetic production message, or phone push was
 introduced.
+
+## Hosted Presence Contract Correction
+
+The owner-authorized draft submission is World Hub PR #3880, head
+`a2cd7d29ff6d8bdf05d3edc63ba82f18002b2e96`, with the exact locally qualified
+tree `ae0d002cf0805b784ea5a76880dbaf981babe9da`. It includes protected main
+`48633c1dc2a07a61511a88b7331df6afc286a511` and preserves its independent
+mobile waitlist change and the phone diagnostics release. The database hold
+remains in place.
+
+Hosted Safety Gate job `149579742162` failed its early presence/call/worker
+step, with 39 of 40 tests passing, before reaching database readiness. The
+presence law searched for the replay-type check immediately followed by the
+receipt refusal. Atomic notification receipt validation added more conditions
+between those two tokens. The complete receipt guard still precedes the
+unchanged replay-guarded sender stamp; no application behavior correction is
+needed. The original law passes against a source snapshot of protected main,
+and the hosted failure reproduces on the submitted tree.
+
+The maintained dependency-free early law now locates the complete receipt
+refusal boundary. It still requires validation of the persisted message ID
+and replay decision, one sender stamp, and the replay guard after the entire
+receipt check. Negative fixtures reject a stamp moved before confirmation,
+an unconditional stamp, and an unvalidated replay flag. The executable route
+suite additionally verifies that failed persistence, malformed atomic receipts
+and a missing overload never stamp presence. Existing runtime coverage retains
+the authenticated new-send stamp and replay suppression. Directly related
+presence and call laws were inspected and run together.
+
+The original required step now passes all 42 tests, including the negative
+fixtures, and all 89 focused route/delivery/sender/push/readiness tests pass.
+Evidence in the continuation directory includes `presence-protected-base.log`,
+`presence-contract-before.log`, `presence-contract-after.log` and
+`presence-runtime-proof.log`. Application source, migration bytes and required
+workflow behavior are unchanged by this correction. The normal tracked hooks
+remain enabled; their exact candidate receipt is retained with the submission
+manifest.
+
+The hosted TypeScript job is advisory. Its successful context nevertheless
+reported three TS2322 diagnostics in unchanged bankroll E2E files. The same
+three diagnostics are present in protected-base PR #3877 job `149557683941`;
+they are existing diagnostics, not a clean compilation result. Those unrelated
+files remain outside this correction. Hosted safety, full provider build,
+installed database/readiness proof and final publication remain required.
