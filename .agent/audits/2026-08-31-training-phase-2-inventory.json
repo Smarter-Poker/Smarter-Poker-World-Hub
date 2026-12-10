@@ -48685,7 +48685,7 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 1350,
+          "line": 1355,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -79081,7 +79081,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 309,
+          "line": 316,
           "handler": "() => setOpen(!open)",
           "destination": null,
           "type": "button",
@@ -79091,7 +79091,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1086,
+          "line": 1093,
           "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
           "destination": null,
           "type": "button",
@@ -79101,7 +79101,7 @@
         {
           "element": "button",
           "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-          "line": 1106,
+          "line": 1113,
           "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
           "destination": null,
           "type": "button",
@@ -79110,8 +79110,8 @@
         },
         {
           "element": "button",
-          "name": "isLast ? ui.nextFinish : ui.nextPage",
-          "line": 1111,
+          "name": "isLast ? (completionAction?.label ? `${ui.next}, ${completionAction.label}` : ui.nextFinish) : ui.nextPage",
+          "line": 1118,
           "handler": "goNext",
           "destination": null,
           "type": "button",
@@ -79121,7 +79121,7 @@
         {
           "element": "button",
           "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-          "line": 1127,
+          "line": 1135,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -79131,7 +79131,7 @@
         {
           "element": "button",
           "name": "opt.ariaLabel",
-          "line": 1169,
+          "line": 1177,
           "handler": "() => handleSelectFontSize(opt.id)",
           "destination": null,
           "type": "button",
@@ -79141,7 +79141,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1194,
+          "line": 1202,
           "handler": "handleToggleReadingComfort",
           "destination": null,
           "type": "button",
@@ -79151,7 +79151,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1220,
+          "line": 1228,
           "handler": "handleToggleSpeech",
           "destination": null,
           "type": "button",
@@ -79161,7 +79161,7 @@
         {
           "element": "button",
           "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-          "line": 1242,
+          "line": 1250,
           "handler": "handleToggleAudioPlaylist",
           "destination": null,
           "type": "button",
@@ -79171,7 +79171,7 @@
         {
           "element": "button",
           "name": "`Set narration playback speed to ${opt.label}`",
-          "line": 1277,
+          "line": 1285,
           "handler": "() => handleSelectSpeechRate(opt.rate)",
           "destination": null,
           "type": "button",
@@ -79181,7 +79181,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1344,
+          "line": 1352,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -79191,7 +79191,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1351,
+          "line": 1359,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
           "type": null,
@@ -79201,7 +79201,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1482,
+          "line": 1490,
           "handler": null,
           "destination": "/hub/training/academy/first-session-card",
           "type": null,
@@ -79211,7 +79211,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1528,
+          "line": 1536,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -79221,7 +79221,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1565,
+          "line": 1573,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -79231,7 +79231,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1606,
+          "line": 1614,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -79241,7 +79241,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1647,
+          "line": 1655,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -79251,7 +79251,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1755,
+          "line": 1763,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -79261,7 +79261,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1779,
+          "line": 1787,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -79300,8 +79300,16 @@
       },
       "functions": [
         {
+          "name": "lessonCode",
+          "line": 62,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "renderTextWithCardPills",
-          "line": 161,
+          "line": 168,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -79309,7 +79317,7 @@
         },
         {
           "name": "readBookmarksSafe",
-          "line": 246,
+          "line": 253,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -79317,7 +79325,7 @@
         },
         {
           "name": "writeBookmarksSafe",
-          "line": 258,
+          "line": 265,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79325,7 +79333,7 @@
         },
         {
           "name": "readLessonNotesSafe",
-          "line": 266,
+          "line": 273,
           "references": 7,
           "exported": false,
           "defaultExport": false,
@@ -79333,7 +79341,7 @@
         },
         {
           "name": "writeLessonNotesSafe",
-          "line": 278,
+          "line": 285,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79341,7 +79349,7 @@
         },
         {
           "name": "ReaderCards",
-          "line": 286,
+          "line": 293,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79349,7 +79357,7 @@
         },
         {
           "name": "readerPageMedia",
-          "line": 301,
+          "line": 308,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79357,7 +79365,7 @@
         },
         {
           "name": "ReaderVideo",
-          "line": 306,
+          "line": 313,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79365,7 +79373,7 @@
         },
         {
           "name": "ReaderIllustration",
-          "line": 317,
+          "line": 324,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79373,7 +79381,7 @@
         },
         {
           "name": "buildTableHighlightProps",
-          "line": 381,
+          "line": 388,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79381,7 +79389,7 @@
         },
         {
           "name": "LessonCanvas",
-          "line": 415,
+          "line": 422,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -79389,7 +79397,7 @@
         },
         {
           "name": "handleToggleFourColorDeck",
-          "line": 779,
+          "line": 786,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79397,7 +79405,7 @@
         },
         {
           "name": "handleSelectFontSize",
-          "line": 788,
+          "line": 795,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79405,7 +79413,7 @@
         },
         {
           "name": "handleToggleReadingComfort",
-          "line": 797,
+          "line": 804,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79413,7 +79421,7 @@
         },
         {
           "name": "isBookmarked",
-          "line": 809,
+          "line": 816,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -79421,7 +79429,7 @@
         },
         {
           "name": "handleToggleBookmark",
-          "line": 814,
+          "line": 821,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -79429,7 +79437,7 @@
         },
         {
           "name": "buildLessonSpeechText",
-          "line": 846,
+          "line": 853,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79437,7 +79445,7 @@
         },
         {
           "name": "stopSpeech",
-          "line": 857,
+          "line": 864,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79445,7 +79453,7 @@
         },
         {
           "name": "startSpeechWithRate",
-          "line": 868,
+          "line": 875,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -79453,7 +79461,7 @@
         },
         {
           "name": "handleToggleSpeech",
-          "line": 920,
+          "line": 927,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79461,7 +79469,7 @@
         },
         {
           "name": "handleToggleAudioPlaylist",
-          "line": 929,
+          "line": 936,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79469,7 +79477,7 @@
         },
         {
           "name": "handleSelectSpeechRate",
-          "line": 946,
+          "line": 953,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79477,7 +79485,7 @@
         },
         {
           "name": "handleSaveLessonNote",
-          "line": 955,
+          "line": 962,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79485,7 +79493,7 @@
         },
         {
           "name": "handleDeleteLessonNote",
-          "line": 982,
+          "line": 989,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79493,7 +79501,7 @@
         },
         {
           "name": "handleSelectQuick",
-          "line": 1002,
+          "line": 1009,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79501,7 +79509,7 @@
         },
         {
           "name": "turnPage",
-          "line": 1023,
+          "line": 1030,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -79509,7 +79517,7 @@
         },
         {
           "name": "goNext",
-          "line": 1043,
+          "line": 1050,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -79517,7 +79525,7 @@
         },
         {
           "name": "syncBookmarks",
-          "line": 610,
+          "line": 617,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -79525,14 +79533,6 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 687,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "handleNativePlay",
           "line": 694,
           "references": 3,
           "exported": false,
@@ -79540,8 +79540,16 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "handleNativePlay",
+          "line": 701,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "renderText",
-          "line": 1037,
+          "line": 1044,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -79554,7 +79562,7 @@
       "markers": [
         {
           "kind": "FALLBACK",
-          "line": 237,
+          "line": 244,
           "excerpt": "// One speed for the recorded voice and the speech fallback. The page voice",
           "disposition": "runtime-resilience-fallback",
           "review": "accepted",
@@ -79563,7 +79571,7 @@
         },
         {
           "kind": "FALLBACK",
-          "line": 532,
+          "line": 539,
           "excerpt": "// stopping it never cancels the page voice's speech fallback.",
           "disposition": "historical-or-prohibition-comment",
           "review": "accepted",
@@ -79571,7 +79579,7 @@
         },
         {
           "kind": "PLACEHOLDER",
-          "line": 1737,
+          "line": 1745,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -86862,16 +86870,40 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "spokenHeading",
+          "line": 179,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "headingRepeats",
+          "line": 185,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "readerPageNarration",
-          "line": 180,
+          "line": 191,
           "references": 1,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "fold",
+          "line": 186,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "sayCard",
-          "line": 178,
+          "line": 193,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -160467,11 +160499,11 @@
       "effectRef": "src/components/training/academy/JarvisBeginnerTutor.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:309:1",
+      "id": "src/components/training/academy/LessonCanvas.jsx:316:1",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 309,
+      "line": 316,
       "handler": "() => setOpen(!open)",
       "destination": null,
       "type": "button",
@@ -160480,11 +160512,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1086:2",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1093:2",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1086,
+      "line": 1093,
       "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
       "destination": null,
       "type": "button",
@@ -160493,11 +160525,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1106:3",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1113:3",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-      "line": 1106,
+      "line": 1113,
       "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
       "destination": null,
       "type": "button",
@@ -160506,11 +160538,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1111:4",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1118:4",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
-      "name": "isLast ? ui.nextFinish : ui.nextPage",
-      "line": 1111,
+      "name": "isLast ? (completionAction?.label ? `${ui.next}, ${completionAction.label}` : ui.nextFinish) : ui.nextPage",
+      "line": 1118,
       "handler": "goNext",
       "destination": null,
       "type": "button",
@@ -160519,11 +160551,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1127:5",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1135:5",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-      "line": 1127,
+      "line": 1135,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -160532,11 +160564,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1169:6",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1177:6",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "opt.ariaLabel",
-      "line": 1169,
+      "line": 1177,
       "handler": "() => handleSelectFontSize(opt.id)",
       "destination": null,
       "type": "button",
@@ -160545,11 +160577,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1194:7",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1202:7",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1194,
+      "line": 1202,
       "handler": "handleToggleReadingComfort",
       "destination": null,
       "type": "button",
@@ -160558,11 +160590,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1220:8",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1228:8",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1220,
+      "line": 1228,
       "handler": "handleToggleSpeech",
       "destination": null,
       "type": "button",
@@ -160571,11 +160603,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1242:9",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1250:9",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-      "line": 1242,
+      "line": 1250,
       "handler": "handleToggleAudioPlaylist",
       "destination": null,
       "type": "button",
@@ -160584,11 +160616,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1277:10",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1285:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "`Set narration playback speed to ${opt.label}`",
-      "line": 1277,
+      "line": 1285,
       "handler": "() => handleSelectSpeechRate(opt.rate)",
       "destination": null,
       "type": "button",
@@ -160597,11 +160629,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1344:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1352:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1344,
+      "line": 1352,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -160610,11 +160642,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1351:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1359:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1351,
+      "line": 1359,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
       "type": null,
@@ -160623,11 +160655,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1482:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1490:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1482,
+      "line": 1490,
       "handler": null,
       "destination": "/hub/training/academy/first-session-card",
       "type": null,
@@ -160636,11 +160668,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1528:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1536:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1528,
+      "line": 1536,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -160649,11 +160681,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1565:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1573:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1565,
+      "line": 1573,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -160662,11 +160694,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1606:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1614:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1606,
+      "line": 1614,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -160675,11 +160707,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1647:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1655:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1647,
+      "line": 1655,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -160688,11 +160720,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1755:18",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1763:18",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1755,
+      "line": 1763,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -160701,11 +160733,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1779:19",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1787:19",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1779,
+      "line": 1787,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -216859,7 +216891,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "FALLBACK",
-        "line": 237,
+        "line": 244,
         "excerpt": "// One speed for the recorded voice and the speech fallback. The page voice",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -216869,7 +216901,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "FALLBACK",
-        "line": 532,
+        "line": 539,
         "excerpt": "// stopping it never cancels the page voice's speech fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -216878,7 +216910,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1737,
+        "line": 1745,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -221214,7 +221246,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1350,
+        "line": 1355,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224040,7 +224072,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 415,
+        "line": 422,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -224760,7 +224792,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "readerPageNarration",
-        "line": 180,
+        "line": 191,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -240116,7 +240148,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "FALLBACK",
-        "line": 237,
+        "line": 244,
         "excerpt": "// One speed for the recorded voice and the speech fallback. The page voice",
         "disposition": "runtime-resilience-fallback",
         "review": "accepted",
@@ -240126,7 +240158,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "FALLBACK",
-        "line": 532,
+        "line": 539,
         "excerpt": "// stopping it never cancels the page voice's speech fallback.",
         "disposition": "historical-or-prohibition-comment",
         "review": "accepted",
@@ -240135,7 +240167,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1737,
+        "line": 1745,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -244471,7 +244503,7 @@
       {
         "file": "pages/hub/training/academy/[phaseId]/[courseId].js",
         "name": "getServerSideProps",
-        "line": 1350,
+        "line": 1355,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -247297,7 +247329,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "name": "LessonCanvas",
-        "line": 415,
+        "line": 422,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -248017,7 +248049,7 @@
       {
         "file": "src/components/training/academy/lessonReaderPages.mjs",
         "name": "readerPageNarration",
-        "line": 180,
+        "line": 191,
         "references": 1,
         "exported": true,
         "defaultExport": false,
