@@ -38,7 +38,10 @@ import time
 
 SAMPLE_RATE = 24000
 EDGE_SILENCE_S = 0.25
-PAUSE_AFTER = {'.': 0.32, '?': 0.36, '!': 0.32, ':': 0.24, ';': 0.2}
+# Seconds of silence after a sentence, by its last mark. VOICE.pauses in
+# narrationScript.mjs (voice.json) sets them, and they are part of every
+# file's hash; these values apply only to an older voice.json without them.
+PAUSE_AFTER = {'.': 0.32, '?': 0.36, '!': 0.32, ':': 0.24, ';': 0.2, ',': 0.18}
 TARGET_LUFS = -16.0
 # Sentences end at . ? ! : ; followed by a space and the next sentence.
 SENTENCE_END = re.compile(r'(?<=[.?!:;])\s+(?=[\"¿¡A-Za-zÁÉÍÓÚÑáéíóúñ])')
@@ -64,8 +67,10 @@ def split_sentences(text):
     return sentences
 
 
-def pause_after(sentence):
-    return PAUSE_AFTER.get(sentence.rstrip()[-1:], 0.18)
+def pause_after(sentence, pauses=None):
+    table = pauses or (_state.get('voice') or {}).get('pauses') or PAUSE_AFTER
+    mark = sentence.rstrip()[-1:]
+    return float(table.get(mark, table.get(',', PAUSE_AFTER[','])))
 
 
 def snapshot(voice):
