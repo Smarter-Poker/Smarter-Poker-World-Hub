@@ -17,7 +17,9 @@
  *   5. the timing: the full sheet is not requested until the cover photo has
  *      loaded (or the page loads, or the reader touches it). Requested at
  *      once, its ~180 KB shared a phone's bandwidth with the cover photo and
- *      PageSpeed's LCP swung between 2.4 s and 4.0 s on the same deploy.
+ *      PageSpeed's LCP swung between 2.4 s and 4.0 s on the same deploy;
+ *   6. the decorations: PNG, JPEG and GIF url() declarations stay out of the
+ *      trimmed sheet, so button plates do not download alongside the cover.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,6 +35,7 @@ import {
     collectHtmlTokens,
     selectorCanMatch,
     trimStylesheet,
+    RASTER_URL_PATTERN,
     unescapeCssIdentifier,
     safeOrigin,
     requestOrigin,
@@ -160,4 +163,26 @@ test('MAG CSS LAW 10: the full sheet waits for the cover photo, the load event o
     assert.doesNotMatch(script, /'scroll'/);
     // The script runs as plain JavaScript.
     assert.doesNotThrow(() => new Function(script));
+});
+
+test('MAG CSS LAW 11: PNG, JPEG and GIF decorations wait for the full sheet', () => {
+    const css = [
+        '.plate{border-width:12px 18px;-o-border-image:url(/images/plates/vip.png) 30 44 stretch;border-image:url(/images/plates/vip.png) 30 44 fill/12px 18px stretch;color:#fff}',
+        '.photo{background:url("/a/b.JPG?v=2") center/cover}',
+        '.frame{border-image:url(/images/chrome-active.webp) 21/8px stretch}',
+        '.icon{background-image:url(data:image/svg+xml;utf8,x)}',
+        '@font-face{font-family:x;src:url(/f.woff2) format("woff2")}',
+    ].join('');
+    const out = trimStylesheet(css, collectHtmlTokens('<b class="plate photo frame icon">'));
+    // The raster plates are gone, the rest of the rule stays.
+    assert.doesNotMatch(out, /\.png|\.JPG/);
+    assert.match(out, /\.plate\{border-width:12px 18px;color:#fff\}/);
+    // A rule left with nothing is dropped whole.
+    assert.doesNotMatch(out, /\.photo/);
+    // WebP and inline SVG decorations and fonts stay.
+    assert.match(out, /chrome-active\.webp/);
+    assert.match(out, /data:image\/svg/);
+    assert.match(out, /f\.woff2/);
+    assert.ok(RASTER_URL_PATTERN.test("url('/x/y.gif#a')"));
+    assert.ok(!RASTER_URL_PATTERN.test('url(/x/y.avif)'));
 });
