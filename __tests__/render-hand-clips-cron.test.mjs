@@ -585,7 +585,9 @@ test('the real handler module exports the Vercel config and a wrapped default ha
   // a dynamic import (a require() of an ESM external fails the webpack build).
   assert.match(source, /await import\('@sparticuz\/chromium'\)/);
   assert.doesNotMatch(source, /require\('@sparticuz\/chromium'\)/);
-  assert.match(source, /require\('puppeteer-core'\)/);
+  // puppeteer-core 25 is an ES module too (2026-12-10): the same dynamic import, never a require().
+  assert.match(source, /await import\('puppeteer-core'\)/);
+  assert.doesNotMatch(source.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n'), /require\('puppeteer-core'\)/);
   assert.match(source, /require\('@ffmpeg-installer\/ffmpeg'\)/);
   assert.match(source, /'x-upsert': 'true'/);
   assert.match(source, /\.from\('ca_hand_facts'\)[\s\S]*\.eq\('hand_id', job\.hand_id\)[\s\S]*\.eq\('user_id', job\.author_id\)/);
