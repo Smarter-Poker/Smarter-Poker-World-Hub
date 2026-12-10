@@ -28,6 +28,7 @@ import {
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
+import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
 export const MAGAZINE_ISSUE_PAGE_COUNT = 44;
@@ -144,6 +145,18 @@ function clone(value) {
 }
 
 /** Cuts text back to the last full sentence that fits; '' when no sentence fits. */
+// The same tool or video, ignoring tracking tags: ?v= picks the video, utm_ only counts the click.
+export function featuredItemKey(rawUrl) {
+    try {
+        const u = new URL(str(rawUrl));
+        for (const k of [...u.searchParams.keys()]) if (k.startsWith('utm_')) u.searchParams.delete(k);
+        u.hash = '';
+        return `${u.host.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+    } catch {
+        return '';
+    }
+}
+
 export function clipToSentence(text, max) {
     const clean = str(text).replace(/\s+/g, ' ').trim();
     if (clean.length <= max) return clean;
@@ -894,6 +907,30 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
             block(pn, 'kings_empty', 'Kings Club has no completed events this month.');
         }
     }
+
+    // A page that promises a count in its headline ("Three Ways To Train")
+    // carries at least that many items, or the reader is short-changed.
+    pages.forEach((p, i) => {
+        const promised = magazinePromisedItemCount(p);
+        const listed = (Array.isArray(p?.items) ? p.items : []).filter((it) => it && (it.headline || it.title)).length;
+        if (promised && listed < promised) {
+            block(i + 1, 'promise_short', `Page ${i + 1} promises ${promised} in its headline but lists ${listed}.`);
+        }
+    });
+
+    // A tool or video is featured once per issue; the same card on two pages
+    // reads as filler (2026-11 listed the Mystery Bounty Tracker on 19 and 37).
+    const featuredAt = new Map();
+    pages.forEach((p, i) => {
+        if (p?.kind !== 'platform_feature' && p?.kind !== 'video_tool_spotlight') return;
+        for (const it of Array.isArray(p?.items) ? p.items : []) {
+            const key = featuredItemKey(it?.url);
+            if (!key) continue;
+            const first = featuredAt.get(key);
+            if (first && first !== i + 1) block(i + 1, 'duplicate_item', `Page ${i + 1} repeats ${str(it?.headline || it?.title)} from page ${first}.`);
+            else if (!first) featuredAt.set(key, i + 1);
+        }
+    });
 
     const radarRows = pages.filter((p) => p?.kind === 'live_series_radar').reduce((s, p) => s + (p.items || []).length, 0);
     if (pages.length && radarRows === 0) block(38, 'radar_empty', 'The Live Series Radar has no upcoming events.');

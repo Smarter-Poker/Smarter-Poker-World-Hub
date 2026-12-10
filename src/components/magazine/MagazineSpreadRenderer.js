@@ -27,6 +27,7 @@ import {
     magazineScreenImageUrl,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
+import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
 
 export const FALLBACK_MAGAZINE_IMAGE = '/api/news/email-image?fallback=1&w=960&h=540';
 
@@ -453,10 +454,13 @@ function SectionHead({ kicker, headline, deck, size = '', byline, bylineLabel })
     );
 }
 
-function Briefs({ items, mode, grid = false, fill = false }) {
+function Briefs({ items, mode, grid = false, fill = false, keep = 0 }) {
     if (!items.length) return null;
+    const kept = Math.min(Math.max(0, keep), items.length);
     return (
-        <div className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : ''].filter(Boolean).join(' ') || undefined}>
+        <div
+            className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : '', kept && !fill ? 'spm-stack--keep' : ''].filter(Boolean).join(' ') || undefined}
+        >
             {items.map((it, i) => {
                 const thumb = itemPicture(it, mode);
                 const source = cleanText(it.sourceName || it.byline);
@@ -468,7 +472,7 @@ function Briefs({ items, mode, grid = false, fill = false }) {
                     <article
                         key={i}
                         className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}`}
-                        data-spm-optional={i > 0 ? String(10 + i) : undefined}
+                        data-spm-optional={i > 0 && i >= kept ? String(10 + i) : undefined}
                     >
                         {thumb ? (
                             <div className="spm-brief__thumb" data-spm-figure="1">
@@ -913,6 +917,9 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     const numbered = kind === 'strategy_ai_coach' ? paragraphs.map(parseNumberedPoint) : [];
     const allNumbered = numbered.length > 0 && numbered.every(Boolean);
     const cards = kind === 'platform_feature' ? (page?.items || []).filter((it) => it && (it.title || it.headline)) : [];
+    // Every tool a platform page lists is the page, not filler (the headline
+    // promises them), so its art takes only the room the cards leave.
+    const keepCards = cards.length ? Math.max(cards.length, magazinePromisedItemCount(page)) : 0;
     const isStory = kind === 'cover_feature' || kind === 'secondary_feature';
     const headline = stripContinued(page?.headline);
     const statsFill = isStory && !pic && !allNumbered;
@@ -932,7 +939,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
             <Figure
                 src={pic}
                 mode={mode}
-                fill={allNumbered}
+                fill={allNumbered || keepCards > 0}
                 side={isLowResolutionPhoto(page)}
                 ratio={isOpener ? '3 / 2' : '16 / 9'}
                 caption={cleanText(page?.imageCaption)}
@@ -963,7 +970,7 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 <Copy paragraphs={paragraphs} dropcap={isOpener} cols endmark={isLast} />
             )}
             <PullQuote text={page?.pullQuote} />
-            <Briefs items={cards} mode={mode} />
+            <Briefs items={cards} mode={mode} keep={keepCards} />
             {Array.isArray(page?.stats) && page.stats.length ? (
                 // A story page with no picture gives its numbers the room left over, one
                 // figure to a row, instead of leaving the bottom third of the page blank.
@@ -1436,6 +1443,10 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
     const leadIdx = Number.isInteger(page?.leadItemIndex) && page.leadItemIndex >= 0 ? page.leadItemIndex : -1;
     const lead = isVideo && leadIdx >= 0 && art ? items[leadIdx] : null;
     const others = items.filter((it) => it !== lead);
+    // "Three Quick Lessons" prints three: the promised items never drop, so the
+    // lead picture and the type give the room instead.
+    const promised = magazinePromisedItemCount(page);
+    const keepOthers = promised ? Math.max(0, promised - (lead ? 1 : 0)) : 0;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -1490,7 +1501,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
                     </tbody>
                 </table>
             ) : (
-                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill />
+                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill keep={keepOthers} />
             )}
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />

@@ -2883,7 +2883,7 @@ test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow o
 test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
     const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
     const css = read('src/components/magazine/magazine-print.css');
-    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered\}\s/, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered(?: \|\| keepCards > 0)?\}\s/, 'the coaching art is a fill figure when the column is numbered');
     assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
     assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
 });
