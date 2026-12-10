@@ -23,6 +23,9 @@ on:
       - 'src/components/seo/AcademyContextualBridge.jsx'
       - 'src/content/academy/**'
       - 'public/academy/foundations/**'
+      - 'public/academy/course2/**'
+      - 'scripts/academy-video/course2*.mjs'
+      - 'scripts/academy-video/renderCourse2Demos.mjs'
       - 'src/lib/academy/**'
       - 'src/lib/build/academyReaderManifest.js'
       - 'src/components/ui/HamburgerMenu.jsx'
@@ -134,6 +137,7 @@ jobs:
           __tests__/academy-inline-practice-spanish.test.mjs
           __tests__/academy-course2.test.mjs
           __tests__/academy-phase-practice-sessions.test.mjs
+          __tests__/academy-lesson-video-player.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

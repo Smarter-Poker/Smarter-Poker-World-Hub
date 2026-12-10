@@ -4,6 +4,7 @@ import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 import { overlayStrings } from '../../../content/academy/es/overlay.mjs';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
+import { course2DemoForLesson, course2DemoMedia } from '../../../content/academy/course2/course2Demos.mjs';
 
 // Table situations without an illustrated board use the actual decision or
 // sequence from the authored worked example. Keyed by lesson topic.
@@ -123,6 +124,17 @@ function openingIllustration(lesson, topic) {
   return out;
 }
 
+// A Course 2 demonstration opens on the first page of the section it shows
+// (course2Demos.mjs). It adds a player to that page; the page count, order
+// and questions stay exactly as the server checkpoint counts them.
+function withSectionDemo(lessonId, sectionIndex, topics) {
+  const demo = course2DemoForLesson(lessonId);
+  if (demo && demo.section === sectionIndex && topics[0] && !topics[0].video && !topics[0].videoId) {
+    topics[0].video = course2DemoMedia(demo);
+  }
+  return topics;
+}
+
 export function buildLessonReaderPages(lesson) {
   if (!lesson) return [];
   const sections = lesson.sections || [];
@@ -138,7 +150,8 @@ export function buildLessonReaderPages(lesson) {
       kind: 'teaching', title: lesson.headline, copy: lesson.summary,
       ...openingIllustration(lesson, topic),
     },
-    ...sections.flatMap((section, index) => pagesForSection(section, lesson.readerLayout?.[index], ui)),
+    ...sections.flatMap((section, index) => withSectionDemo(lesson.id, index,
+      pagesForSection(section, lesson.readerLayout?.[index], ui))),
     ...(lesson.workedExample ? [{ kind: 'teaching', title: ui.atTheTable, copy: lesson.workedExample }] : []),
   ];
   const practice = lesson.transferExample;

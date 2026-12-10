@@ -1,0 +1,23 @@
+{
+  "slug": "c2-bankroll-buy-ins",
+  "lessonId": "lesson-c2-a-1",
+  "title": {
+    "en": "Bankroll In Buy-Ins And Risk Of Ruin",
+    "es": "Bankroll En Buy-Ins Y Riesgo De Ruina"
+  },
+  "seconds": 22,
+  "en": [
+    "Measure a bankroll in buy-ins. At a 2 big blind game, one buy-in is 200.",
+    "A 5 big blind winner can still swing 80 big blinds in 100 hands.",
+    "For a 5% risk of going broke, keep about 19.2 buy-ins. For 1%, about 29.5.",
+    "Cut the win rate to 2 and the 1% bankroll grows to about 73.7 buy-ins.",
+    "Keep 30 or more buy-ins for cash games, and treat 20 as a floor."
+  ],
+  "es": [
+    "Mide tu bankroll en buy-ins. Con una ciega grande de 2, un buy-in son 200.",
+    "Un ganador de 5 ciegas grandes puede oscilar 80 ciegas grandes en 100 manos.",
+    "Para un riesgo de ruina del 5%, guarda unos 19.2 buy-ins. Para el 1%, unos 29.5.",
+    "Si la tasa de ganancia baja a 2, el bankroll para el 1% sube a unos 73.7 buy-ins.",
+    "Guarda 30 o más buy-ins para cash y trata 20 como el mínimo."
+  ]
+}

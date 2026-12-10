@@ -1,0 +1,21 @@
+{
+  "slug": "c2-pot-sized-raise",
+  "lessonId": "lesson-c2-c-5",
+  "title": {
+    "en": "Count A Pot-Sized Raise And A Wrap",
+    "es": "Cuenta Una Subida Al Bote Y Un Wrap"
+  },
+  "seconds": 20,
+  "en": [
+    "At 1/2, first in: call 2 to make the pot 5, then raise 5 more. Raise to 7.",
+    "Pot 20, an opponent bets 20. Your call makes 60, so the largest raise is to 80.",
+    "With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight: 13 cards.",
+    "With 45 unseen cards, you hit on the turn 28.9% of the time and by the river 49.9%."
+  ],
+  "es": [
+    "En 1/2, primero en actuar: paga 2 y el bote es 5, luego sube 5 más. Sube a 7.",
+    "Bote de 20 y el rival apuesta 20. Tu call deja 60, así que la subida máxima es a 80.",
+    "Con J♥ 10♦ 8♠ 7♣ en 9♦ 6♥ 2♣, cualquier 5, 7, 8 o 10 hace escalera: 13 cartas.",
+    "Con 45 cartas no vistas, ligas en el turn el 28.9% de las veces y al river el 49.9%."
+  ]
+}

@@ -43,6 +43,8 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
 
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
@@ -54,6 +56,8 @@ const Chip = dynamic(() => import('../Chip'));
 // Both tools are reached only through the menu once the lesson is complete.
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
+// The lesson video player loads only when a learner opens a page's video.
+const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
@@ -279,18 +283,22 @@ function ReaderCards({ codes, labels, highlight, deckPrefs }) {
   })}</div>;
 }
 
-function FoundationVideo({ id, title, ui }) {
+// A reader page's video: the narrated card clips (page.videoId) and the
+// Course 2 demonstrations (page.video). The player starts muted when opened,
+// and is unmounted, which stops it, when the page turns.
+function readerPageMedia(page) {
+  if (page.video) return page.video;
+  return page.videoId ? foundationClipMedia(page.videoId, page.title) : null;
+}
+
+function ReaderVideo({ media, lang, ui }) {
   const [open, setOpen] = useState(false);
-  const url = '/academy/foundations/' + id;
-  return <div className={reader.foundationVideo}>
+  return <div className={reader.foundationVideo} data-reader-video={media.kind}>
     <button type="button" data-training-raw-control="true" aria-expanded={open}
       onClick={() => setOpen(!open)}>
       <Play size={19} aria-hidden="true" />{open ? ui.closeVideo : ui.watchDemo}
     </button>
-    {open && <video controls playsInline preload="metadata" aria-label={title + ' narrated demonstration'} src={url + '.mp4'}>
-      <track kind="captions" srcLang="en" label="English" src={url + '.vtt'} default={ui.speechLang !== 'es-US'} />
-      <track kind="captions" srcLang="es" label="Español" src={url + '.es.vtt'} default={ui.speechLang === 'es-US'} />
-    </video>}
+    {open && <AcademyLessonVideoPlayer media={media} lang={lang} />}
   </div>;
 }
 
@@ -621,8 +629,10 @@ export default function LessonCanvas({
         stopSpeechRef.current?.();
       }
     };
+    // A muted video (a lesson video starting on its own) talks over nothing,
+    // so only a video playing with sound stops the narration.
     const handleNativePlay = (e) => {
-      if (e?.target?.tagName === 'VIDEO') {
+      if (e?.target?.tagName === 'VIDEO' && !e.target.muted) {
         stopSpeechRef.current?.();
       }
     };
@@ -660,49 +670,35 @@ export default function LessonCanvas({
     };
   }, [lesson?.id, activePlaylistMode, speechSupported]);
 
-  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
+  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session controls through the
+  // Academy media coordinator: narration owns navigator.mediaSession while it
+  // speaks, a lesson video owns it while that video plays, and otherwise the
+  // one used last keeps it (academyMediaCoordinator.mjs).
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
-      return undefined;
-    }
-    const ms = navigator.mediaSession;
-    try {
-      if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
-        ms.metadata = new window.MediaMetadata({
-          title: lesson?.headline || 'Poker Academy Lesson',
-          artist: 'Smarter.Poker Zero-To-Hero Academy',
-          album: course?.title || 'Zero-To-Hero Poker Academy',
-        });
-      }
-      ms.playbackState = speaking ? 'playing' : 'paused';
-      ms.setActionHandler('play', () => {
-        startSpeechRef.current?.(speechRateRef.current);
-      });
-      ms.setActionHandler('pause', () => {
-        stopSpeechRef.current?.();
-      });
-      ms.setActionHandler(
-        'previoustrack',
-        hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null
-      );
-      ms.setActionHandler(
-        'nexttrack',
-        hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null
-      );
-    } catch {
-      // Ignore browser MediaSession restrictions gracefully
-    }
-    return () => {
-      try {
-        ms.setActionHandler('play', null);
-        ms.setActionHandler('pause', null);
-        ms.setActionHandler('previoustrack', null);
-        ms.setActionHandler('nexttrack', null);
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson, progress.completed]);
+    if (typeof window === 'undefined') return undefined;
+    const coordinator = academyMediaCoordinator();
+    return coordinator.register('narration', {
+      kind: 'narration',
+      silence: () => stopSpeechRef.current?.(),
+      metadata: {
+        title: lesson?.headline || 'Poker Academy Lesson',
+        artist: 'Smarter.Poker Zero-To-Hero Academy',
+        album: course?.title || 'Zero-To-Hero Poker Academy',
+      },
+      handlers: {
+        play: () => startSpeechRef.current?.(speechRateRef.current),
+        pause: () => stopSpeechRef.current?.(),
+        stop: () => stopSpeechRef.current?.(),
+        previoustrack: hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null,
+        nexttrack: hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null,
+      },
+    });
+  }, [lesson?.id, lesson?.headline, course?.title, hasNextLesson, hasPrevLesson, progress.completed]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    academyMediaCoordinator().setPlaying('narration', speaking);
+  }, [speaking]);
 
   if (!lesson || !page) return null;
 
@@ -1010,7 +1006,7 @@ export default function LessonCanvas({
           ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
           : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
-        {page.videoId && !offlineStudy && <FoundationVideo key={page.id} id={page.videoId} title={page.title} ui={ui} />}
+        {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
@@ -1232,7 +1228,7 @@ export default function LessonCanvas({
         </details>
 
       {progress.completed && <>
-      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
+      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId} lang={courseLang}>
         <summary>{ui.workedExampleVideo}</summary>
         <p>{renderText(lesson.workedExample, 'worked-example')}</p>
       </AcademyWorkedExample>}
