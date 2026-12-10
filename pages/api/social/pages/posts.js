@@ -43,6 +43,25 @@ function isOwnedStoragePath(path, accountId) {
     return at !== -1 && at < segments.length - 1;
 }
 
+/**
+ * media_urls on a page post is a list of at most 10 addresses and nothing else
+ * (2026-12-10, WH-E2), the rule /api/social/create-post applies to a feed
+ * post. POST and PUT stored whatever was sent. Whose object an address names
+ * is not decided here (a shared post carries its original author's media);
+ * DELETE removes only objects in the author's own folder. Returns an error
+ * sentence, or null when the value is acceptable (absent included).
+ */
+const MAX_PAGE_POST_MEDIA = 10;
+function mediaUrlsError(mediaUrls) {
+    if (mediaUrls === undefined || mediaUrls === null) return null;
+    if (!Array.isArray(mediaUrls)) return 'Media must be a list';
+    if (mediaUrls.length > MAX_PAGE_POST_MEDIA) return 'Maximum 10 media attachments allowed';
+    if (mediaUrls.some((url) => typeof url !== 'string' || !url.trim() || url.length > 2048)) {
+        return 'Each media attachment must be an address';
+    }
+    return null;
+}
+
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
@@ -179,6 +198,8 @@ export default async function handler(req, res) {
           if (!page_id) {
               return res.status(400).json({ success: false, error: 'page_id required' });
           }
+          const createMediaError = mediaUrlsError(media_urls);
+          if (createMediaError) return res.status(400).json({ success: false, error: createMediaError });
 
           if (!content && (!media_urls || media_urls.length === 0)) {
               return res.status(400).json({ success: false, error: 'Content or media required' });
@@ -293,6 +314,8 @@ export default async function handler(req, res) {
           if (!id) {
               return res.status(400).json({ success: false, error: 'id required' });
           }
+          const updateMediaError = mediaUrlsError(media_urls);
+          if (updateMediaError) return res.status(400).json({ success: false, error: updateMediaError });
 
           // Verify ownership or admin status
           const { data: post } = await getSupabase()

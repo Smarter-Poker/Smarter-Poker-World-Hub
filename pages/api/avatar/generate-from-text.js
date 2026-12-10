@@ -13,7 +13,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import sharp from 'sharp';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
 // Increase timeout for AI generation
 export const config = {
@@ -144,6 +144,10 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
       /* removed duplicate authUser */
       if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+      // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+      // per instance; this durable per-account cap is what bounds the cost.
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:min:${authUser.id}`, max: 3, windowSeconds: 60 }))) return;
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:day:${authUser.id}`, max: 20, windowSeconds: 86400 }))) return;
 
       try {
           const { prompt, userId: _clientUserId } = req.body;

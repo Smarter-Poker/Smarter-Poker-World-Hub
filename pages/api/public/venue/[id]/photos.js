@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 /**
  * Public Venue Photos API
  * GET /api/public/venue/[id]/photos - Get public photos for a venue
@@ -19,6 +20,8 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   try {
     // CDN cache: fresh for 60s, serve stale up to 300s
     if (req.method === 'GET') {

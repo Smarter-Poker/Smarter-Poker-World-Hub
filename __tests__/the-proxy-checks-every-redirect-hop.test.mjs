@@ -22,7 +22,7 @@ test('the existing proxy negotiates exact Upswing source images honestly and pro
     async function request(url, status = 200, type = 'image/jpeg') {
         let sentHeaders;
         const context = { URL, Buffer, AbortController, console, setTimeout, clearTimeout,
-            setInterval() {}, reportApiError() {}, assertFetchableUrl: async () => true,
+            setInterval() {}, reportApiError() {}, applyRateLimit: () => true, LIMITS: { read: {} }, assertFetchableUrl: async () => true,
             fetchGuarded: async (target, options) => {
                 assert.equal(target, url);
                 assert.ok(options.signal instanceof AbortSignal);
