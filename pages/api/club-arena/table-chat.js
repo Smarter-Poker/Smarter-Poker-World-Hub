@@ -60,23 +60,37 @@ export default async function handler(req, res) {
       // the flag. It is read here, before any action, and the answer is
       // explicit: no line is written at an anonymous table and none is read
       // back. A table that cannot be read is refused, never assumed open.
-      if (action === 'send' || action === 'dealer_msg' || action === 'history') {
+      //
+      // THE TABLE BELONGS TO THE CLUB THE STAFF CHECK READ (2026-12-10, WH-D6).
+      // dealer_msg and mute checked that the caller is staff of the clubId the
+      // caller sent, then wrote against whatever tableId the caller sent, so
+      // the owner of any club could post a Dealer line at, or mute a player
+      // at, another club's table. The table's own club_id is read here, and
+      // both actions are refused unless it is the club the staff check used
+      // (the database's own mute rule, mutes_admin_manage, joins the same way).
+      let chatTable = null;
+      if (action === 'send' || action === 'dealer_msg' || action === 'history' || action === 'mute') {
           if (typeof tableId !== 'string' || !TABLE_ID_PATTERN.test(tableId)) {
               return res.status(400).json({ error: 'tableId must be a table id' });
           }
-          const { data: chatTable, error: chatTableError } = await getSupabase()
+          const { data: tableRow, error: chatTableError } = await getSupabase()
               .from('tables')
-              .select('id, is_anonymous')
+              .select('id, is_anonymous, club_id')
               .eq('id', tableId)
               .maybeSingle();
           if (chatTableError) {
               console.warn('[table-chat] table rule could not be read:', chatTableError?.message || chatTableError);
               return res.status(503).json({ error: 'Chat is unavailable right now. Try again' });
           }
-          if (!chatTable) return res.status(404).json({ error: 'Table not found' });
-          if (chatTable.is_anonymous === true) {
+          if (!tableRow) return res.status(404).json({ error: 'Table not found' });
+          chatTable = tableRow;
+          if (chatTable.is_anonymous === true && action !== 'mute') {
               if (action === 'history') return res.status(200).json({ success: true, messages: [], anonymousTable: true });
               return res.status(403).json({ error: 'Chat is off at anonymous tables', code: 'anonymous_table_chat_refused' });
+          }
+          if ((action === 'dealer_msg' || action === 'mute')
+              && (!chatTable.club_id || typeof clubId !== 'string' || String(chatTable.club_id) !== clubId)) {
+              return res.status(403).json({ error: 'This table is not in your club', code: 'table_not_in_club' });
           }
       }
 
@@ -124,11 +138,16 @@ export default async function handler(req, res) {
 
                   if (!isSeated) {
                       // Admins allowed to chat as dealers, but not regular players
-                      const { data: membership } = await getSupabase()
+                      // Staff of THIS table's club (2026-12-10, WH-D6): the
+                      // lookup had no club filter, so a caller who was staff
+                      // anywhere passed, and one with several memberships
+                      // made maybeSingle() fail and read as no membership.
+                      const { data: membership } = chatTable?.club_id ? await getSupabase()
                           .from('club_members')
                           .select('role, status, is_active')
+                          .eq('club_id', chatTable.club_id)
                           .eq('user_id', user.id)
-                          .maybeSingle();
+                          .maybeSingle() : { data: null };
                       if (!membership || !['owner', 'admin'].includes(membership.role)) {
                           return res.status(403).json({ error: 'Spectators cannot chat at live tables' });
                       }
@@ -192,6 +211,28 @@ export default async function handler(req, res) {
               }
 
               case 'history': {
+                  // THE DATABASE'S READ RULE DECIDES (2026-12-10, WH-D6). This
+                  // route reads with the service role, which no row policy
+                  // binds, so any signed-in account could read the last 50
+                  // lines of a private club's table. The rule browsers are held
+                  // to (table_chat_read_follows_its_table) is
+                  // fn_ca_can_read_table_chat(table_id), which reads auth.uid():
+                  // it is asked here as the caller, with the caller's own token.
+                  // Anything but a plain true is a refusal.
+                  const callerClient = createClient(
+                      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
+                      process.env.SUPABASE_SERVICE_ROLE_KEY,
+                      { global: { headers: { Authorization: `Bearer ${token}` } },
+                        auth: { persistSession: false, autoRefreshToken: false } }
+                  );
+                  const { data: canRead, error: readRuleError } = await callerClient
+                      .rpc('fn_ca_can_read_table_chat', { p_table_id: tableId });
+                  if (readRuleError) {
+                      console.warn('[table-chat] read rule could not be asked:', readRuleError?.message || readRuleError);
+                      return res.status(503).json({ error: 'Chat is unavailable right now. Try again' });
+                  }
+                  if (canRead !== true) return res.status(403).json({ error: 'You cannot read the chat at this table' });
+
                   const { data, error } = await getSupabase()
                       .from('table_chat')
                       .select('*')

@@ -206,8 +206,10 @@ test('emergency-cleanup: retired. Both secrets present, it answers 410 and delet
 
 // ---------------------------------------------------------------- 4. table-chat
 
-async function tableChat(body, { table = { id: TABLE, is_anonymous: false }, tableError = null } = {}) {
+async function tableChat(body, { table = { id: TABLE, is_anonymous: false, club_id: CLUB }, tableError = null } = {}) {
   const db = fakeDb({
+    // The history read asks the database's read rule as the caller (WH-D6).
+    rpc: (name) => (name === 'fn_ca_can_read_table_chat' ? { data: true, error: null } : { data: null, error: null }),
     answer: (name, calls) => {
       if (name === 'tables') return tableError ? { data: null, error: { message: tableError } } : { data: table, error: null };
       if (name === 'club_members') return { data: { role: 'owner', status: 'active', is_active: true }, error: null };
@@ -245,7 +247,7 @@ async function tableChat(body, { table = { id: TABLE, is_anonymous: false }, tab
   }
 }
 
-const ANONYMOUS = { table: { id: TABLE, is_anonymous: true } };
+const ANONYMOUS = { table: { id: TABLE, is_anonymous: true, club_id: CLUB } };
 
 test('table-chat: no chat line is written at an anonymous table, by a player or as the dealer (FAILS before the fix)', async () => {
   const dealer = await tableChat({ action: 'dealer_msg', tableId: TABLE, clubId: CLUB, message: 'Seat 3 is Dan' }, ANONYMOUS);
@@ -289,7 +291,8 @@ test('table-chat: an ordinary table keeps its chat', async () => {
   if (!ON_FIXED_SOURCE) return;
   // The flag is read from the tables row by id, before any action runs.
   const rule = dealer.db.queries.find((q) => q.table === 'tables');
-  assert.deepEqual(rule.calls.slice(0, 2), [['select', 'id, is_anonymous'], ['eq', 'id', TABLE]]);
+  // WH-D6 added club_id to the same read (the table must belong to the staff club).
+  assert.deepEqual(rule.calls.slice(0, 2), [['select', 'id, is_anonymous, club_id'], ['eq', 'id', TABLE]]);
   assert.ok(dealer.db.queries.indexOf(rule) < dealer.db.queries.indexOf(dealer.inserts[0]));
 });
 
