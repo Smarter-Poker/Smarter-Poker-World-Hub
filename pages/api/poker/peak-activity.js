@@ -92,14 +92,22 @@ async function fetchSnapshotPages(buildQuery) {
   return { rows, error: null, truncated: true };
 }
 
+// A venue name is matched literally in an ILIKE: backslash-escape the LIKE
+// wildcards (% and _) and the escape itself, and drop `*`, which PostgREST
+// turns into a wildcard and cannot be escaped (security review WH-D7,
+// 2026-12-10). Stripping them instead changed the name being matched.
+function likeLiteral(value) {
+  return String(value || '').replace(/\*/g, '').replace(/[%_\\]/g, '\\$&').trim().slice(0, 200);
+}
+
 /** Best-effort venue timezone from poker_venues.state; defaults to Eastern. */
 async function resolveVenueTimezone(supabase, venueName) {
-  if (!venueName) return 'America/New_York';
+  if (!likeLiteral(venueName)) return 'America/New_York';
   try {
     const { data } = await supabase
       .from('poker_venues')
       .select('state')
-      .ilike('name', `%${venueName}%`)
+      .ilike('name', `%${likeLiteral(venueName)}%`)
       .limit(1)
       .maybeSingle();
     const st = (data?.state || '').toUpperCase();
@@ -150,7 +158,7 @@ export default async function handler(req, res) {
       if (venueRow?.name) resolvedVenueName = venueRow.name;
     }
     const venueNameLike = resolvedVenueName
-      ? resolvedVenueName.replace(/[%_\\]/g, '').trim().slice(0, 100)
+      ? (likeLiteral(resolvedVenueName) || null)
       : null;
 
     const applyVenueFilter = (query) => {
