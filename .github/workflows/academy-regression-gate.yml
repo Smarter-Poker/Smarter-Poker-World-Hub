@@ -46,6 +46,9 @@ on:
       - 'src/lib/clubArenaCardUrl.js'
       - 'src/lib/training/clubArenaTableGeometry.mjs'
       - '__tests__/*academy*.test.mjs'
+      - '__tests__/helpers/academy-api-harness.mjs'
+      - 'scripts/ci/academy-qa-learner.mjs'
+      - 'scripts/ci/training-phase6-public-certificate.mjs'
       - '__tests__/training-poker-academy.law.test.mjs'
       - '__tests__/training-components-smarterdesign-palette.law.test.mjs'
       - 'e2e/fixtures/academyGuestCheckpoint.ts'
@@ -138,6 +141,9 @@ jobs:
           __tests__/academy-course2.test.mjs
           __tests__/academy-phase-practice-sessions.test.mjs
           __tests__/academy-lesson-video-player.test.mjs
+          __tests__/academy-private-assessments.test.mjs
+          __tests__/academy-reward-ledger.test.mjs
+          __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

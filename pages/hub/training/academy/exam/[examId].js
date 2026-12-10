@@ -14,7 +14,8 @@
  *   Questions come strictly from GET /api/training/academy/assessment with
  *   correctOptionId & explanation stripped. Grading, unlocks, Mistake Vault
  *   updates, and Diamond milestone payouts run exclusively on POST
- *   /api/training/academy/grade.
+ *   /api/training/academy/grade, with the signed attempt the assessment API
+ *   issued. A reload or language switch resumes the same attempt.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -67,7 +68,7 @@ import { useHaptics } from '../../../../../src/hooks/useHaptics';
 import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';
 import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
 import { academyUi } from '../../../../../src/content/academy/es/readerUi.mjs';
-import { relabelQuestions } from '../../../../../src/content/academy/es/overlay.mjs';
+import { applyLanguageSwitch, createExamRequestGuard, REOPEN_ATTEMPT_CODES } from '../../../../../src/lib/academy/examRequestGuard.mjs';
 
 const GraduationCertificateCard = dynamic(
   () => import('../../../../../src/components/training/academy/GraduationCertificateCard'),
@@ -183,10 +184,23 @@ function readAttempt(key, questions) {
     const elapsedSec = Number.isSafeInteger(saved?.elapsedSec) && saved.elapsedSec >= 0 ? saved.elapsedSec : 0;
     const submissionId = typeof saved?.submissionId === 'string' && /^[a-f0-9-]{36}$/i.test(saved.submissionId)
       ? saved.submissionId : null;
-    return { answers, index, flagged, elapsedSec, submissionId };
+    const attemptToken = typeof saved?.attempt === 'string' && saved.attempt.length <= 2048 ? saved.attempt : null;
+    return { answers, index, flagged, elapsedSec, submissionId, attemptToken };
   } catch {
     return { answers: {}, index: 0, flagged: [], elapsedSec: 0 };
   }
+}
+
+// The attempt saved with this draft, sent back so the server resumes it.
+function savedAttemptToken(key) {
+  if (!key) return null;
+  for (const storage of ['localStorage', 'sessionStorage']) {
+    try {
+      const token = JSON.parse(window[storage].getItem(key))?.attempt;
+      if (typeof token === 'string' && token.length <= 2048) return token;
+    } catch { /* Storage is optional. */ }
+  }
+  return null;
 }
 
 function resolveAssessmentKind(examId, mode = '') {
@@ -301,6 +315,8 @@ export default function AcademyExamPage() {
   const [testOutClosed, setTestOutClosed] = useState(null);
   const questionHeading = useRef(null);
   const fetchId = useRef(0);
+  const requestGuard = useRef(null);
+  if (!requestGuard.current) requestGuard.current = createExamRequestGuard();
   const openedReport = useRef(null);
   const [focusIdx, setFocusIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'missed'
@@ -345,7 +361,9 @@ export default function AcademyExamPage() {
     setNeedsSignIn(false);
     setLoading(true);
 
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLangRef.current === 'es' ? '&lang=es' : ''}`)
+    requestGuard.current.invalidate();
+    const resumeAttempt = savedAttemptToken(attemptKey);
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLangRef.current === 'es' ? '&lang=es' : ''}${resumeAttempt ? `&attempt=${encodeURIComponent(resumeAttempt)}` : ''}`)
       .then(async (res) => {
         if (res.status === 401) {
           if (active) setNeedsSignIn(true);
@@ -425,23 +443,29 @@ export default function AcademyExamPage() {
   // A language switch with questions on screen fetches the same questions in
   // the new language and swaps only their text: order, answers, flags and the
   // draft stay as they are.
+  // The request carries this attempt, so the server resumes it; a late reply
+  // for an earlier language, account or attempt is dropped by the guard.
   const assessmentLang = assessment?.lang || 'en';
   const assessmentOwner = assessment?.ownerId;
+  const attemptToken = assessment?.attempt?.token || null;
+  const attemptId = assessment?.attempt?.id || null;
+  const attemptIdRef = useRef(attemptId);
+  attemptIdRef.current = attemptId;
   useEffect(() => {
     if (!resolved || !assessmentOwner || gradedPayload || assessmentLang === courseLang) return undefined;
     let active = true;
     const request = fetchId.current;
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLang === 'es' ? '&lang=es' : ''}`)
+    const ticket = requestGuard.current.begin({ accountId: assessmentOwner, language: courseLang, attemptId });
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLang === 'es' ? '&lang=es' : ''}${attemptToken ? `&attempt=${encodeURIComponent(attemptToken)}` : ''}`)
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (!active || fetchId.current !== request || !data?.success || getAuthUser()?.id !== assessmentOwner) return;
-        setAssessment(current => (current && current.ownerId === assessmentOwner
-          ? { ...current, lang: data.lang || courseLang, title: data.title, questions: relabelQuestions(current.questions, data.questions) }
-          : current));
+        if (!active || fetchId.current !== request || !requestGuard.current.accepts(ticket, {
+          accountId: getAuthUser()?.id, language: courseLangRef.current, attemptId: attemptIdRef.current })) return;
+        setAssessment(current => applyLanguageSwitch(current, data, { accountId: assessmentOwner, language: courseLang }) || current);
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [courseLang, assessmentLang, assessmentOwner, gradedPayload, resolved?.type, resolved?.targetId]);
+  }, [courseLang, assessmentLang, assessmentOwner, attemptToken, attemptId, gradedPayload, resolved?.type, resolved?.targetId]);
 
   const reviewingPassed = Boolean(assessment?.passedBefore && (enteredFromNext ||
     (requestedQuestion && assessment.questions.some(q => q.id === requestedQuestion))));
@@ -450,7 +474,7 @@ export default function AcademyExamPage() {
     let lastWrite = null;
     function saveDraft(background = false) {
       if (getAuthUser()?.id !== accountId) return;
-      const draft = JSON.stringify({ answers, submissionId: assessment.submissionId, versions: Object.fromEntries(assessment.questions.map(q => [q.id, q.versionId])), index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
+      const draft = JSON.stringify({ answers, submissionId: assessment.submissionId, attempt: assessment.attempt?.token || null, versions: Object.fromEntries(assessment.questions.map(q => [q.id, q.versionId])), index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
       for (const storage of ['localStorage', 'sessionStorage']) {
         try {
           const area = window[storage];
@@ -597,6 +621,7 @@ export default function AcademyExamPage() {
     if (!allAnswered || focusIdx !== questions.length - 1 || submitting || !resolved) return;
     if (!accountId || getAuthUser()?.id !== accountId) return;
     const request = fetchId.current;
+    const ticket = requestGuard.current.begin({ accountId, language: courseLang, attemptId: assessment.attempt?.id || null });
     setSubmitting(true);
     setError(null);
     try {
@@ -608,6 +633,7 @@ export default function AcademyExamPage() {
           assessmentType: resolved.type,
           targetId: resolved.targetId,
           bankVersion: assessment.bankVersion,
+          attempt: assessment.attempt?.token,
           submissionId: assessment.submissionId,
           ...(courseLang === 'es' ? { lang: 'es' } : {}),
           answers: questions.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
@@ -615,6 +641,9 @@ export default function AcademyExamPage() {
       });
       const data = await res.json();
       if (fetchId.current !== request || getAuthUser()?.id !== accountId) return;
+      // Only the account and attempt that submitted may receive this grade;
+      // the language may change while grading (the results follow the request).
+      if (ticket.accountId !== accountId || ticket.attemptId !== (attemptIdRef.current || null)) return;
       if (res.ok && hasGradeReceipt(data, accountId)) {
         if (data.progress && authUser?.id) {
           saveAcademyProgressCache(data.progress, authUser.id);
@@ -659,6 +688,9 @@ export default function AcademyExamPage() {
         if (data?.code === 'ACADEMY_ASSESSMENT_VERSION_CHANGED') {
           setAssessment(null);
           setError('This Assessment Was Updated. Reload It To Review The Current Questions.');
+        } else if (REOPEN_ATTEMPT_CODES.includes(data?.code)) {
+          setAssessment(null);
+          setError('This Attempt Needs To Be Reopened. Reload It To Continue With Your Saved Answers.');
         } else setError(data?.error || 'Could Not Grade Assessment.');
       }
     } catch {

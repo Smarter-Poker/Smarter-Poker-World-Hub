@@ -1,10 +1,15 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { searchTerm } from '../../../../src/lib/security/postgrestInput.mjs';
 
 /**
  * Public AI Agent Poker Tournament Series API
  * GET /api/ai/series?query=WSOP&state=NV&limit=20
  *
  * Clean, structured series search optimized for AI agents and chat assistants.
+ *
+ * [2026-12-10] The search text is reduced to a plain search term before it is
+ * placed in the or() filter; as typed, a caller could add conditions on any
+ * column of the table.
  */
 let _supabase = null;
 function getSupabase() {
@@ -35,19 +40,20 @@ export default async function handler(req, res) {
       .order('id', { ascending: false })
       .limit(parsedLimit);
 
-    if (state) {
-      q = q.ilike('state', String(state).trim());
+    const stateTerm = searchTerm(Array.isArray(state) ? state[0] : state, 40);
+    if (stateTerm) {
+      q = q.ilike('state', stateTerm);
     }
 
-    if (query) {
-      const term = `%${String(query).trim()}%`;
-      q = q.or(`name.ilike.${term},venue_name.ilike.${term},city.ilike.${term}`);
+    const queryTerm = searchTerm(Array.isArray(query) ? query[0] : query);
+    if (queryTerm) {
+      q = q.or(`name.ilike.%${queryTerm}%,venue_name.ilike.%${queryTerm}%,city.ilike.%${queryTerm}%`);
     }
 
     const { data, error } = await q;
 
     if (error) {
-      return res.status(500).json({ success: false, error: error.message });
+      return res.status(500).json({ success: false, error: 'Series search is unavailable' });
     }
 
     const series = (data || []).map((s) => {
@@ -84,7 +90,7 @@ export default async function handler(req, res) {
       count: series.length,
       data: series,
     });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch (_err) {
+    return res.status(500).json({ success: false, error: 'Series search is unavailable' });
   }
 }

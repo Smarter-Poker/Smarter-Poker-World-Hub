@@ -66,6 +66,15 @@ import './first-touch-attribution.test.mjs';
 import './growth-reddit-referral.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
+// 2026-12-10 (WH-D1 route audit): the routes the first security review did not reach.
+// Erasing your own account needs fresh proof on both erase routes, not a bearer token alone.
+import './account-erasure-needs-fresh-proof.test.mjs';
+// The AI venue routes withhold an unverified home listing's address and phone; search text cannot extend a filter.
+import './ai-venue-routes-withhold-unverified-listing-details.test.mjs';
+// Support mail carries no caller markup; "account ids" placed in a filter are account ids.
+import './support-mail-and-account-id-inputs-are-plain-values.test.mjs';
+// Twelve more routes judge their shared secret in constant time.
+import './route-secrets-are-judged-in-constant-time.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
 import './pnm-backend-hardening.law.test.mjs';
 import './pnm-frontend-wiring-hardening.law.test.mjs';

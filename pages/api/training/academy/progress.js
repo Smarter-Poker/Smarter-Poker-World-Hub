@@ -90,7 +90,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .limit(25),
     supabase
       .from('academy_milestones')
-      .select('milestone_key, badge_slug, diamonds_awarded, awarded_at')
+      .select('milestone_key, badge_slug, diamonds_awarded, award_reason, awarded_at')
       .eq('user_id', userId)
       .order('awarded_at', { ascending: true }),
     supabase

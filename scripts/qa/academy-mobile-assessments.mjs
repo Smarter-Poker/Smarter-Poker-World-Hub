@@ -2,6 +2,7 @@ import { auditCourseLessons } from '../ci/academy-mobile-lessons.mjs';
 import assert from 'node:assert/strict';
 import { ACADEMY_PHASES, CAPSTONE_EXAM } from '../../src/content/academy/curriculum.js';
 import { auditAcademyCourseLabs } from './academy-mobile-labs.mjs';
+import { assertIsolatedAcademyLearnerId } from '../ci/academy-qa-learner.mjs';
 
 const exact = text => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
 const button = (page, name) => page.getByRole('button', { name: exact(name) });
@@ -236,7 +237,8 @@ export async function auditAcademyAssessments(options) {
   const { page, baseURL, report, auditUserId, saveEvidence } = options;
   assert.equal(baseURL, 'https://smarter.poker');
   page.setDefaultTimeout(15000);
-  assert.equal(auditUserId, '2d1cd6c3-5700-4af9-a271-d4863fdab20d');
+  // Only the isolated qualification learner takes these assessments.
+  assertIsolatedAcademyLearnerId(auditUserId);
   assert.ok(page.viewportSize()?.width <= 430, 'mobile viewport required');
   report.lessons = [];
   const verifiedWidgets = new Set();

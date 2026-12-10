@@ -16,6 +16,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { findSharedConversation } from '../../../src/lib/inBatches.mjs';
+import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -148,8 +149,12 @@ export default async function handler(req, res) {
         const { user, error: authErr } = await getServerUserWithFallback(req, getSupabase());
         if (authErr || !user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
-        const { otherUserId } = req.body;
+        const otherUserId = req.body?.otherUserId;
         if (!otherUserId) return res.status(400).json({ success: false, error: 'otherUserId required' });
+        // [2026-12-10] The id goes into the block lookup's or() filter, which
+        // PostgREST parses as text, and a lookup that errors is treated as
+        // "not blocked". Only an account id gets that far.
+        if (!isUuid(otherUserId)) return res.status(400).json({ success: false, error: 'otherUserId is not a valid account id' });
         if (otherUserId === user.id) return res.status(400).json({ success: false, error: 'Cannot start conversation with yourself' });
 
         const supabase = getSupabase();

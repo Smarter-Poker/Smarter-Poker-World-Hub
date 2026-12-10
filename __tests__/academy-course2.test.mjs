@@ -39,6 +39,7 @@ import { LESSON_SLOTS, lessonSlotRemapSql } from '../src/content/academy/lessonR
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
 import { REWARDS } from '../src/config/diamondRewards.js';
 import { summarizeCourse2Rows } from '../src/lib/academy/readerCheckpoint.server.mjs';
+import { issueAssessmentAttempt } from '../src/lib/academy/assessmentAttempt.server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -417,8 +418,28 @@ function call(handler, { method = 'GET', query = {}, body = {} } = {}) {
   });
 }
 
+// Grading needs the attempt GET ?assessment= issues. These suites exercise the
+// grader, so a grade body without one takes the attempt that learner would
+// have been issued (one per draft submissionId, so a replay keeps it).
+const C2_ATTEMPT_SECRET = 'academy-course2-attempt-secret';
 function handlerFor(db, extra = {}) {
-  return createCourse2Handler({ supabase: db, getUser: async () => ({ user: { id: UID } }), rateLimitFn: () => true, ...extra });
+  const handler = createCourse2Handler({ supabase: db, getUser: async () => ({ user: { id: UID } }), rateLimitFn: () => true,
+    attemptSecret: C2_ATTEMPT_SECRET, ...extra });
+  const issued = new Map();
+  return (req, res) => {
+    const body = req.body;
+    if (body?.action === 'grade' && !body.attempt && curriculum2.isCourse2AssessmentTarget(body.targetId)) {
+      const key = body.submissionId ? `${body.targetId}:${body.submissionId}` : null;
+      let token = key && issued.get(key);
+      if (!token) {
+        token = issueAssessmentAttempt({ secret: C2_ATTEMPT_SECRET, userId: UID, assessmentType: curriculum2.course2AssessmentType(body.targetId),
+          targetId: body.targetId, bankVersion: bank2.COURSE2_QUESTION_BANK_VERSION, questions: bank2.getCourse2AssessmentQuestions(body.targetId) }).token;
+        if (key) issued.set(key, token);
+      }
+      return handler({ ...req, body: { ...body, attempt: token } }, res);
+    }
+    return handler(req, res);
+  };
 }
 
 async function readLesson(handler, lessonId) {

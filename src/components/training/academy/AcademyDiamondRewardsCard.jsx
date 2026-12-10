@@ -5,11 +5,17 @@
  * course order, and how many they have already earned. Amounts come from the
  * curriculum (which mirrors diamond_reward_catalog); earned totals come from
  * the server's academy_milestones rows. The server is the only payer.
+ *
+ * A reward refused at the daily wallet cap (or during an outage) stays
+ * earned: the card shows what is waiting and a Collect button that asks the
+ * server to pay it through the same once-only ledger reference.
  * ===========================================================================
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Gem } from 'lucide-react';
+import { authedFetch, getAuthUser } from '../../../lib/authUtils';
+import { collectionMessage, unpaidAcademyRewards } from '../../../lib/academy/academyRewardCatalog.mjs';
 import {
   ACADEMY_BONUS_REWARDS,
   ACADEMY_PHASES,
@@ -23,9 +29,33 @@ export function earnedAcademyDiamonds(milestones) {
   return summarizeAcademyMilestones(milestones).academyDiamondsEarned;
 }
 
-export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = false }) {
+export const ACADEMY_REWARDS_ENDPOINT = '/api/training/academy/rewards';
+
+export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = false, userId = null }) {
   const totals = academyDiamondRewardTotal();
-  const earned = earnedAcademyDiamonds(milestones);
+  const [collection, setCollection] = useState(null);
+  const [collecting, setCollecting] = useState(false);
+  const earned = collection?.userId === userId ? collection.paidDiamonds : earnedAcademyDiamonds(milestones);
+  const owed = collection?.userId === userId ? collection.owedDiamonds : unpaidAcademyRewards(milestones).diamonds;
+
+  async function collect() {
+    if (collecting || !userId) return;
+    setCollecting(true);
+    try {
+      const response = await authedFetch(ACADEMY_REWARDS_ENDPOINT, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedUserId: userId }),
+      });
+      const body = await response.json().catch(() => null);
+      // A reply for an account that is no longer signed in is never shown.
+      if (getAuthUser()?.id !== userId || body?.userId !== userId) return;
+      if (!response.ok || !body?.success) throw new Error('collect failed');
+      setCollection({ ...body, message: collectionMessage(body) });
+    } catch {
+      if (getAuthUser()?.id === userId) setCollection((prev) => ({ ...(prev || {}), userId: prev?.userId ?? null, message: 'Your Diamonds Stay Earned. Try Collecting Again In A Moment.' }));
+    } finally {
+      setCollecting(false);
+    }
+  }
   const courseCount = ACADEMY_PHASES.reduce((sum, phase) => sum + phase.courses.length, 0);
   const rows = [
     { label: `Pass Each Course Quiz (${courseCount} Courses)`, diamonds: `${ACADEMY_BONUS_REWARDS.courseComplete.diamonds} Each` },
@@ -70,6 +100,17 @@ export default function AcademyDiamondRewardsCard({ milestones = [], signedIn = 
           </li>
         ))}
       </ul>
+      {signedIn && userId && owed > 0 && (
+        <div data-academy-diamonds-owed style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, color: '#BAE6FD' }}>{owed} Earned Diamonds Are Waiting To Be Paid</span>
+          <button type="button" className="sd-button sd-primary" onClick={collect} disabled={collecting} style={{ minHeight: 44 }}>
+            {collecting ? 'Collecting' : 'Collect My Diamonds'}
+          </button>
+        </div>
+      )}
+      {collection?.message && (
+        <p role="status" style={{ margin: 0, fontSize: 13, color: '#BAE6FD' }}>{collection.message}</p>
+      )}
       {!signedIn && (
         <p style={{ margin: 0, fontSize: 12.5, color: '#94A3B8' }}>Sign In To Have Your Diamonds Paid To Your Wallet.</p>
       )}

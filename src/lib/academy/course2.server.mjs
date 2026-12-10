@@ -39,6 +39,7 @@ import { getCourse2LessonContent } from '../../content/academy/course2/course2Le
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 
 import { nextLeitnerState } from './academyEngine.server.js';
+import { academyAwardVerdict, reconcileAcademyMilestoneFromLedger, verdictPaidElsewhere } from './academyRewardLedger.server.mjs';
 
 export const COURSE2_TARGET_IDS = Object.freeze([...COURSE2_UNITS.map((unit) => unit.quizId), COURSE2_FINAL_EXAM_ID]);
 export const COURSE2_MILESTONE_KEYS = Object.freeze(COURSE2_TARGET_IDS.map(course2MilestoneKey));
@@ -233,12 +234,20 @@ export async function settleCourse2Reward(db, { uid, attemptId, reward, scorePct
     p_target_id: reward.targetId,
     p_metadata: { source: 'poker_academy_course2', attempt_id: attemptId, score_pct: scorePct },
   });
-  if (!awardRes?.ok || !awardRes.data) {
-    receipt.awardReason = awardRes?.migrationMissing ? 'catalog_pending' : 'unavailable';
+  const verdict = academyAwardVerdict(awardRes);
+  const awarded = verdict.awarded;
+  receipt.awardReason = verdict.reason;
+  if (verdictPaidElsewhere(verdict)) {
+    // The ledger already holds this reference: repair the receipt, pay nothing.
+    await reconcileAcademyMilestoneFromLedger(db, { uid, milestoneKey: reward.milestoneKey });
     return receipt;
   }
-  const awarded = Math.max(0, Number(awardRes.data.awarded || 0));
-  receipt.awardReason = String(awardRes.data.reason || 'ok');
+  if (awarded === 0 && verdict.reason !== 'pending') {
+    // A cap or outage keeps the reward earned; record why for the collector.
+    const { error } = await db.from('academy_milestones').update({ award_reason: verdict.reason })
+      .eq('user_id', uid).eq('milestone_key', reward.milestoneKey).eq('diamonds_awarded', 0);
+    if (error) throw error;
+  }
   if (awarded > 0) {
     const { error } = await db.from('academy_milestones')
       .update({ diamonds_awarded: awarded, award_reason: receipt.awardReason })

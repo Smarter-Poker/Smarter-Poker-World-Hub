@@ -68,6 +68,8 @@ import * as courseLabResultMod from '../src/lib/academy/courseLabResult.mjs';
 
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
 import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
+import * as assessmentAttemptMod from '../src/lib/academy/assessmentAttempt.server.mjs';
+import * as rewardLedgerMod from '../src/lib/academy/academyRewardLedger.server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -106,6 +108,8 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
     if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
+    if (specifier.includes('assessmentAttempt.server')) return assessmentAttemptMod;
+    if (specifier.includes('academyRewardLedger.server')) return rewardLedgerMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');
@@ -147,7 +151,37 @@ function loadNextApiModule(relPath, overrides) {
 
 const { createLessonCheckpointHandler } = loadNextApiModule('pages/api/training/academy/lesson-complete.js');
 const { createAcademyAssessmentHandler } = loadNextApiModule('pages/api/training/academy/assessment.js');
-const { createAcademyGradeHandler } = loadNextApiModule('pages/api/training/academy/grade.js');
+const { createAcademyGradeHandler: createSignedAttemptGradeHandler } = loadNextApiModule('pages/api/training/academy/grade.js');
+// These suites predate server-issued attempts and exercise grading itself. The
+// wrapper takes the attempt the assessment API would have issued to the same
+// learner (one per draft submissionId, so replays keep their attempt). The
+// attempt requirement is pinned in academy-private-assessments.test.mjs.
+const TEST_ATTEMPT_SECRET = 'academy-fortress-attempt-secret';
+function createAcademyGradeHandler(deps = {}) {
+  const handler = createSignedAttemptGradeHandler({ attemptSecret: TEST_ATTEMPT_SECRET, ...deps });
+  const issued = new Map();
+  return async (req, res) => {
+    const body = req.body;
+    const type = body && typeof body === 'object' ? String(body.assessmentType || body.type || '') : '';
+    if (type && !body.attempt && body.restoreRecordedPass !== true && deps.getUser &&
+        assessmentAttemptMod.ATTEMPT_REQUIRED_TYPES.includes(type)) {
+      const { user } = (await deps.getUser(req, deps.supabase)) || {};
+      const targetId = type === 'capstone' ? 'capstone' : String(body.targetId || type);
+      const questions = questionBankMod.getAssessmentQuestions(type, targetId);
+      if (user?.id && questions) {
+        const key = body.submissionId ? `${user.id}:${type}:${targetId}:${body.submissionId}` : null;
+        let token = key && issued.get(key);
+        if (!token) {
+          token = assessmentAttemptMod.issueAssessmentAttempt({ secret: TEST_ATTEMPT_SECRET, userId: user.id, assessmentType: type,
+            targetId, bankVersion: questionBankMod.ACADEMY_QUESTION_BANK_VERSION, questions }).token;
+          if (key) issued.set(key, token);
+        }
+        req = { ...req, body: { ...body, attempt: token } };
+      }
+    }
+    return handler(req, res);
+  };
+}
 const { createAcademyLabRunHandler } = loadNextApiModule('pages/api/training/academy/lab-run.js');
 const { loadAcademyProgressSnapshot } = loadNextApiModule('pages/api/training/academy/progress.js');
 const { ALLOWED_EVENT_TYPES, createAcademyTelemetryHandler } = loadNextApiModule(
