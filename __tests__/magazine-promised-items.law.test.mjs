@@ -15,6 +15,8 @@
  *          platform page's art takes only the room its cards leave.
  *   LAW 3: the quality gate blocks an issue whose page lists fewer items than
  *          its headline promises.
+ *   LAW 4: the gate blocks the same tool or video featured on two pages
+ *          (2026-11 ran the Mystery Bounty Tracker on pages 19 and 37).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { magazinePromisedItemCount } from '../src/lib/magazine/magazinePromisedCount.mjs';
-import { auditMagazineManifest } from '../src/lib/magazine/magazineQualityGate.mjs';
+import { auditMagazineManifest, featuredItemKey } from '../src/lib/magazine/magazineQualityGate.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const rendererSrc = fs.readFileSync(path.join(REPO, 'src/components/magazine/MagazineSpreadRenderer.js'), 'utf8');
@@ -65,4 +67,22 @@ test('LAW 3: the quality gate blocks a page short of its promise', () => {
     const codes = (m) => auditMagazineManifest(m).blocking.map((b) => b.code);
     assert.ok(codes(short).includes('promise_short'));
     assert.ok(!codes(whole).includes('promise_short'));
+});
+
+test('LAW 4: the same tool or video is featured once per issue', () => {
+    const tool = (url, headline) => ({ url, headline });
+    const issue = (a, b) => ({
+        pages: [
+            { pageNumber: 1, kind: 'platform_feature', headline: 'New Tools', items: [a] },
+            { pageNumber: 2, kind: 'video_tool_spotlight', headline: 'More Tools', items: [b] },
+        ],
+    });
+    const codes = (m) => auditMagazineManifest(m).blocking.map((x) => x.code);
+    assert.ok(
+        codes(issue(tool('https://smarter.poker/tools/mystery-bounty-tracker', 'Mystery Bounty Tracker'), tool('https://smarter.poker/tools/mystery-bounty-tracker?utm_content=p37', 'Mystery Bounty Tracker'))).includes('duplicate_item')
+    );
+    assert.ok(
+        !codes(issue(tool('https://www.youtube.com/watch?v=aaa', 'One'), tool('https://www.youtube.com/watch?v=bbb', 'Two'))).includes('duplicate_item')
+    );
+    assert.equal(featuredItemKey('https://www.youtube.com/watch?v=aaa&utm_source=x'), 'youtube.com/watch?v=aaa');
 });
