@@ -308,7 +308,7 @@ test('admin gate is unchanged: anonymous 401, non-admin 403, admin 200, operator
     if (prev === undefined) delete process.env.ADMIN_ROUTE_SECRET; else process.env.ADMIN_ROUTE_SECRET = prev;
   }
   const src = read('pages/api/admin/academy-analytics.js');
-  assert.match(src, /export default withAdminSecondFactor\(createAcademyAnalyticsHandler\(\)\);/);
+  assert.match(src, /export default withAdminSecondFactor\(createAcademyAnalyticsHandler\(\), \{ adminSession: 'handler' \}\);/);
   assert.doesNotMatch(src, /\.single\(\)/);
 });
 

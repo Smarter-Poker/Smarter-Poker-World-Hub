@@ -319,11 +319,17 @@ test('wrapper: machine credentials are header-only, constant-time, and only the 
   });
 });
 
-test('wrapper: reads pass untouched by default; adminSession always requires a verified platform admin on every method', async () => {
+test('wrapper: only the explicit handler opt-out passes a read untouched; the default (always) requires a verified platform admin on every method', async () => {
   await withEnv(BASE_ENV, async () => {
-    const read = await runWrapped({ req: fakeReq({ method: 'GET' }) });
+    // 2026-12-10: the default became 'always'. A read passes untouched only for
+    // a route that says adminSession 'handler' (the staff routes pinned in
+    // admin-wrapper-requires-the-admin-role.law.test.mjs).
+    const read = await runWrapped({ options: { adminSession: 'handler' }, req: fakeReq({ method: 'GET' }) });
     assert.equal(read.res.statusCode, 200, 'the handler keeps its own read authorisation');
     assert.equal(read.deps.calls.getUser, 0);
+    const bare = await runWrapped({ req: fakeReq({ method: 'GET' }) });
+    assert.equal(bare.res.statusCode, 401, 'with no options an anonymous read is refused by the wrapper');
+    assert.equal(bare.reached, 0);
 
     const options = { adminSession: 'always' };
     const junk = await runWrapped({ options, req: fakeReq({ method: 'GET', headers: { authorization: 'Bearer xxxxxxxxxxxxxxxxxxxxx' } }) });

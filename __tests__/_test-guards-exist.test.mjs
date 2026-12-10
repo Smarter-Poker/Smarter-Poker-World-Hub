@@ -700,6 +700,13 @@ import './push-health-alert-positive-evidence.test.mjs';
 import './push-delivery-receipt-route.test.mjs';
 import './push-worker-device-receipt.test.mjs';
 
+// 2026-12-10 (lane WH-D3): a route wrapped with withAdminSecondFactor is
+// admin-only unless it is on the pinned list of staff routes; every wrapped
+// route is run to show its legitimate callers still get in.
+import './admin-wrapper-requires-the-admin-role.law.test.mjs';
+// Unknown is refused (503) and identity comes from the verified token.
+import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.
 import './venue-page-actions-reach-the-person.test.mjs';

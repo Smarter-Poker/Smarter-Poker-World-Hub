@@ -124,10 +124,20 @@ export default async function handler(req, res) {
             });
         }
 
-        const userId = typeof body.userId === 'string'
-            && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.userId)
-            ? body.userId
-            : null;
+        // [2026-12-10] Who crashed is the account the bearer token proves, or
+        // nobody. It used to be body.userId, so anyone could file crash rows
+        // under another player's account. A token that cannot be verified
+        // (expired, auth down) stores no account; the crash is still kept.
+        let userId = null;
+        const bearer = typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')
+            ? req.headers.authorization.slice(7).trim()
+            : '';
+        if (bearer) {
+            try {
+                const { data: authData, error: authError } = await supabase.auth.getUser(bearer);
+                if (!authError && authData?.user?.id) userId = authData.user.id;
+            } catch (_) { /* attribution is optional; the crash row is not */ }
+        }
 
         const { error } = await supabase.from('client_crash_log').insert({
             boundary,

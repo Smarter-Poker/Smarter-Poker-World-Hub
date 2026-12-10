@@ -135,8 +135,9 @@ async function isBlockedEitherWay(supabase, userId, otherUserId) {
         .or(`and(blocker_id.eq.${userId},blocked_id.eq.${otherUserId}),and(blocker_id.eq.${otherUserId},blocked_id.eq.${userId})`)
         .limit(1);
     if (error) {
+        // [2026-12-10] Unknown is not "not blocked". The caller answers 503.
         console.warn('[start-conversation] block lookup errored:', error.message);
-        return false; // fail open on a lookup error rather than blocking everyone
+        return null;
     }
     return Array.isArray(data) && data.length > 0;
 }
@@ -160,17 +161,29 @@ export default async function handler(req, res) {
         const supabase = getSupabase();
 
         // Blocking is enforced here, not only in the client's local state.
-        if (await isBlockedEitherWay(supabase, user.id, otherUserId)) {
+        // [2026-12-10] A block list that cannot be read refuses the request
+        // (503, try again). It used to count as "not blocked", so a database
+        // error let a blocked person open the thread.
+        const blocked = await isBlockedEitherWay(supabase, user.id, otherUserId);
+        if (blocked === null) {
+            return res.status(503).json({ success: false, error: 'Messenger Is Temporarily Unavailable' });
+        }
+        if (blocked) {
             return res.status(403).json({ success: false, error: 'Cannot start a conversation with this user' });
         }
 
         // Check friendship status upfront — determines if this is a request or
-        // direct message. null means the lookup failed; treat unknown as
-        // friends-so-deliver rather than silently burying a real friend's
-        // message in Requests.
+        // direct message. null means the lookup failed.
         const friendship = await checkFriendship(supabase, user.id, otherUserId);
+        // [2026-12-10] An unreadable friendship used to count as "friends", so
+        // a database error delivered a stranger's first message straight to
+        // the inbox, past Message Requests. Unknown now refuses with 503 and
+        // the sender tries again; nothing is created and nothing is buried.
+        if (friendship === null) {
+            return res.status(503).json({ success: false, error: 'Messenger Is Temporarily Unavailable' });
+        }
         const agentPair = friendship === true ? false : await isClubAgentPair(supabase, user.id, otherUserId);
-        const areFriends = friendship === null ? true : friendship || agentPair === true;
+        const areFriends = friendship || agentPair === true;
 
         // Try RPC first (works with service role).
         // CRITICAL: param names are p_user_id / p_other_user_id (verified via

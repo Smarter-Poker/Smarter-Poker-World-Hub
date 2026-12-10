@@ -119,13 +119,13 @@ export default async function handler(req, res) {
     } catch (err) {
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[Auto-Sync Receive Error]', err);
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: 'Sync failed' });
     }
 
   } catch (err) {
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
-      return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });
+      return res.status(500).json({ error: 'Internal server error' });
     }
   }
 }

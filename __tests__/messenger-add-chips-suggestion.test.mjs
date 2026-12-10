@@ -27,7 +27,9 @@ test('a player and their club agent open a direct thread, not a buried request',
   assert.match(start, /async function isClubAgentPair\(supabase, userId, otherUserId\)/);
   assert.match(start, /\.eq\('user_id', userId\)\.eq\('agent_id', otherUserId\)/);
   assert.match(start, /\.eq\('user_id', otherUserId\)\.eq\('agent_id', userId\)/);
-  assert.match(start, /const areFriends = friendship === null \? true : friendship \|\| agentPair === true;/);
+  // 2026-12-10: an unreadable friendship is refused (503) above this line, so it is no longer "friends".
+  assert.match(start, /if \(friendship === null\) \{\s*return res\.status\(503\)/);
+  assert.match(start, /const areFriends = friendship \|\| agentPair === true;/);
   // Blocking is still checked first.
   assert.ok(start.indexOf('isBlockedEitherWay(supabase, user.id, otherUserId)') < start.indexOf('isClubAgentPair(supabase, user.id, otherUserId)'));
 });

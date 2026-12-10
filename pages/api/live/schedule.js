@@ -29,7 +29,10 @@ export default async function handler(req, res) {
             .gte('scheduled_at', new Date().toISOString())
             .order('scheduled_at', { ascending: true });
 
-        if (error) return res.status(500).json({ error: error.message });
+        if (error) {
+            console.warn('[live/schedule] database error:', error.message);
+            return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
+        }
         return res.json({ data: data || [] });
     }
 
@@ -78,7 +81,10 @@ export default async function handler(req, res) {
             .select()
             .maybeSingle();
 
-        if (error) return res.status(500).json({ error: error.message });
+        if (error) {
+            console.warn('[live/schedule] database error:', error.message);
+            return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
+        }
 
         // Notify followers about scheduled live
         const { data: followers } = await supabase
@@ -128,7 +134,10 @@ export default async function handler(req, res) {
             .eq('id', id)
             .eq('broadcaster_id', user.id);
 
-        if (error) return res.status(500).json({ error: error.message });
+        if (error) {
+            console.warn('[live/schedule] database error:', error.message);
+            return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
+        }
         return res.json({ success: true });
     }
 

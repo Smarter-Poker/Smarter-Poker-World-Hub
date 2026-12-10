@@ -97,4 +97,6 @@ async function handler(req, res) {
     }
 }
 
-export default withAdminSecondFactor(handler);
+// The handler admits the cron secret or the admin route secret and nothing else,
+// so the wrapper is told about both machine credentials.
+export default withAdminSecondFactor(handler, { machine: ['admin-route-secret', 'cron-secret'] });

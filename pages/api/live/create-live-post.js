@@ -155,6 +155,6 @@ export default async function handler(req, res) {
         return res.json({ success: true, postId: post.id });
     } catch (err) {
         console.warn('[create-live-post] error:', err.message);
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
     }
 }
