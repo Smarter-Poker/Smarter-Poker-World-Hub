@@ -700,6 +700,13 @@ import './push-health-alert-positive-evidence.test.mjs';
 import './push-delivery-receipt-route.test.mjs';
 import './push-worker-device-receipt.test.mjs';
 
+// 2026-12-10 (lane WH-D3): a route wrapped with withAdminSecondFactor is
+// admin-only unless it is on the pinned list of staff routes; every wrapped
+// route is run to show its legitimate callers still get in.
+import './admin-wrapper-requires-the-admin-role.law.test.mjs';
+// Unknown is refused (503) and identity comes from the verified token.
+import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.
 import './venue-page-actions-reach-the-person.test.mjs';
@@ -774,6 +781,9 @@ import './hand-clip-mode-row-migration.test.mjs';
 import './hand-clip-render-lib.test.mjs';
 import './render-hand-clips-cron.test.mjs';
 import './hand-clip-config.test.mjs';
+// 2026-12-10: the route's real browser launch and one real clip (opt-in:
+// HAND_CLIP_REAL_RENDER=1; the default run only loads the driver).
+import './hand-clip-real-render.test.mjs';
 // Phase 8 video learning: approved-only semantic/full-text search, owner-only
 // study continuity, and service-owned bot-resistant organic measurement.
 import './video-learning-discovery-phase8-migration.test.mjs';

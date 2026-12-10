@@ -68,7 +68,22 @@ export function buildCrashPayload({ boundary, section, error, componentStack }) 
     };
 }
 
-export function reportClientCrash({ boundary, section, error, componentStack, userId }) {
+/**
+ * The signed-in player's access token, or null. /api/client-crash attributes
+ * a crash to the account this token proves; it ignores any id in the body.
+ */
+function crashReporterToken() {
+    try {
+        if (typeof localStorage === 'undefined') return null;
+        const parsed = JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null');
+        const token = parsed?.access_token || parsed?.session?.access_token || parsed?.currentSession?.access_token;
+        return typeof token === 'string' && token ? token : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+export function reportClientCrash({ boundary, section, error, componentStack }) {
     const payload = buildCrashPayload({ boundary, section, error, componentStack });
 
     try {
@@ -93,11 +108,14 @@ export function reportClientCrash({ boundary, section, error, componentStack, us
         if (typeof fetch !== 'function') return payload;
         if (reportsSent >= MAX_REPORTS_PER_PAGE) return payload;
         reportsSent += 1;
+        const token = crashReporterToken();
         fetch('/api/client-crash', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: token
+                ? { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+                : { 'Content-Type': 'application/json' },
             keepalive: true,
-            body: JSON.stringify({ ...payload, userId: userId || null }),
+            body: JSON.stringify(payload),
         }).catch(() => { /* reporting must never surface */ });
     } catch (_) { /* fetch unavailable or blocked */ }
 

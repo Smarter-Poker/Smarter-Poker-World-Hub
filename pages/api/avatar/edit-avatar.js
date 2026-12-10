@@ -242,8 +242,7 @@ export default async function handler(req, res) {
           });
           return res.status(500).json({
               success: false,
-              error: error.message || 'Failed to edit avatar',
-              details: error.response?.data || error.toString()
+              error: 'Failed to edit avatar'
           });
       }
 

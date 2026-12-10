@@ -226,6 +226,6 @@ export default async function handler(req, res) {
     return res.json({ token, url: livekitUrl });
   } catch (err) {
     console.error('[live/token] error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }

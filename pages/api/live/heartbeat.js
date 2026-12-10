@@ -60,12 +60,12 @@ export default async function handler(req, res) {
 
     if (error) {
       console.warn('[live/heartbeat] update error:', error.message);
-      return res.status(500).json({ error: error.message });
+      return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
     }
 
     return res.json({ success: true, stream_id, ts: new Date().toISOString() });
   } catch (err) {
     console.error('[live/heartbeat] error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }

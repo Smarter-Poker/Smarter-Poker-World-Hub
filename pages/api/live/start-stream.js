@@ -66,7 +66,7 @@ export default async function handler(req, res) {
 
     if (streamErr || !stream) {
       console.warn('[start-stream] live_streams insert error:', streamErr?.message);
-      return res.status(500).json({ error: streamErr?.message || 'Failed to create stream' });
+      return res.status(500).json({ error: 'Failed to create stream' });
     }
 
     // ── BUG-12 FIX: create feed post IMMEDIATELY, not via cron ─────────────
@@ -117,6 +117,6 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.warn('[start-stream] error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }
