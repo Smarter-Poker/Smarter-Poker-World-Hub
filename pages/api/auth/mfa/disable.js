@@ -28,6 +28,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, resolveFactorPhone, sendAccountSecurityNotice } from '../../../../src/lib/mfaSmsCode';
+import { raiseMfaProofEpoch } from '../../../../src/lib/mfaProofEpoch';
 
 let _supabase = null;
 function getSupabase() {
@@ -125,6 +126,16 @@ export default async function handler(req, res) {
             const { ok, status, ...rest } = check;
             return res.status(status).json(rest);
         }
+    }
+
+    // ── Verified: void every proof minted so far (F2.12, 2026-12-10). ──
+    // Clearing this browser's cookies (below) never reached the other
+    // browsers that hold one; raising the proof epoch does. Done first: if it
+    // cannot be raised the factor stays on and nothing else changes.
+    const raised = await raiseMfaProofEpoch(supabase, user.id);
+    if (!raised.ok) {
+        console.warn('[mfa/disable] proof epoch not raised:', raised.error?.message || raised.error);
+        return res.status(503).json({ error: 'Unable to update two-factor right now. Please try again.' });
     }
 
     // ── Verified — turn the factor off and burn the backup codes. ───────

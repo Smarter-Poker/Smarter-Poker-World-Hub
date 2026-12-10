@@ -9,6 +9,12 @@
  * request, and the durable limiter caps it at 3 an hour per account, so the
  * route cannot be used to mail anyone else or to flood the account's own inbox.
  *
+ * [2026-12-10, finding F2.12] It also raises the account's second-factor
+ * proof epoch, so every mfa_session / mfa_trusted_device cookie minted before
+ * the password change stops satisfying any gate, on every browser. This runs
+ * before the notice limiter: the limiter caps mail, not the revocation.
+ * Raising one's own epoch only costs the caller a fresh text code.
+ *
  * What this route cannot do: a session that calls Supabase Auth directly to
  * set a password never reaches it. The project-level controls for that are
  * Supabase Auth's "Secure password change" and "Password changed" email
@@ -17,6 +23,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
+import { raiseMfaProofEpoch } from '../../../src/lib/mfaProofEpoch';
 import { sendTransactionalEmail, isDeliverableAddress } from '../../../src/lib/email/transactionalEmail.mjs';
 
 export const NOTICES_PER_HOUR = 3;
@@ -44,6 +51,10 @@ export default async function handler(req, res) {
     const { user, error: authErr } = await getServerUserWithFallback(req, supabase);
     if (authErr || !user?.id) return res.status(401).json({ success: false, error: 'Not authenticated' });
 
+    const raised = await raiseMfaProofEpoch(supabase, user.id);
+    if (!raised.ok) console.error('[password-changed-notice] second-factor proof epoch not raised:', raised.error?.message || raised.error);
+    const proofsRevoked = raised.ok === true;
+
     if (!(await applyDurableRateLimit(supabase, res, {
         key: `notice:password-changed:${user.id}`, max: NOTICES_PER_HOUR, windowSeconds: 3600,
     }))) return undefined;
@@ -56,7 +67,7 @@ export default async function handler(req, res) {
     } catch (_error) {
         return res.status(503).json({ success: false, error: 'Account record unavailable' });
     }
-    if (!isDeliverableAddress(email)) return res.status(200).json({ success: true, sent: false });
+    if (!isDeliverableAddress(email)) return res.status(200).json({ success: true, sent: false, proofsRevoked });
 
     const line = 'The password on your Smarter.Poker account was just changed. If this was not you, reset your password now from the sign-in page and contact support@smarter.poker.';
     try {
@@ -67,9 +78,9 @@ export default async function handler(req, res) {
             html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;">${line}</p>`,
             idempotencyKey: `password-changed:${String(user.id).toLowerCase()}:${Math.floor(Date.now() / 60000)}`,
         });
-        return res.status(200).json({ success: true, sent: sent?.ok === true });
+        return res.status(200).json({ success: true, sent: sent?.ok === true, proofsRevoked });
     } catch (err) {
         console.warn('[password-changed-notice] send failed:', err?.message || err);
-        return res.status(200).json({ success: true, sent: false });
+        return res.status(200).json({ success: true, sent: false, proofsRevoked });
     }
 }

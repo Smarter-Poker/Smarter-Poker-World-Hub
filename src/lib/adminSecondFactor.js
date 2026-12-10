@@ -23,8 +23,12 @@
  *      with `secondFactor: 'all'`). The bearer session is verified, and the
  *      request must carry an `mfa_session` or `mfa_trusted_device` cookie
  *      whose HMAC is valid, which was signed for THIS user, which is inside
- *      its lifetime, and whose factor row is still enabled (turning the
- *      factor off revokes every outstanding cookie for these routes).
+ *      its lifetime, whose factor row is still enabled (turning the
+ *      factor off revokes every outstanding cookie for these routes), and
+ *      whose signed proof epoch is not below the factor row's current
+ *      proof_epoch (a password change, re-enrolment or factor change raises
+ *      it and voids every proof minted before; finding F2.12, 2026-12-10).
+ *      This layer is where the epoch is checked: the edge cannot read it.
  *   3. ADMIN SESSION (the default, `adminSession: 'always'`). Every method
  *      additionally needs a verified session whose profile is a platform
  *      admin (is_admin, or role admin / superadmin / god).
@@ -57,6 +61,7 @@ import {
   MFA_TRUSTED_DEVICE_COOKIE,
   constantTimeSecretEquals,
   mfaRefusalMessage,
+  proofEpochOf,
   readCookie,
   resolveMfaSigningSecret,
   verifyMfaProofCookies,
@@ -115,11 +120,11 @@ async function defaultDeps() {
       if (result?.user?.id) return { user: result.user };
       return { user: null, unavailable: result?.status === 503 || result?.unavailable === true };
     },
-    /** The user's factor row: { enabled } or null. Throws when it cannot tell. */
+    /** The user's factor row: { enabled, proof_epoch } or null. Throws when it cannot tell. */
     async loadFactor(userId) {
       const { data, error } = await (await serviceDb())
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, proof_epoch')
         .eq('user_id', userId)
         .maybeSingle();
       if (error) throw new Error(error.message || 'factor lookup failed');
@@ -220,7 +225,26 @@ export async function verifyAdminSecondFactor(req, userId, deps) {
       },
     };
   }
-  return { ok: true, userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt };
+
+  // Proof epoch (F2.12): a proof signed before the factor's epoch was last
+  // raised is void. The same cookies are checked again against the epoch
+  // just read (HMAC only, no second lookup); a token minted before the epoch
+  // existed counts as 0.
+  const current = await verifyMfaProofCookies(
+    {
+      sessionToken: readCookie(cookieHeader, MFA_SESSION_COOKIE),
+      trustedToken: readCookie(cookieHeader, MFA_TRUSTED_DEVICE_COOKIE),
+    },
+    { secret: signing.secret, expectedUserId: userId, now: d.now(), minEpoch: proofEpochOf(factor) }
+  );
+  if (!current.ok) {
+    return {
+      ok: false,
+      status: 403,
+      body: { error: mfaRefusalMessage(current.code), code: 'mfa_required', requiresMfa: true },
+    };
+  }
+  return { ok: true, userId, trustedDevice: current.trustedDevice, issuedAt: current.issuedAt };
 }
 
 /** The one switch that makes the /horses console strict. Exactly 'true'. */

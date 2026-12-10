@@ -116,6 +116,9 @@ test('legitimate: a code texted to the old number moves the factor, and the old 
     assert.equal(profile(db).phone, NEW);
     assert.equal(factor(db).secret, `sms:${NEW}`);
     assert.equal((await r.sms.resolveFactorPhone(db, USER)).phone, NEW);
+    // F2.12 (2026-12-10): the factor moved handsets, so every proof minted
+    // against the old one is void.
+    assert.equal(factor(db).proof_epoch, 1);
     assert.equal(r.emails.length, 1);
     assert.equal(r.emails[0].to, EMAIL);
     assert.equal(r.texts.at(-1).to, OLD);
@@ -168,6 +171,7 @@ test('enrolment binds the factor to the number that proved itself', async () => 
     assert.equal(res.statusCode, 200);
     assert.equal(factor(db).enabled, true);
     assert.equal(factor(db).secret, `sms:${OLD}`);
+    assert.equal(factor(db).proof_epoch, 1, 'enrolment voids proofs minted before (F2.12)');
 });
 
 test('turning two-factor off still needs a current code and tells the account holder', async () => {

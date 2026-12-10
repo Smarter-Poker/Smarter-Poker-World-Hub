@@ -157,7 +157,7 @@ test('mfa/check-trusted: an unreadable factor row is 503, never "no second facto
         '../../../../src/lib/serverAuth': signedIn(ME),
         '../../../../src/lib/apiRateLimit': rateLimit,
         '../../../../src/lib/apiErrorHandler': reporting,
-        '../../../../src/lib/mfaGate': { verifyTrustedDevice: () => ({ ok: false, reason: 'none' }) },
+        '../../../../src/lib/mfaGate': { verifyTrustedDevice: () => ({ ok: false, reason: 'none' }), signMfaProofToken: () => 'unused' },
       },
     });
     const run = async (factor) => {

@@ -61,18 +61,24 @@ const forgedHex = (userId = ADMIN) => `${userId}.${NOW}.${'ab'.repeat(32)}`;
 // ---------------------------------------------------------------- the token
 
 test('the proof format is the one the mint routes sign (node crypto hex hmac)', async () => {
-  const token = await mint(ADMIN, 1765200000000);
-  const expected = crypto.createHmac('sha256', SIGNING_SECRET).update(`${ADMIN}.1765200000000`).digest('hex');
-  assert.equal(token, `${ADMIN}.1765200000000.${expected}`);
-  // And the mint route still signs exactly this payload with this algorithm.
-  const mintSource = readFileSync(join(ROOT, 'pages/api/auth/mfa/challenge.js'), 'utf8');
-  assert.match(mintSource, /const payload = `\$\{userId\}\.\$\{issuedAt\}`/);
-  assert.match(mintSource, /createHmac\('sha256', secret\)\.update\(payload\)\.digest\('hex'\)/);
+  // Since 2026-12-10 (F2.12) the factor's proof epoch is part of the signed payload.
+  const token = await mintMfaProofToken(ADMIN, 1765200000000, SIGNING_SECRET, 3);
+  const expected = crypto.createHmac('sha256', SIGNING_SECRET).update(`${ADMIN}.1765200000000.3`).digest('hex');
+  assert.equal(token, `${ADMIN}.1765200000000.3.${expected}`);
+  assert.equal(await mint(ADMIN, 1765200000000), `${ADMIN}.1765200000000.0.${crypto.createHmac('sha256', SIGNING_SECRET).update(`${ADMIN}.1765200000000.0`).digest('hex')}`);
+  // And both mint routes sign through mfaGate's node twin, with the factor's epoch.
+  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js']) {
+    const mintSource = readFileSync(join(ROOT, file), 'utf8');
+    assert.match(mintSource, /signMfaProofToken\(user\.id, \w+, secret, proofEpoch\)/, file);
+  }
+  const gateSource = readFileSync(join(ROOT, 'src/lib/mfaGate.js'), 'utf8');
+  assert.match(gateSource, /const payload = `\$\{userId\}\.\$\{issuedAt\}\.\$\{proofEpoch\}`/);
+  assert.match(gateSource, /createHmac\('sha256', secret\)\.update\(payload\)\.digest\('hex'\)/);
 });
 
 test('a valid proof for the right user is accepted; every other token is refused with its reason', async () => {
   const opts = { secret: SIGNING_SECRET, expectedUserId: ADMIN, ttlMs: MFA_SESSION_TTL_MS, now: NOW };
-  assert.deepEqual(await verifyMfaProofToken(await mint(ADMIN), opts), { ok: true, userId: ADMIN, issuedAt: NOW });
+  assert.deepEqual(await verifyMfaProofToken(await mint(ADMIN), opts), { ok: true, userId: ADMIN, issuedAt: NOW, epoch: 0 });
 
   const refused = async (token, overrides = {}) => (await verifyMfaProofToken(token, { ...opts, ...overrides })).code;
   assert.equal(await refused(undefined), 'missing');

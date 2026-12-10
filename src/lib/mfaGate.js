@@ -32,6 +32,26 @@
  */
 
 import crypto from 'crypto';
+import { readMfaProofFactor, raiseMfaProofEpoch } from './mfaProofEpoch.js';
+
+// Re-exported for routes that already import this module (verify-otp).
+export { raiseMfaProofEpoch };
+
+/*
+ * ── [2026-12-10] Proof epoch (finding F2.12) ──────────────────────────────
+ * The "local HMAC check, no DB round-trip" above traded away revocation: a
+ * password change, a re-enrolment or a turned-off factor left every minted
+ * cookie valid for its full 12 hours / 30 days. Each token now carries the
+ * factor's proof_epoch in its signed payload
+ * (<userId>.<issuedAtMs>.<epoch>.<hmac of "<userId>.<issuedAtMs>.<epoch>">;
+ * a token minted before this change has three parts and reads as epoch 0),
+ * and every async gate below reads the current epoch with the service-role
+ * client and refuses a cookie signed with a lower one. A factor row that
+ * cannot be read refuses with 503, never passes. The sync helpers
+ * verifyMfaCookie / verifyTrustedDevice still check signature, user and
+ * lifetime only and report the token's `epoch`; anything that grants access
+ * goes through an async gate.
+ */
 
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12h — matches challenge.js
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30d — matches challenge.js Max-Age=2592000
@@ -64,6 +84,29 @@ function parseCookie(header, name) {
     return null;
 }
 
+const PROOF_EPOCH_PART = /^[0-9]{1,9}$/;
+
+function hmacHex(secret, payload) {
+    return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+}
+
+/**
+ * Mint a second-factor proof token for the mint routes
+ * (pages/api/auth/mfa/challenge.js, check-trusted.js). Same bytes as
+ * src/lib/adminMfaProof.js mintMfaProofToken (the edge-safe twin).
+ * `proofEpoch` is the factor row's proof_epoch, NULL read as 0.
+ */
+export function signMfaProofToken(userId, issuedAt, secret, proofEpoch = 0) {
+    if (typeof userId !== 'string' || !userId || userId.includes('.')) throw new Error('signMfaProofToken: a user id is required');
+    if (!Number.isSafeInteger(issuedAt) || issuedAt <= 0) throw new Error('signMfaProofToken: issuedAt must be a positive integer');
+    if (typeof secret !== 'string' || !secret) throw new Error('signMfaProofToken: a signing secret is required');
+    if (!Number.isSafeInteger(proofEpoch) || proofEpoch < 0 || !PROOF_EPOCH_PART.test(String(proofEpoch))) {
+        throw new Error('signMfaProofToken: proofEpoch must be a non-negative integer');
+    }
+    const payload = `${userId}.${issuedAt}.${proofEpoch}`;
+    return `${payload}.${hmacHex(secret, payload)}`;
+}
+
 function getSigningSecret() {
     return (
         process.env.MFA_SESSION_SECRET ||
@@ -89,14 +132,21 @@ function verifySignedCookie(req, { cookieName, ttlMs, expectedUserId, messages }
         }
 
         const parts = token.split('.');
-        if (parts.length !== 3) {
+        if (parts.length !== 3 && parts.length !== 4) {
             return { ok: false, reason: messages.malformed, status: 403 };
         }
-        const [userId, issuedAtStr, sig] = parts;
+        // Three parts: minted before the proof epoch existed, read as 0.
+        const [userId, issuedAtStr] = parts;
+        const epochStr = parts.length === 4 ? parts[2] : null;
+        const sig = parts[parts.length - 1];
         const issuedAt = parseInt(issuedAtStr, 10);
         if (!userId || !Number.isFinite(issuedAt)) {
             return { ok: false, reason: messages.malformed, status: 403 };
         }
+        if (epochStr !== null && !PROOF_EPOCH_PART.test(epochStr)) {
+            return { ok: false, reason: messages.malformed, status: 403 };
+        }
+        const signedPayload = epochStr === null ? `${userId}.${issuedAtStr}` : `${userId}.${issuedAtStr}.${epochStr}`;
 
         const secret = getSigningSecret();
         if (!secret) {
@@ -104,10 +154,7 @@ function verifySignedCookie(req, { cookieName, ttlMs, expectedUserId, messages }
             return { ok: false, reason: 'MFA service not configured', status: 500 };
         }
 
-        const expectedSig = crypto
-            .createHmac('sha256', secret)
-            .update(`${userId}.${issuedAtStr}`)
-            .digest('hex');
+        const expectedSig = hmacHex(secret, signedPayload);
 
         // Constant-time compare. Buffer.from(..., 'hex') silently drops
         // non-hex input, so the length guard doubles as a format check.
@@ -127,7 +174,7 @@ function verifySignedCookie(req, { cookieName, ttlMs, expectedUserId, messages }
             return { ok: false, reason: messages.wrongUser, status: 403 };
         }
 
-        return { ok: true, userId, issuedAt };
+        return { ok: true, userId, issuedAt, epoch: epochStr === null ? 0 : Number(epochStr) };
     } catch (err) {
         console.warn('[mfaGate] verification error:', err?.message || err);
         return { ok: false, reason: messages.invalid, status: 403 };
@@ -208,18 +255,17 @@ export function verifyTrustedDevice(req, expectedUserId = null) {
 export async function requireMfaIfEnrolled(req, supabase, user) {
     if (!user) return { ok: false, reason: 'Not authenticated', status: 401 };
 
+    // The factor row decides both "enrolled?" and the current proof epoch.
+    // "Could not tell" is a refusal, never "not enrolled".
+    const factor = await readMfaProofFactor(supabase, user.id);
+    if (!factor.ok) return factorUnavailable(factor.error);
+
     const trusted = verifyTrustedDevice(req, user.id);
-    if (trusted.ok) {
+    if (trusted.ok && trusted.epoch >= factor.epoch) {
         return { ok: true, mfaUsed: true, trustedDevice: true, verifiedAt: trusted.issuedAt };
     }
 
-    const { data: factor } = await supabase
-        .from('user_mfa_factors')
-        .select('enabled')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-    if (!factor || !factor.enabled) {
+    if (!factor.enabled) {
         // User hasn't enrolled — let the request through (the calling
         // route may still refuse for other reasons).
         return { ok: true, mfaUsed: false, trustedDevice: false };
@@ -233,7 +279,31 @@ export async function requireMfaIfEnrolled(req, supabase, user) {
             requiresEnrollment: false
         };
     }
+    if (cookieCheck.epoch < factor.epoch) return superseded(false);
     return { ok: true, mfaUsed: true, trustedDevice: false, verifiedAt: cookieCheck.issuedAt };
+}
+
+/** The factor row could not be read: refuse, never pass (F2.12). */
+function factorUnavailable(error) {
+    console.warn('[mfaGate] factor lookup failed - refusing:', error?.message || error);
+    return {
+        ok: false,
+        reason: 'Second factor could not be checked - please try again',
+        status: 503,
+        requiresMfa: true,
+        requiresEnrollment: false,
+    };
+}
+
+/** A proof signed before the factor's epoch was last raised. */
+function superseded(requiresEnrollment) {
+    return {
+        ok: false,
+        reason: 'Second factor was reset on this account - please re-verify',
+        status: 403,
+        requiresMfa: true,
+        requiresEnrollment,
+    };
 }
 
 /**
@@ -244,20 +314,28 @@ export async function requireMfaIfEnrolled(req, supabase, user) {
  * [2026-08-04] EITHER a valid `mfa_session` cookie OR a valid
  * `mfa_trusted_device` cookie satisfies this gate. Both are minted by the
  * server only after a successful code check and are bound to the user id,
- * so either one is itself proof of enrolment — the DB lookup is only
- * needed to word the failure correctly when neither is present.
+ * so either one is itself proof of enrolment.
+ *
+ * [2026-12-10] A cookie that verifies is then checked against the factor's
+ * current proof epoch (one service-role read); an unreadable factor row is
+ * a 503 refusal.
  */
 export async function requireMfaEnrolled(req, supabase, user) {
     if (!user) return { ok: false, reason: 'Not authenticated', status: 401 };
 
     const trusted = verifyTrustedDevice(req, user.id);
-    if (trusted.ok) {
-        return { ok: true, mfaUsed: true, trustedDevice: true, verifiedAt: trusted.issuedAt };
-    }
-
     const cookieCheck = verifyMfaCookie(req, user.id);
-    if (cookieCheck.ok) {
-        return { ok: true, mfaUsed: true, trustedDevice: false, verifiedAt: cookieCheck.issuedAt };
+
+    if (trusted.ok || cookieCheck.ok) {
+        const factor = await readMfaProofFactor(supabase, user.id);
+        if (!factor.ok) return factorUnavailable(factor.error);
+        if (trusted.ok && trusted.epoch >= factor.epoch) {
+            return { ok: true, mfaUsed: true, trustedDevice: true, verifiedAt: trusted.issuedAt };
+        }
+        if (cookieCheck.ok && cookieCheck.epoch >= factor.epoch) {
+            return { ok: true, mfaUsed: true, trustedDevice: false, verifiedAt: cookieCheck.issuedAt };
+        }
+        return superseded(!factor.enabled);
     }
 
     // Neither factor present. Work out whether the user needs to enrol
@@ -324,8 +402,15 @@ export async function requireRecentMfa(
     if (!user) return { ok: false, reason: 'Not authenticated', status: 401 };
 
     // ── Trusted device: no freshness requirement, valid for 30 days ──────
+    // (as long as it was signed at the factor's current proof epoch).
     const trusted = verifyTrustedDevice(req, user.id);
+    let trustedCurrent = false;
     if (trusted.ok) {
+        const factor = await readMfaProofFactor(supabase, user.id);
+        if (!factor.ok) return { ...factorUnavailable(factor.error), requiresStepUp: true };
+        trustedCurrent = trusted.epoch >= factor.epoch;
+    }
+    if (trustedCurrent) {
         return {
             ok: true,
             mfaUsed: true,
@@ -345,8 +430,8 @@ export async function requireRecentMfa(
         return { ...base, stepUpOk: true };
     }
 
-    // requireMfaEnrolled already verified the signature + user binding.
-    // Re-verify here so we get at `issuedAt`.
+    // requireMfaEnrolled already verified the signature, user binding and
+    // proof epoch. Re-verify here so we get at `issuedAt`.
     const cookieCheck = verifyMfaCookie(req, user.id);
     if (!cookieCheck.ok) {
         // Shouldn't happen (base check already returned ok) — defensive.
@@ -380,6 +465,7 @@ export default {
     STEP_UP_MAX_AGE_SEC,
     TRUSTED_DEVICE_COOKIE,
     TRUSTED_DEVICE_MAX_AGE_SEC,
+    signMfaProofToken,
     verifyMfaCookie,
     verifyTrustedDevice,
     requireMfaIfEnrolled,

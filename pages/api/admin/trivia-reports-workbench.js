@@ -70,8 +70,15 @@ async function handler(req, res) {
             });
         }
 
-        const mfa = await requireMfaEnrolled(req, res, operator.user);
-        if (!mfa) return undefined;
+        // The gate takes the service client and answers { ok, status, reason };
+        // it does not write the response. Until 2026-12-10 this passed `res`
+        // as the client and tested `!mfa`, which an answer object never is, so
+        // the gate could not refuse (the route's wrapper still required a
+        // proof on writes).
+        const mfa = await requireMfaEnrolled(req, client, operator.user);
+        if (!mfa?.ok) {
+            return res.status(mfa?.status || 403).json({ success: false, error: mfa?.reason || 'MFA challenge required', requiresMfa: true });
+        }
 
         const body = req.body && typeof req.body === 'object' ? req.body : {};
         const reportId = String(body.reportId || body.report_id || '').trim();

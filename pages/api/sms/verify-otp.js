@@ -84,7 +84,7 @@ function getVerifyTwilioClient() {
     }
     return _verifyTwilioClient;
 }
-import { requireRecentMfa } from '../../../src/lib/mfaGate';
+import { requireRecentMfa, raiseMfaProofEpoch } from '../../../src/lib/mfaGate';
 import {
     checkSmsCode,
     readStandingPhoneFactor,
@@ -563,6 +563,12 @@ export default async function handler(req, res) {
                               .eq('user_id', authedUserId);
                           // Unsaved means codes keep going to the old, proven number.
                           if (rebindErr) console.warn('[verify-otp] second-factor rebind failed:', rebindErr.message);
+                          // The factor now lives on another handset: every
+                          // proof minted against the old one is void (F2.12).
+                          if (!rebindErr) {
+                              const raised = await raiseMfaProofEpoch(supabase, authedUserId);
+                              if (!raised.ok) console.warn('[verify-otp] second-factor proof epoch not raised:', raised.error?.message || raised.error);
+                          }
                       }
                       try {
                           await sendAccountSecurityNotice({

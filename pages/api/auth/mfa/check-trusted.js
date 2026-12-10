@@ -27,12 +27,11 @@
    cookie it issued.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { verifyTrustedDevice } from '../../../../src/lib/mfaGate';
+import { verifyTrustedDevice, signMfaProofToken } from '../../../../src/lib/mfaGate';
 
 let _supabase = null;
 function getSupabase() {
@@ -46,11 +45,6 @@ function getSupabase() {
 
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 
-function signMfaToken(userId, issuedAt, secret) {
-    const payload = `${userId}.${issuedAt}`;
-    const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return `${payload}.${hmac}`;
-}
 
 export default async function handler(req, res) {
   try {
@@ -73,7 +67,7 @@ export default async function handler(req, res) {
     // ── Is there a factor at all? ───────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, proof_epoch')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -97,6 +91,13 @@ export default async function handler(req, res) {
     if (!trusted.ok) {
         return res.status(200).json({ mfaEnabled: true, trusted: false, reason: trusted.reason });
     }
+    // [2026-12-10, F2.12] A trusted device signed before the factor's proof
+    // epoch was last raised (password change, re-enrolment, factor moved) is
+    // void, and must not mint a fresh session at the new epoch.
+    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
+    if (!(trusted.epoch >= proofEpoch)) {
+        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify' });
+    }
 
     // ── Trusted. Mint a fresh 12h session cookie. ───────────────────────
     const secret =
@@ -112,7 +113,7 @@ export default async function handler(req, res) {
     const issuedAt = Date.now();
     res.setHeader(
         'Set-Cookie',
-        `mfa_session=${signMfaToken(user.id, issuedAt, secret)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
+        `mfa_session=${signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
     );
 
     return res.status(200).json({

@@ -9,10 +9,28 @@
  * About forty admin handlers, including the SQL console, never did. A copied
  * admin token plus a made-up cookie reached every admin write.
  *
- * Token format (unchanged, minted by pages/api/auth/mfa/challenge.js and
- * check-trusted.js):
+ * Token format (minted by pages/api/auth/mfa/challenge.js and
+ * check-trusted.js through src/lib/mfaGate.js signMfaProofToken):
  *
- *   <userId>.<issuedAtMs>.<hex hmac-sha256 of "<userId>.<issuedAtMs>">
+ *   <userId>.<issuedAtMs>.<proofEpoch>.<hex hmac-sha256 of "<userId>.<issuedAtMs>.<proofEpoch>">
+ *
+ * THE PROOF EPOCH (2026-12-10, finding F2.12). A proof used to stay valid
+ * after a password change, a re-enrolment or a turned-off factor, because
+ * nothing in the signed payload could be moved on the server. The mint now
+ * signs the factor row's user_mfa_factors.proof_epoch (NULL read as 0) into
+ * the token, and raising that counter (src/lib/mfaProofEpoch.js) voids every
+ * proof minted before. A token minted before this change has three parts,
+ *   <userId>.<issuedAtMs>.<hex hmac-sha256 of "<userId>.<issuedAtMs>">,
+ * and is read as epoch 0, so existing sessions keep working until the first
+ * raise. The two forms sign different strings, so neither can be turned into
+ * the other.
+ *
+ * WHO CHECKS THE EPOCH. This module only compares a token's epoch with
+ * `minEpoch` when the caller passes one. The edge (middleware.ts) cannot read
+ * the database and passes none: it checks signature, user, lifetime and
+ * issue time only. The Node verifiers read the current epoch and pass it:
+ * src/lib/adminSecondFactor.js (every admin route) and src/lib/mfaGate.js
+ * (the step-up gates, which parse the same format).
  *
  * Rules enforced here, all fail closed:
  *   - the signature is checked with Web Crypto `verify` (constant time);
@@ -34,6 +52,13 @@ export const MFA_FUTURE_SKEW_MS = 2 * 60 * 1000;
 const encoder = new TextEncoder();
 const HEX_SHA256 = /^[0-9a-f]{64}$/i;
 const ISSUED_AT = /^[0-9]{10,16}$/;
+const PROOF_EPOCH = /^[0-9]{1,9}$/;
+
+/** A factor row's proof epoch. NULL, missing or not a non-negative integer reads as 0. */
+export function proofEpochOf(row) {
+  const value = row?.proof_epoch;
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
 
 /**
  * The signing secret, resolved in the SAME order the mint uses
@@ -97,8 +122,8 @@ export async function constantTimeSecretEquals(presented, expected) {
   return globalThis.crypto.subtle.verify('HMAC', key, mac, encoder.encode(presented));
 }
 
-/** Mint a token. The mint routes and the tests call this; the format is the one above. */
-export async function mintMfaProofToken(userId, issuedAtMs, secret) {
+/** Mint a token. The tests call this; the format is the one above (src/lib/mfaGate.js signMfaProofToken is its Node twin). */
+export async function mintMfaProofToken(userId, issuedAtMs, secret, proofEpoch = 0) {
   if (typeof userId !== 'string' || !userId || userId.includes('.')) {
     throw new Error('mintMfaProofToken: a user id is required');
   }
@@ -108,31 +133,42 @@ export async function mintMfaProofToken(userId, issuedAtMs, secret) {
   if (typeof secret !== 'string' || secret.length < 16) {
     throw new Error('mintMfaProofToken: a signing secret is required');
   }
-  const payload = `${userId}.${issuedAtMs}`;
+  if (!Number.isSafeInteger(proofEpoch) || proofEpoch < 0 || !PROOF_EPOCH.test(String(proofEpoch))) {
+    throw new Error('mintMfaProofToken: proofEpoch must be a non-negative integer');
+  }
+  const payload = `${userId}.${issuedAtMs}.${proofEpoch}`;
   const mac = await globalThis.crypto.subtle.sign('HMAC', await hmacKey(secret, ['sign']), encoder.encode(payload));
   return `${payload}.${bytesToHex(mac)}`;
 }
 
 /**
  * Verify one token. Never throws.
- *   { ok: true, userId, issuedAt }
+ *   { ok: true, userId, issuedAt, epoch }
  *   { ok: false, code }   code: missing | malformed | not_configured |
  *                               no_subject | bad_signature | wrong_user |
- *                               expired | future
+ *                               expired | future | superseded
+ *
+ * `minEpoch` is the factor's current proof epoch, read by a Node caller. A
+ * token signed with a lower epoch is `superseded`. Without it (the edge) the
+ * epoch is not compared.
  *
  * @param {string | null | undefined} token
- * @param {{ secret?: string, expectedUserId?: string, ttlMs?: number, now?: number }} [options]
- * @returns {Promise<{ ok: true, userId: string, issuedAt: number } | { ok: false, code: string }>}
+ * @param {{ secret?: string, expectedUserId?: string, ttlMs?: number, now?: number, minEpoch?: number }} [options]
+ * @returns {Promise<{ ok: true, userId: string, issuedAt: number, epoch: number } | { ok: false, code: string }>}
  */
-export async function verifyMfaProofToken(token, { secret, expectedUserId, ttlMs, now = Date.now() } = {}) {
+export async function verifyMfaProofToken(token, { secret, expectedUserId, ttlMs, now = Date.now(), minEpoch } = {}) {
   try {
     if (typeof token !== 'string' || !token) return { ok: false, code: 'missing' };
     const parts = token.split('.');
-    if (parts.length !== 3) return { ok: false, code: 'malformed' };
-    const [userId, issuedAtStr, signature] = parts;
+    if (parts.length !== 3 && parts.length !== 4) return { ok: false, code: 'malformed' };
+    const [userId, issuedAtStr] = parts;
+    const epochStr = parts.length === 4 ? parts[2] : null;
+    const signature = parts[parts.length - 1];
     if (!userId || !ISSUED_AT.test(issuedAtStr) || !HEX_SHA256.test(signature)) {
       return { ok: false, code: 'malformed' };
     }
+    if (epochStr !== null && !PROOF_EPOCH.test(epochStr)) return { ok: false, code: 'malformed' };
+    const signedPayload = epochStr === null ? `${userId}.${issuedAtStr}` : `${userId}.${issuedAtStr}.${epochStr}`;
     if (typeof secret !== 'string' || secret.length < 16) return { ok: false, code: 'not_configured' };
     if (typeof expectedUserId !== 'string' || !expectedUserId) return { ok: false, code: 'no_subject' };
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) return { ok: false, code: 'expired' };
@@ -141,7 +177,7 @@ export async function verifyMfaProofToken(token, { secret, expectedUserId, ttlMs
       'HMAC',
       await hmacKey(secret, ['verify']),
       hexToBytes(signature),
-      encoder.encode(`${userId}.${issuedAtStr}`)
+      encoder.encode(signedPayload)
     );
     if (!valid) return { ok: false, code: 'bad_signature' };
     if (userId !== expectedUserId) return { ok: false, code: 'wrong_user' };
@@ -149,7 +185,15 @@ export async function verifyMfaProofToken(token, { secret, expectedUserId, ttlMs
     const issuedAt = Number(issuedAtStr);
     if (issuedAt - now > MFA_FUTURE_SKEW_MS) return { ok: false, code: 'future' };
     if (now - issuedAt > ttlMs) return { ok: false, code: 'expired' };
-    return { ok: true, userId, issuedAt };
+    // A token from before the epoch existed is epoch 0.
+    const epoch = epochStr === null ? 0 : Number(epochStr);
+    if (minEpoch !== undefined && minEpoch !== null) {
+      // A caller that asks for the comparison must give a real number; a
+      // garbled current epoch is a refusal, never a skipped check.
+      if (!Number.isSafeInteger(minEpoch) || minEpoch < 0) return { ok: false, code: 'superseded' };
+      if (epoch < minEpoch) return { ok: false, code: 'superseded' };
+    }
+    return { ok: true, userId, issuedAt, epoch };
   } catch {
     return { ok: false, code: 'malformed' };
   }
@@ -161,19 +205,19 @@ export async function verifyMfaProofToken(token, { secret, expectedUserId, ttlMs
  * most useful refusal.
  *
  * @param {{ sessionToken?: string | null, trustedToken?: string | null }} [cookies]
- * @param {{ secret?: string, expectedUserId?: string, now?: number }} [options]
- * @returns {Promise<{ ok: true, userId: string, issuedAt: number, trustedDevice: boolean } | { ok: false, code: string }>}
+ * @param {{ secret?: string, expectedUserId?: string, now?: number, minEpoch?: number }} [options]
+ * @returns {Promise<{ ok: true, userId: string, issuedAt: number, epoch: number, trustedDevice: boolean } | { ok: false, code: string }>}
  */
 export async function verifyMfaProofCookies(
   { sessionToken, trustedToken } = {},
-  { secret, expectedUserId, now = Date.now() } = {}
+  { secret, expectedUserId, now = Date.now(), minEpoch } = {}
 ) {
   const trusted = await verifyMfaProofToken(trustedToken, {
-    secret, expectedUserId, ttlMs: MFA_TRUSTED_DEVICE_TTL_MS, now,
+    secret, expectedUserId, ttlMs: MFA_TRUSTED_DEVICE_TTL_MS, now, minEpoch,
   });
   if (trusted.ok) return { ...trusted, trustedDevice: true };
   const session = await verifyMfaProofToken(sessionToken, {
-    secret, expectedUserId, ttlMs: MFA_SESSION_TTL_MS, now,
+    secret, expectedUserId, ttlMs: MFA_SESSION_TTL_MS, now, minEpoch,
   });
   if (session.ok) return { ...session, trustedDevice: false };
   // Report the refusal of whichever cookie was actually presented.
@@ -226,6 +270,7 @@ export function mfaRefusalMessage(code) {
   switch (code) {
     case 'not_configured': return 'Second Factor Service Is Not Configured';
     case 'expired': return 'Second Factor Expired. Confirm Your Text Code Again At /auth/mfa';
+    case 'superseded': return 'Second Factor Was Reset On This Account. Confirm Your Text Code Again At /auth/mfa';
     case 'missing': return 'A Verified Second Factor Is Required. Confirm Your Text Code At /auth/mfa';
     default: return 'Second Factor Could Not Be Verified. Confirm Your Text Code Again At /auth/mfa';
   }
