@@ -12,11 +12,17 @@ import { createRouteContext, loadModule, response, fakeSupabase, strictLimiter }
 
 const USER = '44444444-4444-4444-8444-444444444444';
 
-async function call({ user = { id: USER, email: 'jwt-claim@example.com' }, authEmail = 'owner@example.com', failures = {}, limiter = strictLimiter(), method = 'POST', body } = {}) {
+async function call({ user = { id: USER, email: 'jwt-claim@example.com' }, authEmail = 'owner@example.com', failures = {}, limiter = strictLimiter(), method = 'POST', body, factors = [] } = {}) {
     const emails = [];
-    const db = fakeSupabase({ failures, rpc: { check_rate_limit_strict: limiter }, authUsers: { [USER]: { id: USER, email: authEmail } } });
+    const db = fakeSupabase({ failures, tables: { user_mfa_factors: factors }, rpc: { check_rate_limit_strict: limiter }, authUsers: { [USER]: { id: USER, email: authEmail } } });
     const context = createRouteContext({ process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'unit-test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid' } }, Date });
+    // The real proof epoch raiser (2026-12-10, F2.12); absent before it.
+    let mfaProofEpoch = { raiseMfaProofEpoch: async () => ({ ok: true, raised: false }) };
+    try {
+        mfaProofEpoch = await loadModule('src/lib/mfaProofEpoch.js', {}, context);
+    } catch (error) { if (error?.code !== 'ENOENT') throw error; }
     const route = await loadModule('pages/api/auth/password-changed-notice.js', {
+        mfaProofEpoch,
         serverAuth: { getServerUserWithFallback: async () => (user ? { user, error: null } : { user: null, error: 'No token' }) },
         supabaseServerClient: { createClient: () => db },
         apiRateLimit: {
@@ -34,8 +40,22 @@ async function call({ user = { id: USER, email: 'jwt-claim@example.com' }, authE
     }, context);
     const res = response();
     await route.namespace.default({ method, headers: { authorization: 'Bearer t' }, body }, res);
-    return { res, emails };
+    return { res, emails, db };
 }
+
+test('restricted: a password change voids every second-factor proof minted before it (F2.12)', async () => {
+    const factors = [{ id: 'f1', user_id: USER, enabled: true, proof_epoch: null }];
+    const { res } = await call({ factors });
+    assert.equal(res.statusCode, 200);
+    assert.equal(factors[0].proof_epoch, 1, 'NULL reads as 0 and is raised to 1');
+    assert.equal(res.body.proofsRevoked, true);
+    // Raised even when the mail limiter refuses: the cap is on mail, not revocation.
+    const limited = [{ id: 'f2', user_id: USER, enabled: true, proof_epoch: 4 }];
+    const refusing = () => ({ data: false, error: null });
+    const again = await call({ factors: limited, limiter: refusing });
+    assert.equal(again.res.statusCode, 429);
+    assert.equal(limited[0].proof_epoch, 5);
+});
 
 test('legitimate: a signed-in account is told at its own Auth address', async () => {
     const { res, emails } = await call();

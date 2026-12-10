@@ -3,24 +3,26 @@
  * (2026-12-10, route audit WH-D4). Used by /api/promo/redeem and
  * /api/promo/redeem-promo-code.
  *
- * 1. THE USE CAP. Both routes read `times_used`, compared it with `max_uses`,
- *    granted the reward, and at the very end wrote `times_used: <the value
- *    read> + 1`. Two accounts redeeming a code with one use left both passed
- *    the comparison and both were paid, and the counter then recorded one use.
- *    A code capped at 100 redemptions could be redeemed by as many accounts as
- *    arrived inside the same moment.
+ * 1. THE CLAIM. Both routes read the code, read the caller's redemption,
+ *    INSERTed the redemption row and then moved `times_used` with a separate
+ *    conditional UPDATE. The row and the counter were two transactions: a
+ *    route that stopped between them (a timeout, a deploy, a lost connection)
+ *    left a redemption that no use was taken for, which locked that account
+ *    out of the code for ever and left the counter one short; a failed
+ *    give-back left the reverse.
  *
- *    claimPromoCodeUse takes a use BEFORE anything is granted, with one
- *    conditional UPDATE: "set times_used = N + 1 where id = ? and
- *    times_used = N and is_active". Postgres applies that to one row
- *    atomically, so of any number of callers that all saw N, exactly one
- *    moves the counter; the others match zero rows, read the counter again
- *    and either try for the next use or are told the cap is reached. The
- *    counter can never pass max_uses. (PostgREST cannot express
- *    `times_used = times_used + 1` or compare two columns, so the observed
- *    value is the condition. There is no database function for this; a
- *    single function that counts and inserts in one transaction would also
- *    remove the short window described on releasePromoCodeUse.)
+ *    claimPromoCode calls public.fn_promo_code_claim (Club Arena migration
+ *    20261210071226): one transaction locks the code row, refuses an
+ *    inactive, expired, used-up or already redeemed code, inserts the
+ *    redemption row and increments times_used. Either both happen or
+ *    neither does, and the counter can never pass max_uses. The function is
+ *    SECURITY DEFINER and executable by service_role only; the routes pass
+ *    the account id they verified from the session, never one from the body.
+ *    releasePromoCode calls fn_promo_code_release, the undo when the reward
+ *    could not be applied: one transaction removes the redemption row (only
+ *    while no reward is recorded on it) and gives the use back.
+ *    recordRewardApplied writes what was granted on the redemption row; once
+ *    it is there, the release refuses, so a paid redemption is never undone.
  *
  * 2. THE VIP DATE. /api/promo/redeem-promo-code set vip_expires_at to "now
  *    plus N days" and /api/promo/redeem did the same for a free trial, which
@@ -29,73 +31,84 @@
  *    date later, and the UPDATE itself carries that condition.
  */
 
-const CLAIM_ATTEMPTS = 6;
+/** The refusals fn_promo_code_claim answers with; anything else is an error. */
+export const PROMO_CLAIM_REFUSALS = Object.freeze([
+    'not_found', 'inactive', 'expired', 'already_redeemed', 'cap_reached', 'account_required', 'account_not_found',
+]);
 
 /**
- * Take one use of a promo code, or say why not.
- *   { ok: true, timesUsed }
- *   { ok: false, reason: 'cap_reached' | 'inactive' | 'busy' | 'error', error? }
- * `promo` is the row the route already read: { id, times_used, max_uses }.
+ * Claim one use of a promo code for a verified account, in one transaction.
+ *   { ok: true, redemptionId, promoCodeId, code, description, rewardType, rewardValue, timesUsed, maxUses }
+ *   { ok: false, reason: <one of PROMO_CLAIM_REFUSALS> }   nothing was written
+ *   { ok: false, reason: 'error', error }                   could not tell; nothing is assumed
+ * `db` must be the service-role client.
  */
-export async function claimPromoCodeUse(db, promo) {
-    let observed = Number.isInteger(promo?.times_used) ? promo.times_used : 0;
-    let maxUses = promo?.max_uses ?? null;
-    for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt += 1) {
-        if (maxUses !== null && observed >= maxUses) return { ok: false, reason: 'cap_reached' };
-        const { data: claimed, error } = await db
-            .from('promo_codes')
-            .update({ times_used: observed + 1 })
-            .eq('id', promo.id)
-            .eq('times_used', observed)
-            .eq('is_active', true)
-            .select('id, times_used');
-        if (error) return { ok: false, reason: 'error', error };
-        if (Array.isArray(claimed) && claimed.length === 1) return { ok: true, timesUsed: observed + 1 };
-
-        // Zero rows: another redemption moved the counter, or the code was
-        // switched off. Read what is true now and decide again.
-        const { data: current, error: readError } = await db
-            .from('promo_codes')
-            .select('times_used, max_uses, is_active')
-            .eq('id', promo.id)
-            .maybeSingle();
-        if (readError) return { ok: false, reason: 'error', error: readError };
-        if (!current || current.is_active !== true) return { ok: false, reason: 'inactive' };
-        observed = Number.isInteger(current.times_used) ? current.times_used : 0;
-        maxUses = current.max_uses ?? null;
+export async function claimPromoCode(db, code, accountId) {
+    let answer;
+    try {
+        answer = await db.rpc('fn_promo_code_claim', { p_code: String(code ?? ''), p_account_id: accountId });
+    } catch (error) {
+        return { ok: false, reason: 'error', error };
     }
-    return { ok: false, reason: 'busy' };
+    const { data, error } = answer || {};
+    if (error) return { ok: false, reason: 'error', error };
+    if (!data || typeof data !== 'object') return { ok: false, reason: 'error', error: new Error('fn_promo_code_claim returned no verdict') };
+    if (data.ok === true) {
+        if (!data.redemption_id || !data.promo_code_id) {
+            return { ok: false, reason: 'error', error: new Error('fn_promo_code_claim returned ok without a redemption') };
+        }
+        return {
+            ok: true,
+            redemptionId: data.redemption_id,
+            promoCodeId: data.promo_code_id,
+            code: data.code,
+            description: data.description ?? null,
+            rewardType: data.reward_type,
+            rewardValue: data.reward_value,
+            timesUsed: data.times_used,
+            maxUses: data.max_uses ?? null,
+        };
+    }
+    if (PROMO_CLAIM_REFUSALS.includes(data.reason)) return { ok: false, reason: data.reason };
+    return { ok: false, reason: 'error', error: new Error(`fn_promo_code_claim answered ${JSON.stringify(data)}`) };
 }
 
 /**
  * Give a claimed use back after the reward could not be applied, so a failed
- * grant does not spend one of a capped code's uses. Same conditional write,
- * downward. Best effort: if it cannot be given back the code has one use
- * fewer than it should, which is the safe direction, and it is logged.
+ * grant neither spends one of a capped code's uses nor locks the account out
+ * of the code. One transaction in the database. If it cannot be given back
+ * the account keeps a redemption with no reward (logged), never a reward
+ * without a redemption.
  */
-export async function releasePromoCodeUse(db, promoId, label = '') {
+export async function releasePromoCode(db, promoCodeId, accountId, label = '') {
     try {
-        for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt += 1) {
-            const { data: current, error: readError } = await db
-                .from('promo_codes')
-                .select('times_used')
-                .eq('id', promoId)
-                .maybeSingle();
-            if (readError) throw readError;
-            const observed = Number.isInteger(current?.times_used) ? current.times_used : 0;
-            if (observed <= 0) return true;
-            const { data: released, error } = await db
-                .from('promo_codes')
-                .update({ times_used: observed - 1 })
-                .eq('id', promoId)
-                .eq('times_used', observed)
-                .select('id');
-            if (error) throw error;
-            if (Array.isArray(released) && released.length === 1) return true;
-        }
-        throw new Error('the counter kept moving');
+        const { data, error } = await db.rpc('fn_promo_code_release', { p_promo_code_id: promoCodeId, p_account_id: accountId });
+        if (error) throw error;
+        if (data?.ok === true) return true;
+        throw new Error(`fn_promo_code_release answered ${JSON.stringify(data)}`);
     } catch (error) {
-        console.error(`[promo] a claimed use of code ${promoId} was NOT given back (${label}):`, error?.message || error);
+        console.error(`[promo] the claim of code ${promoCodeId} by ${accountId} was NOT released (${label}):`, error?.message || error);
+        return false;
+    }
+}
+
+/**
+ * Record what was granted on the redemption row. Not fatal (the reward has
+ * already been applied), but a miss means the row does not say what the
+ * player received. Once recorded, fn_promo_code_release refuses the row.
+ */
+export async function recordRewardApplied(db, redemptionId, reward) {
+    try {
+        const { data, error } = await db
+            .from('promo_code_redemptions')
+            .update({ reward_applied: reward })
+            .eq('id', redemptionId)
+            .select('id');
+        if (error) throw error;
+        if (!Array.isArray(data) || data.length !== 1) throw new Error(`matched ${Array.isArray(data) ? data.length : 0} rows`);
+        return true;
+    } catch (error) {
+        console.error('[promo] reward_applied write failed for redemption', redemptionId, error?.message || error);
         return false;
     }
 }

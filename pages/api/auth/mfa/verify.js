@@ -30,6 +30,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, normalizePhone, isSendablePhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
+import { raiseMfaProofEpoch } from '../../../../src/lib/mfaProofEpoch';
 
 let _supabase = null;
 function getSupabase() {
@@ -104,6 +105,13 @@ export default async function handler(req, res) {
     if (!check.ok) {
         const { ok, status, ...rest } = check;
         return res.status(status).json(rest);
+    }
+
+    // ── A (re-)enrolment voids every proof minted before (F2.12). ───────
+    const raised = await raiseMfaProofEpoch(supabase, user.id);
+    if (!raised.ok) {
+        console.warn('[mfa/verify] proof epoch not raised:', raised.error?.message || raised.error);
+        return res.status(503).json({ error: 'Unable to verify right now. Please try again.' });
     }
 
     // ── Enable the factor + issue single-use backup codes. ──────────────

@@ -196,10 +196,19 @@ export async function loadSmsStack({ env = {} } = {}) {
         },
     };
     const mfaSmsCode = await loadModule('src/lib/mfaSmsCode.js', shared, context);
+    // The proof epoch reader and raiser (2026-12-10, F2.12). Absent on a
+    // tree before the epoch.
+    try {
+        shared.mfaProofEpoch = await loadModule('src/lib/mfaProofEpoch.js', {}, context);
+    } catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
+    }
     const mfaGate = await loadModule('src/lib/mfaGate.js', shared, context);
-    const signCookie = (name, userId, issuedAt = Date.now()) => {
-        const sig = nodeCrypto.createHmac('sha256', 'unit-test-mfa-secret').update(`${userId}.${issuedAt}`).digest('hex');
-        return `${name}=${userId}.${issuedAt}.${sig}`;
+    /** A proof cookie. With `epoch` it is the current four-part form; without, the pre-epoch three-part form. */
+    const signCookie = (name, userId, issuedAt = Date.now(), epoch = null) => {
+        const payload = epoch === null ? `${userId}.${issuedAt}` : `${userId}.${issuedAt}.${epoch}`;
+        const sig = nodeCrypto.createHmac('sha256', 'unit-test-mfa-secret').update(payload).digest('hex');
+        return `${name}=${payload}.${sig}`;
     };
     /** The code in the most recent text to `to`. */
     const lastCodeTo = to => {

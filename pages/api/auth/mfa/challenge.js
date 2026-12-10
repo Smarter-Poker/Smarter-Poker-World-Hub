@@ -40,6 +40,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
+import { signMfaProofToken } from '../../../../src/lib/mfaGate';
 
 let _supabase = null;
 function getSupabase() {
@@ -55,11 +56,6 @@ function getSupabase() {
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;              // 12 hours
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;    // 30 days
 
-function signMfaToken(userId, issuedAt, secret) {
-    const payload = `${userId}.${issuedAt}`;
-    const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return `${payload}.${hmac}`;
-}
 
 /** A backup code is 8 hex chars. Anything else is treated as a text code. */
 function looksLikeBackupCode(code) {
@@ -93,7 +89,7 @@ export default async function handler(req, res) {
     // ── Must be enrolled. ───────────────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled, backup_codes')
+        .select('enabled, backup_codes, proof_epoch')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -171,11 +167,14 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'MFA service not configured' });
     }
 
+    // [2026-12-10, F2.12] The factor's proof epoch (NULL read as 0) is signed
+    // into both cookies; raising it later voids them.
+    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
     const issuedAt = Date.now();
     const cookieFlags = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
     const cookies = [
-        `mfa_session=${signMfaToken(user.id, issuedAt, secret)}; ${cookieFlags}; Max-Age=${MFA_TOKEN_TTL_MS / 1000}`,
+        `mfa_session=${signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; ${cookieFlags}; Max-Age=${MFA_TOKEN_TTL_MS / 1000}`,
     ];
 
     // Opt-OUT, not opt-in. Only an explicit `false` declines the 30 days.
@@ -187,7 +186,7 @@ export default async function handler(req, res) {
         // 12-hour session token, or vice versa.
         const trustedIssuedAt = issuedAt + 1;
         cookies.push(
-            `mfa_trusted_device=${signMfaToken(user.id, trustedIssuedAt, secret)}; ${cookieFlags}; Max-Age=${TRUSTED_DEVICE_TTL_MS / 1000}`,
+            `mfa_trusted_device=${signMfaProofToken(user.id, trustedIssuedAt, secret, proofEpoch)}; ${cookieFlags}; Max-Age=${TRUSTED_DEVICE_TTL_MS / 1000}`,
         );
         trustedUntil = new Date(trustedIssuedAt + TRUSTED_DEVICE_TTL_MS).toISOString();
     } else {

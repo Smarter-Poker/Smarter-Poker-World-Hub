@@ -337,7 +337,13 @@ export async function middleware(request: NextRequest) {
         // handler"; about forty admin handlers never did, so a copied
         // admin token plus a made-up cookie reached every admin write.
         //
-        // Token (both cookies): <userId>.<issuedAtMs>.<hex hmac-sha256>
+        // Token (both cookies): <userId>.<issuedAtMs>.<proofEpoch>.<hex
+        // hmac-sha256>, or the pre-epoch <userId>.<issuedAtMs>.<hex>.
+        // THE PROOF EPOCH IS NOT CHECKED HERE (2026-12-10, F2.12): the edge
+        // cannot read user_mfa_factors.proof_epoch, so this layer checks
+        // signature, user and lifetime only. The handler's
+        // src/lib/adminSecondFactor.js reads the current epoch and refuses a
+        // proof signed before it was raised.
         // src/lib/adminMfaProof.js checks, with Web Crypto: the signature
         // (constant time), the lifetime, a not-in-the-future issue time,
         // and that the cookie was signed for the user the bearer names.

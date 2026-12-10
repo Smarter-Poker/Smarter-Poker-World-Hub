@@ -8,7 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCodeUse, releasePromoCodeUse, grantVipUntil } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, grantVipUntil } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -54,60 +54,40 @@ export default async function handler(req, res) {
       const normalizedCode = code.trim().toUpperCase();
 
       try {
-          // ── LOOK UP CODE ──
-          const { data: promo, error: lookupError } = await getSupabase()
-              .from('promo_codes')
-              .select('*')
-              .eq('code', normalizedCode)
-              .maybeSingle();
-
-          if (lookupError || !promo) {
-              return res.status(404).json({ success: false, error: 'Invalid promo code' });
-          }
-
-          // ── VALIDATE CODE STATUS ──
-          if (!promo.is_active) {
-              return res.status(400).json({ success: false, error: 'This promo code is no longer active' });
-          }
-
-          if (promo.expires_at && new Date(promo.expires_at) < new Date()) {
-              return res.status(400).json({ success: false, error: 'This promo code has expired' });
-          }
-
-          if (promo.max_uses !== null && promo.times_used >= promo.max_uses) {
-              return res.status(400).json({ success: false, error: 'This promo code has reached its maximum redemptions' });
-          }
-
-          // ── CHECK DUPLICATE REDEMPTION ──
-          const { data: existing } = await getSupabase()
-              .from('promo_code_redemptions')
-              .select('id')
-              .eq('promo_code_id', promo.id)
-              .eq('user_id', user.id)
-              .maybeSingle();
-
-          if (existing) {
-              return res.status(400).json({ success: false, error: 'You have already redeemed this code' });
-          }
-
-          // BUG #264 FIX: Atomic redemption insert to prevent TOCTOU double-redeem.
-          // Insert FIRST with unique constraint, then apply reward. If insert fails,
-          // we know another request already redeemed.
-          const { error: redeemInsertErr } = await getSupabase()
-              .from('promo_code_redemptions')
-              .insert({
-                  promo_code_id: promo.id,
-                  user_id: user.id,
-              });
-
-          if (redeemInsertErr) {
-              if (redeemInsertErr.code === '23505') {
-                  return res.status(409).json({ success: false, error: 'You have already redeemed this code' });
+          // ── CLAIM ONE USE, IN ONE TRANSACTION ──
+          // fn_promo_code_claim locks the code row, refuses an inactive,
+          // expired, used-up or already redeemed code, inserts the redemption
+          // row and increments times_used, all or nothing (2026-12-10, WH-D4).
+          // The account is the one verified from the session above.
+          const claim = await claimPromoCode(getSupabase(), normalizedCode, user.id);
+          if (!claim.ok) {
+              switch (claim.reason) {
+                  case 'not_found':
+                      return res.status(404).json({ success: false, error: 'Invalid promo code' });
+                  case 'inactive':
+                      return res.status(400).json({ success: false, error: 'This promo code is no longer active' });
+                  case 'expired':
+                      return res.status(400).json({ success: false, error: 'This promo code has expired' });
+                  case 'cap_reached':
+                      return res.status(400).json({ success: false, error: 'This promo code has reached its maximum redemptions' });
+                  case 'already_redeemed':
+                      return res.status(400).json({ success: false, error: 'You have already redeemed this code' });
+                  case 'account_required':
+                  case 'account_not_found':
+                      return res.status(401).json({ success: false, error: 'Invalid token' });
+                  default:
+                      console.warn('[Promo] claim failed:', claim.error?.message || claim.error);
+                      return res.status(503).json({ success: false, error: 'Promo code is busy - please retry' });
               }
-              throw redeemInsertErr;
           }
 
-          // ── APPLY REWARD (after a use of the code is taken, below) ──
+          const promo = {
+              id: claim.promoCodeId,
+              code: claim.code,
+              description: claim.description,
+              reward_type: claim.rewardType,
+              reward_value: claim.rewardValue,
+          };
           const reward = {
               type: promo.reward_type,
               value: promo.reward_value,
@@ -115,51 +95,9 @@ export default async function handler(req, res) {
               description: promo.description
           };
 
-          // Helper: roll back the redemption row so the user can retry.
-          // Without this, the unique constraint on (promo_code_id, user_id)
-          // would block retries forever after a transient failure.
-          const rollbackRedemption = async (label) => {
-              try {
-                  // The comment above states exactly why the row count matters
-                  // here: the unique constraint on (promo_code_id, user_id)
-                  // blocks retries forever if this row survives. A zero-row
-                  // delete leaves the user permanently unable to redeem a code
-                  // they were never given the reward for.
-                  const { data: rolledBack, error: err_promo_code_redemptions_h7gtb } = await getSupabase()
-                    .from('promo_code_redemptions')
-                    .delete()
-                      .eq('promo_code_id', promo.id)
-                      .eq('user_id', user.id)
-                      .select('id');
-                  if (err_promo_code_redemptions_h7gtb) console.error(`[promo] CRITICAL rollback FAILED (${label}) - user ${user.id} can never retry code ${promo.id}:`, err_promo_code_redemptions_h7gtb.message);
-                  else if (!rolledBack || rolledBack.length === 0) console.error(`[promo] CRITICAL rollback matched ZERO rows (${label}) - the redemption row survives, so user ${user.id} can never retry code ${promo.id}`);
-              } catch (rbErr) {
-                  console.warn(`[Promo] Rollback delete failed (${label}):`, rbErr?.message || rbErr);
-              }
-          };
-
-          // ── TAKE ONE USE OF THE CODE, BEFORE ANYTHING IS GRANTED ──
-          // The cap was compared above against a value read earlier and the
-          // counter was written at the very end, so several accounts arriving
-          // together all passed and all were paid (2026-12-10, WH-D4). One
-          // conditional UPDATE decides it now: see promoRedemption.js.
-          const use = await claimPromoCodeUse(getSupabase(), promo);
-          if (!use.ok) {
-              await rollbackRedemption(`no use available: ${use.reason}`);
-              if (use.reason === 'cap_reached') {
-                  return res.status(400).json({ success: false, error: 'This promo code has reached its maximum redemptions' });
-              }
-              if (use.reason === 'inactive') {
-                  return res.status(400).json({ success: false, error: 'This promo code is no longer active' });
-              }
-              if (use.reason === 'error') console.warn('[Promo] use claim failed:', use.error?.message || use.error);
-              return res.status(503).json({ success: false, error: 'Promo code is busy - please retry' });
-          }
-          // A reward that cannot be applied gives the use back with the row.
-          const undoRedemption = async (label) => {
-              await rollbackRedemption(label);
-              await releasePromoCodeUse(getSupabase(), promo.id, label);
-          };
+          // A reward that cannot be applied gives the claim back (the row and
+          // the use, in one transaction), so the player can retry.
+          const undoRedemption = (label) => releasePromoCode(getSupabase(), promo.id, user.id, label);
 
           if (promo.reward_type === 'diamonds') {
               // BUG #264 FIX: Use atomic RPC instead of read-modify-write
@@ -172,13 +110,8 @@ export default async function handler(req, res) {
               });
 
               if (diamondErr) {
-                  // The previous "fallback" was a retry of the SAME RPC, which is
-                  // essentially never useful — if the first call failed for a real
-                  // reason (RLS, deadlock), the second will too. Roll back the
-                  // redemption row so the user can retry instead of being locked
-                  // out by the unique constraint.
                   await undoRedemption('diamond credit failed');
-                  console.warn('[Promo] Diamond RPC failed (rolled back so user can retry):', diamondErr);
+                  console.warn('[Promo] Diamond RPC failed (released so user can retry):', diamondErr);
                   return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
               }
 
@@ -187,15 +120,12 @@ export default async function handler(req, res) {
               // Extend or create VIP: the days are added to the later of now
               // and the current expiry, and a lifetime membership is left as
               // it is (grantVipUntil never moves the date earlier).
-              // The redemption row is already committed, so a miss here would
-              // burn the user's code and grant nothing: it takes the
-              // rollback-and-fail path rather than being reported as success.
               const vipGrant = await grantVipUntil(getSupabase(), user.id, { extendDays: promo.reward_value });
               const vipErr = vipGrant.ok ? null : vipGrant.error;
 
               if (vipErr) {
                   await undoRedemption('vip_days update failed');
-                  console.warn('[Promo] vip_days update failed (rolled back so user can retry):', vipErr);
+                  console.warn('[Promo] vip_days update failed (released so user can retry):', vipErr);
                   return res.status(500).json({ success: false, error: 'Failed to activate VIP - please retry' });
               }
 
@@ -210,7 +140,7 @@ export default async function handler(req, res) {
 
               if (trialErr) {
                   await undoRedemption('free_trial update failed');
-                  console.warn('[Promo] free_trial update failed (rolled back so user can retry):', trialErr);
+                  console.warn('[Promo] free_trial update failed (released so user can retry):', trialErr);
                   return res.status(500).json({ success: false, error: 'Failed to activate trial - please retry' });
               }
 
@@ -220,21 +150,10 @@ export default async function handler(req, res) {
               reward.message = `${promo.reward_value}% Commander discount applied!`;
           }
 
-          // ── Redemption already recorded above (atomic insert) ──
-          // Update with reward details
-          // Record of what was actually granted. Not fatal -- the reward has
-          // already been applied -- but a miss means the audit row does not say
-          // what the user received.
-          const { data: rewardRows, error: err_promo_code_redemptions_ufo99 } = await getSupabase()
-            .from('promo_code_redemptions')
-            .update({ reward_applied: reward })
-              .eq('promo_code_id', promo.id)
-              .eq('user_id', user.id)
-              .select('id');
-          if (err_promo_code_redemptions_ufo99) console.error('[promo] reward_applied write failed:', err_promo_code_redemptions_ufo99.message);
-          else if (!rewardRows || rewardRows.length === 0) console.error('[promo] reward_applied write matched ZERO rows for code', promo.id, 'user', user.id);
-
-          // The use was counted before the reward (claimPromoCodeUse above).
+          // What was granted goes on the redemption row the claim created.
+          // Once it is there the release refuses, so a paid redemption is
+          // never given back.
+          await recordRewardApplied(getSupabase(), claim.redemptionId, reward);
 
           return res.status(200).json({
               success: true,
