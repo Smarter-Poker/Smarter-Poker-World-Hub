@@ -68,7 +68,7 @@ try {
  await page.evaluate(()=>window.showFixture('card'));await text('Fixture Club Owes Fixture Union');await text('250.00');await click('Mark As Paid');await click('Confirm 250.00 Chips Received From Fixture Club');await text('kingfish Confirmed 250.00 Chips Received');await text('Fixture Club Paid Fixture Union');
  await text('Nothing Owed');
  await page.click('[data-receipt-details] summary');await text('Reference: A-72');await click('Correct Receipt');
- const fields=await page.$$('form[aria-label="Correct Receipt"] input');await fields[0].click({clickCount:3});await fields[0].type('100');await fields[1].type('Duplicate entry');
+ const fields=await page.$$('form[aria-label="Correct Receipt"] input');await fields[0].click({count:3});await fields[0].type('100');await fields[1].type('Duplicate entry');
  await text('Remaining After Correction: 150.00 Chips');await click('Confirm Correction');await text('Correction Unconfirmed');await click('Retry Correction');
  await text("You're Owed 150.00 Chips");await text('Corrected To 100.00 Chips');await text('Duplicate entry');assert.equal(attempts.length,2);
  viewerSide='payer';await page.evaluate(()=>window.showFixture('card',2));await text('You Owe 150.00 Chips');

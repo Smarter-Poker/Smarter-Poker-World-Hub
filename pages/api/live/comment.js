@@ -154,12 +154,12 @@ export default async function handler(req, res) {
 
     if (insertErr) {
       console.warn('[/api/live/comment] Insert error:', insertErr.message);
-      return res.status(500).json({ error: insertErr.message });
+      return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
     }
 
     return res.json({ success: true, comment });
   } catch (err) {
     console.warn('[/api/live/comment] Error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }

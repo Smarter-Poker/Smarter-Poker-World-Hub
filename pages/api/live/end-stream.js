@@ -119,7 +119,7 @@ export default async function handler(req, res) {
       
       if (postDelErr) {
         console.warn('[end-stream] social_posts delete error:', postDelErr.message);
-        return res.status(500).json({ error: postDelErr.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
       }
       if (stream.video_url) {
         const path = stream.video_url.split('/live-recordings/')[1];
@@ -137,7 +137,7 @@ export default async function handler(req, res) {
         .eq('id', stream_id);
       if (streamDeleteErr) {
         console.warn('[end-stream] live_streams delete error:', streamDeleteErr.message);
-        return res.status(500).json({ error: streamDeleteErr.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
       }
       return res.json({ success: true, action: 'deleted' });
     }
@@ -159,7 +159,7 @@ export default async function handler(req, res) {
         .eq('id', stream_id);
       if (saveStreamErr) {
         console.warn('[end-stream] live_streams save update error:', saveStreamErr.message);
-        return res.status(500).json({ error: saveStreamErr.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
       }
 
       // Best-effort: only stamp ended_at if force_end hasn't already written it —
@@ -256,7 +256,7 @@ export default async function handler(req, res) {
         .eq('id', stream_id);
       if (postStreamErr) {
         console.warn('[end-stream] live_streams post update error:', postStreamErr.message);
-        return res.status(500).json({ error: postStreamErr.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
       }
 
       // Best-effort: stamp ended_at only if force_end hasn't already written it.
@@ -288,7 +288,7 @@ export default async function handler(req, res) {
 
       if (forceEndErr) {
         console.warn('[end-stream] force_end update error:', forceEndErr.message);
-        return res.status(500).json({ error: forceEndErr.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
       }
 
       return res.json({ success: true, action: 'force_ended' });
@@ -297,6 +297,6 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid action. Use: post, save, delete, or force_end' });
   } catch (err) {
     console.warn('[end-stream] error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }

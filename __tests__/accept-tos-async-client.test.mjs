@@ -151,7 +151,9 @@ test('sibling client imports also wait for the asynchronous module', () => {
     'pages/api/club-arena/public-clubs.js',
     'pages/api/club-arena/union-invoice.js',
     'pages/api/poker/engine/seat.js',
-    'pages/api/poker/engine/tables.js',
+    // pages/api/poker/engine/tables.js left this list on 2026-12-10: its
+    // create and close methods are retired (410) and it no longer opens a
+    // database client. See __tests__/engine-table-writes-are-retired.test.mjs.
   ]) {
     const source = readFileSync(file, 'utf8');
     assert.doesNotMatch(source, /require\([^\n]*supabaseServerClient/, file);

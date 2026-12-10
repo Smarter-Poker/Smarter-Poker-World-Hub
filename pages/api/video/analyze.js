@@ -66,6 +66,8 @@ async function fetchYouTubeTranscript(videoId) {
     }
 }
 
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
 function formatTimestamp(seconds) {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
@@ -154,15 +156,30 @@ export default async function handler(req, res) {
           if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
       }
 
-      const { videoId, title, forceRefresh } = req.query;
+      const { videoId, forceRefresh } = req.query;
 
       if (!videoId) {
           return res.status(400).json({ success: false, error: 'videoId is required' });
       }
+      // videoId is written into three outbound URLs and is the key of a cache
+      // every player reads, so it must be a YouTube id and nothing else.
+      if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID_RE.test(videoId)) {
+          return res.status(400).json({ success: false, error: 'Invalid YouTube video ID' });
+      }
+
+      // video_analysis holds ONE row per video, served to everyone. Until
+      // 2026-12-10 any signed-in caller could send forceRefresh and a title of
+      // their own: the model was prompted with that title and the answer
+      // replaced the shared row (and each call was a paid generation). A
+      // signed-in caller now gets the stored analysis, or one generated for a
+      // video that is in the library, under the library's own title. Only the
+      // scheduled job may regenerate or name a title.
+      const refresh = isCron && Boolean(forceRefresh);
+      let title = isCron && typeof req.query.title === 'string' ? req.query.title : '';
 
       try {
           // Check if we already have cached analysis
-          if (!forceRefresh) {
+          if (!refresh) {
               const { data: cached } = await getSupabase()
                   .from('video_analysis')
                   .select('*')
@@ -179,6 +196,23 @@ export default async function handler(req, res) {
                   });
               }
           }
+
+          if (!isCron) {
+              const { data: libraryVideo, error: libraryError } = await getSupabase()
+                  .from('video_library_videos')
+                  .select('title')
+                  .eq('youtube_video_id', videoId)
+                  .limit(1)
+                  .maybeSingle();
+              if (libraryError) {
+                  return res.status(503).json({ success: false, error: 'Video analysis is temporarily unavailable' });
+              }
+              if (!libraryVideo) {
+                  return res.status(404).json({ success: false, error: 'Video is not in the library' });
+              }
+              title = typeof libraryVideo.title === 'string' ? libraryVideo.title : '';
+          }
+          title = title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
 
           // Fetch transcript
           const transcript = await fetchYouTubeTranscript(videoId);

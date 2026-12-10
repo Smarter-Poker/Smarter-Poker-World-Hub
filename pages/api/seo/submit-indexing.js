@@ -9,7 +9,12 @@
  * 2. Google Indexing API (URL_UPDATED / URL_DELETED)
  *
  * Security:
- *   Guarded by Bearer secret (INDEXING_WEBHOOK_SECRET, CRON_SECRET, or SUPABASE_SERVICE_ROLE_KEY).
+ *   Guarded by a Bearer secret: INDEXING_WEBHOOK_SECRET or CRON_SECRET,
+ *   compared in constant time. The service-role key is not accepted as a
+ *   password (it must never travel in a request to this app). A deployment
+ *   (production or preview) always needs the secret; an unauthenticated call
+ *   is answered only on a developer machine or in CI, and only as a dry run.
+ *   Only smarter.poker URLs are submitted.
  *
  * Body payload:
  *   {
@@ -21,7 +26,49 @@
  *   }
  */
 import { submitToIndexNow, submitToGoogleIndexing, SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
+import crypto from 'node:crypto';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
+
+function presentedSecretIsValid(token) {
+  if (!token) return false;
+  const secrets = [process.env.INDEXING_WEBHOOK_SECRET, process.env.CRON_SECRET]
+    .filter((value) => typeof value === 'string' && value.length > 0);
+  // Digests of equal length, so the comparison leaks neither the secret nor
+  // its length. Every configured secret is compared; none short-circuits.
+  const key = crypto.randomBytes(32);
+  const digest = (value) => crypto.createHmac('sha256', key).update(String(value)).digest();
+  const presented = digest(token);
+  let ok = false;
+  for (const secret of secrets) {
+    if (crypto.timingSafeEqual(presented, digest(secret))) ok = true;
+  }
+  return ok;
+}
+
+function isDeployedRuntime() {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL_ENV) || Boolean(process.env.VERCEL);
+}
+
+function requestedDryRun(rawBody) {
+  try {
+    const body = typeof rawBody === 'string' ? JSON.parse(rawBody || '{}') : (rawBody || {});
+    return body.dry_run === true;
+  } catch {
+    return false;
+  }
+}
+
+/** An absolute URL is submitted only when it is on this site. */
+function onSiteUrl(value) {
+  if (typeof value !== 'string' || !value) return null;
+  if (!/^https?:/i.test(value)) return `${SITE_ORIGIN}${value.startsWith('/') ? '' : '/'}${value}`;
+  try {
+    const parsed = new URL(value);
+    return parsed.origin === SITE_ORIGIN ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -30,20 +77,18 @@ export default async function handler(req, res) {
   }
 
   // Authorize caller
-  const authHeader = req.headers.authorization || '';
+  const authHeader = typeof req.headers?.authorization === 'string' ? req.headers.authorization : '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const isAuthorized = presentedSecretIsValid(token);
 
-  const validSecrets = [
-    process.env.INDEXING_WEBHOOK_SECRET,
-    process.env.CRON_SECRET,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-  ].filter(Boolean);
+  // Without the secret, nothing is sent anywhere: a dry run on a machine that
+  // is not a deployment is the only thing answered. Until 2026-12-10 every
+  // preview deployment skipped this check entirely, so anyone who could reach
+  // a preview URL could spend the Google Indexing quota or send URL_DELETED.
+  const dryRunRequested = requestedDryRun(req.body);
+  const isLocalDryRun = !isDeployedRuntime() && dryRunRequested;
 
-  const isAuthorized = validSecrets.length > 0 && validSecrets.includes(token);
-  // Also allow in dev/test when explicitly requested with dry_run
-  const isDevOrTest = process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview';
-
-  if (!isAuthorized && !isDevOrTest) {
+  if (!isAuthorized && !isLocalDryRun) {
     return res.status(401).json({ error: 'Unauthorized: Valid Bearer Secret Required' });
   }
 
@@ -108,8 +153,8 @@ export default async function handler(req, res) {
 
     // Deduplicate and normalize
     const targetUrls = rawUrls
+      .map(onSiteUrl)
       .filter(Boolean)
-      .map((u) => (u.startsWith('http') ? u : `${SITE_ORIGIN}${u.startsWith('/') ? '' : '/'}${u}`))
       .filter((u, idx, arr) => arr.indexOf(u) === idx);
 
     if (targetUrls.length === 0) {

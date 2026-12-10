@@ -700,6 +700,13 @@ import './push-health-alert-positive-evidence.test.mjs';
 import './push-delivery-receipt-route.test.mjs';
 import './push-worker-device-receipt.test.mjs';
 
+// 2026-12-10 (lane WH-D3): a route wrapped with withAdminSecondFactor is
+// admin-only unless it is on the pinned list of staff routes; every wrapped
+// route is run to show its legitimate callers still get in.
+import './admin-wrapper-requires-the-admin-role.law.test.mjs';
+// Unknown is refused (503) and identity comes from the verified token.
+import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.
 import './venue-page-actions-reach-the-person.test.mjs';
@@ -774,6 +781,9 @@ import './hand-clip-mode-row-migration.test.mjs';
 import './hand-clip-render-lib.test.mjs';
 import './render-hand-clips-cron.test.mjs';
 import './hand-clip-config.test.mjs';
+// 2026-12-10: the route's real browser launch and one real clip (opt-in:
+// HAND_CLIP_REAL_RENDER=1; the default run only loads the driver).
+import './hand-clip-real-render.test.mjs';
 // Phase 8 video learning: approved-only semantic/full-text search, owner-only
 // study continuity, and service-owned bot-resistant organic measurement.
 import './video-learning-discovery-phase8-migration.test.mjs';
@@ -1418,6 +1428,18 @@ import './admin-route-secrets-are-constant-time.test.mjs';
 import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 // 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
 import './reddit-start-unproven-email-backfill-selection.test.mjs';
+// 2026-12-10 (WH-D2 route audit, n to z): the central reward door pays only the action it verifies itself.
+import './rewards-claim-pays-only-what-it-verifies.test.mjs';
+// 2026-12-10 (WH-D2): no signed-in account can create or close a table, or place one in a club, through the legacy engine routes.
+import './engine-table-writes-are-retired.test.mjs';
+// 2026-12-10 (WH-D2): the article proxy sandboxes every content type that can run script.
+import './proxy-sandboxes-active-content.test.mjs';
+// 2026-12-10 (WH-D2): the indexing webhook needs its secret on every deployment and submits only this site's URLs.
+import './indexing-webhook-needs-its-secret-on-every-deployment.test.mjs';
+// 2026-12-10 (WH-D2): Open Graph cards fetch a logo only from the platform's image hosts.
+import './og-cards-fetch-only-platform-image-hosts.test.mjs';
+// 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
+import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
