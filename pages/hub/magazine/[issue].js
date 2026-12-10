@@ -634,6 +634,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
         <article
             id={`reader-page-${page.pageNumber}`}
             style={{
+                scrollMarginTop: 'calc(clamp(58px, 10.2vw, 168px) + 8px)',
                 background: '#0b1520',
                 border: '1px solid #1b2c3d',
                 borderRadius: 0,
@@ -1567,6 +1568,27 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
 
     const currentSpreadPreloadUrls = useMemo(() => spreadMainImageUrls(currentSpread).slice(0, 4), [currentSpread]);
 
+    // Switching to Reader View keeps the reader's place: it opens on the article
+    // for the page they were looking at, not at the top of the issue.
+    const readerScrollTargetRef = useRef(0);
+    const openReaderAtCurrentPage = useCallback(() => {
+        readerScrollTargetRef.current = clampPageNumber(activePageRef.current, maxPageCount) || 1;
+        setViewMode('reader');
+    }, [maxPageCount]);
+
+    useEffect(() => {
+        if (viewMode !== 'reader' || !readerScrollTargetRef.current || typeof document === 'undefined') return;
+        const target = readerScrollTargetRef.current;
+        readerScrollTargetRef.current = 0;
+        if (target <= 1) return;
+        let best = null;
+        for (const el of document.querySelectorAll('[id^="reader-page-"]')) {
+            const n = Number(el.id.slice('reader-page-'.length));
+            if (Number.isFinite(n) && n <= target && (!best || n > best.n)) best = { n, el };
+        }
+        if (best) best.el.scrollIntoView({ block: 'start' });
+    }, [viewMode]);
+
     const jumpToPageNumber = useCallback(
         (pageNum) => {
             const target = clampPageNumber(pageNum, maxPageCount) || 1;
@@ -2109,7 +2131,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         </button>
                         <button
                             type="button"
-                            onClick={() => setViewMode('reader')}
+                            onClick={openReaderAtCurrentPage}
                             style={{
                                 background: viewMode === 'reader' ? '#4fc1b3' : '#102131',
                                 color: viewMode === 'reader' ? '#05070a' : '#ffffff',
@@ -2636,7 +2658,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             <span>Tip: Reader View Is Easier To Read On A Phone</span>
                             <button
                                 type="button"
-                                onClick={() => setViewMode('reader')}
+                                onClick={openReaderAtCurrentPage}
                                 style={{
                                     flexShrink: 0,
                                     background: '#4fc1b3',

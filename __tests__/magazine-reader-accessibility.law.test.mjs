@@ -18,6 +18,8 @@
  *       above its own headline) are decorative, and brief titles are h3 under the
  *       page's h2, so no heading level is skipped.
  *   A6: twitter:description is a name meta, like the other twitter tags.
+ *   A7: Switching to Reader View (toolbar or phone tip) opens on the article for
+ *       the page being read, below the sticky header, not at the top of the issue.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,4 +70,13 @@ test('A6: twitter:description uses name', () => {
     assert.doesNotMatch(reader, /property="twitter:/);
     const index = fs.readFileSync(path.join(root, 'pages/hub/magazine/index.js'), 'utf8');
     assert.doesNotMatch(index, /property="twitter:/);
+});
+
+test('A7: Reader View opens at the page being read', () => {
+    assert.match(reader, /const openReaderAtCurrentPage = useCallback\(/);
+    const uses = reader.match(/onClick=\{openReaderAtCurrentPage\}/g) || [];
+    assert.equal(uses.length, 2, 'the toolbar button and the phone tip both keep the place');
+    assert.doesNotMatch(reader, /onClick=\{\(\) => setViewMode\('reader'\)\}/);
+    assert.match(reader, /n <= target && \(!best \|\| n > best\.n\)/);
+    assert.match(reader, /id=\{`reader-page-\$\{page\.pageNumber\}`\}\s+style=\{\{\s+scrollMarginTop:/);
 });
