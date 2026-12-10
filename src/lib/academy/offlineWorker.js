@@ -5,19 +5,33 @@ async function academyReaderOfflineFallback({ request }) {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return undefined;
   const isDocument = /^\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\/?$/.test(url.pathname);
   const isData = /^\/_next\/data\/[^/]+\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\.json$/.test(url.pathname);
-  if (!isDocument && !isData && !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|academy\/clips\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return undefined;
-  if (url.pathname.startsWith('/academy/clips/')) {
-    const cached = await (await caches.open('sp-academy-videos-v1')).match(url.href);
+  const isMedia = /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname);
+  if (!isDocument && !isData && !isMedia && !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return undefined;
+  if (isMedia) {
+    // Lesson videos, posters, captions and transcripts: the phase video cache,
+    // then any completely saved chapter. A video seek asks for a byte range;
+    // answer it from the saved file with 206 Partial Content.
+    let cached = await (await caches.open('sp-academy-videos-v1')).match(url.href);
+    if (!cached) {
+      for (const name of await caches.keys()) {
+        if (!name.startsWith('sp-academy-reader-v2:')) continue;
+        const pack = await caches.open(name);
+        if (!await pack.match('/__academy_offline_ready__')) continue;
+        cached = await pack.match(url.href);
+        if (cached) break;
+      }
+    }
     const range = request.headers.get('Range');
     if (!cached || !range) return cached;
-    const limits = /^bytes=(\d*)-(\d*)$/.exec(range);
+    const limits = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
     if (!limits || (!limits[1] && !limits[2])) return undefined;
     const data = await cached.blob();
+    const type = data.type || cached.headers.get('Content-Type') || 'application/octet-stream';
     const start = limits[1] ? Number(limits[1]) : Math.max(0, data.size - Number(limits[2]));
     const end = limits[1] && limits[2] ? Math.min(data.size - 1, Number(limits[2])) : data.size - 1;
     if (end < start || start >= data.size) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + data.size } });
     return new Response(data.slice(start, end + 1), { status: 206, headers: {
-      'Accept-Ranges': 'bytes', 'Content-Type': data.type, 'Content-Range': 'bytes ' + start + '-' + end + '/' + data.size,
+      'Accept-Ranges': 'bytes', 'Content-Type': type, 'Content-Range': 'bytes ' + start + '-' + end + '/' + data.size,
       'Content-Length': String(end - start + 1),
     } });
   }

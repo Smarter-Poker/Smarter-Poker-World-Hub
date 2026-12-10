@@ -2,13 +2,23 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { chromium, devices } from 'playwright';
 import { readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
+import { ACADEMY_QA_PURPOSE, assertIsolatedAcademyLearnerId } from './academy-qa-learner.mjs';
 
-export async function verifyLiveAcademy({ origin, expectedSha, state, output, auditUserId, full = false }) {
+// Every lesson, attempt, lab run and reward written here belongs to the
+// isolated qualification learner (academy-qa-learner.mjs), never a person.
+export async function verifyLiveAcademy({ origin, expectedSha, state, output, auditUserId, learner = null, full = false }) {
+  assertIsolatedAcademyLearnerId(auditUserId);
+  if (!learner || learner.fixture !== 'academy-qualification' || learner.userId !== auditUserId) {
+    throw new Error('Academy verification requires the isolated qualification learner');
+  }
   const base = 'https://smarter.poker';
   const verifyIdentity = () => readDeploymentIdentity(base, expectedSha, { expectedDeploymentOrigin: origin });
   const deployment = await verifyIdentity();
   const browser = await chromium.launch();
-  const report = { expectedSha, deployment, checks: [], browserFailures: [], status: 'incomplete' };
+  // The learner's evidence is kept apart from any person's: its id, purpose and
+  // its own reward ledger (read back at the end) are named in the receipt.
+  const report = { expectedSha, deployment, learner: { purpose: ACADEMY_QA_PURPOSE, userId: auditUserId },
+    checks: [], browserFailures: [], status: 'incomplete' };
   const saveEvidence = () => writeFile(output, JSON.stringify(report, null, 2));
   try {
     for (const width of [390, 1280]) {
@@ -177,6 +187,18 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         const missing = lessons.filter(lesson => !receivedLessonViews.has(lesson.id)).map(lesson => lesson.id);
         report.telemetry = { acceptedLessonViews: lessons.length - missing.length, missing };
         assert.equal(report.telemetry.acceptedLessonViews, 100, 'Server must accept a view for each lesson');
+      }
+      if (mobile) {
+        // Read-only: the learner's own reward ledger, recorded as its evidence.
+        const rewards = await page.evaluate(async () => {
+          const token = JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || '';
+          const res = await fetch('/api/training/academy/rewards', { headers: { Authorization: `Bearer ${token}` } });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        });
+        assert.equal(rewards.status, 200);
+        assert.equal(rewards.body?.userId, auditUserId, 'reward evidence must belong to the isolated learner');
+        report.learner.rewards = { earnedCount: rewards.body.earnedCount, paidDiamonds: rewards.body.paidDiamonds,
+          owedDiamonds: rewards.body.owedDiamonds, ledgerComplete: rewards.body.ledgerComplete };
       }
       await context.close();
     }

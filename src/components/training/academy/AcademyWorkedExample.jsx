@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import AcademyCopy from './AcademyCopy';
+import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import lessonVideoClips from '../../../content/academy/lessonVideos.json';
 import { withClipLessonIds } from '../../../content/academy/lessonVideoLessons.mjs';
 import {
@@ -8,83 +8,59 @@ import {
   loadSpanishCaptionEntry,
   markVideoWatched,
 } from '../../../lib/academy/videoProgress';
+import { playerCopy } from '../../../lib/academy/lessonVideoPlayer.mjs';
 import styles from './AcademyLesson.module.css';
+
+// The shared lesson player (AcademyLessonVideoPlayer.jsx) brings speed,
+// captions in the course language, the transcript, retry, muted autoplay and
+// the narration/video coordination; it loads when the worked example opens.
+const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 
 const clips = withClipLessonIds(lessonVideoClips);
 const clipsByLesson = new Map(clips.flatMap(clip => clip.lessons.map(id => [id, clip])));
 
-function LessonVideo({ clip }) {
-  const video = useRef(null);
-  const [failed, setFailed] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const [captionLang, setCaptionLang] = useState('en');
-  const [esEntry, setEsEntry] = useState(null);
+/** A worked-example clip as a lesson player descriptor. */
+export function workedExampleMedia(clip, titleEs) {
+  return {
+    id: 'clip:' + clip.slug,
+    kind: 'lesson-clip',
+    title: { en: clip.title, ...(titleEs ? { es: titleEs } : {}) },
+    src: getClipAssetUrl(clip.slug, 'mp4'),
+    poster: getClipAssetUrl(clip.slug, 'webp'),
+    captions: { en: getClipAssetUrl(clip.slug, 'vtt'), es: getClipAssetUrl(clip.slug, 'es.vtt') },
+    transcript: { en: clip.transcript },
+  };
+}
+
+function LessonVideo({ clip, lang }) {
+  const [titleEs, setTitleEs] = useState(null);
   const [isWatched, setIsWatched] = useState(() => getWatchedVideoSlugs().has(clip.slug));
-
-  const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
-  const webpUrl = getClipAssetUrl(clip.slug, 'webp');
-  const enVttUrl = getClipAssetUrl(clip.slug, 'vtt');
+  const copy = playerCopy(lang);
 
   useEffect(() => {
-    setEsEntry(null);
-  }, [clip.slug]);
-
-  useEffect(() => {
-    if (captionLang !== 'es' || esEntry) return undefined;
+    if (lang !== 'es') return undefined;
     let cancelled = false;
     loadSpanishCaptionEntry(clip.slug).then((entry) => {
-      if (!cancelled) setEsEntry(entry);
+      if (!cancelled) setTitleEs(entry?.titleEs || null);
     });
     return () => { cancelled = true; };
-  }, [captionLang, clip.slug, esEntry]);
+  }, [lang, clip.slug]);
 
   useEffect(() => {
     setIsWatched(getWatchedVideoSlugs().has(clip.slug));
     if (typeof window === 'undefined') return undefined;
-    const handleWatched = () => {
-      setIsWatched(getWatchedVideoSlugs().has(clip.slug));
-    };
+    const handleWatched = () => setIsWatched(getWatchedVideoSlugs().has(clip.slug));
     window.addEventListener('sp-academy-video-watched', handleWatched);
     return () => window.removeEventListener('sp-academy-video-watched', handleWatched);
   }, [clip.slug]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const handleMediaPlay = (event) => {
-      const source = event?.detail?.source;
-      const slug = event?.detail?.slug;
-      const isCompetingMedia = source === 'tts' || (source === 'video' && slug !== clip.slug);
-      if (isCompetingMedia && video.current && !video.current.paused) {
-        video.current.pause();
-      }
-    };
-    window.addEventListener('sp-academy-media-play', handleMediaPlay);
-    return () => window.removeEventListener('sp-academy-media-play', handleMediaPlay);
-  }, [clip.slug]);
-
-  const applyPlaybackSpeed = (next) => {
-    setSpeed(next);
-    if (video.current) {
-      video.current.playbackRate = next;
-      video.current.defaultPlaybackRate = next;
-    }
-  };
-
-  const activeTranscript =
-    captionLang === 'es' && Array.isArray(esEntry?.transcriptEs) && esEntry.transcriptEs.length > 0
-      ? esEntry.transcriptEs
-      : clip.transcript;
-
-  const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
-  const activeTrackSrc = captionLang === 'es' ? staticEsVttUrl : enVttUrl;
-  const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
-  const activeTrackLabel = captionLang === 'es' ? 'Español' : 'English';
+  const media = useMemo(() => workedExampleMedia(clip, titleEs), [clip, titleEs]);
 
   return (
     <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <p style={{ margin: 0, fontSize: 14 }}>
-          <strong>{captionLang === 'es' && esEntry?.titleEs ? esEntry.titleEs : clip.title}</strong> · {clip.seconds}s
+          <strong>{lang === 'es' && titleEs ? titleEs : clip.title}</strong> · {clip.seconds}s
         </p>
         {isWatched && (
           <span
@@ -98,113 +74,23 @@ function LessonVideo({ clip }) {
               fontWeight: 800,
             }}
           >
-            Watched
+            {copy.watched}
           </span>
         )}
       </div>
-      <video
-        ref={video}
-        controls
-        playsInline
-        preload="none"
-        poster={webpUrl}
-        aria-label={captionLang === 'es' && esEntry?.titleEs ? esEntry.titleEs : clip.title}
-        onLoadedMetadata={() => {
-          if (video.current) {
-            video.current.playbackRate = speed;
-            video.current.defaultPlaybackRate = speed;
-          }
-        }}
-        onPlay={() => {
-          if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-            window.dispatchEvent(
-              new CustomEvent('sp-academy-media-play', { detail: { source: 'video', slug: clip.slug } }),
-            );
-          }
-        }}
+      <AcademyLessonVideoPlayer
+        media={media}
+        lang={lang}
         onEnded={() => {
           markVideoWatched(clip.slug);
           setIsWatched(true);
         }}
-        onError={() => setFailed(true)}
-        style={{
-          width: '100%',
-          height: 'auto',
-          maxHeight: '65svh',
-          aspectRatio: '660 / 864',
-          borderRadius: 8,
-          background: '#08111c',
-        }}
-      >
-        <source src={mp4Url} type="video/mp4" onError={() => setFailed(true)} />
-        <track
-          key={activeTrackLang}
-          onLoad={event => { event.currentTarget.track.mode = 'showing'; }}
-          kind="captions"
-          src={activeTrackSrc}
-          srcLang={activeTrackLang}
-          label={activeTrackLabel}
-          default
-        />
-      </video>
-      {failed ? (
-        <p role="status" style={{ margin: 0, fontSize: 13 }}>
-          The Clip Could Not Load. Read Its Transcript Below.
-        </p>
-      ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
-            Playback Speed
-            <select
-              value={speed}
-              onChange={(event) => applyPlaybackSpeed(Number(event.target.value))}
-              style={{
-                minHeight: 44,
-                fontSize: 16,
-                fontFamily: 'inherit',
-                color: 'inherit',
-                background: '#102438',
-                borderRadius: 6,
-                border: '1px solid rgba(148, 163, 184, 0.35)',
-                padding: '0 8px',
-              }}
-            >
-              {[0.75, 1, 1.25, 1.5].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
-            </select>
-          </label>
-          <button
-            type="button"
-            aria-pressed={captionLang === 'es'}
-            onClick={() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-            style={{
-              minHeight: 44,
-              padding: '0 12px',
-              borderRadius: 6,
-              border: captionLang === 'es' ? '1px solid #38BDF8' : '1px solid rgba(148, 163, 184, 0.35)',
-              background: captionLang === 'es' ? 'rgba(56, 189, 248, 0.18)' : '#102438',
-              color: captionLang === 'es' ? '#7DD3FC' : '#E2E8F0',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {captionLang === 'es' ? 'Español Active (Switch To English)' : 'English / Español'}
-          </button>
-        </div>
-      )}
-      <details className={styles.disclosure} open={failed || undefined}>
-        <summary>
-          {captionLang === 'es' ? 'Read The Transcript (Español)' : 'Read The Transcript'}
-        </summary>
-        {activeTranscript.map((line, idx) => (
-          <p key={`${clip.slug}-${captionLang}-${idx}`}><AcademyCopy text={line} /></p>
-        ))}
-      </details>
+      />
     </div>
   );
 }
 
-export default function AcademyWorkedExample({ lessonId, children }) {
+export default function AcademyWorkedExample({ lessonId, lang = 'en', children }) {
   const clip = clipsByLesson.get(lessonId);
   const [open, setOpen] = useState(false);
 
@@ -217,7 +103,7 @@ export default function AcademyWorkedExample({ lessonId, children }) {
       if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
     }}>
       {children}
-      {clip && open && <LessonVideo key={clip.slug} clip={clip} />}
+      {clip && open && <LessonVideo key={clip.slug} clip={clip} lang={lang} />}
     </details>
   );
 }

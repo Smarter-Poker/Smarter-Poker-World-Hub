@@ -59,13 +59,19 @@ test('a missing lesson, stale build, or login HTML cannot yield an offline recei
   mockGlobal(t, 'window', { __NEXT_DATA__: { buildId: build } });
   mockGlobal(t, 'caches', { open: async () => ({ match: async () => null }) });
   let manifestBuild = 'stale';
+  let headerSettings;
   mockGlobal(t, 'fetch', async (url, options) => {
     assert.equal(options.credentials, 'omit');
-    if (url.endsWith('.json')) return Response.json({ buildId: manifestBuild, assets: ['/_next/static/app.js'] });
+    if (url.endsWith('.json')) return Response.json({ buildId: manifestBuild, assets: ['/_next/static/app.js'], headerSettings });
     return new Response('Sign in to continue', { headers: { 'content-type': 'text/plain' } });
   });
   await assert.rejects(downloadReaderPack(phase, lessons), /Build Changed/);
   manifestBuild = build;
+  // A build whose manifest does not carry the header settings menu cannot be saved for offline study.
+  await assert.rejects(downloadReaderPack(phase, lessons), /Settings Menu Is Missing/);
+  headerSettings = ['/_next/static/menu.js'];
+  await assert.rejects(downloadReaderPack(phase, lessons), /Settings Menu Is Missing/);
+  headerSettings = ['/_next/static/app.js'];
   await assert.rejects(downloadReaderPack(phase, lessons), /Could Not Save \/hub\/poker-academy/);
 });
 
@@ -76,7 +82,7 @@ test('eviction invalidates a chapter receipt and unfinished downloads cannot ser
     match: async key => paths.get(new URL(key, origin).pathname)?.clone() };
   mockGlobal(t, 'caches', { has: async key => key === cacheName, keys: async () => [cacheName], open: async () => cache });
   mockGlobal(t, 'self', { location: new URL(origin) });
-  const receipt = { version: 2, cacheName, files: [...paths.keys()] };
+  const receipt = { version: 2, cacheName, files: [...paths.keys()], headerSettingsFiles: ['/cards/hearts_a.png'] };
   const get = path => academyReaderOfflineFallback({ request: new Request(new URL(path, origin)) });
   assert.equal(await verifyReaderFiles(receipt), false);
   assert.equal(await get(route), undefined);

@@ -1,0 +1,21 @@
+{
+  "slug": "c2-rake-per-100",
+  "lessonId": "lesson-c2-a-4",
+  "title": {
+    "en": "What The Rake Takes Per 100 Hands",
+    "es": "Lo Que Se Lleva El Rake Cada 100 Manos"
+  },
+  "seconds": 20,
+  "en": [
+    "With 10% up to a cap of 5, a 40 pot pays 4 and a 120 pot pays 5.",
+    "A 1/2 table paying 3 per hand pays 150 big blinds every 100 hands.",
+    "Shared by 9 players, that is about 16.7 big blinds per 100 hands per seat.",
+    "A 100 + 12 tournament takes 10.7% of what you pay. A 200 + 15 event takes 7%."
+  ],
+  "es": [
+    "Con 10% hasta un tope de 5, un bote de 40 paga 4 y uno de 120 paga 5.",
+    "Una mesa de 1/2 que paga 3 por mano paga 150 ciegas grandes cada 100 manos.",
+    "Repartido entre 9 jugadores, son unas 16.7 ciegas grandes cada 100 manos por asiento.",
+    "Un torneo de 100 + 12 se queda con el 10.7% de lo que pagas. Uno de 200 + 15, con el 7%."
+  ]
+}

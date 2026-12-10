@@ -634,7 +634,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(previousPage(page)).toBeDisabled();
     await expect(nextPage(page)).toBeInViewport();
     await expect(screen(page, 'teaching')).toContainText(/number or letter is its rank/i);
-    await expect(screen(page, 'teaching').getByRole('img', { name: 'queen of spades' })).toBeInViewport();
+    await expect(screen(page, 'teaching').locator('[data-foundation]').getByRole('img', { name: 'queen of spades' })).toBeInViewport();
     await expect(page.getByRole('navigation', { name: 'Poker Academy', exact: true })).toBeHidden();
     await expect(page.getByRole('region', { name: 'How to begin this lesson' })).toBeHidden();
     await expect(page.getByRole('group', { name: 'Lesson steps' })).toBeHidden();
@@ -661,7 +661,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await clickGuestNext(page);
     await clickGuestNext(page);
     await expect(title).toHaveText('The Four Suits', { ignoreCase: true });
-    await expect(screen(page, 'teaching').getByRole('img', { name: /^queen of /i })).toHaveCount(4);
+    await expect(screen(page, 'teaching').locator('[data-foundation]').getByRole('img', { name: /^queen of /i })).toHaveCount(4);
     await previousPage(page).click();
     await expect(title).toHaveText('Reading Card Ranks', { ignoreCase: true });
   });
@@ -679,7 +679,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     const second = BASE + '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2';
     await gotoReady(page, first + '&step=last');
     await expect(page).toHaveURL(first);
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/meet the cards/i);
+    await expect(screen(page, 'teaching').getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
     await advanceLessonToCheck(page);
     expect(completed).toEqual([]);
     await checkChoices(page).nth(getLessonContent('lesson-1-1-1').quickCheck.answerIndex).click();
@@ -724,7 +724,10 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       await expect(teaching.getByRole('heading', { level: 1 })).toHaveText(matchingText(topic.title));
       const illustration = teaching.locator(`[data-foundation="${topic.id}"]`);
       await expect(illustration.getByRole('img')).toHaveCount(topic.examples.flatMap(example => example.cards).length);
-      await expect(teaching.locator('button[aria-pressed]')).toHaveCount(0);
+      // The page activity under the illustration legitimately has pressed
+      // buttons; the illustration itself stays a picture, not a control.
+      await expect(illustration.locator('button[aria-pressed]')).toHaveCount(0);
+      await expect(teaching.locator('[data-academy-activity]')).toHaveCount(1);
       const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
       await demo.click();
       const video = teaching.locator('video');
@@ -1620,14 +1623,14 @@ test.describe('First table touch path', () => {
     await page.getByRole('link', { name: 'Go To My Next Page' }).tap();
     await gotoReady(page, BASE + first + '&step=99');
     await expect(page).toHaveURL(BASE + first);
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/meet the cards/i);
+    await expect(screen(page, 'teaching').getByRole('heading', { level: 1 })).toHaveText(/meet the cards/i);
     await advanceGuestCheckpoint(nextPage(page), 'tap');
     await expect(page).toHaveURL(/step=2/);
     await gotoReady(page, BASE + first + '&step=last');
     await expect(page).toHaveURL(BASE + first + '&step=2');
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/reading card ranks/i);
+    await expect(screen(page, 'teaching').getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
     await page.reload();
-    await expect(screen(page, 'teaching').getByRole('heading')).toHaveText(/reading card ranks/i);
+    await expect(screen(page, 'teaching').getByRole('heading', { level: 1 })).toHaveText(/reading card ranks/i);
   });
 
   test('failed receipts, account switches and optional practice cannot award course progress', async ({ page, context }) => {
@@ -1750,18 +1753,20 @@ test('A lesson demonstration plays inline only when its worked example is opened
   const menu = await openCourseMenu(page);
   const summary = menu.locator('summary').filter({ hasText: /^Worked Example & Video$/i });
   await expect(summary).toBeVisible();
-  const video = page.locator('video[aria-label="One hand from deal to pot" i]');
+  const video = page.locator('video[aria-label^="One hand from deal to pot" i]');
   await expect(video).toHaveCount(0);
   expect(clipRequests).toEqual([]);
   await summary.click();
   await expect(video).toBeVisible();
-  await expect(video).toHaveAttribute('preload', 'none');
+  // The clip is mounted only when the worked example opens, so nothing is
+  // fetched before; once open it reads metadata only until Play.
+  await expect(video).toHaveAttribute('preload', 'metadata');
   await expect(video.locator('track[default]')).toHaveAttribute('kind', 'captions');
-  await page.getByText('Read The Transcript', { exact: true }).click();
+  await page.getByText('Transcript', { exact: true }).click();
   await expect(page.getByText(/A Round Disc Called The Dealer Button Marks The Dealer/)).toBeVisible();
   await video.evaluate(async (el: HTMLVideoElement) => { el.muted = true; await el.play(); });
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
-  await page.getByRole('combobox', { name: 'Playback Speed', exact: true }).selectOption('1.25');
+  await page.getByRole('combobox', { name: 'Speed', exact: true }).selectOption('1.25');
   expect(await video.evaluate((el: HTMLVideoElement) => el.playbackRate)).toBe(1.25);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length || 0)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -2233,7 +2238,7 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoReady(page, base + '/phase-1/course-1-4?lesson=lesson-1-4-1&step=8');
   const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
-  const takeaway = brief.getByRole('listitem');
+  const takeaway = brief.locator(':scope > ul').getByRole('listitem');
   await expect(takeaway).toHaveText(/small blind.*big blind/i);
   expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);
   expect(await brief.evaluate(el => el.getBoundingClientRect().bottom -
@@ -2242,7 +2247,8 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await page.setViewportSize({ width: 320, height: 568 });
   const lateLesson = base + '/phase-5/course-5-4?lesson=' + capstone;
   await gotoReady(page, lateLesson + '&step=3');
-  const formula = lessonReader(page).getByText(/12 of 46 unseen cards/i);
+  // The page's own worked formula, not the activity options that reuse it.
+  const formula = lessonReader(page).locator('figcaption').getByText(/12 of 46 unseen cards/i);
   await expect(formula).toBeVisible();
   await formula.scrollIntoViewIfNeeded();
   await expect(formula).toBeInViewport();
@@ -2304,8 +2310,12 @@ test.describe('Installed Academy reader', () => {
     await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
     await reader.getByRole('button', { name: /^Next\b/ }).click();
     await expect(reader.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
-    await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
+    // The page's own cards load offline, and so do the cards of its activity.
+    await expect.poll(() => reader.locator('[data-foundation] [data-arena-card] img').evaluateAll(cards =>
       cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(13);
+    const activityCards = reader.locator('[data-academy-activity] [data-arena-card] img');
+    await expect.poll(() => activityCards.evaluateAll(cards =>
+      cards.length > 0 && cards.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
     expect(await reader.evaluate(async () => {
       const stylesheet = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')?.href;
       const art = await fetch('/images/smarterdesign/chrome-readout.webp', { referrer: stylesheet, cache: 'reload' });

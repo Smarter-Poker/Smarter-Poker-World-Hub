@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { normalizeReaderPage } from './readerPage.mjs';
 import { readGuestReceipt, forgetGuestReceipt, latestGuestCompletion, readGuestItem, writeGuestItem } from './guestReaderReceipts.mjs';
 import { FIVE_PILLARS, ALL_LESSONS } from '../../content/academy/curriculum.js';
+import { normalizeActiveCourse } from './academyHeaderSettings.mjs';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
 export const CLUB_ARENA_TABLE_SETTINGS_KEY = 'club-arena-table-settings';
@@ -48,6 +49,9 @@ export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   soundMuted: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
   courseLang: 'en', // 'en' | 'es'
+  // The course chosen in the global header's Academy settings. A page that
+  // belongs to a course shows that course; this is used everywhere else.
+  activeCourse: 'course-1', // 'course-1' | 'course-2'
 });
 
 function getSafeBrowserStorage() {
@@ -222,6 +226,7 @@ export function loadAcademyPrefs() {
   const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
   const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
   const courseLang = normalizeCourseLangPref(raw.courseLang) || 'en';
+  const activeCourse = normalizeActiveCourse(raw.activeCourse) || 'course-1';
   return {
     fourColorDeck,
     colorBlindDeck,
@@ -229,6 +234,7 @@ export function loadAcademyPrefs() {
     soundMuted: Boolean(raw.soundMuted),
     lingoLang,
     courseLang,
+    activeCourse,
     ...(resolvedDeckUpdatedAt > 0 ? { deckStyleUpdatedAt: resolvedDeckUpdatedAt } : {}),
   };
 }
@@ -274,6 +280,7 @@ export function saveAcademyPrefs(patch = {}) {
     lingoLang:
       patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : prev.lingoLang,
     courseLang: normalizeCourseLangPref(safePatch.courseLang) || prev.courseLang,
+    activeCourse: normalizeActiveCourse(safePatch.activeCourse) || prev.activeCourse,
     ...(nextDeckStyleUpdatedAt > 0 ? { deckStyleUpdatedAt: nextDeckStyleUpdatedAt } : {}),
   };
   safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(next));

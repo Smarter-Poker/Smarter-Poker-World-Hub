@@ -1,5 +1,20 @@
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
+import { lessonActivityCardCodes } from '../../components/training/academy/teachingPageActivities.mjs';
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
+import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
+import { authoredActivityUrl, authoredKeyFor } from '../../content/academy/activities/authoredKey.mjs';
+import { AUTHORED_ACTIVITY_INDEX } from '../../content/academy/activities/authoredActivityCards.mjs';
+
+/** The authored activity files of a chapter's lessons, saved with the chapter so its activities work offline. */
+export function chapterActivityFiles(lessons) {
+  const files = new Set();
+  for (const lesson of Object.values(lessons || {})) {
+    const key = authoredKeyFor(lesson?.id);
+    const group = key ? AUTHORED_ACTIVITY_INDEX[key]?.group : null;
+    if (group) files.add(authoredActivityUrl(group));
+  }
+  return [...files].sort();
+}
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 const readyKey = '/__academy_offline_ready__';
@@ -13,18 +28,27 @@ export function validPackLessons(phaseId, lessons) {
   return true;
 }
 
+// Every card face the chapter's reader pages and page activities draw, in
+// both deck styles that use artwork. lessonActivityCardCodes covers the
+// generated activities and the hand-authored English and Spanish ones
+// (scenario tables and option cards included), so the Spanish reader is
+// covered too.
 export function chapterCardAssets(lessons) {
   const codes = new Set();
-  for (const lesson of Object.values(lessons)) for (const page of buildLessonReaderPages(lesson)) {
-    for (const example of page.examples || []) for (const card of example.cards) codes.add(card);
-    const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
-    for (const group of groups) for (const code of group || []) codes.add(code);
+  for (const lesson of Object.values(lessons)) {
+    const pages = buildLessonReaderPages(lesson);
+    for (const page of pages) {
+      for (const example of page.examples || []) for (const card of example.cards) codes.add(card);
+      const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
+      for (const group of groups) for (const code of group || []) codes.add(code);
+    }
+    for (const code of lessonActivityCardCodes(pages, lesson.id)) codes.add(code);
   }
-  return [...codes].flatMap(code => {
+  return [...new Set([...codes].flatMap(code => {
     const suit = suits[code.slice(-1)];
     const rank = code.slice(0, -1).toLowerCase().replace(/^t$/, '10');
     return ['4color','2color'].map(deck => resolveArenaCardUrl(suit, rank, deck));
-  });
+  }))];
 }
 
 export async function currentReaderWorker() {
@@ -96,10 +120,19 @@ async function parallel(items, fn) {
 }
 
 function mimeFor(path) {
+  if (/^\/academy\/(?:foundations|clips|course2|activities)\//.test(path)) return mediaTypeFor(path);
   if (/\.js(?:\?|$)/i.test(path)) return /javascript/;
   if (/\.css(?:\?|$)/i.test(path)) return /text\/css/;
   if (/\.(?:woff2?|ttf)(?:\?|$)/i.test(path)) return /font|octet-stream/;
   return /image\//;
+}
+
+/** The manifest names the header settings menu chunks, and every one of them is saved with the chapter. */
+export function hasHeaderSettingsAssets(manifest) {
+  const settings = manifest?.headerSettings;
+  if (!Array.isArray(settings) || !settings.length || !Array.isArray(manifest.assets)) return false;
+  const assets = new Set(manifest.assets);
+  return settings.every(path => typeof path === 'string' && path.startsWith('/_next/static/') && assets.has(path));
 }
 
 export async function downloadReaderPack(phaseId, lessons) {
@@ -113,9 +146,16 @@ export async function downloadReaderPack(phaseId, lessons) {
   const manifest = await (await fetchPublic(manifestUrl, /json/)).json();
   if (manifest.buildId !== buildId || !Array.isArray(manifest.assets) || !manifest.assets.length ||
       manifest.assets.some(path => !path.startsWith('/_next/static/'))) throw new Error('Academy Build Changed. Reload And Retry.');
+  // The shared header menu carries the Academy language and course settings.
+  // Its deferred chunks are saved with every chapter so the settings still
+  // open after a cold offline reopen; a build without them is not offline-ready.
+  if (!hasHeaderSettingsAssets(manifest)) throw new Error('Academy Settings Menu Is Missing From This Build. Reload And Retry.');
 
   const urls = new Set();
-  const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), '/images/smarterdesign/chrome-readout.webp']);
+  // Lesson videos, posters, captions and transcripts are saved with the pages,
+  // so the reader plays them offline; the worker answers seeks with ranges.
+  const mediaFiles = [...lessonMediaFiles(lessons), ...chapterActivityFiles(lessons)];
+  const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), ...mediaFiles, '/images/smarterdesign/chrome-readout.webp']);
   const courses = [1,2,3,4].map(n => '/hub/training/academy/' + phaseId + '/course-' + phaseId.at(-1) + '-' + n);
   const routes = ['/hub/poker-academy', '/hub/training/academy', ...courses];
   for (const route of routes) {
@@ -160,13 +200,19 @@ export async function downloadReaderPack(phaseId, lessons) {
   const files = [...urls];
   const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
   if (files.some(path => !keys.has(path))) throw new Error('One Or More Chapter Files Were Evicted');
-  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files };
+  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files, mediaFiles,
+    headerSettingsFiles: [...manifest.headerSettings] };
   await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
   return receipt;
 }
 
 export async function verifyReaderFiles(receipt) {
   if (receipt?.version !== 2 || !receipt.files?.length || !await caches.has(receipt.cacheName)) return false;
+  // A chapter saved before the header settings menu was part of the pack
+  // cannot open the Academy settings offline: it reads as not downloaded and
+  // one tap saves it again with the menu.
+  const settings = receipt.headerSettingsFiles;
+  if (!Array.isArray(settings) || !settings.length || settings.some(path => !receipt.files.includes(path))) return false;
   const cache = await caches.open(receipt.cacheName);
   const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
   return keys.has(readyKey) && receipt.files.every(path => keys.has(path));

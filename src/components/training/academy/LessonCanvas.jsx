@@ -1,5 +1,5 @@
 import AcademyCopy from './AcademyCopy';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -29,6 +29,10 @@ import { cardAccessibleName } from './cardAccessibleName.mjs';
 import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
+import { lessonTeachingActivities } from './teachingPageActivities.mjs';
+import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
+import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
+import AcademyPageActivity from './AcademyPageActivity';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import useReaderTextFit from './useReaderTextFit';
 import useLessonReaderProgress from './useLessonReaderProgress';
@@ -43,6 +47,8 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
 
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
@@ -54,6 +60,8 @@ const Chip = dynamic(() => import('../Chip'));
 // Both tools are reached only through the menu once the lesson is complete.
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
+// The lesson video player loads only when a learner opens a page's video.
+const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
@@ -279,18 +287,22 @@ function ReaderCards({ codes, labels, highlight, deckPrefs }) {
   })}</div>;
 }
 
-function FoundationVideo({ id, title, ui }) {
+// A reader page's video: the narrated card clips (page.videoId) and the
+// Course 2 demonstrations (page.video). The player starts muted when opened,
+// and is unmounted, which stops it, when the page turns.
+function readerPageMedia(page) {
+  if (page.video) return page.video;
+  return page.videoId ? foundationClipMedia(page.videoId, page.title) : null;
+}
+
+function ReaderVideo({ media, lang, ui }) {
   const [open, setOpen] = useState(false);
-  const url = '/academy/foundations/' + id;
-  return <div className={reader.foundationVideo}>
+  return <div className={reader.foundationVideo} data-reader-video={media.kind}>
     <button type="button" data-training-raw-control="true" aria-expanded={open}
       onClick={() => setOpen(!open)}>
       <Play size={19} aria-hidden="true" />{open ? ui.closeVideo : ui.watchDemo}
     </button>
-    {open && <video controls playsInline preload="metadata" aria-label={title + ' narrated demonstration'} src={url + '.mp4'}>
-      <track kind="captions" srcLang="en" label="English" src={url + '.vtt'} default={ui.speechLang !== 'es-US'} />
-      <track kind="captions" srcLang="es" label="Español" src={url + '.es.vtt'} default={ui.speechLang === 'es-US'} />
-    </video>}
+    {open && <AcademyLessonVideoPlayer media={media} lang={lang} />}
   </div>;
 }
 
@@ -425,6 +437,48 @@ export default function LessonCanvas({
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoLookup, setLingoLookup] = useState(null);
   const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
+  // One interactive activity per teaching page, in the lesson's text language.
+  // The hand-authored activities for this lesson load from their group's
+  // file (saved with an offline chapter); until it answers, the page shows no
+  // activity, and if it cannot load, the page's generated activity is used.
+  const authoredKey = authoredKeyFor(lesson?.id);
+  const authoredUrl = authoredKey ? authoredActivityUrl(AUTHORED_ACTIVITY_INDEX[authoredKey]?.group) : null;
+  const [authored, setAuthored] = useState({ url: null, entries: null, done: false });
+  useEffect(() => {
+    if (!authoredUrl) return undefined;
+    let live = true;
+    fetch(authoredUrl, { credentials: 'same-origin' })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then(data => {
+        if (!live) return;
+        const pages = data && data.lessons && typeof data.lessons === 'object' ? data.lessons[authoredKey] : null;
+        const entries = pages && typeof pages === 'object' ? pages : null;
+        setAuthored({ url: authoredUrl, entries, done: true });
+      });
+    return () => { live = false; };
+  }, [authoredUrl, authoredKey]);
+  const authoredReady = !authoredUrl || (authored.url === authoredUrl && authored.done);
+  const authoredEntries = authoredReady && authoredUrl ? authored.entries : null;
+  const pageActivities = useMemo(() => (authoredReady
+    ? lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en', { entries: authoredEntries })
+    : []), [pages, lesson?.id, lesson?.lang, authoredReady, authoredEntries]);
+  // Lesson score for the page activities: the first answer to each activity
+  // counts. Kept only in this component's state for the session, never stored.
+  const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
+  const recordActivityResult = useCallback((activityId, correct) => {
+    setActivityResults(current => {
+      const base = current.lessonId === lesson?.id ? current : { lessonId: lesson?.id, order: [], right: {} };
+      if (base.order.includes(activityId)) return base;
+      return { lessonId: base.lessonId, order: [...base.order, activityId], right: { ...base.right, [activityId]: Boolean(correct) } };
+    });
+  }, [lesson?.id]);
+  const activityScore = useMemo(() => {
+    if (activityResults.lessonId !== lesson?.id) return { right: 0, tried: 0, streak: 0 };
+    let streak = 0;
+    for (let i = activityResults.order.length - 1; i >= 0 && activityResults.right[activityResults.order[i]]; i--) streak++;
+    return { right: Object.values(activityResults.right).filter(Boolean).length, tried: activityResults.order.length, streak };
+  }, [activityResults, lesson?.id]);
   // Interface text follows the chosen course language; the lesson text is
   // Spanish when the page passed a Spanish overlay (lesson.lang === 'es').
   const courseLang = lang || lesson?.lang || 'en';
@@ -621,8 +675,10 @@ export default function LessonCanvas({
         stopSpeechRef.current?.();
       }
     };
+    // A muted video (a lesson video starting on its own) talks over nothing,
+    // so only a video playing with sound stops the narration.
     const handleNativePlay = (e) => {
-      if (e?.target?.tagName === 'VIDEO') {
+      if (e?.target?.tagName === 'VIDEO' && !e.target.muted) {
         stopSpeechRef.current?.();
       }
     };
@@ -660,49 +716,35 @@ export default function LessonCanvas({
     };
   }, [lesson?.id, activePlaylistMode, speechSupported]);
 
-  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
+  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session controls through the
+  // Academy media coordinator: narration owns navigator.mediaSession while it
+  // speaks, a lesson video owns it while that video plays, and otherwise the
+  // one used last keeps it (academyMediaCoordinator.mjs).
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
-      return undefined;
-    }
-    const ms = navigator.mediaSession;
-    try {
-      if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
-        ms.metadata = new window.MediaMetadata({
-          title: lesson?.headline || 'Poker Academy Lesson',
-          artist: 'Smarter.Poker Zero-To-Hero Academy',
-          album: course?.title || 'Zero-To-Hero Poker Academy',
-        });
-      }
-      ms.playbackState = speaking ? 'playing' : 'paused';
-      ms.setActionHandler('play', () => {
-        startSpeechRef.current?.(speechRateRef.current);
-      });
-      ms.setActionHandler('pause', () => {
-        stopSpeechRef.current?.();
-      });
-      ms.setActionHandler(
-        'previoustrack',
-        hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null
-      );
-      ms.setActionHandler(
-        'nexttrack',
-        hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null
-      );
-    } catch {
-      // Ignore browser MediaSession restrictions gracefully
-    }
-    return () => {
-      try {
-        ms.setActionHandler('play', null);
-        ms.setActionHandler('pause', null);
-        ms.setActionHandler('previoustrack', null);
-        ms.setActionHandler('nexttrack', null);
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson, progress.completed]);
+    if (typeof window === 'undefined') return undefined;
+    const coordinator = academyMediaCoordinator();
+    return coordinator.register('narration', {
+      kind: 'narration',
+      silence: () => stopSpeechRef.current?.(),
+      metadata: {
+        title: lesson?.headline || 'Poker Academy Lesson',
+        artist: 'Smarter.Poker Zero-To-Hero Academy',
+        album: course?.title || 'Zero-To-Hero Poker Academy',
+      },
+      handlers: {
+        play: () => startSpeechRef.current?.(speechRateRef.current),
+        pause: () => stopSpeechRef.current?.(),
+        stop: () => stopSpeechRef.current?.(),
+        previoustrack: hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null,
+        nexttrack: hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null,
+      },
+    });
+  }, [lesson?.id, lesson?.headline, course?.title, hasNextLesson, hasPrevLesson, progress.completed]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    academyMediaCoordinator().setPlaying('narration', speaking);
+  }, [speaking]);
 
   if (!lesson || !page) return null;
 
@@ -1010,7 +1052,10 @@ export default function LessonCanvas({
           ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
           : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
-        {page.videoId && !offlineStudy && <FoundationVideo key={page.id} id={page.videoId} title={page.title} ui={ui} />}
+        {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
+        {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
+          <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}
+            score={activityScore} onResult={recordActivityResult} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
@@ -1232,7 +1277,7 @@ export default function LessonCanvas({
         </details>
 
       {progress.completed && <>
-      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
+      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId} lang={courseLang}>
         <summary>{ui.workedExampleVideo}</summary>
         <p>{renderText(lesson.workedExample, 'worked-example')}</p>
       </AcademyWorkedExample>}

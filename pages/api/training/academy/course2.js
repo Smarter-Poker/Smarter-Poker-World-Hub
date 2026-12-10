@@ -11,8 +11,12 @@
  *   POST { action: 'advance' | 'complete', lessonId, page, answerIndex }
  *                               the reader checkpoint, same contract as
  *                               /api/training/academy/lesson-complete
- *   POST { action: 'grade', targetId, answers, bankVersion, submissionId }
+ *   POST { action: 'grade', targetId, answers, bankVersion, attempt }
  *                               server-graded unit quiz (80%) or final (85%)
+ *
+ * Attempts: GET ?assessment= issues a signed attempt for this learner and
+ * these question revisions (pass ?attempt=<token> to continue it). Grading
+ * requires it; its id is the replay-safe submission identity.
  *
  * Grading uses course2QuestionBank.server.mjs only. Diamonds are resolved on
  * the server by award_diamonds_v2 after the badge receipt RPC accepts the
@@ -55,6 +59,7 @@ import {
   settleCourse2Reward,
   verifyCourse2Page,
 } from '../../../../src/lib/academy/course2.server.mjs';
+import { assessmentAttemptSecret, issueAssessmentAttempt, verifyAssessmentAttempt } from '../../../../src/lib/academy/assessmentAttempt.server.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -109,10 +114,15 @@ export function createCourse2Handler(deps = {}) {
             return res.status(409).json({ success: false, code: 'ACADEMY_SEQUENCE_LOCKED',
               error: 'Finish the earlier lessons first.', nextHref: state.order.next.href });
           }
+          const questions = getCourse2AssessmentQuestions(targetId);
+          const rawAttempt = Array.isArray(req.query.attempt) ? req.query.attempt[0] : req.query.attempt;
           body.assessment = {
             targetId, assessmentType: course2AssessmentType(targetId), bankVersion: COURSE2_QUESTION_BANK_VERSION,
             passPct: targetId === 'c2-final' ? COURSE2.finalPassPct : COURSE2.unitPassPct,
-            questions: getCourse2AssessmentQuestions(targetId).map((q) => sanitizeQuestionForClient(q, user.id)),
+            attempt: issueAssessmentAttempt({ secret: deps.attemptSecret ?? assessmentAttemptSecret(), userId: user.id,
+              assessmentType: course2AssessmentType(targetId), targetId, bankVersion: COURSE2_QUESTION_BANK_VERSION, questions,
+              resumeToken: typeof rawAttempt === 'string' ? rawAttempt : null, now: deps.now ? deps.now() : Date.now() }),
+            questions: questions.map((q) => sanitizeQuestionForClient(q, user.id)),
           };
         }
         return res.status(200).json(body);
@@ -204,9 +214,15 @@ async function grade({ supabase, user, state, body, res, deps }) {
       answers.some((answer) => answer?.versionId && offered.get(answer.questionId) !== answer.versionId)) {
     return res.status(409).json({ success: false, code: 'ACADEMY_ASSESSMENT_VERSION_CHANGED', error: 'Reopen the updated questions before submitting.' });
   }
-  if (body.submissionId != null && (typeof body.submissionId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(body.submissionId))) {
-    return res.status(400).json({ success: false, error: 'Invalid submission identifier.' });
+  const issued = verifyAssessmentAttempt(body.attempt, { secret: deps.attemptSecret ?? assessmentAttemptSecret(), userId: user.id,
+    assessmentType, targetId, bankVersion: COURSE2_QUESTION_BANK_VERSION, questions, now: deps.now ? deps.now() : Date.now() });
+  if (!issued.ok) {
+    const refused = typeof body.attempt === 'string' && body.attempt ? issued
+      : { status: 409, data: { success: false, code: 'ACADEMY_ATTEMPT_REQUIRED', error: 'Reopen this assessment to start a fresh attempt.' } };
+    return res.status(refused.status).json(refused.data);
   }
+  // The signed attempt id is the submission identity for the replay-safe receipt.
+  const submissionKey = issued.claims.aid;
   const graded = gradeAssessment({ assessmentType, targetId, questions, submittedAnswers: answers });
   if (answers.length !== questions.length ||
       graded.results.some((result) => !result.options.some((option) => option.id === result.selectedOptionId))) {
@@ -218,8 +234,7 @@ async function grade({ supabase, user, state, body, res, deps }) {
     bankVersion: COURSE2_QUESTION_BANK_VERSION, versionId: result.versionId, conceptTag: result.conceptTag,
     reviewLessonId: result.reviewLessonId,
   }));
-  const receiptId = body.submissionId
-    ? officialSubmissionReceiptId(user.id, assessmentType, targetId, COURSE2_QUESTION_BANK_VERSION, body.submissionId) : null;
+  const receiptId = officialSubmissionReceiptId(user.id, assessmentType, targetId, COURSE2_QUESTION_BANK_VERSION, submissionKey);
   const payload = { ...(receiptId ? { id: receiptId } : {}), user_id: user.id, assessment_type: assessmentType, target_id: targetId,
     question_ids: questions.map((q) => q.id), submitted_answers: savedAnswers, correct_count: graded.correctCount,
     total_count: graded.totalCount, score_pct: graded.scorePct, passed: graded.passed, graded_at: new Date().toISOString() };
