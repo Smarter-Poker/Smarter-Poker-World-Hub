@@ -427,9 +427,20 @@ export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
     return it.fixes.map((f) => {
         const formatted = formatFixList(f.fixes);
-        const recovery = f.recovered > 0 ? `. ${fmtInt(f.recovered)} of ${fmtInt(f.total)} recovered` : '';
-        return `${f.alertname}: ${fmtInt(f.verified)} of ${fmtInt(f.total)} verified fixed${
-            formatted ? ` (Fix: ${formatted})` : f.verified < f.total ? ' (no verified fix yet)' : ''}${recovery}`;
+        const synthetic = Number.isSafeInteger(f.synthetic) && f.synthetic > 0 && f.synthetic <= f.total ? f.synthetic : 0;
+        const production = f.total - synthetic;
+        const lines = [];
+        if (production || !synthetic) {
+            const recovery = f.recovered > 0 ? `. ${fmtInt(f.recovered)} of ${fmtInt(production)} recovered` : '';
+            lines.push(`${fmtInt(f.verified)} of ${fmtInt(production)}${synthetic ? ' production alert records' : ''} verified fixed${
+                formatted ? ` (Fix: ${formatted})` : f.verified < production ? ' (no verified fix yet)' : ''}${recovery}`);
+        }
+        if (synthetic) {
+            const reviews = formatFixList(f.synthetic_reviews);
+            lines.push(`${fmtInt(f.reviewed_synthetic)} of ${fmtInt(synthetic)} synthetic drills reviewed${
+                reviews ? ` (Review: ${reviews})` : ' (review pending)'}`);
+        }
+        return `${f.alertname}: ${lines.join('; ')}`;
     });
 }
 
