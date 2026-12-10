@@ -5,7 +5,7 @@
     "en": "Count Combos And See Blockers Work",
     "es": "Cuenta Combos Y Mira Cómo Bloquean"
   },
-  "seconds": 19,
+  "seconds": 25,
   "en": [
     "A pair has 6 combos, a suited hand 4, an offsuit hand 12. Ace-king has 16.",
     "Holding an ace leaves three aces. Pocket aces drop from 6 combos to 3.",

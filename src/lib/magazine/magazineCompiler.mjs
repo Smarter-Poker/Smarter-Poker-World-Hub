@@ -1,8 +1,8 @@
 /**
- * Smarter.Poker Monthly Magazine 44-Page Card-Player-Clone Issue Compiler
+ * Smarter.Poker Monthly Magazine 48-Page Card-Player-Clone Issue Compiler
  *
  * Compiles banked rows from `public.magazine_vault_items` into an authoritative
- * 44-page (`pageCount % 4 === 0` saddle-stitch signature) `manifest_json`
+ * 48-page (`pageCount % 4 === 0` saddle-stitch signature) `manifest_json`
  * conforming 100% to `normalizeIssueManifest` in `magazineSchema.mjs`.
  *
  * Guarantees:
@@ -17,6 +17,14 @@
 import { buildPromoSignupUrl } from '../promoCampaigns/promoSignupToken.mjs';
 import { isCompetitorSponsoredPost, normalizeEditorialTitle } from '../newsletter/editorialCleaners.mjs';
 import { appendMagazineQrUtm } from '../newsletter/utmAttribution.mjs';
+import {
+    buildFeatureSpotlightPages,
+    buildHandOfTheMonthPages,
+    buildNewOnSmarterPokerPages,
+    chooseFeatureSpotlight,
+    chooseSituationalHand,
+    readHouseSectionSlugs,
+} from './magazineHouseSections.mjs';
 import { isEchoingOrEmptyBlurb } from '../newsletter/weeklyWireEngine.mjs';
 import {
     PLATFORM_UPDATES_CATALOG,
@@ -450,7 +458,7 @@ function makeTocEntry({ pageNumber, endPageNumber, title, subtitle, group, group
 }
 
 /**
- * Pure, deterministic 44-page magazine manifest builder.
+ * Pure, deterministic 48-page magazine manifest builder.
  */
 export function buildMagazineManifestFromVault({
     issueNumber = 1,
@@ -718,7 +726,7 @@ export function buildMagazineManifestFromVault({
         leadCoverItem?.summary,
         [
             'Planning to make the trip? Poker Near Me on Smarter.Poker lists US cardrooms, daily tournament structures, and the full schedule for every major series stop on the calendar.',
-            'The Live Series Radar beginning on Page 38 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
+            'The Live Series Radar beginning on Page 42 tracks the next 60 days of festivals coast to coast, with dates, venues, and direct links to each schedule.',
             'Want to see who is leading the season? The Global Player Of The Year standings on Page 20 rank the Top 25 contenders heading into the final stretch.',
             'Before your next deep run, drill the exact No-Limit Hold\'em, ICM and Pot-Limit Omaha spots in The Strategy Lab beginning on Page 26.',
             'Every spot in the Strategy Lab opens in the free Smarter.Poker Hand Lab, where you can replay the decision and compare your line against the solver.',
@@ -943,7 +951,7 @@ export function buildMagazineManifestFromVault({
         qrUrl: t.url,
     }));
 
-    // Live Series Radar (pp. 38-39) - deduplicated by normalized headline, excluding >90-day year-long recurring placeholders
+    // Live Series Radar (pp. 42-43) - deduplicated by normalized headline, excluding >90-day year-long recurring placeholders
     // The issue prints after the month closes, so an event that has already
     // ended (by the draft date) is left out of the radar.
     const radarAsOfDate = new Date(Number(overrides?.nowMs) || Date.now()).toISOString().slice(0, 10);
@@ -991,7 +999,7 @@ export function buildMagazineManifestFromVault({
         (s) => normalizeDedupeKey(s.headline)
     ).slice(0, 10);
 
-    // Featured Poker Rooms Directory (pp. 40-41) - deduplicated by normalized room core name + state
+    // Featured Poker Rooms Directory (pp. 44-45) - deduplicated by normalized room core name + state
     const venueItems = bySection('featured_venue').map((v) => {
         const meta = readItemMeta(v);
         const vUrl = String(meta.venueUrl || v.source_url || `${siteOrigin}/hub/poker-near-me`);
@@ -1022,7 +1030,7 @@ export function buildMagazineManifestFromVault({
     );
 
     const issueStats = [
-        { label: 'Print & Digital Pages', value: '44', detail: '11 Four-Page Signatures' },
+        { label: 'Print & Digital Pages', value: '48', detail: '12 Four-Page Signatures' },
         { label: 'Pro Poker Calculators', value: '42', detail: '100% Free Browser Suite' },
         hasRealPoy
             ? { label: 'POY Contenders Tracked', value: 'Top 25', detail: `${yearNum} Standings` }
@@ -1033,6 +1041,16 @@ export function buildMagazineManifestFromVault({
     ];
 
     const monthName = periodLabel.split(' ')[0] || periodLabel;
+    // House sections rotate: an issue keeps the slug it already printed, and a
+    // new issue takes the next one no earlier issue has run this cycle.
+    const featureSpotlight = chooseFeatureSpotlight({
+        slug: overrides?.spotlightSlug,
+        previousSlugs: overrides?.previousSpotlightSlugs,
+    });
+    const situationalHand = chooseSituationalHand({
+        slug: overrides?.handSlug,
+        previousSlugs: overrides?.previousHandSlugs,
+    });
     const coverLines = [
         hasRealPoy
             ? `Player Of The Year: ${poyStandings[0]?.playerName || 'The Leader'} Sets The Pace (p. 20)`
@@ -1052,19 +1070,20 @@ export function buildMagazineManifestFromVault({
         makeTocEntry({ pageNumber: 10, endPageNumber: 11, title: 'Capture The Moment', subtitle: 'Two-page championship photography showcase', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'capture_the_moment_left' }),
         makeTocEntry({ pageNumber: 12, endPageNumber: 15, title: coverHeadline, subtitle: 'Four-page Cover Story investigation & key numbers', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'cover_feature' }),
         makeTocEntry({ pageNumber: 16, endPageNumber: 17, title: secondaryHeadline, subtitle: 'Live circuit deep dive & field dynamics', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'secondary_feature' }),
-        makeTocEntry({ pageNumber: 18, endPageNumber: 19, title: 'Inside Smarter.Poker', subtitle: 'Latest trainers, calculators & Club Arena features', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'platform_feature' }),
+        makeTocEntry({ pageNumber: 18, endPageNumber: 19, title: featureSpotlight.name, subtitle: 'Feature Spotlight: what it does and how to use it in four steps', group: 'features', groupLabel: 'Features & Cover Stories', kind: 'feature_spotlight' }),
         makeTocEntry({ pageNumber: 20, endPageNumber: 21, title: hasRealPoy ? `${yearNum} Player Of The Year Top 25` : `Champions Board: ${monthName}'s Winners`, subtitle: hasRealPoy ? 'Official standings & monthly mover spotlights' : "The month's tournament champions at a glance", group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poy_standings' }),
         makeTocEntry({ pageNumber: 22, endPageNumber: 23, title: 'Final Table', subtitle: 'Championship storylines & trophy winners', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'final_table_live' }),
-        makeTocEntry({ pageNumber: 24, endPageNumber: 25, title: handOfMonthSpot ? 'Kings Club 25450 And The Hand Of The Month' : `Kings Club 25450: ${monthName}'s Biggest Prize Pools`, subtitle: 'Completed Club Arena events & Chips prize pools', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'kings_club_champions' }),
+        makeTocEntry({ pageNumber: 24, endPageNumber: 25, title: handOfMonthSpot ? 'Kings Club 25450 And The Biggest Pot Shared' : `Kings Club 25450: ${monthName}'s Biggest Prize Pools`, subtitle: 'Completed Club Arena events & Chips prize pools', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'kings_club_champions' }),
         makeTocEntry({ pageNumber: 26, endPageNumber: 27, title: 'NLH Solver Lab', subtitle: nlhSpot.title || 'Deep-stack geometry, EVs & community vote split', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_nlh' }),
         makeTocEntry({ pageNumber: 28, endPageNumber: 29, title: 'ICM Lab', subtitle: icmSpot.title || 'Pay-jump bubble factors & deal calculator math', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_icm' }),
         makeTocEntry({ pageNumber: 30, endPageNumber: 31, title: 'Omaha Lab', subtitle: ploSpot.title || 'PLO4/PLO5 nut blockers, wraps & equity realization', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_plo' }),
         makeTocEntry({ pageNumber: 32, endPageNumber: 33, title: 'AI Coach', subtitle: 'Positional leaks & shot-taking discipline', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'strategy_ai_coach' }),
         makeTocEntry({ pageNumber: 34, endPageNumber: 35, title: 'The Smarter.Poker Test', subtitle: 'Four questions with the full answer key', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'the_test_quiz' }),
         makeTocEntry({ pageNumber: 36, endPageNumber: 37, title: 'Video And Tool Spotlight', subtitle: 'Scan-to-watch hand breakdowns & pro utilities', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'video_tool_spotlight' }),
-        makeTocEntry({ pageNumber: 38, endPageNumber: 39, title: 'Live Series Radar', subtitle: 'Upcoming tournament stops over the next 60 days', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'live_series_radar' }),
-        makeTocEntry({ pageNumber: 40, endPageNumber: 41, title: 'Featured Poker Rooms', subtitle: 'Cardroom directory across America', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'poker_rooms_directory' }),
-        makeTocEntry({ pageNumber: 42, endPageNumber: 43, title: 'The Weekly Wire And Our Cardroom Program', subtitle: 'Free Tuesday email & print copies for your room', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'cardroom_bundle_cta' }),
+        makeTocEntry({ pageNumber: 38, endPageNumber: 39, title: `Hand Of The Month: ${situationalHand.title}`, subtitle: 'A hypothetical spot to solve, with the answer and the math on the next page', group: 'strategy', groupLabel: 'The Strategy Lab', kind: 'hand_of_the_month' }),
+        makeTocEntry({ pageNumber: 40, endPageNumber: 41, title: 'New On Smarter.Poker', subtitle: `Features and upgrades shipped in ${monthName} and where to find each one`, group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'new_on_smarter_poker' }),
+        makeTocEntry({ pageNumber: 42, endPageNumber: 45, title: 'Live Series Radar And Featured Poker Rooms', subtitle: 'Tournament stops over the next 60 days and cardrooms across America', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'live_series_radar' }),
+        makeTocEntry({ pageNumber: 46, endPageNumber: 47, title: 'The Weekly Wire And Our Cardroom Program', subtitle: 'Free Tuesday email & print copies for your room', group: 'departments', groupLabel: 'Departments, Standings & Final Table', kind: 'cardroom_bundle_cta' }),
     ];
 
     // Capture The Moment pages print real photographs only, never a plate. A
@@ -1151,7 +1170,7 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/hub`,
             paragraphs: [
                 editorNote,
-                'Every Tuesday our Weekly Wire intelligence brief captures breaking storylines, fresh solver spots, and live tournament action; each month those verified highlights crystallize into this 44-page edition.',
+                'Every Tuesday our Weekly Wire intelligence brief captures breaking storylines, fresh solver spots, and live tournament action; each month those verified highlights crystallize into this 48-page edition.',
             ],
             pullQuote: 'Great poker is built one disciplined range decision at a time, at the felt and in the lab.',
             stats: issueStats,
@@ -1326,34 +1345,9 @@ export function buildMagazineManifestFromVault({
             pullQuote: '',
             stats: [],
         })),
-        // pp. 18-19: platform_feature (2 pages)
-        ...[0, 1].map((idx) => {
-            const pSlice = platformItems.slice(idx * 3, idx * 3 + 3);
-            return {
-                pageNumber: 18 + idx,
-                kind: 'platform_feature',
-                department: 'Features & Cover Stories',
-                tocGroup: 'features',
-                runningHeader: `Inside Smarter.Poker • Page ${idx + 1} Of 2`,
-                headline:
-                    idx === 0
-                        ? 'Inside Smarter.Poker: New GTO Labs & Engine Upgrades'
-                        : 'Pro Poker Calculators & Live Table Utilities Shipped This Month',
-                subheadline: '100% Integrated Across Desktop & Mobile Browser With Zero Downloads Required',
-                byline: 'Smarter.Poker Engineering',
-                imageUrl: IMAGE_VAULT_FALLBACK_URL,
-                masterImageUrl: IMAGE_VAULT_FALLBACK_URL,
-                ctaLabel: idx === 0 ? 'Launch Training Hub' : 'Explore All 42 Tools',
-                ctaUrl: idx === 0 ? '/hub/training' : '/tools',
-                qrUrl: `${siteOrigin}${idx === 0 ? '/hub/training' : '/tools'}`,
-                items: pSlice,
-                paragraphs: [
-                    idx === 0
-                        ? 'Every month Smarter.Poker ships direct browser-native upgrades across GTO Hand Lab, Personal Assistant EV diagnostics, and Kings Club 25450 tournament engines.'
-                        : 'Open any calculator in one tap at the table or between sessions to verify exact ICM chop equity, bounty chip-equivalents, and stack-to-pot geometry.',
-                ],
-            };
-        }),
+        // pp. 18-19: Feature Spotlight, one Smarter.Poker feature per issue in a
+        // never-repeat rotation (it replaced the Inside Smarter.Poker list).
+        ...buildFeatureSpotlightPages({ spotlight: featureSpotlight, siteOrigin, startPage: 18 }),
         // pp. 20-21: poy_standings (2 pages). Real standings when a feed exists,
         // otherwise the Champions Board of real title-winning headlines.
         ...[0, 1].map((idx) => {
@@ -1778,9 +1772,14 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/tools`,
             items: toolItems,
         },
-        // pp. 38-39: live_series_radar (2 pages)
+        // pp. 38-39: Hand Of The Month, a hypothetical situational hand: the
+        // spot and the question on the left, the answer on the right.
+        ...buildHandOfTheMonthPages({ hand: situationalHand, siteOrigin, startPage: 38 }),
+        // pp. 40-41: New On Smarter.Poker, what shipped this month (release notes registry).
+        ...buildNewOnSmarterPokerPages({ period, monthName, siteOrigin, startPage: 40 }),
+        // pp. 42-43: live_series_radar (2 pages)
         {
-            pageNumber: 38,
+            pageNumber: 42,
             kind: 'live_series_radar',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1796,7 +1795,7 @@ export function buildMagazineManifestFromVault({
             items: combinedSeries.slice(0, 5),
         },
         {
-            pageNumber: 39,
+            pageNumber: 43,
             kind: 'live_series_radar',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1811,9 +1810,9 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/hub/poker-near-me`,
             items: combinedSeries.slice(5, 10),
         },
-        // pp. 40-41: poker_rooms_directory (2 pages)
+        // pp. 44-45: poker_rooms_directory (2 pages)
         {
-            pageNumber: 40,
+            pageNumber: 44,
             kind: 'poker_rooms_directory',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1829,7 +1828,7 @@ export function buildMagazineManifestFromVault({
             items: combinedVenues.slice(0, 5),
         },
         {
-            pageNumber: 41,
+            pageNumber: 45,
             kind: 'poker_rooms_directory',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1844,9 +1843,9 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/hub/poker-near-me`,
             items: combinedVenues.slice(5, 10),
         },
-        // pp. 42-43: cardroom_bundle_cta (Page 42 Weekly Wire vs Page 43 Cardrooms)
+        // pp. 46-47: cardroom_bundle_cta (Page 46 Weekly Wire vs Page 47 Cardrooms)
         {
-            pageNumber: 42,
+            pageNumber: 46,
             kind: 'cardroom_bundle_cta',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1890,7 +1889,7 @@ export function buildMagazineManifestFromVault({
             },
         },
         {
-            pageNumber: 43,
+            pageNumber: 47,
             kind: 'cardroom_bundle_cta',
             department: 'Departments, Standings & Final Table',
             tocGroup: 'departments',
@@ -1905,8 +1904,8 @@ export function buildMagazineManifestFromVault({
             qrUrl: `${siteOrigin}/hub/magazine/poker-rooms`,
             items: [
                 {
-                    title: '44-Page Monthly Print Bundles',
-                    headline: '44-Page Monthly Print Bundles',
+                    title: '48-Page Monthly Print Bundles',
+                    headline: '48-Page Monthly Print Bundles',
                     summary: 'Shipped directly to verified poker room podiums, waiting lists, and brush desks.',
                 },
                 {
@@ -1926,7 +1925,7 @@ export function buildMagazineManifestFromVault({
                 },
             ],
             paragraphs: [
-                'Give waiting-list players a true 44-page poker strategy and live-series magazine at your brush stand and lounge tables - complete with featured directory placement for verified partner rooms.',
+                'Give waiting-list players a true 48-page poker strategy and live-series magazine at your brush stand and lounge tables - complete with featured directory placement for verified partner rooms.',
                 'Enroll your poker room in 60 seconds at smarter.poker/hub/magazine/poker-rooms.',
             ],
             stats: [
@@ -1937,9 +1936,9 @@ export function buildMagazineManifestFromVault({
                 ctaVariant: 'cardrooms',
             },
         },
-        // p. 44: back_cover
+        // p. 48: back_cover
         {
-            pageNumber: 44,
+            pageNumber: 48,
             kind: 'back_cover',
             department: 'Back Cover',
             tocGroup: 'departments',
@@ -1962,6 +1961,8 @@ export function buildMagazineManifestFromVault({
         },
     ];
 
+    // Pages whose rows link out: each row link carries its own print attribution.
+    const ITEM_LINK_KINDS = new Set(['video_tool_spotlight', 'live_series_radar', 'poker_rooms_directory', 'new_on_smarter_poker']);
     const taggedPages = rawPages.map((p, idx) => {
         const pageNum = Number(p.pageNumber) || idx + 1;
         const pageKind = String(p.kind || '');
@@ -1986,7 +1987,7 @@ export function buildMagazineManifestFromVault({
                           }),
                       };
                   }
-                  if (pageNum >= 36 && pageNum <= 41 && typeof it.url === 'string' && it.url) {
+                  if (ITEM_LINK_KINDS.has(pageKind) && typeof it.url === 'string' && it.url) {
                       return {
                           ...it,
                           qrUrl: appendMagazineQrUtm(it.url, {
@@ -2061,6 +2062,33 @@ async function readExistingIssueByPeriod(client, period) {
     } catch {
         return null;
     }
+}
+
+/**
+ * The Feature Spotlight and Hand Of The Month slugs earlier issues printed,
+ * oldest first, so the rotation never repeats one until all have run.
+ */
+async function readPreviousHouseSectionSlugs(client, period) {
+    const out = { spotlightSlugs: [], handSlugs: [] };
+    if (!client || typeof client.from !== 'function') return out;
+    try {
+        let q = client.from('magazine_issues').select('issue_period, manifest_json');
+        if (typeof q.lt === 'function') q = q.lt('issue_period', period);
+        if (typeof q.order === 'function') q = q.order('issue_period', { ascending: true });
+        if (typeof q.limit === 'function') q = q.limit(120);
+        const { data } = await q;
+        const rows = (Array.isArray(data) ? data : [])
+            .filter((r) => r && typeof r.issue_period === 'string' && r.issue_period < period)
+            .sort((a, b) => (a.issue_period < b.issue_period ? -1 : a.issue_period > b.issue_period ? 1 : 0));
+        for (const row of rows) {
+            const { spotlightSlug, handSlug } = readHouseSectionSlugs(row.manifest_json);
+            if (spotlightSlug) out.spotlightSlugs.push(spotlightSlug);
+            if (handSlug) out.handSlugs.push(handSlug);
+        }
+    } catch {
+        // No history reads as a fresh rotation.
+    }
+    return out;
 }
 
 async function computeNextIssueNumber(client) {
@@ -2155,6 +2183,7 @@ export async function compileMonthlyMagazineIssue(
             editorialLocked: true,
         };
     }
+    const previousHouseSlugs = await readPreviousHouseSectionSlugs(client, period);
     const hasExplicitHeadline = Boolean(String(coverHeadline || '').trim());
     const hasExplicitSubheadline = Boolean(String(coverSubheadline || '').trim());
     const hasNewPin = Boolean(String(pinnedVaultItemId || '').trim());
@@ -2186,8 +2215,14 @@ export async function compileMonthlyMagazineIssue(
               ? existingIssue?.cover_subheadline || ''
               : '';
 
+        const ownHouseSlugs = readHouseSectionSlugs(existingIssue?.manifest_json);
         const effectiveOverrides = {
             slug: existingIssue?.slug || period,
+            // A recompile keeps the spotlight and hand the issue already printed.
+            spotlightSlug: ownHouseSlugs.spotlightSlug,
+            handSlug: ownHouseSlugs.handSlug,
+            previousSpotlightSlugs: previousHouseSlugs.spotlightSlugs,
+            previousHandSlugs: previousHouseSlugs.handSlugs,
             coverHeadline: resolvedHeadlineOverride,
             coverSubheadline: resolvedSubheadlineOverride,
             customCoverHeadline: hasExplicitHeadline || keepPrevCustomHeadline,

@@ -816,6 +816,6 @@ export function lessonActivityCardCodes(pages, lessonId) {
   for (const lang of ['en', 'es']) {
     for (const activity of lessonTeachingActivities(pages, lessonId, lang, { authored: false })) codes.push(...activityCardCodes(activity));
   }
-  codes.push(...(AUTHORED_ACTIVITY_INDEX[authoredKeyFor(lessonId)]?.cards || []));
+  codes.push(...(String(AUTHORED_ACTIVITY_INDEX[authoredKeyFor(lessonId)]?.cards || '').match(/../g) || []));
   return uniqueCodes(codes);
 }

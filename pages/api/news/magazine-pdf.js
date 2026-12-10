@@ -1,5 +1,5 @@
 /**
- * Smarter.Poker Monthly Magazine 44-Page Commercial PDF Endpoint (/api/news/magazine-pdf)
+ * Smarter.Poker Monthly Magazine 48-Page Commercial PDF Endpoint (/api/news/magazine-pdf)
  *
  * GET /api/news/magazine-pdf?issue=latest|<YYYY-MM>|<issue_number>|<slug>
  *   - `?download=1` -> `Content-Disposition: attachment; filename="Smarter-Poker-Magazine-<slug>.pdf"`
@@ -10,7 +10,7 @@
  *
  * When `magazine_issues.pdf_url` is already populated and `?refresh=1` is not set,
  * redirects (`302`) to the cached `magazine-assets` PDF object (unless `?stream=1`).
- * Otherwise builds the 44-page `8.375in x 10.875in` PDF via `buildMagazineIssuePdfBuffer`,
+ * Otherwise builds the 48-page `8.375in x 10.875in` PDF via `buildMagazineIssuePdfBuffer`,
  * uploads it to `magazine-assets/${issue_period}/smarter-poker-magazine-${slug}.pdf`,
  * persists `pdf_url` + `pdf_storage_path` on `magazine_issues`, and serves `200 application/pdf`.
  */

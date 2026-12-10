@@ -240,7 +240,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
   'c43-q1': {
     prompt: '¿Qué respuesta describe la apuesta por valor y el farol, incluido hacer que un rival retire una mano que todavía podría ganar?',
     options: {
-      a: 'Que te iguale una mano peor o que los rivales renuncien a su equidad',
+      a: 'Que te iguale una mano peor, o que se retire una mano mejor',
       b: 'Saber dónde estás o recuperar tu imagen en la mesa',
       c: 'Evitar una decisión difícil o mostrar tu mano barata',
       d: 'Obligar a las manos peores a retirarse o pagar a las mejores por valor',
@@ -725,7 +725,7 @@ export const QUESTIONS_ES_PHASE_4 = Object.freeze({
       c: 'Ad Jc contra un rival cerrado con un rango limitado',
       d: 'Ac Jh contra un jugador cerrado, porque los tréboles eliminan proyectos de diamantes',
     },
-    explanation: 'Todo encaja para un farol en el river: 1) tu as alto fallado no puede ganar en el enfrentamiento final, 2) el Ad bloquea el color máximo, 3) tus apuestas en el flop y en el turn cuentan una historia creíble, y 4) el rival es capaz de retirar manos de un par.',
+    explanation: 'Todo encaja para un farol en el river: 1) tu mano fallada rara vez gana en el enfrentamiento final si te igualan, 2) el Ad bloquea el color máximo, 3) tus apuestas en el flop y en el turn cuentan una historia creíble, y 4) el rival es capaz de retirar manos de un par.',
     caption: 'Tres diamantes en el river: Ad Jc tiene el as de diamantes, que bloquea el color máximo',
   },
 });

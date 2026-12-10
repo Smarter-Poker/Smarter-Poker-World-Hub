@@ -152,7 +152,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   for (const [id, heroHand, opposingHand, winner] of [
     ['lesson-1-1-2', 'One Pair', 'High Card', 'A'],
     ['lesson-1-2-1', 'Three Of A Kind', 'Two Pair', 'A'],
-    ['lesson-1-2-2', 'Royal Flush', 'Three Of A Kind', 'A'],
+    ['lesson-1-2-2', 'Straight', 'Three Of A Kind', 'A'],
     ['lesson-1-2-3', 'Flush', 'Flush', 'A'],
     ['lesson-1-2-4', 'One Pair', 'One Pair', 'A'],
     ['lesson-1-2-5', 'Straight', 'Straight', 'B'],
@@ -1032,7 +1032,9 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
     assert.match(widgets, new RegExp(`export function ${name}`), `missing ${name} export`);
     assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
   }
-  assert.match(canvas, /0\.85/);
+  // Narration speeds run 0.75x to 1.5x, shared with the recorded page voice.
+  assert.match(canvas, /\{ rate: 0\.75, label: '0\.75x' \}/);
+  assert.match(canvas, /\{ rate: 1\.5, label: '1\.5x' \}/);
   assert.match(canvas, /1\.25/);
   assert.match(canvas, /sp_academy_lesson_notes_v1/);
 
@@ -1476,7 +1478,7 @@ test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards
   assert.doesNotMatch(academyIndex, /phase-5\/course-5-4\?tab=lab/, 'Academy index must never link Mastery Strip to locked Phase 5 Course 5-4 lab');
   assert.match(academyIndex, /handleCloseDuel/, 'Academy index must clear ?duel=/?challenge= query params on close');
   assert.match(academyIndex, /bestScoresByTarget/, 'Academy index must pass bestScoresByTarget to Attempt History');
-  assert.match(academyIndex, /Phase 5 Boss Exam/, 'Wall Tracker must include Phase 5 Boss Exam');
+  assert.match(academyIndex, /Chapter 5 Quiz/, 'Wall Tracker must include the Chapter 5 Quiz');
 
   // 4. Verify page fixes
   const verifySrc = read('pages/hub/training/academy/verify/[code].js');

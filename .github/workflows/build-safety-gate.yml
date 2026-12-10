@@ -219,7 +219,7 @@ jobs:
           '
 
       - name: Commander Room Health Uses Recorded Opening State
-        run: node --test __tests__/digest-commander-room-health.test.mjs
+        run: node --test __tests__/digest-commander-room-health.test.mjs __tests__/digest-shows-the-fix.test.mjs
 
       - name: Operational Alert Delivery Contracts
         run: node --test __tests__/tournament-critical-pager-chat-only.test.mjs __tests__/deploy-autofix-inbox.test.mjs __tests__/engine-alert-receipts.test.mjs __tests__/deploy-monitor-inbox.test.mjs __tests__/alertmanager-page.test.mjs __tests__/operational-alert-inbox.test.mjs __tests__/openclaw-critical-jobs.test.mjs __tests__/operational-notification-destination.test.mjs __tests__/operational-push-routing.test.mjs __tests__/operational-push-metadata.test.mjs __tests__/notifications-send-operational-persistence.test.mjs
@@ -405,6 +405,8 @@ jobs:
           __tests__/push-health-owner-alert-episodes.test.mjs
           __tests__/zombie-endpoint-retirement.test.mjs
           __tests__/push-worker-delivery-receipt.test.mjs
+          __tests__/push-worker-device-receipt.test.mjs
+          __tests__/push-test-diagnostics.test.mjs
           __tests__/push-enrollment-nudge.test.mjs
           __tests__/message-notification-sender.test.mjs
 
@@ -2029,14 +2031,17 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" "$PR_HEAD_SHA"
+          # Name the PR head by its sha. With two refspecs, FETCH_HEAD resolves
+          # to its FIRST line, which is the base branch, so "--head FETCH_HEAD"
+          # merged main onto main and never looked at the PR at all.
           node scripts/ci/check-module-parse-and-bindings.mjs \
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
-            --head FETCH_HEAD
+            --head "$PR_HEAD_SHA"
           node scripts/ci/check-vercelignore-parity.mjs \
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
-            --head FETCH_HEAD
+            --head "$PR_HEAD_SHA"
 
       - name: Report Check Duration
         if: always()

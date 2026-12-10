@@ -34,7 +34,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'El diez se escribe T, así que rey-diez del mismo palo es KTs y as-diez de distinto palo es ATo. Cada versión exacta de dos cartas de una mano se llama combinación (combo). Contar combos te dice qué tan común es una mano.',
         ],
         bullets: [
-          'AKs: as-rey del mismo palo (suited). Tiene 4 combos, uno por cada palo (A♠K♠, A♥K♥, A♦K♦, A♣K♣).',
+          'AKs: as-rey del mismo palo (suited). Tiene 4 combos, uno en cada palo: picas, corazones, diamantes y tréboles.',
           'QJo: reina-jota de distinto palo (offsuit). Tiene 12 combos, el triple que QJs.',
           'JJ, 88 y 22: pares en mano. Cada par tiene 6 combos. Puedes oír apodos como “snowmen” (muñecos de nieve) para 88 y “ducks” (patitos) para 22.',
           'AK a secas, sin letra, significa todos los as-rey: 4 del mismo palo más 12 de distinto palo, 16 combos en total.',
@@ -42,7 +42,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Un conector del mismo palo (suited connector) son dos cartas del mismo palo con valores seguidos, como 87s. Un gapper del mismo palo salta un valor, como T8s.',
         ],
         cards: {
-          caption: 'A♠ K♠ con Q♠ 7♠ 2♠ forma un color al as. Aquí no es posible una escalera de color ni un full house, así que es la mejor mano posible: las nuts.',
+          caption: 'Se escribe QJo: la reina va primero porque es de mayor valor, y la “o” significa que los dos palos son distintos.',
         },
       },
       {
@@ -184,7 +184,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Palabras para el turn y el river',
         paragraphs: [
-          'Tres palabras más describen lo que hacen los jugadores en las rondas de apuestas posteriores. Por ahora solo necesitas reconocerlas. La Fase 4 explica cuándo tiene sentido cada jugada.',
+          'Tres palabras más describen lo que hacen los jugadores en las rondas de apuestas posteriores. Igual que la c-bet, cada una depende de quién tiene la iniciativa de apuesta y de quién actúa primero. Por ahora solo necesitas reconocerlas. La Fase 4 explica cuándo tiene sentido cada jugada.',
         ],
         bullets: [
           'Float: igualar una apuesta en el flop, normalmente cuando actúas último, con una mano modesta o un proyecto, con el plan de apostar más tarde si el rival pasa.',
@@ -248,7 +248,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Brick, o blank (carta en blanco): una carta posterior que cambia poco. Carta amenazante (scare card): una carta que completa una posible escalera o color, o que empareja el board.',
         ],
         cards: {
-          caption: 'J♠ T♠ 8♣ es un flop mojado de dos palos. El 2♦ del turn es un brick. El Q♥ del river es una carta amenazante: cualquier jugador con un nueve, o con as-rey, ahora tiene escalera.',
+          caption: 'Un flop rainbow: una pica, un diamante y un trébol. No hay dos cartas del mismo palo, así que nadie puede tener todavía un proyecto de color.',
         },
       },
       {
@@ -439,7 +439,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
     summary:
       'Di la cantidad antes de mover cualquier ficha. Volver por más fichas puede hacer que una subida que querías hacer cuente solo como un call.',
     workedExample:
-      'Quieres apostar 12. Di “doce” una vez y luego cuenta las fichas. Así comunicas la apuesta completa antes de que se muevan tus manos.',
+      'Quieres apostar 12. Di “apuesto doce” una vez y luego cuenta las fichas. Así comunicas la apuesta completa antes de que se muevan tus manos.',
     sections: [
       {
         heading: 'Qué es una apuesta en dos tiempos (string bet)',
@@ -460,7 +460,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Si apuestas sin hablar, toma la cantidad completa, muévela hacia adelante en un solo movimiento y déjala frente a ti. Soltar unas pocas fichas a la vez por el camino puede declararse string bet.',
         ],
         bullets: [
-          'Hablar primero evita todos los errores al manejar fichas.',
+          'Hablar primero evita la mayoría de los errores al manejar fichas.',
           'Nunca digas “call” (igualo) si quieres subir.',
           'Di el total (“subo a 35”), no la cantidad extra (“subo 25 más”), para evitar confusiones.',
         ],
@@ -557,7 +557,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       feedback: 'Un call verbal en tu turno puede comprometerte con la apuesta. Pide la cuenta mientras tus opciones siguen abiertas.',
     },
     transferExample: {
-      prompt: 'Un montón de fichas no deja ver el tamaño de la apuesta. ¿Qué le preguntas al crupier?',
+      prompt: 'No sabes de cuánto es la apuesta. ¿Qué le preguntas al crupier?',
       options: [
         '“¿Debería igualar?”',
         '“¿De cuánto es la apuesta?”',
@@ -655,7 +655,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'En los torneos, una vez que un jugador está all-in y no puede haber más apuestas, todas las manos que siguen en juego se voltean boca arriba antes de repartir las cartas restantes.',
         ],
         cards: {
-          caption: 'Las cartas hablan: aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, el crupier ve la escalera al nueve y te entrega el bote.',
+          caption: 'Muestre quien muestre primero, el crupier lee las cartas que están boca arriba. Aunque digas “solo carta alta al rey” al mostrar 7♠ 6♠ con 9-8-5-K-2, la escalera al nueve igual te da el bote.',
         },
       },
       {
@@ -985,7 +985,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Buenos hábitos en una mesa en línea',
         paragraphs: [
-          'Las mesas en línea reparten muchas más manos por hora que las mesas en vivo, así que los pequeños hábitos importan. Los mismos modales se aplican en el Club Arena de Smarter.Poker, donde todas las partidas usan créditos de juego.',
+          'En línea, tu asiento se ilumina y empieza a correr un reloj cuando es tu turno. Los botones muestran cada opción con su cantidad, como “Retirarse”, “Igualar 4” o “Subir a 12”, así que lee la cantidad antes de tocar. Las mesas en línea también reparten muchas más manos por hora que las mesas en vivo, así que los pequeños hábitos importan. Las mesas del Club Arena funcionan así, con créditos de juego.',
         ],
         bullets: [
           'Ciegas automáticas: si la mesa ofrece la opción de poner las ciegas automáticamente, actívala para que nadie te espere en cada vuelta.',
@@ -1074,7 +1074,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Si no estás seguro de qué juego se juega en una mesa, pregunta antes de sentarte.',
         ],
         cards: {
-          caption: 'Omaha: una pica propia más cuatro picas del board no es color, porque tienes que jugar exactamente dos cartas propias y tres cartas del board.',
+          caption: 'Una mano de Omaha: cuatro cartas propias en lugar de dos. Muchos jugadores de Hold’em dirían que aquí tienes color. Las páginas siguientes muestran por qué no es así.',
         },
       },
       {
@@ -1117,7 +1117,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       feedback: 'Una consulta rápida con la sala te ayuda a elegir una partida y a saber cómo conseguir asiento.',
     },
     transferExample: {
-      prompt: 'Ves que dos salas de póker anuncian el mismo juego. ¿Qué indica el costo de entrar en cada una?',
+      prompt: 'Dos salas de póker anuncian el mismo juego. ¿Qué te dice cuánto cuesta sentarte en cada una?',
       options: [
         'El número de mesa',
         'Las ciegas y los límites del buy-in',
@@ -1130,7 +1130,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
   'join-a-live-table': {
     headline: 'Únete a una mesa en vivo',
     summary:
-      'Regístrate con el floor, compra fichas y espera a que el crupier te siente. Pregunta cuándo puedes recibir tu primera mano y si te toca poner una ciega.',
+      'Regístrate en el mostrador, toma el asiento que te asignen y compra fichas. Luego pregúntale al crupier si debes poner una ciega ahora o esperar a la ciega grande.',
     workedExample:
       'El floor te muestra un asiento vacío. Pregúntale al crupier si puedes esperar a la ciega grande antes de poner fichas para tu primera mano.',
     sections: [
@@ -1212,7 +1212,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
           'Como viste en la Fase 1, los jugadores acomodan las fichas en columnas de 20. Una columna completa de fichas rojas de 5 vale 100, media columna (10 fichas) vale 50 y cinco fichas valen 25. Las columnas ordenadas te dejan saber tu stack de un vistazo.',
         ],
         bullets: [
-          'Mantén las columnas completas en exactamente 20 fichas: 20 × 1 = 20, 20 × 5 = 100, 20 × 25 = 500.',
+          'Mantén las columnas completas en exactamente 20 fichas: una columna de 1 vale 20, una de 5 vale 100 y una de 25 vale 500.',
           'Mantén tus fichas de mayor valor, como las verdes de 25 y las negras de 100, al frente, donde todos puedan verlas.',
           'Deja unas cuantas fichas pequeñas sueltas a un lado para las ciegas, las propinas y las apuestas pequeñas, así no tienes que deshacer columnas completas.',
         ],
@@ -1226,7 +1226,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         heading: 'Lleva la cuenta del bote',
         paragraphs: [
           'En línea, la pantalla muestra el bote. En una mesa en vivo llevas la cuenta tú mismo. No intentes contar el montón del centro. Suma cada ronda de apuestas cuando se cierra.',
-          'Ejemplo en 1/2: el cutoff sube a 10, el botón y la ciega grande igualan, y la ciega pequeña se retira. El bote es 10 + 10 + 10 + 1 = 31. En el flop el cutoff apuesta 15, el botón iguala y la ciega grande se retira, lo que suma 30. Llegan unos 61 al turn. Con acercarte es suficiente.',
+          'Ejemplo en 1/2: el cutoff sube a 10, el botón y la ciega grande igualan, y la ciega pequeña se retira. El bote son 10 de cada uno de esos tres jugadores más la ficha de 1 de la ciega pequeña: 31. En el flop la ciega grande pasa, el cutoff apuesta 15, el botón iguala y la ciega grande se retira, lo que suma 30. Así llegan 61 al turn. En la mesa, con acercarte es suficiente.',
         ],
         bullets: [
           'Lleva la cuenta del bote sumando cada ronda: antes del flop, luego las apuestas del flop, luego las del turn.',
@@ -1291,7 +1291,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
       {
         heading: 'Straddles y repartir las ciegas',
         paragraphs: [
-          'Straddle: como aprendiste en el Curso 2.1, un jugador (normalmente el que está under the gun, o el botón en algunas salas) puede poner una ciega extra, normalmente del doble de la ciega grande, antes de repartir las cartas. Una partida de 1/2 se juega entonces como 1/2/4 en esa mano, y quien hizo el straddle actúa último antes del flop. Nunca estás obligado a hacer straddle. Como principiante, está bien no hacerlo: pone fichas antes de ver tus cartas y hace más grande la mano, ya que un stack de 200 es solo 50 veces un straddle de 4.',
+          'Straddle: como aprendiste en el Curso 2.1, un jugador (normalmente el que está under the gun, o el botón en algunas salas) puede poner una ciega extra, normalmente del doble de la ciega grande, antes de repartir las cartas. Una partida de 1/2 tiene entonces ciegas de 1, 2 y 4 en esa mano, y quien hizo el straddle actúa último antes del flop. Nunca estás obligado a hacer straddle. Como principiante, está bien no hacerlo: pone fichas antes de ver tus cartas y hace más grande la mano en relación con tu stack: 200 fichas son 100 ciegas grandes de 2, pero solo 50 straddles de 4.',
           'Repartir las ciegas (chop): cuando todos se retiran hasta la ciega pequeña, la ciega pequeña y la ciega grande pueden acordar hacer “chop”, es decir, que las dos recuperen sus ciegas y empiece la siguiente mano, para que ninguna pague rake en un bote diminuto. Sé coherente: o siempre haces chop o nunca. Aceptar con una mano débil y negarte cuando ves que tienes ases en mano es mala etiqueta.',
         ],
         bullets: [
@@ -1367,7 +1367,7 @@ export const LESSONS_ES_PHASE_2 = Object.freeze({
         heading: 'Lee el precio antes de actuar',
         paragraphs: [
           'Pusiste 1 ficha como ciega pequeña. La ciega grande es de 2 fichas y el botón sube a 6. Cuando llega tu turno, igualar cuesta 5 más, porque la ficha que pusiste cuenta.',
-          'Prueba decir en voz alta la acción y su cantidad. Puedes retirarte sin agregar nada, igualar con 5 más o hacer una subida legal.',
+          'Prueba decir en voz alta la acción y la cantidad. Puedes retirarte sin agregar nada, igualar con 5 más o subir a 10 como mínimo.',
         ],
         bullets: [
           'El precio de un call es la apuesta actual menos lo que ya pusiste en esta ronda.',

@@ -10,6 +10,8 @@ import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { VOICE_BASE, VOICE_M4A } from './fixtures/academyVoice';
+import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
 test.setTimeout(60000);
@@ -719,6 +721,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(foundationPages.map(topic => topic.id)).toEqual([
       'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
     ]);
+    let activityCardsSeen = 0;
     for (const [index, topic] of foundationPages.entries()) {
       await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
       await expect(teaching.getByRole('heading', { level: 1 })).toHaveText(matchingText(topic.title));
@@ -728,6 +731,15 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       // buttons; the illustration itself stays a picture, not a control.
       await expect(illustration.locator('button[aria-pressed]')).toHaveCount(0);
       await expect(teaching.locator('[data-academy-activity]')).toHaveCount(1);
+      // Every card in the page activity is drawn at a real size on a phone.
+      // A reader rule once made the card wrapper a size container with no
+      // width, so the activity showed a dot and Tap The Card could not be played.
+      for (const card of await teaching.locator('[data-academy-activity] [role="img"][data-suit]').all()) {
+        const box = await card.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(30);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+        activityCardsSeen += 1;
+      }
       const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
       await demo.click();
       const video = teaching.locator('video');
@@ -740,6 +752,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       }
       await nextPage(page).click();
     }
+    // Lesson 1.1.1 asks about cards on every page: read a suit, then tap a card.
+    expect(activityCardsSeen).toBeGreaterThan(0);
     const transfer = screen(page, 'practice');
     await expect(transfer).toContainText(/which two cards make the pair/i);
     await transfer.getByRole('button', { name: /^the two clubs$/i }).click();
@@ -764,6 +778,80 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(practice).toContainText('Example 3 Of 3');
     await practice.getByRole('button', { name: /^the two fours$/i }).click();
     await expect(practice).toContainText('Practice Complete');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Page voice: Listen plays the recorded page, the next page continues, and a page without a file falls back to speech', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await page.addInitScript(() => {
+      // Record the speech fallback instead of using a speaker.
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+        speaking: false,
+        cancel() {},
+        speak(utterance: SpeechSynthesisUtterance) { sessionStorage.setItem('test-voice-fallback', utterance.text); },
+      } });
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    const hashes = ['a1'.repeat(32), 'b2'.repeat(32)];
+    const file = (hash: string) => VOICE_BASE + '/en/' + hash + '.m4a';
+    await page.route('**/academy/voice/phase-1.json', (route) => route.fulfill({ json: {
+      group: 'phase-1', base: VOICE_BASE,
+      lessons: { [authoredKeyFor('lesson-1-1-1') as string]: { 0: { en: hashes[0] }, 1: { en: hashes[1] } } },
+    } }));
+    const audioRequests: string[] = [];
+    await page.route(VOICE_BASE + '/**', (route) => {
+      audioRequests.push(route.request().url());
+      return route.fulfill({ status: 200, body: VOICE_M4A, headers: {
+        'content-type': 'audio/mp4', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=31536000, immutable',
+      } });
+    });
+
+    const res = await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1`);
+    expect(res?.status()).toBe(200);
+    const voice = lessonReader(page).locator('[data-academy-voice]');
+    const audio = voice.locator('audio');
+    const listen = voice.getByRole('button', { name: 'Listen', exact: true });
+    await expect(listen).toHaveAttribute('aria-pressed', 'false');
+    await expect(voice.getByRole('button', { name: 'Auto-Read', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(voice.getByRole('button', { name: 'Voice Speed 1x' })).toBeVisible();
+    // Nothing plays with sound before the learner's first gesture.
+    expect(audioRequests).toEqual([]);
+    for (const button of await voice.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect((box?.x || 0) + (box?.width || 0)).toBeLessThanOrEqual(375);
+    }
+
+    await listen.click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+    await expect(voice.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    expect(audioRequests[0]).toBe(file(hashes[0]));
+    expect(await audio.getAttribute('src')).toBe(file(hashes[0]));
+
+    // Turning the page stops this page's voice and auto-read continues on the next.
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '2');
+    await expect.poll(() => audio.getAttribute('src')).toBe(file(hashes[1]));
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    expect(audioRequests).toContain(file(hashes[1]));
+
+    // Pause stops it; the page keeps its position.
+    await voice.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'paused');
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
+    await listen.click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+
+    // Page 3 has no recording: the browser's speech reads it instead.
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '3');
+    await expect.poll(() => page.evaluate(() => (sessionStorage.getItem('test-voice-fallback') || '').toLowerCase()))
+      .toContain(foundationPages[2].title.toLowerCase());
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
     expect(pageErrors).toEqual([]);
   });
 
@@ -912,7 +1000,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
   });
 
-  test('2. Command Center signed-in view: 3-Min Warmup, Save Phase Offline, Placement Modal focus-trap & Cheat Sheet Equity Calculator', async ({ page }) => {
+  test('2. Command Center signed-in view: 3-Min Warmup, Save Chapter Offline, Placement Modal focus-trap & Cheat Sheet Equity Calculator', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     await installMockAuthAndAcademyRoutes(page);
@@ -947,7 +1035,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // This project deliberately blocks service workers. Never claim the pack is usable.
     await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
-    await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
+    await page.getByRole('button', { name: /Save Chapter 1 Offline/i }).click();
     await expect(page.getByText(/Offline Reader Is Not Available On This Device Yet/i)).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('button', { name: /Offline Ready/i })).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
@@ -2240,7 +2328,9 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
   const takeaway = brief.locator(':scope > ul').getByRole('listitem');
   await expect(takeaway).toHaveText(/small blind.*big blind/i);
-  expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);
+  // The page voice bar above the page takes its share of the phone screen,
+  // so the takeaway grows into what is left (body text is 16px).
+  expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(26);
   expect(await brief.evaluate(el => el.getBoundingClientRect().bottom -
     el.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThan(140);
 
@@ -2291,10 +2381,10 @@ test.describe('Installed Academy reader', () => {
       };
     });
     const home = '/hub/training/academy/phase-1/course-1-1';
-    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await page.getByRole('button', { name: 'Save Chapter 1 Offline' }).click();
     await expect(page.getByText(/Retry To Finish Missing Files/)).toBeVisible({ timeout: 75000 });
     expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
-    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await page.getByRole('button', { name: 'Save Chapter 1 Offline' }).click();
     await expect(page.getByRole('button', { name: 'Offline Ready (20 Lessons)' })).toBeVisible({ timeout: 75000 });
     expect(await page.evaluate(route => [sessionStorage.getItem('download:' + route), sessionStorage.getItem('download:/cards/hearts_a.png')], home))
       .toEqual(['1', '2']);
@@ -2333,6 +2423,6 @@ test.describe('Installed Academy reader', () => {
     });
     await resumed.goto(BASE + '/hub/poker-academy');
     await resumed.getByRole('link', { name: 'Chapters', exact: true }).click();
-    await expect(resumed.getByRole('button', { name: 'Save Phase 1 Offline' })).toBeVisible();
+    await expect(resumed.getByRole('button', { name: 'Save Chapter 1 Offline' })).toBeVisible();
   });
 });

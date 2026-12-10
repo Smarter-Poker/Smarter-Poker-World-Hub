@@ -10,21 +10,35 @@
  * (-preset veryfast, faststart). It also writes the WebP poster, English and
  * Spanish WebVTT captions and a transcript JSON into public/academy/course2/,
  * then decodes the MP4 completely (ffmpeg -v error -f null) and fails on any
- * error. Narration is not recorded: the videos are silent and captioned.
+ * error.
+ *
+ * Narration: run scripts/academy-video/narrateCourse2Demos.py first. It
+ * records every English cue with Kokoro-82M (voice af_heart) into
+ * .cache/course2-narration/<slug>/<n>.wav and writes the spoken lengths to
+ * course2DemoNarration.json, which stretches any frame its cue does not fit.
+ * This script places each cue NARRATION_OFFSET seconds into its frame,
+ * normalizes the mix to -16 LUFS (two-pass loudnorm) and muxes it as a mono
+ * 48 kHz AAC track at 64 kbps, so each MP4 has exactly one audio stream.
+ *
+ * When only frame text changes and every cue keeps its words and timing, run
+ * with --keep-audio to redraw the frames and keep each MP4's recorded
+ * narration track as it is (no new recording needed):
+ *
+ *   node scripts/academy-video/renderCourse2Demos.mjs --keep-audio c2-seat-selection
  *
  * Requirements: ffmpeg (FFMPEG env or /usr/local/bin/ffmpeg) and rsvg-convert
  * with the Inter font installed.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COURSE2_DEMOS } from '../../src/content/academy/course2/course2Demos.mjs';
 import { COURSE2_LESSONS } from '../../src/content/academy/course2/course2Curriculum.mjs';
 import { COURSE2_DEMO_SCRIPTS } from './course2DemoScripts.mjs';
-import { buildDemoTimeline, demoTranscript, demoVtt } from './course2DemoTimeline.mjs';
+import { NARRATION_OFFSET, buildDemoTimeline, demoTranscript, demoVtt } from './course2DemoTimeline.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'public', 'academy', 'course2');
@@ -32,6 +46,8 @@ const FFMPEG = process.env.FFMPEG || (existsSync('/usr/local/bin/ffmpeg') ? '/us
 const W = 720;
 const H = 944;
 const FONT = 'Inter, DejaVu Sans, sans-serif';
+const NARRATION = join(ROOT, '.cache', 'course2-narration');
+const LOUDNESS = 'I=-16:TP=-1.5:LRA=11';
 
 const TONES = {
   white: '#F8FAFC',
@@ -204,7 +220,31 @@ function run(cmd, args) {
   execFileSync(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
-function renderDemo(entry) {
+/** Mix the cue recordings onto one track, each at its frame start plus the offset. */
+function narrationTrack(entry, script, work) {
+  const inputs = [];
+  const chains = [];
+  let at = 0;
+  script.forEach((frame, i) => {
+    const wav = join(NARRATION, entry.slug, `${i + 1}.wav`);
+    if (!existsSync(wav)) throw new Error(`${entry.slug}: missing ${wav}; run narrateCourse2Demos.py first`);
+    inputs.push('-i', wav);
+    const ms = Math.round((at + NARRATION_OFFSET) * 1000);
+    chains.push(`[${i}:a]aresample=48000,adelay=${ms}:all=1[a${i}]`);
+    at += frame.dur;
+  });
+  const mix = `${chains.join(';')};${script.map((_, i) => `[a${i}]`).join('')}amix=inputs=${script.length}:normalize=0:duration=longest,apad=whole_dur=${entry.seconds},atrim=0:${entry.seconds}[out]`;
+  const raw = join(work, 'narration.wav');
+  run(FFMPEG, ['-y', '-v', 'error', ...inputs, '-filter_complex', mix, '-map', '[out]', '-ac', '1', '-ar', '48000', raw]);
+  const probe = spawnSync(FFMPEG, ['-hide_banner', '-i', raw, '-af', `loudnorm=${LOUDNESS}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
+  const measured = JSON.parse(probe.stderr.slice(probe.stderr.lastIndexOf('{')));
+  return {
+    path: raw,
+    filter: `loudnorm=${LOUDNESS}:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true,aresample=48000`,
+  };
+}
+
+function renderDemo(entry, { keepAudio = false } = {}) {
   const script = COURSE2_DEMO_SCRIPTS[entry.slug];
   if (!script) throw new Error(`No script for ${entry.slug}`);
   const lesson = COURSE2_LESSONS.find((item) => item.id === entry.lessonId);
@@ -224,10 +264,21 @@ function renderDemo(entry) {
     list.push(`file '${join(work, `f${script.length - 1}.png`)}'`);
     writeFileSync(join(work, 'list.txt'), list.join('\n') + '\n');
     const mp4 = join(OUT, `${entry.slug}.mp4`);
-    run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'),
-      '-vf', `fps=12,fade=t=in:st=0:d=0.4,fade=t=out:st=${entry.seconds - 0.5}:d=0.5,format=yuv420p`,
-      '-t', String(entry.seconds), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-tune', 'stillimage',
-      '-movflags', '+faststart', '-an', mp4]);
+    const video = ['-vf', `fps=12,fade=t=in:st=0:d=0.4,fade=t=out:st=${entry.seconds - 0.5}:d=0.5,format=yuv420p`,
+      '-t', String(entry.seconds), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-tune', 'stillimage'];
+    if (keepAudio) {
+      if (!existsSync(mp4)) throw new Error(`${entry.slug}: --keep-audio needs the existing ${mp4}`);
+      const previous = join(work, 'previous.mp4');
+      copyFileSync(mp4, previous);
+      run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-i', previous,
+        '-map', '0:v:0', '-map', '1:a:0', ...video, '-c:a', 'copy', '-movflags', '+faststart', mp4]);
+    } else {
+      const narration = narrationTrack(entry, script, work);
+      run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-i', narration.path,
+        '-af', narration.filter, '-map', '0:v:0', '-map', '1:a:0', ...video,
+        '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '48000',
+        '-movflags', '+faststart', mp4]);
+    }
     run(FFMPEG, ['-y', '-v', 'error', '-i', join(work, `f${Math.min(1, script.length - 1)}.png`),
       '-c:v', 'libwebp', '-quality', '78', join(OUT, `${entry.slug}.webp`)]);
     writeFileSync(join(OUT, `${entry.slug}.vtt`), demoVtt(timeline, 'en'));
@@ -243,10 +294,12 @@ function renderDemo(entry) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(OUT, { recursive: true });
-  const only = new Set(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const keepAudio = args.includes('--keep-audio');
+  const only = new Set(args.filter((arg) => !arg.startsWith('--')));
   for (const entry of COURSE2_DEMOS) {
     if (only.size && !only.has(entry.slug)) continue;
-    renderDemo(entry);
+    renderDemo(entry, { keepAudio });
     console.log('rendered', entry.slug);
   }
 }

@@ -1730,3 +1730,211 @@
 .spm-pullquote::before {
     content: '\201C' / '';
 }
+
+/* ── House sections (pass 6) ────────────────────────────────────────────── */
+
+/* Feature Spotlight: a phone screenshot beside what the feature does. */
+.spm-spotlight {
+    display: grid;
+    grid-template-columns: 30cqw 1fr;
+    gap: 3cqw;
+    align-items: start;
+    margin-top: 1.6cqw;
+}
+
+.spm-spotlight__phone {
+    margin: 0;
+}
+
+.spm-spotlight__screen {
+    border: 0.9cqw solid var(--spm-navy);
+    border-radius: 3.2cqw;
+    overflow: hidden;
+    background: var(--spm-navy);
+    box-shadow: 0 1.2cqw 2.4cqw rgba(5, 7, 10, 0.22);
+}
+
+.spm-spotlight__screen img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.spm-spotlight__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2cqw;
+    min-width: 0;
+}
+
+.spm-steps {
+    list-style: none;
+    margin: 1.6cqw 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2cqw;
+}
+
+.spm-spotlight__cta {
+    margin-top: 2cqw;
+}
+
+.spm-spotlight__cta-text {
+    margin: 0;
+    font-family: var(--spm-display);
+    font-weight: 800;
+    font-size: 2.6cqw;
+    color: var(--spm-ink);
+}
+
+.spm-spotlight__cta-link {
+    color: var(--spm-blue-ink, #1d4ed8);
+    text-decoration: none;
+}
+
+/* Hand Of The Month: a hypothetical spot and its answer. */
+.spm-hypo {
+    display: block;
+    margin-bottom: 1.6cqw;
+    padding: 1cqw 1.6cqw;
+    border-left: 0.8cqw solid var(--spm-teal-ink);
+    background: var(--spm-paper-tint);
+    font-family: var(--spm-sans);
+    font-size: 1.6cqw;
+    line-height: 1.35;
+    color: var(--spm-ink-soft);
+}
+
+.spm-hypo b {
+    font-family: var(--spm-label);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--spm-teal-ink);
+    margin-right: 1cqw;
+}
+
+.spm-hand-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 3cqw;
+    margin: 1.4cqw 0 1.6cqw;
+}
+
+.spm-hand-hero__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6cqw 2.4cqw;
+    font-family: var(--spm-display);
+    font-weight: 700;
+    font-size: 1.9cqw;
+    color: var(--spm-ink);
+}
+
+.spm-streets {
+    margin-top: 1.4cqw;
+}
+
+.spm-street {
+    padding: 1.3cqw 0;
+    border-top: 0.15cqw solid var(--spm-rule);
+}
+
+.spm-street__head {
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    margin-bottom: 0.8cqw;
+}
+
+.spm-street__head .spm-card {
+    width: 4.4cqw;
+    height: 6cqw;
+    font-size: 2.1cqw;
+}
+
+.spm-street__name {
+    font-family: var(--spm-label);
+    font-weight: 700;
+    font-size: 1.7cqw;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--spm-teal-ink);
+    min-width: 11cqw;
+}
+
+.spm-street__action {
+    margin: 0;
+    font-family: var(--spm-serif);
+    font-size: var(--spm-body-size, 1.62cqw);
+    line-height: 1.34;
+    color: var(--spm-ink);
+}
+
+.spm-hand-question {
+    margin-top: 1.8cqw;
+}
+
+.spm-hand-question .spm-brief__title {
+    margin-bottom: 1.2cqw;
+}
+
+.spm-hand-verdict__text {
+    margin: 0;
+    font-family: var(--spm-display);
+    font-weight: 700;
+    font-size: 2.2cqw;
+    line-height: 1.3;
+    color: var(--spm-ink);
+}
+
+.spm-reveal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2cqw;
+    margin-top: 1.4cqw;
+}
+
+.spm-reveal__body {
+    display: flex;
+    flex-direction: column;
+    gap: 2cqw;
+}
+
+.spm-reveal__cover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.4cqw;
+    padding: 4cqw;
+    border: 0.3cqw solid var(--spm-teal);
+    background: var(--spm-navy-2);
+    color: #ffffff;
+    cursor: pointer;
+    text-align: center;
+    font: inherit;
+}
+
+.spm-reveal__cover:focus-visible {
+    outline: 0.5cqw solid var(--spm-blue);
+    outline-offset: 0.4cqw;
+}
+
+.spm-reveal__title {
+    font-family: var(--spm-display);
+    font-weight: 800;
+    font-size: 4.2cqw;
+    letter-spacing: 0.04em;
+}
+
+.spm-reveal__note {
+    font-family: var(--spm-sans);
+    font-size: 1.9cqw;
+    color: rgba(255, 255, 255, 0.78);
+    max-width: 60cqw;
+}

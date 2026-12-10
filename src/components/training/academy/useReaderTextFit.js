@@ -17,7 +17,9 @@ export default function useReaderTextFit(page, fontPreference, comfort) {
     function fit() {
       if (!active || !pager) return;
       const bounds = getComputedStyle(screen);
-      const available = parseFloat(getComputedStyle(reader).minBlockSize) - pager.offsetHeight;
+      // The page voice bar sits above the page and takes its share of the screen.
+      const voice = screen.previousElementSibling;
+      const available = parseFloat(getComputedStyle(reader).minBlockSize) - pager.offsetHeight - (voice ? voice.offsetHeight : 0);
       if (!Number.isFinite(available) || available <= 0) return;
       const children = Array.from(screen.children);
       const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']

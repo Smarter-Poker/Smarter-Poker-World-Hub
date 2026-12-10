@@ -177,8 +177,8 @@ self.addEventListener('push', (event) => {
         // after three minutes. sweepExpired() below reads it back.
         data: {
             url,
-            event: data.event || null,
-            outboxId: data.outboxId || null,
+            event: data.event ?? details.event ?? null,
+            outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
             expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null,
         },

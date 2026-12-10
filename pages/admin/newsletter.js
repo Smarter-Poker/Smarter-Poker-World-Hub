@@ -1852,7 +1852,7 @@ export default function NewsletterOperations() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                             <ReadinessBadge
                                 ok={true}
-                                label="44-Page 4-Signature Trim"
+                                label="48-Page Saddle-Stitch Trim"
                                 detail="8.375x10.875 Inches With 0.125 Inch Bleed"
                             />
                             <ReadinessBadge
@@ -1940,7 +1940,7 @@ export default function NewsletterOperations() {
                                     disabled={Boolean(running) || !token}
                                 >
                                     {running === 'mag-compile' ? <OperatorGlyph kind="refresh" size={15} className={styles.spin} /> : <OperatorGlyph kind="layers" size={15} />}
-                                    Compile 44-Page Issue Preview
+                                    Compile 48-Page Issue Preview
                                 </button>
                             </div>
 
@@ -2319,10 +2319,10 @@ export default function NewsletterOperations() {
                                         SMARTER.POKER MAGAZINE
                                     </div>
                                     <div style={{ color: '#ffffff', fontSize: 16, fontWeight: 700, marginTop: 6 }}>
-                                        {magCoverHeadline.trim() || `${formatPeriodLabel(activeMagPeriod)} 44-Page Print & Digital Issue`}
+                                        {magCoverHeadline.trim() || `${formatPeriodLabel(activeMagPeriod)} 48-Page Print & Digital Issue`}
                                     </div>
                                     <p style={{ color: '#9fb3c8', fontSize: 12.5, lineHeight: 1.55, margin: '8px 0 0' }}>
-                                        Click Compile 44-Page Issue Preview Or Send Magazine Test Email To Render The Live Sandboxed Cover-Reveal Announcement Email Here.
+                                        Click Compile 48-Page Issue Preview Or Send Magazine Test Email To Render The Live Sandboxed Cover-Reveal Announcement Email Here.
                                     </p>
                                 </div>
                             )}

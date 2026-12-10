@@ -176,8 +176,8 @@ export default function MagazineNewsstandBanner({ variant = 'news' }) {
           </div>
           <div style={{ fontFamily: 'var(--sd-type)', fontSize: '19px', fontWeight: 700, lineHeight: 1.18, color: '#f2f7ff', marginBottom: '4px' }}>
             {isCardrooms
-              ? 'Stock Smarter.Poker Magazine In Your Poker Room Or Read The 44-Page Issue Online'
-              : 'Explore The 44-Page Monthly Poker Strategy & Live Tour Edition'}
+              ? 'Stock Smarter.Poker Magazine In Your Poker Room Or Read The 48-Page Issue Online'
+              : 'Explore The 48-Page Monthly Poker Strategy & Live Tour Edition'}
           </div>
           <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.45, color: '#bdd0e2' }}>
             Flip Through GTO Solver Columns, Global POY Top 25 Standings, And 60-Day Series Radar Or Request Monthly Cardroom Print Copies.
@@ -185,7 +185,7 @@ export default function MagazineNewsstandBanner({ variant = 'news' }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <Link href="/hub/magazine" className="sd-button sd-primary" style={CTA_BASE}>
-            Read Latest 44-Page Issue
+            Read Latest 48-Page Issue
           </Link>
           <Link href="/hub/magazine/poker-rooms" className="sd-button" style={CTA_BASE}>
             Free Cardroom Print Bundles

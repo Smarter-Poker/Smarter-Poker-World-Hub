@@ -93,7 +93,7 @@ export const UNIT_A_LESSONS = {
         paragraphs: [
           `Cut the win rate from 5 to 2 big blinds per 100 hands and the bankroll for 1% risk grows to about ${BI_2_AT_1} buy-ins. With only 30 buy-ins, that smaller winner faces about a ${ROR_2_30BI} chance of going broke.`,
           'The formula also assumes you know your true win rate. You do not, and nobody does after a few thousand hands. That is why many players keep 30 or more buy-ins for cash games and treat 20 as a floor, not a target.',
-          'If you do not yet win at all, no bankroll protects you: the risk of ruin of a losing player is 100% over time. The bankroll rule keeps a winner in the game through bad luck. It does not turn a losing player into a winner.',
+          'If you do not yet win at all, no bankroll protects you. The risk of ruin of a losing player is 100% over time. The bankroll rule keeps a winner in the game through bad luck. It does not turn a losing player into a winner.',
         ],
       },
       {
@@ -151,7 +151,7 @@ export const UNIT_A_LESSONS = {
       {
         heading: 'Plan the Numbers Before You Sit',
         paragraphs: [
-          `Example: your bankroll is ${A_SHOT.bankroll.toLocaleString('en-US')}. At 1/2 with a ${A_SHOT.lowBuyIn} buy-in, that is ${SHOT_LOW_BI} buy-ins, comfortable. At 2/5 with a ${A_SHOT.highBuyIn} buy-in, the same money is only ${SHOT_HIGH_BI} buy-ins, far too few to play there full time.`,
+          `For example, say your bankroll is ${A_SHOT.bankroll.toLocaleString('en-US')}. At 1/2 with a ${A_SHOT.lowBuyIn} buy-in, that is ${SHOT_LOW_BI} buy-ins, comfortable. At 2/5 with a ${A_SHOT.highBuyIn} buy-in, the same money is only ${SHOT_HIGH_BI} buy-ins, far too few to play there full time.`,
           `So you set a shot budget of ${A_SHOT.shotBuyIns} buy-ins at 2/5, which is ${SHOT_BUDGET.toLocaleString('en-US')}. If it is lost, you still hold ${AFTER_SHOT.toLocaleString('en-US')}, or ${AFTER_SHOT_LOW_BI} buy-ins of 1/2, and you go straight back to 1/2.`,
         ],
         mathBox: {
@@ -385,7 +385,7 @@ export const UNIT_A_LESSONS = {
         ],
         bullets: [
           'Loose players to your right: you can raise to isolate them and play pots against them with position.',
-          'Aggressive players to your left: they act after you, so try not to sit where they raise behind you on most hands.',
+          'Aggressive players to your right, not your left. A player on your left acts after you and can raise behind you on most hands.',
           'Ask the floor for a seat change when a better seat opens. It is a normal request.',
         ],
         tableHighlight: {
@@ -404,7 +404,7 @@ export const UNIT_A_LESSONS = {
     ],
     keyTakeaways: [
       'Choosing a softer game raises your edge without changing your play.',
-      'Sit with loose players to your right and aggressive players to your left when you can.',
+      'Sit with loose players and aggressive players to your right when you can, so they act before you.',
       'Leave or change tables when a game turns tough. Ego is not a reason to stay.',
     ],
     mythBuster: {

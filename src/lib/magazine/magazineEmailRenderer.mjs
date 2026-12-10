@@ -2,7 +2,7 @@
  * Smarter.Poker Monthly Magazine Cover-Reveal Email Renderer
  *
  * Renders the Vanguard table-based HTML + plain-text Cover-Reveal announcement
- * email when a monthly 44-page issue publishes.
+ * email when a monthly 48-page issue publishes.
  *
  * Strictly enforces:
  *   - Vanguard palette ONLY (`#05070a`, `#0b1520`, `#4fc1b3`, `#60a5fa`, `#ffffff`, `#9fb3c8`)
@@ -10,7 +10,7 @@
  *   - Zero em/en dashes (`stripMagazineDashes`) and zero `$` on Chips
  *   - `appendNewsletterUtm` (`utm_source: 'monthly_magazine'`) on all Smarter.Poker links
  *   - Signed first-party `/api/news/email-image` proxy for Supabase Storage cover JPEGs
- *   - Curated 6-section TOC spanning the full 44-page issue
+ *   - Curated 6-section TOC spanning the full 48-page issue
  *   - CAN-SPAM postal address (`PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453`),
  *     Email Preferences link, and one-click Unsubscribe footer
  */
@@ -288,7 +288,7 @@ export function renderMonthlyMagazineCoverEmail({
             </td>
           </tr>
 
-          <!-- Inside This 44-Page Issue (Clickable TOC) -->
+          <!-- Inside This 48-Page Issue (Clickable TOC) -->
           <tr>
             <td style="padding:8px 26px 24px;">
               <div style="padding:18px 20px;background-color:#05070a;border:1px solid #60a5fa;border-radius:10px;">

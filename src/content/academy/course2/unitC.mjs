@@ -131,7 +131,7 @@ export const UNIT_C_LESSONS = {
   'c2-icm-final-tables': {
     headline: 'Use ICM at Final Tables',
     summary:
-      'At a final table, prize money is paid by finishing place, so chips you could lose are worth more than chips you could win. ICM turns that into the share of hands you need to call.',
+      'At a final table, prize money is paid by finishing place, so chips you could lose are worth more than chips you could win. ICM turns that into how often you must win to call.',
     workedExample:
       `Five players remain. You have the second-biggest stack. Calling the chip leader’s all in needs about ${C_FT_VS_BIG_PCT} to win, while calling the shortest stack’s all in needs about ${C_FT_VS_SHORT_PCT}.`,
     durationMin: 9,
@@ -139,8 +139,8 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'Chips Are Not Money at a Final Table',
         paragraphs: [
-          'Course 1 introduced ICM, the Independent Chip Model: a way to turn every stack into a share of the prize pool. At a final table its effect is large, because each place you move up pays more.',
-          `Example, payouts 35%, 25%, 18%, 12% and 10% of the prize pool, stacks 40,000, 25,000, 20,000, 10,000 and 5,000. The leader holds 40% of the chips but only ${FT_LEADER_EQ} of the prize money. The shortest stack holds 5% of the chips but ${FT_SHORT_EQ} of the prize money, because fifth place is already paid.`,
+          'Course 1 introduced ICM, the Independent Chip Model. It turns every stack into a share of the prize pool. At a final table its effect is large, because each place you move up pays more.',
+          `For example, say the payouts are 35%, 25%, 18%, 12% and 10% of the prize pool, and the stacks are 40,000, 25,000, 20,000, 10,000 and 5,000. The leader holds 40% of the chips but only ${FT_LEADER_EQ} of the prize money. The shortest stack holds 5% of the chips but ${FT_SHORT_EQ} of the prize money, because fifth place is already paid.`,
         ],
       },
       {
@@ -292,7 +292,7 @@ export const UNIT_C_LESSONS = {
       {
         heading: 'The Rules You Already Know, Plus Four Cards',
         paragraphs: [
-          'Course 1 showed you the Omaha rule: use exactly two of your four hole cards and exactly three of the five board cards. Pot-Limit Omaha, often written PLO, also limits every bet to the size of the pot, which the next lesson teaches.',
+          'Course 1 showed you the Omaha rule. Use exactly two of your four hole cards and exactly three of the five board cards. Pot-Limit Omaha, often written PLO, also limits every bet to the size of the pot, which the next lesson teaches.',
           `Four cards give ${PLO_HANDS} possible starting hands, compared with ${NLH_HANDS} in Hold’em. At showdown each player has ${PLO_SHOWDOWN} different five-card hands to choose from (6 pairs of hole cards × 10 sets of three board cards), so strong hands are much more common.`,
         ],
         cards: { hero: ['As', 'Ks', 'Qh', 'Jh'] },
@@ -306,7 +306,7 @@ export const UNIT_C_LESSONS = {
           'High pairs that work with the other cards, such as aces with a suited king, play well.',
         ],
         paragraphs: [
-          'The best hands combine these: A♠ K♠ Q♥ J♥ is high, connected and double-suited.',
+          'The best hands have high cards that are connected and double-suited, like A♠ K♠ Q♥ J♥.',
         ],
       },
       {
@@ -384,7 +384,7 @@ export const UNIT_C_LESSONS = {
         heading: 'Big Draws: Count the Outs',
         paragraphs: [
           'Four hole cards make huge draws possible. A wrap is a straight draw that uses three or four of your cards around the board.',
-          `With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight: 13 cards. With ${OMAHA_UNSEEN_ON_FLOP} unseen cards, you hit on the turn ${WRAP_TURN} of the time and by the river ${WRAP_RIVER} of the time.`,
+          `With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight. You hold a 7, an 8 and a 10, so 3 of each are left, plus all 4 fives: 13 cards. With ${OMAHA_UNSEEN_ON_FLOP} unseen cards, you hit on the turn ${WRAP_TURN} of the time and by the river ${WRAP_RIVER} of the time.`,
         ],
         cards: { hero: ['Jh', 'Td', '8s', '7c'], board: ['9d', '6h', '2c'] },
       },

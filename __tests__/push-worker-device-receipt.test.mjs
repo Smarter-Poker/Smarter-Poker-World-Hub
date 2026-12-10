@@ -24,14 +24,18 @@ const ENDPOINT = 'https://web.push.apple.com/test-endpoint';
 const RECEIPT = { id: 'aaaaaaaa-0000-4000-8000-000000000001', token: 'ab'.repeat(32) };
 const PATH = '/api/push/delivery-receipt';
 
-function loadWorker(file, { showNotification, fetchImpl } = {}) {
+function loadWorker(file, { showNotification, fetchImpl, visibleClient = false } = {}) {
     const listeners = {};
     const fetches = [];
     const shown = [];
     const self = {
         addEventListener: (type, fn) => { listeners[type] = fn; },
         skipWaiting: () => {},
-        clients: { claim: async () => {}, matchAll: async () => [], openWindow: async () => null },
+        clients: {
+            claim: async () => {},
+            matchAll: async () => visibleClient ? [{ visibilityState: 'visible', focused: true, postMessage() {} }] : [],
+            openWindow: async () => null,
+        },
         location: { origin: 'https://smarter.poker' },
         navigator: {},
         atob: (s) => Buffer.from(s, 'base64').toString('binary'),
@@ -69,6 +73,84 @@ const escalation = (receipt = RECEIPT) => ({
 });
 
 for (const file of WORKERS) {
+    test(file + ': ordinary nested metadata survives with the existing visible-app alert intent', async () => {
+        for (const event of ['new_message', 'self_test']) {
+            const worker = loadWorker(file, { visibleClient: true });
+            await dispatchPush(worker, {
+                title: 'New Message', body: 'A fixture message', url: '/hub/messenger',
+                tag: 'message:fixture', data: { event, outboxId: RECEIPT.id },
+            });
+            assert.equal(worker.shown.length, 1, 'an open visible app must not suppress the notification');
+            const options = worker.shown[0].options;
+            assert.equal(options.data.event, event);
+            assert.equal(options.data.outboxId, RECEIPT.id);
+            assert.equal(options.data.url, '/hub/messenger');
+            assert.equal(options.body, 'A Fixture Message', 'the existing title-case presentation is unchanged');
+            assert.equal(options.tag, 'message:fixture');
+            assert.equal(options.renotify, true, 'the existing tagged-message alert behavior is preserved');
+            assert.equal('silent' in options, false, 'the app does not request silent presentation');
+        }
+    });
+
+    test(file + ': top-level metadata remains authoritative with a nested fallback', async () => {
+        for (const nested of [{}, { event: 'nested-event', outboxId: 'nested-id' }]) {
+            const worker = loadWorker(file);
+            await dispatchPush(worker, { title: 'Legacy Message', event: 'top-event', outboxId: 'top-id', data: nested });
+            assert.equal(worker.shown[0].options.data.event, 'top-event');
+            assert.equal(worker.shown[0].options.data.outboxId, 'top-id');
+        }
+        const worker = loadWorker(file);
+        await dispatchPush(worker, { title: 'Nested Message', event: null, outboxId: null, data: { event: 'new_message', outboxId: RECEIPT.id } });
+        assert.equal(worker.shown[0].options.data.event, 'new_message');
+        assert.equal(worker.shown[0].options.data.outboxId, RECEIPT.id);
+    });
+
+    test(file + ': the minimal-options fallback retains ordinary metadata and its tag', async () => {
+        const shown = [];
+        const worker = loadWorker(file, {
+            showNotification: async (title, options) => {
+                shown.push({ title, options });
+                if (shown.length === 1) throw new TypeError('options rejected');
+            },
+        });
+        await dispatchPush(worker, { title: 'Message', tag: 'message:fixture', data: { event: 'new_message', outboxId: RECEIPT.id } });
+        assert.equal(shown.length, 2);
+        assert.equal(shown[1].options.data.event, 'new_message');
+        assert.equal(shown[1].options.data.outboxId, RECEIPT.id);
+        assert.equal(shown[1].options.tag, 'message:fixture');
+        assert.equal(shown[1].options.renotify, false, 'the existing reduced-options fallback is unchanged');
+        assert.equal(worker.fetches.filter((f) => f.url === '/api/push/receipt').length, 1);
+    });
+
+    test(file + ': only display metadata is copied and receipt tokens stay private', async () => {
+        const worker = loadWorker(file);
+        const payload = escalation();
+        payload.data.privateField = 'PRIVATE-FIELD';
+        payload.data.body = 'PRIVATE-BODY';
+        await dispatchPush(worker, payload);
+        assert.doesNotMatch(JSON.stringify(worker.shown), new RegExp(RECEIPT.token + '|PRIVATE-'));
+        const acks = worker.fetches.filter((f) => f.url === PATH);
+        assert.equal(acks.length, 1);
+        assert.deepEqual(JSON.parse(acks[0].init.body), { ...RECEIPT, stage: 'displayed' });
+    });
+
+    test(file + ': accounting redaction stays canonical when nested metadata disagrees', async () => {
+        const worker = loadWorker(file);
+        await dispatchPush(worker, {
+            title: 'PRIVATE-ACCOUNT', body: 'PRIVATE-AMOUNT', event: 'accounting_invoice',
+            tag: 'accounting:fixture', renotify: true,
+            data: { event: 'new_message', outboxId: RECEIPT.id, accountingNotificationId: 'invoice-id', privateField: 'PRIVATE-DETAIL' },
+        });
+        const shown = worker.shown[0];
+        assert.equal(shown.title, 'New Accounting Notice');
+        assert.equal(shown.options.body, 'Open Smarter Poker To View');
+        assert.equal(shown.options.data.event, 'accounting_invoice');
+        assert.equal(shown.options.data.outboxId, RECEIPT.id);
+        assert.equal(shown.options.data.accountingNotificationId, 'invoice-id');
+        assert.equal(shown.options.renotify, false);
+        assert.doesNotMatch(JSON.stringify(shown), /PRIVATE-/);
+    });
+
     test(`${file}: a displayed escalation is acknowledged once, after display`, async () => {
         const order = [];
         const worker = loadWorker(file, {
