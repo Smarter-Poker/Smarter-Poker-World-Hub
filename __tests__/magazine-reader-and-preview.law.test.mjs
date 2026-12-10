@@ -480,10 +480,10 @@ test('LAW 6: the next and previous spreads are preloaded and the current spread 
     assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)/);
     assert.match(issueSrc, /const img = new window\.Image\(\);/);
     assert.match(issueSrc, /preloadedImageUrlsRef\.current\.add\(url\)/);
-    assert.match(issueSrc, /key=\{`mag-preload:\$\{url\}`\}\s+rel="preload"\s+as="image"\s+href=\{url\}\s+fetchPriority=\{i === 0 \? 'high' : undefined\}/);
-    // Preloads warm the same optimized copies the pages show, never the raw files.
-    assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
-    assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)\.slice\(0, 4\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
+    assert.match(issueSrc, /key=\{`mag-preload:\$\{href\}`\}\s+rel="preload"\s+as="image"\s+href=\{href\}\s+imageSrcSet=\{srcSet\}\s+imageSizes=\{srcSet \? MAGAZINE_SCREEN_IMAGE_SIZES : undefined\}\s+fetchPriority=\{i === 0 \? 'high' : undefined\}/);
+    // Preloads warm the same optimized copies the pages show (same srcset), never the raw files.
+    assert.match(issueSrc, /const url = magazineScreenImageUrl\(raw\);/);
+    assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)\s*\.slice\(0, 4\)\s*\.map\(\(raw\) => \(\{ href: magazineScreenImageUrl\(raw\), srcSet: magazineScreenImageSrcSet\(raw\) \}\)\)/);
     assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)/);
 });
 

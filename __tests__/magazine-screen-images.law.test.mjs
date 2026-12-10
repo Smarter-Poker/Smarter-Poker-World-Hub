@@ -18,6 +18,10 @@
  *           download on Dec 10 2026) goes through the optimizer too, in the
  *           reader and on the newsstand banner, which also shrinks its cover
  *           photograph and retries the raw file once if a copy fails.
+ *   LAW S6: a screen picture offers 640, 828 and 1200 wide copies with the
+ *           page's drawn width as sizes, so a phone stops fetching the 1200
+ *           copy (PageSpeed mobile LCP was 5.7 s); the preload and the
+ *           next-spread warm-up use the same srcset so nothing downloads twice.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +29,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { MAGAZINE_SCREEN_IMAGE_WIDTH, magazineScreenImageUrl } from '../src/lib/magazine/magazineSchema.mjs';
+import {
+    MAGAZINE_SCREEN_IMAGE_WIDTH,
+    MAGAZINE_SCREEN_IMAGE_WIDTHS,
+    MAGAZINE_SCREEN_IMAGE_SIZES,
+    magazineScreenImageUrl,
+    magazineScreenImageSrcSet,
+} from '../src/lib/magazine/magazineSchema.mjs';
 
 const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
@@ -69,7 +79,7 @@ test('LAW S2: screen shows the optimized copy, print the master; a failed copy r
     assert.match(img, /src=\{shown\}/);
     assert.match(img, /data-raw=\{shown !== src \? src : undefined\}/);
     const handler = renderer.slice(renderer.indexOf('export function handleMagazineImageError'), renderer.indexOf('export function toInternalMagazineHref'));
-    assert.match(handler, /if \(el\.dataset\.raw && !el\.dataset\.rawTried\) \{\s*el\.dataset\.rawTried = '1';\s*el\.src = el\.dataset\.raw;\s*return;\s*\}/);
+    assert.match(handler, /if \(el\.dataset\.raw && !el\.dataset\.rawTried\) \{\s*el\.dataset\.rawTried = '1';[\s\S]*?el\.removeAttribute\('srcset'\);\s*el\.src = el\.dataset\.raw;\s*return;\s*\}/);
     assert.ok(handler.indexOf('rawTried') < handler.indexOf("el.dataset.fb = '1'"), 'the raw retry comes before the figure is hidden');
 });
 
@@ -95,4 +105,24 @@ test('LAW S5: the masthead wordmark and the newsstand cover are sent as optimize
     assert.match(banner, /src=\{magazineScreenImageUrl\(MASTHEAD, 640\)\} onError=\{retryRawImage\(MASTHEAD\)\}/);
     assert.doesNotMatch(banner, /src="\/images\/magazine\//);
     assert.match(banner, /if \(!el \|\| el\.dataset\.rawTried\) return;\s*el\.dataset\.rawTried = '1';\s*el\.src = raw;/);
+});
+
+test('LAW S6: screen pictures carry a srcset sized to the page, matched by the preload and the warm-up', () => {
+    const sizes = nextConfig.match(/deviceSizes:\s*\[([^\]]+)\]/)[1].split(',').map((n) => Number(n.trim()));
+    assert.deepEqual(MAGAZINE_SCREEN_IMAGE_WIDTHS, [640, 828, 1200]);
+    for (const w of MAGAZINE_SCREEN_IMAGE_WIDTHS) assert.ok(sizes.includes(w), `deviceSizes must include ${w}`);
+    assert.equal(MAGAZINE_SCREEN_IMAGE_SIZES, '(max-width: 800px) 100vw, 760px');
+    assert.equal(
+        magazineScreenImageSrcSet(VAULT),
+        [640, 828, 1200].map((w) => `/_next/image?url=${encodeURIComponent(VAULT)}&w=${w}&q=75 ${w}w`).join(', ')
+    );
+    for (const none of ['data:image/png;base64,AAAA', 'https://images.example.com/photo.jpg', '', null]) {
+        assert.equal(magazineScreenImageSrcSet(none), undefined, String(none));
+    }
+    const img = renderer.slice(renderer.indexOf('function MagImg('), renderer.indexOf('function MagLink('));
+    assert.match(img, /const srcSet = isPrint\(mode\) \? undefined : magazineScreenImageSrcSet\(src\);/);
+    assert.match(img, /srcSet=\{srcSet\}\s*sizes=\{srcSet \? MAGAZINE_SCREEN_IMAGE_SIZES : undefined\}/);
+    assert.match(issue, /imageSrcSet=\{srcSet\}\s*imageSizes=\{srcSet \? MAGAZINE_SCREEN_IMAGE_SIZES : undefined\}/);
+    assert.match(issue, /img\.sizes = MAGAZINE_SCREEN_IMAGE_SIZES;\s*img\.srcset = srcSet;\s*\}\s*img\.src = url;/);
+    assert.match(issue, /srcSet=\{magazineScreenImageSrcSet\(readerPicture\)\}\s*sizes=\{MAGAZINE_SCREEN_IMAGE_SIZES\}/);
 });

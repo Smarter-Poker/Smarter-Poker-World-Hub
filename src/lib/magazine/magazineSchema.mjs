@@ -389,6 +389,23 @@ export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WID
     return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
 }
 
+/**
+ * Widths a screen page may fetch a picture at, and how wide a page is drawn:
+ * one page fills a phone, and the reader caps a page at 760 CSS px. A phone
+ * picks the 640 or 828 copy instead of the 1200 one (PageSpeed, Dec 10 2026:
+ * mobile Largest Contentful Paint 5.7 s with every picture sent at 1200).
+ * Every width must stay in next.config.js images.deviceSizes.
+ */
+export const MAGAZINE_SCREEN_IMAGE_WIDTHS = [640, 828, MAGAZINE_SCREEN_IMAGE_WIDTH];
+export const MAGAZINE_SCREEN_IMAGE_SIZES = '(max-width: 800px) 100vw, 760px';
+
+/** srcSet for a picture magazineScreenImageUrl optimizes; undefined for anything it leaves alone. */
+export function magazineScreenImageSrcSet(rawUrl) {
+    const base = magazineScreenImageUrl(rawUrl);
+    if (!base || !base.startsWith('/_next/image?')) return undefined;
+    return MAGAZINE_SCREEN_IMAGE_WIDTHS.map((w) => `${magazineScreenImageUrl(rawUrl, w)} ${w}w`).join(', ');
+}
+
 export function isMagazineFallbackImageUrl(rawUrl) {
     const u = String(rawUrl || '').trim();
     if (!u) return true;
