@@ -1463,6 +1463,8 @@ import './deleting-a-post-removes-only-the-authors-own-media.test.mjs';
 import './signed-out-writes-reports-votes-and-ids-are-bounded-wh-d6.test.mjs';
 // 2026-12-10 (WH-D6): table chat staff actions are bound to the table's own club, and history follows the database read rule.
 import './table-chat-staff-actions-are-bound-to-the-tables-club-wh-d6.test.mjs';
+// 2026-12-10 (WH-D6): signed-out check-in leaderboards and venue schedules carry no account ids.
+import './public-checkin-leaderboards-and-schedules-carry-no-account-ids-wh-d6.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
