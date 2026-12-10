@@ -167,3 +167,64 @@ export function withOperatorRoute(spec, handler, deps) {
     }
   };
 }
+
+/**
+ * Step 3b above, for an operator write that lives OUTSIDE /api/horses and is
+ * not built on withOperatorRoute (2026-12-10, route audit WH-D4).
+ *
+ * Two such routes existed: /api/promo/admin-promo-codes (create, re-price and
+ * activate codes worth up to 10,000 diamonds each) and
+ * /api/store/fulfillment-operations (refund an order). Each resolved the
+ * operator itself and then wrote, so a bearer token alone was enough: neither
+ * the /api/admin edge gate nor step 3b ever ran for them.
+ *
+ * Call this after the route has VERIFIED who the operator is and that they
+ * hold the permission, and before the first write:
+ *
+ *   if (!(await requireOperatorWriteSecondFactor(req, res, user.id, { name }))) return;
+ *
+ * Same rule as step 3b, same answers: an operator with an enabled factor must
+ * present a proof signed for them (403, requiresMfa); an operator with no
+ * enabled factor is allowed with `X-Second-Factor: not-enrolled` and one log
+ * line, unless HORSES_OPERATOR_REQUIRE_SECOND_FACTOR=true; a factor that
+ * cannot be read is 503. Returns true when the write may proceed; on false the
+ * response has been sent. A GET is not a write and returns true untouched.
+ * A `deps` object without `verifySecondFactor` REFUSES, as above.
+ */
+export async function requireOperatorWriteSecondFactor(req, res, userId, options = {}) {
+  const method = String(req?.method || 'GET').toUpperCase();
+  if (method === 'GET') return true;
+  const name = options.name || 'operator.route';
+  const requestId = options.requestId || requestIdOf(req);
+  const verify = options.deps
+    ? options.deps.verifySecondFactor
+    : (request, id) => verifyOperatorSecondFactor(request, id);
+  let proof;
+  try {
+    proof = typeof verify === 'function' ? await verify(req, userId) : null;
+  } catch (err) {
+    console.warn(`[${name}] ${requestId}: second-factor check failed:`, err?.message || err);
+    proof = null;
+  }
+  if (!proof || proof.ok !== true) {
+    const extra = {};
+    if (proof?.body?.requiresMfa) extra.requiresMfa = true;
+    if (proof?.body?.requiresEnrollment) extra.requiresEnrollment = true;
+    sendFail(
+      res,
+      proof?.status || 503,
+      proof?.body?.error || 'Second Factor Could Not Be Checked. Try Again',
+      proof?.body?.code || 'mfa_unavailable',
+      requestId,
+      extra
+    );
+    return false;
+  }
+  if (proof.notEnrolled === true) {
+    res.setHeader('X-Second-Factor', 'not-enrolled');
+    console.warn(
+      `[${name}] ${requestId}: ${method} by operator ${userId} with no enabled second factor (allowed; set HORSES_OPERATOR_REQUIRE_SECOND_FACTOR=true to refuse)`
+    );
+  }
+  return true;
+}

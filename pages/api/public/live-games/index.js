@@ -10,6 +10,17 @@ import { supabase } from '../../../../src/lib/supabase';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+
+// What a live game report shows the public (2026-12-10, route audit WH-D4).
+// These reads run as the service role and selected every column, so each
+// answer to an anonymous caller carried live_games.user_id: the account id of
+// the player who reported the game, tied to a card room and a time. The
+// reporter is checked server-side where it matters (DELETE) and is never
+// published.
+const PUBLIC_LIVE_GAME_COLUMNS =
+    'id, venue_id, game_type, stakes, table_count, wait_time, game_quality, notes, confirmation_count, is_active, created_at, expires_at';
+
 
 // ─── Haversine distance (miles) ────────────────────────────────────────────────
 function haversineServerMiles(lat1, lon1, lat2, lon2) {
@@ -102,7 +113,7 @@ async function handleGet(req, res) {
         // Otherwise, fetch all active live games
         let query = getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .eq('is_active', true)
             .gt('expires_at', new Date().toISOString())
             .order('created_at', { ascending: false })
@@ -136,10 +147,16 @@ async function handleGet(req, res) {
             if (venueIds.length > 0) {
                 const { data: venues } = await getSupabase()
                     .from('poker_venues')
-                    .select('id, name, city, state, latitude, longitude')
+                    .select('id, name, city, state, latitude, longitude, source, data_quality')
                     .in('id', venueIds);
                 const venueMap = {};
-                (venues || []).forEach(v => { venueMap[String(v.id)] = v; });
+                // An unverified self-registered listing keeps its coordinates
+                // private on every public venue surface (publicVenuePrivacy).
+                // source and data_quality are read only to decide that.
+                (venues || []).forEach(v => {
+                    const { source: _source, data_quality: _quality, ...publicVenue } = redactPublicVenue(v);
+                    venueMap[String(v.id)] = publicVenue;
+                });
                 enrichedGames = enrichedGames.map(g => ({
                     ...g,
                     reported_at: g.reported_at || g.created_at,
@@ -260,7 +277,7 @@ async function handlePost(req, res) {
         // Fetch the created/updated game
         const { data: game, error: fetchError } = await getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .eq('id', gameId)
             .maybeSingle();
 

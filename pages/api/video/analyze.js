@@ -9,6 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -143,9 +144,10 @@ export default async function handler(req, res) {
       // `undefined === undefined` made isCron true for any request that sent no
       // x-cron-secret header, skipping the JWT check on this endpoint entirely.
       const envCronSecret = process.env.CRON_SECRET;
-      const isCron = Boolean(envCronSecret) && (
-                     req.headers['x-cron-secret'] === envCronSecret ||
-                     req.headers['authorization'] === `Bearer ${envCronSecret}`);
+      // [2026-12-10] Constant-time compare (authorizedAlert), which also
+      // refuses when the secret is unset. This was `===`.
+      const isCron = authorizedAlert(req, envCronSecret, 'x-cron-secret')
+          || authorizedAlert(req, envCronSecret);
                      
       if (!isCron) {
           const token = req.headers.authorization?.replace('Bearer ', '');

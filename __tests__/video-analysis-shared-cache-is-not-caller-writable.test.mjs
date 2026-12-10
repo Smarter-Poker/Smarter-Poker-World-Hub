@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRouteContext, loadModule, response, fakeSupabase } from './helpers/api-route-vm.mjs';
+import { authorizedAlert } from '../src/lib/operationalAlerts.mjs';
 
 const CRON = 'cron-secret-for-unit-tests-0001';
 const IN_LIBRARY = 'dQw4w9WgXcQ';
@@ -49,6 +50,8 @@ async function analyze({ query, cron = false, signedIn = true }) {
         },
         supabaseServerClient: { createClient: () => db },
         apiErrorHandler: { reportApiError() {} },
+        // 2026-12-10 (WH-D4): the cron secret is compared in constant time by the real helper.
+        operationalAlerts: { authorizedAlert },
     }, context);
     const res = response();
     const headers = cron ? { authorization: `Bearer ${CRON}` } : { authorization: 'Bearer player-session-token' };

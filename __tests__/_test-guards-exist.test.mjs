@@ -1440,6 +1440,20 @@ import './indexing-webhook-needs-its-secret-on-every-deployment.test.mjs';
 import './og-cards-fetch-only-platform-image-hosts.test.mjs';
 // 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
 import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
+// 2026-12-10 (WH-D4 route audit, poker, training, promo): an operator write outside /api/admin and /api/horses needs the operator second factor.
+import './operator-writes-outside-the-console-need-the-second-factor.test.mjs';
+// 2026-12-10 (WH-D4): the five routes that pay a social reward ask for a proven mailbox, not account age alone.
+import './social-rewards-need-a-mailbox-proven-email.test.mjs';
+// 2026-12-10 (WH-D4): a promo code never pays more accounts than max_uses, and a VIP grant never shortens a membership.
+import './promo-code-cap-and-vip-date-hold-under-concurrency.test.mjs';
+// 2026-12-10 (WH-D4): three more machine secrets are compared in constant time.
+import './machine-secrets-are-compared-in-constant-time-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): public live game and referral answers carry no account id and no withheld address.
+import './public-answers-do-not-carry-account-ids-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): the venue review reward is paid by the capped award function, once per venue.
+import './venue-review-reward-goes-through-the-capped-award-function.test.mjs';
+// 2026-12-10 (WH-D4): deleting a post removes only storage objects in the author's own folder.
+import './deleting-a-post-removes-only-the-authors-own-media.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
