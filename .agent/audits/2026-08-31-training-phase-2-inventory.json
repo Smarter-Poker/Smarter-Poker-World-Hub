@@ -18,7 +18,7 @@
     "dialogs": 47,
     "persistenceFiles": 161,
     "realtimeFiles": 8,
-    "tests": 321,
+    "tests": 322,
     "markerCandidates": 512,
     "possibleUnwiredFunctions": 1061,
     "routeStateCells": 848,
@@ -146691,6 +146691,7 @@
     "__tests__/academy-teaching-page-activities.law.test.mjs",
     "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
     "__tests__/academy-ui-and-laws-fortress.test.mjs",
+    "__tests__/academy-voice-narration.test.mjs",
     "__tests__/aeo-ai-agent-api.test.mjs",
     "__tests__/aeo-dynamic-og-cards.test.mjs",
     "__tests__/aeo-freerolls-global-wiring.test.mjs",
@@ -202436,6 +202437,7 @@
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
         "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
+        "__tests__/academy-voice-narration.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -204930,7 +204932,9 @@
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-voice-narration.test.mjs"
+      ]
     },
     {
       "file": "src/content/academy/cardFoundations.mjs",
@@ -205315,6 +205319,7 @@
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
         "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
+        "__tests__/academy-voice-narration.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -223338,6 +223343,7 @@
           "e2e/training-poker-academy.spec.ts",
           "scripts/academy-validate-activities.mjs",
           "scripts/academy-video/clipGlossary.mjs",
+          "scripts/academy-voice/exportNarrationManifest.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/content/academy/activities/validateAuthored.mjs",
@@ -224532,9 +224538,11 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-voice-narration.test.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/components/training/academy/teachingPageActivities.mjs",
           "src/content/academy/activities/index.mjs",
+          "src/lib/academy/narrationScript.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
       },
@@ -225063,7 +225071,8 @@
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
           "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
-          "pages/hub/training/academy/[phaseId]/[courseId].js"
+          "pages/hub/training/academy/[phaseId]/[courseId].js",
+          "scripts/academy-voice/exportNarrationManifest.mjs"
         ]
       },
       {
@@ -225265,7 +225274,8 @@
           "src/components/training/academy/AcademyBeginnerPractice.jsx",
           "src/components/training/academy/AcademyCourseLanguageToggle.jsx",
           "src/components/training/academy/LessonCanvas.jsx",
-          "src/components/training/academy/lessonReaderPages.mjs"
+          "src/components/training/academy/lessonReaderPages.mjs",
+          "src/lib/academy/narrationScript.mjs"
         ]
       },
       {
@@ -246376,6 +246386,7 @@
           "e2e/training-poker-academy.spec.ts",
           "scripts/academy-validate-activities.mjs",
           "scripts/academy-video/clipGlossary.mjs",
+          "scripts/academy-voice/exportNarrationManifest.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/content/academy/activities/validateAuthored.mjs",
@@ -247570,9 +247581,11 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-voice-narration.test.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
           "src/components/training/academy/teachingPageActivities.mjs",
           "src/content/academy/activities/index.mjs",
+          "src/lib/academy/narrationScript.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
       },
@@ -248101,7 +248114,8 @@
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
           "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
-          "pages/hub/training/academy/[phaseId]/[courseId].js"
+          "pages/hub/training/academy/[phaseId]/[courseId].js",
+          "scripts/academy-voice/exportNarrationManifest.mjs"
         ]
       },
       {
@@ -248303,7 +248317,8 @@
           "src/components/training/academy/AcademyBeginnerPractice.jsx",
           "src/components/training/academy/AcademyCourseLanguageToggle.jsx",
           "src/components/training/academy/LessonCanvas.jsx",
-          "src/components/training/academy/lessonReaderPages.mjs"
+          "src/components/training/academy/lessonReaderPages.mjs",
+          "src/lib/academy/narrationScript.mjs"
         ]
       },
       {

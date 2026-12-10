@@ -1,0 +1,218 @@
+name: Poker Academy Voice Recordings
+
+# Renders and publishes the Poker Academy voice-over: one recording per reader
+# page and language, named in public/academy/voice/<group>.json
+# (scripts/academy-voice/exportNarrationManifest.mjs). Recordings are
+# content-addressed and immutable, so a run only renders the hashes the public
+# bucket does not have yet.
+#
+#   plan      checks the manifests are current, HEADs every public URL and
+#             splits the missing recordings into up to 12 balanced shards.
+#   generate  one job per shard: Kokoro (pinned revision) on CPU, ffmpeg AAC,
+#             upload to Supabase Storage bucket academy-voice.
+#   verify    HEADs every recording the manifests name and fails if any is
+#             missing.
+#
+# Pull requests from forks never receive secrets: they render but do not
+# upload or verify.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/academy/voice/**'
+      - 'scripts/academy-voice/**'
+      - 'src/lib/academy/narrationScript.mjs'
+      - '.github/workflows/academy-voice.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/academy/voice/**'
+      - 'scripts/academy-voice/**'
+      - 'src/lib/academy/narrationScript.mjs'
+      - '.github/workflows/academy-voice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-voice-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Plan Missing Voice Recordings
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      missing: ${{ steps.plan.outputs.missing }}
+      can_upload: ${{ steps.access.outputs.can_upload }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Decide whether this run may upload
+        id: access
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "can_upload=false" >> "$GITHUB_OUTPUT"
+            echo "Fork pull request: recordings are rendered but not uploaded."
+          else
+            echo "can_upload=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the voice manifests are current
+        run: node scripts/academy-voice/exportNarrationManifest.mjs --check
+
+      - name: List recordings missing from the bucket
+        id: plan
+        run: node scripts/academy-voice/planNarration.mjs --out academy-voice-plan --max-shards 12
+
+      - name: Keep the plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-voice-plan
+          path: academy-voice-plan/
+          retention-days: 3
+
+  generate:
+    name: Render And Upload Shard ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.missing != '0' && needs.plan.outputs.missing != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/academy-voice/requirements.txt
+
+      - name: Install ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -hide_banner -version | head -1
+
+      - name: Install Kokoro
+        run: pip install -r scripts/academy-voice/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Restore the pinned Kokoro model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: kokoro-${{ hashFiles('src/lib/academy/narrationScript.mjs') }}
+          restore-keys: |
+            kokoro-
+
+      - name: Fetch the plan
+        uses: actions/download-artifact@v4
+        with:
+          name: academy-voice-plan
+          path: academy-voice-plan
+
+      - name: Render shard ${{ matrix.shard }}
+        run: >-
+          python scripts/academy-voice/renderNarration.py
+          --jobs academy-voice-plan/shard-${{ matrix.shard }}.jsonl
+          --voice academy-voice-plan/voice.json
+          --out academy-voice-out
+          --stats academy-voice-stats-${{ matrix.shard }}.json
+
+      - name: Upload to Supabase Storage
+        if: needs.plan.outputs.can_upload == 'true'
+        run: node scripts/academy-voice/uploadNarration.mjs --dir academy-voice-out --concurrency 8
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Keep render timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-voice-stats-${{ matrix.shard }}
+          path: academy-voice-stats-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  verify:
+    name: Verify Every Voice Recording Is Published
+    needs: [plan, generate]
+    if: >-
+      always() && needs.plan.result == 'success' && needs.plan.outputs.can_upload == 'true' &&
+      (needs.generate.result == 'success' || needs.generate.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: HEAD every recording
+        run: node scripts/academy-voice/planNarration.mjs --verify
