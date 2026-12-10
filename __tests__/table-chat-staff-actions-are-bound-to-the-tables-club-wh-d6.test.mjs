@@ -59,7 +59,8 @@ async function call(body, { tableClub = OTHER_CLUB, canRead = false, seated = fa
       if (name === 'table_chat') return { data: [{ id: 'old-1', user_id: VICTIM, display_name: 'Private Talk', message: 'secret', message_type: 'player', created_at: '2026-12-01T00:00:00Z' }], error: null };
       if (name === 'table_chat_mutes' && calls.some((c) => c[0] === 'upsert')) return { data: null, error: null };
       if (name === 'table_chat_mutes') return { data: null, error: null };
-      if (name === 'active_tables') return { data: { status: 'running', table_state: { seats: seated ? [{ player: { id: ME } }] : [] } }, error: null };
+      // WH-E1: the live seat is a table_seats row (active_tables carries no seats).
+      if (name === 'table_seats') return { data: seated ? [{ id: 'seat-1' }] : [], error: null };
       if (name === 'profiles') return { data: { display_name: 'Me', avatar_url: null }, error: null };
       return { data: null, error: null };
     },

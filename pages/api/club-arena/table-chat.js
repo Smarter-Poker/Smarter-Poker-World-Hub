@@ -31,6 +31,19 @@ function getSupabase() {
     return _supabase;
 }
 
+/**
+ * A client that acts as the caller: PostgREST takes the role and auth.uid()
+ * from the caller's own token, so the database's row policies apply.
+ */
+function callerDb(token) {
+    return createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
+        process.env.SUPABASE_SERVICE_ROLE_KEY,
+        { global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false } }
+    );
+}
+
 export default async function handler(req, res) {
   // Idempotency guard — prevents duplicate mutations from laggy mobile networks
   if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
@@ -118,37 +131,44 @@ export default async function handler(req, res) {
 
                   if (muteCheck) return res.status(403).json({ error: 'You are muted at this table' });
 
-                  // Check if user is seated at the table
-                  // CHECK 13 (2026-08-14): selected table_state, which is not a
-                  // column (real: status) — the query 42703'd and EVERY table
-                  // chat message got 404 'Table not found'.
-                  const { data: tableData } = await getSupabase()
-                      .from('active_tables')
-                      .select('status')
-                      .eq('id', tableId)
-                      .maybeSingle();
-
-                  if (!tableData) {
-                      return res.status(404).json({ error: 'Table not found' });
+                  // THE SEAT IS READ FROM table_seats, AND THE LINE IS WRITTEN AS
+                  // THE CALLER (2026-12-10, security lane WH-E1).
+                  // This used to read active_tables by its own id and then
+                  // tableData.table_state.seats. active_tables has no
+                  // table_state column and its id is not tables.id (that is
+                  // active_tables.table_id), so the lookup found nothing or
+                  // threw on the undefined state: every message answered 404
+                  // or 500 and no line was ever saved. A live seat is a
+                  // table_seats row for this table and this account that has
+                  // not been left or closed, the same rule the horse and floor
+                  // reports count by. A seat that cannot be read is a refusal,
+                  // never an assumed seat.
+                  const { data: seatRows, error: seatError } = await getSupabase()
+                      .from('table_seats')
+                      .select('id')
+                      .eq('table_id', tableId)
+                      .eq('user_id', user.id)
+                      .is('left_at', null)
+                      .is('terminal_closed_at', null)
+                      .limit(1);
+                  if (seatError) {
+                      console.warn('[table-chat] seat could not be read:', seatError?.message || seatError);
+                      return res.status(503).json({ error: 'Chat is unavailable right now. Try again' });
                   }
-
-                  // Parse seats from the active_tables state payload
-                  const seats = tableData.table_state.seats || [];
-                  const isSeated = seats.some(s => s?.player?.id && String(s.player.id) === String(user.id));
+                  const isSeated = Array.isArray(seatRows) && seatRows.length > 0;
 
                   if (!isSeated) {
-                      // Admins allowed to chat as dealers, but not regular players
-                      // Staff of THIS table's club (2026-12-10, WH-D6): the
-                      // lookup had no club filter, so a caller who was staff
-                      // anywhere passed, and one with several memberships
-                      // made maybeSingle() fail and read as no membership.
+                      // Staff of THIS table's club may chat without a seat
+                      // (WH-D6 bound the lookup to the table's club). The
+                      // same staff rule as dealer_msg and mute: an active
+                      // owner, co-owner or admin membership.
                       const { data: membership } = chatTable?.club_id ? await getSupabase()
                           .from('club_members')
                           .select('role, status, is_active')
                           .eq('club_id', chatTable.club_id)
                           .eq('user_id', user.id)
                           .maybeSingle() : { data: null };
-                      if (!membership || !['owner', 'admin'].includes(membership.role)) {
+                      if (!isClubStaffMembership(membership)) {
                           return res.status(403).json({ error: 'Spectators cannot chat at live tables' });
                       }
                   }
@@ -169,12 +189,23 @@ export default async function handler(req, res) {
                       avatar_url: profile?.avatar_url || null,
                   };
 
-                  const { data, error } = await getSupabase()
+                  // Written with the caller's own token, so every rule the
+                  // database holds a browser to applies to this line too:
+                  // table_chat_insert (the author is the caller, a player
+                  // line, the table or event has not banned chat, the caller
+                  // is not muted, the caller may read this table) and the
+                  // restrictive table_chat_not_at_an_anonymous_table. The
+                  // service role, which no row policy binds, never writes a
+                  // player line.
+                  const { data, error } = await callerDb(token)
                       .from('table_chat')
                       .insert(chatMsg)
                       .select()
                       .maybeSingle();
 
+                  if (error && String(error.code) === '42501') {
+                      return res.status(403).json({ error: 'You cannot chat at this table right now', code: 'chat_refused' });
+                  }
                   if (error) throw error;
                   return res.status(201).json({ success: true, chat: data });
               }
@@ -219,13 +250,7 @@ export default async function handler(req, res) {
                   // fn_ca_can_read_table_chat(table_id), which reads auth.uid():
                   // it is asked here as the caller, with the caller's own token.
                   // Anything but a plain true is a refusal.
-                  const callerClient = createClient(
-                      process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
-                      process.env.SUPABASE_SERVICE_ROLE_KEY,
-                      { global: { headers: { Authorization: `Bearer ${token}` } },
-                        auth: { persistSession: false, autoRefreshToken: false } }
-                  );
-                  const { data: canRead, error: readRuleError } = await callerClient
+                  const { data: canRead, error: readRuleError } = await callerDb(token)
                       .rpc('fn_ca_can_read_table_chat', { p_table_id: tableId });
                   if (readRuleError) {
                       console.warn('[table-chat] read rule could not be asked:', readRuleError?.message || readRuleError);
