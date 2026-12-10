@@ -128,6 +128,9 @@ _legacy_sql/
 /__tests__/reels-*.test.mjs
 /__tests__/otc-*.test.mjs
 /__tests__/social-*.test.mjs
+# 2026-12-10: main reached 14,007 files after the Academy voice-over landed.
+# No Academy test runs in build:vercel (the Academy regression gate runs them).
+/__tests__/academy-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
