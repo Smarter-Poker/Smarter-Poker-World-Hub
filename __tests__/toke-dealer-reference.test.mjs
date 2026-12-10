@@ -16,7 +16,7 @@ test('only an authenticated question with an actual dealer answer succeeds', asy
   const imports = {
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({user: {id: 'dealer'}}) },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
-    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {write: 1} },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, applyDurableRateLimit: async () => true, LIMITS: {write: 1} },
     '../../../src/lib/apiErrorHandler': { reportApiError: assert.fail },
     '../../../src/lib/grokClient': { getGrokClient: () => ({chat: {completions: {
       async create(payload) { calls.push(payload); return {choices: [{message: {content}}]}; },

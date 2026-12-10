@@ -873,10 +873,12 @@ test('spot study visibly exposes decision-node and provenance evidence', () => {
   assert.match(source, /Decision Node/);
   assert.match(source, /Current Pot/);
   assert.match(source, /Facing/);
-  assert.match(source, /Machine/);
   assert.match(source, /Manifest/);
-  assert.match(source, /Pipeline:/);
   assert.match(source, /Audited:/);
+  // The public study answer carries no solver host or pipeline commit
+  // (2026-12-10, WH-E2), so the page no longer shows either.
+  assert.doesNotMatch(source, /provenance\?\.machineId/);
+  assert.doesNotMatch(source, /provenance\?\.pipelineCommit/);
 });
 
 test('spot study traverses past twelve invalid rows and serves the later canonical artifact', async () => {
@@ -904,6 +906,24 @@ test('spot study traverses past twelve invalid rows and serves the later canonic
     ['gt', 'artifact_id', rowId(12)],
     'the second page must advance strictly beyond the prior terminal id',
   );
+});
+
+test('the public study answer names no solver host or pipeline commit, the stored question keeps both (WH-E2, FAILS before the fix)', async () => {
+  const route = await loadSpotRoute({ rows: [solverRow({ id: rowId(1), provenanceComplete: true })] });
+
+  const res = await requestSpot(route);
+
+  assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+  const provenance = res.body.spot.provenance;
+  assert.equal(provenance.verified, true);
+  assert.equal(provenance.source, 'PioSOLVER');
+  assert.ok(provenance.manifestVersion && provenance.auditedAt, 'the study evidence stays');
+  assert.equal(Object.hasOwn(provenance, 'machineId'), false);
+  assert.equal(Object.hasOwn(provenance, 'pipelineCommit'), false);
+  assert.ok(!JSON.stringify(res.body).includes('b'.repeat(40)), 'no pipeline commit anywhere in the public answer');
+  const stored = route.observations.persisted[0].questions[0].solverProvenance;
+  assert.equal(stored.machineId, 'M1', 'the canonical question still carries the host its delivery checks read');
+  assert.equal(stored.pipelineCommit, 'b'.repeat(40));
 });
 
 test('a real two-action c/b525 artifact persists under the answer-revealed study contract', async () => {

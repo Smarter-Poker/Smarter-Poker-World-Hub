@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 const require=createRequire(import.meta.url),{transformSync}=require('@babel/core');
 const file='pages/api/admin/scraper-health.js';
+// The route refuses to run without the service key (2026-12-10, WH-E2); a stand-in value, never a credential.
+process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'unit-test-service-key';
 const source=process.env.STABLE_ADMIN_ACCOUNT_BASELINE?execFileSync('git',['show',`HEAD:${file}`],{encoding:'utf8'}):fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
 async function invoke(profileRole, allowed) {
  const calls=[];const db={auth:{getUser:async()=>({data:{user:{id:'operator'}}})},from:table=>{const q=new Proxy({}, {get(_t,key){if(key==='then')return done=>done({data:table==='profiles'?{role:profileRole}:[],count:0,error:null});return()=>q;}});return q;}};

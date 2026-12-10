@@ -22,6 +22,12 @@ import {
 import { originFrom } from '../../../src/lib/poker-near-me/seriesSeo.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
 
+// [2026-12-10, WH-E2] The SSE stream carries one endpoint event and then
+// keepalives only, so it is closed after this long; an MCP client reconnects.
+// It used to stay open until the function timed out, one anonymous held
+// connection per request.
+export const MCP_SSE_MAX_MS = 55_000;
+
 export default async function handler(req, res) {
   // CORS Headers for AI Agent clients
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -62,8 +68,14 @@ export default async function handler(req, res) {
         }
       }, 15000);
 
+      const closeStream = setTimeout(() => {
+        clearInterval(keepAlive);
+        if (!res.writableEnded) res.end();
+      }, MCP_SSE_MAX_MS);
+
       req.on('close', () => {
         clearInterval(keepAlive);
+        clearTimeout(closeStream);
       });
 
       return;
