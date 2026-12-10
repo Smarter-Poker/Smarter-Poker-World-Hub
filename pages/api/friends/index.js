@@ -8,6 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -52,9 +53,17 @@ export default async function handler(req, res) {
       // 'none'. Callers that only care about "is there a request in flight"
       // can treat either pending_* as pending.
       if (action === 'status') {
-        const targetUserId = (req.query.targetUserId || req.query.friend_id || '').trim();
+        const rawTarget = req.query.targetUserId || req.query.friend_id || '';
+        const targetUserId = typeof rawTarget === 'string' ? rawTarget.trim() : '';
         if (!targetUserId) {
           return res.status(400).json({ success: false, error: 'targetUserId is required' });
+        }
+        // [2026-12-10] The id is placed in the or() filter below, which
+        // PostgREST parses as text. Anything but an account id is refused
+        // here; a crafted value used to add its own conditions to this
+        // service-role read of every account's friendships.
+        if (!isUuid(targetUserId)) {
+          return res.status(400).json({ success: false, error: 'targetUserId is not a valid account id' });
         }
         if (targetUserId === userId) {
           return res.status(200).json({ success: true, data: { status: 'self' } });
@@ -283,8 +292,11 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const { friend_id } = req.body;
+      const friend_id = req.body?.friend_id;
       if (!friend_id) return res.status(400).json({ success: false, error: 'friend_id is required' });
+      if (!isUuid(friend_id) || friend_id === userId) {
+        return res.status(400).json({ success: false, error: 'friend_id is not a valid account id' });
+      }
 
       try {
         const { data, error } = await getSupabase()

@@ -108,12 +108,26 @@ async function provisionClipFonts(log = console.log) {
     }
 }
 
-async function launchChromium() {
+// THE DRIVER IS A PRODUCTION DEPENDENCY AND AN ES MODULE (2026-12-10).
+// puppeteer-core used to reach this route only as a dependency of the
+// devDependency `puppeteer`, so the function shipped a driver that
+// `npm audit --omit=dev` never looked at, and it shipped it with
+// @puppeteer/browsers 2 (extract-zip, proxy-agent, basic-ftp) and
+// chromium-bidi 14 (zod 3), which carried ten High advisories. It is now a
+// direct dependency pinned in package.json at a release whose tree has none
+// of those packages. That release (25 and later) is `type: module`, and Next
+// refuses a require() of an ESM external in the Pages Router
+// (handle-externals: "ESM packages need to be imported"), so it is loaded
+// with a dynamic import exactly like the packed Chromium.
+// Exported so __tests__/hand-clip-real-render.test.mjs launches the browser
+// this route launches, with these arguments, and no copy of them.
+export async function launchChromium() {
     // @sparticuz/chromium 153 is an ES module (type: module); webpack refuses a
     // require() of an ESM external, so it is loaded with a dynamic import.
     const chromiumModule = await import('@sparticuz/chromium');
     const chromium = chromiumModule && chromiumModule.default ? chromiumModule.default : chromiumModule;
-    const puppeteer = require('puppeteer-core');
+    const puppeteerModule = await import('puppeteer-core');
+    const puppeteer = puppeteerModule && puppeteerModule.default ? puppeteerModule.default : puppeteerModule;
     const executablePath = await chromium.executablePath();
     await provisionClipFonts();
     return puppeteer.launch({

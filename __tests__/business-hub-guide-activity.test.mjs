@@ -142,7 +142,8 @@ test('growth data remains behind the existing admin gate and API only exposes ag
         : name.endsWith('operationalAlerts.mjs') ? { authorizedAlert }
         : name.endsWith('supabaseServerClient') ? { createClient: () => client }
         : name.endsWith('growthScorecard.mjs') ? { loadGrowthScorecard: async () => { loads++; return { metrics: [{ value: 0 }] }; } }
-          : name.endsWith('apiRateLimit') ? { applyRateLimit: () => true, LIMITS: { read: {} } } : { reportApiError() {} },
+          : name.endsWith('apiRateLimit') ? { applyRateLimit: () => true, LIMITS: { read: {} } }
+          : name.endsWith('operationalAlerts.mjs') ? { authorizedAlert: () => false } : { reportApiError() {} },
       module, exports: module.exports,
     });
     const res = { code: null, body: null, setHeader() {}, status(value) { this.code = value; return this; }, json(value) { this.body = value; return this; } };

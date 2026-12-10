@@ -38,6 +38,8 @@ function getSupabase() {
 }
 
 function isCronCall(req) {
+    // [2026-12-10] Constant-time compare (authorizedAlert); an unset secret
+    // refuses everyone. Was `===` on both headers.
     const secret = process.env.CRON_SECRET;
     if (!secret) return false;
     return authorizedAlert(req, secret) || authorizedAlert(req, secret, 'x-cron-secret');

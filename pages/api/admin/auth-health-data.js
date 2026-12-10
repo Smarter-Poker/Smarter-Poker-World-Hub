@@ -44,8 +44,8 @@ async function handler(req, res) {
         }
 
         // ── Gate ───────────────────────────────────────────────────────────
-        const envSecret = process.env.ADMIN_ROUTE_SECRET;
-        const hasAdminSecret = authorizedAlert(req, envSecret, 'x-admin-secret');
+        // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+        const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
         if (!hasAdminSecret) {
             const auth = req.headers.authorization;

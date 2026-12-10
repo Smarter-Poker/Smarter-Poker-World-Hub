@@ -4,13 +4,13 @@
 import { Resend } from 'resend';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 
 const resend = new Resend(resendApiKey());
 
 import { COMMANDER_FREE_MODE, COMMANDER_FREE_TAGLINE } from '../../../src/lib/commander/tierConfig';
-import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export default async function handler(req, res) {
   try {
@@ -25,6 +25,9 @@ export default async function handler(req, res) {
 
   // Internal-only endpoint — called server-side by create-subscription.js.
   // Require admin secret to prevent external abuse (phishing via branded emails).
+  // [2026-12-10] Constant-time compare (authorizedAlert); an unset secret
+  // refuses everyone. This was `!==`, which answers sooner the earlier a
+  // guess goes wrong.
   if (!authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) {
     return res.status(403).json({ success: false, error: 'This endpoint is for internal use only' });
   }

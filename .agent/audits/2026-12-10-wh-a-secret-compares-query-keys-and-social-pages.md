@@ -199,3 +199,21 @@ this change edited.
   `development`. Nothing imports it.
 - `seo/submit-indexing.js` still accepts the service-role key as a bearer.
 - The vendored Commander layout reads the linked-venue lookup without a token (see 4).
+
+## Merge With Main 524e778e (2026-12-10)
+
+Lanes D1 (#3830), D2 (#3832) and D3 (#3833) merged while this lane ran and fixed some of
+the same lines. Main's version was taken for every conflicted file: `admin/auth-health-data.js`,
+`daily-content.js`, `pnm-search-gaps.js`, `sms-diagnostics.js`, `video-editorial.js`,
+`video-operations.js`, `video-sources.js`, `email/send-welcome.js`,
+`internal/cron-auth-probe.js`, `login-bridge-probe.js`, `kyc/webhook.js`,
+`seo/submit-indexing.js`, and the three tests that pin them. So, superseding sections 1
+and Left above: `seo/submit-indexing.js` follows D2 (secret required on every deployment,
+service-role key refused, no forced dry run from this lane), and `cron-auth-probe.js`
+follows D1 (`validateCronAuth`, which does not trim, so the whitespace note in section 1
+does not apply). This lane's own cases for those two routes were removed from its tests;
+the source law still passes over the merged tree.
+
+Added for the Commander lane: `pages/hub/commander/squads/[id].js` `fetchSquad` sends the
+session bearer token when one exists, so the Commander squad route can return
+`invite_code` only to a verified leader or member. Signed out still loads.

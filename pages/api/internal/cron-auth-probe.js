@@ -39,18 +39,23 @@
  * into an oracle for guessing the credential.
  */
 
-import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { validateCronAuth } from '../../../src/utils/cron-auth.js';
 
 export default function handler(req, res) {
-  // The same constant-time compare the pages/api/cron routes use
-  // (authorizedAlert). Kept the same on purpose: if this probe accepted a
-  // secret the real routes rejected, the watchdog would be worse than having
-  // no watchdog at all. Like those routes it ignores surrounding whitespace on
-  // both sides, so a deployment whose own copy is malformed still answers the
-  // dispatcher and reports `secretMalformed` below.
+  // The same check every cron route makes (src/utils/cron-auth.js): header
+  // only, constant time, and an unset CRON_SECRET refuses everyone. Kept the
+  // same on purpose: if this probe accepted a secret the real routes
+  // rejected, the watchdog would be worse than having no watchdog at all.
+  // [2026-12-10] It used to compare with `!==` against a template string,
+  // which the cron routes stopped doing on 2026-12-08.
   const secret = process.env.CRON_SECRET;
-
-  if (!secret || !authorizedAlert(req, secret)) {
+  let authorised = false;
+  try {
+    authorised = validateCronAuth(req);
+  } catch (_unset) {
+    authorised = false;
+  }
+  if (!secret || !authorised) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

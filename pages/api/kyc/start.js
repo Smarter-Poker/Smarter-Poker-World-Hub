@@ -35,6 +35,8 @@ function getSupabase() {
 
 const DEFAULT_PROVIDER =
     process.env.KYC_PROVIDER || "stub"; // flip to 'persona' / 'veriff' post-launch
+// The providers /api/kyc/webhook dispatches on. Nothing else is a provider.
+const KYC_PROVIDERS = new Set(['persona', 'veriff', 'jumio', 'onfido', 'stub']);
 
 export default async function handler(req, res) {
     if (req.method !== "POST") {
@@ -65,8 +67,15 @@ export default async function handler(req, res) {
 
         const body =
             typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-        const provider = body.provider || DEFAULT_PROVIDER;
-        const jurisdiction_country = body.jurisdiction_country || null;
+        // [2026-12-10] The provider is one of the five the webhook knows, or
+        // the request is refused. It used to be stored exactly as sent.
+        const provider = body.provider == null || body.provider === '' ? DEFAULT_PROVIDER : body.provider;
+        if (typeof provider !== 'string' || !KYC_PROVIDERS.has(provider)) {
+            return res.status(400).json({ error: 'Unsupported verification provider' });
+        }
+        const jurisdiction_country = typeof body.jurisdiction_country === 'string' && body.jurisdiction_country.trim()
+            ? body.jurisdiction_country.trim().slice(0, 64)
+            : null;
 
         const { data, error } = await supabase.rpc("fn_kyc_start_inquiry", {
             p_user_id: user.id,
@@ -85,6 +94,6 @@ export default async function handler(req, res) {
         console.warn("[kyc/start] unhandled:", err);
         return res
             .status(500)
-            .json({ error: err?.message || "unhandled failure" });
+            .json({ error: 'Internal server error' });
     }
 }

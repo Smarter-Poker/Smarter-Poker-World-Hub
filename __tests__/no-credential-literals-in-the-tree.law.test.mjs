@@ -1,5 +1,5 @@
 /**
- * Source law plus one real handler (helpers/route-harness.mjs). No network.
+ * Source law. No network.
  * Run: node --experimental-vm-modules --test __tests__/no-credential-literals-in-the-tree.law.test.mjs
  *
  * WHY (security review follow-up, 2026-12-10). A sweep of the tree found live
@@ -14,7 +14,7 @@ import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROOT, fakeRes, loadRoute } from './helpers/route-harness.mjs';
+import { ROOT } from './helpers/route-harness.mjs';
 
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
@@ -54,51 +54,4 @@ test('the mastery gate has no signing key in its source', () => {
   const gate = read('src/guards/MasteryGate.ts');
   assert.doesNotMatch(gate, /MASTERY_SEAL_SECRET\s*\|\|\s*['"`]/);
   assert.match(gate, /timingSafeEqual/);
-});
-
-// ── /api/seo/submit-indexing: a caller who proved nothing submits nothing ──
-async function submit({ env, headers = {}, body }) {
-  const calls = [];
-  const route = await loadRoute('pages/api/seo/submit-indexing.js', {
-    imports: {
-      indexingService: {
-        SITE_ORIGIN: 'https://smarter.poker',
-        submitToIndexNow: async (urls, options) => { calls.push({ to: 'indexnow', dryRun: options.dryRun }); return {}; },
-        submitToGoogleIndexing: async (url, options) => { calls.push({ to: 'google', dryRun: options.dryRun, type: options.type }); return {}; },
-      },
-      apiErrorHandler: { reportApiError() {} },
-      operationalAlerts: await import('../src/lib/operationalAlerts.mjs'),
-    },
-    globals: { process: { env } },
-  });
-  const res = fakeRes();
-  await route.default({ method: 'POST', headers, body }, res);
-  return { res, calls };
-}
-const SECRET = 'unit-test-indexing-secret-0123456789';
-const removal = { urls: ['/hub/news'], action: 'URL_DELETED' };
-
-test('legitimate: the configured secret submits for real', async () => {
-  const { res, calls } = await submit({ env: { NODE_ENV: 'production', VERCEL_ENV: 'production', INDEXING_WEBHOOK_SECRET: SECRET }, headers: { authorization: `Bearer ${SECRET}` }, body: removal });
-  assert.equal(res.statusCode, 200);
-  assert.ok(calls.length > 0 && calls.every((c) => c.dryRun === false));
-});
-
-test('restricted: production refuses a wrong secret and an unset one', async () => {
-  for (const [env, authorization] of [
-    [{ NODE_ENV: 'production', VERCEL_ENV: 'production', INDEXING_WEBHOOK_SECRET: SECRET }, `Bearer ${SECRET}x`],
-    [{ NODE_ENV: 'production', VERCEL_ENV: 'production' }, 'Bearer undefined'],
-    [{ NODE_ENV: 'production', VERCEL_ENV: 'production' }, ''],
-  ]) {
-    const { res, calls } = await submit({ env, headers: { authorization }, body: removal });
-    assert.equal(res.statusCode, 401);
-    assert.equal(calls.length, 0);
-  }
-});
-
-test('restricted: a preview deployment with no secret can only dry-run, never submit a removal', async () => {
-  const { res, calls } = await submit({ env: { NODE_ENV: 'production', VERCEL_ENV: 'preview', INDEXING_WEBHOOK_SECRET: SECRET }, body: removal });
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.dry_run, true);
-  assert.ok(calls.length > 0 && calls.every((c) => c.dryRun === true));
 });

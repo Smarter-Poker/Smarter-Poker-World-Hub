@@ -35,6 +35,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { constantTimeSecretEquals } from '../../../src/lib/adminMfaProof.js';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -69,11 +70,13 @@ export default async function handler(req, res) {
   // BUG-FIX-DEEP-AUDIT-R3 M-9: co-host detection via guest invite code.
   // Only valid if (a) the code matches the stream's, and (b) the action
   // is in the comment-mod set. Ban/unban require broadcaster.
+  // [2026-12-10] The code is a credential, so it is judged in constant time
+  // (it was `===`, which answers sooner the earlier the first wrong character
+  // is). A non-string or empty value on either side is never a match.
   let isCoHost =
     !isBroadcaster &&
     COMMENT_MOD_ACTIONS.has(action) &&
-    guest_invite_code &&
-    stream.guest_invite_code === guest_invite_code;
+    (await constantTimeSecretEquals(guest_invite_code, stream.guest_invite_code));
 
   // 2026-08-15 audit: a co-host's moderation authority must not outlive their
   // participation. Reject if the stream is over, if they've been revoked, or
@@ -169,7 +172,7 @@ export default async function handler(req, res) {
         );
         if (banUpsertErr) {
           console.warn('[live/moderate] live_bans upsert error:', banUpsertErr.message);
-          return res.status(500).json({ error: `Failed to persist ban: ${banUpsertErr.message}` });
+          return res.status(500).json({ error: 'Failed to persist ban' });
         }
 
         // 2. BUG-FIX-DEEP-AUDIT-R3 M-3 + STREAM-POLISH-R2 BAN-1:
@@ -349,7 +352,9 @@ export default async function handler(req, res) {
             }
           }
         } catch (e) { kickStatus = 'failed'; kickError = (e?.message || String(e)).slice(0, 200); }
-        return res.json({ success: true, action: 'revoke_guest', kicked, kick_status: kickStatus, kick_error: kickError });
+        // [2026-12-10] The provider's own error text stays in the server log.
+        if (kickError) console.warn('[live/moderate] revoke_guest kick:', kickStatus, kickError);
+        return res.json({ success: true, action: 'revoke_guest', kicked, kick_status: kickStatus, kick_error: kickError ? 'kick_incomplete' : null });
       }
 
       case 'rotate_invite': {
@@ -378,6 +383,6 @@ export default async function handler(req, res) {
     }
   } catch (err) {
     console.warn('[/api/live/moderate] Error:', err.message);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
   }
 }

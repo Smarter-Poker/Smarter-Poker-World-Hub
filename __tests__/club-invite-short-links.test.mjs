@@ -141,7 +141,8 @@ test('the landing page trusts a stored session, not the cached header user', () 
 
 test('the share card only embeds a logo Satori can draw', () => {
     const s = read('pages/api/og/club-invite.js');
-    assert.match(s, /embeddableLogo\(invite\?\.club\?\.logo_url\)/);
+    // 2026-12-10: the fetch moved to src/lib/og/embeddableLogo.js (one copy, host-checked); the card passes its own type list.
+    assert.match(s, /embeddableLogo\(invite\?\.club\?\.logo_url, \{ types: LOGO_TYPES \}\)/);
     assert.match(s, /image\\\/\(png\|jpe\?g\|gif\)/);
 });
 

@@ -15,8 +15,8 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 async function authorize(req, res, url, anonKey, srKey) {
-  const envSecret = process.env.ADMIN_ROUTE_SECRET;
-  if (authorizedAlert(req, envSecret, 'x-admin-secret')) return true;
+  // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+  if (authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return true;
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) {
     res.status(401).json({ success: false, error: 'Auth token required' });

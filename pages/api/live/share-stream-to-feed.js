@@ -127,12 +127,13 @@ export default async function handler(req, res) {
                     return res.json({ success: true, postId: check[0].id, trigger_warning: true });
                 }
             }
-            return res.status(500).json({ error: insertErr.message });
+            console.warn('[share-stream-to-feed] insert error:', insertErr.message);
+            return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
         }
 
         return res.json({ success: true, postId: post?.id });
     } catch (err) {
         console.error('[share-stream-to-feed] error:', err.message);
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ error: 'Live Is Temporarily Unavailable. Try Again' });
     }
 }

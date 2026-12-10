@@ -107,7 +107,13 @@ export default function SquadDetailPage() {
   async function fetchSquad(signal) {
     setLoading(true);
     try {
-      const res = await fetch(`/api/commander/squads/${id}`, signal ? { signal } : {});
+      // Send the session token when there is one: the route returns the
+      // invite code only to a verified leader or member. Signed out still loads.
+      const token = getAccessToken();
+      const res = await fetch(`/api/commander/squads/${id}`, {
+        ...(signal ? { signal } : {}),
+        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+      });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
 

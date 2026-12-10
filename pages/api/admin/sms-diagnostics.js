@@ -37,11 +37,11 @@ async function handler(req, res) {
     try {
         if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-        const secret = (process.env.CRON_SECRET || '').trim();
-        const adminSecret = process.env.ADMIN_ROUTE_SECRET;
+        // [2026-12-10] Constant-time compares (authorizedAlert); an unset
+        // secret matches nothing. Both were `===`.
         const ok =
-            authorizedAlert(req, secret) ||
-            authorizedAlert(req, adminSecret, 'x-admin-secret');
+            authorizedAlert(req, process.env.CRON_SECRET) ||
+            authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
         if (!ok) return res.status(401).json({ error: 'Unauthorized' });
 
         if (!SID || !TOKEN) {
@@ -97,4 +97,6 @@ async function handler(req, res) {
     }
 }
 
-export default withAdminSecondFactor(handler);
+// The handler admits the cron secret or the admin route secret and nothing else,
+// so the wrapper is told about both machine credentials.
+export default withAdminSecondFactor(handler, { machine: ['admin-route-secret', 'cron-secret'] });

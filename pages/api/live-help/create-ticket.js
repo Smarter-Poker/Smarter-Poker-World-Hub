@@ -5,7 +5,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { sendTicketNotification } from '../../../src/lib/emailService';
+import { sendTicketNotification, ticketPriority } from '../../../src/lib/emailService';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -44,9 +44,16 @@ export default async function handler(req, res) {
               return res.status(401).json({ error: 'Invalid token' });
           }
 
-          const { conversationId, subject, description, priority = 'medium' } = req.body;
+          // [2026-12-10] Typed and bounded: these go into the ticket row and
+          // the staff email. priority is one of three words (it was stored and
+          // mailed as sent).
+          const body = req.body && typeof req.body === 'object' ? req.body : {};
+          const conversationId = typeof body.conversationId === 'string' ? body.conversationId : null;
+          const subject = typeof body.subject === 'string' ? body.subject.slice(0, 200) : '';
+          const description = typeof body.description === 'string' ? body.description.slice(0, 5000) : '';
+          const priority = ticketPriority(body.priority);
 
-          if (!subject?.trim() || !description?.trim()) {
+          if (!subject.trim() || !description.trim()) {
               return res.status(400).json({ error: 'Missing required fields' });
           }
 

@@ -2,9 +2,9 @@
  * withAdminSecondFactor - the ONE wrapper every admin, debug, emergency,
  * operator-console and clawbot API route is exported through.
  *
- *   export default withAdminSecondFactor(handler);                    // writes need the proof
- *   export default withAdminSecondFactor(handler, { adminSession: 'always' });
+ *   export default withAdminSecondFactor(handler);                    // platform admin on every method, proof on writes
  *   export default withAdminSecondFactor(handler, { machine: ['admin-route-secret', 'cron-secret'] });
+ *   export default withAdminSecondFactor(handler, { adminSession: 'handler' });  // staff routes only, see below
  *
  * Why (2026-12-08, review findings F6.1 / F1.3 / F2.4): the edge accepted a
  * made-up second-factor cookie and about forty handlers never verified it, so
@@ -25,13 +25,27 @@
  *      whose HMAC is valid, which was signed for THIS user, which is inside
  *      its lifetime, and whose factor row is still enabled (turning the
  *      factor off revokes every outstanding cookie for these routes).
- *   3. ADMIN SESSION (`adminSession: 'always'`). Every method additionally
- *      needs a verified session whose profile is a platform admin. For the
- *      routes that had no check of their own.
+ *   3. ADMIN SESSION (the default, `adminSession: 'always'`). Every method
+ *      additionally needs a verified session whose profile is a platform
+ *      admin (is_admin, or role admin / superadmin / god).
  *
- * Everything fails closed: no signing secret, an unreadable factor row or an
- * unverifiable session is a refusal, never a pass. The handler keeps its own
- * permission checks; this wrapper adds to them and replaces none.
+ *      THE DEFAULT REQUIRES THE ROLE (2026-12-10). Until then the default was
+ *      'handler': a GET went straight to the handler and a write needed only
+ *      a signed-in account with a second-factor proof, and any player can
+ *      enrol a factor. Every route happened to carry its own role check, but
+ *      nothing made the next one carry it. Now a route that says nothing is
+ *      admin-only, and a route whose legitimate callers are NOT platform
+ *      admins (trivia operators, venue-review staff, console operators
+ *      holding a named permission, machine callers with their own secret)
+ *      says so with `adminSession: 'handler'` and is listed, with the check
+ *      it relies on, in
+ *      __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs. A route
+ *      that opts out without being on that list fails the build.
+ *
+ * Everything fails closed: no signing secret, an unreadable factor row, an
+ * unreadable profile or an unverifiable session is a refusal, never a pass.
+ * The handler keeps its own permission checks; this wrapper adds to them and
+ * replaces none.
  *
  * `req.adminSecondFactor` tells the handler what was verified:
  *   { kind: 'machine', credential }                      machine caller
@@ -275,8 +289,10 @@ export function isPlatformAdminProfile(profile) {
  * @param {Function} handler  the Next.js API handler
  * @param {object} [options]
  * @param {'writes'|'all'} [options.secondFactor='writes'] which methods need the proof
- * @param {'handler'|'always'} [options.adminSession='handler'] 'always' = the wrapper
- *        itself requires a verified platform-admin session on every method
+ * @param {'always'|'handler'} [options.adminSession='always'] 'always' = the wrapper
+ *        itself requires a verified platform-admin session on every method.
+ *        'handler' = the route authorises non-admin staff or a machine secret
+ *        itself; only for routes on the law test's list.
  * @param {string[]} [options.machine=['admin-route-secret']] header credentials that
  *        stand in for a human session
  * @param {object} [deps] test seam only
@@ -284,7 +300,8 @@ export function isPlatformAdminProfile(profile) {
 export function withAdminSecondFactor(handler, options = {}, deps) {
   if (typeof handler !== 'function') throw new Error('withAdminSecondFactor(handler)');
   const secondFactor = options.secondFactor === 'all' ? 'all' : 'writes';
-  const adminSession = options.adminSession === 'always' ? 'always' : 'handler';
+  // Anything other than the exact opt-out is the strict rule. A typo cannot open a route.
+  const adminSession = options.adminSession === 'handler' ? 'handler' : 'always';
   const machine = Array.isArray(options.machine) ? options.machine : ['admin-route-secret'];
 
   async function adminSecondFactorRoute(req, res) {

@@ -48,6 +48,7 @@ async function run(routePath, { env = {}, method = 'GET', headers = {}, body = {
       apiErrorHandler: { reportApiError() {} },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
       'onesignal-server': { sendPushNotification: async () => ({}) },
+      'venue-dedup': { normalizeForMatch: (v) => v, resolveVenueName: (v) => v },
       adminSecondFactor: { withAdminSecondFactor: (handler) => handler },
       serverAuth: { getServerUserWithFallback: async () => ({ user: null }) },
     },
@@ -67,7 +68,7 @@ const ROUTES = [
   { path: 'pages/api/news/sync-poy.js', env: { ADMIN_API_KEY: SECRET }, method: 'GET', good: { 'x-admin-key': SECRET }, refused: [401], helper: 'authorizedAlert', label: 'x-admin-key' },
   { path: 'pages/api/notifications/late-reg-cron.js', env: { CRON_SECRET: SECRET }, method: 'GET', good: { authorization: `Bearer ${SECRET}` }, refused: [401, 500], helper: 'authorizedAlert' },
   { path: 'pages/api/kyc/webhook.js', env: { KYC_WEBHOOK_SECRET: SECRET }, method: 'POST', good: { authorization: `Bearer ${SECRET}` }, refused: [401], helper: 'authorizedAlert' },
-  { path: 'pages/api/internal/cron-auth-probe.js', env: { CRON_SECRET: SECRET }, method: 'GET', good: { authorization: `Bearer ${SECRET}` }, refused: [401], helper: 'authorizedAlert' },
+  { path: 'pages/api/notifications/game-threshold-cron.js', env: { CRON_SECRET: SECRET }, method: 'GET', good: { authorization: `Bearer ${SECRET}` }, refused: [401, 500], helper: 'authorizedAlert' },
   { path: 'pages/api/admin/sms-diagnostics.js', env: { CRON_SECRET: SECRET }, method: 'GET', good: { authorization: `Bearer ${SECRET}` }, refused: [401], helper: 'authorizedAlert' },
 ];
 
@@ -103,14 +104,6 @@ for (const r of ROUTES) {
     }
   });
 }
-
-test('the credential probe still reports a server copy with surrounding whitespace', async () => {
-  const { res } = await run('pages/api/internal/cron-auth-probe.js', {
-    env: { CRON_SECRET: `${SECRET}\n` }, headers: { authorization: `Bearer ${SECRET}` },
-  });
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.secretMalformed, true);
-});
 
 // ── Every server file ──────────────────────────────────────────────────────
 // The cause was a compare written inline at each call site, so the law is on

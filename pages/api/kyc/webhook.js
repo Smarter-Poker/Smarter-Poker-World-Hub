@@ -51,6 +51,7 @@ function verifyStub(req) {
             error: "KYC_WEBHOOK_SECRET not configured"
         };
     }
+    // [2026-12-10] Constant-time compare (authorizedAlert). Was `!==`.
     if (!authorizedAlert(req, secret)) {
         return { ok: false, error: "Unauthorized" };
     }

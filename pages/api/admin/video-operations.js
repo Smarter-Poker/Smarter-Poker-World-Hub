@@ -21,8 +21,8 @@ function clients() {
 }
 
 async function authorize(req, res, connection) {
-  const configured = (process.env.ADMIN_ROUTE_SECRET || '').trim();
-  if (authorizedAlert(req, configured, 'x-admin-secret')) return { id: null };
+  // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+  if (authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return { id: null };
   const authorization = req.headers.authorization || '';
   if (!authorization.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Admin session required' });
