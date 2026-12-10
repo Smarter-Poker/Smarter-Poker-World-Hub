@@ -405,6 +405,8 @@ jobs:
           __tests__/push-health-owner-alert-episodes.test.mjs
           __tests__/zombie-endpoint-retirement.test.mjs
           __tests__/push-worker-delivery-receipt.test.mjs
+          __tests__/push-worker-device-receipt.test.mjs
+          __tests__/push-test-diagnostics.test.mjs
           __tests__/push-enrollment-nudge.test.mjs
           __tests__/message-notification-sender.test.mjs
 
