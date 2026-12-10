@@ -28,7 +28,7 @@ import { COURSE2_UNITS } from '../../content/academy/course2/course2Curriculum.m
 import { lessonMediaFiles } from './lessonMediaManifest.mjs';
 import {
   chapterActivityFiles, chapterCardAssets, currentReaderWorker, fetchPublic, hasHeaderSettingsAssets,
-  mimeFor, parallel, publicAsset, verifyReaderFiles,
+  mimeFor, parallel, publicAsset, saveChapterVoice, verifyReaderFiles,
 } from './offlineReaderPack.mjs';
 
 export const COURSE2_ENDPOINT = '/api/training/academy/course2';
@@ -156,12 +156,15 @@ export async function downloadCourse2UnitPack({ unitId, userId, body }) {
   await account.put(apiPath, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' } }));
   await account.put(readyKey, new Response(JSON.stringify({ savedAt: Date.now() })));
 
+  // The unit's recorded page voice (English), from the voice CDN.
+  const voice = await saveChapterVoice(cache, lessons, ['en']);
+
   const files = [...urls];
   const keys = await cachedPaths(cache);
   if (files.some(path => !keys.has(path))) throw new Error('One Or More Unit Files Were Evicted');
   const receipt = { version: 1, kind: 'course-2-unit', unitId, userId, buildId, cacheName, accountCacheName, apiPath,
     savedAt: Date.now(), lessonCount: Object.keys(lessons).length, files, mediaFiles,
-    headerSettingsFiles: [...manifest.headerSettings], course2UnitFiles: [...manifest.course2Unit] };
+    voiceFiles: [...voice.manifests, ...voice.files], headerSettingsFiles: [...manifest.headerSettings], course2UnitFiles: [...manifest.course2Unit] };
   await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
   return receipt;
 }

@@ -72,25 +72,6 @@ To change a caption or regenerate the narration:
 
 To fix frame text only (a title or a list item) while every cue keeps its words and timing, run `node scripts/academy-video/renderCourse2Demos.mjs --keep-audio <slug>`: it redraws the frames and keeps the clip's recorded narration track unchanged.
 
-### Reader Narration
-
-Every reader page has a Listen control. The reader speaks exactly the text of `readerSpeechSegments()` (`lessonReaderPages.mjs`): the open page while a lesson is being worked through, every teaching page plus the myth, trap and habit once it is complete. `speakableNarration()` (`src/lib/academy/readerNarrationSpeech.mjs`) first turns the written page into spoken words in the course language: cards ("T♣" as "ten of clubs", Spanish "diez de tréboles"), suit symbols, stakes ("1/2 game" as "one two game"), fractions, stack sizes ("2.5BB"), hand names and ranges ("AQs-ATs", "QQ+"), math symbols and dotted lesson numbers. `__tests__/academy-reader-narration.test.mjs` reads every page of both courses that way and fails on any symbol or code left in the spoken text.
-
-Playback, in order of preference:
-
-1. **Recorded narration.** When every piece the reader is about to say has a recording of its current text in `public/academy/narration/manifest.json`, it plays those files (Kokoro-82M, `af_heart` in English, `ef_dora` in Spanish, the same model and revision as the Course 2 demonstrations). Files are named by `narrationHash()` of the spoken text, so an edited page never plays an old recording; it falls back to the device voice until it is recorded again.
-2. **The device's most natural voice.** `pickNarrationVoice()` chooses the installed voice for the course language that reads most like a person (Edge "Online (Natural)", Safari "Premium" or "Enhanced", Chrome "Google") instead of the device default, and the text is spoken in sentence-sized pieces because some browsers stop a long utterance part way through.
-
-To record or refresh the narration (Hugging Face must be reachable; Spanish also needs espeak-ng):
-
-```
-node scripts/academy-video/exportReaderNarration.mjs
-VIRTUAL_ENV=/tmp/ttsenv /tmp/ttsenv/bin/python scripts/academy-video/narrateReaderPages.py
-node --test __tests__/academy-reader-narration.test.mjs
-```
-
-The recorder only records texts that have no file yet, deletes files whose text is no longer spoken anywhere, and rewrites the manifest. Both languages together are about 3,150 texts and 786,000 characters (roughly 14 hours of speech; about 300 MB at 48 kbit/s AAC).
-
 ### Lesson Video Player
 
 `src/components/training/academy/AcademyLessonVideoPlayer.jsx` plays the card clips, the worked-example clips and the Course 2 demonstrations in the reader. It starts muted when opened (a narrated clip, including every Course 2 demonstration, shows the sound control; a clip marked `silent` shows a Silent Demonstration label instead), never starts by itself while lesson narration is speaking, and offers play and pause, replay, speed, sound, captions on or off in the course language, and a transcript. A failed video or caption file can be retried. Turning the page, leaving the page or hiding the tab stops it. `src/lib/academy/academyMediaCoordinator.mjs` keeps narration and video from playing over each other and points the lock-screen controls at whichever is playing. Media URLs must be same-origin Academy media folders or the configured Academy clips CDN (`src/lib/academy/lessonVideoPlayer.mjs`).

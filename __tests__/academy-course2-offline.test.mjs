@@ -94,6 +94,11 @@ function browser(t, { manifestBody = manifest(), page } = {}) {
     fetched.push(url);
     assert.equal(options?.credentials, 'omit', url + ' is fetched without credentials');
     if (url.endsWith('academy-reader-manifest.json')) return Response.json(manifestBody);
+    if (url === '/academy/voice/course-2.json') {
+      // The unit also saves its recorded page voice: the committed manifest.
+      const { readFileSync } = await import('node:fs');
+      return new Response(readFileSync('public/academy/voice/course-2.json'), { headers: { 'content-type': 'application/json' } });
+    }
     if (url.startsWith('/hub/training/')) {
       const data = JSON.stringify(page || { buildId: build, props: { pageProps: { unitId } } });
       return new Response(`<html><script id="__NEXT_DATA__" type="application/json">${data}</script></html>`, { headers: { 'content-type': 'text/html' } });

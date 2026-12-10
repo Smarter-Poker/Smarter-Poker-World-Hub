@@ -353,6 +353,15 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
       },
+      // The recorded page voice: the group manifests here and the audio on
+      // the Academy voice CDN. Online they come from the network; offline a
+      // saved chapter answers them, byte ranges included (offlineWorker.js).
+      {
+        urlPattern: ({ url, sameOrigin }) => (sameOrigin && /^\/academy\/voice\/(?:phase-[1-5]|course-2)\.json$/.test(url.pathname)) ||
+          (url.origin === 'https://kuklfnapbkmacvwxktbh.supabase.co' && /^\/storage\/v1\/object\/public\/academy-voice\/(?:en|es)\/[0-9a-f]+\.m4a$/.test(url.pathname)),
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
       {
         urlPattern: ({ url, sameOrigin, request }) => {
           if (!sameOrigin || !request.referrer) return false;

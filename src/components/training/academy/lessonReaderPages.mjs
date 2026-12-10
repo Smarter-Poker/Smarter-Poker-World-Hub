@@ -219,20 +219,3 @@ export function readerPageNarration(page, lang = 'en') {
   return parts.map(part => String(part ?? '').trim()).filter(Boolean)
     .reduce((text, part) => (text ? text + (/[.!?:;]$/.test(text) ? ' ' : '. ') : '') + part, '');
 }
-
-/**
- * The written pieces the reader narrates, in order: the open page while the
- * lesson is being worked through, every teaching page and the closing myth,
- * trap and habit once it is complete. LessonCanvas speaks these and the
- * narration recorder (scripts/academy-video/exportReaderNarration.mjs)
- * records exactly these, so a recording always matches what the reader says.
- */
-export function readerSpeechSegments(lesson, pages, { completed = false, page = null, lang = 'en' } = {}) {
-  if (!completed) return page ? [readerPageNarration(page, lang)] : [];
-  const ui = academyUi(lang);
-  const segments = (pages || []).filter(topic => topic.kind === 'teaching').map(topic => readerPageNarration(topic, lang));
-  if (lesson?.mythBuster) segments.push(ui.mythSpeech(lesson.mythBuster.myth, lesson.mythBuster.truth));
-  if (lesson?.beginnerTrap) segments.push(ui.trapSpeech(lesson.beginnerTrap));
-  if (lesson?.proTip) segments.push(ui.habitSpeech(lesson.proTip));
-  return segments.filter(Boolean);
-}
