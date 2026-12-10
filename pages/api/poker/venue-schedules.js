@@ -84,7 +84,10 @@ export default async function handler(req, res) {
                 const offset = page * SCHEDULE_PAGE_SIZE;
                 const { data: rows, error } = await getSupabase()
                     .from('venue_game_schedules')
-                    .select('*')
+                    // Named columns (2026-12-10, WH-D6): '*' published
+                    // updated_by, the account id of the member who last edited
+                    // the entry, to signed-out callers and the shared cache.
+                    .select('id, venue_id, day_of_week, game_name, start_time, end_time, notes, is_active, created_at, updated_at, source_url')
                     .eq('venue_id', venueId)
                     .eq('is_active', true)
                     .order('day_of_week')

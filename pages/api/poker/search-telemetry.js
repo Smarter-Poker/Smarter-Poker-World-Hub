@@ -7,7 +7,7 @@
  * Never logs PII, user IDs, emails, or IP addresses.
  */
 import { createClient } from '@supabase/supabase-js';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { normalizeSearchGap } from '../../../src/lib/poker-near-me/discoverySearch.mjs';
 
 let serviceSb = null;
@@ -113,7 +113,13 @@ export default async function handler(req, res) {
       state: stateCode || '',
     });
     const sb = gapRecord ? getServiceClient() : null;
-    if (sb && gapRecord) {
+    // Shares the durable per-address cap of /api/poker/search-gaps (same
+    // key), since both write the same table. Over the cap, or with the
+    // counter unreachable, the row is not written; the answer stays 204.
+    const callerKey = sb && gapRecord ? durableCallerKey(req) : null;
+    const counted = callerKey
+      && await durableRateLimitAllows(sb, { key: `pnm-search-gap:${callerKey}`, max: 20, windowSeconds: 600 });
+    if (sb && gapRecord && counted) {
       try {
         await sb.rpc('pnm_record_search_gap', {
           p_surface: gapRecord.surface,

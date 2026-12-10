@@ -77,13 +77,13 @@ export function TrainingLeaderboard({ userId, compact = false }) {
                     <AnimatePresence>
                         {leaderboard.map((entry, idx) => (
                             <motion.div
-                                key={entry.userId}
+                                key={entry.userId || `rank-${entry.rank}`}
                                 initial={{ opacity: 0, x: -20 }}
                                 animate={{ opacity: 1, x: 0 }}
                                 transition={{ delay: idx * 0.05 }}
                                 style={{
                                     ...styles.entry,
-                                    ...(entry.userId === userId ? styles.currentUser : {})
+                                    ...(userId && entry.userId === userId ? styles.currentUser : {})
                                 }}
                             >
                                 <div style={{ ...styles.rank, ...getRankStyle(entry.rank) }}>

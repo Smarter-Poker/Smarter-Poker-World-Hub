@@ -17,6 +17,8 @@ import {
     isMagazineFallbackImageUrl,
     isValidIssuePeriod,
     magazineScreenImageUrl,
+    magazineScreenImageSrcSet,
+    MAGAZINE_SCREEN_IMAGE_SIZES,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -723,6 +725,8 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                 >
                     <img
                         src={magazineScreenImageUrl(readerPicture)}
+                        srcSet={magazineScreenImageSrcSet(readerPicture)}
+                        sizes={MAGAZINE_SCREEN_IMAGE_SIZES}
                         alt={stripMagazineDashes(page.headline || `Magazine Page ${page.pageNumber}`)}
                         width={1280}
                         height={720}
@@ -1545,16 +1549,23 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
             return undefined;
         }
         // Warm the same optimized copies the pages will show, not the raw files.
-        const urls = adjacentSpreadImageUrls(spreads, boundedSpreadIndex).map((url) => magazineScreenImageUrl(url)).filter(
-            (url) => !preloadedImageUrlsRef.current.has(url)
+        // With the same srcset and sizes, so the browser warms the very copy the page will pick.
+        const raws = adjacentSpreadImageUrls(spreads, boundedSpreadIndex).filter(
+            (raw) => !preloadedImageUrlsRef.current.has(magazineScreenImageUrl(raw))
         );
-        if (urls.length === 0) return undefined;
+        if (raws.length === 0) return undefined;
         const run = () => {
-            for (const url of urls) {
+            for (const raw of raws) {
+                const url = magazineScreenImageUrl(raw);
                 if (preloadedImageUrlsRef.current.has(url)) continue;
                 preloadedImageUrlsRef.current.add(url);
                 const img = new window.Image();
                 img.decoding = 'async';
+                const srcSet = magazineScreenImageSrcSet(raw);
+                if (srcSet) {
+                    img.sizes = MAGAZINE_SCREEN_IMAGE_SIZES;
+                    img.srcset = srcSet;
+                }
                 img.src = url;
                 preloadedImagesRef.current.push(img);
             }
@@ -1568,8 +1579,11 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
         };
     }, [spreads, boundedSpreadIndex, viewMode]);
 
-    const currentSpreadPreloadUrls = useMemo(
-        () => spreadMainImageUrls(currentSpread).slice(0, 4).map((url) => magazineScreenImageUrl(url)),
+    const currentSpreadPreloads = useMemo(
+        () =>
+            spreadMainImageUrls(currentSpread)
+                .slice(0, 4)
+                .map((raw) => ({ href: magazineScreenImageUrl(raw), srcSet: magazineScreenImageSrcSet(raw) })),
         [currentSpread]
     );
 
@@ -2053,12 +2067,14 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     }}
                 />
                 {viewMode === 'flipbook' &&
-                    currentSpreadPreloadUrls.map((url, i) => (
+                    currentSpreadPreloads.map(({ href, srcSet }, i) => (
                         <link
-                            key={`mag-preload:${url}`}
+                            key={`mag-preload:${href}`}
                             rel="preload"
                             as="image"
-                            href={url}
+                            href={href}
+                            imageSrcSet={srcSet}
+                            imageSizes={srcSet ? MAGAZINE_SCREEN_IMAGE_SIZES : undefined}
                             fetchPriority={i === 0 ? 'high' : undefined}
                         />
                     ))}
