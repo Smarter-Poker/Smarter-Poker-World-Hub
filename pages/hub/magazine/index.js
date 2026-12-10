@@ -15,6 +15,7 @@ import {
     MAGAZINE_TOC_GROUPS,
     currentIssuePeriod,
     formatPeriodLabel,
+    magazineScreenImageUrl,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -871,7 +872,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 style={{ display: 'block', position: 'relative', background: '#05070a' }}
                                             >
                                                 <img
-                                                    src={iss.coverImageUrl || FALLBACK_MAGAZINE_IMAGE}
+                                                    src={magazineScreenImageUrl(iss.coverImageUrl, 640) || FALLBACK_MAGAZINE_IMAGE}
                                                     alt={iss.title}
                                                     width={330}
                                                     height={428}

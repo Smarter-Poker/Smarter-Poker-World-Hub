@@ -16,6 +16,7 @@ import {
     formatChipsOnly,
     isMagazineFallbackImageUrl,
     isValidIssuePeriod,
+    magazineScreenImageUrl,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -720,7 +721,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                     }}
                 >
                     <img
-                        src={readerPicture}
+                        src={magazineScreenImageUrl(readerPicture)}
                         alt={stripMagazineDashes(page.headline || `Magazine Page ${page.pageNumber}`)}
                         width={1280}
                         height={720}
@@ -1542,7 +1543,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
         if (viewMode !== 'flipbook' || typeof window === 'undefined' || typeof window.Image !== 'function') {
             return undefined;
         }
-        const urls = adjacentSpreadImageUrls(spreads, boundedSpreadIndex).filter(
+        // Warm the same optimized copies the pages will show, not the raw files.
+        const urls = adjacentSpreadImageUrls(spreads, boundedSpreadIndex).map((url) => magazineScreenImageUrl(url)).filter(
             (url) => !preloadedImageUrlsRef.current.has(url)
         );
         if (urls.length === 0) return undefined;
@@ -1565,7 +1567,10 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
         };
     }, [spreads, boundedSpreadIndex, viewMode]);
 
-    const currentSpreadPreloadUrls = useMemo(() => spreadMainImageUrls(currentSpread).slice(0, 4), [currentSpread]);
+    const currentSpreadPreloadUrls = useMemo(
+        () => spreadMainImageUrls(currentSpread).slice(0, 4).map((url) => magazineScreenImageUrl(url)),
+        [currentSpread]
+    );
 
     const jumpToPageNumber = useCallback(
         (pageNum) => {
@@ -2019,8 +2024,14 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     }}
                 />
                 {viewMode === 'flipbook' &&
-                    currentSpreadPreloadUrls.map((url) => (
-                        <link key={`mag-preload:${url}`} rel="preload" as="image" href={url} />
+                    currentSpreadPreloadUrls.map((url, i) => (
+                        <link
+                            key={`mag-preload:${url}`}
+                            rel="preload"
+                            as="image"
+                            href={url}
+                            fetchPriority={i === 0 ? 'high' : undefined}
+                        />
                     ))}
                 <script
                     key="magazine-issue-jsonld"

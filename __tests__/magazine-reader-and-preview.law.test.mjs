@@ -480,7 +480,10 @@ test('LAW 6: the next and previous spreads are preloaded and the current spread 
     assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)/);
     assert.match(issueSrc, /const img = new window\.Image\(\);/);
     assert.match(issueSrc, /preloadedImageUrlsRef\.current\.add\(url\)/);
-    assert.match(issueSrc, /<link key=\{`mag-preload:\$\{url\}`\} rel="preload" as="image" href=\{url\} \/>/);
+    assert.match(issueSrc, /key=\{`mag-preload:\$\{url\}`\}\s+rel="preload"\s+as="image"\s+href=\{url\}\s+fetchPriority=\{i === 0 \? 'high' : undefined\}/);
+    // Preloads warm the same optimized copies the pages show, never the raw files.
+    assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
+    assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)\.slice\(0, 4\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
     assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)/);
 });
 
