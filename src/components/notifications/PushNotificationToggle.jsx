@@ -174,15 +174,21 @@ export default function PushNotificationToggle({
         try {
             const result = await sendTestPush();
             if (!mounted.current) return;
-            if (result.ok) {
-                const others = Math.max(0, (result.sent || 0) - (result.thisDevice ? 1 : 0));
-                toast('success', result.thisDevice
-                    ? `Test sent to this device${others ? ` and ${others} other${others === 1 ? '' : 's'}` : ''}`
-                    : `Test sent to ${result.sent} device${result.sent === 1 ? '' : 's'}`);
-                setSubscribed(true);
-                setPermission(notificationPermission());
+            if (result.thisDeviceEnrolled === false || result.reason === 'no_subscription') {
+                setSubscribed(false);
+                toast('error', 'This device is not registered for notifications. Turn notifications on, then try again.');
+            } else if (result.providerAccepted) {
+                toast('info', result.thisDeviceProviderAcceptedRecently === true
+                    ? 'Test sent. Check this device for the notification.'
+                    : 'Test sent to your account. Delivery to this device remains unconfirmed.');
+                if (result.thisDeviceEnrolled === true) {
+                    setSubscribed(true);
+                    setPermission(notificationPermission());
+                }
+            } else if (result.queued) {
+                toast('info', 'Test saved for retry. Delivery has not been confirmed.');
             } else {
-                toast('error', result.error || 'Test push did not go through');
+                toast('error', result.error || 'The test could not be sent. Try again.');
             }
             loadDevices();
         } finally {
@@ -402,6 +408,11 @@ export default function PushNotificationToggle({
                     {testing ? 'Sending...' : 'Send Test Notification'}
                 </button>
             )}
+            {subscribed && isIos() && (
+                <p className="mt-2 text-xs text-gray-400">
+                    If the test appears only in Notification Center, check Banners, Sounds, Silent Mode, and Focus in your iPhone settings.
+                </p>
+            )}
 
             {showTypePrefs && (
                 <div className="mt-6 border-t border-white/10 pt-5">
@@ -419,8 +430,8 @@ export default function PushNotificationToggle({
                     <div className="mt-6 border-t border-white/10 pt-5">
                         <h4 className="text-sm font-semibold">Your Devices</h4>
                         <p className="mb-3 text-xs text-gray-400">
-                            Every Phone Or Computer Signed In To This Account. Confirmed Is The
-                            Last Time A Notification Actually Appeared On It.
+                            Every Phone Or Computer Signed In To This Account. An acknowledgment
+                            means its notification service responded. It does not confirm a banner or sound.
                         </p>
 
                         {devices === null ? (
@@ -432,8 +443,8 @@ export default function PushNotificationToggle({
                         ) : (
                             <div className="space-y-2">
                                 {devices.map((d) => {
-                                    // Sent to but never confirmed = the push service accepted it
-                                    // and the device never displayed it. That is the zombie case.
+                                    // No acknowledgment has been recorded. Its absence does not
+                                    // prove that the notification failed to display.
                                     const zombie = d.is_active && d.last_used_at && !d.last_receipt_at;
                                     return (
                                         <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2">
@@ -444,11 +455,11 @@ export default function PushNotificationToggle({
                                                         <span className="ml-2 text-xs text-gray-500">(Inactive)</span>
                                                     )}
                                                     {zombie && (
-                                                        <span className="ml-2 text-xs text-amber-300">(Not Confirming)</span>
+                                                        <span className="ml-2 text-xs text-gray-400">(No Acknowledgment Yet)</span>
                                                     )}
                                                 </p>
                                                 <p className="truncate text-xs text-gray-500">
-                                                    Confirmed {relativeTime(d.last_receipt_at)}
+                                                    Acknowledged {relativeTime(d.last_receipt_at)}
                                                     {d.last_used_at ? ` - last sent ${relativeTime(d.last_used_at)}` : ''}
                                                 </p>
                                             </div>

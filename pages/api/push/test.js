@@ -41,7 +41,7 @@ export default async function handler(req, res) {
     let targetId = user.id;
     let event = 'self_test';
     let title = 'Smarter Poker';
-    let text = 'Push notifications are working on this device.';
+    let text = 'This is a test notification from Smarter Poker.';
 
     if (body.user_id && body.user_id !== user.id) {
         // NEVER trust a body-supplied user id without checking the caller's role.
@@ -79,6 +79,10 @@ export default async function handler(req, res) {
         return res.status(200).json({
             ok: false,
             sent: 0,
+            providerAccepted: false,
+            queued: false,
+            deviceReceiptUnknown: true,
+            presentationUnknown: true,
             reason: result.reason,
             hint: result.reason === 'mute_all'
                 ? 'Mute All is switched on in your notification settings.'
@@ -93,28 +97,53 @@ export default async function handler(req, res) {
     return res.status(200).json({
         ok: result.sent,
         sent: result.accepted,
+        providerAccepted: result.sent === true,
+        queued: !result.sent && Boolean(result.outboxId) && report.hasActiveSubscriptions !== false,
+        // Self-tests have no per-push device receipt. An endpoint timestamp
+        // cannot establish that this test appeared, played a sound or a banner.
+        deviceReceiptUnknown: true,
+        presentationUnknown: true,
         outboxId: result.outboxId,
-        reason: result.reason,
+        reason: !result.sent && report.hasActiveSubscriptions === false ? 'no_subscription' : result.reason,
         ...report,
     });
 }
 
-/** Which of the account's devices this test actually reached, and whether the caller's is one. */
+/**
+ * Endpoint history after the attempt, not proof that this test was displayed.
+ * thisDevice/reached are deprecated recent-provider-acceptance hints retained
+ * for older clients. A generic last_receipt_at is not tied to this outbox row.
+ */
 async function deviceReport(supabase, userId, deviceEndpoint, startedAt) {
+    const unknown = {
+        devices: [], deviceStatusUnknown: true, thisDevice: null,
+        thisDeviceEnrolled: null, thisDeviceProviderAcceptedRecently: null, lastDeviceReceiptAt: null,
+        thisDeviceReason: 'This device status could not be checked.',
+    };
     try {
-        const { data } = await supabase.from('push_subscriptions')
-            .select('endpoint, device_label, is_active, last_used_at, last_failure_reason')
+        const { data, error } = await supabase.from('push_subscriptions')
+            .select('endpoint, device_label, is_active, last_used_at, last_receipt_at, last_failure_reason')
             .eq('user_id', userId).eq('is_active', true);
-        const rows = Array.isArray(data) ? data : [];
+        if (error || !Array.isArray(data)) return unknown;
+        const rows = data;
         const reached = (r) => r.last_used_at && r.last_used_at >= startedAt;
         const devices = rows.map((r) => ({ label: r.device_label || 'Device', reached: Boolean(reached(r)) }));
-        if (!deviceEndpoint) return { devices };
+        const report = {
+            devices, deviceStatusUnknown: false, hasActiveSubscriptions: rows.length > 0,
+            thisDeviceEnrolled: null, thisDeviceProviderAcceptedRecently: null, lastDeviceReceiptAt: null,
+        };
+        if (!deviceEndpoint) return report;
         const mine = rows.find((r) => r.endpoint === deviceEndpoint);
-        if (!mine) return { devices, thisDevice: false, thisDeviceReason: 'This device is not enrolled for notifications on this account.' };
-        if (!reached(mine)) return { devices, thisDevice: false, thisDeviceReason: 'The push service did not accept the test for this device.' };
-        return { devices, thisDevice: true };
+        if (!mine) return { ...report, thisDevice: false, thisDeviceEnrolled: false, thisDeviceReason: 'This device is not enrolled for notifications on this account.' };
+        const enrolled = {
+            ...report, thisDeviceEnrolled: true,
+            thisDeviceProviderAcceptedRecently: Boolean(reached(mine)),
+            lastDeviceReceiptAt: mine.last_receipt_at || null,
+        };
+        if (!reached(mine)) return { ...enrolled, thisDevice: false, thisDeviceReason: 'No recent push-service acceptance was recorded for this device.' };
+        return { ...enrolled, thisDevice: true };
     } catch {
-        return {};
+        return unknown;
     }
 }
 

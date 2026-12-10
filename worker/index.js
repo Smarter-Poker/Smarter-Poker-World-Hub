@@ -276,7 +276,7 @@ self.addEventListener('push', (event) => {
         // OS that rejects an option it does not understand.
         image: data.image || undefined,
         // WHERE CLICK NAVIGATION COMES FROM. notificationclick reads this back.
-        data: { url, event: data.event || null, outboxId: data.outboxId || null,
+        data: { url, event: data.event ?? details.event ?? null, outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null },
         vibrate: data.vibrate || [120, 60, 120],
         requireInteraction: data.requireInteraction === true,
