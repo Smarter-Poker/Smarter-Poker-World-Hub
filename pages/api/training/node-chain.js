@@ -71,6 +71,40 @@ function summarizeTreeNode(row) {
   };
 }
 
+let runoutIndexCache = null;
+
+async function readRunoutIndex(supabase) {
+  if (runoutIndexCache && Date.now() - runoutIndexCache.at < RUNOUTS_CACHE_TTL_MS) {
+    return { byFlop: runoutIndexCache.byFlop, error: null };
+  }
+  // Paginated strictly over turn nodes so flop/river rows cannot truncate available flops
+  const rows = [];
+  const PAGE_SIZE = 500;
+  for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('solved_spots_gold')
+      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+      .eq('quality_status', 'validated')
+      .eq('game_type', 'gto_v31_training_multistreet')
+      .eq('street', 'turn')
+      .order('scenario_hash', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) return { byFlop: null, error };
+    if (!Array.isArray(data) || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  const byFlop = new Map();
+  for (const r of rows) {
+    const meta = summarizeTreeNode(r);
+    if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
+    if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
+    byFlop.get(meta.rootBoard).push({ row: r, meta });
+  }
+  runoutIndexCache = { at: Date.now(), byFlop };
+  return { byFlop, error: null };
+}
+
 function isServableV31Row(row) {
   const read = readPioV31Spot(row);
   return Boolean(read.ok && Array.isArray(read.spot?.servingBlockers) && read.spot.servingBlockers.length === 0);
@@ -122,36 +156,17 @@ export default async function handler(req, res) {
         return res.status(200).json(cached.value);
       }
 
-      // Paginated strictly over turn nodes so flop/river rows cannot truncate available flops
-      let byFlop = new Map();
-      {
-        const rows = [];
-        const PAGE_SIZE = 500;
-        for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
-          const { data, error } = await supabase
-            .from('solved_spots_gold')
-            .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
-            .eq('quality_status', 'validated')
-            .eq('game_type', 'gto_v31_training_multistreet')
-            .eq('street', 'turn')
-            .order('scenario_hash', { ascending: true })
-            .range(offset, offset + PAGE_SIZE - 1);
-          if (error) {
-            reportApiError(error, req);
-            return res.status(503).json({ success: false, error: 'Solver store unavailable' });
-          }
-          if (!Array.isArray(data) || data.length === 0) break;
-          rows.push(...data);
-          if (data.length < PAGE_SIZE) break;
-        }
-
-        for (const r of rows) {
-          const meta = summarizeTreeNode(r);
-          if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
-          if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
-          byFlop.get(meta.rootBoard).push({ row: r, meta });
-        }
+      // The turn-node index is the same for every flop, so it is read once
+      // per TTL and shared. It used to be re-read (up to four 500-row pages of
+      // strategy matrices) for every distinct ?flop= a signed-out caller sent,
+      // because the payload cache below is keyed by that caller text (security
+      // review WH-D7, 2026-12-10).
+      const index = await readRunoutIndex(supabase);
+      if (index.error) {
+        reportApiError(index.error, req);
+        return res.status(503).json({ success: false, error: 'Solver store unavailable' });
       }
+      const byFlop = index.byFlop;
       const availableFlops = [...byFlop.keys()].sort();
       if (resolvedFlopFilter && !byFlop.has(resolvedFlopFilter)) {
         return res.status(404).json({

@@ -1480,6 +1480,8 @@ import './signed-out-writes-reports-votes-and-ids-are-bounded-wh-d6.test.mjs';
 import './table-chat-staff-actions-are-bound-to-the-tables-club-wh-d6.test.mjs';
 // 2026-12-10 (WH-D6): signed-out check-in leaderboards and venue schedules carry no account ids.
 import './public-checkin-leaderboards-and-schedules-carry-no-account-ids-wh-d6.test.mjs';
+// 2026-12-10 (WH-D7): public leaderboards and home game listings carry no account ids; venue names match literally; drill packs, custom training game ids and runout lookups are bounded; the table chat Dealer name is plain text.
+import './public-leaderboards-like-filters-and-drill-pack-creators-wh-d7.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';

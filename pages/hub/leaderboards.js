@@ -17,7 +17,7 @@ import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import PageTransition from '../../src/components/transitions/PageTransition';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
 import { supabase } from '../../src/lib/supabase';
 
 // 2026-05-07 — UI-UX-Pro-Max icons (Lucide for tab icons + states)
@@ -148,7 +148,7 @@ function Podium({ leaders }) {
 
                 return (
                     <motion.div
-                        key={leader.user?.id || idx}
+                        key={leader.key || idx}
                         initial={{ opacity: 0, y: 30 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: idx * 0.15, duration: 0.4 }}
@@ -347,9 +347,23 @@ export default function LeaderboardsPage() {
     useTrainingBus('leaderboards');
 
     // SWR-backed fetch — cached 60s, instant on tab switch
-    const swrKey = `/api/poker/leaderboards?type=${activeTab}&period=${period}&limit=50`;
-    const { data: swrData, error, isLoading: loading, mutate: refreshLeaderboards } = useSWR(swrKey, (url) =>
-        fetch(url).then(r => { if (!r.ok) throw new Error('Failed to load leaderboards'); return r.json(); }),
+    // The answer carries no account ids. A signed-in viewer sends their token
+    // and the server marks their own row with is_viewer (security review
+    // WH-D7, 2026-12-10); the key includes the viewer so the two answers are
+    // never mixed in the SWR cache.
+    const swrKey = [`/api/poker/leaderboards?type=${activeTab}&period=${period}&limit=50`, currentUser?.id || null];
+    const { data: swrData, error, isLoading: loading, mutate: refreshLeaderboards } = useSWR(swrKey, async ([url, viewerId]) => {
+        let headers;
+        if (viewerId) {
+            try {
+                const token = await getFreshAccessToken();
+                if (token) headers = { Authorization: `Bearer ${token}` };
+            } catch (_sessionError) { headers = undefined; }
+        }
+        const r = await fetch(url, headers ? { headers } : undefined);
+        if (!r.ok) throw new Error('Failed to load leaderboards');
+        return r.json();
+    },
         { refreshInterval: 60000, refreshWhenHidden: false }
     );
     const leaders = swrData?.leaders || [];
@@ -598,7 +612,7 @@ export default function LeaderboardsPage() {
 
                                         {/* Leader rows */}
                                         {leaders.map((leader, i) => (
-                                            <div key={leader.user?.id || i}>
+                                            <div key={leader.key || i}>
                                                 <LeaderRow
                                                     leader={leader}
                                                     type={activeTab}
@@ -659,8 +673,8 @@ export default function LeaderboardsPage() {
                         <div style={{
                             width: '100%', maxWidth: 680, display: 'flex', alignItems: 'center', gap: 12
                         }}>
-                            {leaders.find(l => l.user?.id === currentUser.id) ? (() => {
-                                const myEntry = leaders.find(l => l.user?.id === currentUser.id);
+                            {leaders.find(l => l.is_viewer === true) ? (() => {
+                                const myEntry = leaders.find(l => l.is_viewer === true);
                                 const rankInfo = getRankDisplay(myEntry.rank);
                                 return (
                                     <>

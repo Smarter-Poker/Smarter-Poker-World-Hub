@@ -74,18 +74,13 @@ test.describe('Training Wave 9 + Wave 10 Interactive Flows', () => {
     expect(mJson.success).toBe(true);
     expect(mJson.profile.stackDepth).toBe(30);
 
+    // Minting a signed pack needs sign-in (security review WH-D7, 2026-12-10).
     const packCreate = await request.post(`${BASE_URL}/api/training/drill-pack`, {
       data: { title: 'E2E Pack', gameId: 'cash-002', street: 'flop', position: 'BTN', stackDepth: 100 },
     });
-    expect(packCreate.status()).toBe(200);
-    const pJson = await packCreate.json();
-    expect(pJson.success).toBe(true);
-    expect(pJson.token).toBeTruthy();
+    expect(packCreate.status()).toBe(401);
 
-    const packVerify = await request.get(`${BASE_URL}/api/training/drill-pack?pack=${encodeURIComponent(pJson.token)}`);
-    expect(packVerify.status()).toBe(200);
-    const pvJson = await packVerify.json();
-    expect(pvJson.success).toBe(true);
-    expect(pvJson.pack.gameId).toBe('cash-002');
+    const packVerify = await request.get(`${BASE_URL}/api/training/drill-pack?pack=not-a-real-signed-pack-token`);
+    expect(packVerify.status()).toBe(400);
   });
 });
