@@ -15,7 +15,16 @@ sentences are joined with short natural pauses.
 Each worker process runs torch on one thread, which renders faster per core
 than one process on many threads; --workers defaults to the CPU count.
 
+Hosted runners differ in speed by up to 2.4 times (measured 2.2 to 5.2 times
+real time on four vCPUs), so with --help-shards the job keeps going after its
+own shard: it takes the other shards' recordings from their short end and
+renders each one the public bucket (--base) still lacks. uploadNarration.mjs
+--watch uploads every file as soon as it is written, so a fast runner never
+repeats a file a slow one has published. A file rendered twice is identical
+and is uploaded once.
+
   python scripts/academy-voice/renderNarration.py --jobs jobs.jsonl --voice voice.json --out out [--workers 4] [--limit 6]
+      [--help-shards plan-dir --base https://.../academy-voice]
 """
 import argparse
 import json
@@ -128,23 +137,45 @@ def encode(samples, out_path):
         os.replace(partial, out_path)
 
 
+def published(job):
+    """True when the public bucket already serves this recording."""
+    import urllib.error
+    import urllib.request
+    url = '%s/%s/%s.m4a' % (_state['base'].rstrip('/'), job['lang'], job['hash'])
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, method='HEAD')
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return response.status == 200 and response.headers.get('content-type', '').startswith('audio/mp4')
+        except urllib.error.HTTPError as error:
+            if error.code in (400, 404):
+                return False
+        except Exception:  # noqa: BLE001 - network hiccup, try again
+            pass
+        time.sleep(1 + attempt)
+    return False
+
+
 def render_job(job):
     out_dir = _state['out']
     target = os.path.join(out_dir, job['lang'], job['hash'] + '.m4a')
     if os.path.exists(target) and os.path.getsize(target) > 0:
         return {'hash': job['hash'], 'lang': job['lang'], 'skipped': True}
+    if job.get('helping') and published(job):
+        return {'hash': job['hash'], 'lang': job['lang'], 'skipped': True, 'helping': True}
     started = time.time()
     samples = synthesize(job['text'], job['lang'])
     synth_s = time.time() - started
     os.makedirs(os.path.dirname(target), exist_ok=True)
     encode(samples, target)
-    return {'hash': job['hash'], 'lang': job['lang'], 'audio_s': len(samples) / SAMPLE_RATE,
+    return {'hash': job['hash'], 'lang': job['lang'], 'helping': bool(job.get('helping')), 'audio_s': len(samples) / SAMPLE_RATE,
             'synth_s': synth_s, 'total_s': time.time() - started, 'words': len(job['text'].split())}
 
 
-def worker_init(voice, model_dir, out_dir):
+def worker_init(voice, model_dir, out_dir, base):
     init_worker(voice, model_dir)
     _state['out'] = out_dir
+    _state['base'] = base
 
 
 def render_with_retry(job):
@@ -158,6 +189,28 @@ def render_with_retry(job):
     return {'hash': job['hash'], 'lang': job['lang'], 'error': str(last)[:500]}
 
 
+def helping_jobs(plan_dir, own_file, own_hashes):
+    """The other shards' recordings, shortest first, taking turns between shards."""
+    if not plan_dir:
+        return []
+    queues = []
+    for name in sorted(os.listdir(plan_dir)):
+        path = os.path.join(plan_dir, name)
+        if not re.fullmatch(r'shard-\d+\.jsonl', name) or os.path.abspath(path) == os.path.abspath(own_file):
+            continue
+        with open(path, encoding='utf-8') as handle:
+            items = [json.loads(line) for line in handle if line.strip()]
+        items = [dict(item, helping=True) for item in items if item['hash'] not in own_hashes]
+        items.sort(key=lambda job: len(job['text']))
+        queues.append(items)
+    ordered = []
+    while any(queues):
+        for queue in queues:
+            if queue:
+                ordered.append(queue.pop(0))
+    return ordered
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--jobs', required=True, help='JSON lines of { hash, lang, text }')
@@ -166,7 +219,11 @@ def main():
     parser.add_argument('--workers', type=int, default=os.cpu_count() or 1)
     parser.add_argument('--limit', type=int, default=0)
     parser.add_argument('--stats', default='', help='write per-file timing JSON here')
+    parser.add_argument('--help-shards', default='', help='plan directory: after this shard, help with the others')
+    parser.add_argument('--base', default='', help='public bucket URL, needed with --help-shards')
     args = parser.parse_args()
+    if args.help_shards and not args.base:
+        raise SystemExit('--help-shards needs --base')
 
     with open(args.voice, encoding='utf-8') as handle:
         voice = json.load(handle)
@@ -179,13 +236,15 @@ def main():
         jobs = jobs[:args.limit]
     # Longest first, so the slowest files do not finish last.
     jobs.sort(key=lambda job: -len(job['text']))
+    jobs.extend(helping_jobs(args.help_shards, args.jobs, {job['hash'] for job in jobs}))
     model_dir = snapshot(voice)
     started = time.time()
     results = []
     workers = max(1, min(args.workers, len(jobs) or 1))
-    print('Rendering %d recordings with %d workers' % (len(jobs), workers), flush=True)
+    print('Rendering %d recordings (%d from other shards if still missing) with %d workers' % (
+        len(jobs), sum(1 for job in jobs if job.get('helping')), workers), flush=True)
     context = mp.get_context('spawn')
-    with context.Pool(workers, initializer=worker_init, initargs=(voice, model_dir, args.out)) as pool:
+    with context.Pool(workers, initializer=worker_init, initargs=(voice, model_dir, args.out, args.base)) as pool:
         for index, result in enumerate(pool.imap_unordered(render_with_retry, jobs), 1):
             results.append(result)
             if 'error' in result:
@@ -196,7 +255,8 @@ def main():
     done = [r for r in results if 'audio_s' in r]
     audio = sum(r['audio_s'] for r in done)
     words = sum(r['words'] for r in done)
-    summary = {'files': len(done), 'skipped': sum(1 for r in results if r.get('skipped')),
+    summary = {'files': len(done), 'helped': sum(1 for r in done if r.get('helping')),
+               'skipped': sum(1 for r in results if r.get('skipped')),
                'failed': sum(1 for r in results if 'error' in r), 'audio_s': round(audio, 1),
                'wall_s': round(wall, 1), 'workers': workers,
                'realtime_x': round(audio / wall, 2) if wall else 0,

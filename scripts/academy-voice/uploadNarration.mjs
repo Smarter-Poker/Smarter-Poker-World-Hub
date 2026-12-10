@@ -9,6 +9,9 @@
 // each upload carries Cache-Control "public, max-age=31536000, immutable".
 //
 //   node scripts/academy-voice/uploadNarration.mjs --dir out [--concurrency 8]
+//   node scripts/academy-voice/uploadNarration.mjs --dir out --watch out/.done
+//        keeps uploading new files while the renderer writes them, every few
+//        seconds, and finishes with a last pass once the stop file exists.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,18 +79,29 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.error('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required to upload.');
     process.exit(1);
   }
-  const files = renderedFiles(dir);
   const storage = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
   await ensureBucket(storage);
+  const watch = option('--watch', '');
   const counts = { uploaded: 0, existing: 0 };
   const failures = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, async () => {
-    while (next < files.length) {
-      const file = files[next++];
-      try { counts[await uploadOne(storage, dir, file)] += 1; } catch (error) { failures.push(String(error.message || error)); }
+  const done = new Set();
+  async function pass() {
+    const files = renderedFiles(dir).filter((file) => !done.has(file));
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, async () => {
+      while (next < files.length) {
+        const file = files[next++];
+        try { counts[await uploadOne(storage, dir, file)] += 1; done.add(file); } catch (error) { failures.push(String(error.message || error)); done.add(file); }
+      }
+    }));
+  }
+  if (watch) {
+    while (!fs.existsSync(watch)) {
+      await pass();
+      await new Promise((resolve) => setTimeout(resolve, 4000));
     }
-  }));
-  console.log(`Uploaded ${counts.uploaded}, already present ${counts.existing}, failed ${failures.length} of ${files.length}.`);
+  }
+  await pass();
+  console.log(`Uploaded ${counts.uploaded}, already present ${counts.existing}, failed ${failures.length} of ${done.size}.`);
   if (failures.length) { for (const failure of failures.slice(0, 20)) console.error(failure); process.exit(1); }
 }

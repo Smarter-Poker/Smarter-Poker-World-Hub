@@ -160,7 +160,8 @@ jobs:
           name: academy-voice-plan
           path: academy-voice-plan
 
-      - name: Render shard ${{ matrix.shard }}
+      - name: Render shard ${{ matrix.shard }} without uploading (fork pull request)
+        if: needs.plan.outputs.can_upload != 'true'
         run: >-
           python scripts/academy-voice/renderNarration.py
           --jobs academy-voice-plan/shard-${{ matrix.shard }}.jsonl
@@ -168,12 +169,34 @@ jobs:
           --out academy-voice-out
           --stats academy-voice-stats-${{ matrix.shard }}.json
 
-      - name: Upload to Supabase Storage
+      # Runners differ in speed by up to 2.4 times, so each job uploads every
+      # file as soon as it is rendered and, after its own shard, helps render
+      # the other shards' recordings the bucket still lacks.
+      - name: Render shard ${{ matrix.shard }}, help the others and upload to Supabase Storage
         if: needs.plan.outputs.can_upload == 'true'
-        run: node scripts/academy-voice/uploadNarration.mjs --dir academy-voice-out --concurrency 8
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          mkdir -p academy-voice-out
+          BASE=$(node --input-type=module -e "import('./src/lib/academy/narrationScript.mjs').then((m) => console.log(m.NARRATION_BASE))")
+          node scripts/academy-voice/uploadNarration.mjs --dir academy-voice-out --concurrency 8 --watch academy-voice-out/.done &
+          UPLOADER=$!
+          set +e
+          python scripts/academy-voice/renderNarration.py \
+            --jobs academy-voice-plan/shard-${{ matrix.shard }}.jsonl \
+            --voice academy-voice-plan/voice.json \
+            --out academy-voice-out \
+            --stats academy-voice-stats-${{ matrix.shard }}.json \
+            --help-shards academy-voice-plan \
+            --base "$BASE"
+          RENDERED=$?
+          touch academy-voice-out/.done
+          wait "$UPLOADER"
+          UPLOADED=$?
+          set -e
+          echo "render exit $RENDERED, upload exit $UPLOADED"
+          [ "$RENDERED" -eq 0 ] && [ "$UPLOADED" -eq 0 ]
 
       - name: Keep render timings
         if: always()

@@ -205,8 +205,13 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
   // Secrets appear only on the upload step, which forks skip.
   const secretLines = yml.split('\n').filter((line) => line.includes('secrets.'));
   assert.deepEqual(secretLines.map((line) => line.trim().split(':')[0]), ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
-  const upload = yml.slice(yml.indexOf('- name: Upload to Supabase Storage'), yml.indexOf('- name: Keep render timings'));
+  const upload = yml.slice(yml.indexOf('help the others and upload to Supabase Storage'), yml.indexOf('- name: Keep render timings'));
   assert.match(upload, /if: needs\.plan\.outputs\.can_upload == 'true'/);
+  assert.match(upload, /uploadNarration\.mjs --dir academy-voice-out --concurrency 8 --watch academy-voice-out\/\.done &/);
+  assert.match(upload, /--help-shards academy-voice-plan/);
+  const forkRender = yml.slice(yml.indexOf('without uploading (fork pull request)'), yml.indexOf('help the others and upload'));
+  assert.match(forkRender, /if: needs\.plan\.outputs\.can_upload != 'true'/);
+  assert.doesNotMatch(forkRender, /secrets\.|help-shards/);
   assert.match(yml, /head\.repo\.full_name }}" != "\$\{\{ github\.repository/);
   assert.doesNotMatch(yml, /pull_request_target/);
 
