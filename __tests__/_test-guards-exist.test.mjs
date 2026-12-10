@@ -930,6 +930,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-benchmark-rules.law.test.mjs',
     '__tests__/magazine-screen-images.law.test.mjs',
     '__tests__/magazine-house-sections.law.test.mjs',
+    '__tests__/magazine-critical-css.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
@@ -1128,6 +1129,8 @@ import './magazine-benchmark-rules.law.test.mjs';
 import './magazine-screen-images.law.test.mjs';
 // Magazine pass 6 (2026-12-10): Feature Spotlight, Hand Of The Month and New On Smarter.Poker in every issue.
 import './magazine-house-sections.law.test.mjs';
+// Magazine phone speed (2026-12-10): magazine routes inline only the CSS they use.
+import './magazine-critical-css.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
