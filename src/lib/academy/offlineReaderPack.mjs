@@ -1,5 +1,6 @@
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
+import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 const readyKey = '/__academy_offline_ready__';
@@ -96,6 +97,7 @@ async function parallel(items, fn) {
 }
 
 function mimeFor(path) {
+  if (/^\/academy\/(?:foundations|clips|course2)\//.test(path)) return mediaTypeFor(path);
   if (/\.js(?:\?|$)/i.test(path)) return /javascript/;
   if (/\.css(?:\?|$)/i.test(path)) return /text\/css/;
   if (/\.(?:woff2?|ttf)(?:\?|$)/i.test(path)) return /font|octet-stream/;
@@ -115,7 +117,10 @@ export async function downloadReaderPack(phaseId, lessons) {
       manifest.assets.some(path => !path.startsWith('/_next/static/'))) throw new Error('Academy Build Changed. Reload And Retry.');
 
   const urls = new Set();
-  const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), '/images/smarterdesign/chrome-readout.webp']);
+  // Lesson videos, posters, captions and transcripts are saved with the pages,
+  // so the reader plays them offline; the worker answers seeks with ranges.
+  const mediaFiles = lessonMediaFiles(lessons);
+  const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), ...mediaFiles, '/images/smarterdesign/chrome-readout.webp']);
   const courses = [1,2,3,4].map(n => '/hub/training/academy/' + phaseId + '/course-' + phaseId.at(-1) + '-' + n);
   const routes = ['/hub/poker-academy', '/hub/training/academy', ...courses];
   for (const route of routes) {
@@ -160,7 +165,7 @@ export async function downloadReaderPack(phaseId, lessons) {
   const files = [...urls];
   const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
   if (files.some(path => !keys.has(path))) throw new Error('One Or More Chapter Files Were Evicted');
-  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files };
+  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files, mediaFiles };
   await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
   return receipt;
 }

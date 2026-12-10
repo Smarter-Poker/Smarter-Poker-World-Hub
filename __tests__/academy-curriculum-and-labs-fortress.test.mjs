@@ -531,8 +531,18 @@ test('7. #SMARTERDESIGN & runtime interaction guards hold across all Builder 3 o
     path.join(ROOT, 'src/components/training/academy/AcademyWorkedExample.jsx'),
     'utf8'
   );
-  assert.match(workedSrc, /defaultPlaybackRate/);
-  assert.match(workedSrc, /sp-academy-media-play/);
+  // The worked example plays through the shared lesson player, which owns
+  // playback speed; the media coordinator owns the audio mutex event.
+  assert.match(workedSrc, /<AcademyLessonVideoPlayer\b/);
+  const playerSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/training/academy/AcademyLessonVideoPlayer.jsx'),
+    'utf8'
+  );
+  assert.match(playerSrc, /defaultPlaybackRate/);
+  assert.match(
+    fs.readFileSync(path.join(ROOT, 'src/lib/academy/academyMediaCoordinator.mjs'), 'utf8'),
+    /sp-academy-media-play/
+  );
 
   const drawerSrc = fs.readFileSync(
     path.join(ROOT, 'src/components/training/academy/CheatSheetDrawer.jsx'),

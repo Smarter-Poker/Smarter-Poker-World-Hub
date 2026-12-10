@@ -24,6 +24,7 @@ import AcademyWidgetErrorBoundary from '../../../../../src/components/training/a
 import LessonCanvas from '../../../../../src/components/training/academy/LessonCanvas';
 import useCourse2State, { COURSE2_ENDPOINT } from '../../../../../src/components/training/academy/useCourse2State';
 import { authedFetch, getAuthUser } from '../../../../../src/lib/authUtils';
+import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
 import {
   COURSE2,
   COURSE2_BASE_HREF,
@@ -36,6 +37,9 @@ const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 
 export default function Course2UnitPage({ unitId }) {
   const router = useRouter();
+  // Course 2 text is English; the reader interface and the demonstration
+  // captions follow the learner's course language.
+  const [courseLang] = useCourseLanguage(router);
   const unit = getCourse2Unit(unitId);
   const { loading, data, error, code, nextHref, signedIn, authLoading, user, setData } = useCourse2State(unit ? `unit=${unit.id}` : '');
   const [readerToolsHost, setReaderToolsHost] = useState(null);
@@ -166,6 +170,7 @@ export default function Course2UnitPage({ unitId }) {
               <LessonCanvas
                 key={activeMeta.id}
                 lesson={lessonContent}
+                lang={courseLang}
                 progressEndpoint={COURSE2_ENDPOINT}
                 readerPage={readerPage}
                 onReaderPageChange={setReaderPage}

@@ -313,9 +313,21 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   const lessonVideos = JSON.parse(readRel('src/content/academy/lessonVideos.json'));
   const bonusVideos = JSON.parse(readRel('src/content/academy/academyBonusVideos.json'));
 
+  // The worked example plays through the shared lesson player: its CSS
+  // keeps 44px targets and a 16px speed select, the media coordinator
+  // announces each audible video by id and silences every other medium.
+  assert.match(workedSrc, /<AcademyLessonVideoPlayer\b/);
+  const playerCss = readRel('src/components/training/academy/AcademyLessonVideoPlayer.module.css');
+  const playerSrc = readRel('src/components/training/academy/AcademyLessonVideoPlayer.jsx');
+  const coordinatorSrc = readRel('src/lib/academy/academyMediaCoordinator.mjs');
+  assert.match(playerCss, /min-height:\s*44px/);
+  assert.match(playerCss, /font-size:\s*16px/);
+  assert.match(coordinatorSrc, /source: 'video', slug: id/);
+  assert.match(coordinatorSrc, /silenceOthers\(id\)/);
+  assert.doesNotMatch(playerSrc, /key=\{line\}/);
+
   for (const [name, src] of [
     ['AcademyVideoLibrarySection.jsx', libSrc],
-    ['AcademyWorkedExample.jsx', workedSrc],
   ]) {
     assert.match(src, /minHeight:\s*44/, `${name} must enforce 44px touch targets`);
     assert.match(src, /fontSize:\s*16/, `${name} select must use 16px font to prevent iOS Safari auto-zoom`);

@@ -41,6 +41,21 @@ Every lesson plays exactly one optional narrated worked-example clip, and 26 bon
 | `ten-graduation-spot-rehearsals` | Final Rehearsal: Five Common Decisions And Five New Situations | 5.4.3, 5.4.4 |
 | `first-real-session` | Play Your First Real Session | 5.4.5 |
 
+### Course 2 Demonstration Videos (20 Clips, One Per Lesson)
+
+Each Course 2 lesson has one short, silent demonstration that opens on the first reader page of the section it shows. The mapping is `src/content/academy/course2/course2Demos.mjs`; the frame scripts and caption text are `scripts/academy-video/course2DemoScripts.mjs`. Render them with `node scripts/academy-video/renderCourse2Demos.mjs [slug ...]`, which needs ffmpeg and rsvg-convert with the Inter font.
+
+- Files: `public/academy/course2/<slug>.mp4` (720x944, H.264, `-preset veryfast`, faststart, no audio track), `<slug>.webp` poster, `<slug>.vtt` and `<slug>.es.vtt` captions with identical cue times, and `<slug>.transcript.json` holding both languages.
+- The captions are the transcript: the renderer writes both from the same script, and every frame decodes completely before the render succeeds.
+- Every figure on a frame or in a caption is copied from the lesson text, and `__tests__/academy-lesson-video-player.test.mjs` fails when one is not in the lesson.
+- Narration is not recorded. When a narration service is available, record it from the English cues and keep the cue times.
+
+### Lesson Video Player
+
+`src/components/training/academy/AcademyLessonVideoPlayer.jsx` plays the card clips, the worked-example clips and the Course 2 demonstrations in the reader. It starts muted when opened, never starts by itself while lesson narration is speaking, and offers play and pause, replay, speed, sound, captions on or off in the course language, and a transcript. A failed video or caption file can be retried. Turning the page, leaving the page or hiding the tab stops it. `src/lib/academy/academyMediaCoordinator.mjs` keeps narration and video from playing over each other and points the lock-screen controls at whichever is playing. Media URLs must be same-origin Academy media folders or the configured Academy clips CDN (`src/lib/academy/lessonVideoPlayer.mjs`).
+
+Offline chapter downloads save every lesson video, poster, caption file and transcript with the chapter pages (`src/lib/academy/lessonMediaManifest.mjs`), and the service worker answers video seeks from the saved file with byte ranges.
+
 ### Lesson-by-lesson shot list
 
 All 100 lesson titles below come from the course in teaching order. **First** means film with the first batch (22 lessons). **Later** means a distinct follow-up demonstration (30). **Shared** means reuse a shot, alternate ending or chapter from another demonstration (42). **Reference** means retain the quick lookup or editable checklist and link the related clip where helpful (6). A shared recording can support several lessons.
