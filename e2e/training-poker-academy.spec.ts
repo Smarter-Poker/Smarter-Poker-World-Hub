@@ -10,6 +10,8 @@ import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { VOICE_BASE, VOICE_M4A } from './fixtures/academyVoice';
+import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
 test.setTimeout(60000);
@@ -764,6 +766,80 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(practice).toContainText('Example 3 Of 3');
     await practice.getByRole('button', { name: /^the two fours$/i }).click();
     await expect(practice).toContainText('Practice Complete');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Page voice: Listen plays the recorded page, the next page continues, and a page without a file falls back to speech', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await page.addInitScript(() => {
+      // Record the speech fallback instead of using a speaker.
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+        speaking: false,
+        cancel() {},
+        speak(utterance: SpeechSynthesisUtterance) { sessionStorage.setItem('test-voice-fallback', utterance.text); },
+      } });
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    const hashes = ['a1'.repeat(32), 'b2'.repeat(32)];
+    const file = (hash: string) => VOICE_BASE + '/en/' + hash + '.m4a';
+    await page.route('**/academy/voice/phase-1.json', (route) => route.fulfill({ json: {
+      group: 'phase-1', base: VOICE_BASE,
+      lessons: { [authoredKeyFor('lesson-1-1-1') as string]: { 0: { en: hashes[0] }, 1: { en: hashes[1] } } },
+    } }));
+    const audioRequests: string[] = [];
+    await page.route(VOICE_BASE + '/**', (route) => {
+      audioRequests.push(route.request().url());
+      return route.fulfill({ status: 200, body: VOICE_M4A, headers: {
+        'content-type': 'audio/mp4', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=31536000, immutable',
+      } });
+    });
+
+    const res = await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1`);
+    expect(res?.status()).toBe(200);
+    const voice = lessonReader(page).locator('[data-academy-voice]');
+    const audio = voice.locator('audio');
+    const listen = voice.getByRole('button', { name: 'Listen', exact: true });
+    await expect(listen).toHaveAttribute('aria-pressed', 'false');
+    await expect(voice.getByRole('button', { name: 'Auto-Read', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(voice.getByRole('button', { name: 'Voice Speed 1x' })).toBeVisible();
+    // Nothing plays with sound before the learner's first gesture.
+    expect(audioRequests).toEqual([]);
+    for (const button of await voice.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+      expect((box?.x || 0) + (box?.width || 0)).toBeLessThanOrEqual(375);
+    }
+
+    await listen.click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+    await expect(voice.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    expect(audioRequests[0]).toBe(file(hashes[0]));
+    expect(await audio.getAttribute('src')).toBe(file(hashes[0]));
+
+    // Turning the page stops this page's voice and auto-read continues on the next.
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '2');
+    await expect.poll(() => audio.getAttribute('src')).toBe(file(hashes[1]));
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > 0)).toBe(true);
+    expect(audioRequests).toContain(file(hashes[1]));
+
+    // Pause stops it; the page keeps its position.
+    await voice.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'paused');
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
+    await listen.click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+
+    // Page 3 has no recording: the browser's speech reads it instead.
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '3');
+    await expect.poll(() => page.evaluate(() => (sessionStorage.getItem('test-voice-fallback') || '').toLowerCase()))
+      .toContain(foundationPages[2].title.toLowerCase());
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
     expect(pageErrors).toEqual([]);
   });
 
@@ -2240,7 +2316,9 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   const brief = lessonReader(page).locator('[data-reader-screen="teaching"]');
   const takeaway = brief.locator(':scope > ul').getByRole('listitem');
   await expect(takeaway).toHaveText(/small blind.*big blind/i);
-  expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(44);
+  // The page voice bar above the page takes its share of the phone screen,
+  // so the takeaway grows into what is left (body text is 16px).
+  expect(await takeaway.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(26);
   expect(await brief.evaluate(el => el.getBoundingClientRect().bottom -
     el.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThan(140);
 

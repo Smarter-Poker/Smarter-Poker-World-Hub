@@ -2,16 +2,23 @@
 // self-contained. Only explicitly downloaded public reader assets may match.
 async function academyReaderOfflineFallback({ request }) {
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return undefined;
+  if (request.method !== 'GET') return undefined;
+  // The recorded page voice: the group manifests on this origin and the
+  // audio files on the Academy voice CDN, both only from a completely saved
+  // chapter. Kept inline: this function is serialized into the worker.
+  const isVoiceFile = url.origin === 'https://kuklfnapbkmacvwxktbh.supabase.co' && !url.search &&
+    /^\/storage\/v1\/object\/public\/academy-voice\/(?:en|es)\/[0-9a-f]{8,128}\.m4a$/.test(url.pathname);
+  const isVoiceManifest = url.origin === self.location.origin && /^\/academy\/voice\/(?:phase-[1-5]|course-2)\.json$/.test(url.pathname);
+  if (url.origin !== self.location.origin && !isVoiceFile) return undefined;
   const isDocument = /^\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\/?$/.test(url.pathname);
   const isData = /^\/_next\/data\/[^/]+\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\.json$/.test(url.pathname);
-  const isMedia = /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname);
+  const isMedia = isVoiceFile || isVoiceManifest || /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname);
   if (!isDocument && !isData && !isMedia && !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return undefined;
   if (isMedia) {
     // Lesson videos, posters, captions and transcripts: the phase video cache,
     // then any completely saved chapter. A video seek asks for a byte range;
     // answer it from the saved file with 206 Partial Content.
-    let cached = await (await caches.open('sp-academy-videos-v1')).match(url.href);
+    let cached = isVoiceFile ? undefined : await (await caches.open('sp-academy-videos-v1')).match(url.href);
     if (!cached) {
       for (const name of await caches.keys()) {
         if (!name.startsWith('sp-academy-reader-v2:')) continue;

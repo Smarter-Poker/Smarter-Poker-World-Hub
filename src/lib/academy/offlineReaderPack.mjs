@@ -4,6 +4,7 @@ import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
 import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
 import { authoredActivityUrl, authoredKeyFor } from '../../content/academy/activities/authoredKey.mjs';
 import { AUTHORED_ACTIVITY_INDEX } from '../../content/academy/activities/authoredActivityCards.mjs';
+import { VOICE_LANGS, VOICE_MANIFEST_PATH, validVoiceManifest, voiceFilesFromManifest, voiceGroupForLesson } from './lessonVoice.mjs';
 
 /** The authored activity files of a chapter's lessons, saved with the chapter so its activities work offline. */
 export function chapterActivityFiles(lessons) {
@@ -14,6 +15,42 @@ export function chapterActivityFiles(lessons) {
     if (group) files.add(authoredActivityUrl(group));
   }
   return [...files].sort();
+}
+
+/** The voice manifests of a chapter's lessons (public/academy/voice/<group>.json). */
+export function chapterVoiceManifests(lessons) {
+  const files = new Set();
+  for (const lesson of Object.values(lessons || {})) {
+    const group = voiceGroupForLesson(lesson?.id);
+    if (group) files.add(VOICE_MANIFEST_PATH + group + '.json');
+  }
+  return [...files].sort();
+}
+
+/**
+ * Save the chapter's voice: each group manifest, then every recorded page of
+ * the chapter's lessons in the languages the chapter is read in (Course 1 is
+ * English and Spanish, Course 2 English), fetched with CORS from the CDN.
+ * Returns the saved manifest paths and the absolute audio URLs.
+ */
+export async function saveChapterVoice(cache, lessons, langs = VOICE_LANGS) {
+  const manifests = chapterVoiceManifests(lessons);
+  const keys = Object.values(lessons || {}).map(lesson => authoredKeyFor(lesson?.id)).filter(Boolean);
+  const audio = new Set();
+  for (const path of manifests) {
+    const response = await cache.match(path) || await fetchPublic(path, /json/);
+    const group = /\/([^/]+)\.json$/.exec(path)[1];
+    const manifest = validVoiceManifest(await response.clone().json().catch(() => null), group);
+    if (!manifest) throw new Error('Could Not Save ' + path);
+    await cache.put(path, response);
+    for (const url of voiceFilesFromManifest(manifest, keys, langs)) audio.add(url);
+  }
+  const files = [...audio].sort();
+  await parallel(files, async url => {
+    if (await cache.match(url)) return;
+    await cache.put(url, await fetchPublic(url, /audio\/|video\/mp4|application\/octet-stream/, 'cors'));
+  });
+  return { manifests, files };
 }
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
@@ -101,8 +138,8 @@ function publicAsset(raw, base) {
   return url.pathname + url.search;
 }
 
-async function fetchPublic(url, type) {
-  const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error' });
+async function fetchPublic(url, type, mode) {
+  const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error', ...(mode ? { mode } : {}) });
   const mime = response.headers.get('content-type') || '';
   if (!response.ok || response.type === 'opaque' || (type && !type.test(mime))) throw new Error('Could Not Save ' + url);
   if (!(await response.clone().arrayBuffer()).byteLength) throw new Error('Empty Chapter File ' + url);
@@ -111,6 +148,7 @@ async function fetchPublic(url, type) {
 
 async function parallel(items, fn) {
   const queue = [...items];
+  if (!queue.length) return;
   const workers = Array.from({length: Math.min(queue.length, 8)}, async () => {
     while (queue.length) await fn(queue.shift());
   });
@@ -197,11 +235,16 @@ export async function downloadReaderPack(phaseId, lessons) {
       urls.add(path);
     });
   }
+  // The page voice and its manifests, so every page still reads aloud offline.
+  const voice = await saveChapterVoice(cache, lessons);
+  for (const path of voice.manifests) urls.add(path);
   const files = [...urls];
-  const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
-  if (files.some(path => !keys.has(path))) throw new Error('One Or More Chapter Files Were Evicted');
+  const cached = await cache.keys();
+  const keys = new Set(cached.map(request => new URL(request.url).pathname + new URL(request.url).search));
+  const hrefs = new Set(cached.map(request => request.url));
+  if (files.some(path => !keys.has(path)) || voice.files.some(url => !hrefs.has(url))) throw new Error('One Or More Chapter Files Were Evicted');
   const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files, mediaFiles,
-    headerSettingsFiles: [...manifest.headerSettings] };
+    voiceFiles: [...voice.manifests, ...voice.files], headerSettingsFiles: [...manifest.headerSettings] };
   await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
   return receipt;
 }
@@ -213,7 +256,14 @@ export async function verifyReaderFiles(receipt) {
   // one tap saves it again with the menu.
   const settings = receipt.headerSettingsFiles;
   if (!Array.isArray(settings) || !settings.length || settings.some(path => !receipt.files.includes(path))) return false;
+  // A chapter saved before the page voice was part of the pack has no voice
+  // list: it also reads as not downloaded, and one tap saves the voice too.
+  const voice = receipt.voiceFiles;
+  if (!Array.isArray(voice) || voice.some(file => typeof file !== 'string')) return false;
   const cache = await caches.open(receipt.cacheName);
-  const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
-  return keys.has(readyKey) && receipt.files.every(path => keys.has(path));
+  const cached = await cache.keys();
+  const keys = new Set(cached.map(request => new URL(request.url).pathname + new URL(request.url).search));
+  const hrefs = new Set(cached.map(request => request.url));
+  return keys.has(readyKey) && receipt.files.every(path => keys.has(path)) &&
+    voice.every(file => (file.startsWith('/') ? keys.has(file) : hrefs.has(file)));
 }

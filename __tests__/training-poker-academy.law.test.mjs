@@ -1032,7 +1032,9 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
     assert.match(widgets, new RegExp(`export function ${name}`), `missing ${name} export`);
     assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
   }
-  assert.match(canvas, /0\.85/);
+  // Narration speeds run 0.75x to 1.5x, shared with the recorded page voice.
+  assert.match(canvas, /\{ rate: 0\.75, label: '0\.75x' \}/);
+  assert.match(canvas, /\{ rate: 1\.5, label: '1\.5x' \}/);
   assert.match(canvas, /1\.25/);
   assert.match(canvas, /sp_academy_lesson_notes_v1/);
 

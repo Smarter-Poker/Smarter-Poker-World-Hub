@@ -409,9 +409,10 @@ test('a chapter pack must carry the header settings menu chunks', async (t) => {
     has: async (name) => name === cacheName, open: async () => ({ keys: async () => keys }),
   } });
   t.after(() => { if (before) Object.defineProperty(globalThis, 'caches', before); else delete globalThis.caches; });
-  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files, headerSettingsFiles: ['/_next/static/chunks/menu.js'] }), true);
-  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files }), false, 'a pack saved without the menu is offered again');
-  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files, headerSettingsFiles: ['/_next/static/chunks/gone.js'] }), false);
+  // voiceFiles: the page voice list every current chapter receipt carries (academy-lesson-voice.test.mjs).
+  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files, headerSettingsFiles: ['/_next/static/chunks/menu.js'], voiceFiles: [] }), true);
+  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files, voiceFiles: [] }), false, 'a pack saved without the menu is offered again');
+  assert.equal(await verifyReaderFiles({ version: 2, cacheName, files, headerSettingsFiles: ['/_next/static/chunks/gone.js'], voiceFiles: [] }), false);
 });
 
 test('the build manifest lists the header menu and Academy settings chunks from a real webpack compilation', async (t) => {

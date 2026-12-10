@@ -1,0 +1,353 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Pause, Volume2 } from 'lucide-react';
+import styles from './LessonVoice.module.css';
+import {
+  cachedVoiceManifest,
+  loadVoiceManifest,
+  nextVoiceRate,
+  pageVoiceUrl,
+  readVoicePrefs,
+  voiceLangFor,
+  voiceManifestUrl,
+  writeVoicePrefs,
+} from '../../../lib/academy/lessonVoice.mjs';
+import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+
+// The recorded voice-over of the page on screen (lessonVoice.mjs). One
+// <audio> element stays mounted for the whole lesson, so a browser that
+// unlocked it with the learner's first tap lets every later page continue on
+// its own. When a page has no recording, or its file fails, the browser's
+// speech synthesis reads the page text instead.
+export const VOICE_SOURCE_ID = 'lesson-voice';
+// The bar's own words, in the reader's interface language. Kept here, not in
+// readerUi.mjs, so they load with the bar and not with every reader page.
+export const VOICE_UI = Object.freeze({
+  en: Object.freeze({
+    controls: 'Page Voice', listen: 'Listen', pause: 'Pause', autoRead: 'Auto-Read', speed: 'Voice Speed',
+    loading: 'Loading The Voice', playing: 'Reading This Page Aloud', paused: 'Voice Paused', ended: 'Page Read',
+    tapToStart: 'Auto-Read Is On. Tap Anywhere To Start The Voice.', unavailable: 'Voice Is Not Available On This Device',
+  }),
+  es: Object.freeze({
+    controls: 'Voz De La Página', listen: 'Escuchar', pause: 'Pausar', autoRead: 'Lectura Automática', speed: 'Velocidad De Voz',
+    loading: 'Cargando La Voz', playing: 'Leyendo Esta Página En Voz Alta', paused: 'Voz En Pausa', ended: 'Página Leída',
+    tapToStart: 'La Lectura Automática Está Activa. Toca En Cualquier Lugar Para Empezar La Voz.',
+    unavailable: 'La Voz No Está Disponible En Este Dispositivo',
+  }),
+});
+let gestured = false;
+
+// A tap or key press the reader itself saw. The browser's own sticky
+// activation is not used: an automated or restored page can report it
+// without the learner ever touching this page.
+function hasActivation() {
+  return gestured;
+}
+
+function speechApi() {
+  try {
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    return synth && typeof window.SpeechSynthesisUtterance !== 'undefined' ? synth : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallbackText, speechLang, courseLang, title, album, rate = 1, onRateChange }) {
+  const ui = VOICE_UI[courseLang === 'es' ? 'es' : 'en'];
+  const lang = voiceLangFor(lessonId, lessonLang);
+  const manifestUrl = voiceManifestUrl(lessonId);
+  const audioRef = useRef(null);
+  const seqRef = useRef(0);
+  const sourceRef = useRef(null);
+  const pendingAutoRef = useRef(false);
+  const [status, setStatus] = useState('idle');
+  const [progress, setProgress] = useState(0);
+  const [autoRead, setAutoRead] = useState(() => readVoicePrefs().autoRead);
+  const latest = useRef({});
+  latest.current = { lessonId, pageIndex, lang, fallbackText, speechLang, rate, manifestUrl, autoRead };
+
+  useEffect(() => {
+    if (manifestUrl) loadVoiceManifest(manifestUrl);
+  }, [manifestUrl]);
+
+  const report = useCallback((playing) => {
+    if (typeof window === 'undefined') return;
+    academyMediaCoordinator().setPlaying(VOICE_SOURCE_ID, playing);
+  }, []);
+
+  const halt = useCallback((nextStatus = 'idle') => {
+    seqRef.current += 1;
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      try { audio.pause(); } catch {}
+    }
+    if (sourceRef.current === 'speech') {
+      try { speechApi()?.cancel(); } catch {}
+    }
+    sourceRef.current = null;
+    setStatus(nextStatus);
+    report(false);
+  }, [report]);
+
+  const speak = useCallback((seq) => {
+    const synth = speechApi();
+    const { fallbackText: text, speechLang: speechLanguage, rate: speechRate } = latest.current;
+    if (!synth || !text) {
+      sourceRef.current = null;
+      setStatus('unavailable');
+      report(false);
+      return;
+    }
+    try {
+      synth.cancel();
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      utterance.lang = speechLanguage || 'en-US';
+      utterance.rate = speechRate;
+      utterance.onboundary = (event) => {
+        if (seq === seqRef.current && text.length) setProgress(Math.min(1, (event.charIndex || 0) / text.length));
+      };
+      utterance.onend = () => {
+        if (seq !== seqRef.current) return;
+        sourceRef.current = null;
+        setProgress(1);
+        setStatus('ended');
+        report(false);
+      };
+      utterance.onerror = () => {
+        if (seq !== seqRef.current) return;
+        sourceRef.current = null;
+        setStatus('idle');
+        report(false);
+      };
+      sourceRef.current = 'speech';
+      setStatus('playing');
+      synth.speak(utterance);
+    } catch {
+      sourceRef.current = null;
+      setStatus('unavailable');
+      report(false);
+    }
+  }, [report]);
+
+  const playFile = useCallback((seq, url) => {
+    const audio = audioRef.current;
+    if (!audio) return speak(seq);
+    sourceRef.current = 'voice';
+    if (audio.getAttribute('src') !== url) {
+      audio.setAttribute('src', url);
+      try { audio.load?.(); } catch {}
+    } else {
+      try { audio.currentTime = 0; } catch {}
+    }
+    audio.playbackRate = latest.current.rate;
+    setStatus('loading');
+    let result;
+    try {
+      result = audio.play();
+    } catch (error) {
+      result = Promise.reject(error);
+    }
+    Promise.resolve(result).then(() => {
+      if (seq === seqRef.current) setStatus('playing');
+    }, (error) => {
+      if (seq !== seqRef.current || sourceRef.current !== 'voice') return;
+      if (error?.name === 'NotAllowedError') {
+        // The browser wants a gesture first: wait for the learner's next tap.
+        sourceRef.current = null;
+        pendingAutoRef.current = true;
+        setStatus('idle');
+        report(false);
+        return;
+      }
+      speak(seq);
+    });
+  }, [report, speak]);
+
+  const start = useCallback(() => {
+    pendingAutoRef.current = false;
+    halt('loading');
+    const seq = seqRef.current;
+    setProgress(0);
+    report(true);
+    const { manifestUrl: url, lessonId: id, pageIndex: index, lang: voiceLang } = latest.current;
+    const begin = (manifest) => {
+      if (seq !== seqRef.current) return;
+      const file = manifest ? pageVoiceUrl(manifest, id, index, voiceLang) : null;
+      if (file) playFile(seq, file);
+      else speak(seq);
+    };
+    // A manifest loaded before the tap starts the audio inside the gesture.
+    const ready = url ? cachedVoiceManifest(url) : null;
+    if (ready || !url) begin(ready || null);
+    else loadVoiceManifest(url).then(begin);
+  }, [halt, playFile, report, speak]);
+
+  const resume = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || sourceRef.current !== 'voice') return start();
+    const seq = seqRef.current;
+    report(true);
+    setStatus('playing');
+    Promise.resolve(audio.play()).catch(() => {
+      if (seq === seqRef.current) start();
+    });
+    return undefined;
+  }, [report, start]);
+
+  const pause = useCallback(() => {
+    if (sourceRef.current === 'voice' && audioRef.current) {
+      try { audioRef.current.pause(); } catch {}
+      setStatus('paused');
+      report(false);
+      return;
+    }
+    halt('paused');
+  }, [halt, report]);
+
+  const playing = status === 'playing' || status === 'loading';
+  const latestControls = useRef({});
+  latestControls.current = { start, resume, pause, halt, playing, status };
+
+  // Register with the media coordinator: video and voice never overlap, and
+  // the lock screen and headphones follow the voice while it reads.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    return academyMediaCoordinator().register(VOICE_SOURCE_ID, {
+      kind: 'narration',
+      silence: () => {
+        if (sourceRef.current || latestControls.current.playing) latestControls.current.halt('idle');
+      },
+      metadata: { title: title || 'Poker Academy Lesson', artist: 'Smarter.Poker Poker Academy', album: album || 'Poker Academy' },
+      handlers: {
+        play: () => (latestControls.current.status === 'paused' ? latestControls.current.resume() : latestControls.current.start()),
+        pause: () => latestControls.current.pause(),
+        stop: () => latestControls.current.halt('idle'),
+      },
+    });
+  }, [title, album]);
+
+  // A new page stops the voice. With auto-read on, it reads the new page,
+  // once the learner has interacted with the page at least once.
+  useEffect(() => {
+    latestControls.current.halt('idle');
+    setProgress(0);
+    pendingAutoRef.current = false;
+    if (!latest.current.autoRead) return;
+    if (hasActivation()) latestControls.current.start();
+    else pendingAutoRef.current = true;
+  }, [lessonId, pageIndex, lang]);
+
+  // The first tap or key press anywhere on the page starts auto-read.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onGesture = (event) => {
+      gestured = true;
+      if (!pendingAutoRef.current || !latest.current.autoRead) return;
+      if (event.target?.closest?.('[data-academy-voice]')) return;
+      pendingAutoRef.current = false;
+      latestControls.current.start();
+    };
+    window.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
+    return () => {
+      window.removeEventListener('pointerdown', onGesture, true);
+      window.removeEventListener('keydown', onGesture, true);
+    };
+  }, []);
+
+  // Leaving the page or hiding the tab stops the voice; so does unmounting.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const stop = () => { if (latestControls.current.playing) latestControls.current.pause(); };
+    const onVisibility = () => { if (document.hidden) stop(); };
+    window.addEventListener('pagehide', stop);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', stop);
+      document.removeEventListener('visibilitychange', onVisibility);
+      latestControls.current.halt('idle');
+    };
+  }, []);
+
+  // The reader's speed: the saved speed on first load, then every change
+  // (here or in the reading settings) is applied and saved.
+  const rateLoaded = useRef(false);
+  useEffect(() => {
+    if (!rateLoaded.current) {
+      rateLoaded.current = true;
+      const saved = readVoicePrefs().rate;
+      if (saved !== rate) {
+        onRateChange?.(saved);
+        return;
+      }
+    } else {
+      writeVoicePrefs({ rate });
+    }
+    if (audioRef.current) audioRef.current.playbackRate = rate;
+  }, [rate, onRateChange]);
+
+  function onAudioError() {
+    if (sourceRef.current !== 'voice') return;
+    speak(seqRef.current);
+  }
+
+  function onAudioEnded() {
+    if (sourceRef.current !== 'voice') return;
+    sourceRef.current = null;
+    setProgress(1);
+    setStatus('ended');
+    report(false);
+  }
+
+  function onTimeUpdate(event) {
+    const { currentTime, duration } = event.currentTarget;
+    if (duration > 0 && Number.isFinite(duration)) setProgress(Math.min(1, currentTime / duration));
+  }
+
+  function toggle() {
+    gestured = true;
+    if (playing) pause();
+    else if (status === 'paused') resume();
+    else start();
+  }
+
+  function toggleAutoRead() {
+    gestured = true;
+    const next = !autoRead;
+    writeVoicePrefs({ autoRead: next });
+    setAutoRead(next);
+    latest.current.autoRead = next;
+    pendingAutoRef.current = false;
+    if (next && !playing && status !== 'paused') start();
+  }
+
+  function cycleRate() {
+    gestured = true;
+    onRateChange?.(nextVoiceRate(rate));
+  }
+
+  const statusText = ui[status] || (autoRead && !hasActivation() ? ui.tapToStart : '');
+
+  return (
+    <div className={styles.bar} data-academy-voice="" data-voice-status={status} data-voice-source={sourceRef.current || undefined}>
+      <div className={styles.controls} role="toolbar" aria-label={ui.controls}>
+        <button type="button" data-training-raw-control="true" className={styles.listen} aria-pressed={playing} onClick={toggle}>
+          {playing ? <Pause size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
+          <span>{playing ? ui.pause : ui.listen}</span>
+        </button>
+        <button type="button" data-training-raw-control="true" className={styles.option} aria-pressed={autoRead} onClick={toggleAutoRead}>
+          {ui.autoRead}
+        </button>
+        <button type="button" data-training-raw-control="true" className={styles.option} aria-label={ui.speed + ' ' + rate + 'x'} onClick={cycleRate}>
+          {rate + 'x'}
+        </button>
+      </div>
+      <div className={styles.track} aria-hidden="true">
+        <span className={styles.fill} style={{ transform: 'scaleX(' + progress + ')' }} />
+      </div>
+      <p className={styles.status} aria-live="polite">{statusText}</p>
+      <audio ref={audioRef} preload="none" crossOrigin="anonymous" hidden
+        onTimeUpdate={onTimeUpdate} onEnded={onAudioEnded} onError={onAudioError} />
+    </div>
+  );
+}
