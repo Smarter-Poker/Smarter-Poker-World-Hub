@@ -1409,6 +1409,18 @@ import './admin-route-secrets-are-constant-time.test.mjs';
 import './sms-codes-belong-to-the-account-that-asked.test.mjs';
 // 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
 import './reddit-start-unproven-email-backfill-selection.test.mjs';
+// 2026-12-10 (WH-D2 route audit, n to z): the central reward door pays only the action it verifies itself.
+import './rewards-claim-pays-only-what-it-verifies.test.mjs';
+// 2026-12-10 (WH-D2): no signed-in account can create or close a table, or place one in a club, through the legacy engine routes.
+import './engine-table-writes-are-retired.test.mjs';
+// 2026-12-10 (WH-D2): the article proxy sandboxes every content type that can run script.
+import './proxy-sandboxes-active-content.test.mjs';
+// 2026-12-10 (WH-D2): the indexing webhook needs its secret on every deployment and submits only this site's URLs.
+import './indexing-webhook-needs-its-secret-on-every-deployment.test.mjs';
+// 2026-12-10 (WH-D2): Open Graph cards fetch a logo only from the platform's image hosts.
+import './og-cards-fetch-only-platform-image-hosts.test.mjs';
+// 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
+import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
