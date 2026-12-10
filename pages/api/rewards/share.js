@@ -14,6 +14,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { safeAward } from '../../../src/lib/rewards/awardGuard';
+import { socialRewardEligibility } from '../../../src/lib/rewards/socialRewardEligibility';
 
 // ── Service-role client — award_diamonds_v2 is GRANTed to service_role ONLY ──
 let _supabase = null;
@@ -144,7 +145,6 @@ function sendAwardResult(res, award, label, extra = {}) {
 }
 
 const ACTION_KEY = 'share_content';
-const MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
 
 export default async function handler(req, res) {
   try {
@@ -169,16 +169,11 @@ export default async function handler(req, res) {
     const today = chicagoDate(now);
 
     try {
-        // ── Eligibility: account age (24h) ──
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('created_at')
-            .eq('id', userId)
-            .maybeSingle();
-
-        if (profile?.created_at && (now - new Date(profile.created_at)) < MIN_ACCOUNT_AGE_MS) {
-            return res.status(200).json({ success: false, reason: 'not_eligible', awarded: 0, diamondsAwarded: 0, message: 'Account must be 24h old' });
-        }
+        // ── Eligibility 1: account age (24h) AND a proven mailbox ──
+        // The catalog's rule for every social action. Account age alone let an
+        // account whose address nobody proved collect these (2026-12-10).
+        const eligibility = await socialRewardEligibility(supabase, authUser, now);
+        if (!eligibility.ok) return res.status(eligibility.status).json(eligibility.body);
 
         const safeType = String(shareType || 'score_card').replace(/[^a-zA-Z0-9_-]/g, '').substring(0, 32) || 'score_card';
         const safeContentId = contentId ? String(contentId).substring(0, 80) : null;

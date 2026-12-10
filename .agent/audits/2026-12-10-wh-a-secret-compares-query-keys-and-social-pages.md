@@ -225,3 +225,32 @@ cron compare and its test loader, so this lane's edit there is dropped and the c
 that one file is still inline until D4 lands. The source law skips that file by name with
 a note to remove the entry. The three new test files are imported by
 `__tests__/_test-guards-exist.test.mjs`, so required checks run them.
+
+## Merge With Main e51cd988 And Page Post Media (2026-12-10)
+
+Lane WH-D4 (#3839) merged. Main's version was taken for `poker/results.js`,
+`store/webhooks/stripe-ensure.js`, `video/tag.js` and `video/analyze.js`; this lane's
+edits to those four are dropped. The source law no longer skips `video/analyze.js` and
+passes over the merged tree unchanged.
+
+Page post deletion removed other accounts' media (found by WH-D4, same defect it closed in
+`/api/posts/delete`). Cause: `DELETE /api/social/pages/posts` removed, as the service
+role, every `social-media` object the post's `media_urls` named, and `media_urls` is
+whatever was sent when the post was written. Fix: only objects in the post author's own
+folder (`<folder>/<account id>/<file>`, the same `isOwnedStoragePath` rule as
+`pages/api/posts/delete.js`) are removed. A page owner removing a member's post removes
+that member's objects only. Callers: the page UI calls DELETE with `?id=`; unchanged.
+
+`pages/api/social/create-post.js` stored `media_urls` exactly as sent. It now refuses
+anything that is not a list of non-empty strings of at most 2048 characters. Decision:
+whose object an address names is NOT checked at creation, because a shared post carries
+its original author's media (`SharePostModal.jsx`); refusing those would break sharing.
+The exposure was the removal on delete, which both delete routes now bound to the author's
+folder. Other storage removals in `pages/api` and `src/lib` were read: none takes its
+paths from `media_urls`.
+
+Test: `__tests__/deleting-a-page-post-removes-only-the-authors-own-media.test.mjs` (7;
+4 fail on main e51cd988 with `ROUTE_SOURCE_REF`).
+
+Left: `PUT /api/social/pages/posts` and the page post create branch still store
+`media_urls` as sent (no removal follows from that now).

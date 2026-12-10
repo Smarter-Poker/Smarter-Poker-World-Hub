@@ -55,6 +55,18 @@ export default async function handler(req, res) {
           if (hasMedia && media_urls.length > 10) {
               return res.status(400).json({ success: false, error: 'Maximum 10 media attachments allowed' });
           }
+          // media_urls is a list of addresses and nothing else (2026-12-10).
+          // It was stored exactly as sent, whatever it held. Whose object an
+          // address names is NOT decided here, because a shared post carries
+          // its original author's media: the two routes that remove storage
+          // on delete (posts/delete.js, social/pages/posts.js) remove only
+          // objects in the post author's own folder.
+          if (media_urls !== undefined && media_urls !== null && !Array.isArray(media_urls)) {
+              return res.status(400).json({ success: false, error: 'Media must be a list' });
+          }
+          if (hasMedia && media_urls.some((url) => typeof url !== 'string' || !url.trim() || url.length > 2048)) {
+              return res.status(400).json({ success: false, error: 'Each media attachment must be an address' });
+          }
 
           // Topics are derived, never authored: the caller may say what it
           // knows (topic, topics) and the one shared rule computes the pair

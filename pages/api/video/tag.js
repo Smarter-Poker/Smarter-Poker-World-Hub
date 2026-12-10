@@ -151,6 +151,9 @@ function deriveTagsFromTitle(title, source, type, duration) {
 
 export default async function handler(req, res) {
     // Auth check
+    // [2026-12-10] Constant-time compare (authorizedAlert); an unset secret
+    // refuses everyone. This was `!==`, which answers sooner the earlier a
+    // guess goes wrong.
     if (!authorizedAlert(req, CRON_SECRET, 'x-cron-secret') && !authorizedAlert(req, CRON_SECRET)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
