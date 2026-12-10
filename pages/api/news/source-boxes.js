@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 /**
  * SOURCE BOXES API - Returns exactly 1 article per source box
  *
@@ -120,6 +121,8 @@ async function resolveBoxArticle(box) {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   try {
       if (req.method !== 'GET') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });

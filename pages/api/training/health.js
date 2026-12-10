@@ -24,6 +24,32 @@ function getSupabase() {
     }
     return _supabase;
 }
+// ●● One probe per instance per window (2026-12-10, WH-E2) ●●●●●●●●●●●●●●●
+// This route is public and each probe runs eight count queries, three of
+// them over solved_spots_gold. The limiter above is in-memory per instance,
+// so on its own it never bounded the database: every new caller address, and
+// every new instance, started at zero. The answer is now computed at most
+// once per instance per PROBE_TTL_MS and shared by every caller in that
+// window (concurrent callers wait on the same probe), so the database cost of
+// this route no longer grows with the number of callers. The answer itself
+// still says when it was measured (`timestamp`) and how old it is (`ageMs`).
+export const PROBE_TTL_MS = 30_000;
+let _probe = null; // { at, status, body }
+let _probeInFlight = null;
+
+async function sharedProbe() {
+    if (_probe && Date.now() - _probe.at < PROBE_TTL_MS) return _probe;
+    if (!_probeInFlight) {
+        _probeInFlight = runProbe()
+            .then((result) => {
+                _probe = { at: Date.now(), ...result };
+                return _probe;
+            })
+            .finally(() => { _probeInFlight = null; });
+    }
+    return _probeInFlight;
+}
+
 export default async function handler(req, res) {
     // Health responses, including failures and method errors, must stay live.
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -37,6 +63,21 @@ export default async function handler(req, res) {
             return res.status(405).json({ status: 'error', error: 'Method not allowed' });
         }
 
+        const probe = await sharedProbe();
+        return res.status(probe.status).json({ ...probe.body, ageMs: Math.max(0, Date.now() - probe.at) });
+
+    } catch (err) {
+        try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
+        console.warn('[Health] Error:', err);
+        if (!res.headersSent) return res.status(500).json({
+            status: 'error',
+            latencyMs: 0,
+            timestamp: new Date().toISOString(),
+        });
+    }
+}
+
+async function runProbe() {
         const start = Date.now();
         const checks = {};
         const solverCatalogIds = [...PIO_V31_CATALOG_GAME_IDS];
@@ -128,23 +169,16 @@ export default async function handler(req, res) {
             gradingParityGuard: 'active',
         };
 
-        return res.status(overallStatus === 'ok' ? 200 : 503).json({
-            status: overallStatus,
-            latencyMs,
-            checks,
-            slo,
-            observability,
-            timestamp: new Date().toISOString(),
-            version: '2.0.0',
-        });
-
-    } catch (err) {
-        try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
-        console.warn('[Health] Error:', err);
-        if (!res.headersSent) return res.status(500).json({
-            status: 'error',
-            latencyMs: 0,
-            timestamp: new Date().toISOString(),
-        });
-    }
+        return {
+            status: overallStatus === 'ok' ? 200 : 503,
+            body: {
+                status: overallStatus,
+                latencyMs,
+                checks,
+                slo,
+                observability,
+                timestamp: new Date().toISOString(),
+                version: '2.0.0',
+            },
+        };
 }

@@ -265,7 +265,6 @@ export default function SpotTrainerPage() {
                       ['Facing', Number(spot.decisionNode?.facingBetBb) > 0 ? `${spot.decisionNode.facingBetBb} BB` : 'No Bet'],
                       ['Hand EV', (spot.handEvBb !== null && spot.handEvBb !== undefined && String(spot.handEvBb).trim() !== '' && Number.isFinite(Number(spot.handEvBb))) ? `${spot.handEvBb} BB` : '-'],
                       ['Solver', spot.provenance?.solverVersion],
-                      ['Machine', spot.provenance?.machineId],
                       ['Manifest', spot.provenance?.manifestVersion],
                       ['Quality', spot.provenance?.qualityStatus],
                       ['Policy Receipt', spot.policyChecksum
@@ -279,7 +278,7 @@ export default function SpotTrainerPage() {
                     ))}
                   </div>
                   <p className={s.small}>
-                    Scenario: {spot.scenarioHash} · Pipeline: {spot.provenance?.pipelineCommit} · Audited: {spot.provenance?.auditedAt}
+                    Scenario: {spot.scenarioHash} · Audited: {spot.provenance?.auditedAt}
                   </p>
                 </section>
 

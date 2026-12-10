@@ -12,7 +12,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import sharp from 'sharp';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
 export const config = {
     maxDuration: 60, // 60 second timeout for Vercel
@@ -119,6 +119,10 @@ export default async function handler(req, res) {
           const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
           if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
           if (req.body) req.body.userId = authUser.id;
+          // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+          // per instance; this durable per-account cap is what bounds the cost.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:min:${authUser.id}`, max: 3, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:day:${authUser.id}`, max: 20, windowSeconds: 86400 }))) return;
       }
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });

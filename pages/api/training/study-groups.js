@@ -101,10 +101,11 @@ export default async function handler(req, res) {
         // A signed-out viewer sees the directory, never an account id: the
         // owner's raw user id is dropped and the viewer-specific membership
         // flags (joined, owned) are absent rather than false.
-        if (!user) {
-          delete listed.owner_id;
-          return listed;
-        }
+        // [2026-12-10, WH-E2] Nor does a signed-in viewer get the owner's
+        // account id: `owned` already says whether it is theirs, and no page
+        // reads owner_id.
+        delete listed.owner_id;
+        if (!user) return listed;
         return {
           ...listed,
           joined: joined.has(group.id),

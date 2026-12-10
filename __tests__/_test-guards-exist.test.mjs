@@ -1483,6 +1483,8 @@ import './table-chat-staff-actions-are-bound-to-the-tables-club-wh-d6.test.mjs';
 import './public-checkin-leaderboards-and-schedules-carry-no-account-ids-wh-d6.test.mjs';
 // 2026-12-10 (WH-D7): public leaderboards and home game listings carry no account ids; venue names match literally; drill packs, custom training game ids and runout lookups are bounded; the table chat Dealer name is plain text.
 import './public-leaderboards-like-filters-and-drill-pack-creators-wh-d7.test.mjs';
+// 2026-12-10 (WH-E2): the Lows the 12-10 route audits left open: one shared training health probe, no development cron bypass, page post media bounded, no player 'system' messages, ensure-profile email from the token, durable model cost caps, a bounded MCP stream, no anon key on scraper health, no study group owner ids, public reads rate limited.
+import './remaining-route-lows-are-closed-wh-e2.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
