@@ -499,7 +499,8 @@ test('LAW 7: on phones the toolbar is one scrollable row and a tip offers reader
     assert.match(issueSrc, /\.sp-mag-phone-reader-tip \{ display: flex; \}/);
     assert.match(issueSrc, /<span>Tip: Reader View Is Easier To Read On A Phone<\/span>/);
     const tip = issueSrc.slice(issueSrc.indexOf('className="sp-mag-phone-reader-tip"'), issueSrc.indexOf('ref={spreadWrapRef}'));
-    assert.match(tip, /onClick=\{\(\) => setViewMode\('reader'\)\}/);
+    // Pass 5 (2026-12-10): the tip opens Reader View at the page being read.
+    assert.match(tip, /onClick=\{openReaderAtCurrentPage\}/);
     assert.match(tip, /Open Reader View/);
     assert.doesNotMatch(tip, /display:/, 'the media query alone decides when the tip shows');
 });
