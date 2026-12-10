@@ -296,7 +296,7 @@ test('the actual settings handler reports a sent test without declaring display 
         assert.deepEqual(state.busy, [true, false]);
     }
     assert.match(TOGGLE, /Notification Center/);
-    assert.match(TOGGLE, /Banners, Sounds, Silent Mode, and Focus/);
+    assert.match(TOGGLE, /Banners, Sounds, Silent Mode, And Focus/);
     assert.doesNotMatch(TOGGLE, /Last Time A Notification Actually Appeared/i);
 });
 

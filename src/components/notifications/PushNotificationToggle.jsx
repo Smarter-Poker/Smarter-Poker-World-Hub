@@ -410,7 +410,7 @@ export default function PushNotificationToggle({
             )}
             {subscribed && isIos() && (
                 <p className="mt-2 text-xs text-gray-400">
-                    If the test appears only in Notification Center, check Banners, Sounds, Silent Mode, and Focus in your iPhone settings.
+                    If The Test Appears Only In Notification Center, Check Banners, Sounds, Silent Mode, And Focus In Your Phone Settings.
                 </p>
             )}
 
@@ -430,8 +430,8 @@ export default function PushNotificationToggle({
                     <div className="mt-6 border-t border-white/10 pt-5">
                         <h4 className="text-sm font-semibold">Your Devices</h4>
                         <p className="mb-3 text-xs text-gray-400">
-                            Every Phone Or Computer Signed In To This Account. An acknowledgment
-                            means its notification service responded. It does not confirm a banner or sound.
+                            Every Phone Or Computer Signed In To This Account. An Acknowledgment
+                            Means Its Notification Service Responded. It Does Not Confirm A Banner Or Sound.
                         </p>
 
                         {devices === null ? (
