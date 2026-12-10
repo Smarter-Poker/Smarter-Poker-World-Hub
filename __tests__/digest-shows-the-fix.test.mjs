@@ -3,7 +3,7 @@
 // the fix that closed them. A quiet alert is never counted as fixed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pushAttention, summarizeAlertFixes } from '../src/lib/dailyDigest/assemble.mjs';
+import { pushAttention, summarizeAlertFixes, canonicalAlertFixes } from '../src/lib/dailyDigest/assemble.mjs';
 import { alertFixLines, attentionHtml, buildText, cleanClip, formatFixList } from '../src/lib/dailyDigest/render.mjs';
 
 const groups = [
@@ -16,6 +16,65 @@ const rows = [
   { id: 3, investigation_status: 'new', fixing_pr: null },
   { id: 4, investigation_status: 'informational', fixing_pr: '#1 claimed but not verified' },
 ];
+
+function canonicalDrillFixture(proofs, alertname = 'EngineCrashAlarmDrill') {
+  const source = [{ alertname, expected_count: proofs.length, event_ids: proofs.map(row => row.event_id) }];
+  const proof = { version: 1, linkage_complete: true, groups: [{
+    alertname, event_ids: source[0].event_ids, total: proofs.length,
+    reviewed: proofs.filter(row => row.reviewed).length,
+    verified: proofs.filter(row => row.verified).length,
+    fixes: [...new Set(proofs.filter(row => row.verified).map(row => row.reference))], proofs,
+  }] };
+  return { source, proof };
+}
+
+test('reviewed original drills remain historical records without claiming production outages were fixed', () => {
+  const { source, proof } = canonicalDrillFixture([455204, 455208].map(event_id => ({
+    event_id, kind: 'synthetic_drill', reviewed: true, verified: false, recovered: false,
+    reference: 'Reviewed synthetic drill: intentional crash alarm qualification',
+  })));
+  const fixes = canonicalAlertFixes(source, proof);
+  assert.deepEqual(fixes, [{ alertname: 'EngineCrashAlarmDrill', total: 2, verified: 0, fixes: [], synthetic: 2,
+    reviewed_synthetic: 2, synthetic_reviews: ['Reviewed synthetic drill: intentional crash alarm qualification'] }]);
+  const item = { title: 'Historical original alerts', status: 'fixed', fixes };
+  const line = alertFixLines(item)[0];
+  assert.match(line, /^EngineCrashAlarmDrill: 2 of 2 synthetic drills reviewed/);
+  assert.doesNotMatch(line, /verified fixed|no verified fix|recovered/);
+  for (const rendered of [attentionHtml({ attention: [item] }), buildText({ day: '2026-12-09', metrics: {}, attention: [item] })]) {
+    assert.match(rendered, /2 of 2 synthetic drills reviewed/);
+    assert.doesNotMatch(rendered, /0 of 2 verified fixed/);
+  }
+});
+
+test('unreviewed source drills stay unreviewed and a drill-like name alone is insufficient', () => {
+  for (const [kind, expected] of [['synthetic_drill', '0 of 1 synthetic drills reviewed (review pending)'], ['unverified', '0 of 1 verified fixed (no verified fix yet)']]) {
+    const { source, proof } = canonicalDrillFixture([{ event_id: 1, kind, reviewed: false, verified: false }]);
+    assert.equal(alertFixLines({ fixes: canonicalAlertFixes(source, proof) })[0], `EngineCrashAlarmDrill: ${expected}`);
+  }
+});
+
+test('mixed cohorts keep production repairs and synthetic reviews separate', () => {
+  const { source, proof } = canonicalDrillFixture([
+    { event_id: 1, kind: 'synthetic_drill', reviewed: true, verified: false, reference: 'Reviewed synthetic drill: fixture' },
+    { event_id: 2, kind: 'verified_fix', reviewed: true, verified: true, reference: '#901' },
+    { event_id: 3, kind: 'unverified', reviewed: false, verified: false, recovered: true, recovery: 'Original source recovered' },
+  ], 'EngineUnreachable');
+  const fixes = canonicalAlertFixes(source, proof);
+  assert.equal(fixes[0].total, 3);
+  assert.equal(fixes[0].verified, 1);
+  assert.equal(fixes[0].recovered, 1);
+  const line = alertFixLines({ fixes })[0];
+  assert.match(line, /1 of 2 production alert records verified fixed \(Fix: #901\)\. 1 of 2 recovered/);
+  assert.match(line, /1 of 1 synthetic drills reviewed/);
+});
+
+test('synthetic proof cannot also claim a production fix, recovery, or an unsupported review', () => {
+  for (const invalid of [{ verified: true }, { recovered: true }, { reference: '' }]) {
+    const { source, proof } = canonicalDrillFixture([{ event_id: 1, kind: 'synthetic_drill', reviewed: true, verified: false,
+      reference: 'Reviewed synthetic drill: intentional test', ...invalid }]);
+    assert.equal(canonicalAlertFixes(source, proof), null);
+  }
+});
 
 test('only verified_fixed records count, with the fixes that closed them', () => {
   const fixes = summarizeAlertFixes(groups, rows);

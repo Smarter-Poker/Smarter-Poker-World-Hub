@@ -89,6 +89,11 @@ export const API_CACHE_NAMES = Object.freeze([
   'public-api-v2', 'venues-api-v2', 'pnm-offline-catalog-v2',
 ]);
 
+/** Per-account Cache Storage: a Course 2 unit saved for offline study (src/lib/academy/course2OfflinePack.mjs). */
+export const ACCOUNT_CACHE_PREFIX = 'sp-academy-c2-account-v1:';
+/** Its receipt in localStorage. */
+export const ACCOUNT_RECEIPT_PREFIX = 'sp_academy_c2_unit_pack_v1:';
+
 export const ACCOUNT_INDEXED_DBS = Object.freeze(['sp_cache']);
 
 function storageOf(name) {
@@ -155,6 +160,12 @@ export function clearAccountStorage({
   }
   for (const key of REMOVED_KEYS) { drop(local, key); drop(session, key); }
   for (const key of REMOVED_SESSION_KEYS) drop(session, key);
+  try {
+    for (let i = (local?.length || 0) - 1; i >= 0; i--) {
+      const key = local.key(i);
+      if (key?.startsWith(ACCOUNT_RECEIPT_PREFIX)) drop(local, key);
+    }
+  } catch { /* storage blocked */ }
   drop(local, ACCOUNT_OWNER_KEY);
   write(local, ACCOUNT_CLEARED_MARK, String(Date.now()));
   for (const reset of resetters()) {
@@ -172,6 +183,12 @@ export async function clearAccountCaches({
   const work = [];
   if (cacheStorage?.delete) {
     for (const name of API_CACHE_NAMES) work.push(Promise.resolve().then(() => cacheStorage.delete(name)).catch(() => false));
+    // Course 2 units saved for offline study hold that account's lessons.
+    if (cacheStorage.keys) {
+      work.push(Promise.resolve().then(() => cacheStorage.keys()).then((names) => Promise.all((names || [])
+        .filter((name) => String(name).startsWith(ACCOUNT_CACHE_PREFIX))
+        .map((name) => cacheStorage.delete(name)))).catch(() => false));
+    }
   }
   if (idb?.deleteDatabase) {
     for (const name of ACCOUNT_INDEXED_DBS) {

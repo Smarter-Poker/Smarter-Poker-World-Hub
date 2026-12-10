@@ -12,8 +12,9 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { ArrowRight, Lock } from 'lucide-react';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
@@ -33,9 +34,12 @@ import {
   getCourse2Unit,
 } from '../../../../../src/content/academy/course2/course2Curriculum.mjs';
 
+// Save For Offline loads with the open unit, never in the page's first load.
+const Course2OfflineSave = dynamic(() => import('../../../../../src/components/training/academy/Course2OfflineSave'), { ssr: false });
+
 const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 
-export default function Course2UnitPage({ unitId }) {
+export default function Course2UnitPage({ unitId, offlineReaderDocument = false }) {
   const router = useRouter();
   // Course 2 text is English; the reader interface and the demonstration
   // captions follow the learner's course language.
@@ -46,6 +50,18 @@ export default function Course2UnitPage({ unitId }) {
   const [readerPage, setReaderPage] = useState(1);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  // A unit reopened from its offline copy is studied like a saved Course 1
+  // chapter: pages are read and the reading place is kept on this device;
+  // completion waits for a connection.
+  const [disconnected, setDisconnected] = useState(Boolean(offlineReaderDocument));
+  useEffect(() => {
+    const offline = () => setDisconnected(true);
+    const online = () => setDisconnected(false);
+    if (navigator.onLine === false) offline();
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', online);
+    return () => { window.removeEventListener('offline', offline); window.removeEventListener('online', online); };
+  }, []);
 
   const requested = typeof router.query.lesson === 'string' ? router.query.lesson : '';
   const unitLessons = unit ? unit.lessons : [];
@@ -173,6 +189,7 @@ export default function Course2UnitPage({ unitId }) {
                 lang={courseLang}
                 progressEndpoint={COURSE2_ENDPOINT}
                 readerPage={readerPage}
+                offlineStudy={disconnected}
                 onReaderPageChange={setReaderPage}
                 readerToolsHost={readerToolsHost}
                 lessonNumber={overallNumber}
@@ -193,6 +210,8 @@ export default function Course2UnitPage({ unitId }) {
               />
             </AcademyWidgetErrorBoundary>
           )}
+
+          {signedIn && canRead && lessonContent && !disconnected && user?.id && <Course2OfflineSave unit={unit} userId={user.id} />}
 
           {signedIn && canRead && lessonContent?.actionLinks?.length > 0 && (
             <nav aria-label="Practice Tools For This Lesson" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

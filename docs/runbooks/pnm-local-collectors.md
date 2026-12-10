@@ -187,6 +187,44 @@ publication, not these registered production roots or their credential store.
 
 ## Process lifecycle
 
+- **Every fetch tier and browser lifecycle operation has a finite deadline.**
+  Incident `f4f42314-8a71-4aa6-b2e6-88d191c5efb6` recorded a primary fetch
+  timeout at 2026-12-10 07:49:58 UTC. Inbox investigation evidence associates
+  it with the Mac load spike; the primary 240-second safety bound remains in
+  place. The follow-up source audit reproduced separate gaps: Playwright
+  fallback, a slow urllib response body, and session teardown could block
+  outside any deadline while the between-cycle watchdog could not run.
+  Both fallback tiers now use the same 240-second whole-fetch bound, and
+  connect (including outgoing teardown) and standalone disconnect use the
+  existing 60-second lifecycle budget. A terminal disconnect is reported as
+  `disconnect_timeout` through the same run-bound marker and alert outbox.
+  A deadline's completion and expiry share lock-protected state, so a callback
+  already dispatched when `Timer.cancel()` runs cannot kill an operation
+  whose completion retired it first. The regression tests run stalled
+  operations in isolated processes and fire cancelled callbacks after both
+  success and failure. They are in `BrowserOperationDeadlineTests` and
+  `test_disconnect_timeout_reaches_the_inbox_from_the_exiting_writer`, under
+  the existing build safety gate. These repairs do not establish what created
+  the host load spike, nor replace the required Mac installation/readback.
+- **A completed connection owns no remaining kill callback.** The related
+  audit reproduced the same dispatched-timer race in the daily tournament
+  daemon and the maintained series discovery source, after both a successful
+  start and a failed start. Their connection deadlines now retire under a
+  lock before returning or cleaning up a failure. The tournament start still
+  has its 90-second await limit and 60-second hard-kill grace; discovery still
+  has its 90-second hard deadline. Regression cases replay a callback after
+  cancellation and run a genuinely stalled startup in an isolated process to
+  prove the active deadline still exits. The existing tournament suite in the
+  build safety gate and `test_series_discovery_handoff.py` in the discovery
+  contracts workflow enforce these cases. Install the tournament change with
+  `--component tournaments` through the immutable Mac runtime route above.
+  Discovery is referenced by `poker-series-auto-pilot.yml` and the manual
+  `run_series_pipeline.sh` entrypoint; it is not the local `series` runtime.
+  On 2026-12-10, GitHub reported that workflow as `disabled_manually`, last
+  updated 2026-09-15 at 21:25:28 UTC. Its maintained contracts run in CI, but
+  this source hardening does not establish a production invocation. Preserve
+  that disabled state; do not enable or trigger it as part of this repair.
+  Bravo live remains intentionally disabled. No schedule changes are needed.
 - If the previous PokerAtlas cycle confirmed writes or healthy progress, the
   next cycle gets one attempt even when host sleep or the configured backoff
   spans the 30-minute stale threshold. A failed attempt leaves the original
