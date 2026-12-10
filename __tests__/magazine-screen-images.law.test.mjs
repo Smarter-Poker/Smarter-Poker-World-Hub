@@ -1,0 +1,77 @@
+/**
+ * Magazine screen pictures are sent as optimized AVIF or WebP copies.
+ *
+ * The vaulted -web JPEGs run 100 to 300 KB each and the reader showed them
+ * raw, so a phone downloaded the full JPEG for every page. On screen every
+ * Supabase picture now goes through Next's image optimizer at 1200 wide; print
+ * keeps the master file; an optimizer failure falls back to the raw file once.
+ *
+ *   LAW S1: magazineScreenImageUrl routes public Supabase objects through
+ *           /_next/image at a width next.config allows, and leaves everything
+ *           else (data: QR codes, local files, the fallback plate, SVG) alone.
+ *   LAW S2: MagImg shows the optimized copy on screen and the raw file in print,
+ *           and the error handler tries the raw file once before hiding a figure.
+ *   LAW S3: the cover picture is fetched first (fetchPriority high).
+ *   LAW S4: the Reader View hero and the archive covers use optimized copies.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { MAGAZINE_SCREEN_IMAGE_WIDTH, magazineScreenImageUrl } from '../src/lib/magazine/magazineSchema.mjs';
+
+const REPO = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
+const issue = read('pages/hub/magazine/[issue].js');
+const archive = read('pages/hub/magazine/index.js');
+const nextConfig = read('next.config.js');
+
+const VAULT = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/2026-11/b5fd5eb56118d54e6009169d-web.jpg';
+
+test('LAW S1: public Supabase pictures go through the optimizer; everything else is unchanged', () => {
+    assert.equal(
+        magazineScreenImageUrl(VAULT),
+        `/_next/image?url=${encodeURIComponent(VAULT)}&w=1200&q=75`
+    );
+    assert.equal(magazineScreenImageUrl(VAULT, 640), `/_next/image?url=${encodeURIComponent(VAULT)}&w=640&q=75`);
+    assert.equal(magazineScreenImageUrl(`  ${VAULT}  `), magazineScreenImageUrl(VAULT));
+    for (const keep of [
+        'data:image/png;base64,AAAA',
+        '/images/magazine/smarter-poker-wordmark.webp',
+        '/api/news/email-image?fallback=1&w=960&h=540',
+        'https://images.example.com/photo.jpg',
+        'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/logo.svg',
+        'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/sign/magazine-assets/x.jpg?token=t',
+    ]) {
+        assert.equal(magazineScreenImageUrl(keep), keep, keep);
+    }
+    assert.equal(magazineScreenImageUrl(''), '');
+    assert.equal(magazineScreenImageUrl(null), '');
+    // Every width the magazine asks for must be one the optimizer accepts.
+    const sizes = nextConfig.match(/deviceSizes:\s*\[([^\]]+)\]/)[1].split(',').map((n) => Number(n.trim()));
+    for (const w of [MAGAZINE_SCREEN_IMAGE_WIDTH, 640]) assert.ok(sizes.includes(w), `deviceSizes must include ${w}`);
+    assert.match(nextConfig, /hostname: 'kuklfnapbkmacvwxktbh\.supabase\.co'/);
+});
+
+test('LAW S2: screen shows the optimized copy, print the master; a failed copy retries the raw file once', () => {
+    const img = renderer.slice(renderer.indexOf('function MagImg('), renderer.indexOf('function MagLink('));
+    assert.match(img, /const shown = isPrint\(mode\) \? src : magazineScreenImageUrl\(src\);/);
+    assert.match(img, /src=\{shown\}/);
+    assert.match(img, /data-raw=\{shown !== src \? src : undefined\}/);
+    const handler = renderer.slice(renderer.indexOf('export function handleMagazineImageError'), renderer.indexOf('export function toInternalMagazineHref'));
+    assert.match(handler, /if \(el\.dataset\.raw && !el\.dataset\.rawTried\) \{\s*el\.dataset\.rawTried = '1';\s*el\.src = el\.dataset\.raw;\s*return;\s*\}/);
+    assert.ok(handler.indexOf('rawTried') < handler.indexOf("el.dataset.fb = '1'"), 'the raw retry comes before the figure is hidden');
+});
+
+test('LAW S3: the cover picture is fetched first', () => {
+    assert.match(renderer, /<MagImg src=\{hero\} alt=\{headline\} mode=\{mode\} priority \/>/);
+    assert.match(renderer, /fetchPriority=\{priority && !isPrint\(mode\) \? 'high' : undefined\}/);
+});
+
+test('LAW S4: the Reader View hero and the archive covers use optimized copies', () => {
+    assert.match(issue, /src=\{magazineScreenImageUrl\(readerPicture\)\}/);
+    assert.match(archive, /src=\{magazineScreenImageUrl\(iss\.coverImageUrl, 640\) \|\| FALLBACK_MAGAZINE_IMAGE\}/);
+});
