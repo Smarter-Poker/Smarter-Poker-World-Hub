@@ -1,5 +1,5 @@
 import AcademyCopy from './AcademyCopy';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -438,6 +438,22 @@ export default function LessonCanvas({
   // One interactive activity per teaching page, in the lesson's text language.
   const pageActivities = useMemo(() => lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en'),
     [pages, lesson?.id, lesson?.lang]);
+  // Lesson score for the page activities: the first answer to each activity
+  // counts. Kept only in this component's state for the session, never stored.
+  const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
+  const recordActivityResult = useCallback((activityId, correct) => {
+    setActivityResults(current => {
+      const base = current.lessonId === lesson?.id ? current : { lessonId: lesson?.id, order: [], right: {} };
+      if (base.order.includes(activityId)) return base;
+      return { lessonId: base.lessonId, order: [...base.order, activityId], right: { ...base.right, [activityId]: Boolean(correct) } };
+    });
+  }, [lesson?.id]);
+  const activityScore = useMemo(() => {
+    if (activityResults.lessonId !== lesson?.id) return { right: 0, tried: 0, streak: 0 };
+    let streak = 0;
+    for (let i = activityResults.order.length - 1; i >= 0 && activityResults.right[activityResults.order[i]]; i--) streak++;
+    return { right: Object.values(activityResults.right).filter(Boolean).length, tried: activityResults.order.length, streak };
+  }, [activityResults, lesson?.id]);
   // Interface text follows the chosen course language; the lesson text is
   // Spanish when the page passed a Spanish overlay (lesson.lang === 'es').
   const courseLang = lang || lesson?.lang || 'en';
@@ -1013,7 +1029,8 @@ export default function LessonCanvas({
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
         {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
         {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
-          <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs} />}
+          <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}
+            score={activityScore} onResult={recordActivityResult} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"

@@ -25,6 +25,7 @@
 
 import { evaluateBestHand, evaluateFiveCards, normalizeCardCode, resolveShowdown } from '../../../lib/academy/showdownEvaluator.js';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
+import { authoredActivityFor } from '../../../content/academy/activities/index.mjs';
 
 const SUIT_SYMBOL = Object.freeze({ s: '♠', h: '♥', d: '♦', c: '♣' });
 const RANK_ORDER = '23456789TJQKA';
@@ -87,6 +88,23 @@ const COPY = Object.freeze({
     recallExplain: sentence => `This page taught: “${sentence}”`,
     seatLabel: (seat, name) => `${seat} (${name})`,
     and: ' and ',
+    checkAnswer: 'Check Answer',
+    tryAgain: 'Try Again',
+    undo: 'Undo',
+    multiHint: 'Select Every Answer That Applies, Then Check.',
+    orderHint: 'Tap The Options In The Right Order.',
+    yourOrder: 'Your Order',
+    correctOrder: 'Correct Order',
+    orderEmpty: 'Tap An Option Below To Start.',
+    multiMissed: 'You missed at least one right answer.',
+    multiExtra: 'At least one choice you picked is not right.',
+    orderWrongLead: 'Not quite. Compare your order with the correct order. ',
+    selected: 'Selected',
+    placed: step => `Step ${step}`,
+    scenarioLabel: 'The Spot',
+    scenario: { position: 'Position', hero: 'Your Hand', board: 'Board', villain: 'Opponent Shows', pot: 'Pot', toCall: 'To Call', stack: 'Your Stack' },
+    noBoard: 'Preflop',
+    streak: (right, tried, streak) => `Lesson Score: ${right} Of ${tried} Right` + (streak > 1 ? ` · Streak ${streak}` : ''),
   }),
   es: Object.freeze({
     title: 'Actividad Rápida',
@@ -141,6 +159,23 @@ const COPY = Object.freeze({
     recallExplain: sentence => `Esta página enseñó: «${sentence}»`,
     seatLabel: (seat, name) => `${seat} (${name})`,
     and: ' y ',
+    checkAnswer: 'Comprobar Respuesta',
+    tryAgain: 'Intentar De Nuevo',
+    undo: 'Deshacer',
+    multiHint: 'Elige Todas Las Respuestas Correctas Y Luego Comprueba.',
+    orderHint: 'Toca Las Opciones En El Orden Correcto.',
+    yourOrder: 'Tu Orden',
+    correctOrder: 'Orden Correcto',
+    orderEmpty: 'Toca Una Opción Para Empezar.',
+    multiMissed: 'Te faltó al menos una respuesta correcta.',
+    multiExtra: 'Al menos una de tus opciones no es correcta.',
+    orderWrongLead: 'Todavía no. Compara tu orden con el orden correcto. ',
+    selected: 'Elegida',
+    placed: step => `Paso ${step}`,
+    scenarioLabel: 'La Situación',
+    scenario: { position: 'Posición', hero: 'Tu Mano', board: 'Mesa', villain: 'Tu Rival Muestra', pot: 'Bote', toCall: 'Para Igualar', stack: 'Tu Stack' },
+    noBoard: 'Preflop',
+    streak: (right, tried, streak) => `Puntaje De La Lección: ${right} De ${tried} Correctas` + (streak > 1 ? ` · Racha ${streak}` : ''),
   }),
 });
 
@@ -617,16 +652,84 @@ function recallActivity(base, pages, pageIndex, lang) {
 
 // ---------------------------------------------------------------- entry points
 
+// ---------------------------------------------------------------- authored
+
+const SINGLE_ANSWER_TYPES = new Set(['choice', 'truefalse', 'scenario']);
+const AUTHORED_KINDS = new Set(['choice', 'multi', 'order', 'truefalse', 'scenario']);
+
+function cardList(codes) {
+  return Array.isArray(codes) ? codes.map(normalizedCode).filter(Boolean) : [];
+}
+
+function authoredScenario(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const number = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+  return {
+    position: typeof raw.position === 'string' && raw.position.trim() ? raw.position.trim() : null,
+    heroCards: cardList(raw.heroCards),
+    board: cardList(raw.board),
+    villainCards: cardList(raw.villainCards),
+    pot: number(raw.pot),
+    toCall: number(raw.toCall),
+    stack: number(raw.stack),
+    note: typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim() : null,
+  };
+}
+
+/**
+ * A hand-authored activity (src/content/academy/activities) in the shape the
+ * reader renders. Option display order is shuffled by id (both languages show
+ * the same order); true or false keeps True first; an order task never starts
+ * in its correct order.
+ */
+export function authoredTeachingActivity(raw, base) {
+  if (!raw || !AUTHORED_KINDS.has(raw.type) || !Array.isArray(raw.options)) return null;
+  const options = raw.options.map(option => {
+    const cards = cardList(option.cards);
+    return { id: String(option.id), label: String(option.label ?? ''), ...(cards.length ? { cards } : {}) };
+  });
+  let shown = options;
+  if (raw.type === 'truefalse') {
+    shown = [...options].sort((a, b) => (a.id === 't' ? -1 : b.id === 't' ? 1 : 0));
+  } else {
+    shown = orderOptions(base.id, options);
+    if (raw.type === 'order' && Array.isArray(raw.answer) && shown.map(o => o.id).join('|') === raw.answer.join('|') && shown.length > 1) {
+      shown = [...shown.slice(1), shown[0]];
+    }
+  }
+  const answer = Array.isArray(raw.answer) ? raw.answer.map(String) : String(raw.answer);
+  return {
+    ...base,
+    kind: raw.type,
+    authored: true,
+    prompt: String(raw.prompt || ''),
+    cards: [],
+    scenario: authoredScenario(raw.scenario),
+    options: shown,
+    ...(SINGLE_ANSWER_TYPES.has(raw.type) ? { answerId: String(raw.answer) } : {}),
+    answer,
+    explanation: String(raw.explain || ''),
+    wrong: raw.wrong && typeof raw.wrong === 'object' ? { ...raw.wrong } : {},
+  };
+}
+
+// ---------------------------------------------------------------- entry points
+
 /**
  * The activity for one reader page (pages from buildLessonReaderPages), or
  * null for a question page. `lessonId` is the slot id, the same in every
- * language; `lang` picks the activity text.
+ * language; `lang` picks the activity text. A hand-authored activity for the
+ * page wins over the generated one unless `authored: false`.
  */
-export function buildTeachingActivity(pages, pageIndex, { lessonId, lang = 'en' } = {}) {
+export function buildTeachingActivity(pages, pageIndex, { lessonId, lang = 'en', authored = true } = {}) {
   const page = pages?.[pageIndex];
   if (!page || page.kind !== 'teaching') return null;
   const language = lang === 'es' ? 'es' : 'en';
   const base = { id: `${lessonId}:page-${pageIndex + 1}`, lang: language };
+  if (authored) {
+    const own = authoredTeachingActivity(authoredActivityFor(lessonId, pageIndex, language), base);
+    if (own) return own;
+  }
   const builders = [
     () => (page.examples?.length || page.cards) ? cardsActivity(base, page, language, lessonId) : null,
     () => page.chips?.length ? chipsActivity(base, page, language) : null,
@@ -644,17 +747,57 @@ export function buildTeachingActivity(pages, pageIndex, { lessonId, lang = 'en' 
 }
 
 /** Every page's activity for a lesson (null on question pages). */
-export function lessonTeachingActivities(pages, lessonId, lang = 'en') {
-  return (pages || []).map((_, index) => buildTeachingActivity(pages, index, { lessonId, lang }));
+export function lessonTeachingActivities(pages, lessonId, lang = 'en', options = {}) {
+  return (pages || []).map((_, index) => buildTeachingActivity(pages, index, { lessonId, lang, ...options }));
 }
 
-/** True when `optionId` is the activity's answer. */
+/** The ids that make an answer right: one id, every id of a multi, or the full sequence of an order task. */
+export function activityAnswerIds(activity) {
+  if (!activity) return [];
+  if (Array.isArray(activity.answer)) return activity.answer;
+  return activity.answerId != null ? [activity.answerId] : [];
+}
+
+/** True when `optionId` is (one of) the activity's answer(s). Order tasks have no single answer. */
 export function isActivityAnswer(activity, optionId) {
-  return Boolean(activity) && optionId === activity.answerId;
+  if (!activity) return false;
+  if (activity.kind === 'order') return false;
+  if (activity.kind === 'multi') return activityAnswerIds(activity).includes(optionId);
+  return optionId === activity.answerId;
 }
 
-/** Every card code an activity draws as a picture (tap-the-card options and the suit card). */
+/** True when a multi selection or an order sequence is exactly right. */
+export function isActivitySolution(activity, ids) {
+  if (!activity || !Array.isArray(ids)) return false;
+  const answer = activityAnswerIds(activity);
+  if (activity.kind === 'order') return ids.length === answer.length && ids.every((id, i) => id === answer[i]);
+  if (activity.kind === 'multi') return ids.length === answer.length && answer.every(id => ids.includes(id));
+  return ids.length === 1 && isActivityAnswer(activity, ids[0]);
+}
+
+/** Every card code an activity draws as a picture (cards, card options, option card rows and the scenario table). */
 export function activityCardCodes(activity) {
   if (!activity) return [];
-  return uniqueCodes([...(activity.cards || []), ...(activity.options || []).map(option => option.card).filter(Boolean)]);
+  const scenario = activity.scenario || {};
+  return uniqueCodes([
+    ...(activity.cards || []),
+    ...(activity.options || []).map(option => option.card).filter(Boolean),
+    ...(activity.options || []).flatMap(option => option.cards || []),
+    ...(scenario.heroCards || []), ...(scenario.board || []), ...(scenario.villainCards || []),
+  ]);
+}
+
+/**
+ * Every card a lesson's activities can draw in any language: the generated
+ * activities and the authored English and Spanish ones. The offline chapter
+ * pack downloads all of them.
+ */
+export function lessonActivityCardCodes(pages, lessonId) {
+  const codes = [];
+  for (const lang of ['en', 'es']) {
+    for (const authored of [true, false]) {
+      for (const activity of lessonTeachingActivities(pages, lessonId, lang, { authored })) codes.push(...activityCardCodes(activity));
+    }
+  }
+  return uniqueCodes(codes);
 }

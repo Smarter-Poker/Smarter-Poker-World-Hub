@@ -11,14 +11,14 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 85,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 723,
+    "dependencyFiles": 730,
     "componentFiles": 190,
     "hookFiles": 17,
-    "ctas": 1290,
+    "ctas": 1293,
     "dialogs": 47,
     "persistenceFiles": 159,
     "realtimeFiles": 8,
-    "tests": 316,
+    "tests": 318,
     "markerCandidates": 512,
     "possibleUnwiredFunctions": 1045,
     "routeStateCells": 848,
@@ -5239,6 +5239,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/course2/course2Demos.mjs",
@@ -6059,7 +6066,9 @@
             "src/components/training/academy/AcademyStudyDataDrawer.jsx",
             "src/components/training/academy/ChallengeFriendDuelCard.jsx",
             "src/components/training/academy/CheatSheetDrawer.jsx",
+            "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/ui/HamburgerMenu.jsx",
+            "src/content/academy/activities/index.mjs",
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/academyHeaderSettings.mjs",
@@ -6444,6 +6453,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -6597,6 +6613,7 @@
             "src/components/sandbox/SandboxPokerTable.jsx",
             "src/components/store/DiamondWalletModal.jsx",
             "src/components/store/StoreToast.jsx",
+            "src/components/training/academy/AcademyPageActivity.jsx",
             "src/components/training/academy/InlineLingoHighlighter.jsx",
             "src/components/training/academy/LessonCanvas.jsx",
             "src/components/training/academy/PhasePracticeReview.jsx",
@@ -6874,8 +6891,10 @@
           "evidence": [
             "pages/hub/training/academy/[phaseId]/[courseId].js",
             "src/components/training/academy/AcademyInlineWidgets.jsx",
+            "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/training/academy/useLessonReaderProgress.js",
             "src/components/ui/HamburgerMenu.jsx",
+            "src/content/academy/activities/index.mjs",
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/academyHeaderSettings.mjs",
@@ -7819,6 +7838,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/course2/course2Demos.mjs",
@@ -7938,6 +7964,7 @@
             "src/components/sandbox/SandboxPokerTable.jsx",
             "src/components/store/DiamondWalletModal.jsx",
             "src/components/store/StoreToast.jsx",
+            "src/components/training/academy/AcademyPageActivity.jsx",
             "src/components/training/academy/InlineLingoHighlighter.jsx",
             "src/components/training/academy/LessonCanvas.jsx",
             "src/components/training/academy/lessonPracticeTools.mjs",
@@ -8122,8 +8149,10 @@
           "status": "implemented-or-detected",
           "evidence": [
             "src/components/training/academy/AcademyInlineWidgets.jsx",
+            "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/training/academy/useLessonReaderProgress.js",
             "src/components/ui/HamburgerMenu.jsx",
+            "src/content/academy/activities/index.mjs",
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/academyHeaderSettings.mjs",
@@ -8984,6 +9013,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -9319,7 +9355,9 @@
         "offline": {
           "status": "implemented-or-detected",
           "evidence": [
+            "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/ui/HamburgerMenu.jsx",
+            "src/content/academy/activities/index.mjs",
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/academyHeaderSettings.mjs",
@@ -74283,8 +74321,38 @@
         {
           "element": "button",
           "name": "option.card ? cardAccessibleName(option.card, undefined, activity.lang) + (verdict ? ', ' + verdict : '') : undefined",
-          "line": 36,
-          "handler": "() => setChoice(option.id)",
+          "line": 197,
+          "handler": "onClick",
+          "destination": null,
+          "type": "button",
+          "disabled": "(kind === 'order' && (selected || checked)) || (kind === 'multi' && checked) ? true : undefined",
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 218,
+          "handler": "() => setPicked(list => list.slice(0, -1))",
+          "destination": null,
+          "type": "button",
+          "disabled": "checked || picked.length === 0",
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 222,
+          "handler": "check",
+          "destination": null,
+          "type": "button",
+          "disabled": "checked || !canCheck",
+          "wiring": "handler"
+        },
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 239,
+          "handler": "tryAgain",
           "destination": null,
           "type": "button",
           "disabled": null,
@@ -74293,11 +74361,11 @@
         {
           "element": "button",
           "name": "copy.resetLabel",
-          "line": 53,
-          "handler": "() => setChoice(null)",
+          "line": 242,
+          "handler": "reset",
           "destination": null,
           "type": "button",
-          "disabled": "choice === null",
+          "disabled": "!touched",
           "wiring": "handler"
         }
       ],
@@ -74308,7 +74376,7 @@
       },
       "states": {
         "loading": false,
-        "empty": false,
+        "empty": true,
         "error": false,
         "retry": true,
         "offline": false,
@@ -74332,11 +74400,83 @@
       },
       "functions": [
         {
+          "name": "Cards",
+          "line": 22,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "formatAmount",
+          "line": 31,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "ScenarioPanel",
+          "line": 35,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "AcademyPageActivity",
-          "line": 12,
+          "line": 76,
           "references": 1,
           "exported": true,
           "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "check",
+          "line": 113,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "tryAgain",
+          "line": 117,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "report",
+          "line": 91,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "pickSingle",
+          "line": 101,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "toggleMulti",
+          "line": 105,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "placeOrder",
+          "line": 109,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
           "namedFunctionExpression": false
         }
       ],
@@ -78533,7 +78673,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1019,
+          "line": 1036,
           "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
           "destination": null,
           "type": "button",
@@ -78543,7 +78683,7 @@
         {
           "element": "button",
           "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-          "line": 1039,
+          "line": 1056,
           "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
           "destination": null,
           "type": "button",
@@ -78553,7 +78693,7 @@
         {
           "element": "button",
           "name": "isLast ? ui.nextFinish : ui.nextPage",
-          "line": 1044,
+          "line": 1061,
           "handler": "goNext",
           "destination": null,
           "type": "button",
@@ -78563,7 +78703,7 @@
         {
           "element": "button",
           "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-          "line": 1060,
+          "line": 1077,
           "handler": "handleToggleFourColorDeck",
           "destination": null,
           "type": "button",
@@ -78573,7 +78713,7 @@
         {
           "element": "button",
           "name": "opt.ariaLabel",
-          "line": 1102,
+          "line": 1119,
           "handler": "() => handleSelectFontSize(opt.id)",
           "destination": null,
           "type": "button",
@@ -78583,7 +78723,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1127,
+          "line": 1144,
           "handler": "handleToggleReadingComfort",
           "destination": null,
           "type": "button",
@@ -78593,7 +78733,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1152,
+          "line": 1169,
           "handler": "handleToggleSpeech",
           "destination": null,
           "type": "button",
@@ -78603,7 +78743,7 @@
         {
           "element": "button",
           "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-          "line": 1174,
+          "line": 1191,
           "handler": "handleToggleAudioPlaylist",
           "destination": null,
           "type": "button",
@@ -78613,7 +78753,7 @@
         {
           "element": "button",
           "name": "`Set narration playback speed to ${opt.label}`",
-          "line": 1209,
+          "line": 1226,
           "handler": "() => handleSelectSpeechRate(opt.rate)",
           "destination": null,
           "type": "button",
@@ -78623,7 +78763,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1276,
+          "line": 1293,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
           "type": null,
@@ -78633,7 +78773,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1283,
+          "line": 1300,
           "handler": null,
           "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
           "type": null,
@@ -78643,7 +78783,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 1414,
+          "line": 1431,
           "handler": null,
           "destination": "/hub/training/academy/first-session-card",
           "type": null,
@@ -78653,7 +78793,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1460,
+          "line": 1477,
           "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
           "destination": null,
           "type": "button",
@@ -78663,7 +78803,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1497,
+          "line": 1514,
           "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
           "destination": null,
           "type": "button",
@@ -78673,7 +78813,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1538,
+          "line": 1555,
           "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
           "destination": null,
           "type": "button",
@@ -78683,7 +78823,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1579,
+          "line": 1596,
           "handler": "() => setActiveLingo(isSelected ? null : item)",
           "destination": null,
           "type": "button",
@@ -78693,7 +78833,7 @@
         {
           "element": "button",
           "name": "<dynamic>",
-          "line": 1687,
+          "line": 1704,
           "handler": "handleSaveLessonNote",
           "destination": null,
           "type": "button",
@@ -78703,7 +78843,7 @@
         {
           "element": "button",
           "name": "Delete Note",
-          "line": 1711,
+          "line": 1728,
           "handler": "handleDeleteLessonNote",
           "destination": null,
           "type": "button",
@@ -78831,7 +78971,7 @@
         },
         {
           "name": "handleToggleFourColorDeck",
-          "line": 724,
+          "line": 740,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78839,7 +78979,7 @@
         },
         {
           "name": "handleSelectFontSize",
-          "line": 733,
+          "line": 749,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78847,7 +78987,7 @@
         },
         {
           "name": "handleToggleReadingComfort",
-          "line": 742,
+          "line": 758,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78855,7 +78995,7 @@
         },
         {
           "name": "isBookmarked",
-          "line": 754,
+          "line": 770,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -78863,7 +79003,7 @@
         },
         {
           "name": "handleToggleBookmark",
-          "line": 759,
+          "line": 775,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -78871,7 +79011,7 @@
         },
         {
           "name": "buildLessonSpeechText",
-          "line": 791,
+          "line": 807,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78879,7 +79019,7 @@
         },
         {
           "name": "stopSpeech",
-          "line": 802,
+          "line": 818,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -78887,7 +79027,7 @@
         },
         {
           "name": "startSpeechWithRate",
-          "line": 812,
+          "line": 828,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -78895,7 +79035,7 @@
         },
         {
           "name": "handleToggleSpeech",
-          "line": 857,
+          "line": 873,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78903,7 +79043,7 @@
         },
         {
           "name": "handleToggleAudioPlaylist",
-          "line": 866,
+          "line": 882,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78911,7 +79051,7 @@
         },
         {
           "name": "handleSelectSpeechRate",
-          "line": 883,
+          "line": 899,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78919,7 +79059,7 @@
         },
         {
           "name": "handleSaveLessonNote",
-          "line": 892,
+          "line": 908,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78927,7 +79067,7 @@
         },
         {
           "name": "handleDeleteLessonNote",
-          "line": 919,
+          "line": 935,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78935,7 +79075,7 @@
         },
         {
           "name": "handleSelectQuick",
-          "line": 939,
+          "line": 955,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78943,7 +79083,7 @@
         },
         {
           "name": "turnPage",
-          "line": 960,
+          "line": 976,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -78951,7 +79091,7 @@
         },
         {
           "name": "goNext",
-          "line": 980,
+          "line": 996,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -78959,7 +79099,7 @@
         },
         {
           "name": "syncBookmarks",
-          "line": 558,
+          "line": 574,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -78967,7 +79107,7 @@
         },
         {
           "name": "handleMediaPlay",
-          "line": 632,
+          "line": 648,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -78975,7 +79115,7 @@
         },
         {
           "name": "handleNativePlay",
-          "line": 639,
+          "line": 655,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -78983,7 +79123,7 @@
         },
         {
           "name": "renderText",
-          "line": 974,
+          "line": 990,
           "references": 10,
           "exported": false,
           "defaultExport": false,
@@ -78996,7 +79136,7 @@
       "markers": [
         {
           "kind": "PLACEHOLDER",
-          "line": 1669,
+          "line": 1686,
           "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
           "disposition": "ui-input-copy",
           "review": "accepted",
@@ -86243,6 +86383,7 @@
       "file": "src/components/training/academy/teachingPageActivities.mjs",
       "imports": [
         "src/components/training/academy/cardAccessibleName.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/lib/academy/showdownEvaluator.js"
       ],
       "links": [],
@@ -86259,7 +86400,7 @@
         "empty": true,
         "error": false,
         "retry": true,
-        "offline": false,
+        "offline": true,
         "stale": false,
         "success": false,
         "authExpiry": false
@@ -86281,7 +86422,7 @@
       "functions": [
         {
           "name": "activityCopy",
-          "line": 154,
+          "line": 189,
           "references": 15,
           "exported": true,
           "defaultExport": false,
@@ -86289,7 +86430,7 @@
         },
         {
           "name": "hash",
-          "line": 159,
+          "line": 194,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -86297,31 +86438,31 @@
         },
         {
           "name": "orderOptions",
-          "line": 170,
-          "references": 2,
+          "line": 205,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "normalizedCode",
-          "line": 174,
-          "references": 2,
+          "line": 209,
+          "references": 3,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "uniqueCodes",
-          "line": 178,
-          "references": 8,
+          "line": 213,
+          "references": 9,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "lessonStage",
-          "line": 187,
+          "line": 222,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86329,7 +86470,7 @@
         },
         {
           "name": "taught",
-          "line": 197,
+          "line": 232,
           "references": 6,
           "exported": false,
           "defaultExport": false,
@@ -86337,7 +86478,7 @@
         },
         {
           "name": "joinWords",
-          "line": 208,
+          "line": 243,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -86345,38 +86486,6 @@
         },
         {
           "name": "rankValue",
-          "line": 214,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "namedCard",
-          "line": 221,
-          "references": 3,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "suitActivity",
-          "line": 226,
-          "references": 4,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "tapCardActivity",
-          "line": 237,
-          "references": 5,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "suitCountActivity",
           "line": 249,
           "references": 3,
           "exported": false,
@@ -86384,8 +86493,40 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "notationActivity",
+          "name": "namedCard",
+          "line": 256,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "suitActivity",
           "line": 261,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "tapCardActivity",
+          "line": 272,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "suitCountActivity",
+          "line": 284,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "notationActivity",
+          "line": 296,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -86393,7 +86534,7 @@
         },
         {
           "name": "combinations",
-          "line": 277,
+          "line": 312,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86401,7 +86542,7 @@
         },
         {
           "name": "bestOmahaHand",
-          "line": 287,
+          "line": 322,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86409,30 +86550,6 @@
         },
         {
           "name": "categoryOptions",
-          "line": 298,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "bestHandActivity",
-          "line": 305,
-          "references": 4,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "showdownActivity",
-          "line": 319,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "cardsActivity",
           "line": 333,
           "references": 2,
           "exported": false,
@@ -86440,8 +86557,32 @@
           "namedFunctionExpression": false
         },
         {
+          "name": "bestHandActivity",
+          "line": 340,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "showdownActivity",
+          "line": 354,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardsActivity",
+          "line": 368,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "formatNumber",
-          "line": 363,
+          "line": 398,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -86449,7 +86590,7 @@
         },
         {
           "name": "chipsActivity",
-          "line": 370,
+          "line": 405,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86457,7 +86598,7 @@
         },
         {
           "name": "alterableFigures",
-          "line": 401,
+          "line": 436,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -86465,7 +86606,7 @@
         },
         {
           "name": "decimals",
-          "line": 435,
+          "line": 470,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86473,7 +86614,7 @@
         },
         {
           "name": "alteredFigures",
-          "line": 440,
+          "line": 475,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -86481,7 +86622,7 @@
         },
         {
           "name": "sentenceAround",
-          "line": 461,
+          "line": 496,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86489,7 +86630,7 @@
         },
         {
           "name": "keySentence",
-          "line": 476,
+          "line": 511,
           "references": 3,
           "exported": true,
           "defaultExport": false,
@@ -86497,7 +86638,7 @@
         },
         {
           "name": "pageTexts",
-          "line": 482,
+          "line": 517,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -86505,7 +86646,7 @@
         },
         {
           "name": "figureActivity",
-          "line": 486,
+          "line": 521,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86513,7 +86654,7 @@
         },
         {
           "name": "mathActivity",
-          "line": 510,
+          "line": 545,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86521,22 +86662,6 @@
         },
         {
           "name": "tableSeats",
-          "line": 540,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "seatsActivity",
-          "line": 548,
-          "references": 2,
-          "exported": false,
-          "defaultExport": false,
-          "namedFunctionExpression": false
-        },
-        {
-          "name": "situationActivity",
           "line": 575,
           "references": 2,
           "exported": false,
@@ -86544,16 +86669,56 @@
           "namedFunctionExpression": false
         },
         {
-          "name": "recallActivity",
-          "line": 588,
+          "name": "seatsActivity",
+          "line": 583,
           "references": 2,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "situationActivity",
+          "line": 610,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "recallActivity",
+          "line": 623,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cardList",
+          "line": 660,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "authoredScenario",
+          "line": 664,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "authoredTeachingActivity",
+          "line": 685,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "buildTeachingActivity",
-          "line": 625,
+          "line": 724,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -86561,15 +86726,31 @@
         },
         {
           "name": "lessonTeachingActivities",
-          "line": 647,
-          "references": 1,
+          "line": 750,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "activityAnswerIds",
+          "line": 755,
+          "references": 3,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "isActivityAnswer",
-          "line": 652,
+          "line": 762,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "isActivitySolution",
+          "line": 770,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -86577,7 +86758,15 @@
         },
         {
           "name": "activityCardCodes",
-          "line": 657,
+          "line": 779,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "lessonActivityCardCodes",
+          "line": 795,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -86585,7 +86774,7 @@
         },
         {
           "name": "cardWords",
-          "line": 206,
+          "line": 241,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -86593,7 +86782,7 @@
         },
         {
           "name": "round",
-          "line": 443,
+          "line": 478,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -86601,7 +86790,7 @@
         },
         {
           "name": "swap",
-          "line": 496,
+          "line": 531,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -86609,25 +86798,32 @@
         },
         {
           "name": "label",
-          "line": 552,
-          "references": 44,
+          "line": 587,
+          "references": 46,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "known",
-          "line": 561,
+          "line": 596,
           "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "number",
+          "line": 666,
+          "references": 7,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         }
       ],
       "possibleUnwiredFunctions": [
-        "lessonTeachingActivities",
-        "isActivityAnswer",
-        "activityCardCodes"
+        "isActivitySolution",
+        "lessonActivityCardCodes"
       ],
       "markers": []
     },
@@ -93742,6 +93938,312 @@
           "rationale": "Runtime resilience path certified for visibility, determinism, observability, and silent-downgrade testing."
         }
       ]
+    },
+    {
+      "file": "src/content/academy/activities/authored-course-2.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-1.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-2.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-3.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-4.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-5.mjs",
+      "imports": [],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": false,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [],
+      "possibleUnwiredFunctions": [],
+      "markers": []
+    },
+    {
+      "file": "src/content/academy/activities/index.mjs",
+      "imports": [
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": false,
+        "retry": false,
+        "offline": true,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "authoredGroupFor",
+          "line": 37,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "authoredActivityFor",
+          "line": 49,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "authoredActivityFor"
+      ],
+      "markers": []
     },
     {
       "file": "src/content/academy/cardFoundations.mjs",
@@ -105291,7 +105793,7 @@
         },
         {
           "name": "chapterCardAssets",
-          "line": 21,
+          "line": 23,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -105299,7 +105801,7 @@
         },
         {
           "name": "currentReaderWorker",
-          "line": 39,
+          "line": 41,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -105307,7 +105809,7 @@
         },
         {
           "name": "publicAsset",
-          "line": 80,
+          "line": 82,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -105315,7 +105817,7 @@
         },
         {
           "name": "fetchPublic",
-          "line": 89,
+          "line": 91,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -105323,7 +105825,7 @@
         },
         {
           "name": "parallel",
-          "line": 97,
+          "line": 99,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -105331,7 +105833,7 @@
         },
         {
           "name": "mimeFor",
-          "line": 107,
+          "line": 109,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -105339,7 +105841,7 @@
         },
         {
           "name": "hasHeaderSettingsAssets",
-          "line": 116,
+          "line": 118,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -105347,7 +105849,7 @@
         },
         {
           "name": "downloadReaderPack",
-          "line": 123,
+          "line": 125,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105355,7 +105857,7 @@
         },
         {
           "name": "verifyReaderFiles",
-          "line": 194,
+          "line": 196,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -105363,7 +105865,7 @@
         },
         {
           "name": "finish",
-          "line": 45,
+          "line": 47,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -142914,6 +143416,10 @@
     },
     {
       "from": "src/components/training/academy/teachingPageActivities.mjs",
+      "to": "src/content/academy/activities/index.mjs"
+    },
+    {
+      "from": "src/components/training/academy/teachingPageActivities.mjs",
       "to": "src/lib/academy/showdownEvaluator.js"
     },
     {
@@ -143759,6 +144265,30 @@
     {
       "from": "src/config/trainingConfig.js",
       "to": "src/config/LevelRegistry.ts"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-course-2.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-phase-1.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-phase-2.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-phase-3.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-phase-4.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/activities/authored-phase-5.mjs"
     },
     {
       "from": "src/content/academy/course2/course2Lessons.mjs",
@@ -145567,6 +146097,7 @@
     "__tests__/a-leaderboard-shows-its-leaders.law.test.mjs",
     "__tests__/a-refused-websocket-never-crashes-the-app.law.test.mjs",
     "__tests__/academy-accessibility.law.test.mjs",
+    "__tests__/academy-authored-activities.test.mjs",
     "__tests__/academy-course-quiz-reward-display.test.mjs",
     "__tests__/academy-course-testout.test.mjs",
     "__tests__/academy-course2.test.mjs",
@@ -145594,6 +146125,7 @@
     "__tests__/academy-spot-report.test.mjs",
     "__tests__/academy-study-plans-spanish.test.mjs",
     "__tests__/academy-teaching-page-activities.law.test.mjs",
+    "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
     "__tests__/academy-ui-and-laws-fortress.test.mjs",
     "__tests__/aeo-ai-agent-api.test.mjs",
     "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -156233,12 +156765,51 @@
       "effectRef": "src/components/training/academy/AcademyMasteryRadarCard.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyPageActivity.jsx:36:1",
+      "id": "src/components/training/academy/AcademyPageActivity.jsx:197:1",
       "file": "src/components/training/academy/AcademyPageActivity.jsx",
       "element": "button",
       "name": "option.card ? cardAccessibleName(option.card, undefined, activity.lang) + (verdict ? ', ' + verdict : '') : undefined",
-      "line": 36,
-      "handler": "() => setChoice(option.id)",
+      "line": 197,
+      "handler": "onClick",
+      "destination": null,
+      "type": "button",
+      "disabled": "(kind === 'order' && (selected || checked)) || (kind === 'multi' && checked) ? true : undefined",
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/AcademyPageActivity.jsx"
+    },
+    {
+      "id": "src/components/training/academy/AcademyPageActivity.jsx:218:2",
+      "file": "src/components/training/academy/AcademyPageActivity.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 218,
+      "handler": "() => setPicked(list => list.slice(0, -1))",
+      "destination": null,
+      "type": "button",
+      "disabled": "checked || picked.length === 0",
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/AcademyPageActivity.jsx"
+    },
+    {
+      "id": "src/components/training/academy/AcademyPageActivity.jsx:222:3",
+      "file": "src/components/training/academy/AcademyPageActivity.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 222,
+      "handler": "check",
+      "destination": null,
+      "type": "button",
+      "disabled": "checked || !canCheck",
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/AcademyPageActivity.jsx"
+    },
+    {
+      "id": "src/components/training/academy/AcademyPageActivity.jsx:239:4",
+      "file": "src/components/training/academy/AcademyPageActivity.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 239,
+      "handler": "tryAgain",
       "destination": null,
       "type": "button",
       "disabled": null,
@@ -156246,15 +156817,15 @@
       "effectRef": "src/components/training/academy/AcademyPageActivity.jsx"
     },
     {
-      "id": "src/components/training/academy/AcademyPageActivity.jsx:53:2",
+      "id": "src/components/training/academy/AcademyPageActivity.jsx:242:5",
       "file": "src/components/training/academy/AcademyPageActivity.jsx",
       "element": "button",
       "name": "copy.resetLabel",
-      "line": 53,
-      "handler": "() => setChoice(null)",
+      "line": 242,
+      "handler": "reset",
       "destination": null,
       "type": "button",
-      "disabled": "choice === null",
+      "disabled": "!touched",
       "wiring": "handler",
       "effectRef": "src/components/training/academy/AcademyPageActivity.jsx"
     },
@@ -158443,11 +159014,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1019:2",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1036:2",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1019,
+      "line": 1036,
       "handler": "() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)",
       "destination": null,
       "type": "button",
@@ -158456,11 +159027,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1039:3",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1056:3",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "pageNumber > 1 ? ui.previousPage : ui.previousLesson",
-      "line": 1039,
+      "line": 1056,
       "handler": "() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')",
       "destination": null,
       "type": "button",
@@ -158469,11 +159040,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1044:4",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1061:4",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "isLast ? ui.nextFinish : ui.nextPage",
-      "line": 1044,
+      "line": 1061,
       "handler": "goNext",
       "destination": null,
       "type": "button",
@@ -158482,11 +159053,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1060:5",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1077:5",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "fourColorDeck ? 'Switch To 2-Color Deck' : 'Switch To 4-Color Deck'",
-      "line": 1060,
+      "line": 1077,
       "handler": "handleToggleFourColorDeck",
       "destination": null,
       "type": "button",
@@ -158495,11 +159066,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1102:6",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1119:6",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "opt.ariaLabel",
-      "line": 1102,
+      "line": 1119,
       "handler": "() => handleSelectFontSize(opt.id)",
       "destination": null,
       "type": "button",
@@ -158508,11 +159079,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1127:7",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1144:7",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1127,
+      "line": 1144,
       "handler": "handleToggleReadingComfort",
       "destination": null,
       "type": "button",
@@ -158521,11 +159092,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1152:8",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1169:8",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1152,
+      "line": 1169,
       "handler": "handleToggleSpeech",
       "destination": null,
       "type": "button",
@@ -158534,11 +159105,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1174:9",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1191:9",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Hands-Free Course Audio Playlist: Auto-Advance And Read The Next Lesson Aloud",
-      "line": 1174,
+      "line": 1191,
       "handler": "handleToggleAudioPlaylist",
       "destination": null,
       "type": "button",
@@ -158547,11 +159118,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1209:10",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1226:10",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "`Set narration playback speed to ${opt.label}`",
-      "line": 1209,
+      "line": 1226,
       "handler": "() => handleSelectSpeechRate(opt.rate)",
       "destination": null,
       "type": "button",
@@ -158560,11 +159131,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1276:11",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1293:11",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1276,
+      "line": 1293,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { drill: firstTableDrill.drill, lesson: lessonId,\n            path: 'first-table' } }",
       "type": null,
@@ -158573,11 +159144,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1283:12",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1300:12",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1283,
+      "line": 1300,
       "handler": null,
       "destination": "{ pathname: '/hub/training/academy/felt-lab',\n          query: { spot: lessonId } }",
       "type": null,
@@ -158586,11 +159157,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1414:13",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1431:13",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "link",
       "name": "<dynamic>",
-      "line": 1414,
+      "line": 1431,
       "handler": null,
       "destination": "/hub/training/academy/first-session-card",
       "type": null,
@@ -158599,11 +159170,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1460:14",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1477:14",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1460,
+      "line": 1477,
       "handler": "() => handleToggleBookmark('trap', lesson.beginnerTrap)",
       "destination": null,
       "type": "button",
@@ -158612,11 +159183,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1497:15",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1514:15",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1497,
+      "line": 1514,
       "handler": "() => handleToggleBookmark('proTip', lesson.proTip)",
       "destination": null,
       "type": "button",
@@ -158625,11 +159196,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1538:16",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1555:16",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1538,
+      "line": 1555,
       "handler": "() => handleToggleBookmark('takeaway', lesson.keyTakeaways.join(' | '))",
       "destination": null,
       "type": "button",
@@ -158638,11 +159209,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1579:17",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1596:17",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1579,
+      "line": 1596,
       "handler": "() => setActiveLingo(isSelected ? null : item)",
       "destination": null,
       "type": "button",
@@ -158651,11 +159222,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1687:18",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1704:18",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "<dynamic>",
-      "line": 1687,
+      "line": 1704,
       "handler": "handleSaveLessonNote",
       "destination": null,
       "type": "button",
@@ -158664,11 +159235,11 @@
       "effectRef": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
-      "id": "src/components/training/academy/LessonCanvas.jsx:1711:19",
+      "id": "src/components/training/academy/LessonCanvas.jsx:1728:19",
       "file": "src/components/training/academy/LessonCanvas.jsx",
       "element": "button",
       "name": "Delete Note",
-      "line": 1711,
+      "line": 1728,
       "handler": "handleDeleteLessonNote",
       "destination": null,
       "type": "button",
@@ -171573,6 +172144,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -172248,6 +172826,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/course2/course2Demos.mjs",
@@ -174057,6 +174642,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -175616,6 +176208,13 @@
         "src/config/fallbackMenuSafety.mjs",
         "src/config/hamburgerMenus.js",
         "src/config/worldMenuNavigation.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Curriculum.mjs",
         "src/content/academy/course2/course2Demos.mjs",
@@ -197430,6 +198029,13 @@
         "src/components/training/academy/AcademyPageActivity.jsx",
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/curriculum.js",
         "src/content/academy/lessonRegistry.mjs",
         "src/lib/academy/academyHeaderSettings.mjs",
@@ -197708,6 +198314,13 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -198592,6 +199205,13 @@
         "src/components/training/academy/teachingPageActivities.mjs",
         "src/components/training/academy/useLessonReaderProgress.js",
         "src/components/training/academy/useReaderTextFit.js",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/curriculum.js",
@@ -201041,12 +201661,14 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-authored-activities.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-lesson-registry.law.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs",
         "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -201080,13 +201702,22 @@
       "reachableFiles": [
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/lib/academy/showdownEvaluator.js"
       ],
       "apiReferences": [],
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-authored-activities.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
         "__tests__/training-question-integrity.test.mjs"
       ]
     },
@@ -203518,6 +204149,86 @@
       ]
     },
     {
+      "file": "src/content/academy/activities/authored-course-2.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-course-2.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-1.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-phase-1.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-2.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-phase-2.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-3.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-phase-3.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-4.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-phase-4.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/authored-phase-5.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-phase-5.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": []
+    },
+    {
+      "file": "src/content/academy/activities/index.mjs",
+      "reachableFiles": [
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs"
+      ],
+      "apiReferences": [],
+      "persistence": [],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-authored-activities.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
+        "__tests__/training-simplification-mtt-design.test.mjs"
+      ]
+    },
+    {
       "file": "src/content/academy/cardFoundations.mjs",
       "reachableFiles": [
         "src/content/academy/cardFoundations.mjs"
@@ -203570,9 +204281,11 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-authored-activities.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs",
-        "__tests__/academy-teaching-page-activities.law.test.mjs"
+        "__tests__/academy-teaching-page-activities.law.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs"
       ]
     },
     {
@@ -203739,7 +204452,8 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-spanish-course.test.mjs",
-        "__tests__/academy-teaching-page-activities.law.test.mjs"
+        "__tests__/academy-teaching-page-activities.law.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs"
       ]
     },
     {
@@ -203882,6 +204596,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-authored-activities.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-es-phase1.test.mjs",
@@ -203892,6 +204607,7 @@
         "__tests__/academy-reader-coverage.test.mjs",
         "__tests__/academy-spanish-course.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
+        "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
         "__tests__/training-poker-academy.law.test.mjs",
         "e2e/training-poker-academy.spec.ts"
       ]
@@ -206611,6 +207327,13 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/es/overlay.mjs",
@@ -206708,6 +207431,13 @@
         "src/components/training/academy/cardAccessibleName.mjs",
         "src/components/training/academy/lessonReaderPages.mjs",
         "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authored-course-2.mjs",
+        "src/content/academy/activities/authored-phase-1.mjs",
+        "src/content/academy/activities/authored-phase-2.mjs",
+        "src/content/academy/activities/authored-phase-3.mjs",
+        "src/content/academy/activities/authored-phase-4.mjs",
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/activities/index.mjs",
         "src/content/academy/cardFoundations.mjs",
         "src/content/academy/course2/course2Demos.mjs",
         "src/content/academy/es/overlay.mjs",
@@ -213983,7 +214713,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1669,
+        "line": 1686,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -221008,7 +221738,7 @@
       {
         "file": "src/components/training/academy/AcademyPageActivity.jsx",
         "name": "AcademyPageActivity",
-        "line": 12,
+        "line": 76,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -221785,15 +222515,19 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
           "__tests__/academy-course2.test.mjs",
           "__tests__/academy-lesson-video-player.test.mjs",
           "__tests__/academy-reader-coverage.test.mjs",
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
+          "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-validate-activities.mjs",
           "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
+          "src/content/academy/activities/validateAuthored.mjs",
           "src/lib/academy/course2.server.mjs",
           "src/lib/academy/lessonMediaManifest.mjs",
           "src/lib/academy/offlineReaderPack.mjs",
@@ -221869,25 +222603,8 @@
       },
       {
         "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "lessonTeachingActivities",
-        "line": 647,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/academy-teaching-page-activities.law.test.mjs",
-          "src/components/training/academy/LessonCanvas.jsx",
-          "src/lib/academy/offlineReaderPack.mjs"
-        ]
-      },
-      {
-        "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "isActivityAnswer",
-        "line": 652,
+        "name": "isActivitySolution",
+        "line": 770,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221902,8 +222619,8 @@
       },
       {
         "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "activityCardCodes",
-        "line": 657,
+        "name": "lessonActivityCardCodes",
+        "line": 795,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -221912,6 +222629,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
@@ -222974,6 +223692,22 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "src/content/academy/activities/index.mjs",
+        "name": "authoredActivityFor",
+        "line": 49,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
+          "src/components/training/academy/teachingPageActivities.mjs"
+        ]
+      },
+      {
         "file": "src/content/academy/course2/course2Curriculum.mjs",
         "name": "course2DiamondRewardTotal",
         "line": 162,
@@ -223456,6 +224190,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
+          "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
       },
@@ -226598,7 +227333,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "downloadReaderPack",
-        "line": 123,
+        "line": 125,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -226614,7 +227349,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "verifyReaderFiles",
-        "line": 194,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -236680,7 +237415,7 @@
       {
         "file": "src/components/training/academy/LessonCanvas.jsx",
         "kind": "PLACEHOLDER",
-        "line": 1669,
+        "line": 1686,
         "excerpt": "placeholder=\"Example: Open Tight From UTG And Widen Aggressively On The Button...\"",
         "disposition": "ui-input-copy",
         "review": "accepted",
@@ -243705,7 +244440,7 @@
       {
         "file": "src/components/training/academy/AcademyPageActivity.jsx",
         "name": "AcademyPageActivity",
-        "line": 12,
+        "line": 76,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -244482,15 +245217,19 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
           "__tests__/academy-course2.test.mjs",
           "__tests__/academy-lesson-video-player.test.mjs",
           "__tests__/academy-reader-coverage.test.mjs",
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
+          "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
           "e2e/training-poker-academy.spec.ts",
+          "scripts/academy-validate-activities.mjs",
           "scripts/academy-video/clipGlossary.mjs",
           "scripts/ci/academy-mobile-lessons.mjs",
           "src/components/training/academy/LessonCanvas.jsx",
+          "src/content/academy/activities/validateAuthored.mjs",
           "src/lib/academy/course2.server.mjs",
           "src/lib/academy/lessonMediaManifest.mjs",
           "src/lib/academy/offlineReaderPack.mjs",
@@ -244566,25 +245305,8 @@
       },
       {
         "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "lessonTeachingActivities",
-        "line": 647,
-        "references": 1,
-        "exported": true,
-        "defaultExport": false,
-        "namedFunctionExpression": false,
-        "disposition": "imported-entrypoint",
-        "review": "accepted",
-        "rationale": "Named export is imported by another repository source file.",
-        "externalReferenceFiles": [
-          "__tests__/academy-teaching-page-activities.law.test.mjs",
-          "src/components/training/academy/LessonCanvas.jsx",
-          "src/lib/academy/offlineReaderPack.mjs"
-        ]
-      },
-      {
-        "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "isActivityAnswer",
-        "line": 652,
+        "name": "isActivitySolution",
+        "line": 770,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -244599,8 +245321,8 @@
       },
       {
         "file": "src/components/training/academy/teachingPageActivities.mjs",
-        "name": "activityCardCodes",
-        "line": 657,
+        "name": "lessonActivityCardCodes",
+        "line": 795,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -244609,6 +245331,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
@@ -245671,6 +246394,22 @@
         "externalReferenceFiles": []
       },
       {
+        "file": "src/content/academy/activities/index.mjs",
+        "name": "authoredActivityFor",
+        "line": 49,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-authored-activities.test.mjs",
+          "src/components/training/academy/teachingPageActivities.mjs"
+        ]
+      },
+      {
         "file": "src/content/academy/course2/course2Curriculum.mjs",
         "name": "course2DiamondRewardTotal",
         "line": 162,
@@ -246153,6 +246892,7 @@
         "externalReferenceFiles": [
           "__tests__/academy-spanish-course.test.mjs",
           "__tests__/academy-teaching-page-activities.law.test.mjs",
+          "__tests__/academy-teaching-page-activity-coverage.law.test.mjs",
           "pages/hub/training/academy/[phaseId]/[courseId].js"
         ]
       },
@@ -249295,7 +250035,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "downloadReaderPack",
-        "line": 123,
+        "line": 125,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -249311,7 +250051,7 @@
       {
         "file": "src/lib/academy/offlineReaderPack.mjs",
         "name": "verifyReaderFiles",
-        "line": 194,
+        "line": 196,
         "references": 1,
         "exported": true,
         "defaultExport": false,

@@ -1,5 +1,5 @@
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
-import { activityCardCodes, lessonTeachingActivities } from '../../components/training/academy/teachingPageActivities.mjs';
+import { lessonActivityCardCodes } from '../../components/training/academy/teachingPageActivities.mjs';
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
 import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
 
@@ -16,8 +16,10 @@ export function validPackLessons(phaseId, lessons) {
 }
 
 // Every card face the chapter's reader pages and page activities draw, in
-// both deck styles that use artwork. Activities share card codes across
-// languages, so the English pages cover the Spanish reader too.
+// both deck styles that use artwork. lessonActivityCardCodes covers the
+// generated activities and the hand-authored English and Spanish ones
+// (scenario tables and option cards included), so the Spanish reader is
+// covered too.
 export function chapterCardAssets(lessons) {
   const codes = new Set();
   for (const lesson of Object.values(lessons)) {
@@ -27,7 +29,7 @@ export function chapterCardAssets(lessons) {
       const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
       for (const group of groups) for (const code of group || []) codes.add(code);
     }
-    for (const activity of lessonTeachingActivities(pages, lesson.id)) for (const code of activityCardCodes(activity)) codes.add(code);
+    for (const code of lessonActivityCardCodes(pages, lesson.id)) codes.add(code);
   }
   return [...new Set([...codes].flatMap(code => {
     const suit = suits[code.slice(-1)];
