@@ -179,7 +179,7 @@ export const RELEASE_NOTES = Object.freeze([
         area: 'Tools',
         title: 'Poker Near Me Gets A Fresh Look',
         summary: 'Every Poker Near Me page, from the lobby to venue, series, tour and home game pages, now opens with its own image header, with the help text tucked behind a question mark button.',
-        path: '/hub/poker-near-me',
+        path: '/hub/poker-near-me/lobby',
         prs: [{ repo: WH, number: 3209 }, { repo: WH, number: 3230 }, { repo: WH, number: 3267 }],
     },
     {
@@ -233,7 +233,7 @@ export const RELEASE_NOTES = Object.freeze([
         area: 'Tools',
         title: 'Poker Near Me Adds Smarter Search And Venue Reports',
         summary: 'Search Poker Near Me by game, stakes, buy in and date, follow rooms for alerts, plan a city trip, and report a wrong time or a closed room straight from a venue page.',
-        path: '/hub/poker-near-me',
+        path: '/hub/poker-near-me/lobby',
         prs: [{ repo: WH, number: 3486 }, { repo: WH, number: 3488 }],
     },
     {

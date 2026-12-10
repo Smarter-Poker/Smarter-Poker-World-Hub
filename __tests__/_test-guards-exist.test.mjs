@@ -1126,6 +1126,8 @@ import './magazine-layout-pass4.law.test.mjs';
 import './magazine-benchmark-rules.law.test.mjs';
 // Magazine pass 5 (2026-12-10): photos served as resized modern files, cover first.
 import './magazine-screen-images.law.test.mjs';
+// Magazine pass 6 (2026-12-10): Feature Spotlight, Hand Of The Month and New On Smarter.Poker in every issue.
+import './magazine-house-sections.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';

@@ -176,7 +176,7 @@ export const FEATURE_SPOTLIGHTS = Object.freeze([
     {
         slug: 'poker-near-me',
         name: 'Poker Near Me',
-        route: '/hub/poker-near-me',
+        route: '/hub/poker-near-me/lobby',
         screenshotUrl: '/images/magazine/spotlight/poker-near-me.webp',
         screenshotWidth: 500,
         screenshotHeight: 785,
