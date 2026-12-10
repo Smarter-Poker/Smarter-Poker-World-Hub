@@ -8,7 +8,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { getAgentConfig, buildSystemPrompt } from '../../../src/lib/liveHelp/agentPrompts';
 import { injectKnowledge } from '../../../src/lib/liveHelp/knowledgeInjection';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 
@@ -46,6 +46,10 @@ export default async function handler(req, res) {
           if (authErr || !user) {
               return res.status(401).json({ error: 'Invalid token' });
           }
+          // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+          // per instance; this durable per-account cap is what bounds the cost.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `live-help-model:min:${user.id}`, max: 10, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `live-help-model:day:${user.id}`, max: 200, windowSeconds: 86400 }))) return;
 
           const { conversationId, content, context } = req.body;
 
