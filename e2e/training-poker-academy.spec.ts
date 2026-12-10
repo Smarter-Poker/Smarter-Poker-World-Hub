@@ -2310,8 +2310,12 @@ test.describe('Installed Academy reader', () => {
     await expect(reader.getByText(/Offline Study.*Reconnect To Verify/i)).toBeVisible();
     await reader.getByRole('button', { name: /^Next\b/ }).click();
     await expect(reader.getByRole('heading', { name: 'Reading Card Ranks' })).toBeVisible();
-    await expect.poll(() => reader.locator('[data-arena-card] img').evaluateAll(cards =>
+    // The page's own cards load offline, and so do the cards of its activity.
+    await expect.poll(() => reader.locator('[data-foundation] [data-arena-card] img').evaluateAll(cards =>
       cards.filter(img => (img as HTMLImageElement).naturalWidth > 0).length)).toBe(13);
+    const activityCards = reader.locator('[data-academy-activity] [data-arena-card] img');
+    await expect.poll(() => activityCards.evaluateAll(cards =>
+      cards.length > 0 && cards.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
     expect(await reader.evaluate(async () => {
       const stylesheet = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')?.href;
       const art = await fetch('/images/smarterdesign/chrome-readout.webp', { referrer: stylesheet, cache: 'reload' });

@@ -50,13 +50,22 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // first cut back by 22 KB (the phase practice hands and Academy device
 // preferences now load only when a practice session opens), and the
 // ceilings were raised by the measured remainder plus about 5 KB, not more.
+// 2026-12-10: the course reader rose to 347 KB with an interactive activity
+// on every teaching page (the generator, its hand evaluator and the activity
+// component, all needed offline) and the shared lesson video player. The
+// authored activity library was moved out of the bundle first (it had taken
+// the page to 1,062 KB; each lesson's activities now load as a small JSON
+// file). The exam page rose to 317 KB with server-issued attempts and the
+// language-switch guard, and the certificate page to 286 KB through the shared
+// Academy chunk. Ceilings were raised by the measured remainder plus about
+// 5 KB, as before.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 320 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 352 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
-  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 315 },
-  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 285 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
+  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 291 },
   { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];
