@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import { exactTrainingCards, reviewedHandPresentation } from '../src/lib/training/reviewedHandPresentation.mjs';
 
@@ -113,3 +114,182 @@ test('removed thumb mode cannot keep narrowing the action area through an old pr
     assert.doesNotMatch(readFileSync(new URL(path, import.meta.url), 'utf8'), /sp_arena_thumb_mode|data-thumb-mode|arenaThumbMode|Thumb Mode/);
   }
 });
+
+// Mount the owning arena and its real guided modal. Infrastructure, unrelated
+// panels and card/dialog paint are isolated; eligibility, React state, both
+// layout branches, answer callbacks and continuation remain production code.
+async function mountArena(t, gameId, initialQuestion) {
+  process.env.NODE_ENV = 'test';
+  const require = createRequire(import.meta.url);
+  const React = require('react');
+  const { act, create } = require('react-test-renderer');
+  const sessionConfig = await import('../src/lib/training/sessionConfigContract.mjs');
+  const presentation = await import('../src/lib/training/questionPresentation.mjs');
+  const compile = (filename, dependencies) => {
+    const source = readFileSync(new URL('../' + filename, import.meta.url), 'utf8');
+    const code = require('esbuild').transformSync(source, { loader: 'jsx', format: 'cjs' }).code;
+    const loaded = { exports: {} };
+    Function('require', 'module', 'exports', code)(name => {
+      assert.ok(Object.hasOwn(dependencies, name), 'unbound arena dependency: ' + name);
+      return dependencies[name];
+    }, loaded, loaded.exports);
+    return loaded.exports.default;
+  };
+  const nothing = () => null;
+  const Modal = compile('src/components/training/games/ArenaMultiStreetSimModal.jsx', {
+    react: React,
+    '../lobby/TrainingLobbyDialog': ({ open, children }) => open ? React.createElement('dialog', { open }, children) : null,
+    './QuestionCardText': {
+      __esModule: true,
+      default: ({ text }) => React.createElement('span', null, text),
+      QuestionCards: nothing,
+    },
+    '../../../lib/training/questionPresentation.mjs': presentation,
+    '../../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation },
+    '../../../lib/clubArenaTheme': { getClubArenaTheme: () => null, onClubArenaThemeChange: () => nothing },
+    './ArenaReviewedHand.module.css': {},
+  });
+  const submitted = [];
+  const continued = [];
+  const trainer = {
+    currentQuestion: initialQuestion, questionNumber: 1, totalQuestions: 20, level: 1,
+    showFeedback: false, feedbackResult: 'correct', gameComplete: false,
+    loading: false, handHistory: [], gtowScore: 0, measuredEVDecisions: 0,
+    canContinueCurrentHand: false,
+    submitAnswer: async (...args) => { submitted.push(args); return { ok: true }; },
+    nextQuestion: async (...args) => { continued.push(args); },
+  };
+  let updateTrainer;
+  function Router() { return null; }
+  const Arena = compile('src/components/training/GodModeArena.jsx', {
+    react: React,
+    'framer-motion': { motion: { div: 'div', button: 'button' }, AnimatePresence: ({ children }) => children },
+    'next/dynamic': loader => String(loader).includes('./games/ArenaMultiStreetSimModal') ? Modal : nothing,
+    '../../utils/shareCard': {},
+    './GameUIRouter': Router,
+    './TrainerConfigModal': nothing,
+    './VerifiedToolGateway': nothing,
+    './GameAnswerSourceNote': nothing,
+    './SessionHistoryList': nothing,
+    './PerformanceTrends': { useTrainingAnalytics: () => ({ analytics: null }) },
+    '../../lib/authUtils': {},
+    '../../lib/training/handHistoryEntry': {},
+    '../../lib/training/sessionConfigContract.mjs': sessionConfig,
+    '../../lib/training/reviewedHandPresentation.mjs': { reviewedHandPresentation },
+    '../../lib/training/trainingPresets.mjs': {},
+    './LeaderboardPanel': nothing,
+    './SessionShareCard': nothing,
+    './EVGraph': nothing,
+    './StudyStreakMap': {},
+    '../../engines/GTOScoreEngine': { getArenaScoreColor: () => '#ffffff', formatSignedScore: String },
+    '../../hooks/useGTOTrainer': function useTrainerFixture() {
+      const [, setRevision] = React.useState(0);
+      updateTrainer = () => setRevision(revision => revision + 1);
+      return trainer;
+    },
+    '../../hooks/useSpacedRepetition': () => ({}),
+    '../../hooks/useGTOWScore': {},
+    '../../lib/sessionAnalytics': {},
+    '../../lib/format/countLabel.mjs': {},
+    '../../config/LevelRegistry': {},
+    '../../lib/training/trainingCatalogReturn.mjs': {},
+    '../../config/gameConfigs': { getGameConfig: () => ({ engine: 'PIO' }) },
+    '../../engine/EventBus': { eventBus: { on: () => nothing } },
+  });
+  const stored = new Map();
+  const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
+  const previous = ['window', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {
+    localStorage: storage, addEventListener() {}, removeEventListener() {}, scrollTo() {},
+  } });
+  t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected external request'); });
+  let view;
+  t.after(() => {
+    if (view) act(() => view.unmount());
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  act(() => {
+    view = create(React.createElement(Arena, {
+      gameId, presetOnly: true, initialConfig: { difficulty: 'standard', timer: 'relaxed', prefsScope: 'table' },
+    }));
+  });
+  return {
+    act, view, submitted, continued,
+    router: () => view.root.findByType(Router).props,
+    modal: () => view.root.findAllByType(Modal),
+    update: patch => act(() => { Object.assign(trainer, patch); updateTrainer(); }),
+  };
+}
+
+const textOf = node => typeof node === 'string' || typeof node === 'number'
+  ? String(node) : (node?.children || []).map(textOf).join(' ');
+const concept = () => ({
+  id: 'cardless-concept-fixture',
+  question: 'Which response follows your pre-session plan?',
+  scenario: { isPsychology: true },
+  options: [
+    { id: 'a', text: 'Follow the plan' }, { id: 'b', text: 'Chase losses' },
+    { id: 'c', text: 'Ignore the limit' }, { id: 'd', text: 'Raise the stakes' },
+  ],
+  _gradingContext: { attemptId: 'isolated-concept-attempt', snapshotKey: 'isolated-concept-snapshot' },
+});
+
+for (const gameId of ['psy-003', 'isolated-default-layout']) {
+  test(`${gameId}: cardless question, result and Next offer no hand-practice entry`, async t => {
+    const arena = await mountArena(t, gameId, concept());
+    for (const patch of [{}, { showFeedback: true }, { currentQuestion: { ...concept(), id: 'next-concept' }, showFeedback: false }]) {
+      arena.update(patch);
+      assert.equal(arena.view.root.findAllByProps({ 'data-play-full-hand-pio': 'true' }).length, 0);
+      assert.equal(arena.router().onOpenMultiStreetSim, null);
+      assert.equal(arena.router().externalModalOpen, false);
+      assert.equal(arena.modal().length, 0);
+    }
+    assert.deepEqual(arena.submitted, []);
+    assert.deepEqual(arena.continued, []);
+  });
+
+  test(`${gameId}: signed hand practice stays wired and closes when current data is ineligible`, async t => {
+    const arena = await mountArena(t, gameId, hand());
+    const open = arena.router().onOpenMultiStreetSim;
+    assert.equal(typeof open, 'function');
+    arena.act(() => open());
+    assert.equal(arena.modal().length, 1);
+    assert.equal(arena.router().externalModalOpen, true);
+    const choices = arena.modal()[0].findAll(node => node.type === 'button' && 'aria-pressed' in node.props);
+    assert.equal(choices.length, 4);
+    await arena.act(async () => { await choices[1].props.onClick(); });
+    assert.deepEqual(arena.submitted, [['c', undefined]]);
+    arena.update({ showFeedback: true, currentQuestion: hand({ selectedAnswer: 'c' }) });
+    assert.match(textOf(arena.view.toJSON()), /This Branch Has No Reviewed Continuation Available Yet/);
+    assert.equal(arena.modal()[0].findAll(node => node.type === 'button' && /Continue To The/.test(textOf(node))).length, 0);
+    arena.update({ canContinueCurrentHand: true });
+    const continueButton = arena.modal()[0].find(node => node.type === 'button' && /Continue To The\s+Turn/.test(textOf(node)));
+    await arena.act(async () => { await continueButton.props.onClick(); });
+    assert.deepEqual(arena.continued, [[{ continueOnly: true }]]);
+    arena.update({ showFeedback: false, currentQuestion: hand({
+      boardCards: ['Ks', '5d', '4c', 'Jh'],
+      scenario: { ...hand().scenario, street: 'turn' },
+    }) });
+    assert.equal(arena.modal().length, 1, 'a supported signed continuation keeps the guided view open');
+    arena.act(() => arena.modal()[0].findByProps({ 'aria-label': 'Close Hand Practice' }).props.onClick());
+    assert.equal(arena.router().externalModalOpen, false);
+
+    for (const ineligible of [concept(), hand({ _gradingContext: {} }), hand({ boardCards: [] }), hand({ scenario: { ...hand().scenario, heroStack: null } })]) {
+      arena.update({ currentQuestion: hand(), showFeedback: true });
+      arena.act(() => arena.router().onOpenMultiStreetSim());
+      assert.equal(arena.modal().length, 1);
+      arena.update({ currentQuestion: ineligible });
+      assert.equal(arena.modal().length, 0);
+      assert.equal(arena.router().onOpenMultiStreetSim, null);
+      assert.equal(arena.router().externalModalOpen, false);
+      assert.equal(arena.view.root.findAllByProps({ 'data-play-full-hand-pio': 'true' }).length, 0);
+      arena.act(() => open());
+      arena.update({ currentQuestion: hand() });
+      assert.equal(arena.modal().length, 0, 'an old callback cannot reopen practice for a later question');
+    }
+  });
+}

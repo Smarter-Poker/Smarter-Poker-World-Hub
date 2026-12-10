@@ -1457,7 +1457,9 @@ test('Phase 24 optimizations & enhancements: Horse Brain LRU cache, demand-drive
   assert.match(udtSrc, /onOpenMultiStreetSim=\{onOpenMultiStreetSim\}/);
   assert.doesNotMatch(udtSrc, /data-play-rewound-branch-on-felt|data-active-branch-replay|data-replay-vs-archetype-strip|data-replay-vs-archetype=/);
   const arenaSrc = read('src/components/training/GodModeArena.jsx');
-  assert.match(arenaSrc, /showMultiStreetSim && \(\s*<ArenaMultiStreetSimModal/);
+  assert.match(arenaSrc, /const canPracticeCurrentHand = reviewedHandPresentation\(currentQuestion\)\.playable/);
+  assert.match(arenaSrc, /const isHandPracticeOpen = showMultiStreetSim && canPracticeCurrentHand/);
+  assert.equal((arenaSrc.match(/isHandPracticeOpen && \(\s*<ArenaMultiStreetSimModal/g) || []).length, 2);
   assert.match(arenaSrc, /question=\{currentQuestion\}\s+onAnswer=\{handleSubmitAnswer\}/);
   assert.match(arenaSrc, /onContinue=\{\(\) => nextQuestion\(\{ continueOnly: true \}\)\}/);
   const practiceSrc = read('src/components/training/games/ArenaMultiStreetSimModal.jsx');
