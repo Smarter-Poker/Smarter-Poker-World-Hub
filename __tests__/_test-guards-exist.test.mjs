@@ -765,6 +765,9 @@ import './hand-clip-mode-row-migration.test.mjs';
 import './hand-clip-render-lib.test.mjs';
 import './render-hand-clips-cron.test.mjs';
 import './hand-clip-config.test.mjs';
+// 2026-12-10: the route's real browser launch and one real clip (opt-in:
+// HAND_CLIP_REAL_RENDER=1; the default run only loads the driver).
+import './hand-clip-real-render.test.mjs';
 // Phase 8 video learning: approved-only semantic/full-text search, owner-only
 // study continuity, and service-owned bot-resistant organic measurement.
 import './video-learning-discovery-phase8-migration.test.mjs';
