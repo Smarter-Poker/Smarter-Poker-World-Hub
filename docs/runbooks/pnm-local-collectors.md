@@ -206,6 +206,21 @@ publication, not these registered production roots or their credential store.
   `test_disconnect_timeout_reaches_the_inbox_from_the_exiting_writer`, under
   the existing build safety gate. These repairs do not establish what created
   the host load spike, nor replace the required Mac installation/readback.
+- **A completed connection owns no remaining kill callback.** The related
+  audit reproduced the same dispatched-timer race in the daily tournament
+  daemon and the maintained series discovery job, after both a successful
+  start and a failed start. Their connection deadlines now retire under a
+  lock before returning or cleaning up a failure. The tournament start still
+  has its 90-second await limit and 60-second hard-kill grace; discovery still
+  has its 90-second hard deadline. Regression cases replay a callback after
+  cancellation and run a genuinely stalled startup in an isolated process to
+  prove the active deadline still exits. The existing tournament suite in the
+  build safety gate and `test_series_discovery_handoff.py` in the discovery
+  contracts workflow enforce these cases. Install the tournament change with
+  `--component tournaments` through the immutable Mac runtime route above.
+  Discovery runs from protected source in the existing
+  `poker-series-auto-pilot.yml` workflow; it is not the local `series` runtime.
+  Bravo live remains intentionally disabled. No schedule changes are needed.
 - If the previous PokerAtlas cycle confirmed writes or healthy progress, the
   next cycle gets one attempt even when host sleep or the configured backoff
   spans the 30-minute stale threshold. A failed attempt leaves the original
