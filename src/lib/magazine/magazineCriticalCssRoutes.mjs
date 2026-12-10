@@ -21,11 +21,20 @@ export function isMagazineCriticalCssRoute(pathname) {
  */
 export function fullCssLoaderScript(hrefs) {
     const list = JSON.stringify((hrefs || []).map(String)).replace(/</g, '\\u003c');
-    return (
-        "(function(){try{var s=document.getElementById('magazine-critical-css');if(!s)return;" +
-        `var h=${list};` +
+    // The full sheet waits until the cover photo (the page's largest paint) has
+    // loaded, the page has loaded, or the reader touches the page, whichever
+    // comes first. Started any earlier, its ~180 KB shares a phone's bandwidth
+    // with the cover photo and pushes Largest Contentful Paint back.
+    return ("(function(){try{var s=document.getElementById('magazine-critical-css');if(!s)return;" + `var h=${list};` +
+        "var done=false;function go(){if(done)return;done=true;" +
         "for(var i=h.length-1;i>=0;i--){var l=document.createElement('link');l.rel='stylesheet';l.href=h[i];" +
         "l.media='print';l.onload=function(){this.media='all';};" +
-        "l.setAttribute('data-n-g','');s.parentNode.insertBefore(l,s.nextSibling);}}catch(e){}})();"
-    );
+        "l.setAttribute('data-n-g','');s.parentNode.insertBefore(l,s.nextSibling);}}" +
+        "function soon(){if(window.requestAnimationFrame){window.requestAnimationFrame(function(){setTimeout(go,0);});}else{setTimeout(go,0);}}" +
+        "window.addEventListener('load',go);" +
+        "['pointerdown','keydown','touchstart'].forEach(function(e){window.addEventListener(e,go,{once:true,passive:true});});" +
+        "function cover(){var img=document.querySelector('img[fetchpriority=high]');if(!img){return;}" +
+        "if(img.complete){soon();}else{img.addEventListener('load',soon);img.addEventListener('error',go);}}" +
+        "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',cover);}else{cover();}" +
+        "}catch(e){}})();");
 }
