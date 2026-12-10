@@ -273,7 +273,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                 <meta key="og-image" property="og:image" content={ogImageUrl} />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-title" name="twitter:title" content={pageTitle} />
-                <meta key="twitter-description" property="twitter:description" content={pageDesc} />
+                <meta key="twitter-description" name="twitter:description" content={pageDesc} />
                 <meta key="twitter-image" name="twitter:image" content={ogImageUrl} />
                 <link
                     key="magazine-rss"

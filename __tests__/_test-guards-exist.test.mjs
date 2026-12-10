@@ -916,6 +916,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/smarter-poker-magazine.law.test.mjs',
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-reader-accessibility.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/magazine-benchmark-rules.law.test.mjs',
@@ -1102,6 +1103,8 @@ import './smarter-poker-magazine.law.test.mjs';
 // Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
+// Magazine pass 5 (2026-12-10): reader accessibility (skip link, live spread label, focus ring, reduced motion).
+import './magazine-reader-accessibility.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
 import './magazine-layout-pass4.law.test.mjs';
 import './magazine-benchmark-rules.law.test.mjs';

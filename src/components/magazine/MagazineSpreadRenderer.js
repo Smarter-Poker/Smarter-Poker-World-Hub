@@ -418,7 +418,7 @@ function Frame({ page, issueMeta, mode, section, fitMin, children }) {
     return (
         <div className="spm-frame">
             <header className="spm-runhead">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-runhead__section">{label}</span>
             </header>
             <div className="spm-body" data-spm-fit-min={fitMin ? String(fitMin) : undefined}>
@@ -459,16 +459,16 @@ function Briefs({ items, mode, grid = false, fill = false }) {
                     >
                         {thumb ? (
                             <div className="spm-brief__thumb" data-spm-figure="1">
-                                <MagImg src={thumb} alt={cleanText(it.headline || it.title)} mode={mode} />
+                                <MagImg src={thumb} alt="" mode={mode} />
                             </div>
                         ) : null}
                         <div>
                             {it.badge ? <div className="spm-kicker spm-kicker--sm">{cleanText(it.badge)}</div> : null}
-                            <h4 className="spm-brief__title">
+                            <h3 className="spm-brief__title">
                                 <MagLink href={it.url} mode={mode}>
                                     {cleanText(it.headline || it.title)}
                                 </MagLink>
-                            </h4>
+                            </h3>
                             {it.summary ? <p className="spm-brief__text">{cleanText(it.summary)}</p> : null}
                             {meta.length ? <div className="spm-brief__source">{meta.join(' • ')}</div> : null}
                         </div>
@@ -851,7 +851,7 @@ function CaptureTheMomentLayout({ page, mode }) {
             <div className="spm-shade-top" style={{ height: '22%' }} />
             <div className="spm-shade-bottom" style={{ height: '66%' }} />
             <div className="spm-overlay-head">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-kicker">Capture The Moment</span>
             </div>
             <div className="spm-overlay-story">

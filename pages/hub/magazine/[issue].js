@@ -1993,7 +1993,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-title" name="twitter:title" content={pageTitle} />
-                <meta key="twitter-description" property="twitter:description" content={pageDesc} />
+                <meta key="twitter-description" name="twitter:description" content={pageDesc} />
                 <meta key="twitter-image" name="twitter:image" content={ogImageUrl} />
                 <link
                     key="magazine-rss"
@@ -2007,6 +2007,13 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         __html: [
                             '@media (max-width: 1239px), (orientation: portrait) { .sp-mag-flipbook-spread-grid { grid-template-columns: 1fr !important; } .sp-mag-flipbook-spread-cell { border-right: none !important; } }',
                             '.sp-mag-phone-reader-tip { display: none; }',
+                            // Keyboard readers always see where they are.
+                            '.sp-mag-reader a:focus-visible, .sp-mag-reader button:focus-visible, .sp-mag-reader input:focus-visible, .sp-mag-reader select:focus-visible, .sp-mag-reader [tabindex]:focus-visible { outline: 2px solid #4fc1b3 !important; outline-offset: 2px; }',
+                            '.sp-mag-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }',
+                            '.sp-mag-skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; background: #4fc1b3; color: #05070a; font-weight: 900; padding: 10px 14px; text-decoration: none; }',
+                            '.sp-mag-skip-link:focus { top: 8px; }',
+                            // Readers who ask for less motion get no slides or zoom easing.
+                            '@media (prefers-reduced-motion: reduce) { .sp-mag-reader *, .sp-mag-reader *::before, .sp-mag-reader *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }',
                             // Every reader control is a 44px touch target.
                             '.sp-mag-toolbar-actions button, .sp-mag-flipbook-nav button, .sp-mag-toc-drawer button, .sp-mag-thumbs button { min-height: 44px; }',
                             '.sp-mag-thumbs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }',
@@ -2030,6 +2037,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
             </Head>
 
             <div
+                className="sp-mag-reader"
                 style={{
                     minHeight: '100vh',
                     background: '#05070a',
@@ -2037,6 +2045,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                 }}
             >
+                <a className="sp-mag-skip-link" href="#sp-mag-pages">
+                    Skip To The Magazine
+                </a>
                 <header
                     style={{
                         position: 'sticky',
@@ -2593,6 +2604,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
 
                 {viewMode === 'flipbook' ? (
                     <main
+                        id="sp-mag-pages"
+                        tabIndex={-1}
                         className="sp-mag-flipbook-main"
                         style={{
                             padding: '24px 16px 96px 16px',
@@ -2601,6 +2614,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                             WebkitOverflowScrolling: 'touch',
                         }}
                     >
+                        <h1 className="sp-mag-sr-only">{`${MAGAZINE_MASTHEAD}: ${manifest.coverHeadline || manifest.title || ''}`}</h1>
                         <div
                             className="sp-mag-phone-reader-tip"
                             role="note"
@@ -2653,6 +2667,9 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         >
                             <div
                                 className="sp-mag-flipbook-spread-grid"
+                                role="group"
+                                aria-roledescription="spread"
+                                aria-label={currentSpread.label}
                                 style={{
                                     display: 'grid',
                                     gridTemplateColumns: currentSpread.pages.length === 2 ? '1fr 1fr' : '1fr',
@@ -2712,6 +2729,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         type="button"
                                         onClick={goPrevSpread}
                                         disabled={boundedSpreadIndex === 0}
+                                        aria-keyshortcuts="ArrowLeft"
                                         style={{
                                             background: boundedSpreadIndex === 0 ? '#05070a' : '#102131',
                                             color: boundedSpreadIndex === 0 ? '#9fb3c8' : '#ffffff',
@@ -2727,7 +2745,12 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         &larr; Previous Spread
                                     </button>
 
-                                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#4fc1b3' }}>
+                                    <div
+                                        role="status"
+                                        aria-live="polite"
+                                        aria-atomic="true"
+                                        style={{ fontSize: '13.5px', fontWeight: 800, color: '#4fc1b3' }}
+                                    >
                                         {`${currentSpread.label} Of ${manifest.pageCount || pages.length} Pages`}
                                     </div>
 
@@ -2735,6 +2758,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                         type="button"
                                         onClick={goNextSpread}
                                         disabled={boundedSpreadIndex >= spreads.length - 1}
+                                        aria-keyshortcuts="ArrowRight"
                                         style={{
                                             background: boundedSpreadIndex >= spreads.length - 1 ? '#05070a' : '#4fc1b3',
                                             color: boundedSpreadIndex >= spreads.length - 1 ? '#9fb3c8' : '#05070a',
@@ -2768,6 +2792,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                                 activePageRef.current = firstPage;
                                             }}
                                             aria-label="Scrub Magazine Spreads"
+                                            aria-valuetext={currentSpread.label}
                                             style={{ flex: 1, accentColor: '#4fc1b3', cursor: 'pointer' }}
                                         />
                                         <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#9fb3c8' }}>Back Cover</span>
@@ -2822,7 +2847,11 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                         </div>
                     </main>
                 ) : (
-                    <main style={{ maxWidth: '820px', margin: '0 auto', padding: '28px 16px 110px 16px' }}>
+                    <main
+                        id="sp-mag-pages"
+                        tabIndex={-1}
+                        style={{ maxWidth: '820px', margin: '0 auto', padding: '28px 16px 110px 16px' }}
+                    >
                         <section
                             style={{
                                 background: '#0b1520',
