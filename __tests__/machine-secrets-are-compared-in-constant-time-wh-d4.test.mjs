@@ -1,10 +1,13 @@
 /**
- * Route audit WH-D4 (2026-12-10), review finding F6.9 continued. Three more
+ * Route audit WH-D4 (2026-12-10), review finding F6.9 continued. Four more
  * routes compared a machine secret with `===` / `!==`, which answers sooner
  * the earlier a guess goes wrong: /api/video/tag (cron secret; writes video
  * tags and spends model calls), /api/store/webhooks/stripe-ensure (cron or
  * admin secret; rewrites the live Stripe webhook) and the cron branch of
  * /api/video/analyze (cron secret; regenerates the shared analysis row).
+ * A fourth was found in the same audit: POST /api/poker/results (cron or admin
+ * secret; publishes a tournament result). Its signed-in admin branch needed a
+ * bearer token only and now asks for the operator second factor.
  *
  * Each now decides through authorizedAlert (src/lib/operationalAlerts.mjs,
  * node:crypto timingSafeEqual). A string comparison cannot be told from a
@@ -58,7 +61,35 @@ const ROUTES = {
     },
 };
 
+const RESULT_BODY = { series_id: 12, event_name: 'Event 1', event_date: '2026-12-01', buy_in: 400, winner_name: 'A Winner', winner_prize: 10000 };
+
+async function postResult(headers, { compare = authorizedAlert, env = ENV, user = null, role = 'player', secondFactor = async () => true } = {}) {
+    const db = fakeSupabase({ tables: { tournament_results: [], profiles: user ? [{ id: user, role }] : [] } });
+    const asked = [];
+    const context = createRouteContext({
+        process: { env }, JSON, Number, parseInt, parseFloat, isNaN,
+        require(name) { if (name.endsWith('cors')) return { applyCors: () => true }; throw new Error(`unexpected require: ${name}`); },
+    });
+    const route = await loadModule('pages/api/poker/results.js', {
+        serverAuth: { getServerUserWithFallback: async () => (user ? { user: { id: user }, error: null } : { user: null, error: 'no session' }) },
+        supabaseServerClient: { createClient: () => db },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
+        apiErrorHandler: { reportApiError() {} },
+        seriesRouteIdentity: { fromPokerSeriesRouteId: () => null },
+        httpCache: { sendJsonWithEtag() {} },
+        operationalAlerts: { authorizedAlert: compare },
+        operatorRoute: { requireOperatorWriteSecondFactor: async (req, res, id) => { asked.push(id); const ok = await secondFactor(); if (!ok) res.status(403).json({ success: false, requiresMfa: true }); return ok; } },
+    }, context);
+    const res = response();
+    await route.namespace.default({ method: 'POST', headers, body: RESULT_BODY, query: {} }, res);
+    return { res, reached: db.calls.writes.length > 0, asked };
+}
+
+ROUTES['poker/results'] = async (headers, compare, env) => postResult(headers, { compare, env });
+
 const CASES = [
+    ['poker/results', { authorization: `Bearer ${CRON}` }],
+    ['poker/results', { 'x-admin-secret': ADMIN }],
     ['video/tag', { 'x-cron-secret': CRON }],
     ['video/tag', { authorization: `Bearer ${CRON}` }],
     ['store/webhooks/stripe-ensure', { 'x-cron-secret': CRON }],
@@ -143,4 +174,32 @@ test('restricted: video/analyze does not treat a wrong or near-miss secret as th
         const { res } = await analyze(headers, authorizedAlert);
         assert.equal(res.statusCode, 401);
     }
+});
+
+// ── /api/poker/results: the signed-in admin branch ─────────────────────────
+const ADMIN_USER = '12121212-1212-4212-8212-121212121212';
+
+test('restricted: publishing a tournament result as a signed-in admin asks for the operator second factor and obeys a refusal', async () => {
+    const { res, reached, asked } = await postResult({ authorization: 'Bearer admin-session-token' }, { user: ADMIN_USER, role: 'admin', secondFactor: async () => false });
+    assert.deepEqual(asked, [ADMIN_USER]);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.requiresMfa, true);
+    assert.equal(reached, false, 'nothing was inserted');
+});
+
+test('legitimate: an admin who passes the second factor publishes the result; a non-admin is refused before it is asked', async () => {
+    const admin = await postResult({ authorization: 'Bearer admin-session-token' }, { user: ADMIN_USER, role: 'admin' });
+    assert.equal(admin.res.statusCode, 201);
+    assert.equal(admin.reached, true);
+    const player = await postResult({ authorization: 'Bearer player-session-token' }, { user: ADMIN_USER, role: 'player' });
+    assert.equal(player.res.statusCode, 403);
+    assert.deepEqual(player.asked, []);
+    assert.equal(player.reached, false);
+});
+
+test('legitimate: the scheduled job publishing a result with the cron secret is not asked for a second factor', async () => {
+    const { res, reached, asked } = await postResult({ authorization: `Bearer ${CRON}` });
+    assert.equal(res.statusCode, 201);
+    assert.equal(reached, true);
+    assert.deepEqual(asked, []);
 });

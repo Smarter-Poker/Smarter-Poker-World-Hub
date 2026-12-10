@@ -1,5 +1,5 @@
 /**
- * Route audit WH-D4 (2026-12-10). Three answers to signed-out callers carried
+ * Route audit WH-D4 (2026-12-10). Four answers to signed-out callers carried
  * an account id, and one carried a withheld address:
  *
  *   GET /api/public/live-games        every live_games column, so user_id
@@ -10,6 +10,7 @@
  *                                     of an unverified self-registered
  *                                     listing, which publicVenuePrivacy.mjs
  *                                     withholds on every other public surface
+ *   GET /api/poker/live-games         the same reporting account id
  *   POST /api/promo/validate-referral-code   the referrer's account id for
  *                                     any player number or crew code
  *
@@ -143,6 +144,47 @@ test('restricted: a single live game withholds the address, phone and coordinate
     assert.equal(venue.latitude, null);
     assert.equal(venue.longitude, null);
 });
+
+// ── /api/poker/live-games (the venue page and the Near Me Now feed) ─────────
+async function pokerLiveGames(query) {
+    const db = world(cardRoom);
+    const context = createRouteContext({
+        process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'unit-test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid' } },
+        Date, JSON, Object, Number, String, Array, Set, Math, parseInt, Promise,
+        require(name) { if (name.endsWith('cors')) return { applyCors: () => true }; throw new Error(`unexpected require: ${name}`); },
+    });
+    const route = await loadModule('pages/api/poker/live-games.js', {
+        serverAuth: { getServerUserWithFallback: async () => ({ user: null, error: 'none' }) },
+        supabaseServerClient: { createClient: () => db },
+        'poker-venue-directory-snapshot.json': { default: { venues: [{ id: 77, name: 'Fixture Card Room' }] } },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
+        apiErrorHandler: { reportApiError() {} },
+        commanderBridge: { fetchCommanderLiveBridge: async () => ({ commanderGamesFlat: [], homeGamesFlat: [] }) },
+    }, context);
+    const res = response();
+    await route.namespace.default({ method: 'GET', headers: {}, query }, res);
+    return res;
+}
+
+for (const query of [{ venue_id: '77' }, { active: 'true' }]) {
+    const label = JSON.stringify(query);
+
+    test(`restricted: /api/poker/live-games ${label} never carries the reporting account`, async () => {
+        const res = await pokerLiveGames(query);
+        assert.equal(res.statusCode, 200, everyValue(res.body));
+        assert.equal(res.body.games.length, 1);
+        assert.equal('user_id' in res.body.games[0], false);
+        assert.equal(everyValue(res.body).includes(REPORTER), false);
+    });
+
+    test(`legitimate: /api/poker/live-games ${label} still shows the game and its room`, async () => {
+        const [game] = (await pokerLiveGames(query)).body.games;
+        assert.deepEqual(
+            { id: game.id, venue_id: game.venue_id, venue_name: game.venue_name, game_type: game.game_type, stakes: game.stakes, table_count: game.table_count, wait_time: game.wait_time, notes: game.notes, created_at: game.created_at },
+            { id: GAME, venue_id: 77, venue_name: 'Fixture Card Room', game_type: 'NLH', stakes: '1/3', table_count: 2, wait_time: 10, notes: 'Two tables going', created_at: '2026-12-10T00:00:00Z' },
+        );
+    });
+}
 
 // ── /api/promo/validate-referral-code ──────────────────────────────────────
 async function validateReferral(code) {

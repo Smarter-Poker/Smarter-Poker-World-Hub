@@ -5,6 +5,8 @@ const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { fromPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { requireOperatorWriteSecondFactor } from '../../../src/lib/horses/operatorRoute.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -194,13 +196,10 @@ async function handleGet(req, res) {
 async function handlePost(req, res) {
     // BUG #241 FIX: Require admin auth for writing tournament results
     // POST is used by scrapers/cron — require cron secret or admin token
-    const cronSecret = req.headers.authorization?.replace('Bearer ', '');
-    const adminSecret = req.headers['x-admin-secret'];
-    const envCronSecret = process.env.CRON_SECRET;
-    const envAdminSecret = process.env.ADMIN_ROUTE_SECRET;
-
-    const isCron = envCronSecret && cronSecret === envCronSecret;
-    const isAdmin = envAdminSecret && adminSecret === envAdminSecret;
+    // [2026-12-10] Constant-time compares (authorizedAlert); an unset secret
+    // refuses everyone. These were `===`.
+    const isCron = authorizedAlert(req, process.env.CRON_SECRET);
+    const isAdmin = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
     if (!isCron && !isAdmin) {
         // Fall back to JWT + platform admin role check
@@ -215,6 +214,10 @@ async function handlePost(req, res) {
                 if (profile?.role !== 'admin' && profile?.role !== 'superadmin') {
                     return res.status(403).json({ success: false, error: 'Admin access required' });
                 }
+                // An admin write outside /api/admin: a bearer token alone was
+                // enough to publish a tournament result. Same second-factor
+                // rule as the operator console (2026-12-10, WH-D4).
+                if (!(await requireOperatorWriteSecondFactor(req, res, user.id, { name: 'poker.results' }))) return;
             } else {
                 return res.status(401).json({ success: false, error: 'Invalid token' });
             }
