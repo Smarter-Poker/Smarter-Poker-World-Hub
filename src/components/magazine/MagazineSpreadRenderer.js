@@ -25,6 +25,8 @@ import {
     isMagazineFallbackImageUrl,
     magazineContinuedLabel,
     magazineScreenImageUrl,
+    magazineScreenImageSrcSet,
+    MAGAZINE_SCREEN_IMAGE_SIZES,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
@@ -49,6 +51,8 @@ export function handleMagazineImageError(e) {
     // the figure is given up, so an optimizer outage never blanks the issue.
     if (el.dataset.raw && !el.dataset.rawTried) {
         el.dataset.rawTried = '1';
+        // The srcset would keep choosing an optimized copy, so it goes first.
+        el.removeAttribute('srcset');
         el.src = el.dataset.raw;
         return;
     }
@@ -231,9 +235,14 @@ function isRedCard(card) {
 function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800, priority = false }) {
     // Screen pages show the optimized AVIF or WebP copy; print keeps the master file.
     const shown = isPrint(mode) ? src : magazineScreenImageUrl(src);
+    // Screen pages offer 640, 828 and 1200 wide copies so a phone fetches the
+    // size it draws; print has no srcSet and keeps the master file.
+    const srcSet = isPrint(mode) ? undefined : magazineScreenImageSrcSet(src);
     return (
         <img
             src={shown}
+            srcSet={srcSet}
+            sizes={srcSet ? MAGAZINE_SCREEN_IMAGE_SIZES : undefined}
             data-raw={shown !== src ? src : undefined}
             fetchPriority={priority && !isPrint(mode) ? 'high' : undefined}
             alt={alt}
