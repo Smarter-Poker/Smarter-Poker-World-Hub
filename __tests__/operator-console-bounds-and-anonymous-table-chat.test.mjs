@@ -8,6 +8,10 @@
  *   3. /api/admin/emergency-cleanup: retired, 410, touches nothing.
  *   4. /api/club-arena/table-chat: no chat line is written at, or read back
  *      from, an anonymous table, and an unreadable table is refused.
+ *   5. Operator console: a role grant confers no more than the grantor holds;
+ *      the audit log, the diamond and club money figures and full email
+ *      addresses are read only with the permission that guards them elsewhere.
+ *   6. /api/ai/icm and /api/ai/odds: the anonymous calculators take bounded lists.
  *
  * The restricted cases fail on the code before the fix:
  *   H2_SOURCE_ROOT=<checkout of 524e778e> node --experimental-vm-modules --test <this file>
@@ -465,4 +469,38 @@ test('club-arena-admin: the ledger and revenue reports need money.read (FAILS be
     const allowed = await clubArena([...READ_FLOOR, 'money.read'], { section });
     assert.equal(allowed.error, null, allowed.error?.message);
   }
+});
+
+// ---------------------------------------------------------------- 6. anonymous calculators
+
+test('ai/icm and ai/odds: a signed-out caller cannot hand the calculators an unbounded list (FAILS before the fix)', async () => {
+  let icmRuns = 0;
+  const icm = await loadRoute('pages/api/ai/icm.js', {
+    doubles: { '../../../src/engines/ICMCalculator.js': { calculateICM: (stacks) => { icmRuns += 1; return stacks.map(() => 1); } } },
+  });
+  const big = fakeRes();
+  await icm.default(fakeReq({ method: 'POST', body: { stacks: Array.from({ length: 501 }, (_v, i) => i + 1), payouts: [3, 2, 1] } }), big);
+  assert.equal(big.statusCode, 400);
+  assert.equal(icmRuns, 0, 'no simulation was run');
+  const ordinary = fakeRes();
+  await icm.default(fakeReq({ method: 'GET', query: { stacks: '50000,30000,20000', payouts: '5000,3000,2000' } }), ordinary);
+  assert.equal(ordinary.statusCode, 200);
+  assert.equal(ordinary.body.players.length, 3);
+  assert.equal(icmRuns, 1);
+
+  let oddsRuns = 0;
+  const odds = await loadRoute('pages/api/ai/odds.js', {
+    doubles: {
+      '../../../src/lib/poker/pokerOddsEngine.js': { calculateEquity: ({ hands }) => { oddsRuns += 1; return hands.map(() => ({ equity: 50, wins: 1, ties: 0, total: 2 })); } },
+      '../../../src/lib/mcp/mcpServer.mjs': { normalizeCardGroup: (value) => (typeof value === 'string' && value ? [value] : []) },
+    },
+  });
+  const many = fakeRes();
+  await odds.default(fakeReq({ method: 'POST', body: { hands: Array.from({ length: 11 }, () => 'AhKd') } }), many);
+  assert.equal(many.statusCode, 400);
+  assert.equal(oddsRuns, 0, 'no simulation was run');
+  const two = fakeRes();
+  await odds.default(fakeReq({ method: 'GET', query: { hands: 'AhKd;QcQd' } }), two);
+  assert.equal(two.statusCode, 200, JSON.stringify(two.body));
+  assert.equal(two.body.seats.length, 2);
 });
