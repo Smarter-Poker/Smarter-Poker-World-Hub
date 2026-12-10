@@ -270,7 +270,11 @@ export default async function handler(req, res) {
           // Format response with rankings
           const rankings = activeLeaderboard.map((entry, index) => ({
               rank: index + 1,
-              userId: entry.user_id,
+              // A signed-out answer is public and CDN-cached. It carried
+              // every ranked player's account id beside their username
+              // (2026-12-10, WH-D6). Pages use the id only to mark the
+              // signed-in viewer's own row, so only a signed-in caller gets it.
+              ...(viewer ? { userId: entry.user_id } : {}),
               username: profilesMap[entry.user_id]?.username || 'Anonymous',
               avatarUrl: profilesMap[entry.user_id]?.avatar_url,
               accuracy: entry.accuracy,

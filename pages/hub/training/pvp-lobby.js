@@ -723,10 +723,10 @@ export default function PvPLobbyPage() {
                   const playerA = blitzState.leaderboard?.[seedA];
                   const playerB = blitzState.leaderboard?.[seedB];
                   const labelA = playerA
-                    ? `#${seedA + 1} ${playerA.username || `Player ${String(playerA.user_id).slice(0, 6)}`} (${playerA.elo_rating})`
+                    ? `#${seedA + 1} ${playerA.username || (playerA.user_id ? `Player ${String(playerA.user_id).slice(0, 6)}` : 'Player')} (${playerA.elo_rating})`
                     : `Open Seed #${seedA + 1}`;
                   const labelB = playerB
-                    ? `#${seedB + 1} ${playerB.username || `Player ${String(playerB.user_id).slice(0, 6)}`} (${playerB.elo_rating})`
+                    ? `#${seedB + 1} ${playerB.username || (playerB.user_id ? `Player ${String(playerB.user_id).slice(0, 6)}` : 'Player')} (${playerB.elo_rating})`
                     : `Open Seed #${seedB + 1}`;
                   return (
                     <div
@@ -867,8 +867,8 @@ export default function PvPLobbyPage() {
                 <strong style={{ fontSize: 13 }}>Top Ranked GTO Blitz Players</strong>
                 <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
                   {blitzState.leaderboard.slice(0, 5).map((row, idx) => (
-                    <div key={row.user_id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.5)' }}>
-                      <span>#{idx + 1} · {row.username || `Player ${String(row.user_id).slice(0, 8)}`}</span>
+                    <div key={row.user_id || `rank-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.5)' }}>
+                      <span>#{idx + 1} · {row.username || (row.user_id ? `Player ${String(row.user_id).slice(0, 8)}` : 'Player')}</span>
                       <strong>{row.elo_rating} Elo ({row.wins}W-{row.losses}L)</strong>
                     </div>
                   ))}

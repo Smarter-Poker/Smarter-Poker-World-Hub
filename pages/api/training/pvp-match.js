@@ -325,11 +325,23 @@ export default async function handler(req, res) {
         if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       }
 
+      // A signed-out answer is public and CDN-cached, and it carried every
+      // listed player's account id (open-room hosts and the top 25 ratings)
+      // next to their username (2026-12-10, WH-D6). The lobby page uses those
+      // ids only to tell a signed-in viewer which room is their own, so a
+      // signed-out caller gets the same rows without them.
+      const signedIn = Boolean(user?.id);
+      const publicOpenRooms = signedIn
+        ? openRooms
+        : openRooms.map(({ challenger_id: _challengerId, ...room }) => room);
+      const publicLeaderboard = signedIn
+        ? leaderboard
+        : leaderboard.map(({ user_id: _userId, ...row }) => row);
       return res.status(200).json({
         success: true,
-        authenticated: Boolean(user?.id),
-        openRooms,
-        leaderboard,
+        authenticated: signedIn,
+        openRooms: publicOpenRooms,
+        leaderboard: publicLeaderboard,
         viewerRating: Array.isArray(myRatingRes.data) && myRatingRes.data[0]
           ? myRatingRes.data[0]
           : (user?.id ? { user_id: user.id, elo_rating: 1200, matches_played: 0, wins: 0, losses: 0, draws: 0 } : null),

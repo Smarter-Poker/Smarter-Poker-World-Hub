@@ -30,6 +30,76 @@ venuesList.forEach(v => { if (v.id && v.name) venueNameMap[String(v.id)] = v.nam
 const PUBLIC_LIVE_GAME_COLUMNS =
     'id, venue_id, game_type, stakes, table_count, wait_time, game_quality, notes, confirmation_count, is_active, created_at, expires_at';
 
+export const LIVE_GAME_REPORT_LIMITS = Object.freeze({
+    gameType: 40, stakes: 40, notes: 500, maxTables: 50, maxWaitMinutes: 720,
+});
+
+// Printable text only: control characters and the bidirectional and
+// zero-width format characters are removed, runs of whitespace become one space.
+function cleanReportText(value) {
+    return String(value)
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function wholeNumber(value) {
+    if (typeof value === 'number') return Number.isInteger(value) ? value : NaN;
+    if (typeof value === 'string' && /^\d{1,9}$/.test(value.trim())) return Number(value.trim());
+    return NaN;
+}
+
+/**
+ * The one reader of a live game report body. Returns either { error } or the
+ * exact values that will be stored. Nothing outside this shape reaches the row.
+ */
+export function parseLiveGameReport(body) {
+    const b = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+    const L = LIVE_GAME_REPORT_LIMITS;
+    if (b.venue_id === undefined || b.venue_id === null || b.venue_id === ''
+        || b.game_type === undefined || b.game_type === null || b.game_type === ''
+        || b.stakes === undefined || b.stakes === null || b.stakes === '') {
+        return { error: 'Missing required fields: venue_id, game_type, stakes' };
+    }
+    const venueId = wholeNumber(b.venue_id);
+    if (!Number.isInteger(venueId) || venueId < 1 || venueId > 2147483647) {
+        return { error: 'venue_id must be a valid positive integer' };
+    }
+    if (typeof b.game_type !== 'string' || typeof b.stakes !== 'string') {
+        return { error: 'game_type and stakes must be text' };
+    }
+    const gameType = cleanReportText(b.game_type);
+    const stakes = cleanReportText(b.stakes);
+    if (!gameType || gameType.length > L.gameType || !/^[A-Za-z0-9][A-Za-z0-9 .,'&+()\/-]*$/.test(gameType)) {
+        return { error: `game_type must be a game name of at most ${L.gameType} characters` };
+    }
+    if (!stakes || stakes.length > L.stakes || !/^[A-Za-z0-9$\u00a3\u20ac][A-Za-z0-9 $\u00a3\u20ac.,+()\/-]*$/.test(stakes)) {
+        return { error: `stakes must be a stakes label of at most ${L.stakes} characters` };
+    }
+    let tableCount = 1;
+    if (b.table_count !== undefined && b.table_count !== null && b.table_count !== '') {
+        tableCount = wholeNumber(b.table_count);
+        if (!Number.isInteger(tableCount) || tableCount < 1 || tableCount > L.maxTables) {
+            return { error: `table_count must be a whole number from 1 to ${L.maxTables}` };
+        }
+    }
+    let waitTime = null;
+    if (b.wait_time !== undefined && b.wait_time !== null && b.wait_time !== '') {
+        waitTime = wholeNumber(b.wait_time);
+        if (!Number.isInteger(waitTime) || waitTime < 0 || waitTime > L.maxWaitMinutes) {
+            return { error: `wait_time must be whole minutes from 0 to ${L.maxWaitMinutes}` };
+        }
+    }
+    let notes = null;
+    if (b.notes !== undefined && b.notes !== null && b.notes !== '') {
+        if (typeof b.notes !== 'string') return { error: 'notes must be text' };
+        const cleaned = cleanReportText(b.notes);
+        if (cleaned.length > L.notes) return { error: `notes must be at most ${L.notes} characters` };
+        notes = cleaned || null;
+    }
+    return { venue_id: venueId, game_type: gameType, stakes, table_count: tableCount, wait_time: waitTime, notes };
+}
+
 function enrichGamesWithVenue(games) {
   return (games || []).map(g => ({
     ...g,
@@ -63,16 +133,29 @@ try {
         /* removed duplicate authUser */
         if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 
-        const { venue_id, game_type, stakes, table_count, wait_time, notes } = req.body;
-        const user_id = authUser.id;
-
-        if (!venue_id || !game_type || !stakes) {
-          return res.status(400).json({ success: false, error: 'Missing required fields: venue_id, game_type, stakes' });
+        // Every field of a report is validated and bounded here (2026-12-10,
+        // WH-D6). The route used to store game_type, stakes, notes and
+        // wait_time exactly as sent, for any venue number, and publish them on
+        // the venue page and the Near Me feed. Any signed-in player may still
+        // report a game at any listed room: that product rule is unchanged.
+        const report = parseLiveGameReport(req.body);
+        if (report.error) {
+          return res.status(400).json({ success: false, error: report.error });
         }
+        const user_id = authUser.id;
+        const venueIdNum = report.venue_id;
 
-        const venueIdNum = parseInt(venue_id, 10);
-        if (isNaN(venueIdNum) || venueIdNum < 1) {
-          return res.status(400).json({ success: false, error: 'venue_id must be a valid positive integer' });
+        const { data: venueRow, error: venueErr } = await getSupabase()
+          .from('poker_venues')
+          .select('id')
+          .eq('id', venueIdNum)
+          .maybeSingle();
+        if (venueErr) {
+          console.warn('Error checking live game venue:', venueErr?.message || venueErr);
+          return res.status(503).json({ success: false, error: 'Live game reports are temporarily unavailable' });
+        }
+        if (!venueRow) {
+          return res.status(404).json({ success: false, error: 'Venue not found' });
         }
 
         const now = new Date();
@@ -81,23 +164,19 @@ try {
         const insertData = {
           venue_id: String(venueIdNum),
           user_id,
-          game_type,
-          stakes,
-          table_count: table_count || 1,
+          game_type: report.game_type,
+          stakes: report.stakes,
+          table_count: report.table_count,
           created_at: now.toISOString(),
           expires_at: expiresAt.toISOString(),
         };
-        if (wait_time !== undefined && wait_time !== null) {
-          insertData.wait_time = wait_time;
-        }
-        if (notes !== undefined && notes !== null) {
-          insertData.notes = notes;
-        }
+        if (report.wait_time !== null) insertData.wait_time = report.wait_time;
+        if (report.notes !== null) insertData.notes = report.notes;
 
         const { data, error } = await getSupabase()
           .from('live_games')
           .insert(insertData)
-          .select()
+          .select(PUBLIC_LIVE_GAME_COLUMNS)
           .maybeSingle();
 
         if (error) {

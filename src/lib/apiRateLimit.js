@@ -220,3 +220,52 @@ export async function applyDurableRateLimit(supabase, res, {
     }
     return true;
 }
+
+// ── Durable cap for writes that take signed-out callers (2026-12-10, WH-D6) ──
+// The in-memory buckets above live in one serverless instance: a new instance
+// starts every caller at zero, so on their own they do not bound how many rows
+// a signed-out caller can add to a first-party table. These two helpers put
+// the same durable counter the paid routes use (check_rate_limit_strict) in
+// front of such a write, without answering for the route: the caller decides
+// what "over the cap" looks like (for telemetry: the row is not recorded and
+// the page is not sent an error).
+
+/**
+ * A stable, non-reversible name for the network address a request came from,
+ * for use inside a durable rate-limit key. The address itself is never stored:
+ * the key carries an HMAC of it under a server secret (INTERNAL_SSR_TOKEN, or
+ * CRON_SECRET), so a reader of rate_limit_buckets cannot list addresses.
+ * Returns null when no secret of usable length is set or the runtime has no
+ * node:crypto; callers treat null as "cannot count", which is the refusing side.
+ */
+export function durableCallerKey(req) {
+    const crypto = nodeCrypto();
+    const secret = process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET || '';
+    if (!crypto || secret.length < 16) return null;
+    const address = getIpIdentifier(req);
+    return 'a:' + crypto.createHmac('sha256', secret).update('sp-durable-caller:v1:' + address).digest('hex').slice(0, 32);
+}
+
+/**
+ * Count one hit against a durable key. True only when the database counted the
+ * hit and it is inside the cap. Every other outcome (no client, no key, a
+ * database error, a thrown call, over the cap) is false. Never writes to res.
+ */
+export async function durableRateLimitAllows(supabase, { key, max = 30, windowSeconds = 60 } = {}) {
+    if (!supabase || !key) return false;
+    try {
+        const { data, error } = await supabase.rpc('check_rate_limit_strict', {
+            p_key: String(key).slice(0, 240),
+            p_limit: Math.max(1, Math.trunc(max)),
+            p_window_seconds: Math.max(1, Math.trunc(windowSeconds)),
+        });
+        if (error) {
+            console.warn('[RateLimit] Durable authority failed closed:', error.message);
+            return false;
+        }
+        return data === true;
+    } catch (err) {
+        console.warn('[RateLimit] Durable authority failed closed:', err?.message || err);
+        return false;
+    }
+}
