@@ -1580,7 +1580,7 @@ function HandOfTheMonthLayout({ page, issueMeta, mode }) {
         return (
             <Frame page={page} issueMeta={issueMeta} mode={mode} section="Hand Of The Month">
                 <div className="spm-hypo" role="note">
-                    <b>{label}</b> A spot we built for study. It is not a real hand and names no real player.
+                    <b>{label}</b> A Spot We Built For Study. It Is Not A Real Hand And Names No Real Player.
                 </div>
                 <SectionHead kicker={`Hand Of The Month • ${label}`} headline={page?.headline} size="md" deck={page?.subheadline} />
                 <div className="spm-hand-hero">

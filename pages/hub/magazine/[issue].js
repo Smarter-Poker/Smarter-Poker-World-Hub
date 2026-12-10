@@ -785,7 +785,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, i
                 >
                     Reveal The Answer
                     <span style={{ display: 'block', marginTop: '4px', fontSize: '13px', fontWeight: 600, color: '#9fb3c8' }}>
-                        Make your pick in the hand above first.
+                        Make Your Pick In The Hand Above First.
                     </span>
                 </button>
             )}
