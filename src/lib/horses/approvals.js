@@ -60,6 +60,7 @@
  */
 import { ApiError, requestIdOf } from './apiEnvelope.js';
 import { enumOf, money2dp, text, uuid } from './validate.js';
+import { MINT_SINGLE_OPERATION_CAPS } from './mintCaps.js';
 import { FLEET_POLICY_SCOPES, validateFleetPolicyPatch } from './fleetPolicy.js';
 
 /** ca_operator_approvals.kind. The last two exist for phases that wire them. */
@@ -475,6 +476,13 @@ function fundClubValidator(payload, opId) {
       },
       summary: { kind: 'fund_club', clubId, amount, opId: key.opId, chipRequestId: requestId },
     };
+  }
+  // The direct funding door is a chip mint: the same single-operation ceiling
+  // the route applies before it raises the approval, checked again where the
+  // approved request is run (an approval stored before the ceiling existed
+  // must not run over it).
+  if (amount > MINT_SINGLE_OPERATION_CAPS.chips) {
+    return refuse('payload_amount_over_cap', 'The Stored Request Is Over The Single-Operation Cap');
   }
   return {
     ok: true,

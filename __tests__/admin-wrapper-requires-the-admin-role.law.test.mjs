@@ -126,7 +126,8 @@ const HANDLER_AUTHORISED = Object.freeze({
   },
 });
 
-const TOMBSTONES = new Set(['pages/api/admin/exec-sql.js']);
+// emergency-cleanup: retired to a 410 tombstone on 2026-12-10 (lane WH-D5).
+const TOMBSTONES = new Set(['pages/api/admin/exec-sql.js', 'pages/api/admin/emergency-cleanup.js']);
 
 function listFiles(dir) {
   const out = [];
@@ -364,7 +365,7 @@ test('only the exact opt-out relaxes the rule: a misspelt option is the strict r
 // ------------------------------------------------------------------ 2 and 3. every real route
 
 test('every wrapped route admits its legitimate callers, and every route off the list refuses a non-admin before its handler runs (FAILS on the code before the fix)', async () => {
-  assert.ok(WRAPPED_ROUTES.length >= 47, `expected the admin and clawbot routes, found ${WRAPPED_ROUTES.length}`);
+  assert.ok(WRAPPED_ROUTES.length >= 46, `expected the admin and clawbot routes, found ${WRAPPED_ROUTES.length}`);
   await withEnv(ENV, async () => {
     _setAdminSecondFactorDepsForTests(guardDeps());
     try {
@@ -417,10 +418,12 @@ test('every wrapped route admits its legitimate callers, and every route off the
           );
         }
       }
-      assert.ok(strictRoutes.length >= 34, `most routes are strict, found ${strictRoutes.length}`);
+      assert.ok(strictRoutes.length >= 33, `most routes are strict, found ${strictRoutes.length}`);
       assert.ok(strictRoutes.includes('pages/api/admin/users/delete-gdpr.js'));
       assert.ok(strictRoutes.includes('pages/api/admin/venue-contributions.js'));
-      assert.ok(strictRoutes.includes('pages/api/admin/emergency-cleanup.js'));
+      // emergency-cleanup was retired to a 410 tombstone on 2026-12-10 (lane WH-D5).
+      assert.ok(!strictRoutes.includes('pages/api/admin/emergency-cleanup.js'));
+      assert.ok(strictRoutes.includes('pages/api/admin/load-test.js'));
     } finally {
       _setAdminSecondFactorDepsForTests(null);
     }
