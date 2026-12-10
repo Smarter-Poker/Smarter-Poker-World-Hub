@@ -89,8 +89,21 @@ export function createInMemorySupabase({
   // next write attempts return, in order, before writes succeed again. Used to
   // replay a deadlock (40P01) or a hard constraint failure at the boundary.
   writeFaults = {},
+  // The level the stand-in player has unlocked in every game when no
+  // training_progress rows are seeded. Production holds a scored attempt to
+  // training_progress.authority_level (fn_start_training_attempt_v2, and the
+  // shared delivery's assertTrainingAttemptLevelUnlocked); this player has
+  // passed every level unless a test says otherwise.
+  unlockedLevel = 12,
 } = {}) {
   const tables = new Map(Object.entries(seededTables).map(([name, rows]) => [name, structuredClone(rows)]));
+  const progressSeeded = Object.hasOwn(seededTables, 'training_progress');
+  const unlockedLevelFor = (userId, gameId) => {
+    if (!progressSeeded) return unlockedLevel;
+    const row = (tables.get('training_progress') || [])
+      .find((candidate) => candidate.user_id === userId && candidate.game_id === gameId);
+    return Math.max(1, Number(row?.authority_level) || 1);
+  };
   const attemptsBySession = new Map();
   const pendingWriteFaults = new Map(Object.entries(writeFaults).map(([name, faults]) => [name, [...faults]]));
   const calls = { rpc: [], catalogRequests: [], catalogPages: 0, writes: [] };
@@ -139,6 +152,13 @@ export function createInMemorySupabase({
     return builder(() => {
       if (name === SOLVER_CANDIDATE_RPC) return solverCandidates(params);
       if (name === 'fn_start_training_attempt_v2') {
+        // As the database: campaign, custom and daily attempts without a
+        // parent start no higher than the unlocked level.
+        if (!params.p_parent_attempt_id
+          && ['campaign', 'custom', 'daily'].includes(String(params.p_session_kind).toLowerCase())
+          && Number(params.p_level) > unlockedLevelFor(params.p_user_id, String(params.p_game_id).trim())) {
+          return { data: { success: false, status: 403, code: 'TRAINING_ATTEMPT_LEVEL_LOCKED', error: 'This Training level has not been unlocked.' }, error: null };
+        }
         const key = JSON.stringify([params.p_user_id, params.p_client_nonce]);
         if (!attemptsBySession.has(key)) attemptsBySession.set(key, randomUUID());
         return { data: { success: true, attemptId: attemptsBySession.get(key) }, error: null };
@@ -190,6 +210,11 @@ export function createInMemorySupabase({
         }
         const returned = state.single ? written[0] ?? null : written;
         return { data: state.returning ? structuredClone(returned) : null, error: null };
+      }
+      if (tableName === 'training_progress' && !progressSeeded) {
+        // An unseeded stand-in answers the unlocked level for any player/game.
+        const row = { authority_level: unlockedLevel };
+        return { data: state.single ? row : [row], error: null };
       }
       let selected = rows.filter(matches);
       if (state.order) {
