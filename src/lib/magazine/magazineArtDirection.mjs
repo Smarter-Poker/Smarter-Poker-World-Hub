@@ -146,6 +146,18 @@ export function captionFromItem(it) {
     return `${words.slice(0, 40).join(' ').replace(/[,;:]$/, '')}.`;
 }
 
+/**
+ * A video frame's caption is a sentence that names the video and its maker,
+ * never the bare video title, which reads as a second headline (benchmark
+ * rule 16 and the copy desk: captions are sentences).
+ */
+export function videoFrameCaption(it) {
+    const title = stripMagazineDashes(String(it?.headline || it?.title || '')).replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '');
+    const maker = stripMagazineDashes(String(it?.sourceName || it?.byline || '')).replace(/\s+/g, ' ').trim();
+    if (!title) return '';
+    return maker ? `A frame from ${maker}'s video, ${title}.` : `A frame from the video ${title}.`;
+}
+
 function buildPhotoLedger(vaultItems = []) {
     const info = new Map();
     for (const row of Array.isArray(vaultItems) ? vaultItems : []) {
@@ -277,7 +289,7 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
                     url: it.imageUrl,
                     master: it.masterImageUrl || it.imageUrl,
                     role: 'video',
-                    caption: stripMagazineDashes(it.headline || it.title || ''),
+                    caption: videoFrameCaption(it),
                     credit: stripMagazineDashes(String(it.sourceName || it.byline || '')).trim(),
                     leadItemIndex: idx,
                 });
