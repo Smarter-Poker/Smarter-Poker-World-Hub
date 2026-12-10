@@ -24,6 +24,7 @@ import {
     formatPeriodLabel,
     isMagazineFallbackImageUrl,
     magazineContinuedLabel,
+    magazineScreenImageUrl,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
 
@@ -42,7 +43,15 @@ const LOGO_LIGHT = WORDMARK;
  */
 export function handleMagazineImageError(e) {
     const el = e?.currentTarget;
-    if (!el || el.dataset.fb) return;
+    if (!el) return;
+    // An optimized copy that fails falls back to the original file once before
+    // the figure is given up, so an optimizer outage never blanks the issue.
+    if (el.dataset.raw && !el.dataset.rawTried) {
+        el.dataset.rawTried = '1';
+        el.src = el.dataset.raw;
+        return;
+    }
+    if (el.dataset.fb) return;
     el.dataset.fb = '1';
     const figure = typeof el.closest === 'function' ? el.closest('[data-spm-figure]') : null;
     if (figure) {
@@ -218,10 +227,14 @@ function isRedCard(card) {
 /* Building blocks                                                     */
 /* ------------------------------------------------------------------ */
 
-function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800 }) {
+function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800, priority = false }) {
+    // Screen pages show the optimized AVIF or WebP copy; print keeps the master file.
+    const shown = isPrint(mode) ? src : magazineScreenImageUrl(src);
     return (
         <img
-            src={src}
+            src={shown}
+            data-raw={shown !== src ? src : undefined}
+            fetchPriority={priority && !isPrint(mode) ? 'high' : undefined}
             alt={alt}
             width={width}
             height={height}
@@ -418,7 +431,7 @@ function Frame({ page, issueMeta, mode, section, fitMin, children }) {
     return (
         <div className="spm-frame">
             <header className="spm-runhead">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-runhead__section">{label}</span>
             </header>
             <div className="spm-body" data-spm-fit-min={fitMin ? String(fitMin) : undefined}>
@@ -459,16 +472,16 @@ function Briefs({ items, mode, grid = false, fill = false }) {
                     >
                         {thumb ? (
                             <div className="spm-brief__thumb" data-spm-figure="1">
-                                <MagImg src={thumb} alt={cleanText(it.headline || it.title)} mode={mode} />
+                                <MagImg src={thumb} alt="" mode={mode} />
                             </div>
                         ) : null}
                         <div>
                             {it.badge ? <div className="spm-kicker spm-kicker--sm">{cleanText(it.badge)}</div> : null}
-                            <h4 className="spm-brief__title">
+                            <h3 className="spm-brief__title">
                                 <MagLink href={it.url} mode={mode}>
                                     {cleanText(it.headline || it.title)}
                                 </MagLink>
-                            </h4>
+                            </h3>
                             {it.summary ? <p className="spm-brief__text">{cleanText(it.summary)}</p> : null}
                             {meta.length ? <div className="spm-brief__source">{meta.join(' • ')}</div> : null}
                         </div>
@@ -546,7 +559,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
         <>
             {hero ? (
                 <div className="spm-bleed" data-spm-figure="1">
-                    <MagImg src={hero} alt={headline} mode={mode} />
+                    <MagImg src={hero} alt={headline} mode={mode} priority />
                 </div>
             ) : null}
             <div className="spm-shade-top" />
@@ -851,7 +864,7 @@ function CaptureTheMomentLayout({ page, mode }) {
             <div className="spm-shade-top" style={{ height: '22%' }} />
             <div className="spm-shade-bottom" style={{ height: '66%' }} />
             <div className="spm-overlay-head">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-kicker">Capture The Moment</span>
             </div>
             <div className="spm-overlay-story">

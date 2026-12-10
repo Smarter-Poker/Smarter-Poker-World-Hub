@@ -15,6 +15,7 @@ import {
     MAGAZINE_TOC_GROUPS,
     currentIssuePeriod,
     formatPeriodLabel,
+    magazineScreenImageUrl,
     normalizeIssueManifest,
     stripMagazineDashes,
 } from '../../../src/lib/magazine/magazineSchema.mjs';
@@ -273,7 +274,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                 <meta key="og-image" property="og:image" content={ogImageUrl} />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-title" name="twitter:title" content={pageTitle} />
-                <meta key="twitter-description" property="twitter:description" content={pageDesc} />
+                <meta key="twitter-description" name="twitter:description" content={pageDesc} />
                 <meta key="twitter-image" name="twitter:image" content={ogImageUrl} />
                 <link
                     key="magazine-rss"
@@ -397,7 +398,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                             Smarter.Poker Magazine
                         </h1>
                         <p style={{ margin: 0, color: '#9fb3c8', fontSize: '15px', lineHeight: 1.6, maxWidth: '780px' }}>
-                            {MAGAZINE_TAGLINE}. Flip Through Full 44-Page Two-Page Spreads Online, Switch To Clean Mobile Reading, Or Export Commercial 8.375&quot; &times; 10.875&quot; Print Sheets With Scannable Table QR Codes.
+                            {MAGAZINE_TAGLINE}. Turn The Pages Like A Print Magazine, Switch To Reader View For Easy Reading On A Phone, Or Download The Whole Issue As A PDF.
                         </p>
                     </header>
 
@@ -476,7 +477,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                         borderRadius: 0,
                                     }}
                                 >
-                                    {`${currentHero?.pageCount || 44} Pages \u2022 Saddle-Stitch Print Spec`}
+                                    {`${currentHero?.pageCount || 44} Pages \u2022 Monthly Issue`}
                                 </span>
                             </div>
 
@@ -555,7 +556,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 borderRadius: 0,
                                             }}
                                         >
-                                            Open Two-Page Flipbook &rarr;
+                                            Read The Issue &rarr;
                                         </Link>
                                         <Link
                                             href={`/hub/magazine/${currentHero.slug}${readerSuffix}`}
@@ -573,7 +574,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 borderRadius: 0,
                                             }}
                                         >
-                                            Clean Mobile Reader
+                                            Reader View
                                         </Link>
                                         <a
                                             href={`/api/news/magazine-pdf?issue=${encodeURIComponent(currentHero.slug)}&download=1${isPreviewOnly ? '&preview=1' : ''}`}
@@ -609,7 +610,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 borderRadius: 0,
                                             }}
                                         >
-                                            Print-Ready Sheet View
+                                            Print Edition
                                         </Link>
                                     </>
                                 ) : (
@@ -871,7 +872,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 style={{ display: 'block', position: 'relative', background: '#05070a' }}
                                             >
                                                 <img
-                                                    src={iss.coverImageUrl || FALLBACK_MAGAZINE_IMAGE}
+                                                    src={magazineScreenImageUrl(iss.coverImageUrl, 640) || FALLBACK_MAGAZINE_IMAGE}
                                                     alt={iss.title}
                                                     width={330}
                                                     height={428}

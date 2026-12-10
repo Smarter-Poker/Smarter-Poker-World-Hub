@@ -5,9 +5,11 @@
  * using `jspdf` and pure-vector ISO/IEC 18004 QR matrices from `qrcode/lib/core/qrcode.js`.
  *
  * Security & Print Guarantees:
- *   - Strict SSRF allowlist on optional cover image embedding: ONLY fetches `https:`
+ *   - Strict SSRF allowlist on cover and page photo embedding: ONLY fetches `https:`
  *     objects inside `*.supabase.co/storage/v1/object/public/magazine-assets/` with a
  *     3-second timeout, manual redirect rejection, and JPEG signature validation.
+ *   - Photos keep their own aspect ratio (cropped to fill, never stretched), each
+ *     prints once, and body copy shrinks to fit or ends on a whole sentence.
  *   - Zero yellow/purple hexes (Vanguard `#05070a`, `#0b1520`, `#102131`, `#4fc1b3`, `#60a5fa`, `#ffffff`).
  *   - Zero em/en dashes and zero `$` currency symbols on Club Arena / Kings Club chip prizes.
  *   - Pure vector QR codes drawn module-by-module via `doc.rect(...)` on every page.
@@ -144,6 +146,100 @@ export function isAllowedMagazineAssetImageUrl(rawUrl) {
     } catch {
         return false;
     }
+}
+
+/**
+ * Reads the pixel size from a JPEG's start-of-frame marker, so a photo is placed
+ * at its own shape and never stretched. Returns null when no frame header is found.
+ */
+export function jpegPixelSize(buf) {
+    if (!buf || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+    let i = 2;
+    while (i + 9 < buf.length) {
+        if (buf[i] !== 0xff) {
+            i += 1;
+            continue;
+        }
+        const marker = buf[i + 1];
+        if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+            i += 2;
+            continue;
+        }
+        const len = (buf[i + 2] << 8) + buf[i + 3];
+        const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+        if (isSof) {
+            const height = (buf[i + 5] << 8) + buf[i + 6];
+            const width = (buf[i + 7] << 8) + buf[i + 8];
+            return width > 0 && height > 0 ? { width, height } : null;
+        }
+        if (len < 2) return null;
+        i += 2 + len;
+    }
+    return null;
+}
+
+async function fetchAllowlistedJpeg(rawUrl, fetchImpl = fetch) {
+    const dataUri = await fetchAllowlistedJpegDataUri(rawUrl, fetchImpl);
+    if (!dataUri) return null;
+    const buf = Buffer.from(dataUri.slice(dataUri.indexOf(',') + 1), 'base64');
+    const size = jpegPixelSize(buf);
+    if (!size) return null;
+    return { dataUri, ...size };
+}
+
+/**
+ * The page photo the PDF prints: a real photograph (imageRole "photo") from the
+ * magazine's own storage, never a generated plate or site art. The cover's photo
+ * comes from its own path.
+ */
+export function pdfPagePhotoUrl(page) {
+    if (!page || String(page.imageRole || '') !== 'photo') return '';
+    const url = String(page.imageUrl || page.masterImageUrl || '').trim();
+    return isAllowedMagazineAssetImageUrl(url) ? url : '';
+}
+
+/**
+ * Fetches every printable page photo once, a few at a time.
+ * Returns a Map of url to { dataUri, width, height }.
+ */
+export async function fetchMagazinePagePhotos(pages, fetchImpl = fetch, concurrency = 6) {
+    const urls = [...new Set((Array.isArray(pages) ? pages : []).map(pdfPagePhotoUrl).filter(Boolean))];
+    const out = new Map();
+    let next = 0;
+    const worker = async () => {
+        while (next < urls.length) {
+            const url = urls[next];
+            next += 1;
+            const img = await fetchAllowlistedJpeg(url, fetchImpl);
+            if (img) out.set(url, img);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, urls.length)) }, worker));
+    return out;
+}
+
+/**
+ * Draws a photo filling the box at its own aspect ratio, cropping the overflow
+ * (object-fit: cover), so nothing in the PDF is ever stretched.
+ */
+function drawPhotoCover(doc, img, x, y, w, h) {
+    const imgAspect = img.width / img.height;
+    const boxAspect = w / h;
+    let drawW = w;
+    let drawH = h;
+    if (imgAspect > boxAspect) {
+        drawW = h * imgAspect;
+    } else {
+        drawH = w / imgAspect;
+    }
+    const dx = x - (drawW - w) / 2;
+    const dy = y - (drawH - h) / 2;
+    doc.saveGraphicsState();
+    doc.rect(x, y, w, h, null);
+    doc.clip();
+    doc.discardPath();
+    doc.addImage(img.dataUri, 'JPEG', dx, dy, drawW, drawH, undefined, 'MEDIUM');
+    doc.restoreGraphicsState();
 }
 
 async function fetchAllowlistedJpegDataUri(rawUrl, fetchImpl = fetch) {
@@ -307,13 +403,13 @@ function drawInteriorChrome(doc, page, issueMeta, darkPage = false) {
     doc.text(rightFolio, PAGE_W - MARGIN_X, PAGE_H - 0.3, { align: 'right' });
 }
 
-function renderFrontCoverPdfPage(doc, page, issueMeta, coverJpegDataUri) {
+function renderFrontCoverPdfPage(doc, page, issueMeta, coverPhoto) {
     setFill(doc, RGB.obsidian);
     doc.rect(0, 0, PAGE_W, PAGE_H, 'F');
 
-    if (coverJpegDataUri) {
+    if (coverPhoto) {
         try {
-            doc.addImage(coverJpegDataUri, 'JPEG', 0, 1.85, PAGE_W, 5.25);
+            drawPhotoCover(doc, coverPhoto, 0, 1.85, PAGE_W, 5.25);
         } catch {
             // Graceful vector fallback below if image decode fails
             setFill(doc, RGB.navyDark);
@@ -877,7 +973,86 @@ function renderQuizPdfPage(doc, page, issueMeta) {
     });
 }
 
-function renderItemsOrFeaturePdfPage(doc, page, issueMeta) {
+const BODY_FONT_STEPS = [10.8, 10.2, 9.6, 9.0, 8.6];
+const BODY_BOTTOM_LIMIT = PAGE_H - 2.15;
+
+/** Cuts text back to its last whole sentence that fits in maxLines, or '' if none does. */
+export function lastWholeSentencesThatFit(doc, text, maxWidth, maxLines) {
+    const sentences = String(text || '').match(/[\s\S]*?[.!?]+["')\]]*(?=\s|$)\s*/g) || [];
+    let kept = '';
+    for (const sentence of sentences) {
+        const candidate = `${kept}${sentence}`.trim();
+        if (doc.splitTextToSize(candidate, maxWidth).length > maxLines) break;
+        kept = `${candidate} `;
+    }
+    return kept.trim();
+}
+
+/**
+ * Lays the body paragraphs into the space left on the page. It steps the type
+ * size down until every paragraph fits; at the smallest size it ends on the
+ * last whole sentence that fits, never mid-sentence. Returns the new y and
+ * whether every paragraph was printed whole.
+ */
+function drawBodyParagraphsToFit(doc, paragraphs, y, reserveIn = 0) {
+    const clean = paragraphs.map((para) => toPdfSafeText(para)).filter(Boolean);
+    const room = BODY_BOTTOM_LIMIT - y;
+    const measure = (size) => {
+        doc.setFontSize(size);
+        const lh = size * 0.0185;
+        let total = 0;
+        for (const para of clean) total += doc.splitTextToSize(para, CONTENT_W).length * lh + 0.18;
+        return { lh, total };
+    };
+    let chosen = null;
+    for (const reserve of [reserveIn, 0]) {
+        for (const size of BODY_FONT_STEPS) {
+            const { lh, total } = measure(size);
+            if (total <= room - reserve) {
+                chosen = { size, lh };
+                break;
+            }
+        }
+        if (chosen) break;
+    }
+    const size = chosen ? chosen.size : BODY_FONT_STEPS[BODY_FONT_STEPS.length - 1];
+    doc.setFontSize(size);
+    const lh = size * 0.0185;
+    let complete = true;
+    for (const para of clean) {
+        const lines = doc.splitTextToSize(para, CONTENT_W);
+        const linesLeft = Math.floor((BODY_BOTTOM_LIMIT - (y + 0.06)) / lh);
+        if (lines.length <= linesLeft) {
+            y = drawWrappedLines(doc, para, MARGIN_X, y + 0.06, CONTENT_W, lh, lines.length) + 0.12;
+            continue;
+        }
+        complete = false;
+        const partial = linesLeft > 0 ? lastWholeSentencesThatFit(doc, para, CONTENT_W, linesLeft) : '';
+        if (partial) {
+            y = drawWrappedLines(doc, partial, MARGIN_X, y + 0.06, CONTENT_W, lh, linesLeft) + 0.12;
+        }
+        break;
+    }
+    return { y, complete };
+}
+
+/** A photo band with its caption and credit under it. Returns the y below it. */
+function drawPagePhotoBand(doc, page, photo, y, heightIn, darkPage) {
+    drawPhotoCover(doc, photo, MARGIN_X, y, CONTENT_W, heightIn);
+    let below = y + heightIn;
+    const caption = toPdfSafeText(page?.imageCaption);
+    const credit = toPdfSafeText(page?.imageCredit);
+    const line = [caption, credit ? `Photo: ${credit}` : ''].filter(Boolean).join(' ');
+    if (line) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.4);
+        setTextRgb(doc, darkPage ? RGB.slateMuted : RGB.slateBody);
+        below = drawWrappedLines(doc, line, MARGIN_X, below + 0.16, CONTENT_W, 0.13, 2);
+    }
+    return below + 0.08;
+}
+
+function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     const kind = String(page?.kind || '');
     const isDarkSpread =
         kind === 'house_promo_spread' ||
@@ -925,6 +1100,17 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta) {
     const paragraphs = Array.isArray(page?.paragraphs) ? page.paragraphs : [];
     const stats = Array.isArray(page?.stats) ? page.stats : [];
 
+    if (photo) {
+        const isMoment = kind === 'capture_the_moment_left' || kind === 'capture_the_moment_right';
+        const isList = items.length > 0 && paragraphs.length === 0;
+        const bandH = isMoment ? 5.2 : isList ? 2.1 : 2.7;
+        try {
+            y = drawPagePhotoBand(doc, page, photo, y + 0.04, bandH, isDarkSpread);
+        } catch {
+            // A photo that will not decode leaves the text page as it was.
+        }
+    }
+
     if (items.length > 0 && paragraphs.length === 0) {
         for (const item of items.slice(0, 6)) {
             if (y > PAGE_H - 1.95) break;
@@ -965,14 +1151,12 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta) {
         }
     } else {
         doc.setFont('times', 'normal');
-        doc.setFontSize(10.8);
         setTextRgb(doc, isDarkSpread ? RGB.white : RGB.slateInk);
-        for (const para of paragraphs.slice(0, 6)) {
-            if (y > PAGE_H - 2.15) break;
-            y = drawWrappedLines(doc, para, MARGIN_X, y + 0.06, CONTENT_W, 0.2, 8) + 0.12;
-        }
+        const reserve = (page?.pullQuote ? 0.96 : 0) + (stats.length > 0 ? 0.7 : 0);
+        const body = drawBodyParagraphsToFit(doc, paragraphs, y, reserve);
+        y = body.y;
 
-        if (page?.pullQuote && y < PAGE_H - 2.35) {
+        if (page?.pullQuote && body.complete && y < PAGE_H - 2.35) {
             setFill(doc, isDarkSpread ? RGB.navyCard : RGB.paperSubtle);
             setStroke(doc, isDarkSpread ? RGB.teal : RGB.blueInk);
             doc.setLineWidth(0.014);
@@ -985,7 +1169,7 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta) {
             y += 0.96;
         }
 
-        if (stats.length > 0 && y < PAGE_H - 2.2) {
+        if (stats.length > 0 && body.complete && y < PAGE_H - 2.2) {
             const boxW = (CONTENT_W - 0.24) / 3;
             stats.slice(0, 3).forEach((st, idx) => {
                 const bx = MARGIN_X + idx * (boxW + 0.12);
@@ -1071,12 +1255,21 @@ export async function buildMagazineIssuePdfBuffer(
             ? rawPages
             : padPagesToSignature(rawPages);
 
-    let coverJpegDataUri = null;
+    let coverPhoto = null;
+    let pagePhotos = new Map();
     if (embedImages) {
-        const candidateUrl =
-            pages[0]?.masterImageUrl || pages[0]?.imageUrl || normalized.coverImageUrl || '';
-        coverJpegDataUri = await fetchAllowlistedJpegDataUri(candidateUrl, fetchImpl);
+        const coverCandidates = [pages[0]?.masterImageUrl, pages[0]?.imageUrl, normalized.coverImageUrl].filter(Boolean);
+        const [photos, ...coverTries] = await Promise.all([
+            fetchMagazinePagePhotos(pages.slice(1), fetchImpl),
+            ...coverCandidates.map((url) => fetchAllowlistedJpeg(url, fetchImpl)),
+        ]);
+        pagePhotos = photos;
+        coverPhoto = coverTries.find(Boolean) || null;
     }
+    // A photo prints once in the issue, on the first page that carries it.
+    const printedPhotoUrls = new Set(
+        [pages[0]?.masterImageUrl, pages[0]?.imageUrl, normalized.coverImageUrl].filter(Boolean)
+    );
 
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({
@@ -1099,7 +1292,7 @@ export async function buildMagazineIssuePdfBuffer(
         }
         const kind = String(page?.kind || 'cover_feature');
         if (kind === 'front_cover' || idx === 0) {
-            renderFrontCoverPdfPage(doc, page, normalized, coverJpegDataUri);
+            renderFrontCoverPdfPage(doc, page, normalized, coverPhoto);
         } else if (kind === 'back_cover') {
             renderBackCoverPdfPage(doc, page, normalized);
         } else if (kind === 'toc_left' || kind === 'toc_right') {
@@ -1111,7 +1304,10 @@ export async function buildMagazineIssuePdfBuffer(
         } else if (kind === 'the_test_quiz') {
             renderQuizPdfPage(doc, page, normalized);
         } else {
-            renderItemsOrFeaturePdfPage(doc, page, normalized);
+            const photoUrl = pdfPagePhotoUrl(page);
+            const photo = photoUrl && !printedPhotoUrls.has(photoUrl) ? pagePhotos.get(photoUrl) || null : null;
+            if (photo) printedPhotoUrls.add(photoUrl);
+            renderItemsOrFeaturePdfPage(doc, page, normalized, photo);
         }
     });
 

@@ -257,7 +257,11 @@ export default async function handler(req, res) {
                     });
                     if (!uploadErr && typeof bucket.getPublicUrl === 'function') {
                         const pubRes = bucket.getPublicUrl(storagePath);
-                        uploadedPublicUrl = pubRes?.data?.publicUrl || null;
+                        const publicUrl = pubRes?.data?.publicUrl || null;
+                        // The object is overwritten in place and cached for a day, so each
+                        // rebuild gets its own version in the link and nobody downloads
+                        // yesterday's copy.
+                        uploadedPublicUrl = publicUrl ? `${publicUrl}?v=${Date.now()}` : null;
                     }
                 }
             } catch {

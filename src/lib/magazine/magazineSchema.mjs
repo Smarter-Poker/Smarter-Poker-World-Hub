@@ -360,6 +360,29 @@ export const MAGAZINE_FALLBACK_IMAGE_URL = '/api/news/email-image?fallback=1&w=9
  * True when a URL is the generic "no artwork" placeholder rather than a real
  * photograph, spot diagram or Smarter.Poker brand plate.
  */
+/**
+ * Width the reader asks Next's image optimizer for. Pages are at most 760 CSS px
+ * wide on screen, so 1200 covers a 1.6x screen at full page width; it is also
+ * the width the vault stores as the -web copy, so the optimizer never enlarges.
+ * Must stay in next.config.js images.deviceSizes or the optimizer answers 400.
+ */
+export const MAGAZINE_SCREEN_IMAGE_WIDTH = 1200;
+
+/**
+ * The URL a magazine picture is shown from on screen. Vaulted Supabase JPEGs
+ * (100 to 300 KB each) go through /_next/image, which answers AVIF or WebP at
+ * a fraction of the size. Print keeps the raw master file and never calls this.
+ * Anything that is not a public Supabase object (data: QR codes, local files,
+ * the fallback plate) is returned unchanged.
+ */
+export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WIDTH) {
+    const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!url) return '';
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url)) return url;
+    if (/\.svg(?:[?#]|$)/i.test(url)) return url;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
 export function isMagazineFallbackImageUrl(rawUrl) {
     const u = String(rawUrl || '').trim();
     if (!u) return true;

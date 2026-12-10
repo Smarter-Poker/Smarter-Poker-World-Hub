@@ -480,7 +480,10 @@ test('LAW 6: the next and previous spreads are preloaded and the current spread 
     assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)/);
     assert.match(issueSrc, /const img = new window\.Image\(\);/);
     assert.match(issueSrc, /preloadedImageUrlsRef\.current\.add\(url\)/);
-    assert.match(issueSrc, /<link key=\{`mag-preload:\$\{url\}`\} rel="preload" as="image" href=\{url\} \/>/);
+    assert.match(issueSrc, /key=\{`mag-preload:\$\{url\}`\}\s+rel="preload"\s+as="image"\s+href=\{url\}\s+fetchPriority=\{i === 0 \? 'high' : undefined\}/);
+    // Preloads warm the same optimized copies the pages show, never the raw files.
+    assert.match(issueSrc, /adjacentSpreadImageUrls\(spreads, boundedSpreadIndex\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
+    assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)\.slice\(0, 4\)\.map\(\(url\) => magazineScreenImageUrl\(url\)\)/);
     assert.match(issueSrc, /spreadMainImageUrls\(currentSpread\)/);
 });
 
@@ -496,7 +499,8 @@ test('LAW 7: on phones the toolbar is one scrollable row and a tip offers reader
     assert.match(issueSrc, /\.sp-mag-phone-reader-tip \{ display: flex; \}/);
     assert.match(issueSrc, /<span>Tip: Reader View Is Easier To Read On A Phone<\/span>/);
     const tip = issueSrc.slice(issueSrc.indexOf('className="sp-mag-phone-reader-tip"'), issueSrc.indexOf('ref={spreadWrapRef}'));
-    assert.match(tip, /onClick=\{\(\) => setViewMode\('reader'\)\}/);
+    // Pass 5 (2026-12-10): the tip opens Reader View at the page being read.
+    assert.match(tip, /onClick=\{openReaderAtCurrentPage\}/);
     assert.match(tip, /Open Reader View/);
     assert.doesNotMatch(tip, /display:/, 'the media query alone decides when the tip shows');
 });
