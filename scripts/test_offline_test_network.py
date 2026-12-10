@@ -14,7 +14,9 @@ This pins both halves of the fix:
    still lets the in-process loopback servers work;
 2. every scripts/test_*.py installs it before it imports anything else.
 """
-import offline_test_network
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
 offline_test_network.install()
 
 import ast
@@ -80,8 +82,12 @@ class EveryScriptsTestInstallsItFirst(unittest.TestCase):
             statements = [node for node in body
                           if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
                           and not (isinstance(node, ast.ImportFrom) and node.module == '__future__')]
-            first_two = [ast.unparse(node) for node in statements[:2]]
-            if first_two != ['import offline_test_network', 'offline_test_network.install()']:
+            # Only the os/sys bootstrap that makes the guard importable under
+            # `python3 -m unittest scripts/test_x.py` may come before it.
+            preamble = [ast.unparse(node) for node in statements[:4]]
+            if preamble[2:] != ['import offline_test_network', 'offline_test_network.install()'] \
+                    or not preamble[0].startswith('import os as _os, sys as _sys') \
+                    or not preamble[1].startswith('_sys.path.insert(0, '):
                 missing.append(path.name)
         self.assertEqual(missing, [], 'these tests can reach the network: ' + ', '.join(missing))
 

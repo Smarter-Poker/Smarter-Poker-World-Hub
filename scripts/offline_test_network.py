@@ -4,7 +4,7 @@ Why this exists (December 10, 2026). scripts/test_tour_stealth_scraper.py ran
 tour_stealth_scraper.main() with SUPABASE_KEY patched to "offline-key" and the
 real production SUPABASE_URL left in place. Every run (the Build Safety Gate on
 GitHub runners and every agent session that ran the suite) sent six real POSTs
-to production rpc/fn_record_operational_alert, plus PATCHes of
+to the production operational-alert recorder RPC, plus PATCHes of
 tour_source_registry and POSTs of scraper_metrics, and the poker series tests
 did the same with "offline-test-key". All of it answered 401, about 2,000
 requests a day, and it read in the Supabase logs as an alert sender whose

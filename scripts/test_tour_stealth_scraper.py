@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Regression tests for the conservative tour-stop scraper contract."""
-import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
 offline_test_network.install()
 
 import unittest
