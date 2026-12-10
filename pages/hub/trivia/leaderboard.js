@@ -39,6 +39,16 @@ const TOURNAMENT_BOARD = 'tournament';
 const SEASON_BOARD = 'nightly_season';
 const PVP_ELO_BOARD = 'pvp_elo';
 
+function normalizeLeaderboardBoardParam(raw) {
+    const clean = String(Array.isArray(raw) ? raw[0] : (raw || '')).trim().toLowerCase();
+    if (!clean) return null;
+    if (clean === 'solo') return SOLO_BOARD;
+    if (clean === 'pvp_elo' || clean === 'pvp' || clean === 'elo') return PVP_ELO_BOARD;
+    if (clean === 'tournament' || clean === 'nightly' || clean === 'results') return TOURNAMENT_BOARD;
+    if (clean === 'nightly_season' || clean === 'season' || clean === 'championship') return SEASON_BOARD;
+    return null;
+}
+
 function titleName(name) {
     return String(name || '').replace(/(^|[\s_.-])(\p{Ll})/gu, (match, lead, letter) => lead + letter.toUpperCase());
 }
@@ -250,6 +260,34 @@ export default function TriviaLeaderboard() {
     const [connectionState, setConnectionState] = useState('connecting');
     const [reloadKey, setReloadKey] = useState(0);
     const lastTournamentQuery = useRef('');
+    const appliedQueryBoardRef = useRef('');
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        const requestedBoard = normalizeLeaderboardBoardParam(router.query?.board);
+        if (requestedBoard && appliedQueryBoardRef.current !== requestedBoard) {
+            appliedQueryBoardRef.current = requestedBoard;
+            setBoard(requestedBoard);
+            setPage(1);
+        }
+    }, [router.isReady, router.query?.board, setBoard]);
+
+    const selectBoard = (nextBoard) => {
+        setPage(1);
+        setBoard(nextBoard);
+    };
+    const selectMode = (nextMode) => {
+        setPage(1);
+        setMode(nextMode);
+    };
+    const selectPeriod = (nextPeriod) => {
+        setPage(1);
+        setPeriod(nextPeriod);
+    };
+    const selectScope = (nextScope) => {
+        setPage(1);
+        setEntrantScope(nextScope);
+    };
 
     const validBoard = board === TOURNAMENT_BOARD
         ? TOURNAMENT_BOARD
@@ -289,6 +327,7 @@ export default function TriviaLeaderboard() {
             });
             setRows(rankComparableTriviaScores(filtered));
             setPvpViewer(null);
+            setSeasonMeta(null);
             setPartial(result.partial);
             setTournament(null);
             setTournamentSettled(false);
@@ -316,6 +355,8 @@ export default function TriviaLeaderboard() {
             const results = await readJson(await authedFetch(url));
             if (cancelled) return;
             setRows(Array.isArray(results.items) ? results.items : []);
+            setPvpViewer(null);
+            setSeasonMeta(null);
             setTournament(event);
             setTournamentSettled(results.settled === true);
             setTournamentTotal(Math.max(0, Number(results.total) || 0));
@@ -333,6 +374,7 @@ export default function TriviaLeaderboard() {
             if (cancelled) return;
             setRows(Array.isArray(payload.leaderboard) ? payload.leaderboard : []);
             setPvpViewer(payload.viewer || null);
+            setSeasonMeta(null);
             setTournament(null);
             setTournamentSettled(false);
             setTournamentTotal(0);
@@ -501,10 +543,10 @@ export default function TriviaLeaderboard() {
                                     <fieldset className="trivia-progress-filter trivia-progress-filter--board">
                                         <legend className="tc-label">Leaderboard</legend>
                                         <div className="trivia-progress-filter__options">
-                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === SOLO_BOARD} onClick={() => setBoard(SOLO_BOARD)}>Solo Scores</button>
-                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === PVP_ELO_BOARD} onClick={() => setBoard(PVP_ELO_BOARD)}>PvP Elo Ratings</button>
-                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === TOURNAMENT_BOARD} onClick={() => setBoard(TOURNAMENT_BOARD)}>Nightly Results</button>
-                                            <button type="button" className="tc-word trivia-progress-filter__option" data-nightly-season-board="true" aria-pressed={validBoard === SEASON_BOARD} onClick={() => setBoard(SEASON_BOARD)}>Nightly Season</button>
+                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === SOLO_BOARD} onClick={() => selectBoard(SOLO_BOARD)}>Solo Scores</button>
+                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === PVP_ELO_BOARD} onClick={() => selectBoard(PVP_ELO_BOARD)}>PvP Elo Ratings</button>
+                                            <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validBoard === TOURNAMENT_BOARD} onClick={() => selectBoard(TOURNAMENT_BOARD)}>Nightly Results</button>
+                                            <button type="button" className="tc-word trivia-progress-filter__option" data-nightly-season-board="true" aria-pressed={validBoard === SEASON_BOARD} onClick={() => selectBoard(SEASON_BOARD)}>Nightly Season</button>
                                         </div>
                                     </fieldset>
 
@@ -513,13 +555,13 @@ export default function TriviaLeaderboard() {
                                             <fieldset className="trivia-progress-filter trivia-progress-filter--period">
                                                 <legend className="tc-label">Ranking Period</legend>
                                                 <div className="trivia-progress-filter__options">
-                                                    {TRIVIA_PERIOD_FILTERS.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validPeriod === option.id} onClick={() => setPeriod(option.id)}>{option.label}</button>)}
+                                                    {TRIVIA_PERIOD_FILTERS.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validPeriod === option.id} onClick={() => selectPeriod(option.id)}>{option.label}</button>)}
                                                 </div>
                                             </fieldset>
                                             <fieldset className="trivia-progress-filter trivia-progress-filter--mode">
                                                 <legend className="tc-label">Comparable Game Mode</legend>
                                                 <div className="trivia-progress-filter__options">
-                                                    {TRIVIA_SCORE_MODES.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validMode === option.id} onClick={() => setMode(option.id)}>{option.label}</button>)}
+                                                    {TRIVIA_SCORE_MODES.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validMode === option.id} onClick={() => selectMode(option.id)}>{option.label}</button>)}
                                                 </div>
                                             </fieldset>
                                         </div>
@@ -527,8 +569,8 @@ export default function TriviaLeaderboard() {
                                         <fieldset className="trivia-progress-filter trivia-progress-filter--entrants">
                                             <legend className="tc-label">Entrants</legend>
                                             <div className="trivia-progress-filter__options">
-                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'human'} onClick={() => setEntrantScope('human')}>Humans</button>
-                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'all'} onClick={() => setEntrantScope('all')}>All Entrants</button>
+                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'human'} onClick={() => selectScope('human')}>Humans</button>
+                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'all'} onClick={() => selectScope('all')}>All Entrants</button>
                                             </div>
                                         </fieldset>
                                     ) : null}

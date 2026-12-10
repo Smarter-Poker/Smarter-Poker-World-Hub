@@ -1106,7 +1106,7 @@ export const PUBLIC_QUIZ_TOPICS = Object.freeze({
                     'Call identically to a regular MTT because 11th place pays almost as much as 10th',
                 ],
                 correctIndex: 0,
-                explanation: 'In a flat satellite, 1st place and 10th place win the exact same seat; risking a ~99% seat lock for an 80% coin flip or 82% edge destroys real tournament dollar equity.',
+                explanation: 'In a flat satellite, 1st place and 10th place win the exact same seat; risking a near-certain 99% seat lock for an 80% favorite or 82% edge destroys real tournament dollar equity.',
             },
             {
                 id: 'pko-q3',

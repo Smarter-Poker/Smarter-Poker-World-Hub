@@ -129,7 +129,7 @@ async function runBenchmark() {
   assertCheck('GET /api/ai/commander returns 200 with card room waitlist specs', aiCommander.status === 200 && aiCommander.text.includes('room_management_features'));
 
   const aiTrivia = await fetchRoute('/api/ai/trivia');
-  assertCheck('GET /api/ai/trivia returns 200 with knowledge bank specs', aiTrivia.status === 200 && aiTrivia.text.includes('10,000+'));
+  assertCheck('GET /api/ai/trivia returns 200 with knowledge bank specs', aiTrivia.status === 200 && aiTrivia.text.includes('7,800+'));
 
   const aiTraining = await fetchRoute('/api/ai/training');
   assertCheck('GET /api/ai/training returns 200 with decision drill specs', aiTraining.status === 200 && aiTraining.text.includes('100+'));

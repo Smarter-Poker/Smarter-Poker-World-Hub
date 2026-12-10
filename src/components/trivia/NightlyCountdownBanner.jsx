@@ -29,7 +29,10 @@ export default function NightlyCountdownBanner({ enabled = true, signedIn = fals
         loadNightlySchedule({ fetchImpl: signedIn ? authedFetch : undefined, scope: signedIn ? 'viewer' : 'anon' }).then((result) => {
             if (!active || !result) return;
             const next = pickNextNightly(result.payload);
-            if (!next) return;
+            if (!next) {
+                setEvent(null);
+                return;
+            }
             try {
                 const stored = window.sessionStorage?.getItem(`${DISMISS_KEY_PREFIX}${next.tournamentId}`);
                 if (stored === '1') setDismissedId(next.tournamentId);
