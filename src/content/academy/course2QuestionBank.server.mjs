@@ -608,7 +608,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
     category: 'stats', conceptTag: 'factual_notes', reviewTopic: 'c2-notes-and-stats',
     options: o(
       'Bad player who seems to be always bluffing',
-      'Lucky tonight, avoid him',
+      'Lucky tonight, avoid them',
       'Seems nice, talks a lot',
       'Called 3 streets with second pair',
     ),
@@ -739,7 +739,7 @@ export const ALL_COURSE2_QUESTIONS = Object.freeze([
 
 // Part of every saved Course 2 attempt. A change to wording, keys or diagrams
 // ships under a new release id; __tests__/academy-course2-content.test.mjs pins it.
-export const COURSE2_QUESTION_BANK_VERSION = 'academy-course2-2026-12-09-v1';
+export const COURSE2_QUESTION_BANK_VERSION = 'academy-course2-2026-12-10-v1';
 
 const SLOT_BY_TOPIC = new Map(COURSE2_LESSONS.map((lesson) => [lesson.topic, lesson.id]));
 

@@ -146,7 +146,7 @@ test('lesson-3-2-2: the UTG lists count to the printed 6-max and 9-max percentag
   assertNear(pctOf(nine), (nineLow + nineHigh) / 2, '9-max UTG');
 
   // The other places this lesson prints the same two numbers.
-  const label = lesson.sections[0].tableHighlight.label.match(/about (\d+)% 6-Max \/ about (\d+)% 9-Max/);
+  const label = lesson.sections[0].tableHighlight.label.match(/about (\d+)% (?:at )?6-Max(?:,| \/) about (\d+)% (?:at )?9-Max/);
   assert.ok(label, 'table label prints both percentages');
   assertNear(pctOf(six), Number(label[1]), '6-max UTG table label');
   assertNear(pctOf(nine), Number(label[2]), '9-max UTG table label');

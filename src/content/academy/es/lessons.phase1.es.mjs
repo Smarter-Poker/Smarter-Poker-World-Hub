@@ -106,7 +106,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Mira Quién Gana Cuando Se Muestran Las Manos',
         paragraphs: [
           'Solo tú puedes usar tus dos cartas privadas. Todos los que siguen jugando pueden usar las cartas del centro. Si quedan dos o más jugadores cuando terminan las apuestas, comparan sus mejores cinco cartas. Esto se llama showdown.',
-          'Reparte abajo las cartas comunitarias. Fíjate si sale una reina que empareje la de tu mano. En el showdown, compara tu mano con la de tu rival.',
+          'En esa mano tu Q♦ forma pareja con la Q♠ de la mesa, así que tienes un par de reinas. Las K♣ J♦ de tu rival no forman nada. Una mano sin par se llama carta alta y se nombra por su carta más alta, así que la suya es carta alta de rey. Un par le gana a carta alta, así que ganas el bote.',
         ],
       },
       {
@@ -222,13 +222,13 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
           'Una vez puestas las ciegas, la mano pasa por cuatro rondas de apuestas, llamadas calles. La primera ocurre antes de que aparezca cualquier carta comunitaria. Cada una de las otras tres empieza cuando se ponen boca arriba nuevas cartas comunitarias.',
         ],
         bullets: [
-          'Preflop: el repartidor da a cada jugador dos cartas privadas, una a la vez, empezando por la ciega pequeña. Sigue la primera ronda de apuestas.',
-          'Flop: el repartidor pone boca arriba tres cartas comunitarias a la vez. Sigue la segunda ronda de apuestas.',
+          'Preflop: cada jugador recibe dos cartas privadas, una a la vez, desde la ciega pequeña. La primera ronda empieza a la izquierda de la ciega grande.',
+          'Flop: se ponen boca arriba tres cartas comunitarias. La segunda ronda empieza con el primer jugador activo a la izquierda del botón.',
           'Turn: el repartidor pone boca arriba una carta comunitaria más, y ya son cuatro. Sigue la tercera ronda de apuestas.',
           'River: el repartidor pone boca arriba la quinta y última carta comunitaria. Sigue la ronda final de apuestas. Si después de ella siguen dos o más jugadores, muestran sus manos en el showdown.',
         ],
         cards: {
-          caption: 'Flop Q♠ 9♦ 4♠, turn 2♣, river 8♥. El river completa tu escalera: Q-J-T-9-8.',
+          caption: 'El flop es Q♠ 9♦ 4♠. El turn es el 2♣. El river es el 8♥. Cada carta nueva abre una nueva ronda de apuestas.',
         },
       },
       {
@@ -237,7 +237,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
           'Justo antes del flop, del turn y del river, el repartidor desliza la carta de arriba de la baraja boca abajo hacia un lado. Esta es la carta quemada. Si alguien hubiera visto o marcado esa carta de arriba durante las apuestas, quemarla hace que ese conocimiento no sirva. Ningún jugador usa nunca las cartas quemadas.',
         ],
         bullets: [
-          'Una mano que llega al river usa tres cartas quemadas: una antes del flop, una antes del turn y una antes del river.',
+          'Una mano que llega al river usa tres cartas quemadas, una antes del flop, una antes del turn y una antes del river.',
           'En una mesa en vivo, no pidas ver las cartas quemadas ni las cartas que habrían salido después. Eso se llama rabbit hunting, y muchas salas no lo permiten.',
         ],
       },
@@ -288,7 +288,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Cuando Nadie Ha Apostado Todavía',
         paragraphs: [
-          'Cuando es tu turno, hazte primero una pregunta: ¿alguien puso en esta ronda una apuesta que yo no he igualado? Si no, tienes dos opciones.',
+          'Cuando es tu turno, hazte primero una pregunta. ¿Alguien puso en esta ronda una apuesta que yo no he igualado? Si no, tienes dos opciones.',
         ],
         bullets: [
           'Pasar (check): no pones nada y cedes el turno al siguiente jugador. Sigues en la mano. En una mesa en vivo, da un toque en la mesa o di "paso".',
@@ -310,7 +310,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'No Te Retires Cuando Pasar Es Gratis',
         paragraphs: [
           'Si puedes pasar, retirarte es tirar una mano a cambio de nada. Un ejemplo común: todos solo igualan la ciega grande, y la ciega grande se retira en lugar de pasar. Pasar le habría mostrado el flop gratis.',
-          'Ya sabes cómo transcurre una mano completa, de las ciegas al showdown. El Curso 1.2 se asegura de que siempre sepas qué mano gana.',
+          'Pasar no te deja fuera de la ronda. Si alguien apuesta después de que pasas, la acción vuelve a ti y puedes igualar, subir o retirarte.',
         ],
         bullets: [
           'Pasar primero y luego subir cuando alguien apuesta se llama check-raise (pasar y subir). Está permitido en salas, torneos y juegos en línea.',
@@ -353,7 +353,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Las Cuatro Manos Más Comunes',
         paragraphs: [
-          'En la lección 1 viste que las manos suben por una escalera, con el par un escalón por encima de no tener par. El Curso 1.2 te enseña cada escalón de esa escalera para que puedas juzgar cualquier showdown. Empieza por las cuatro manos que formarás con más frecuencia.',
+          'En la lección 1 viste que las manos suben por una escalera, con el par un escalón por encima de no tener par. Este curso te enseña cada escalón de esa escalera para que puedas juzgar cualquier showdown. Empieza por las cuatro manos que formarás con más frecuencia.',
           'Toda mano de póker tiene exactamente cinco cartas. Cuando tu mano es un par, las otras tres cartas siguen contando. Esas cartas sobrantes se llaman kickers (cartas de desempate), y pueden decidir un showdown ajustado.',
         ],
         bullets: [
@@ -363,7 +363,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
           'Trío (la más fuerte de las cuatro): tres cartas del mismo valor más dos kickers. 8♠ 8♦ 8♣ A♥ T♠ es trío de ochos.',
         ],
         cards: {
-          caption: 'El trío (8-8-8-K-7) le gana al doble par (K-K-7-7-8).',
+          caption: 'Tus tres ochos le ganan al doble par del rival, reyes y sietes. Las próximas páginas te enseñan las dos manos.',
         },
       },
       {
@@ -429,7 +429,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
           'Escalera real: la escalera de color al as, como en A♠ K♠ Q♠ J♠ T♠. Ninguna mano le gana.',
         ],
         cards: {
-          caption: 'Una escalera real (A♠ K♠ Q♠ J♠ T♠) le gana al set de reinas del rival.',
+          caption: 'Tu escalera al diez (T♠ 9♦ 8♣ 7♥ 6♠) le gana al trío de reyes del rival.',
         },
       },
       {
@@ -483,7 +483,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Usar Dos, Una O Ninguna Carta Privada',
         paragraphs: [
-          'En Hold’em tu mano son las mejores cinco cartas de siete: tus dos cartas privadas y las cinco de la mesa. Las otras dos cartas simplemente no cuentan.',
+          'En Hold’em tu mano son las mejores cinco cartas de siete, elegidas entre tus dos cartas privadas y las cinco de la mesa. Las otras dos cartas simplemente no cuentan.',
           'Puedes usar las dos cartas privadas con tres de la mesa, una carta privada con cuatro de la mesa, o ninguna carta privada. Usar las cinco cartas de la mesa se llama jugar la mesa. Otros juegos de póker exigen un número fijo de cartas privadas, pero Hold’em no.',
         ],
         bullets: [
@@ -540,7 +540,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
   'break-a-tie': {
     headline: 'Desempata',
     summary:
-      'Compara las mejores cinco cartas de cada jugador. Con pares iguales, compara en orden las cartas restantes más altas. Las manos de cinco cartas idénticas se reparten el bote.',
+      'Compara las mejores cinco cartas de cada jugador. Con pares iguales, compara en orden las cartas restantes más altas. Con doble par, compara primero el par más alto, luego el par más bajo y luego el kicker. Las manos de cinco cartas idénticas se reparten el bote.',
     workedExample:
       'Tú y otro jugador tienen un par de reinas. Tu siguiente mejor carta es un as y la suya es un rey. El as rompe el empate.',
     sections: [
@@ -622,7 +622,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         paragraphs: [
           '¿Una wheel de picas le gana a una wheel de corazones? No. Los palos nunca rompen empates, así que dos escaleras idénticas se reparten el bote. La única excepción es cuando las cinco cartas de un jugador son todas del mismo palo, porque esa mano es una escalera de color.',
           '¿Seis cartas seguidas le ganan a una escalera de cinco? Una mano siempre tiene solo cinco cartas, así que usa las cinco más altas de la serie. Con 8-7-6-5-2 en la mesa y 9-4 en tu mano, tu mano es una escalera al nueve, 9-8-7-6-5.',
-          'Con esto se completa el orden de las manos. El Curso 1.3 pasa de las cartas a las fichas: contar tu stack, calcular una subida legal y qué pasa cuando un jugador apuesta todas sus fichas.',
+          'Una wheel más que debes conocer. Cuando las cinco cartas de una wheel son del mismo palo, la mano ya no es solo una escalera. Es una escalera de color, que le gana al póker y a todas las manos por debajo.',
         ],
         bullets: [
           'A♠ 2♠ 3♠ 4♠ 5♠ es una escalera de color, a veces llamada steel wheel.',
@@ -681,7 +681,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Mide Tu Stack En Ciegas Grandes',
         paragraphs: [
-          'Conociste la ciega grande en el Curso 1.1: la apuesta obligatoria mayor. Divide tu stack entre la ciega grande para ver cuántas ciegas grandes tienes. Ese número sirve para comparar stacks en cualquier mesa.',
+          'Conociste la ciega grande, la apuesta obligatoria mayor, en el Curso 1.1. Divide tu stack entre la ciega grande para ver cuántas ciegas grandes tienes. Ese número sirve para comparar stacks en cualquier mesa.',
         ],
         bullets: [
           '40 fichas ÷ una ciega grande de 2 fichas = 20 ciegas grandes.',
@@ -744,7 +744,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Lee También Los Otros Stacks',
         paragraphs: [
-          'Antes de apostar, mira los stacks de los demás jugadores que siguen en la mano. Nadie puede ganar ni perder en una mano más que las fichas con las que la empezó, así que un stack pequeño frente a ti limita lo que realmente está en juego. Una lección posterior de este curso muestra cómo funciona eso cuando un jugador apuesta todas sus fichas.',
+          'Antes de apostar, mira los stacks de los demás jugadores que siguen en la mano. Nadie puede perder en una mano más que las fichas con las que la empezó, ni ganarle más que eso a un mismo rival, así que un stack pequeño frente a ti limita lo que realmente está en juego. Una lección posterior de este curso muestra cómo funciona eso cuando un jugador apuesta todas sus fichas.',
           'Smarter.Poker usa créditos de juego, nunca dinero real, así que puedes practicar la lectura de stacks durante cientos de manos antes de sentarte en una partida en vivo.',
         ],
         bullets: [
@@ -849,7 +849,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Solo Puedes Apostar Lo Que Tienes Frente A Ti',
         paragraphs: [
-          'El póker se juega con la regla de table stakes (lo que hay en la mesa): solo puedes apostar las fichas que tenías en la mesa cuando empezó la mano. Nadie puede sacar dinero del bolsillo a mitad de una mano, y nadie puede sacarte de una mano apostando más de lo que tienes.',
+          'El póker se juega con la regla de table stakes (lo que hay en la mesa). Solo puedes apostar las fichas que tenías en la mesa cuando empezó la mano. Nadie puede sacar dinero del bolsillo a mitad de una mano, y nadie puede sacarte de una mano apostando más de lo que tienes.',
           'Si una apuesta es mayor que tu stack, puedes igualar all-in por lo que te quede. En una mano entre dos jugadores, el stack más pequeño fija lo máximo que cualquiera de los dos puede ganar o perder. Esto se llama stack efectivo. Si tienes 200 fichas y tu rival tiene 60, el stack efectivo es 60, y tus otras 140 fichas no están en riesgo.',
         ],
         bullets: [
@@ -861,7 +861,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       {
         heading: 'Bote Principal Y Botes Secundarios',
         paragraphs: [
-          'Ahora tres jugadores van all-in: el jugador A tiene 50 fichas, el jugador B tiene 150 y el jugador C tiene 150.',
+          'Ahora tres jugadores van all-in. El jugador A tiene 50 fichas, el jugador B tiene 150 y el jugador C tiene 150.',
           'Paso 1, el bote principal: cada jugador pone tanto como el stack más pequeño, 50 cada uno, para 150 fichas. Los tres jugadores pueden ganarlo.',
           'Paso 2, el bote secundario: B y C ponen 100 más cada uno, para 200 fichas. Solo B y C pueden ganarlo, porque a A no le quedaban fichas para igualarlo.',
         ],
@@ -965,7 +965,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
       prompt: 'Entras a un torneo con 1,500 fichas y sales con 900. ¿Puedes cambiar esas fichas?',
       options: ['Sí', 'No'],
       explanation: 'Las fichas de torneo miden tu stack. Los premios siguen las reglas de pago del torneo.',
-      retryExample: 'Un jugador de torneo con 3,000 fichas de torneo pide canjear la mitad en la caja. Esas fichas representan un stack de torneo. El dinero del premio depende de la tabla de pagos.',
+      retryExample: 'Un jugador de torneo con 3,000 fichas de torneo pide canjear la mitad en la caja. Esas fichas representan un stack de torneo. El premio depende de la tabla de pagos.',
     },
   },
 
@@ -981,7 +981,7 @@ export const LESSONS_ES_PHASE_1 = Object.freeze({
         heading: 'Seis Nombres De Asiento En Una Mesa De Seis',
         paragraphs: [
           'El nombre de tu asiento depende de dónde te sientas respecto al botón del repartidor, no del número impreso en tu lugar. Dónde te sientas respecto al botón se llama tu posición. El botón avanza un asiento en sentido horario (hacia la izquierda) después de cada mano, así que el nombre de tu asiento cambia en cada mano aunque nunca te muevas.',
-          'Ya conoces tres asientos del Curso 1.1: el botón y las dos ciegas. Una mesa para seis jugadores, a menudo llamada 6-max, tiene seis nombres de asiento. Aquí están en el orden en que actúan antes del flop:',
+          'Ya conoces tres asientos del Curso 1.1, el botón y las dos ciegas. Una mesa para seis jugadores, a menudo llamada 6-max, tiene seis nombres de asiento. Las próximas páginas los muestran en el orden en que actúan antes del flop.',
         ],
         bullets: [
           '1. Under the gun (UTG): el primer asiento en sentido horario después de la ciega grande. Actúa primero antes del flop.',

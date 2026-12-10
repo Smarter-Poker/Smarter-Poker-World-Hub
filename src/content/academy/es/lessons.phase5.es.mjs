@@ -180,7 +180,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         mathBox: {
           formula: 'Precio de robar las ciegas',
           inputs: 'Subes 2.5 ciegas grandes para ganar las 1.5 ciegas grandes ya puestas',
-          result: 'El robo queda en equilibrio si las ciegas se retiran el 62.5% de las veces (2.5 ÷ 4), incluso antes de contar los botes que ganas tras un pago.',
+          result: 'El robo queda en equilibrio si las ciegas se retiran el 62.5% de las veces (2.5 dividido entre 4), incluso antes de contar los botes que ganas tras un pago.',
         },
       },
       {
@@ -421,7 +421,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Profundo (unas 60 ciegas grandes o más): juega de forma parecida a una partida de efectivo. Los pares pequeños y los conectores del mismo palo pueden valer la pena porque una mano grande puede ganar un bote grande.',
-          'Mediano (unas 25 a 60 ciegas grandes): abre un poco más pequeño, alrededor de dos ciegas grandes. Las cartas altas fuertes ganan valor. Contra un jugador que abre muy a menudo, ir all-in sobre su subida puede ganar el bote. Esto se llama re-steal (contrarrobo).',
+          'Mediano (unas 25 a 60 ciegas grandes): abre un poco más pequeño, alrededor de dos ciegas grandes. Las cartas altas fuertes ganan valor. Cerca de 25 ciegas grandes, ir all-in sobre la subida de un jugador que abre muy a menudo puede ganar el bote. Esto se llama re-steal (contrarrobo).',
           'Corto (unas 10 a 25 ciegas grandes): los pares y las cartas altas fuertes son lo que más importa. Las manos que necesitan ayuda de la mesa pierden valor. Por debajo de unas 12 ciegas grandes (hasta unas 14 con antes), ir all-in o retirarte pasa a ser la decisión principal.',
           'Peligro (menos de 10 ciegas grandes): no hay margen para subir y luego retirarte. Cuando todos se retiran hasta ti, ir all-in con una mano razonable suele ser mejor que esperar.',
         ],
@@ -483,7 +483,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Por qué ir all-in suele superar a una subida pequeña',
         paragraphs: [
           'Imagina 11 ciegas grandes en el botón, con un ante de ciega grande en juego. Las ciegas y el ante ya ponen 2.5 ciegas grandes en el centro. Si subes a 2.5 con A♣ 7♦ y te resuben all-in, tienes que retirarte dejando una gran parte de tu stack o pagar con una mano que no elegiste jugar por todo.',
-          'Ir all-in tú mismo, lo que se llama shove, evita ese problema y te da dos maneras de ganar:',
+          'Ir all-in tú mismo, lo que se llama shove, evita ese problema y te ayuda de tres maneras:',
         ],
         bullets: [
           'Se retiran: las ciegas tienen que arriesgar una gran parte de sus propios stacks para pagar, así que se retiran a menudo. Ganar las 2.5 ciegas grandes que ya están en el centro hace crecer un stack de 11 ciegas grandes alrededor de un 23% sin showdown.',
@@ -493,7 +493,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         mathBox: {
           formula: 'Precio de la ciega grande para pagar un shove de 12 ciegas grandes desde el botón (con ante de ciega grande)',
           inputs: 'Pagar 11 más en un bote de 14.5 (shove de 12 + ciega pequeña de 0.5 + ciega grande de 1 + ante de 1). Bote final de 25.5.',
-          result: '11 ÷ 25.5 = 43.1%. Muchas manos no pueden ganar tan a menudo, así que se retiran.',
+          result: '11 dividido entre 25.5 es 43.1%. Muchas manos no pueden ganar tan a menudo, así que se retiran.',
         },
       },
       {
@@ -632,7 +632,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
       {
         heading: 'Saltos de premio',
         paragraphs: [
-          'La mesa final es la última mesa de un torneo. Los premios normalmente suben con cada puesto, así que cada eliminación es una pequeña burbuja. El salto del cuarto al primer puesto suele ser el mayor de todos.',
+          'La mesa final es la última mesa de un torneo. Los premios normalmente suben con cada puesto, así que cada eliminación es una pequeña burbuja. Los saltos crecen cerca de la cima, y el del segundo al primer puesto suele ser el mayor de todos.',
           'Cuando todavía queda un stack muy corto, los stacks medianos deben evitar las peleas de all-in ajustadas con stacks más grandes hasta que ese stack corto sea eliminado.',
         ],
         bullets: [
@@ -723,7 +723,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Las guías no son garantías',
         paragraphs: [
           'Esas cifras suponen un jugador ganador comprobado. Un jugador nuevo normalmente todavía no lo es, así que una guía de bankroll no puede prometer que tu dinero alcance. Trata lo que llevas como el costo del entretenimiento y del aprendizaje.',
-          'Un presupuesto cómodo tiene otra ventaja. Cuando un buy-in es una parte pequeña de él, puedes hacer el pago o la apuesta correcta sin miedo por el dinero, algo que a veces se describe como jugar con dinero asustado.',
+          'Un presupuesto cómodo tiene otra ventaja. Cuando un buy-in es una parte pequeña de él, puedes hacer el pago o la apuesta correcta sin miedo. Jugar con miedo a perder el dinero se llama jugar con dinero asustado (scared money).',
         ],
       },
     ],
@@ -780,7 +780,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
           'Los jugadores miden los resultados en ciegas grandes ganadas cada 100 manos. Esto es lo que le pasa a un jugador fuerte que gana en promedio 5 ciegas grandes cada 100 manos, con oscilaciones típicas.',
         ],
         bullets: [
-          'Después de 10,000 manos (unas 330 horas de juego en vivo): espera ir ganando 500 ciegas grandes, pero los resultados suelen caer en cualquier punto entre -1068 y +2068. Todavía va perdiendo alrededor del 26.6% de las veces.',
+          'Después de 10,000 manos (unas 330 horas de juego en vivo): espera ir ganando 500 ciegas grandes, pero los resultados suelen ir desde 1,068 ciegas grandes perdidas hasta 2,068 ganadas. Todavía va perdiendo alrededor del 26.6% de las veces.',
           'Después de 100,000 manos: la probabilidad de ir perdiendo baja a alrededor del 2.4%.',
         ],
         mathBox: {
@@ -1170,7 +1170,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Mano 1: un proyecto y un precio',
         paragraphs: [
           'Tienes A♥ 5♥ en K♥ 9♦ 4♥ 2♣. El bote era de 30 ciegas grandes y tu rival apuesta 10. Pagar 10 dejaría el bote en 50, así que necesitas ganar el 20% de las veces para quedar en equilibrio si no hay más apuestas.',
-          'Nueve corazones que no has visto forman color. Tres treses que no son de corazones también forman escalera. Cuáles de estas cartas ganan depende de la otra mano.',
+          'Nueve corazones que no has visto forman color y tres treses que no son de corazones forman escalera. Alrededor del 26% supera el precio del 20%, así que paga, aunque algunas de estas cartas todavía podrían perder contra una mano más fuerte.',
         ],
         mathBox: {
           formula: 'Mano 1: cuenta las cartas que completan un color o una escalera',
@@ -1189,7 +1189,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         heading: 'Mano 3: trío en una mesa con mucho movimiento',
         paragraphs: [
           'Pagas una subida en el botón con 8♥ 8♣. El flop es J♠ 9♠ 8♦, y tienes trío de ochos. El que subió apuesta 4 en un bote de 6.5.',
-          'Sube. Las jotas, los nueves, los proyectos de escalera y los proyectos de picas pueden pagar, y la siguiente carta podría completar un proyecto. Hacer crecer el bote ahora hace que esas manos te paguen. Algunas manos, como reina-diez, ya te ganan, así que observa cómo responde el rival.',
+          'Sube. El par mayor, un par de nueves, los proyectos de escalera y los proyectos de picas pueden pagar, y la siguiente carta podría completar un proyecto. Hacer crecer el bote ahora hace que esas manos te paguen. Algunas manos, como reina-diez, ya te ganan, así que observa cómo responde el rival.',
         ],
       },
       {
@@ -1254,7 +1254,7 @@ export const LESSONS_ES_PHASE_5 = Object.freeze({
         ],
         bullets: [
           'Mano 9: en un torneo con ante de ciega grande, todos se retiran hasta ti en el botón con K♥ 8♥ y 10 ciegas grandes. Haz shove. Ganar las 2.5 ciegas grandes del centro hace crecer tu stack un 25%, y si te pagan todavía ves las cinco cartas.',
-          'Mano 10: quedan cuatro jugadores y cobran tres. Tienes 3,000 fichas en la ciega grande, un stack corto tiene 500, y el chip leader, con 4,500 fichas, hace shove desde el botón. Tienes A♦ J♠. Retírate. As-jota sería un buen pago en una simple pelea de fichas, pero aquí necesitas ganar alrededor del 75.8% de las veces, y el stack corto podría ser eliminado primero.',
+          'Mano 10: quedan cuatro jugadores y cobran tres. Tienes 3,000 fichas en la ciega grande, otro jugador tiene 2,000, un stack corto tiene 500, y el chip leader, con 4,500 fichas, hace shove desde el botón. Tienes A♦ J♠. Retírate. As-jota sería un buen pago en una simple pelea de fichas, pero aquí necesitas ganar alrededor del 75.8% de las veces, y el stack corto podría ser eliminado primero.',
         ],
       },
     ],

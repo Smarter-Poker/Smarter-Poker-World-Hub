@@ -13,7 +13,11 @@
  *   3. the safety: an unreadable sheet, a disallowed host or a trimmed sheet
  *      that is not clearly smaller all fall back to Next's normal links;
  *   4. the loader: the full sheet is inserted right after the trimmed sheet,
- *      where Next's link stood, so the cascade order is unchanged.
+ *      where Next's link stood, so the cascade order is unchanged;
+ *   5. the timing: the full sheet is not requested until the cover photo has
+ *      loaded (or the page loads, or the reader touches it). Requested at
+ *      once, its ~180 KB shared a phone's bandwidth with the cover photo and
+ *      PageSpeed's LCP swung between 2.4 s and 4.0 s on the same deploy.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -140,4 +144,20 @@ test('MAG CSS LAW 9: the full sheet is inserted right after the trimmed sheet, m
     // Inserted in reverse at nextSibling, so the files keep their order.
     assert.match(script, /for\(var i=h\.length-1;i>=0;i--\)/);
     assert.doesNotMatch(fullCssLoaderScript(['</script><b>']), /<\/script>/);
+});
+
+test('MAG CSS LAW 10: the full sheet waits for the cover photo, the load event or a touch', () => {
+    const script = fullCssLoaderScript(['/_next/static/css/a.css']);
+    // Nothing is inserted at parse time: insertion only happens inside go().
+    assert.match(script, /var done=false;function go\(\)\{if\(done\)return;done=true;for\(/);
+    assert.equal((script.match(/insertBefore/g) || []).length, 1);
+    // The triggers.
+    assert.match(script, /querySelector\('img\[fetchpriority=high\]'\)/);
+    assert.match(script, /img\.complete\)\{soon\(\);\}else\{img\.addEventListener\('load',soon\);img\.addEventListener\('error',go\);\}/);
+    assert.match(script, /window\.addEventListener\('load',go\)/);
+    assert.match(script, /\['pointerdown','keydown','touchstart'\]/);
+    // A scroll restore on open must not pull the sheet in ahead of the cover.
+    assert.doesNotMatch(script, /'scroll'/);
+    // The script runs as plain JavaScript.
+    assert.doesNotThrow(() => new Function(script));
 });

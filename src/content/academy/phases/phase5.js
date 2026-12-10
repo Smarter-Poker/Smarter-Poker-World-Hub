@@ -65,6 +65,8 @@ const SAMPLE_10K = sampleOutcome(5, 80, 10000);
 const SAMPLE_100K = sampleOutcome(5, 80, 100000);
 const BEHIND_10K_PCT = pct(SAMPLE_10K.chanceBehind); // about 26.6%
 const BEHIND_100K_PCT = pct(SAMPLE_100K.chanceBehind); // about 2.4%
+const BB_10K_LOW = Math.round(Math.abs(SAMPLE_10K.low)).toLocaleString('en-US'); // 1,068 big blinds behind
+const BB_10K_HIGH = Math.round(SAMPLE_10K.high).toLocaleString('en-US'); // 2,068 big blinds ahead
 const ROR_20BI = pct(riskOfRuin(5, 80, 2000)); // 20 buy-ins (2000 BB)
 const ROR_30BI = pct(riskOfRuin(5, 80, 3000)); // 30 buy-ins (3000 BB)
 const FLUSH_DRAW_BY_RIVER = pct(hitByRiver(9)); // about 35%
@@ -247,7 +249,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         mathBox: {
           formula: 'Price of a blind steal',
           inputs: 'You raise 2.5 big blinds to win the 1.5 big blinds already posted',
-          result: `The steal breaks even if the blinds fold ${STEAL_BREAK_EVEN} of the time (2.5 ÷ 4), even before counting the pots you win after a call.`,
+          result: `The steal breaks even if the blinds fold ${STEAL_BREAK_EVEN} of the time (2.5 divided by 4), even before counting the pots you win after a call.`,
         },
       },
       {
@@ -483,7 +485,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Deep (about 60 big blinds or more): Play much like a cash game. Small pairs and suited connectors can be worth playing because a big hand can win a big pot.',
-          'Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Against a player who opens very often, moving all-in over their raise can win the pot. This is called a re-steal.',
+          'Medium (about 25 to 60 big blinds): Open a little smaller, around two big blinds. Strong high cards gain value. Near 25 big blinds, moving all-in over the raise of a player who opens very often can win the pot. This is called a re-steal.',
           'Short (about 10 to 25 big blinds): Pairs and strong high cards matter most. Hands that need help from the board lose value. Below about 12 big blinds (up to about 14 with antes), moving all-in or folding becomes the main choice.',
           'Danger (under 10 big blinds): There is no room to raise and then fold. When everyone folds to you, moving all-in with a reasonable hand is usually better than waiting.',
         ],
@@ -544,18 +546,18 @@ export const PHASE_5_LESSONS = withTransferExamples({
         heading: 'Why Moving All-In Often Beats a Small Raise',
         paragraphs: [
           'Picture 11 big blinds on the button, with a big blind ante in play. The blinds and ante already put 2.5 big blinds in the middle. If you raise to 2.5 with A♣ 7♦ and get re-raised all-in, you must fold a big part of your stack or call with a hand you did not choose to play for everything.',
-          'Moving all-in yourself, called a shove, avoids that problem and gives you two ways to win:',
+          'Moving all-in yourself, called a shove, avoids that problem and helps you in three ways:',
         ],
         bullets: [
           'They fold: The blinds must risk a big part of their own stacks to call, so they fold often. Winning the 2.5 big blinds already in the middle grows an 11-big-blind stack by about 23% with no showdown.',
           'You see every card: When someone calls, you see all five shared cards and nobody can bet you off your hand. Even K♠ 9♠ called by A♦ Q♣ still wins nearly 4 times in 10.',
           `They pay a price: Facing a 12-big-blind shove with 14.5 big blinds already in the middle, the big blind must call 11 more and needs to win ${SHOVE_12BB_POT_CALL_PRICE} of the time just to break even.`,
         ],
-        cards: ['Ac', '7d', 'Ks', '9s'],
+        cards: { hero: ['Ac', '7d'] },
         mathBox: {
           formula: 'Big blind’s price to call a 12-big-blind button shove (with a big blind ante)',
           inputs: 'Call 11 more into 14.5 (shove 12 + small blind 0.5 + big blind 1 + ante 1). Final pot 25.5.',
-          result: `11 ÷ 25.5 = ${SHOVE_12BB_POT_CALL_PRICE}. Many hands cannot win that often, so they fold.`,
+          result: `11 divided by 25.5 is ${SHOVE_12BB_POT_CALL_PRICE}. Many hands cannot win that often, so they fold.`,
         },
       },
       {
@@ -693,7 +695,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
       {
         heading: 'Pay Jumps',
         paragraphs: [
-          'The final table is the last table of a tournament. Prizes usually rise with each place, so every elimination is a small bubble. The jump from fourth to first is often the biggest of all.',
+          'The final table is the last table of a tournament. Prizes usually rise with each place, so every elimination is a small bubble. The jumps grow near the top, and second to first is often the biggest of all.',
           'When a very short stack is still in, medium stacks should avoid close all-in fights with bigger stacks until that short stack is knocked out.',
         ],
         bullets: [
@@ -787,7 +789,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         heading: 'Guidelines Are Not Guarantees',
         paragraphs: [
           'Those figures assume a proven winning player. A new player is usually not one yet, so a bankroll guideline cannot promise your money will last. Treat what you bring as the cost of entertainment and learning.',
-          'A comfortable budget has another benefit. When one buy-in is a small part of it, you can make the right call or bet without fear of the money, sometimes called playing with scared money.',
+          'A comfortable budget has another benefit. When one buy-in is a small part of it, you can make the right call or bet without fear. Playing afraid of losing the money is called playing with scared money.',
         ],
       },
     ],
@@ -843,7 +845,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
           'Players measure results in big blinds won per 100 hands. Here is what happens to a strong player who wins 5 big blinds per 100 hands on average, with typical swings.',
         ],
         bullets: [
-          `After 10,000 hands (roughly 330 hours of live play): They expect to be up ${num(SAMPLE_10K.mean, 0)} big blinds, but results commonly land anywhere from ${num(SAMPLE_10K.low, 0)} to +${num(SAMPLE_10K.high, 0)}. They are still behind about ${BEHIND_10K_PCT} of the time.`,
+          `After 10,000 hands (roughly 330 hours of live play): They expect to be up ${num(SAMPLE_10K.mean, 0)} big blinds, but results often land from ${BB_10K_LOW} behind to ${BB_10K_HIGH} ahead. They are still behind about ${BEHIND_10K_PCT} of the time.`,
           `After 100,000 hands: The chance of being behind falls to about ${BEHIND_100K_PCT}.`,
         ],
         mathBox: {
@@ -1237,7 +1239,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         heading: 'Hand 1: A Draw and a Price',
         paragraphs: [
           `You have A♥ 5♥ on K♥ 9♦ 4♥ 2♣. The pot was 30 big blinds and your opponent bets 10. Calling 10 would make the pot 50, so you need to win ${CAP_THIRD_POT_REQ} of the time to break even if there is no more betting.`,
-          'Nine unseen hearts make a flush. Three non-heart threes also make a straight. Which of these cards wins depends on the other hand.',
+          'Nine unseen hearts make a flush and three non-heart threes make a straight. About 26% beats the 20% price, so call, even though a few of these cards could still lose to a stronger hand.',
         ],
         cards: { hero: ['Ah', '5h'], board: ['Kh', '9d', '4h', '2c'] },
         mathBox: {
@@ -1258,7 +1260,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
         heading: 'Hand 3: Three of a Kind on a Busy Board',
         paragraphs: [
           'You call a raise on the button with 8♥ 8♣. The flop is J♠ 9♠ 8♦, and you have three eights. The raiser bets 4 into 6.5.',
-          'Raise. Jacks, nines, straight draws and spade draws may all call, and the next card could complete a draw. Building the pot now gets paid by those hands. Some hands, such as queen-ten, already beat you, so watch how the opponent responds.',
+          'Raise. Top pair, a pair of nines, straight draws and spade draws may all call, and the next card could complete a draw. Building the pot now gets paid by those hands. Some hands, such as queen-ten, already beat you, so watch how the opponent responds.',
         ],
         cards: { hero: ['8h', '8c'], board: ['Js', '9s', '8d'] },
       },
@@ -1268,7 +1270,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
           'Hand 4: You open Q♠ T♠ on the button and the big blind calls. The flop is Q♦ 8♣ 3♠. You bet small and get called. The turn is the 4♥ and the big blind checks. Checking back keeps the pot manageable with top pair and a medium kicker, as Lesson 4.3.4 taught.',
           'Hand 5: The river is the 2♦ and the big blind checks again. Ace-five and six-five now make straights, but weaker queens, eights and small pairs can still call. A medium value bet of about half the pot is reasonable. If this passive player suddenly raises, fold.',
         ],
-        cards: { hero: ['Qs', 'Ts'], board: ['Qd', '8c', '3s', '4h', '2d'] },
+        cards: { hero: ['Qs', 'Ts'], board: ['Qd', '8c', '3s', '4h'] },
       },
     ],
     keyTakeaways: [
@@ -1316,7 +1318,7 @@ export const PHASE_5_LESSONS = withTransferExamples({
           'Hand 7: Against a calling station, you hold A♦ J♣ on A♠ 9♣ 4♦ 6♥ 2♠. They called your flop and turn bets and check the river. Bet big for value. Weaker aces and nines will often call.',
           'Hand 8: You hold K♠ K♥ on Q♦ 8♣ 5♠ 3♥ with deep stacks. A tight, passive player called your flop bet, then check-raises your turn bet. Folding is often right. This player rarely raises without two pair or three of a kind.',
         ],
-        cards: { hero: ['Ks', 'Kh'], board: ['Qd', '8c', '5s', '3h'] },
+        cards: { hero: ['Ac', 'Ks'], board: ['Td', '8h', '6d'] },
       },
       {
         heading: 'Hands 9 and 10: Tournament Spots',
@@ -1325,9 +1327,9 @@ export const PHASE_5_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Hand 9: In a tournament with a big blind ante, everyone folds to you on the button with K♥ 8♥ and 10 big blinds. Shove. Winning the 2.5 big blinds in the middle grows your stack by 25%, and if called you still see all five cards.',
-          `Hand 10: Four players remain and three are paid. You have 3,000 chips in the big blind, a short stack has 500, and the 4,500-chip chip leader shoves from the button. You hold A♦ J♠. Fold. Ace-jack would be a fine call in a plain chip fight, but here you need to win about ${BUBBLE_ICM_REQ} of the time, and the short stack may be knocked out first.`,
+          `Hand 10: Four players remain and three are paid. You have 3,000 chips in the big blind, another player has 2,000, a short stack has 500, and the 4,500-chip chip leader shoves from the button. You hold A♦ J♠. Fold. Ace-jack would be a fine call in a plain chip fight, but here you need to win about ${BUBBLE_ICM_REQ} of the time, and the short stack may be knocked out first.`,
         ],
-        cards: { hero: ['Ad', 'Js'] },
+        cards: { hero: ['Kh', '8h'] },
       },
     ],
     keyTakeaways: [
