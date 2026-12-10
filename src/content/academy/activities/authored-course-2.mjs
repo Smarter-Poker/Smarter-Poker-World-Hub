@@ -94,6 +94,37 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "3": {
+      "en": {
+        "type": "choice",
+        "prompt": "A player wins 5 big blinds per 100 hands with a standard deviation of 80. What does the 80 describe?",
+        "options": [
+          {
+            "id": "a",
+            "label": "How far a typical 100 hands lands from the average"
+          },
+          {
+            "id": "b",
+            "label": "The average win every 100 hands"
+          },
+          {
+            "id": "c",
+            "label": "The most anyone can lose in 100 hands"
+          },
+          {
+            "id": "d",
+            "label": "How many buy-ins the bankroll needs"
+          }
+        ],
+        "answer": "a",
+        "explain": "Standard deviation measures the size of the swings: a typical 100 hands lands about 80 big blinds away from the 5 big blind average.",
+        "wrong": {
+          "b": "That is the win rate, 5 big blinds per 100 hands.",
+          "c": "It is a typical swing, not a limit. Bigger swings still happen.",
+          "d": "The bankroll comes from the formula, which uses the 80 as one of its inputs."
+        }
+      }
+    },
     "4": {
       "en": {
         "type": "choice",
@@ -416,6 +447,37 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "3": {
+      "en": {
+        "type": "choice",
+        "prompt": "Your bankroll is 7,500. How many buy-ins is that at 1/2 (buy-in 200) and at 2/5 (buy-in 500)?",
+        "options": [
+          {
+            "id": "a",
+            "label": "37.5 at 1/2, 15 at 2/5"
+          },
+          {
+            "id": "b",
+            "label": "15 at 1/2, 37.5 at 2/5"
+          },
+          {
+            "id": "c",
+            "label": "75 at 1/2, 30 at 2/5"
+          },
+          {
+            "id": "d",
+            "label": "37.5 at both games"
+          }
+        ],
+        "answer": "a",
+        "explain": "7,500 / 200 = 37.5 and 7,500 / 500 = 15. The same money is far fewer buy-ins at the bigger game.",
+        "wrong": {
+          "b": "Those are swapped. The bigger buy-in gives fewer buy-ins.",
+          "c": "That divides by 100 and 250. Divide by the full buy-ins, 200 and 500.",
+          "d": "A bigger buy-in means fewer buy-ins from the same money."
+        }
+      }
+    },
     "4": {
       "en": {
         "type": "choice",
@@ -645,6 +707,37 @@ export const AUTHORED_ACTIVITIES = {
           "a": "Far too many for a live table in 4 hours.",
           "c": "That is one hour. You played four.",
           "d": "That is an online pace. Live tables are much slower."
+        }
+      }
+    },
+    "3": {
+      "en": {
+        "type": "choice",
+        "prompt": "You are up 640 after 40 hours of play. What is your hourly rate?",
+        "options": [
+          {
+            "id": "a",
+            "label": "16 per hour"
+          },
+          {
+            "id": "b",
+            "label": "6.4 per hour"
+          },
+          {
+            "id": "c",
+            "label": "1.6 per hour"
+          },
+          {
+            "id": "d",
+            "label": "0.06 per hour"
+          }
+        ],
+        "answer": "a",
+        "explain": "Per hour is result / hours: 640 / 40 = 16 per hour.",
+        "wrong": {
+          "b": "That divides by 100. Divide by the 40 hours you played.",
+          "c": "Check the division: 640 / 40 = 16.",
+          "d": "That divides the hours by the result. Divide the result by the hours."
         }
       }
     },
@@ -880,6 +973,37 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "3": {
+      "en": {
+        "type": "choice",
+        "prompt": "A 1/2 table pays the house 2 per hand on average, shared by 10 players. How many big blinds per 100 hands does each seat pay?",
+        "options": [
+          {
+            "id": "a",
+            "label": "10 big blinds per 100"
+          },
+          {
+            "id": "b",
+            "label": "100 big blinds per 100"
+          },
+          {
+            "id": "c",
+            "label": "20 big blinds per 100"
+          },
+          {
+            "id": "d",
+            "label": "1 big blind per 100"
+          }
+        ],
+        "answer": "a",
+        "explain": "2 / 2 = 1 big blind per hand, or 100 big blinds per 100 hands for the table, and 100 / 10 = 10 per seat: twice a solid winner’s 5.",
+        "wrong": {
+          "b": "That is the whole table. Share it across the 10 players.",
+          "c": "That counts the 2 rake as 2 big blinds. At 1/2, 2 chips is 1 big blind.",
+          "d": "That is one hand for the whole table. Count 100 hands, then share them across 10 players."
+        }
+      }
+    },
     "4": {
       "en": {
         "type": "multi",
@@ -1025,7 +1149,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "b",
         "explain": "4 / 2 = 2 big blinds per hand, or 200 per 100 hands, and 200 / 8 = 25 big blinds per 100 hands per seat.",
         "wrong": {
-          "a": "That counts 4 as 4 big blinds per 100 seats. At 1/2, 4 is 2 big blinds.",
+          "a": "That counts the 4 rake as 4 big blinds. At 1/2, 4 chips is 2 big blinds.",
           "c": "That is the whole table. Share it across 8 players.",
           "d": "That is the 3-per-hand, 9-player example from the page."
         }
@@ -1146,12 +1270,38 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "4": {
+      "en": {
+        "type": "choice",
+        "prompt": "A loose player sits in the cutoff, directly to your right, and you are on the button. What does this seat give you?",
+        "options": [
+          {
+            "id": "a",
+            "label": "You see their action before you decide"
+          },
+          {
+            "id": "b",
+            "label": "They see your action before they decide"
+          },
+          {
+            "id": "c",
+            "label": "Nothing, seats make no difference"
+          }
+        ],
+        "answer": "a",
+        "explain": "A player directly to your right acts just before you, so you can raise to isolate them and play the pot with position.",
+        "wrong": {
+          "b": "That would be true if they sat on your left.",
+          "c": "Who acts before you changes every decision you make against them."
+        }
+      }
+    },
     "5": {
       "en": {
         "type": "scenario",
         "prompt": "A seat opens at your table. An aggressive player raises most hands. Which seat do you want?",
         "scenario": {
-          "note": "Seat A is directly on his left. Seat B is directly on his right."
+          "note": "Seat A is directly on their left. Seat B is directly on their right."
         },
         "options": [
           {
@@ -1160,18 +1310,18 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Seat B, on his right"
+            "label": "Seat B, on their right"
           },
           {
             "id": "c",
-            "label": "Seat A, on his left"
+            "label": "Seat A, on their left"
           }
         ],
         "answer": "c",
-        "explain": "On his left, he acts before you, so you see his raise first. On his right, he raises behind you on most hands.",
+        "explain": "On their left, you act after them, so you see their raise first. On their right, they raise behind you on most hands.",
         "wrong": {
           "a": "Seat changes are a normal request and can help a lot.",
-          "b": "Then he acts after you and raises behind you on most hands."
+          "b": "Then they act after you and raise behind you on most hands."
         }
       }
     },
@@ -1369,6 +1519,51 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "4": {
+      "en": {
+        "type": "multi",
+        "prompt": "The flop is K♠ 8♥ 3♦. Which hands in the raiser’s range are now sets? Pick every one.",
+        "scenario": {
+          "board": [
+            "Ks",
+            "8h",
+            "3d"
+          ]
+        },
+        "options": [
+          {
+            "id": "a",
+            "label": "Pocket kings"
+          },
+          {
+            "id": "b",
+            "label": "Pocket aces"
+          },
+          {
+            "id": "c",
+            "label": "Pocket eights"
+          },
+          {
+            "id": "d",
+            "label": "Ace-king"
+          },
+          {
+            "id": "e",
+            "label": "Pocket sevens"
+          }
+        ],
+        "answer": [
+          "a",
+          "c"
+        ],
+        "explain": "Only pairs that match a board card make three of a kind: kings and eights, 3 combos each, 6 combos in all.",
+        "wrong": {
+          "b": "Aces are a pair above the board, an overpair, not three of a kind.",
+          "d": "Ace-king makes top pair, which is one pair.",
+          "e": "No seven is on the board, so sevens are still one pair."
+        }
+      }
+    },
     "5": {
       "en": {
         "type": "scenario",
@@ -1405,7 +1600,7 @@ export const AUTHORED_ACTIVITIES = {
     },
     "6": {
       "en": {
-        "type": "scenario",
+        "type": "multi",
         "prompt": "They bet the flop and again on the turn, and you have only seen them do that with top pair or better. Which hands stay in the range? Pick every one.",
         "scenario": {
           "board": [
@@ -1442,7 +1637,12 @@ export const AUTHORED_ACTIVITIES = {
             "label": "Ace-queen"
           }
         ],
-        "answer": "b",
+        "answer": [
+          "b",
+          "c",
+          "d",
+          "e"
+        ],
         "explain": "Top pair or better leaves sets of kings and eights, aces, ace-king and suited king-queen: 27 combos. Middle pairs would more often check the turn.",
         "wrong": {
           "a": "Queens are below the king on board, so they are not top pair. They would more often check.",
@@ -1669,6 +1869,74 @@ export const AUTHORED_ACTIVITIES = {
           "b": "That is the count for a pocket pair.",
           "c": "That counts suited and offsuit together.",
           "d": "That is king-queen suited only."
+        }
+      }
+    },
+    "3": {
+      "en": {
+        "type": "scenario",
+        "prompt": "You hold A♥ K♦. How many combos of ace-king are left for your opponent?",
+        "scenario": {
+          "heroCards": [
+            "Ah",
+            "Kd"
+          ]
+        },
+        "options": [
+          {
+            "id": "a",
+            "label": "9 combos"
+          },
+          {
+            "id": "b",
+            "label": "12 combos"
+          },
+          {
+            "id": "c",
+            "label": "16 combos"
+          },
+          {
+            "id": "d",
+            "label": "6 combos"
+          }
+        ],
+        "answer": "a",
+        "explain": "Three aces and three kings are left, and each ace pairs with each king: 3 x 3 = 9 combos, down from 16.",
+        "wrong": {
+          "b": "12 is the count when you hold only an ace. Your king blocks too.",
+          "c": "16 is the full count, with no cards seen.",
+          "d": "Pair every remaining ace with every remaining king: 3 x 3 = 9."
+        }
+      }
+    },
+    "4": {
+      "en": {
+        "type": "choice",
+        "prompt": "Your A♥ K♦ shrinks a range of aces, kings, queens and ace-king from 34 combos to 21. Which part now makes up a larger share of what is left?",
+        "options": [
+          {
+            "id": "a",
+            "label": "Pocket queens"
+          },
+          {
+            "id": "b",
+            "label": "Pocket aces"
+          },
+          {
+            "id": "c",
+            "label": "Pocket kings"
+          },
+          {
+            "id": "d",
+            "label": "Ace-king"
+          }
+        ],
+        "answer": "a",
+        "explain": "Queens keep all 6 combos while the rest shrink, so queens go from 6 of 34 combos to 6 of 21.",
+        "wrong": {
+          "b": "Your ace cut aces from 6 combos to 3.",
+          "c": "Your king cut kings from 6 combos to 3.",
+          "d": "Your ace and king cut ace-king from 16 combos to 9."
         }
       }
     },
@@ -2185,6 +2453,37 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "4": {
+      "en": {
+        "type": "choice",
+        "prompt": "Why does a 3-bet percentage need many more hands than VPIP before you can trust it?",
+        "options": [
+          {
+            "id": "a",
+            "label": "A player can re-raise only after someone raises first"
+          },
+          {
+            "id": "b",
+            "label": "3-bets matter less than VPIP"
+          },
+          {
+            "id": "c",
+            "label": "VPIP counts the blinds a player posts"
+          },
+          {
+            "id": "d",
+            "label": "Sites hide 3-bets for the first hands"
+          }
+        ],
+        "answer": "a",
+        "explain": "Every hand is a chance for VPIP, but a chance to 3-bet comes only when someone raises first, so the 3-bet count grows slowly.",
+        "wrong": {
+          "b": "It is one of the three basic stats. It just needs more chances to settle.",
+          "c": "Posting a blind does not count toward VPIP.",
+          "d": "The number is shown. It is just built from few chances."
+        }
+      }
+    },
     "5": {
       "en": {
         "type": "multi",
@@ -2536,7 +2835,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Short: below about 15, push or fold"
+            "label": "Short: below about 15, all in or fold"
           },
           {
             "id": "c",
@@ -2549,6 +2848,37 @@ export const AUTHORED_ACTIVITIES = {
           "b"
         ],
         "explain": "Your chips stay the same while blinds rise, so your stack in big blinds falls from deep, to middle, to short."
+      }
+    },
+    "1": {
+      "en": {
+        "type": "choice",
+        "prompt": "Your stack stays at 20,000 chips while the blinds rise from 100/200 to 1,000/2,000. What happens to your stack in big blinds?",
+        "options": [
+          {
+            "id": "a",
+            "label": "It falls from 100 to 10 big blinds"
+          },
+          {
+            "id": "b",
+            "label": "It stays at 100 big blinds"
+          },
+          {
+            "id": "c",
+            "label": "It falls from 100 to 20 big blinds"
+          },
+          {
+            "id": "d",
+            "label": "It rises, because the pots get bigger"
+          }
+        ],
+        "answer": "a",
+        "explain": "20,000 / 200 = 100 big blinds, but 20,000 / 2,000 = 10. The same chips are worth fewer big blinds, and your M falls too.",
+        "wrong": {
+          "b": "Big blinds depend on the size of the big blind, and it went up.",
+          "c": "Divide by the new big blind: 20,000 / 2,000 = 10.",
+          "d": "Your chips stay the same while the blinds grow, so your stack shrinks in big blinds."
+        }
       }
     },
     "2": {
@@ -2625,7 +2955,7 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "Avoid risking your whole stack early with one pair. Busting early with a marginal hand ends your tournament, while patience keeps you in.",
         "wrong": {
           "a": "One pair is a marginal hand for your whole stack this early.",
-          "c": "A tight player rarely puts 100 big blinds in with less than top pair beats."
+          "c": "A tight player rarely puts 100 big blinds in with a hand that loses to top pair."
         }
       }
     },
@@ -2772,7 +3102,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "t",
-        "explain": "Prize money is paid by finishing place, so busting costs more than doubling up gains. ICM turns that into the share you need to call.",
+        "explain": "Prize money is paid by finishing place, so busting costs more than doubling up gains. ICM turns that into how often you must win to call.",
         "wrong": {
           "f": "Losing ends your climb up the pay ladder, so lost chips weigh more than won chips."
         }
@@ -2835,6 +3165,37 @@ export const AUTHORED_ACTIVITIES = {
           "b": "Chips are not money at a final table. ICM shrinks the leader's share.",
           "c": "First place pays 35%, but the leader is not certain to win it.",
           "d": "That is the short stack's share."
+        }
+      }
+    },
+    "3": {
+      "en": {
+        "type": "choice",
+        "prompt": "You hold 25,000. Which all in can end your tournament if you call and lose?",
+        "options": [
+          {
+            "id": "a",
+            "label": "The 40,000 chip leader’s"
+          },
+          {
+            "id": "b",
+            "label": "The 5,000 short stack’s"
+          },
+          {
+            "id": "c",
+            "label": "Both of them"
+          },
+          {
+            "id": "d",
+            "label": "Neither of them"
+          }
+        ],
+        "answer": "a",
+        "explain": "The leader covers you, so losing busts you in fifth. Losing to the 5,000 stack still leaves you 20,000, which is why that call needs about 51.7% and the leader’s about 69.7%.",
+        "wrong": {
+          "b": "They can win only 5,000 from you. You would still have 20,000.",
+          "c": "Only a stack that covers you can bust you.",
+          "d": "The 40,000 stack covers your 25,000, so losing that call ends your tournament."
         }
       }
     },
@@ -2965,6 +3326,37 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "1": {
+      "en": {
+        "type": "choice",
+        "prompt": "In a satellite with ten equal seats, what does the chip leader win compared with the player who takes the tenth seat?",
+        "options": [
+          {
+            "id": "a",
+            "label": "The same seat"
+          },
+          {
+            "id": "b",
+            "label": "A bigger prize, because chips decide it"
+          },
+          {
+            "id": "c",
+            "label": "Two seats"
+          },
+          {
+            "id": "d",
+            "label": "Cash instead of a seat"
+          }
+        ],
+        "answer": "a",
+        "explain": "Everyone who wins a seat gets the same prize, no matter how many chips they finish with. That is why extra chips stop mattering once a seat is nearly sure.",
+        "wrong": {
+          "b": "In a satellite every winner gets the same seat.",
+          "c": "Each winner gets one seat into the bigger event.",
+          "d": "The prize is an entry into a bigger event, called a seat."
+        }
+      }
+    },
     "2": {
       "en": {
         "type": "scenario",
@@ -3018,6 +3410,37 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "Check the payout first. A cash prize for the place outside the seats changes how much that spot is worth.",
         "wrong": {
           "f": "Some do, which is why you read the payout before you play."
+        }
+      }
+    },
+    "4": {
+      "en": {
+        "type": "choice",
+        "prompt": "In a bounty tournament, who collects a player’s bounty?",
+        "options": [
+          {
+            "id": "a",
+            "label": "Whoever knocks that player out"
+          },
+          {
+            "id": "b",
+            "label": "The winner of the tournament"
+          },
+          {
+            "id": "c",
+            "label": "Everyone left, in equal shares"
+          },
+          {
+            "id": "d",
+            "label": "The house"
+          }
+        ],
+        "answer": "a",
+        "explain": "Part of each entry is a bounty on that player, and whoever knocks them out collects it. In progressive versions, part of it is added to your own bounty.",
+        "wrong": {
+          "b": "The bounty is paid at the knockout, not at the end.",
+          "c": "It goes to one player: the one who knocks them out.",
+          "d": "The bounty comes from the entries and goes to the players."
         }
       }
     },
@@ -3143,7 +3566,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "b",
         "explain": "You need about 99.5% to call, because the 2,000 stack is almost sure to bust first. You fold even pocket aces.",
         "wrong": {
-          "a": "Aces win about 80% at most, far below the 99.5% you need.",
+          "a": "No starting hand wins anywhere near 99.5% of the time, not even pocket aces.",
           "c": "Every seat is the same prize. Folding nearly guarantees yours."
         }
       }
@@ -3180,6 +3603,37 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "You must use exactly two of your four cards, so good hands have all four cards working together and can make the best possible hand.",
         "wrong": {
           "d": "You can use only two, so the extra cards of that suit are wasted."
+        }
+      }
+    },
+    "1": {
+      "en": {
+        "type": "choice",
+        "prompt": "In Omaha you hold A♠ K♠ Q♥ J♥. How do you build your five-card hand?",
+        "options": [
+          {
+            "id": "a",
+            "label": "Exactly two of these cards and three board cards"
+          },
+          {
+            "id": "b",
+            "label": "Any five of your nine cards, as in Hold’em"
+          },
+          {
+            "id": "c",
+            "label": "One of these cards and four board cards"
+          },
+          {
+            "id": "d",
+            "label": "All four of these cards and one board card"
+          }
+        ],
+        "answer": "a",
+        "explain": "Omaha always uses exactly two of your four hole cards and exactly three of the five board cards.",
+        "wrong": {
+          "b": "That is the Hold’em freedom. Omaha always uses exactly two hole cards.",
+          "c": "You must use exactly two hole cards, never one.",
+          "d": "You can never use more than two of your hole cards."
         }
       }
     },
@@ -3304,7 +3758,7 @@ export const AUTHORED_ACTIVITIES = {
         "answer": "c",
         "explain": "An ace with a card of the same suit draws to the best possible flush. A lower flush often loses to a higher one in Omaha.",
         "wrong": {
-          "a": "A queen-high flush is not the nut flush here. The ace of spades beats it.",
+          "a": "With the king of spades on the board, Q♠ J♠ makes a king-high flush, which loses to the ace-high flush.",
           "b": "No spades, so this hand cannot make a flush at all."
         }
       }
@@ -3509,7 +3963,7 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "Q J T 9 double-suited is connected and has two flush chances, so every card helps. A pair with two unrelated cards rarely makes the best hand.",
         "wrong": {
           "a": "One weak pair with two unrelated cards rarely makes the nuts.",
-          "b": "No suited cards and a gap-filled rundown: few nut draws."
+          "b": "No two cards share a suit, and the A-K and 6-5 do not connect with each other."
         }
       }
     }
@@ -3544,6 +3998,32 @@ export const AUTHORED_ACTIVITIES = {
           "c": "That is no-limit. Pot-limit caps the raise.",
           "d": "That is a minimum-raise idea, not the pot-limit cap."
         }
+      }
+    },
+    "1": {
+      "en": {
+        "type": "order",
+        "prompt": "Put the steps for counting the largest pot-limit raise in order.",
+        "options": [
+          {
+            "id": "a",
+            "label": "Raise by the size of that new pot"
+          },
+          {
+            "id": "b",
+            "label": "Count the pot as it is now"
+          },
+          {
+            "id": "c",
+            "label": "Add the call you face to the pot"
+          }
+        ],
+        "answer": [
+          "b",
+          "c",
+          "a"
+        ],
+        "explain": "At 1/2, first in: the pot is 3, your call of 2 makes it 5, and you raise 5 more, a raise to 7."
       }
     },
     "2": {
@@ -3603,6 +4083,39 @@ export const AUTHORED_ACTIVITIES = {
         }
       }
     },
+    "4": {
+      "en": {
+        "type": "scenario",
+        "prompt": "A wrap is a straight draw that uses three or four of your cards around the board. Which hand has a wrap on this flop?",
+        "scenario": {
+          "board": [
+            "9d",
+            "6h",
+            "2c"
+          ]
+        },
+        "options": [
+          {
+            "id": "a",
+            "label": "T♠ 8♣ 7♦ 5♠"
+          },
+          {
+            "id": "b",
+            "label": "A♠ A♣ K♦ Q♦"
+          },
+          {
+            "id": "c",
+            "label": "K♣ K♠ Q♥ Q♣"
+          }
+        ],
+        "answer": "a",
+        "explain": "The 10, 8, 7 and 5 all sit around the 9 and 6, so any 5, 7, 8 or 10 on the turn completes a straight.",
+        "wrong": {
+          "b": "Aces with a king and queen are far from the 9 and 6. They need two more cards for a straight.",
+          "c": "Two pairs of high cards make no straight draw on this board."
+        }
+      }
+    },
     "5": {
       "en": {
         "type": "scenario",
@@ -3639,7 +4152,7 @@ export const AUTHORED_ACTIVITIES = {
           }
         ],
         "answer": "b",
-        "explain": "Any 6, 8, 9 or jack makes a straight: 4 sixes plus 3 each of the others you do not hold, 13 cards. 13 / 45 is about 28.9% on the turn.",
+        "explain": "Any 6, 8, 9 or jack makes a straight. All 4 sixes are left, and 3 each of the eights, nines and jacks, because you hold one of each: 13 cards. 13 / 45 is about 28.9% on the turn.",
         "wrong": {
           "a": "That is an open-ended Hold'em count. Your four cards make many more.",
           "c": "That is a flush draw count. This is a straight wrap.",
@@ -3917,7 +4430,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "c",
-            "label": "Wanting to rebuy at once"
+            "label": "Wanting to buy more chips at once"
           },
           {
             "id": "d",
@@ -3929,7 +4442,7 @@ export const AUTHORED_ACTIVITIES = {
           "c",
           "d"
         ],
-        "explain": "Calling faster, raising hands you would fold and wanting to rebuy at once all show tilt in your actions.",
+        "explain": "Calling faster, raising hands you would fold and wanting to buy more chips at once all show tilt in your actions.",
         "wrong": {
           "a": "Thinking a hard spot through is good play, not tilt."
         }
@@ -3978,7 +4491,7 @@ export const AUTHORED_ACTIVITIES = {
         "options": [
           {
             "id": "a",
-            "label": "Rebuy and keep going"
+            "label": "Buy more chips and keep going"
           },
           {
             "id": "b",
@@ -4025,7 +4538,7 @@ export const AUTHORED_ACTIVITIES = {
           },
           {
             "id": "b",
-            "label": "Rebuy and play the next hand"
+            "label": "Buy more chips and play on"
           },
           {
             "id": "c",
@@ -4036,7 +4549,7 @@ export const AUTHORED_ACTIVITIES = {
         "explain": "Use your reset plan: stand up, walk, breathe slowly, and return only if you can name your next decision calmly.",
         "wrong": {
           "a": "Chasing the pot back is losing tilt in action.",
-          "b": "Wanting to rebuy at once is a tilt sign. Reset first."
+          "b": "Wanting to buy more chips at once is a tilt sign. Reset first."
         }
       }
     }

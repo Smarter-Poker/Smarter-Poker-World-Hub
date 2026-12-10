@@ -45,7 +45,6 @@
     "topics": [
       "the-five-actions",
       "size-a-legal-raise",
-      "whose-turn-is-it",
       "defend-the-big-blind"
     ],
     "seconds": 39,
@@ -142,6 +141,7 @@
     "title": "Six Seats And The Power Of Acting Last",
     "topics": [
       "find-your-seat",
+      "whose-turn-is-it",
       "why-acting-last-helps",
       "play-from-the-button",
       "hands-by-position"
@@ -169,7 +169,7 @@
     "seconds": 27,
     "transcript": [
       "Suited Hands End With Lowercase “s”, Offsuit With “o”. Calling The Blind Is A",
-      "Limp, Raising First Is An Open, And Re- Raising Is A Three-Bet.",
+      "Limp, Raising First Is An Open, And Re-Raising Is A Three-Bet.",
       "King-Seven-Two Rainbow Is Dry With Few Draws. Jack-Ten-Eight With Two Hearts",
       "Is Wet. Betting As The Preflop Raiser Is A Continuation Bet.",
       "Mucking Means Folding Face-Down Without Showing. A Cooler Is Two Monster",
@@ -234,7 +234,7 @@
     ],
     "seconds": 28,
     "transcript": [
-      "You Hold Ace-Five Of Hearts On King-Nine- Three-Two With Two Hearts. Nine",
+      "You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts. Nine",
       "Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.",
       "Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip",
       "Final Pot. Twenty Divided By Sixty Requires Thirty-Three Point Three Percent",
@@ -344,7 +344,7 @@
   },
   {
     "slug": "continuation-betting-and-multiway",
-    "title": "Continuation Betting: Small Range Bets, Big Polar Bets & Multiway",
+    "title": "Continuation Betting: Small Bets, Big Bets And Several Opponents",
     "topics": [
       "small-flop-bet",
       "larger-bet",
@@ -394,7 +394,7 @@
     ],
     "seconds": 26,
     "transcript": [
-      "Betting Queen-Jack Of Hearts On Ten-Four- Two With Two Hearts Wins Right Now",
+      "Betting Queen-Jack Of Hearts On Ten-Four-Two With Two Hearts Wins Right Now",
       "When Opponents Fold, Or Spikes One Of Nine Hearts If Called!",
       "Holding The Ace Of Spades On A Three-Spade River Guarantees Your Opponent",
       "Cannot Hold The Nut Flush, Making It Your Strongest Bluff Candidate.",
@@ -426,7 +426,7 @@
   },
   {
     "slug": "tournament-stacks-and-push-fold",
-    "title": "Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold",
+    "title": "Tournament Stacks In Big Blinds And Short-Stack Push/Fold",
     "topics": [
       "cash-games-and-tournaments",
       "tournament-stack",

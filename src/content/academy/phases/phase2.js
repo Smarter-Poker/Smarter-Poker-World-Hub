@@ -28,7 +28,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Ten is written as T, so king-ten suited is KTs and ace-ten offsuit is ATo. Each exact two-card version of a hand is called a combo. Counting combos tells you how common a hand is.',
         ],
         bullets: [
-          'AKs: ace-king suited. It has 4 combos, one for each suit (A♠K♠, A♥K♥, A♦K♦, A♣K♣).',
+          'AKs: ace-king suited. It has 4 combos, one in each suit: spades, hearts, diamonds and clubs.',
           'QJo: queen-jack offsuit. It has 12 combos, three times as many as QJs.',
           'JJ, 88 and 22: pocket pairs. Each pair has 6 combos. You may hear nicknames such as “snowmen” for 88 and “ducks” for 22.',
           'Bare AK, with no letter, means every ace-king: 4 suited plus 12 offsuit, 16 combos in all.',
@@ -36,9 +36,8 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'A suited connector is two suited cards next to each other in rank, such as 87s. A suited gapper skips a rank, such as T8s.',
         ],
         cards: {
-          hero: ['As', 'Ks'],
-          board: ['Qs', '7s', '2s', '9d', '4c'],
-          caption: 'A♠ K♠ on Q♠ 7♠ 2♠ makes an ace-high flush. No straight flush or full house is possible here, so it is the best possible hand: the nuts.',
+          hero: ['Qs', 'Jd'],
+          caption: 'Written QJo: the queen goes first because it ranks higher, and “o” means the two suits differ.',
         },
       },
       {
@@ -172,7 +171,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Words for the turn and river',
         paragraphs: [
-          'Three more words describe what players do across later betting rounds. For now you only need to recognize them. Phase 4 covers when each play makes sense.',
+          'Three more words describe what players do across later betting rounds. Like the c-bet, each one depends on who has the betting lead and who acts first. For now you only need to recognize them. Phase 4 covers when each play makes sense.',
         ],
         bullets: [
           'Float: calling a flop bet, usually when you act last, with a modest hand or a draw, planning to bet later if the opponent checks.',
@@ -231,9 +230,8 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'Brick, or blank: a later card that changes little. Scare card: a card that completes a possible straight or flush, or pairs the board.',
         ],
         cards: {
-          hero: ['Kh', 'Kd'],
-          board: ['Js', 'Ts', '8c', '2d', 'Qh'],
-          caption: 'J♠ T♠ 8♣ is a wet two-tone flop. The 2♦ turn is a brick. The Q♥ river is a scare card: any player holding a nine, or ace-king, now has a straight.',
+          board: ['Ks', '7d', '2c'],
+          caption: 'A rainbow flop: one spade, one diamond and one club. No two cards share a suit, so nobody can have a flush draw yet.',
         },
       },
       {
@@ -343,7 +341,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     summary:
       'In a live game, silently putting out one oversized chip when facing a bet usually means a call. To raise, say “raise” before moving the chip.',
     workedExample:
-      'You face a bet of 5 chips. You silently put out a single 25-chip piece. In most live rooms that is a call, and the dealer returns 20 in change.',
+      'You face a bet of 5 chips. You silently put out a single chip worth 25. In most live rooms that is a call, and the dealer returns 20 in change.',
     durationMin: 4,
     sections: [
       {
@@ -408,7 +406,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     summary:
       'Say the amount before you move any chips. Reaching back for more can make an intended raise count as only a call.',
     workedExample:
-      'You want to bet 12. Say “twelve” once, then count out the chips. That communicates the whole bet before your hands move.',
+      'You want to bet 12. Say “bet twelve” once, then count out the chips. That communicates the whole bet before your hands move.',
     durationMin: 4,
     sections: [
       {
@@ -430,7 +428,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'If you bet without speaking, pick up the whole amount, move it forward in one motion and set it down in front of you. Dropping a few chips at a time along the way can be ruled a string bet.',
         ],
         bullets: [
-          'Speaking first prevents every chip-handling mistake.',
+          'Speaking first prevents most chip-handling mistakes.',
           'Never say “call” if you mean to raise.',
           'Say the total (“raise to 35”), not the extra amount (“raise 25 more”), to avoid confusion.',
         ],
@@ -612,7 +610,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         cards: {
           hero: ['7s', '6s'],
           board: ['9d', '8c', '5h', 'Kd', '2s'],
-          caption: 'Cards speak: even if you say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, the dealer sees the nine-high straight and pushes you the pot.',
+          caption: 'Whoever shows first, the dealer reads the tabled cards. Say “just king high” while tabling 7♠ 6♠ on 9-8-5-K-2, and the nine-high straight still wins you the pot.',
         },
       },
       {
@@ -833,7 +831,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       'Whenever you do not understand an opponent’s chip movement or mumbled words, look at the dealer and ask, “What is the action to me?”',
     lingoSlugs: ['angle-shoot', 'calling-floor', 'rake', 'big-chips-in-front', 'cards-speak'],
     quickCheck: {
-      prompt: "Two players disagree about whether a raise counts. What should you do while the dealer checks?",
+      prompt: "Two players disagree about whether a raise counts. What should you do while the dealer sorts it out?",
       options: [
         "Push all the chips into the pot.",
         "Pause and let the dealer or floor make the ruling.",
@@ -917,7 +915,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Good habits at an online table',
         paragraphs: [
-          'Online tables deal far more hands per hour than live tables, so small habits matter. The same manners apply in Smarter.Poker’s Club Arena, where every game uses play credits.',
+          'Online, your seat lights up and a timer starts when it is your turn. The buttons name each choice with its amount, such as “Fold,” “Call 4” or “Raise to 12,” so read the amount before you tap. Online tables also deal far more hands per hour than live ones, so small habits matter. Club Arena tables work this way, with play credits.',
         ],
         bullets: [
           'Automatic blinds: if the table offers an option to post blinds automatically, turn it on so nobody waits for you each round.',
@@ -1003,7 +1001,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         cards: {
           hero: ['As', 'Kc', 'Qd', 'Jd'],
           board: ['9s', '7s', '5s', '2s', '4c'],
-          caption: 'Omaha: one private spade plus four board spades is not a flush, because you must play exactly two private cards and three board cards.',
+          caption: 'An Omaha hand: four private cards instead of two. Many Hold’em players would call this a flush for you. The next pages show why it is not.',
         },
       },
       {
@@ -1040,7 +1038,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     ],
     lingoSlugs: ['waitlist', 'must-move-table', 'cash-game', 'buy-in', 'rake'],
     quickCheck: {
-      prompt: "Before travelling to a cardroom, what should you check?",
+      prompt: "Before traveling to a cardroom, what should you check?",
       options: [
         "Which games are running and how the waiting list works.",
         "The cards you will be dealt.",
@@ -1056,7 +1054,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
     phaseNumber: 2,
     headline: 'Join a Live Table',
     summary:
-      'Check in with the floor, buy chips and wait for the dealer to seat you. Ask when you can receive your first hand and whether a blind is due.',
+      'Check in at the desk, take the seat you are given and buy chips. Then ask the dealer whether to post a blind now or wait for the big blind.',
     workedExample:
       'The floor shows you an empty seat. Ask the dealer whether you can wait for the big blind before posting chips for your first hand.',
     durationMin: 5,
@@ -1137,7 +1135,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
           'As you saw in Phase 1, players stack chips in columns of 20. A full column of red 5s is worth 100, half a column (10 chips) is 50, and five chips are 25. Neat columns let you know your stack at a glance.',
         ],
         bullets: [
-          'Keep full columns at exactly 20 chips: 20 × 1 = 20, 20 × 5 = 100, 20 × 25 = 500.',
+          'Keep full columns at exactly 20 chips: a column of 1s is 20, a column of 5s is 100 and a column of 25s is 500.',
           'Keep your highest-value chips, such as green 25s and black 100s, in front where everyone can see them.',
           'Keep a few loose small chips to one side for blinds, tips and small bets, so you do not have to break up full columns.',
         ],
@@ -1151,7 +1149,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Keep track of the pot',
         paragraphs: [
           'Online, the screen shows the pot. At a live table you keep track yourself. Do not try to count the pile in the middle. Add up each betting round as it closes.',
-          'Example at 1/2: the cutoff raises to 10, the button and the big blind call, and the small blind folds. The pot is 10 + 10 + 10 + 1 = 31. On the flop the cutoff bets 15, the button calls and the big blind folds, adding 30. About 61 goes to the turn. Being close is enough.',
+          'Example at 1/2: the cutoff raises to 10, the button and the big blind call, and the small blind folds. The pot is 10 from each of those three players plus the small blind’s 1 chip: 31. On the flop the big blind checks, the cutoff bets 15, the button calls and the big blind folds, adding 30. That makes 61 going to the turn. At the table, being close is enough.',
         ],
         bullets: [
           'Track the pot by adding each round: before the flop, then flop bets, then turn bets.',
@@ -1211,7 +1209,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
       {
         heading: 'Straddles and chopping the blinds',
         paragraphs: [
-          'Straddle: as you learned in Course 2.1, a player (usually under the gun, or the button in some rooms) may post an extra blind, usually twice the big blind, before the cards are dealt. A 1/2 game then plays like 1/2/4 for that hand, and the straddler acts last before the flop. You never have to straddle. As a beginner, it is fine to decline: it puts chips in before you see your cards, and it makes the hand bigger, since a 200 stack is only 50 times a straddle of 4.',
+          'Straddle: as you learned in Course 2.1, a player (usually under the gun, or the button in some rooms) may post an extra blind, usually twice the big blind, before the cards are dealt. A 1/2 game then has blinds of 1, 2 and 4 for that hand, and the straddler acts last before the flop. You never have to straddle. As a beginner, it is fine to decline: it puts chips in before you see your cards, and it makes the hand bigger compared with your stack: 200 chips is 100 big blinds of 2 but only 50 straddles of 4.',
           'Chopping the blinds: when everyone folds to the small blind, the small blind and big blind may agree to “chop,” meaning both take their blinds back and the next hand starts, so neither pays rake on a tiny pot. Be consistent: either always chop or never chop. Agreeing with a weak hand and refusing when you look down at pocket aces is poor etiquette.',
         ],
         bullets: [
@@ -1282,7 +1280,7 @@ export const PHASE_2_LESSONS = withTransferExamples({
         heading: 'Read the price before acting',
         paragraphs: [
           'You posted 1 chip as the small blind. The big blind is 2 chips and the button raises to 6. When your turn arrives, a call costs 5 more, because your posted chip counts.',
-          'Try saying the action and its amount out loud. You can fold and add nothing, call 5 more, or make a legal raise.',
+          'Try saying the action and amount out loud. You can fold and add nothing, call 5 more, or raise to at least 10.',
         ],
         bullets: [
           'The price of a call is the current bet minus what you have already put in on this round.',

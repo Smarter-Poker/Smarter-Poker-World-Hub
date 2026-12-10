@@ -186,7 +186,9 @@ test('the lesson presents one teaching screen and one pair of page controls', ()
   // Pager words come from es/readerUi.mjs ('Previous' / 'Next' in English,
   // pinned in academy-spanish-course.test.mjs).
   assert.match(pager, /> \{ui\.previous\}\s*<\/button>/);
-  assert.match(pager, />\s*\{ui\.next\} </);
+  // On the last page the button names what the press does (the page's
+  // completion label); every other page says Next.
+  assert.match(pager, />\s*\{isLast && completionAction\?\.label \? completionAction\.label : ui\.next\} </);
   assert.match(pager, /onRequestPrevLesson\?\.\('last'\)/);
   assert.match(canvas, /<AcademyLessonCard\s+rank=\{firstCard\.cards\[0\]\[0\]\}\s+suit=\{firstCard\.cards\[0\]\[1\]\}/);
   assert.match(canvas, /<dt>\{ui\.rank\}<\/dt><dd>\{firstCard\.annotations\.rank\}/);

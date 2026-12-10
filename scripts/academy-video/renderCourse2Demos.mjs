@@ -20,12 +20,18 @@
  * normalizes the mix to -16 LUFS (two-pass loudnorm) and muxes it as a mono
  * 48 kHz AAC track at 64 kbps, so each MP4 has exactly one audio stream.
  *
+ * When only frame text changes and every cue keeps its words and timing, run
+ * with --keep-audio to redraw the frames and keep each MP4's recorded
+ * narration track as it is (no new recording needed):
+ *
+ *   node scripts/academy-video/renderCourse2Demos.mjs --keep-audio c2-seat-selection
+ *
  * Requirements: ffmpeg (FFMPEG env or /usr/local/bin/ffmpeg) and rsvg-convert
  * with the Inter font installed.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -238,7 +244,7 @@ function narrationTrack(entry, script, work) {
   };
 }
 
-function renderDemo(entry) {
+function renderDemo(entry, { keepAudio = false } = {}) {
   const script = COURSE2_DEMO_SCRIPTS[entry.slug];
   if (!script) throw new Error(`No script for ${entry.slug}`);
   const lesson = COURSE2_LESSONS.find((item) => item.id === entry.lessonId);
@@ -258,13 +264,21 @@ function renderDemo(entry) {
     list.push(`file '${join(work, `f${script.length - 1}.png`)}'`);
     writeFileSync(join(work, 'list.txt'), list.join('\n') + '\n');
     const mp4 = join(OUT, `${entry.slug}.mp4`);
-    const narration = narrationTrack(entry, script, work);
-    run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-i', narration.path,
-      '-vf', `fps=12,fade=t=in:st=0:d=0.4,fade=t=out:st=${entry.seconds - 0.5}:d=0.5,format=yuv420p`,
-      '-af', narration.filter, '-map', '0:v:0', '-map', '1:a:0',
-      '-t', String(entry.seconds), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-tune', 'stillimage',
-      '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '48000',
-      '-movflags', '+faststart', mp4]);
+    const video = ['-vf', `fps=12,fade=t=in:st=0:d=0.4,fade=t=out:st=${entry.seconds - 0.5}:d=0.5,format=yuv420p`,
+      '-t', String(entry.seconds), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27', '-tune', 'stillimage'];
+    if (keepAudio) {
+      if (!existsSync(mp4)) throw new Error(`${entry.slug}: --keep-audio needs the existing ${mp4}`);
+      const previous = join(work, 'previous.mp4');
+      copyFileSync(mp4, previous);
+      run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-i', previous,
+        '-map', '0:v:0', '-map', '1:a:0', ...video, '-c:a', 'copy', '-movflags', '+faststart', mp4]);
+    } else {
+      const narration = narrationTrack(entry, script, work);
+      run(FFMPEG, ['-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-i', narration.path,
+        '-af', narration.filter, '-map', '0:v:0', '-map', '1:a:0', ...video,
+        '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-ar', '48000',
+        '-movflags', '+faststart', mp4]);
+    }
     run(FFMPEG, ['-y', '-v', 'error', '-i', join(work, `f${Math.min(1, script.length - 1)}.png`),
       '-c:v', 'libwebp', '-quality', '78', join(OUT, `${entry.slug}.webp`)]);
     writeFileSync(join(OUT, `${entry.slug}.vtt`), demoVtt(timeline, 'en'));
@@ -280,10 +294,12 @@ function renderDemo(entry) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(OUT, { recursive: true });
-  const only = new Set(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const keepAudio = args.includes('--keep-audio');
+  const only = new Set(args.filter((arg) => !arg.startsWith('--')));
   for (const entry of COURSE2_DEMOS) {
     if (only.size && !only.has(entry.slug)) continue;
-    renderDemo(entry);
+    renderDemo(entry, { keepAudio });
     console.log('rendered', entry.slug);
   }
 }

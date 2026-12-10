@@ -128,7 +128,7 @@ const AUTHORED = {
     f('Use That Position', [{ type: 'table', seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'], active: ['BTN'], hero: 'BTN', tags: { CO: 'Limps', BTN: 'Raise' } }],
     'Raise to isolate the loose player and play the pot with position.',
     'Sube para aislar al jugador flojo y juega el bote con posición.'),
-    f('Aggressive Players Belong On Your Left', [{ type: 'list', items: ['Ask the floor for a seat change', 'Change tables when the game turns tough'], done: 2 }],
+    f('Aggressive Players Belong On Your Right', [{ type: 'list', items: ['Ask the floor for a seat change', 'Change tables when the game turns tough'], done: 2 }],
     'Ask the floor for a better seat, or change tables when the game turns tough.',
     'Pide al floor un mejor asiento, o cambia de mesa cuando el juego se ponga difícil.'),
   ],

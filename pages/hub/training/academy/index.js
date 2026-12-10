@@ -519,11 +519,11 @@ function StudySection({ title, children, anchors = '', reveal = false }) {
 
 const WALL_TRACKER_DAYS = Array.from({ length: 30 }, (_, idx) => idx + 1);
 const WALL_TRACKER_EXAM_LABELS = Object.freeze({
-  5: 'Phase 1 Boss Exam',
-  10: 'Phase 2 Boss Exam',
-  16: 'Phase 3 Boss Exam',
-  23: 'Phase 4 Boss Exam',
-  29: 'Phase 5 Boss Exam',
+  5: 'Chapter 1 Quiz',
+  10: 'Chapter 2 Quiz',
+  16: 'Chapter 3 Quiz',
+  23: 'Chapter 4 Quiz',
+  29: 'Chapter 5 Quiz',
   30: 'Day 30 Capstone Exam',
 });
 
@@ -762,7 +762,7 @@ function AcademyForReader({
         }
         recordAcademyFunnelEvent({ eventType: 'offline_pack_save', phaseId });
         setSyncNotice(
-          `Saved Phase ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')}${cachedVideos > 0 ? ' And Kickoff Video' : ''} Ready For Commute / Flight Mode).`
+          `Saved Chapter ${phaseNumber} Offline (${countLabel(saved.lessonCount, 'Lesson')}${cachedVideos > 0 ? ' And Kickoff Video' : ''} Ready For Commute / Flight Mode).`
         );
       }
     } catch (error) {
@@ -1495,7 +1495,7 @@ function AcademyForReader({
                   <Download size={16} aria-hidden="true" />
                   {savingOfflinePhaseId === selectedPhase.id ? 'Saving...' : cachedPhaseMap[selectedPhase.id]
                     ? `Offline Ready (${countLabel(cachedPhaseMap[selectedPhase.id].lessonCount, 'Lesson')})`
-                    : `Save Phase ${selectedPhase.number} Offline`}
+                    : `Save Chapter ${selectedPhase.number} Offline`}
                 </button>
               </div>
             </div>

@@ -156,7 +156,7 @@ add('find-button-and-blinds', 4, {
 
 add('find-button-and-blinds', 5, {
   type: 'scenario',
-  prompt: ['You posted the 2-chip big blind. A player raises the price to 6. How many more chips do you add to call?', 'Pusiste la ciega grande de 2 fichas. Un jugador sube el precio a 6. ¿Cuántas fichas más agregas para igualar?'],
+  prompt: ['You posted the 2-chip big blind. Another player makes the price 6. How many more chips do you add to call?', 'Pusiste la ciega grande de 2 fichas. Otro jugador pone el precio en 6. ¿Cuántas fichas más agregas para igualar?'],
   scenario: { position: 'BB', pot: 9, note: ['Stakes 1/2. Your 2-chip blind is already in.', 'Niveles 1/2. Tu ciega de 2 fichas ya está puesta.'] },
   options: [['a', '4', '4'], ['b', '6', '6'], ['c', '8', '8'], ['d', '2', '2']],
   answer: 'a',
@@ -218,12 +218,12 @@ add('follow-the-deal', 2, {
   prompt: ['Tap every true statement about preflop and the flop.', 'Toca cada afirmación verdadera sobre el preflop y el flop.'],
   options: [
     ['a', 'Each player gets two private cards', 'Cada jugador recibe dos cartas privadas'],
-    ['b', 'Dealing starts with the small blind', 'El reparto empieza por la ciega pequeña'],
+    ['b', 'Preflop betting starts left of the big blind', 'Las apuestas preflop empiezan a la izquierda de la ciega grande'],
     ['c', 'The flop is three shared cards', 'El flop son tres cartas comunitarias'],
     ['d', 'The flop is one shared card', 'El flop es una carta comunitaria'],
   ],
   answer: ['a', 'b', 'c'],
-  explain: ['Preflop, the dealer gives everyone two private cards one at a time, starting with the small blind. The flop then turns up three shared cards at once.', 'En el preflop, el repartidor da a todos dos cartas privadas una a la vez, empezando por la ciega pequeña. Luego el flop pone boca arriba tres cartas comunitarias a la vez.'],
+  explain: ['Preflop, everyone gets two private cards and the betting starts left of the big blind. The flop then turns up three shared cards at once, and that round starts with the first player still in, left of the button.', 'En el preflop, todos reciben dos cartas privadas y las apuestas empiezan a la izquierda de la ciega grande. Luego el flop pone boca arriba tres cartas comunitarias a la vez, y esa ronda empieza con el primer jugador activo a la izquierda del botón.'],
   wrong: { d: ['One card alone is the turn or the river. The flop is three cards at once.', 'Una sola carta es el turn o el river. El flop son tres cartas a la vez.'] },
 });
 
@@ -894,7 +894,7 @@ add('read-a-stack', 4, {
   prompt: ['You have 300 chips and your only opponent has 80. In this hand you can lose at most 80 chips to that player.', 'Tienes 300 fichas y tu único rival tiene 80. En esta mano puedes perder como máximo 80 fichas ante ese jugador.'],
   options: TF,
   answer: 't',
-  explain: ['Nobody can win or lose more in one hand than the chips they started it with, so the 80-chip stack limits what is at stake.', 'Nadie puede ganar ni perder en una mano más que las fichas con las que la empezó, así que el stack de 80 limita lo que está en juego.'],
+  explain: ['Your opponent started the hand with 80 chips, so they can never win more than 80 from you. The smaller stack limits what is at stake.', 'Tu rival empezó la mano con 80 fichas, así que nunca puede ganarte más de 80. El stack más pequeño limita lo que está en juego.'],
   wrong: { f: ['Your opponent can only win the 80 chips they can match. The small stack sets the limit.', 'Tu rival solo puede ganar las 80 fichas que puede cubrir. El stack pequeño fija el límite.'] },
 });
 
@@ -1618,6 +1618,269 @@ add('hands-by-position', 8, {
   wrong: {
     b: ['Five remain behind the earliest seat, not the button.', 'Cinco quedan detrás del primer asiento, no del botón.'],
     c: ['The small blind and big blind still act after the button before the flop.', 'La ciega pequeña y la ciega grande todavía actúan después del botón antes del flop.'],
+  },
+});
+
+/* ───────────── Phase 1 audit (2026-12-10): pages that fell back to a generic generated activity ───────────── */
+
+add('meet-the-cards', 1, {
+  type: 'choice',
+  prompt: ['Which card has the highest rank?', '¿Qué carta tiene el valor más alto?'],
+  options: [['a', 'A♣', 'A♣', ['Ac']], ['b', 'K♥', 'K♥', ['Kh']], ['c', 'T♣', 'T♣', ['Tc']], ['d', '9♥', '9♥', ['9h']]],
+  answer: 'a',
+  explain: ['The ace is the highest rank. From the top down the cards run ace, king, queen, jack, then ten.', 'El as es el valor más alto. De arriba hacia abajo las cartas van as, rey, reina, jota y luego el diez.'],
+  wrong: {
+    b: ['The king is high, but the ace ranks above it.', 'El rey es alto, pero el as está por encima.'],
+    c: ['T is how the ten is written. The jack, queen, king and ace all rank above it.', 'La T es como se escribe el diez. La jota, la reina, el rey y el as están por encima.'],
+    d: ['The nine is a number card. Every letter card ranks above every number card.', 'El nueve es una carta con número. Toda carta con letra vale más que cualquier carta con número.'],
+  },
+});
+
+add('meet-the-cards', 2, {
+  type: 'choice',
+  prompt: ['In Hold’em, which ranks higher: the Q♠ or the Q♥?', 'En Hold’em, ¿qué carta vale más: la Q♠ o la Q♥?'],
+  options: [['a', 'Neither, they are equal', 'Ninguna, son iguales'], ['b', 'The Q♠', 'La Q♠'], ['c', 'The Q♥', 'La Q♥']],
+  answer: 'a',
+  explain: ['In Hold’em no suit ranks above another. Both cards are queens, so they are equal.', 'En Hold’em ningún palo vale más que otro. Las dos cartas son reinas, así que son iguales.'],
+  wrong: {
+    b: ['Spades do not beat hearts in Hold’em. Only the rank counts.', 'Las picas no le ganan a los corazones en Hold’em. Solo cuenta el valor.'],
+    c: ['A red card does not rank higher. No suit ranks above another.', 'Una carta roja no vale más. Ningún palo vale más que otro.'],
+  },
+});
+
+add('meet-the-cards', 3, {
+  type: 'choice',
+  prompt: ['By the river, how many shared cards are face up on the board?', 'En el river, ¿cuántas cartas comunitarias hay boca arriba en la mesa?'],
+  options: [['a', '5', '5'], ['b', '3', '3'], ['c', '7', '7'], ['d', '2', '2']],
+  answer: 'a',
+  explain: ['Three come on the flop, one on the turn and one on the river: five shared cards. Your two private cards are not part of the board.', 'Tres llegan en el flop, una en el turn y una en el river: cinco cartas comunitarias. Tus dos cartas privadas no son parte de la mesa.'],
+  wrong: {
+    b: ['Three is only the flop. The turn and the river add one card each.', 'Tres es solo el flop. El turn y el river agregan una carta cada uno.'],
+    c: ['Seven also counts your two private cards. Only five cards are shared.', 'Siete cuenta también tus dos cartas privadas. Solo cinco cartas son comunitarias.'],
+    d: ['Two is the number of private cards each player gets.', 'Dos es el número de cartas privadas que recibe cada jugador.'],
+  },
+});
+
+add('meet-the-cards', 4, {
+  type: 'scenario',
+  prompt: ['All five shared cards are out. How many of your private cards are in your best five-card hand?', 'Ya salieron las cinco cartas comunitarias. ¿Cuántas de tus cartas privadas están en tu mejor mano de cinco cartas?'],
+  scenario: { heroCards: ['9h', '2c'], board: ['9s', 'Kd', 'Kh', '7s', '3d'] },
+  options: [['a', 'One: the 9♥', 'Una: el 9♥'], ['b', 'Both', 'Las dos'], ['c', 'Neither', 'Ninguna']],
+  answer: 'a',
+  explain: ['Your best five are K♦ K♥ 9♥ 9♠ 7♠. Your 9♥ matches the 9♠ on the board, and your 2♣ is too low to make the cut.', 'Tus mejores cinco son K♦ K♥ 9♥ 9♠ 7♠. Tu 9♥ coincide con el 9♠ de la mesa, y tu 2♣ es demasiado bajo para entrar.'],
+  wrong: {
+    b: ['Your 2♣ is lower than the 7♠ on the board, so the seven takes the last spot.', 'Tu 2♣ es más bajo que el 7♠ de la mesa, así que el siete ocupa el último lugar.'],
+    c: ['Leaving out your 9♥ loses the two nines. Your best five use it.', 'Si dejas fuera tu 9♥ pierdes los dos nueves. Tus mejores cinco lo usan.'],
+  },
+});
+
+add('meet-the-cards', 5, {
+  type: 'choice',
+  prompt: ['Which five-card hand is higher on the ladder?', '¿Qué mano de cinco cartas está más arriba en la escala?'],
+  options: [['a', '4♠ 4♦ J♣ 7♥ 2♠', '4♠ 4♦ J♣ 7♥ 2♠', ['4s', '4d', 'Jc', '7h', '2s']], ['b', 'A♠ K♦ Q♣ 9♥ 6♦', 'A♠ K♦ Q♣ 9♥ 6♦', ['As', 'Kd', 'Qc', '9h', '6d']]],
+  answer: 'a',
+  explain: ['The two fours make a pair, and any pair beats a hand with no pair, even one holding an ace and a king.', 'Los dos cuatros forman un par, y cualquier par le gana a una mano sin par, aunque tenga un as y un rey.'],
+  wrong: {
+    b: ['The ace is the highest card here, but this hand has no pair. A pair is the first step up the ladder.', 'El as es la carta más alta aquí, pero esta mano no tiene par. Un par es el primer escalón de la escala.'],
+  },
+});
+
+add('how-a-hand-is-won', 0, {
+  type: 'multi',
+  prompt: ['Tap every way to win the pot.', 'Toca cada forma de ganar el bote.'],
+  options: [
+    ['a', 'Hold the best five cards when hands are shown', 'Tener las mejores cinco cartas cuando se muestran las manos'],
+    ['b', 'Be the last player who still has cards', 'Ser el último jugador que todavía tiene cartas'],
+    ['c', 'Have the most chips at the table', 'Tener más fichas en la mesa'],
+    ['d', 'Sit in the dealer seat', 'Estar en el asiento del repartidor'],
+  ],
+  answer: ['a', 'b'],
+  explain: ['You win the chips in the middle with the best five cards when hands are shown, or by being the last player who still has cards.', 'Ganas las fichas del centro con las mejores cinco cartas cuando se muestran las manos, o siendo el último jugador que todavía tiene cartas.'],
+  wrong: {
+    c: ['Your chip count does not win a pot. Your cards, or everyone else giving up, decide it.', 'La cantidad de fichas no gana un bote. Lo deciden tus cartas, o que todos los demás se rindan.'],
+    d: ['Where you sit does not win a pot by itself.', 'Tu asiento no gana un bote por sí solo.'],
+  },
+});
+
+add('find-button-and-blinds', 1, {
+  type: 'choice',
+  prompt: ['Why must two players post blinds before any cards are dealt?', '¿Por qué dos jugadores deben poner ciegas antes de que se reparta cualquier carta?'],
+  options: [['a', 'So every hand starts with chips to win', 'Para que cada mano empiece con fichas en juego'], ['b', 'To pay the dealer for the hand', 'Para pagarle la mano al repartidor'], ['c', 'Because they hold the best cards', 'Porque tienen las mejores cartas']],
+  answer: 'a',
+  explain: ['If nobody had to put chips in, a player could wait for perfect cards and risk nothing. The blinds start the pot, so every hand has something to win.', 'Si nadie tuviera que poner fichas, un jugador podría esperar cartas perfectas sin arriesgar nada. Las ciegas empiezan el bote, así que cada mano tiene algo que ganar.'],
+  wrong: {
+    b: ['The blinds go into the pot, and whoever wins the hand takes them.', 'Las ciegas van al bote y se las lleva quien gane la mano.'],
+    c: ['Blinds go in before anyone has seen a card, so nobody knows who has good cards yet.', 'Las ciegas se ponen antes de que nadie vea una carta, así que nadie sabe todavía quién tiene buenas cartas.'],
+  },
+});
+
+add('follow-the-deal', 0, {
+  type: 'choice',
+  prompt: ['The shared cards came out in this order: Q♦ 6♠ 2♥ T♣ 3♦. Which card is the turn?', 'Las cartas comunitarias salieron en este orden: Q♦ 6♠ 2♥ T♣ 3♦. ¿Qué carta es el turn?'],
+  options: [['a', 'T♣', 'T♣', ['Tc']], ['b', 'Q♦', 'Q♦', ['Qd']], ['c', '3♦', '3♦', ['3d']], ['d', '2♥', '2♥', ['2h']]],
+  answer: 'a',
+  explain: ['The first three shared cards are the flop, the fourth is the turn and the fifth is the river. The fourth card here is the T♣.', 'Las tres primeras cartas comunitarias son el flop, la cuarta es el turn y la quinta es el river. Aquí la cuarta carta es el T♣.'],
+  wrong: {
+    b: ['The Q♦ came first. It is one of the three flop cards.', 'La Q♦ salió primero. Es una de las tres cartas del flop.'],
+    c: ['The 3♦ came fifth, so it is the river.', 'El 3♦ salió quinto, así que es el river.'],
+    d: ['The 2♥ came third. It is the last of the three flop cards.', 'El 2♥ salió tercero. Es la última de las tres cartas del flop.'],
+  },
+});
+
+add('follow-the-deal', 1, {
+  type: 'choice',
+  prompt: ['How many betting rounds can one hand have?', '¿Cuántas rondas de apuestas puede tener una mano?'],
+  options: [['a', '4', '4'], ['b', '3', '3'], ['c', '5', '5'], ['d', '2', '2']],
+  answer: 'a',
+  explain: ['One round comes before any shared cards appear, then one each after the flop, the turn and the river: four rounds, called streets.', 'Una ronda llega antes de que aparezca cualquier carta comunitaria, y luego una después del flop, otra después del turn y otra después del river: cuatro rondas, llamadas calles.'],
+  wrong: {
+    b: ['Count the round that happens before any shared cards appear.', 'Cuenta la ronda que ocurre antes de que aparezca cualquier carta comunitaria.'],
+    c: ['There are five shared cards, but the flop brings three at once, so there are only four rounds.', 'Hay cinco cartas comunitarias, pero el flop trae tres a la vez, así que solo hay cuatro rondas.'],
+    d: ['A hand can keep going past the flop to the turn and the river.', 'Una mano puede seguir después del flop hasta el turn y el river.'],
+  },
+});
+
+add('spot-a-pair', 1, {
+  type: 'truefalse',
+  prompt: ['A hand one step higher on the ladder always beats a hand below it, whatever the single cards are.', 'Una mano un escalón más arriba en la escala siempre le gana a una mano de abajo, sin importar las cartas sueltas.'],
+  options: TF,
+  answer: 't',
+  explain: ['The hand category comes first. A pair beats every hand with no pair, even ace-king high, and each step up the ladder beats every step below it.', 'Primero cuenta la categoría de la mano. Un par le gana a toda mano sin par, incluso a carta alta de as y rey, y cada escalón de la escala le gana a todos los de abajo.'],
+  wrong: { f: ['High single cards only matter between two hands on the same step. The category always comes first.', 'Las cartas sueltas altas solo importan entre dos manos del mismo escalón. La categoría siempre va primero.'] },
+});
+
+add('where-an-ace-fits', 1, {
+  type: 'multi',
+  prompt: ['Where can an ace sit in a straight? Tap every place.', '¿Dónde puede ir un as en una escalera? Toca cada lugar.'],
+  options: [['a', 'At the top, above the king', 'Arriba, por encima del rey'], ['b', 'At the bottom, below the two', 'Abajo, por debajo del dos'], ['c', 'In the middle, between the king and the two', 'En el medio, entre el rey y el dos']],
+  answer: ['a', 'b'],
+  explain: ['The ace can sit at either end of a straight, as in ten-jack-queen-king-ace or ace-two-three-four-five, but never in the middle.', 'El as puede ir en cualquiera de los dos extremos de una escalera, como en diez-jota-reina-rey-as o as-dos-tres-cuatro-cinco, pero nunca en el medio.'],
+  wrong: { c: ['A straight cannot wrap around from the king through the ace to the two.', 'Una escalera no puede dar la vuelta del rey al as y al dos.'] },
+});
+
+add('size-a-legal-raise', 1, {
+  type: 'choice',
+  prompt: ['The big blind is 2 and a player raises to 10, adding 8. What is the least the next raise must add?', 'La ciega grande es 2 y un jugador sube a 10, agregando 8. ¿Qué es lo mínimo que debe agregar la siguiente subida?'],
+  options: [['a', '8', '8'], ['b', '2', '2'], ['c', '10', '10'], ['d', '18', '18']],
+  answer: 'a',
+  explain: ['A raise must add at least as much as the last raise added. The raise to 10 added 8, so the next raise adds at least 8, for a total of 18.', 'Una subida debe agregar por lo menos lo mismo que agregó la última subida. La subida a 10 agregó 8, así que la siguiente agrega por lo menos 8, para un total de 18.'],
+  wrong: {
+    b: ['2 is the big blind. The last raise added 8, so the next one must add at least 8.', '2 es la ciega grande. La última subida agregó 8, así que la siguiente debe agregar por lo menos 8.'],
+    c: ['10 is the current price, not the size of the last increase.', '10 es el precio actual, no el tamaño del último aumento.'],
+    d: ['18 is the smallest total the next raise can make. It adds 8 to the 10.', '18 es el total más pequeño que puede hacer la siguiente subida. Agrega 8 a los 10.'],
+  },
+});
+
+add('what-all-in-means', 4, {
+  type: 'choice',
+  prompt: ['A has 50 chips, and B and C have 150 each. All three go all-in. How big is the main pot?', 'A tiene 50 fichas, y B y C tienen 150 cada uno. Los tres van all-in. ¿De cuánto es el bote principal?'],
+  options: [['a', '150', '150'], ['b', '350', '350'], ['c', '50', '50'], ['d', '200', '200']],
+  answer: 'a',
+  explain: ['Each player puts in as much as the smallest stack, 50. Three players at 50 each make a 150-chip main pot that all three can win.', 'Cada jugador pone tanto como el stack más pequeño, 50. Tres jugadores con 50 cada uno forman un bote principal de 150 fichas que los tres pueden ganar.'],
+  wrong: {
+    b: ['350 is every chip in the middle. The main pot holds only what A could match.', '350 son todas las fichas del centro. El bote principal solo tiene lo que A pudo cubrir.'],
+    c: ['50 is what each player puts into the main pot. Three players put in 50 each.', '50 es lo que cada jugador pone en el bote principal. Tres jugadores ponen 50 cada uno.'],
+    d: ['200 is the side pot: the extra 100 each from B and C.', '200 es el bote secundario: los 100 extra de B y de C.'],
+  },
+});
+
+add('find-your-seat', 0, {
+  type: 'choice',
+  prompt: ['Where is the cutoff?', '¿Dónde está el cutoff?'],
+  options: [['a', 'The seat just before the button, clockwise', 'El asiento justo antes del botón, en sentido horario'], ['b', 'The seat just after the button, clockwise', 'El asiento justo después del botón, en sentido horario'], ['c', 'Always seat number 1', 'Siempre el asiento número 1']],
+  answer: 'a',
+  explain: ['Use the dealer button as your landmark. The cutoff is the seat immediately before it in clockwise order.', 'Usa el botón del repartidor como punto de referencia. El cutoff es el asiento inmediatamente anterior en sentido horario.'],
+  wrong: {
+    b: ['The seat just after the button is the small blind.', 'El asiento justo después del botón es la ciega pequeña.'],
+    c: ['Seat names come from the button, not from seat numbers.', 'Los nombres de los asientos dependen del botón, no de los números de asiento.'],
+  },
+});
+
+add('find-your-seat', 1, {
+  type: 'choice',
+  prompt: ['What decides your seat name in a hand?', '¿Qué decide el nombre de tu asiento en una mano?'],
+  options: [['a', 'Where you sit compared with the button', 'Dónde te sientas en relación con el botón'], ['b', 'The number printed at your seat', 'El número impreso en tu asiento'], ['c', 'How many chips you have', 'Cuántas fichas tienes']],
+  answer: 'a',
+  explain: ['Your seat name comes from where you sit compared with the dealer button. That is called your position, and it changes every hand as the button moves.', 'El nombre de tu asiento depende de dónde te sientas en relación con el botón del repartidor. Eso se llama tu posición, y cambia en cada mano cuando el botón se mueve.'],
+  wrong: {
+    b: ['The printed number never changes, but your seat name changes every hand as the button moves.', 'El número impreso nunca cambia, pero el nombre de tu asiento cambia en cada mano cuando el botón se mueve.'],
+    c: ['Your chips do not set your seat name. The button does.', 'Tus fichas no deciden el nombre de tu asiento. Lo decide el botón.'],
+  },
+});
+
+add('find-your-seat', 5, {
+  type: 'multi',
+  prompt: ['Nine-player table. Tap every seat that sits between under the gun and the hijack.', 'Mesa de nueve jugadores. Toca cada asiento que está entre under the gun y el hijack.'],
+  options: [['a', 'UTG+1', 'UTG+1'], ['b', 'UTG+2', 'UTG+2'], ['c', 'Lojack (LJ)', 'Lojack (LJ)'], ['d', 'Cutoff (CO)', 'Cutoff (CO)'], ['e', 'Small blind (SB)', 'Ciega pequeña (SB)']],
+  answer: ['a', 'b', 'c'],
+  explain: ['A full ring adds three seats between under the gun and the hijack: UTG+1, UTG+2 and the lojack. The last five seats keep their names.', 'Una mesa completa agrega tres asientos entre under the gun y el hijack: UTG+1, UTG+2 y el lojack. Los últimos cinco asientos conservan sus nombres.'],
+  wrong: {
+    d: ['The cutoff comes after the hijack, just before the button.', 'El cutoff va después del hijack, justo antes del botón.'],
+    e: ['The small blind sits just after the button.', 'La ciega pequeña está justo después del botón.'],
+  },
+});
+
+add('whose-turn-is-it', 1, {
+  type: 'choice',
+  prompt: ['Six players, cards just dealt. Who acts last before the flop?', 'Seis jugadores, cartas recién repartidas. ¿Quién actúa último antes del flop?'],
+  options: [['a', 'Big blind', 'Ciega grande'], ['b', 'Button', 'Botón'], ['c', 'Small blind', 'Ciega pequeña'], ['d', 'Under the gun', 'Under the gun']],
+  answer: 'a',
+  explain: ['Before the flop the two blinds already have chips in, so action starts with under the gun and goes clockwise. The big blind acts last.', 'Antes del flop las dos ciegas ya tienen fichas puestas, así que la acción empieza con under the gun y sigue en sentido horario. La ciega grande actúa al final.'],
+  wrong: {
+    b: ['The button acts last after the flop. Before the flop the two blinds still act after it.', 'El botón actúa al final después del flop. Antes del flop las dos ciegas todavía actúan después de él.'],
+    c: ['The small blind acts just before the big blind, so the big blind is last.', 'La ciega pequeña actúa justo antes de la ciega grande, así que la ciega grande es la última.'],
+    d: ['Under the gun acts first before the flop, not last.', 'Under the gun actúa primero antes del flop, no al final.'],
+  },
+});
+
+add('why-acting-last-helps', 1, {
+  type: 'choice',
+  prompt: ['In rock, paper, scissors, your opponent must show their choice one second before you pick. Why does that help you?', 'En piedra, papel o tijera, tu rival debe mostrar su elección un segundo antes de que elijas. ¿Por qué te ayuda eso?'],
+  options: [['a', 'You see their choice before you make yours', 'Ves su elección antes de hacer la tuya'], ['b', 'You get an extra turn', 'Tienes un turno extra'], ['c', 'You can change their choice', 'Puedes cambiar su elección']],
+  answer: 'a',
+  explain: ['Seeing their choice first lets you pick the best answer to it. Acting last after the flop gives you a smaller version of that edge.', 'Ver su elección primero te deja escoger la mejor respuesta. Actuar al final después del flop te da una versión más pequeña de esa ventaja.'],
+  wrong: {
+    b: ['You still get one choice. The edge is the information, not an extra turn.', 'Sigues teniendo una sola elección. La ventaja es la información, no un turno extra.'],
+    c: ['You cannot change what they did. You only get to react to it.', 'No puedes cambiar lo que hicieron. Solo puedes reaccionar.'],
+  },
+});
+
+add('play-from-the-button', 1, {
+  type: 'choice',
+  prompt: ['Over many thousands of hands, which seat wins the most for winning players?', 'A lo largo de muchos miles de manos, ¿qué asiento gana más para los jugadores ganadores?'],
+  options: [['a', 'Button', 'Botón'], ['b', 'Big blind', 'Ciega grande'], ['c', 'Small blind', 'Ciega pequeña'], ['d', 'Under the gun', 'Under the gun']],
+  answer: 'a',
+  explain: ['The button wins the most and the cutoff comes next. Both blinds lose chips because they pay forced bets and act early after the flop.', 'El botón gana más y le sigue el cutoff. Las dos ciegas pierden fichas porque pagan apuestas obligatorias y actúan pronto después del flop.'],
+  wrong: {
+    b: ['The big blind loses chips over time: it pays a forced bet and acts early after the flop.', 'La ciega grande pierde fichas con el tiempo: paga una apuesta obligatoria y actúa pronto después del flop.'],
+    c: ['The small blind pays a forced bet and acts first after the flop, so it loses chips over time.', 'La ciega pequeña paga una apuesta obligatoria y actúa primero después del flop, así que pierde fichas con el tiempo.'],
+    d: ['Under the gun acts first before the flop with the most players still to act. It wins less than the button.', 'Under the gun actúa primero antes del flop con la mayor cantidad de jugadores por actuar. Gana menos que el botón.'],
+  },
+});
+
+add('hands-by-position', 1, {
+  type: 'choice',
+  prompt: ['Everyone who acts before you folds. From which seat can you play the most hands?', 'Todos los que actúan antes que tú se retiran. ¿Desde qué asiento puedes jugar más manos?'],
+  options: [['a', 'Button', 'Botón'], ['b', 'Cutoff', 'Cutoff'], ['c', 'Hijack', 'Hijack'], ['d', 'Under the gun', 'Under the gun']],
+  answer: 'a',
+  explain: ['The closer your seat is to the button, the more hands you can play when everyone before you folds. On the button only the two blinds are left.', 'Cuanto más cerca del botón está tu asiento, más manos puedes jugar cuando todos los anteriores se retiran. En el botón solo quedan las dos ciegas.'],
+  wrong: {
+    b: ['The cutoff can play many hands, but it still has the button behind it.', 'El cutoff puede jugar muchas manos, pero todavía tiene el botón detrás.'],
+    c: ['The hijack still has the cutoff and the button behind it.', 'El hijack todavía tiene el cutoff y el botón detrás.'],
+    d: ['Under the gun has the most players still to act, so it plays the fewest hands.', 'Under the gun tiene la mayor cantidad de jugadores por actuar, así que juega la menor cantidad de manos.'],
+  },
+});
+
+add('break-a-tie', 0, {
+  type: 'scenario',
+  prompt: ['Both players have two pair. Who wins?', 'Los dos jugadores tienen doble par. ¿Quién gana?'],
+  scenario: { heroCards: ['Kh', '7c'], board: ['Ks', '8d', '4c', '4h', '2s'], villainCards: ['Qd', '8h'] },
+  options: [['a', 'You: kings and fours', 'Tú: reyes y cuatros'], ['b', 'Opponent: eights and fours', 'Rival: ochos y cuatros'], ['c', 'Split pot', 'Bote repartido']],
+  answer: 'a',
+  explain: ['With two pair, compare the higher pair first. Your kings beat their eights, so the lower pair and the kicker never come into it.', 'Con doble par, compara primero el par más alto. Tus reyes le ganan a sus ochos, así que el par más bajo y el kicker no llegan a contar.'],
+  wrong: {
+    b: ['Both hands share the fours. Their higher pair is eights, and your kings beat eights.', 'Las dos manos comparten los cuatros. Su par más alto es de ochos, y tus reyes le ganan a los ochos.'],
+    c: ['The higher pairs differ, kings against eights, so the pot is not split.', 'Los pares más altos son distintos, reyes contra ochos, así que el bote no se reparte.'],
   },
 });
 

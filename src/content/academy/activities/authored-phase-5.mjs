@@ -137,6 +137,22 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'frequent-callers': {
+    0: scene({
+      p: ['This opponent often calls with weak hands. What do you want to do with this hand?', 'Este rival suele pagar con manos débiles. ¿Qué quieres hacer con esta mano?'],
+      s: { heroCards: 'Ah Kd', board: 'Ad 7h 2c', note: ['Your opponent is a calling station.', 'Tu rival es un calling station.'] },
+      o: [['Bet for value', 'Apostar por valor'], ['Bluff with a weaker hand later', 'Farolear más tarde con una mano peor'], ['Check every street', 'Pasar en cada calle']],
+      a: 'a',
+      x: ['Top pair with a king kicker is a strong hand. Against someone who calls with weaker hands, value bets win the most. Bluffs need folds, which this player rarely gives.', 'Par mayor con kicker de rey es una mano fuerte. Contra alguien que paga con manos peores, las apuestas por valor ganan más. Los faroles necesitan retiradas, y este jugador casi no se retira.'],
+      w: { b: ['A bluff needs enough folds to pay for itself, and a calling station rarely folds.', 'Un farol necesita suficientes retiradas para pagarse, y un calling station casi nunca se retira.'], c: ['Checking a strong hand gives up the calls this player wants to make with worse hands.', 'Pasar con una mano fuerte desperdicia los pagos que este jugador quiere hacer con manos peores.'] },
+    }),
+    5: scene({
+      p: ['What hand do you have?', '¿Qué mano tienes?'],
+      s: { heroCards: 'Ah Kd', board: 'Ad 7h 2c' },
+      o: [['Top pair with a king kicker', 'Par mayor con kicker de rey'], ['Two pair', 'Doble par'], ['A flush draw', 'Un proyecto de color'], ['Ace high only', 'Solo as alto']],
+      a: 'a',
+      x: ['Your ace pairs the ace on the board, the highest card there, and your king is the kicker. Weaker aces and small pairs that this station calls with are behind you.', 'Tu as forma pareja con el as de la mesa, la carta más alta, y tu rey es el kicker. Los ases más débiles y los pares pequeños con los que paga este rival van por detrás.'],
+      w: { b: ['Only your ace pairs a board card. Your king does not match anything on the board.', 'Solo tu as forma pareja con una carta de la mesa. Tu rey no coincide con nada de la mesa.'], c: ['A flush draw needs four cards of one suit. Here the suits are mixed.', 'Un proyecto de color necesita cuatro cartas de un palo. Aquí los palos están mezclados.'], d: ['Your ace matches the ace on the board, so you have a pair.', 'Tu as coincide con el as de la mesa, así que tienes un par.'] },
+    }),
     1: choice({
       p: ['What is a calling station’s main mistake?', '¿Cuál es el error principal de un calling station?'],
       o: [['Calling too often', 'Pagar demasiado'], ['Raising too often', 'Subir demasiado'], ['Folding too much', 'Retirarse demasiado'], ['Bluffing too much', 'Farolear demasiado']],
@@ -207,6 +223,14 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'selective-opponents': {
+    1: scene({
+      p: ['Everyone folds to you on the button and a nit is in the big blind. You raise to 2.5 big blinds to win the 1.5 already posted. How often must the blinds fold for the steal to break even?', 'Todos se retiran hasta ti en el botón y un nit está en la ciega grande. Subes a 2.5 ciegas grandes para ganar las 1.5 ya puestas. ¿Con qué frecuencia deben retirarse las ciegas para que el robo quede en equilibrio?'],
+      s: { position: 'BTN', pot: 1.5, note: ['Amounts in big blinds. The nit folds often.', 'Cantidades en ciegas grandes. El nit se retira a menudo.'] },
+      o: [['62.5% of the time', 'El 62.5% de las veces'], ['37.5% of the time', 'El 37.5% de las veces'], ['25% of the time', 'El 25% de las veces'], ['Every time', 'Siempre']],
+      a: 'a',
+      x: ['You risk 2.5 to win 1.5, so the total is 4, and 2.5 divided by 4 is 62.5%. A nit folds more often than that, so stealing their blinds pays.', 'Arriesgas 2.5 para ganar 1.5, así que el total es 4, y 2.5 dividido entre 4 es 62.5%. Un nit se retira más a menudo que eso, así que robar sus ciegas da ganancia.'],
+      w: { b: ['That is 1.5 divided by 4. Divide what you risk, 2.5, by the total of 4.', 'Eso es 1.5 dividido entre 4. Divide lo que arriesgas, 2.5, entre el total de 4.'], c: ['Divide the 2.5 you risk by the 4 in play: 62.5%.', 'Divide las 2.5 que arriesgas entre las 4 en juego: 62.5%.'], d: ['The steal does not need a fold every time, only often enough to cover what you risk.', 'El robo no necesita una retirada siempre, solo con la frecuencia suficiente para cubrir lo que arriesgas.'] },
+    }),
     0: tf({
       p: ['True or false: a player who enters few pots has just raised, so their tight label means the raise is probably weak.', 'Verdadero o falso: un jugador que entra en pocos botes acaba de subir, así que su etiqueta de cerrado significa que la subida probablemente es débil.'],
       a: 'f',
@@ -252,6 +276,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'frequent-raisers': {
+    1: multi({
+      p: ['Tap the two opposite mistakes beginners make against a maniac.', 'Toca los dos errores opuestos que cometen los principiantes contra un maniaco.'],
+      o: [['Folding every decent hand', 'Retirarse con toda mano decente'], ['Trying to out-bluff them with weak cards', 'Intentar farolear más que él con cartas débiles'], ['Calling with top pair', 'Pagar con par mayor'], ['Waiting for a strong hand', 'Esperar una mano fuerte']],
+      a: ['a', 'b'],
+      x: ['Some beginners fold every decent hand because the bets feel scary, and others try to out-bluff the maniac with weak cards. Both lose chips. A calmer plan is to let them bet into your good hands, like K♦ J♥ on K♣ 8♠ 4♦.', 'Algunos principiantes se retiran con toda mano decente porque las apuestas asustan, y otros intentan farolear más que el maniaco con cartas débiles. Ambos pierden fichas. Un plan más tranquilo es dejar que apueste contra tus buenas manos, como K♦ J♥ en K♣ 8♠ 4♦.'],
+      w: { c: ['Calling with top pair is part of the calmer plan, not a mistake.', 'Pagar con par mayor es parte del plan tranquilo, no un error.'], d: ['Waiting for a strong hand and letting them bet is the plan that works.', 'Esperar una mano fuerte y dejar que apueste es el plan que funciona.'] },
+    }),
     0: tf({
       p: ['True or false: a player who raises often never has strong cards.', 'Verdadero o falso: un jugador que sube a menudo nunca tiene cartas fuertes.'],
       a: 'f',
@@ -303,6 +334,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'comfortable-table': {
+    6: choice({
+      p: ['You are on the button. The cutoff and both blinds see the flop with you. Who acts last after the flop?', 'Estás en el botón. El cutoff y las dos ciegas ven el flop contigo. ¿Quién actúa último después del flop?'],
+      o: [['You, on the button', 'Tú, en el botón'], ['The cutoff', 'El cutoff'], ['The small blind', 'La ciega pequeña'], ['The big blind', 'La ciega grande']],
+      a: 'a',
+      x: ['After the flop the button acts last. The blinds act first, and the cutoff acts just before you. Find the button again at the start of every hand.', 'Después del flop el botón actúa último. Las ciegas actúan primero y el cutoff actúa justo antes que tú. Vuelve a buscar el botón al comienzo de cada mano.'],
+      w: { b: ['The cutoff sits on your right and acts just before you after the flop.', 'El cutoff está a tu derecha y actúa justo antes que tú después del flop.'], c: ['The small blind acts first after the flop.', 'La ciega pequeña actúa primero después del flop.'], d: ['The big blind acts second after the flop, still before you.', 'La ciega grande actúa segunda después del flop, todavía antes que tú.'] },
+    }),
     0: multi({
       p: ['Before sitting down, tap everything you should check.', 'Antes de sentarte, toca todo lo que debes revisar.'],
       o: [['The game', 'El juego'], ['The pace', 'El ritmo'], ['The blinds', 'Las ciegas'], ['Stack sizes', 'El tamaño de los stacks'], ['Who won the last pot', 'Quién ganó el último bote']],
@@ -419,6 +457,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'tournament-stack': {
+    1: choice({
+      p: ['Blinds are 500/1,000 with a 1,000 big blind ante, so one round of the table costs 2,500. You have 12,500 chips. What is your M, the number of rounds you can survive without winning a pot?', 'Las ciegas son 500/1,000 con un ante de ciega grande de 1,000, así que una vuelta de la mesa cuesta 2,500. Tienes 12,500 fichas. ¿Cuál es tu M, el número de vueltas que aguantas sin ganar un bote?'],
+      o: [['5', '5'], ['12.5', '12.5'], ['25', '25'], ['2.5', '2.5']],
+      a: 'a',
+      x: ['M is your stack divided by the cost of one round: 12,500 divided by 2,500 is 5. Measured in big blinds the same stack is 12.5.', 'M es tu stack dividido entre el costo de una vuelta: 12,500 dividido entre 2,500 es 5. Medido en ciegas grandes, el mismo stack es 12.5.'],
+      w: { b: ['12.5 is your stack in big blinds. M divides by the whole round, 2,500.', '12.5 es tu stack en ciegas grandes. M divide entre la vuelta completa, 2,500.'], c: ['Divide 12,500 by the 2,500 one round costs.', 'Divide 12,500 entre los 2,500 que cuesta una vuelta.'], d: ['That divides the wrong way. Divide your stack by the cost of a round.', 'Eso divide al revés. Divide tu stack entre el costo de una vuelta.'] },
+    }),
     0: choice({
       p: ['You have 4,500 chips and the big blind is 150. How many big blinds is that?', 'Tienes 4,500 fichas y la ciega grande es 150. ¿Cuántas ciegas grandes son?'],
       o: [['30', '30'], ['45', '45'], ['15', '15'], ['300', '300']],
@@ -433,10 +478,10 @@ export const AUTHORED_ACTIVITIES = {
       w: { f: ['Deep stacks leave plenty of chips to win when a small pair or suited connector hits.', 'Los stacks profundos dejan muchas fichas por ganar cuando un par pequeño o un conector del mismo palo liga.'] },
     }),
     3: choice({
-      p: ['With about 40 big blinds, you move all-in over a frequent opener’s raise. What is this move called?', 'Con unas 40 ciegas grandes, vas all-in sobre la subida de un jugador que abre muy a menudo. ¿Cómo se llama esta jugada?'],
+      p: ['With about 25 big blinds, you move all-in over a frequent opener’s raise. What is this move called?', 'Con unas 25 ciegas grandes, vas all-in sobre la subida de un jugador que abre muy a menudo. ¿Cómo se llama esta jugada?'],
       o: [['A re-steal', 'Un re-steal (contrarrobo)'], ['An isolation raise', 'Una subida de aislamiento'], ['A continuation bet', 'Una apuesta de continuación'], ['A limp', 'Un limp']],
       a: 'a',
-      x: ['With a medium stack (about 25 to 60 big blinds), moving all-in over a frequent opener’s raise can win the pot. It is called a re-steal.', 'Con un stack mediano (unas 25 a 60 ciegas grandes), ir all-in sobre la subida de quien abre muy a menudo puede ganar el bote. Se llama re-steal (contrarrobo).'],
+      x: ['Near the short end of a medium stack, about 25 big blinds, moving all-in over a frequent opener’s raise can win the pot. It is called a re-steal.', 'Cerca del extremo corto de un stack mediano, unas 25 ciegas grandes, ir all-in sobre la subida de quien abre muy a menudo puede ganar el bote. Se llama re-steal (contrarrobo).'],
       w: { b: ['An isolation raise is a raise over a limper, not an all-in over a raise.', 'Una subida de aislamiento es una subida sobre un limper, no un all-in sobre una subida.'], c: ['A continuation bet happens after the flop.', 'La apuesta de continuación ocurre después del flop.'], d: ['A limp just calls the big blind.', 'Un limp solo iguala la ciega grande.'] },
     }),
     4: choice({
@@ -492,6 +537,28 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'short-stack': {
+    1: scene({
+      p: ['You raise to 2.5 big blinds and a blind moves all-in. If you fold, how many big blinds do you have left?', 'Subes a 2.5 ciegas grandes y una ciega va all-in. Si te retiras, ¿cuántas ciegas grandes te quedan?'],
+      s: { position: 'BTN', heroCards: 'Ac 7d', stack: 11, note: ['Stack in big blinds. Big blind ante in play.', 'Stack en ciegas grandes. Ante de ciega grande en juego.'] },
+      o: [['8.5', '8.5'], ['11', '11'], ['9', '9'], ['2.5', '2.5']],
+      a: 'a',
+      x: ['11 minus 2.5 leaves 8.5. Folding gives up almost a quarter of your stack, and calling puts everything in with a hand you did not choose to play for all of it.', '11 menos 2.5 deja 8.5. Retirarte entrega casi una cuarta parte de tu stack, y pagar mete todo con una mano que no elegiste jugar por todo.'],
+      w: { b: ['The 2.5 you raised stays in the pot when you fold.', 'Las 2.5 que subiste se quedan en el bote si te retiras.'], c: ['Subtract the whole raise of 2.5, not 2.', 'Resta la subida completa de 2.5, no 2.'], d: ['2.5 is what you lose by folding. 8.5 is what remains.', '2.5 es lo que pierdes al retirarte. Lo que queda es 8.5.'] },
+    }),
+    2: scene({
+      p: ['You shove 12 big blinds from the button and the small blind folds. The big blind has already posted 1. How much more must they put in to call?', 'Haces shove de 12 ciegas grandes desde el botón y la ciega pequeña se retira. La ciega grande ya puso 1. ¿Cuánto más debe poner para pagar?'],
+      s: { position: 'BTN', stack: 12, pot: 14.5, note: ['Amounts in big blinds. The 14.5 counts your shove, both blinds and the ante.', 'Cantidades en ciegas grandes. Las 14.5 cuentan tu shove, las dos ciegas y el ante.'] },
+      o: [['11', '11'], ['12', '12'], ['14.5', '14.5'], ['25.5', '25.5']],
+      a: 'a',
+      x: ['They already posted 1 of the 12, so calling costs 11 more. That makes a final pot of 25.5, and 11 divided by 25.5 means they need to win about 43.1% of the time.', 'Ya pusieron 1 de las 12, así que pagar cuesta 11 más. Eso deja un bote final de 25.5, y 11 dividido entre 25.5 significa que necesitan ganar alrededor del 43.1% de las veces.'],
+      w: { b: ['The big blind already has 1 in the pot, so only 11 more is needed.', 'La ciega grande ya tiene 1 en el bote, así que solo necesita 11 más.'], c: ['14.5 is what is already in the middle, not the price to call.', '14.5 es lo que ya está en el centro, no el precio para pagar.'], d: ['25.5 is the final pot after the call.', '25.5 es el bote final después del pago.'] },
+    }),
+    6: order({
+      p: ['About 10 big blinds, everyone folds to you. Order these seats from the fewest shoving hands to the most.', 'Con unas 10 ciegas grandes, todos se retiran hasta ti. Ordena estos asientos de menos manos para shove a más.'],
+      o: [['Button', 'Botón'], ['Under the gun', 'Under the gun'], ['Small blind', 'Ciega pequeña'], ['Cutoff', 'Cutoff']],
+      a: ['b', 'd', 'a', 'c'],
+      x: ['Under the gun shoves about 14% of hands, the cutoff about 30%, the button about 48% and the small blind about 65% or more. The fewer players left to act, the more hands you can shove.', 'Under the gun hace shove con alrededor del 14% de las manos, el cutoff con alrededor del 30%, el botón con alrededor del 48% y la ciega pequeña con alrededor del 65% o más. Cuantos menos jugadores quedan por actuar, más manos puedes empujar.'],
+    }),
     0: tf({
       p: ['True or false: with few big blinds left, a small raise can commit much of your stack.', 'Verdadero o falso: con pocas ciegas grandes, una subida pequeña puede comprometer gran parte de tu stack.'],
       a: 't',
@@ -567,6 +634,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'money-bubble': {
+    3: choice({
+      p: ['What does ICM, the Independent Chip Model, estimate?', '¿Qué estima el ICM, el Independent Chip Model?'],
+      o: [['What each stack is worth in prize money', 'Cuánto vale cada stack en premios'], ['The exact chance your cards win', 'La probabilidad exacta de que tus cartas ganen'], ['When the blinds will rise next', 'Cuándo subirán las ciegas'], ['How many chips a stack holds', 'Cuántas fichas tiene un stack']],
+      a: 'a',
+      x: ['ICM turns chip stacks into prize value. In this lesson’s bubble it shows that calling the big stack’s all-in needs about 75.8%, not the 50% of an even chip fight.', 'El ICM convierte los stacks de fichas en valor de premio. En la burbuja de esta lección muestra que pagar el all-in del stack grande necesita alrededor del 75.8%, no el 50% de una pelea de fichas pareja.'],
+      w: { b: ['ICM values stacks, not cards. Your cards’ chances are a separate question.', 'El ICM valora stacks, no cartas. Las probabilidades de tus cartas son otra pregunta.'], c: ['The blind schedule sets that. ICM is about prize value.', 'Eso lo fija el calendario de ciegas. El ICM trata del valor de premio.'], d: ['You count chips directly. ICM asks what those chips are worth in prizes.', 'Las fichas se cuentan directamente. El ICM pregunta cuánto valen esas fichas en premios.'] },
+    }),
     0: tf({
       p: ['True or false: near the paid places, surviving can have value beyond your chip count.', 'Verdadero o falso: cerca de los puestos pagados, sobrevivir puede valer más que tu número de fichas.'],
       a: 't',
@@ -625,6 +699,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'final-table': {
+    5: choice({
+      p: ['Four players are left. The first player to act plays like which seat at a full table?', 'Quedan cuatro jugadores. ¿Como qué asiento de una mesa completa juega el primero en actuar?'],
+      o: [['The cutoff', 'El cutoff'], ['Under the gun', 'Under the gun'], ['The hijack', 'El hijack'], ['The big blind', 'La ciega grande']],
+      a: 'a',
+      x: ['The early seats disappear first. With four players left, only three are behind the first player, just like the cutoff at a full table, so that seat can open many more hands.', 'Los asientos tempranos desaparecen primero. Con cuatro jugadores, solo quedan tres detrás del primero, igual que el cutoff en una mesa completa, así que ese asiento puede abrir muchas más manos.'],
+      w: { b: ['Under the gun has many players behind at a full table. Four-handed, only three remain behind.', 'Under the gun tiene muchos jugadores detrás en una mesa completa. Con cuatro, solo quedan tres detrás.'], c: ['The hijack is first to act five-handed. Four-handed it is gone too.', 'El hijack es el primero en actuar con cinco jugadores. Con cuatro también desaparece.'], d: ['The big blind acts last before the flop, not first.', 'La ciega grande actúa última antes del flop, no primera.'] },
+    }),
     0: multi({
       p: ['You reach a final table. Tap everything you should recheck.', 'Llegas a una mesa final. Toca todo lo que deberías volver a revisar.'],
       o: [['Who has the shorter stacks', 'Quién tiene los stacks más cortos'], ['How the next place changes the prize', 'Cómo cambia el premio el siguiente puesto'], ['How often blinds reach you', 'Cada cuánto te llegan las ciegas'], ['How many players started', 'Cuántos jugadores empezaron']],
@@ -636,7 +717,7 @@ export const AUTHORED_ACTIVITIES = {
       p: ['Prizes rise with each place at a final table. What does that make every elimination?', 'En una mesa final los premios suben con cada puesto. ¿En qué convierte eso cada eliminación?'],
       o: [['A small bubble', 'Una pequeña burbuja'], ['Unimportant', 'Algo sin importancia'], ['A cash game hand', 'Una mano de efectivo']],
       a: 'a',
-      x: ['Each knockout moves everyone up a pay jump, and the jump from fourth to first is often the biggest of all.', 'Cada eliminación sube a todos un salto de premio, y el salto del cuarto al primer puesto suele ser el mayor de todos.'],
+      x: ['Each knockout moves everyone up a pay jump, and the jumps grow near the top, with second to first often the biggest of all.', 'Cada eliminación sube a todos un salto de premio, y los saltos crecen cerca de la cima: el del segundo al primer puesto suele ser el mayor de todos.'],
       w: { b: ['Each elimination moves the others up to a bigger prize.', 'Cada eliminación sube a los demás a un premio mayor.'], c: ['Prize jumps make it different from a cash game, where chips are just money.', 'Los saltos de premio lo hacen distinto a una partida de efectivo, donde las fichas solo son dinero.'] },
     }),
     2: choice({
@@ -681,6 +762,13 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'play-budget': {
+    3: multi({
+      p: ['Tap every true statement about a bankroll.', 'Toca cada afirmación verdadera sobre un bankroll.'],
+      o: [['It is a poker budget many times one buy-in', 'Es un presupuesto de póker de muchos buy-ins'], ['For a winning player, 30 buy-ins is safer than 20', 'Para un jugador ganador, 30 buy-ins es más seguro que 20'], ['A player not yet winning is safe with 30', 'Un jugador que aún no gana está a salvo con 30'], ['One bad night cannot hurt a small budget', 'Una mala noche no puede dañar un presupuesto pequeño']],
+      a: ['a', 'b'],
+      x: ['A bankroll is many buy-ins because swings are large. Even for a strong winner, the chance of losing it all is about 4.4% with 20 buy-ins and 0.9% with 30. A player who is not yet winning will lose any bankroll over time.', 'Un bankroll tiene muchos buy-ins porque las rachas son grandes. Incluso para un ganador fuerte, la probabilidad de perderlo todo es de alrededor del 4.4% con 20 buy-ins y del 0.9% con 30. Un jugador que aún no gana perderá cualquier bankroll con el tiempo.'],
+      w: { c: ['Those figures assume a winning player. A player who is not yet winning will lose any bankroll over time.', 'Esas cifras suponen un jugador ganador. Un jugador que aún no gana perderá cualquier bankroll con el tiempo.'], d: ['Risking a big share of a small budget can end it on one bad night.', 'Arriesgar una gran parte de un presupuesto pequeño puede acabarlo en una mala noche.'] },
+    }),
     0: tf({
       p: ['True or false: following a buy-in guideline guarantees your funds will last.', 'Verdadero o falso: seguir una guía de buy-ins garantiza que tus fondos alcancen.'],
       a: 'f',
@@ -746,6 +834,21 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'ups-and-downs': {
+    0: scene({
+      p: ['Your aces were ahead before the flop. Which shared card gave the eights the win?', 'Tus ases iban por delante antes del flop. ¿Qué carta común le dio la victoria a los ochos?'],
+      s: { heroCards: 'As Ac', villainCards: '8d 8h', board: '8s Qc 5d 3c 2s' },
+      o: [['The eight of spades', 'El ocho de picas'], ['The queen of clubs', 'La reina de tréboles'], ['The two of spades', 'El dos de picas']],
+      a: 'a',
+      x: ['The eight of spades gave the smaller pair three eights, which beats your pair of aces. A hand that starts ahead can still lose, and one result says little about your decision.', 'El ocho de picas le dio a la pareja menor un trío de ochos, que gana a tu par de ases. Una mano que empieza por delante puede perder, y un resultado dice poco de tu decisión.'],
+      w: { b: ['The queen does not help either hand. Look for the card that matches their eights.', 'La reina no ayuda a ninguna mano. Busca la carta que coincide con sus ochos.'], c: ['The two does not help the eights. Their third eight came on the flop.', 'El dos no ayuda a los ochos. Su tercer ocho salió en el flop.'] },
+    }),
+    4: choice({
+      p: ['A player is up 30 big blinds after 600 hands. What is their result in big blinds per 100 hands?', 'Un jugador va ganando 30 ciegas grandes después de 600 manos. ¿Cuál es su resultado en ciegas grandes por cada 100 manos?'],
+      o: [['5', '5'], ['30', '30'], ['0.5', '0.5'], ['18', '18']],
+      a: 'a',
+      x: ['600 hands is six blocks of 100, and 30 divided by 6 is 5 big blinds per 100 hands. That is the strong win rate in this lesson, and even it is behind about 26.6% of the time after 10,000 hands.', '600 manos son seis bloques de 100, y 30 dividido entre 6 es 5 ciegas grandes por cada 100 manos. Esa es la buena tasa de ganancia de esta lección, y aun así va perdiendo alrededor del 26.6% de las veces tras 10,000 manos.'],
+      w: { b: ['30 is the total. Divide by the six blocks of 100 hands.', '30 es el total. Divide entre los seis bloques de 100 manos.'], c: ['That divides by 60. There are six blocks of 100 hands in 600.', 'Eso divide entre 60. En 600 manos hay seis bloques de 100.'], d: ['Divide 30 by 6, the number of 100-hand blocks.', 'Divide 30 entre 6, el número de bloques de 100 manos.'] },
+    }),
     1: tf({
       p: ['True or false: a coin that lands heads 55% of the time can easily show more tails than heads in ten flips.', 'Verdadero o falso: una moneda que cae cara el 55% de las veces puede mostrar fácilmente más cruces que caras en diez lanzamientos.'],
       a: 't',
@@ -769,9 +872,9 @@ export const AUTHORED_ACTIVITIES = {
     }),
     5: multi({
       p: ['A strong player wins 5 big blinds per 100 hands. Tap every true statement.', 'Un jugador fuerte gana 5 ciegas grandes por cada 100 manos. Toca cada afirmación verdadera.'],
-      o: [['After 10,000 hands: expect +500 bb', 'Tras 10,000 manos: espera +500 cg'], ['Still behind ~26.6% at 10,000', 'Aún pierde ~26.6% a las 10,000'], ['Behind only ~2.4% at 100,000', 'Pierde solo ~2.4% a las 100,000'], ['Never behind after 10,000', 'Nunca pierde tras 10,000']],
+      o: [['After 10,000 hands: expect to be up 500 big blinds', 'Tras 10,000 manos: espera ir ganando 500 ciegas grandes'], ['Still behind about 26.6% of the time at 10,000', 'Aún va perdiendo alrededor del 26.6% de las veces a las 10,000'], ['Behind only about 2.4% of the time at 100,000', 'Va perdiendo solo alrededor del 2.4% de las veces a las 100,000'], ['Never behind after 10,000', 'Nunca va perdiendo tras 10,000']],
       a: ['a', 'b', 'c'],
-      x: ['Even after 10,000 hands, results range from about -1068 to +2068 and the winner is behind about 26.6% of the time. Only at 100,000 hands does that fall to about 2.4%.', 'Incluso tras 10,000 manos, los resultados van de unas -1068 a +2068 y el ganador va perdiendo alrededor del 26.6% de las veces. Solo a las 100,000 manos baja a alrededor del 2.4%.'],
+      x: ['Even after 10,000 hands, results range from about 1,068 big blinds behind to 2,068 ahead and the winner is behind about 26.6% of the time. Only at 100,000 hands does that fall to about 2.4%.', 'Incluso tras 10,000 manos, los resultados van desde unas 1,068 ciegas grandes perdidas hasta 2,068 ganadas y el ganador va perdiendo alrededor del 26.6% de las veces. Solo a las 100,000 manos baja a alrededor del 2.4%.'],
       w: { d: ['About 26.6% of the time, a winning player is still behind after 10,000 hands.', 'Alrededor del 26.6% de las veces, un jugador ganador todavía va perdiendo tras 10,000 manos.'] },
     }),
     6: choice({
@@ -1029,7 +1132,7 @@ export const AUTHORED_ACTIVITIES = {
       s: { heroCards: 'Ac Qs', board: 'Qh 8h 5h 2c' },
       o: [['Flush', 'Color', 'Jh Th'], ['Three eights', 'Trío de ochos', '8d 8s'], ['Queen, king kicker', 'Reina con kicker rey', 'Kd Qc'], ['Straight draw', 'Proyecto de escalera', '7d 6d']],
       a: ['a', 'b'],
-      x: ['On every new card, read the board for pairs, straights and flushes. Three hearts make a flush possible, and the paired eight makes a set.', 'En cada carta nueva, lee la mesa buscando pares, escaleras y colores. Tres corazones hacen posible un color, y el ocho emparejado forma un trío.'],
+      x: ['On every new card, read the board for pairs, straights and flushes. Three hearts make a flush possible, and a player holding a pair of eights now has three eights.', 'En cada carta nueva, lee la mesa buscando pares, escaleras y colores. Tres corazones hacen posible un color, y un jugador con un par de ochos en la mano ya tiene trío de ochos.'],
       w: { c: ['Your ace kicker beats their king kicker.', 'Tu kicker as le gana a su kicker rey.'], d: ['A draw has not made its hand yet.', 'Un proyecto todavía no ha formado su mano.'] },
     }),
     5: order({
@@ -1069,6 +1172,14 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'record-a-hand': {
+    1: scene({
+      p: ['Your note needs your hand on the flop. What do you write?', 'Tu nota necesita tu mano en el flop. ¿Qué escribes?'],
+      s: { position: 'CO', heroCards: 'Ah Qd', board: 'Qs 9s 4d' },
+      o: [['Top pair with an ace kicker', 'Par mayor con kicker de as'], ['Two pair', 'Doble par'], ['A flush draw', 'Un proyecto de color'], ['A big hand', 'Una mano grande']],
+      a: 'a',
+      x: ['Your queen pairs the highest board card and your ace is the kicker. A note that names the hand, the board and each bet lets you replay the decision in about 15 seconds of writing.', 'Tu reina forma pareja con la carta más alta de la mesa y tu as es el kicker. Una nota que nombra la mano, la mesa y cada apuesta te deja repetir la decisión con unos 15 segundos de escritura.'],
+      w: { b: ['Only your queen pairs a board card.', 'Solo tu reina forma pareja con una carta de la mesa.'], c: ['The board has two spades, but you hold no spade.', 'La mesa tiene dos picas, pero tú no tienes ninguna.'], d: ['A vague label is hard to review later. Name the exact hand.', 'Una etiqueta vaga es difícil de revisar después. Nombra la mano exacta.'] },
+    }),
     0: multi({
       p: ['You want to review a hand later. Tap everything your note should include.', 'Quieres revisar una mano más tarde. Toca todo lo que tu nota debe incluir.'],
       o: [['Positions', 'Las posiciones'], ['Stack sizes', 'El tamaño de los stacks'], ['The cards', 'Las cartas'], ['Each bet amount, in order', 'Cada apuesta, en orden'], ['Only whether you won', 'Solo si ganaste']],
@@ -1123,6 +1234,46 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'five-common-decisions': {
+    1: scene({
+      p: ['The pot was 30 and your opponent bets 10. If you call 10, what share of the time must you win to break even?', 'El bote era de 30 y tu rival apuesta 10. Si pagas 10, ¿qué porcentaje de las veces debes ganar para quedar en equilibrio?'],
+      s: { heroCards: 'Ah 5h', board: 'Kh 9d 4h 2c', pot: 40, toCall: 10, note: ['Amounts in big blinds. The pot of 40 includes the bet.', 'Cantidades en ciegas grandes. El bote de 40 incluye la apuesta.'] },
+      o: [['20%', '20%'], ['25%', '25%'], ['33%', '33%'], ['10%', '10%']],
+      a: 'a',
+      x: ['Calling 10 makes a final pot of 50, and 10 divided by 50 is 20%. Now count the cards that help before you decide.', 'Pagar 10 deja un bote final de 50, y 10 dividido entre 50 es 20%. Ahora cuenta las cartas que te ayudan antes de decidir.'],
+      w: { b: ['25% is 10 divided by 40. Include your own call: the final pot is 50.', '25% es 10 dividido entre 40. Incluye tu propio pago: el bote final es 50.'], c: ['33% is the price of a full pot bet. This bet is one-third of the pot.', '33% es el precio de una apuesta del tamaño del bote. Esta apuesta es un tercio del bote.'], d: ['Divide your 10 by the whole final pot of 50, not 100.', 'Divide tus 10 entre el bote final completo de 50, no entre 100.'] },
+    }),
+    2: scene({
+      p: ['How many unseen cards complete your flush or your straight?', '¿Cuántas cartas no vistas completan tu color o tu escalera?'],
+      s: { heroCards: 'Ah 5h', board: 'Kh 9d 4h 2c' },
+      o: [['12', '12'], ['13', '13'], ['9', '9'], ['15', '15']],
+      a: 'a',
+      x: ['Nine hearts plus the three threes that are not hearts make 12 of 46 unseen cards, about 26%. That beats the 20% price, so calling is right.', 'Nueve corazones más los tres treses que no son de corazones suman 12 de 46 cartas no vistas, alrededor del 26%. Eso supera el precio del 20%, así que pagar es correcto.'],
+      w: { b: ['The three of hearts is already one of the nine hearts. Count it once.', 'El tres de corazones ya es uno de los nueve corazones. Cuéntalo una sola vez.'], c: ['Nine hearts is only the flush. Add the three threes that are not hearts.', 'Nueve corazones es solo el color. Suma los tres treses que no son de corazones.'], d: ['Count each helpful card once: nine hearts and three other threes.', 'Cuenta cada carta útil una vez: nueve corazones y otros tres treses.'] },
+    }),
+    3: scene({
+      p: ['You raise to 2.5 big blinds and the big blind calls. The small blind folded. How big is the pot on the flop?', 'Subes a 2.5 ciegas grandes y la ciega grande paga. La ciega pequeña se retiró. ¿De qué tamaño es el bote en el flop?'],
+      s: { position: 'HJ', heroCards: 'As Jd', board: 'Kd 7c 2s', note: ['Amounts in big blinds.', 'Cantidades en ciegas grandes.'] },
+      o: [['5.5', '5.5'], ['5', '5'], ['6', '6'], ['3.5', '3.5']],
+      a: 'a',
+      x: ['Your 2.5, the big blind’s 2.5 and the folded small blind’s 0.5 make 5.5. This flop has no flush draw and few straight draws, so it is dry.', 'Tus 2.5, las 2.5 de la ciega grande y el 0.5 de la ciega pequeña que se retiró suman 5.5. Este flop no tiene proyecto de color y tiene pocos proyectos de escalera, así que es seco.'],
+      w: { b: ['Add the small blind’s 0.5, which stays in the pot after the fold.', 'Suma el 0.5 de la ciega pequeña, que se queda en el bote tras la retirada.'], c: ['The small blind posted half a big blind, not a full one.', 'La ciega pequeña puso media ciega grande, no una completa.'], d: ['Both you and the big blind put in 2.5. Count both.', 'Tanto tú como la ciega grande pusieron 2.5. Cuenta las dos.'] },
+    }),
+    5: multi({
+      p: ['You have three eights. Tap every hand that already beats you.', 'Tienes trío de ochos. Toca cada mano que ya te gana.'],
+      s: { heroCards: '8h 8c', board: 'Js 9s 8d' },
+      o: [['Queen-ten', 'Reina-diez'], ['Pocket jacks', 'Pareja de jotas'], ['Pocket nines', 'Pareja de nueves'], ['Jack-ten', 'Jota-diez'], ['Ace-king of spades', 'As-rey de picas']],
+      a: ['a', 'b', 'c'],
+      x: ['Queen-ten makes a straight from queen down to eight, and pocket jacks or nines make higher three of a kind. Jack-ten is one pair with a straight draw and the spade hand is a draw, so those pay you when you raise.', 'Reina-diez forma escalera de la reina al ocho, y una pareja de jotas o de nueves forma un trío más alto. Jota-diez es un par con proyecto de escalera y la mano de picas es un proyecto, así que esas te pagan cuando subes.'],
+      w: { d: ['Jack-ten has a pair of jacks and a straight draw. It is behind your three eights for now.', 'Jota-diez tiene par de jotas y proyecto de escalera. Por ahora va detrás de tu trío de ochos.'], e: ['Ace-king of spades has a flush draw but no pair yet. It needs another spade.', 'As-rey de picas tiene proyecto de color pero todavía ningún par. Necesita otra pica.'] },
+    }),
+    7: scene({
+      p: ['The big blind checks the turn to you. What does the lesson suggest with top pair and a medium kicker?', 'La ciega grande te pasa en el turn. ¿Qué sugiere la lección con par mayor y kicker mediano?'],
+      s: { position: 'BTN', heroCards: 'Qs Ts', board: 'Qd 8c 3s 4h' },
+      o: [['Check behind', 'Pasar detrás'], ['Bet big', 'Apostar fuerte'], ['Move all-in', 'Ir all-in']],
+      a: 'a',
+      x: ['Checking back keeps the pot manageable with a medium-strength hand, as Lesson 4.3.4 taught. You can still value bet the river if worse hands may call.', 'Pasar detrás mantiene el bote manejable con una mano de fuerza media, como enseñó la Lección 4.3.4. Todavía puedes apostar por valor en el river si manos peores pueden pagar.'],
+      w: { b: ['A big bet mostly gets called by hands that beat you. Keep the pot small with a medium hand.', 'Una apuesta grande la pagan sobre todo manos que te ganan. Mantén el bote pequeño con una mano media.'], c: ['Top pair with a medium kicker is not strong enough to play for every chip.', 'Par mayor con kicker mediano no es lo bastante fuerte para jugar por todas las fichas.'] },
+    }),
     0: choice({
       p: ['In each practice hand, what should you be able to name before betting for value?', 'En cada mano de práctica, ¿qué deberías poder nombrar antes de apostar por valor?'],
       o: [['A weaker hand that could call', 'Una mano más débil que pueda pagar'], ['A better hand that calls', 'Una mano mejor que pague'], ['The next card to come', 'La siguiente carta que saldrá']],
@@ -1163,6 +1314,22 @@ export const AUTHORED_ACTIVITIES = {
   },
 
   'five-new-situations': {
+    1: scene({
+      p: ['Hand 6 starts here. What do you have on this flop?', 'La Mano 6 empieza aquí. ¿Qué tienes en este flop?'],
+      s: { position: 'UTG', heroCards: 'Ac Ks', board: 'Td 8h 6d', note: ['Three opponents called your raise.', 'Tres rivales pagaron tu subida.'] },
+      o: [['Ace high, no pair', 'As alto, sin par'], ['A pair of aces', 'Un par de ases'], ['A straight draw', 'Un proyecto de escalera'], ['A flush draw', 'Un proyecto de color']],
+      a: 'a',
+      x: ['Neither card pairs the board, and you have no flush or straight draw. Against three opponents on this connected board, a bet would be a pure bluff that needs all three to fold.', 'Ninguna de tus cartas forma pareja con la mesa, y no tienes proyecto de color ni de escalera. Contra tres rivales en esta mesa conectada, apostar sería un farol puro que necesita que los tres se retiren.'],
+      w: { b: ['There is no ace on the board, so your ace is not paired.', 'No hay ningún as en la mesa, así que tu as no forma pareja.'], c: ['Ace and king are too far from ten, eight and six to make a straight draw.', 'El as y el rey están demasiado lejos del diez, el ocho y el seis para formar un proyecto de escalera.'], d: ['The board has two diamonds, but you hold no diamond.', 'La mesa tiene dos diamantes, pero tú no tienes ninguno.'] },
+    }),
+    5: scene({
+      p: ['Tournament, big blind ante in play. Everyone folds to you on the button. What is your play?', 'Torneo, con ante de ciega grande. Todos se retiran hasta ti en el botón. ¿Qué haces?'],
+      s: { position: 'BTN', heroCards: 'Kh 8h', stack: 10, note: ['Stack in big blinds.', 'Stack en ciegas grandes.'] },
+      o: [['Shove', 'Shove'], ['Fold', 'Retirarte'], ['Raise to 2.5', 'Subir a 2.5']],
+      a: 'a',
+      x: ['King-eight suited is in the button list. Winning the 2.5 big blinds in the middle grows your stack by 25%, and if you are called you still see all five cards.', 'Rey-ocho del mismo palo está en la lista del botón. Ganar las 2.5 ciegas grandes del centro hace crecer tu stack un 25%, y si te pagan todavía ves las cinco cartas.'],
+      w: { b: ['Folding lets the blinds and ante shrink your stack. This hand is a shove from the button.', 'Retirarte deja que las ciegas y el ante reduzcan tu stack. Esta mano es un shove desde el botón.'], c: ['A raise to 2.5 with 10 big blinds can force you to fold a big part of your stack to an all-in.', 'Una subida a 2.5 con 10 ciegas grandes puede obligarte a retirar una gran parte de tu stack ante un all-in.'] },
+    }),
     0: tf({
       p: ['True or false: the best play with a hand stays the same against every opponent and stack size.', 'Verdadero o falso: la mejor jugada con una mano es la misma contra cualquier rival y tamaño de stack.'],
       a: 'f',
@@ -1195,7 +1362,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
     6: scene({
       p: ['Four players remain and three are paid. The 4,500-chip chip leader shoves from the button. What is your play?', 'Quedan cuatro jugadores y cobran tres. El chip leader, con 4,500 fichas, hace shove desde el botón. ¿Cuál es tu jugada?'],
-      s: { position: 'BB', heroCards: 'Ad Js', stack: 3000, note: ['A short stack has only 500 chips.', 'Un stack corto tiene solo 500 fichas.'] },
+      s: { position: 'BB', heroCards: 'Ad Js', stack: 3000, note: ['Another player has 2,000 chips and a short stack has only 500. Prizes 50/30/20.', 'Otro jugador tiene 2,000 fichas y un stack corto tiene solo 500. Premios 50/30/20.'] },
       o: [['Fold', 'Retirarte'], ['Call', 'Pagar']],
       a: 'a',
       x: ['Ace-jack is a fine call in a plain chip fight, but here you need to win about 75.8% of the time, and the short stack may be knocked out first.', 'As-jota sería un buen pago en una simple pelea de fichas, pero aquí necesitas ganar alrededor del 75.8% de las veces, y el stack corto podría caer primero.'],

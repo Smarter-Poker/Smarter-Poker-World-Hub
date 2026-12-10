@@ -708,6 +708,8 @@ test('interface text exists in both languages and English keeps the original wor
   assert.match(en.practiceComplete, /^Practice Complete/);
   assert.equal(en.lessonCounter(4, 100, 2, 9), 'Lesson 4 Of 100 · Page 2 Of 9');
   assert.equal(es.lessonCounter(4, 100, 2, 9), 'Lección 4 De 100 · Página 2 De 9');
+  assert.equal(en.lessonCounter(58, 100, 2, 9, '3.4.3'), 'Lesson 3.4.3 · 58 Of 100 · Page 2 Of 9');
+  assert.equal(es.lessonCounter(58, 100, 2, 9, '3.4.3'), 'Lección 3.4.3 · 58 De 100 · Página 2 De 9');
   assert.equal(academyUi('es'), es);
   assert.equal(academyUi('pt'), en);
 });

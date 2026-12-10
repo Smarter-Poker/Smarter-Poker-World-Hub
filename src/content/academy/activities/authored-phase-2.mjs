@@ -15,6 +15,30 @@ const TF = [['t', 'True', 'Verdadero'], ['f', 'False', 'Falso']];
 
 const SPECS = {
   'read-a-hand-name': {
+    0: {
+      type: 'multi',
+      prompt: ['Tap every hand that players write with an “s” at the end.', 'Toca cada mano que los jugadores escriben con una “s” al final.'],
+      options: [['a', 'K♥ Q♥', 'K♥ Q♥', ['Kh', 'Qh']], ['b', 'A♠ K♠', 'A♠ K♠', ['As', 'Ks']], ['c', 'A♦ K♣', 'A♦ K♣', ['Ad', 'Kc']], ['d', '8♣ 8♦', '8♣ 8♦', ['8c', '8d']]],
+      answer: ['a', 'b'],
+      explain: ['“s” means suited: both cards share a suit. K♥ Q♥ is KQs and A♠ K♠ is AKs.', 'La “s” significa suited: las dos cartas comparten palo. K♥ Q♥ es KQs y A♠ K♠ es AKs.'],
+      wrong: {
+        c: ['A diamond and a club are different suits, so this is AKo.', 'Un diamante y un trébol son palos distintos, así que esta es AKo.'],
+        d: ['A pocket pair takes no letter: this is 88.', 'Un par en mano no lleva letra: esta es 88.'],
+      },
+    },
+    1: {
+      type: 'scenario',
+      scenario: { heroCards: ['9c', 'Jh'] },
+      prompt: ['You are dealt these two cards. How do players write your hand?', 'Te reparten estas dos cartas. ¿Cómo escriben los jugadores tu mano?'],
+      options: [['a', 'J9o', 'J9o'], ['b', '9Jo', '9Jo'], ['c', 'J9s', 'J9s'], ['d', 'JJ', 'JJ']],
+      answer: 'a',
+      explain: ['Write the higher rank first, the jack, then the nine, and add “o” because a club and a heart are different suits.', 'Escribe primero el valor más alto, la jota, luego el nueve, y añade la “o” porque un trébol y un corazón son palos distintos.'],
+      wrong: {
+        b: ['Players always write the higher rank first: J before 9.', 'Los jugadores siempre escriben primero el valor más alto: J antes que 9.'],
+        c: ['“s” means both cards share a suit. Yours are a club and a heart.', 'La “s” significa que las dos cartas comparten palo. Las tuyas son un trébol y un corazón.'],
+        d: ['JJ would be a pocket pair of jacks. You hold a jack and a nine.', 'JJ sería un par de jotas en mano. Tú tienes una jota y un nueve.'],
+      },
+    },
     2: {
       type: 'scenario',
       scenario: { heroCards: ['Ks', 'Ts'] },
@@ -108,6 +132,17 @@ const SPECS = {
       wrong: {
         b: ['Opening means making the first raise. Putting in exactly 2 only matches the big blind.', 'Abrir significa hacer la primera subida. Poner exactamente 2 solo iguala la ciega grande.'],
         c: ['They put chips in to match the big blind, so they are still in the hand.', 'Puso fichas para igualar la ciega grande, así que sigue en la mano.'],
+      },
+    },
+    1: {
+      type: 'choice',
+      prompt: ['At 1/2, the cutoff raises to 6 and the button re-raises to 18. Why do players call the button’s raise a 3-bet?', 'En 1/2, el cutoff sube a 6 y el botón resube a 18. ¿Por qué los jugadores llaman 3-bet a la subida del botón?'],
+      options: [['a', 'It is the third bet: big blind, open, re-raise', 'Es la tercera apuesta: ciega grande, open, resubida'], ['b', 'It is three times the open', 'Es tres veces el open'], ['c', 'It is 3 big blinds or more', 'Es de 3 ciegas grandes o más']],
+      answer: 'a',
+      explain: ['The big blind counts as bet 1, the cutoff’s open is bet 2 and the button’s re-raise is bet 3. The name counts bets, not chips.', 'La ciega grande cuenta como apuesta 1, el open del cutoff es la apuesta 2 y la resubida del botón es la apuesta 3. El nombre cuenta apuestas, no fichas.'],
+      wrong: {
+        b: ['18 happens to be three times 6, but the name says nothing about size. A re-raise to 15 or 24 is still a 3-bet.', '18 resulta ser tres veces 6, pero el nombre no dice nada del tamaño. Una resubida a 15 o a 24 sigue siendo un 3-bet.'],
+        c: ['A 3-bet can be any legal size. The name counts the bets made so far.', 'Un 3-bet puede ser de cualquier tamaño legal. El nombre cuenta las apuestas hechas hasta ahora.'],
       },
     },
     2: {
@@ -228,11 +263,16 @@ const SPECS = {
       explain: ['A donk bet is the preflop caller betting first into the raiser on the flop, before the raiser can c-bet.', 'Un donk bet es cuando quien igualó antes del flop apuesta primero hacia quien subió, antes de que este pueda hacer c-bet.'],
     },
     4: {
-      type: 'truefalse',
-      prompt: ['For now you only need to recognize the turn and river words; a later phase covers when each play makes sense.', 'Por ahora solo necesitas reconocer las palabras del turn y del river; una fase posterior explica cuándo tiene sentido cada jugada.'],
-      options: TF,
-      answer: 't',
-      explain: ['This lesson teaches the names only. Phase 4 covers when each of these plays makes sense.', 'Esta lección enseña solo los nombres. La Fase 4 explica cuándo tiene sentido cada una de estas jugadas.'],
+      type: 'scenario',
+      scenario: { position: ['Button', 'Botón'], note: ['You open on the button and only the big blind calls. The flop comes.', 'Abres en el botón y solo la ciega grande iguala. Sale el flop.'] },
+      prompt: ['On each betting round after the flop, who acts first, and who has the betting lead?', 'En cada ronda de apuestas después del flop, ¿quién actúa primero y quién tiene la iniciativa de apuesta?'],
+      options: [['a', 'Big blind acts first; you have the lead', 'La ciega grande actúa primero; tú tienes la iniciativa'], ['b', 'You act first; the big blind has the lead', 'Tú actúas primero; la ciega grande tiene la iniciativa'], ['c', 'Big blind acts first and has the lead', 'La ciega grande actúa primero y tiene la iniciativa']],
+      answer: 'a',
+      explain: ['After the flop the big blind acts before the button on every round, and you made the last raise before the flop, so you have the betting lead. Float, probe bet and barrel all start from these two facts.', 'Después del flop la ciega grande actúa antes que el botón en cada ronda, y tú hiciste la última subida antes del flop, así que tienes la iniciativa. Float, probe bet y barrel parten de estos dos datos.'],
+      wrong: {
+        b: ['The button acts last after the flop, not first.', 'El botón actúa último después del flop, no primero.'],
+        c: ['The big blind only called. The lead belongs to the last raiser before the flop: you.', 'La ciega grande solo igualó. La iniciativa es del último que subió antes del flop: tú.'],
+      },
     },
     5: {
       type: 'scenario',
@@ -270,6 +310,29 @@ const SPECS = {
   },
 
   'describe-the-board': {
+    0: {
+      type: 'choice',
+      prompt: ['Which of these flops is not rainbow?', '¿Cuál de estos flops no es rainbow?'],
+      options: [['a', 'K♥ 7♣ 2♠', 'K♥ 7♣ 2♠', ['Kh', '7c', '2s']], ['b', 'Q♦ 9♦ 4♣', 'Q♦ 9♦ 4♣', ['Qd', '9d', '4c']], ['c', 'A♠ 8♥ 3♦', 'A♠ 8♥ 3♦', ['As', '8h', '3d']]],
+      answer: 'b',
+      explain: ['Rainbow means three different suits. Q♦ 9♦ 4♣ has two diamonds, so it is not rainbow.', 'Rainbow significa tres palos distintos. Q♦ 9♦ 4♣ tiene dos diamantes, así que no es rainbow.'],
+      wrong: {
+        a: ['A heart, a club and a spade: three different suits, so this flop is rainbow.', 'Un corazón, un trébol y una pica: tres palos distintos, así que este flop es rainbow.'],
+        c: ['A spade, a heart and a diamond: three different suits, so this flop is rainbow.', 'Una pica, un corazón y un diamante: tres palos distintos, así que este flop es rainbow.'],
+      },
+    },
+    1: {
+      type: 'scenario',
+      scenario: { heroCards: ['Ah', 'Qh'], board: ['Ks', '7d', '2c'] },
+      prompt: ['You hold two hearts on this rainbow flop. Do you have a flush draw?', 'Tienes dos corazones en este flop rainbow. ¿Tienes proyecto de color?'],
+      options: [['a', 'No: you need three more hearts', 'No: te faltan tres corazones más'], ['b', 'Yes: one more heart makes a flush', 'Sí: un corazón más forma color'], ['c', 'You already have a flush', 'Ya tienes color']],
+      answer: 'a',
+      explain: ['A draw needs just one more card. You hold two hearts and the board has none, so even a heart on the turn leaves you two short.', 'Un proyecto necesita solo una carta más. Tienes dos corazones y el board no tiene ninguno, así que incluso con un corazón en el turn te faltarían dos.'],
+      wrong: {
+        b: ['A flush needs five hearts. With two in your hand and none on the board, one more heart makes only three.', 'Un color necesita cinco corazones. Con dos en tu mano y ninguno en el board, un corazón más solo suma tres.'],
+        c: ['A flush is five cards of one suit. You can see only two hearts.', 'Un color son cinco cartas de un palo. Solo ves dos corazones.'],
+      },
+    },
     2: {
       type: 'scenario',
       scenario: { heroCards: ['Ah', '5h'], board: ['Qh', '8h', '3h'] },
@@ -452,6 +515,18 @@ const SPECS = {
         b: ['Without a word, a single chip facing a bet counts only as a call, however large it is.', 'Sin decir nada, una sola ficha ante una apuesta cuenta solo como call, por grande que sea.'],
       },
     },
+    1: {
+      type: 'scenario',
+      scenario: { toCall: 10, note: ['1/2 game. Someone bets 10 on the flop. You want to raise, so you silently push one 25 chip forward. The dealer says “call” and hands you 15.', 'Partida de 1/2. Alguien apuesta 10 en el flop. Quieres subir, así que empujas en silencio una ficha de 25. El crupier dice “call” y te devuelve 15.'] },
+      prompt: ['Why did the dealer rule a call?', '¿Por qué el crupier lo declaró call?'],
+      options: [['a', 'Facing a bet, one silent chip is a call', 'Ante una apuesta, una ficha en silencio es call'], ['b', 'A 25 chip is too small to raise', 'Una ficha de 25 es muy pequeña para subir'], ['c', 'Raises are not allowed on the flop', 'No se permiten subidas en el flop']],
+      answer: 'a',
+      explain: ['That is the one-chip rule: facing a bet, a single chip put out without a word is a call, however large the chip. Saying “raise to 25” first would have made it a raise.', 'Esa es la regla de la ficha única: ante una apuesta, una sola ficha puesta sin decir nada es un call, por grande que sea. Decir primero “subo a 25” la habría convertido en subida.'],
+      wrong: {
+        b: ['25 is more than the 10 needed, so a raise to 25 is legal. The problem was saying nothing.', '25 es más que los 10 necesarios, así que subir a 25 es legal. El problema fue no decir nada.'],
+        c: ['You can raise on any betting round. The chip was silent, so it only called.', 'Puedes subir en cualquier ronda de apuestas. La ficha fue en silencio, así que solo igualó.'],
+      },
+    },
     2: {
       type: 'truefalse',
       prompt: ['The one-chip rule applies only after the flop, because before the flop nobody has bet yet.', 'La regla de la ficha única solo se aplica después del flop, porque antes del flop nadie ha apostado todavía.'],
@@ -485,11 +560,11 @@ const SPECS = {
     },
     5: {
       type: 'scenario',
-      scenario: { toCall: 20, note: ['You face a bet of 20. Without a word, you put out one 25 chip and one 5 chip, 30 in all.', 'Enfrentas una apuesta de 20. Sin decir nada, pones una ficha de 25 y una de 5, 30 en total.'] },
+      scenario: { toCall: 10, note: ['You face a bet of 10. Without a word, you put out one 25 chip and one 5 chip, 30 in all.', 'Enfrentas una apuesta de 10. Sin decir nada, pones una ficha de 25 y una de 5, 30 en total.'] },
       prompt: ['In most rooms, how is this ruled?', 'En la mayoría de las salas, ¿cómo se declara?'],
-      options: [['a', 'A raise to 30', 'Una subida a 30'], ['b', 'A call of 20', 'Un call de 20']],
+      options: [['a', 'A raise to 30', 'Una subida a 30'], ['b', 'A call of 10', 'Un call de 10']],
       answer: 'a',
-      explain: ['Remove one of your smallest chips, the 5, and 25 is left, still more than the 20 needed to call, so most rooms rule a raise to 30.', 'Si quitas una de tus fichas más pequeñas, la de 5, quedan 25, todavía más de los 20 necesarios para igualar, así que la mayoría de las salas lo declaran subida a 30.'],
+      explain: ['Remove one of your smallest chips, the 5, and 25 is left, still more than the 10 needed to call, so most rooms rule a raise to 30.', 'Si quitas una de tus fichas más pequeñas, la de 5, quedan 25, todavía más de los 10 necesarios para igualar, así que la mayoría de las salas lo declaran subida a 30.'],
       wrong: {
         b: ['The one-chip rule covers a single chip. With several chips, check whether the call is still covered after removing a smallest chip.', 'La regla de la ficha única cubre una sola ficha. Con varias fichas, revisa si el call sigue cubierto al quitar una de las más pequeñas.'],
       },
@@ -577,13 +652,13 @@ const SPECS = {
       type: 'multi',
       prompt: ['Tap every clean way to bet 40.', 'Toca cada forma limpia de apostar 40.'],
       options: [
-        ['a', 'Say “40,” then count chips', 'Decir “40” y luego contar fichas'],
+        ['a', 'Say “bet 40,” then count chips', 'Decir “apuesto 40” y luego contar fichas'],
         ['b', 'Push all 40 out in one motion', 'Empujar las 40 en un solo movimiento'],
         ['c', 'Drop chips a few at a time', 'Soltar fichas de a pocas'],
         ['d', 'Say “call,” then add more', 'Decir “igualo” y luego agregar más'],
       ],
       answer: ['a', 'b'],
-      explain: ['Speak first, or pick up the whole amount and move it forward in one motion. Speaking first prevents every chip-handling mistake.', 'Habla primero, o toma la cantidad completa y muévela hacia adelante en un solo movimiento. Hablar primero evita todos los errores al manejar fichas.'],
+      explain: ['Speak first, or pick up the whole amount and move it forward in one motion. Speaking first prevents most chip-handling mistakes.', 'Habla primero, o toma la cantidad completa y muévela hacia adelante en un solo movimiento. Hablar primero evita la mayoría de los errores al manejar fichas.'],
       wrong: {
         c: ['Dropping a few chips at a time along the way can be ruled a string bet.', 'Soltar unas pocas fichas a la vez por el camino puede declararse string bet.'],
         d: ['Never say “call” if you mean to raise. The word “call” is your action.', 'Nunca digas “igualo” si quieres subir. La palabra “igualo” es tu acción.'],
@@ -603,7 +678,7 @@ const SPECS = {
     },
     7: {
       type: 'truefalse',
-      prompt: ['To bet 12, you can say “twelve” once and then count out the chips.', 'Para apostar 12, puedes decir “doce” una vez y luego contar las fichas.'],
+      prompt: ['To bet 12, you can say “bet twelve” once and then count out the chips.', 'Para apostar 12, puedes decir “apuesto doce” una vez y luego contar las fichas.'],
       options: TF,
       answer: 't',
       explain: ['Saying the amount first communicates the whole bet before your hands move, so counting afterward is fine.', 'Decir la cantidad primero comunica la apuesta completa antes de que se muevan tus manos, así que contar después está bien.'],
@@ -777,6 +852,18 @@ const SPECS = {
   },
 
   'show-for-the-pot': {
+    0: {
+      type: 'scenario',
+      scenario: { heroCards: ['8h', '9c'], board: ['5s', '6d', '7c', '8d', 'Ks'] },
+      prompt: ['The river betting is over and you want this pot. What do you do with your cards?', 'Terminaron las apuestas del river y quieres este bote. ¿Qué haces con tus cartas?'],
+      options: [['a', 'Turn both face up on the table', 'Poner las dos boca arriba en la mesa'], ['b', 'Show just the nine', 'Mostrar solo el nueve'], ['c', 'Say “straight” and keep them down', 'Decir “escalera” y dejarlas boca abajo']],
+      answer: 'a',
+      explain: ['To claim a pot at showdown, table both cards face up. The dealer then reads your best five: here the five-through-nine straight.', 'Para reclamar un bote en el showdown, pon las dos cartas boca arriba. El crupier lee tu mejor mano de cinco: aquí la escalera del cinco al nueve.'],
+      wrong: {
+        b: ['Showing only one card cannot win a pot. Table both.', 'Mostrar solo una carta no puede ganar un bote. Muestra las dos.'],
+        c: ['Words do not win pots. The dealer can read only cards that are face up.', 'Las palabras no ganan botes. El crupier solo puede leer cartas boca arriba.'],
+      },
+    },
     2: {
       type: 'scenario',
       scenario: { note: ['On the river you bet 40 and your opponent calls.', 'En el river apuestas 40 y tu rival iguala.'] },
@@ -829,6 +916,18 @@ const SPECS = {
       answer: 't',
       explain: ['That is the standard tournament rule once no more betting is possible.', 'Esa es la regla estándar de torneo cuando ya no puede haber más apuestas.'],
     },
+    7: {
+      type: 'scenario',
+      scenario: { note: ['You win a pot without a showdown. You quietly show your cards to the friend beside you. Another player asks to see them too.', 'Ganas un bote sin showdown. Le muestras en voz baja tus cartas al amigo que está a tu lado. Otro jugador pide verlas también.'] },
+      prompt: ['What does “show one, show all” mean here?', '¿Qué significa aquí “show one, show all”?'],
+      options: [['a', 'Any player may now see them', 'Cualquier jugador puede verlas ahora'], ['b', 'Only your friend may see them', 'Solo tu amigo puede verlas'], ['c', 'Only players still in the hand', 'Solo los jugadores que siguen en la mano']],
+      answer: 'a',
+      explain: ['Once you show your cards to one player, any player at the table can ask to see them. Keep your cards private or show the whole table.', 'En cuanto muestras tus cartas a un jugador, cualquier jugador de la mesa puede pedir verlas. Mantén tus cartas en privado o muéstralas a toda la mesa.'],
+      wrong: {
+        b: ['A private peek gives one player information the others do not have, so the rule opens it to everyone.', 'Mostrarlas en privado le da a un jugador información que los demás no tienen, así que la regla la abre a todos.'],
+        c: ['The hand is over. The rule covers every player at the table.', 'La mano ya terminó. La regla cubre a todos los jugadores de la mesa.'],
+      },
+    },
     8: {
       type: 'multi',
       prompt: ['Tap every action that breaks these house rules.', 'Toca cada acción que rompe estas reglas de la casa.'],
@@ -878,11 +977,16 @@ const SPECS = {
       },
     },
     1: {
-      type: 'truefalse',
-      prompt: ['Course 2.2 covered the rules for your own turn; Course 2.3 is about how to treat the other players.', 'El Curso 2.2 cubrió las reglas de tu propio turno; el Curso 2.3 trata de cómo tratar a los demás jugadores.'],
-      options: TF,
-      answer: 't',
-      explain: ['This course moves from your own actions to how you behave toward everyone else at the table.', 'Este curso pasa de tus propias acciones a cómo te comportas con todos los demás en la mesa.'],
+      type: 'scenario',
+      scenario: { board: ['9h', '9d', '2s'], note: ['You folded A♠ 9♣ before the flop. Two players are still in a big pot.', 'Te retiraste con A♠ 9♣ antes del flop. Dos jugadores siguen en un bote grande.'] },
+      prompt: ['What can you say about this flop while they play?', '¿Qué puedes decir sobre este flop mientras ellos juegan?'],
+      options: [['a', 'Nothing until the hand is over', 'Nada hasta que termine la mano'], ['b', '“Ugh, I folded a nine!”', '“¡Uf, tiré un nueve!”'], ['c', 'Only that you folded an ace', 'Solo que tiraste un as']],
+      answer: 'a',
+      explain: ['Any word about your folded cards changes what the two players believe about the cards still unseen. Stay silent until the pot is pushed.', 'Cualquier palabra sobre tus cartas retiradas cambia lo que los dos jugadores creen sobre las cartas que aún no se ven. Quédate en silencio hasta que se entregue el bote.'],
+      wrong: {
+        b: ['Now both players know one of the two unseen nines is out of play, which changes their decisions.', 'Ahora los dos jugadores saben que uno de los dos nueves que no se ven está fuera de juego, y eso cambia sus decisiones.'],
+        c: ['Any folded card is information. Even naming the ace tells them it is out of play.', 'Cualquier carta retirada es información. Incluso nombrar el as les dice que está fuera de juego.'],
+      },
     },
     2: {
       type: 'scenario',
@@ -1007,10 +1111,15 @@ const SPECS = {
       },
     },
     5: {
-      type: 'truefalse',
-      prompt: ['Rabbit hunting means asking the dealer to show the cards that would have come after a hand ends early.', 'Rabbit hunting significa pedirle al crupier que muestre las cartas que habrían salido después de que una mano termina antes de tiempo.'],
-      options: TF,
-      answer: 't',
+      type: 'scenario',
+      scenario: { note: ['Everyone folds to a bet on the turn, so the hand ends. A player who folded asks the dealer to show the river card that would have come.', 'Todos se retiran ante una apuesta en el turn, así que la mano termina. Un jugador que se retiró le pide al crupier que muestre la carta del river que habría salido.'] },
+      prompt: ['What is this request called?', '¿Cómo se llama esta petición?'],
+      options: [['a', 'Rabbit hunting', 'Rabbit hunting'], ['b', 'Slowrolling', 'Slowroll'], ['c', 'Splashing the pot', 'Salpicar el bote']],
+      answer: 'a',
+      wrong: {
+        b: ['A slowroll is stalling before showing a hand you know has won.', 'Un slowroll es tardar a propósito en mostrar una mano que sabes que ganó.'],
+        c: ['Splashing the pot means tossing chips into the middle so they mix with the pot.', 'Salpicar el bote significa tirar fichas al centro para que se mezclen con el bote.'],
+      },
       explain: ['Many rooms do not allow it because it slows the game, and seeing the card that “would have saved you” only adds frustration.', 'Muchas salas no lo permiten porque hace más lento el juego, y ver la carta que “te habría salvado” solo suma frustración.'],
     },
     6: {
@@ -1138,10 +1247,10 @@ const SPECS = {
       },
     },
     10: {
-      type: 'truefalse',
-      prompt: ['When an opponent moves chips forward and pulls some back, keep your cards and chips still while the dealer confirms the action.', 'Cuando un rival mueve fichas hacia adelante y retira algunas, mantén quietas tus cartas y fichas mientras el crupier confirma la acción.'],
-      options: TF,
-      answer: 't',
+      type: 'order',
+      prompt: ['An opponent moves chips forward, then pulls some back. Put your steps in order.', 'Un rival mueve fichas hacia adelante y luego retira algunas. Ordena tus pasos.'],
+      options: [['a', 'Act once the action is clear', 'Actuar cuando la acción esté clara'], ['b', 'Keep your cards and chips still', 'Mantener quietas tus cartas y fichas'], ['c', 'Let the dealer confirm the action', 'Dejar que el crupier confirme la acción']],
+      answer: ['b', 'c', 'a'],
       explain: ['Stay still and let the dealer confirm what counts. Asking for the floor is normal if it stays unclear.', 'Quédate quieto y deja que el crupier confirme lo que cuenta. Pedir al floor es normal si no queda claro.'],
     },
   },
@@ -1239,11 +1348,16 @@ const SPECS = {
       explain: ['Look for the turn indicator and the amount to call before pressing an action. Use the time bank if you need longer.', 'Busca el indicador de turno y la cantidad para igualar antes de pulsar una acción. Usa la reserva de tiempo si necesitas más.'],
     },
     1: {
-      type: 'truefalse',
-      prompt: ['Online tables deal fewer hands per hour than live tables, so manners matter less online.', 'Las mesas en línea reparten menos manos por hora que las mesas en vivo, así que los modales importan menos en línea.'],
-      options: TF,
-      answer: 'f',
-      explain: ['Online tables deal far more hands per hour, so small habits matter more. The same manners apply in Club Arena.', 'Las mesas en línea reparten muchas más manos por hora, así que los pequeños hábitos importan más. Los mismos modales se aplican en el Club Arena.'],
+      type: 'scenario',
+      scenario: { toCall: 6, note: ['Your seat lights up and the timer starts. The buttons read “Fold,” “Call 6” and “Raise to 14.” You want to match the bet.', 'Tu asiento se ilumina y empieza el reloj. Los botones dicen “Retirarse”, “Igualar 6” y “Subir a 14”. Quieres igualar la apuesta.'] },
+      prompt: ['Which button do you tap?', '¿Qué botón tocas?'],
+      options: [['a', 'Call 6', 'Igualar 6'], ['b', 'Raise to 14', 'Subir a 14'], ['c', 'Fold', 'Retirarse']],
+      answer: 'a',
+      explain: ['The lit seat and running timer say it is your turn, and “Call 6” puts in exactly the 6 needed to match the bet.', 'El asiento iluminado y el reloj corriendo dicen que es tu turno, e “Igualar 6” pone justo los 6 que hacen falta para igualar la apuesta.'],
+      wrong: {
+        b: ['“Raise to 14” makes the total bet 14, more than you need to match.', '“Subir a 14” lleva la apuesta total a 14, más de lo que necesitas para igualar.'],
+        c: ['Folding gives up the hand. You wanted to match the bet.', 'Retirarte abandona la mano. Querías igualar la apuesta.'],
+      },
     },
     2: {
       type: 'choice',
@@ -1379,6 +1493,17 @@ const SPECS = {
       answer: 't',
       explain: ['That is how must-move tables work: new players start at a second table and move to the main game as seats open.', 'Así funcionan las mesas must-move: los nuevos empiezan en una segunda mesa y pasan a la partida principal cuando se liberan asientos.'],
     },
+    6: {
+      type: 'choice',
+      prompt: ['A table sign reads only “1/2.” What do you still need to find out before you sit?', 'El letrero de una mesa solo dice “1/2”. ¿Qué te falta averiguar antes de sentarte?'],
+      options: [['a', 'Whether it is Hold’em or Omaha', 'Si es Hold’em u Omaha'], ['b', 'Nothing: 1/2 means Hold’em', 'Nada: 1/2 significa Hold’em'], ['c', 'Who won the last pot', 'Quién ganó el último bote']],
+      answer: 'a',
+      explain: ['“1/2” gives only the blinds. Many rooms run Pot-Limit Omaha at similar stakes, so read the game sign or ask the desk.', '“1/2” solo indica las ciegas. Muchas salas tienen Pot-Limit Omaha con límites parecidos, así que lee el letrero del juego o pregunta en el mostrador.'],
+      wrong: {
+        b: ['The blinds do not name the game. An Omaha table can also be 1/2.', 'Las ciegas no dicen el juego. Una mesa de Omaha también puede ser de 1/2.'],
+        c: ['That does not change which game you would be joining.', 'Eso no cambia a qué juego te unirías.'],
+      },
+    },
     7: {
       type: 'choice',
       prompt: ['In Omaha, how many private cards do you get, and how many must your hand use?', 'En Omaha, ¿cuántas cartas propias recibes y cuántas debe usar tu mano?'],
@@ -1465,9 +1590,9 @@ const SPECS = {
     0: {
       type: 'order',
       prompt: ['Put the steps for joining a live table in order.', 'Ordena los pasos para unirte a una mesa en vivo.'],
-      options: [['a', 'Buy chips', 'Comprar fichas'], ['b', 'Dealer seats you', 'El crupier te sienta'], ['c', 'Check in with the floor', 'Registrarte con el floor']],
-      answer: ['c', 'a', 'b'],
-      explain: ['Check in with the floor, buy chips and wait for the dealer to seat you. Then ask when your first hand comes and whether a blind is due.', 'Regístrate con el floor, compra fichas y espera a que el crupier te siente. Luego pregunta cuándo recibes tu primera mano y si te toca una ciega.'],
+      options: [['a', 'Ask: post now or wait for the big blind?', 'Preguntar: ¿poner ciega ahora o esperar a la ciega grande?'], ['b', 'Take the seat you are given and buy chips', 'Tomar el asiento asignado y comprar fichas'], ['c', 'Check in at the desk', 'Registrarte en el mostrador']],
+      answer: ['c', 'b', 'a'],
+      explain: ['Check in at the desk, take the seat you are given and buy chips. Then ask the dealer whether to post a blind now or wait for the big blind.', 'Regístrate en el mostrador, toma el asiento asignado y compra fichas. Luego pregúntale al crupier si debes poner una ciega ahora o esperar a la ciega grande.'],
     },
     1: {
       type: 'multi',
@@ -1517,11 +1642,15 @@ const SPECS = {
       explain: ['Stack your chips so the highest-value ones are easy to see.', 'Acomoda tus fichas para que las de mayor valor se vean con facilidad.'],
     },
     6: {
-      type: 'truefalse',
-      prompt: ['In most cash games, a new player either posts a blind to get cards right away or waits for the big blind to reach their seat.', 'En la mayoría de las partidas de cash, un jugador nuevo pone una ciega para recibir cartas de inmediato o espera a que la ciega grande llegue a su asiento.'],
-      options: TF,
-      answer: 't',
-      explain: ['Those are the two choices. The dealer may ask, “Do you want to post, or wait for the big blind?”', 'Esas son las dos opciones. El crupier te puede preguntar: “¿Quieres poner la ciega o esperar a la ciega grande?”.'],
+      type: 'choice',
+      prompt: ['The dealer asks, “Do you want to post, or wait for the big blind?” What does posting mean here?', 'El crupier pregunta: “¿Quieres poner la ciega o esperar a la ciega grande?”. ¿Qué significa aquí poner la ciega?'],
+      options: [['a', 'Put in a blind now to get cards this hand', 'Poner una ciega ahora para recibir cartas en esta mano'], ['b', 'Buy more chips from the dealer', 'Comprar más fichas al crupier'], ['c', 'Sit out until the button passes', 'Quedarte fuera hasta que pase el botón']],
+      answer: 'a',
+      explain: ['Posting means putting in a blind right away so you are dealt in now. Waiting means sitting out until the big blind reaches your seat.', 'Poner la ciega significa poner una ciega de inmediato para que te repartan ya. Esperar significa quedarte fuera hasta que la ciega grande llegue a tu asiento.'],
+      wrong: {
+        b: ['Buying chips is separate. Posting is about paying a blind to get cards sooner.', 'Comprar fichas es otra cosa. Poner la ciega es pagar una ciega para recibir cartas antes.'],
+        c: ['Sitting out is the waiting choice, the opposite of posting.', 'Quedarte fuera es la opción de esperar, lo contrario de poner la ciega.'],
+      },
     },
     7: {
       type: 'scenario',
@@ -1569,6 +1698,18 @@ const SPECS = {
       wrong: {
         b: ['20 is the number of chips. Each chip is worth 5, so the column is worth 100.', '20 es la cantidad de fichas. Cada ficha vale 5, así que la columna vale 100.'],
         c: ['Same height means the same twenty chips, not half as many.', 'La misma altura significa las mismas veinte fichas, no la mitad.'],
+      },
+    },
+    1: {
+      type: 'scenario',
+      scenario: { note: ['Your red 5s: one full column of 20 chips, and next to it a column exactly half as tall.', 'Tus fichas rojas de 5: una columna completa de 20 fichas y, a su lado, una columna exactamente de la mitad de altura.'] },
+      prompt: ['What are your red 5s worth in all?', '¿Cuánto valen en total tus fichas rojas de 5?'],
+      options: [['a', '150', '150'], ['b', '200', '200'], ['c', '125', '125']],
+      answer: 'a',
+      explain: ['A full column of 5s is 100. Half a column is 10 chips, worth 50. Together they make 150.', 'Una columna completa de 5 vale 100. Media columna son 10 fichas, que valen 50. Juntas suman 150.'],
+      wrong: {
+        b: ['That counts two full columns. The second column is only half as tall: 10 chips, worth 50.', 'Eso cuenta dos columnas completas. La segunda columna mide solo la mitad: 10 fichas, que valen 50.'],
+        c: ['Five chips would be 25, but a half column is 10 chips: 50. The total is 150.', 'Cinco fichas serían 25, pero media columna son 10 fichas: 50. El total es 150.'],
       },
     },
     2: {
@@ -1759,11 +1900,14 @@ const SPECS = {
 
   'rehearse-first-session': {
     0: {
-      type: 'truefalse',
-      prompt: ['When rehearsing with play credits, it is best to concentrate on one action at a time.', 'Al ensayar con créditos de juego, lo mejor es concentrarte en una acción a la vez.'],
-      options: TF,
-      answer: 't',
-      explain: ['Practice finding your seat, posting a blind and taking a turn, one action at a time, before your first live session.', 'Practica encontrar tu asiento, poner una ciega y jugar un turno, una acción a la vez, antes de tu primera sesión en vivo.'],
+      type: 'multi',
+      prompt: ['In a practice hand, tap everything to find before you tap an action.', 'En una mano de práctica, toca todo lo que debes encontrar antes de tocar una acción.'],
+      options: [['a', 'Your two cards', 'Tus dos cartas'], ['b', 'The dealer button', 'El botón del crupier'], ['c', 'The amount to call', 'La cantidad para igualar'], ['d', 'Who won the last hand', 'Quién ganó la mano anterior']],
+      answer: ['a', 'b', 'c'],
+      explain: ['Find your cards, the button and the amount to call, one at a time. Rehearsing these with play credits makes them automatic before your first live session.', 'Encuentra tus cartas, el botón y la cantidad para igualar, uno a la vez. Ensayarlos con créditos de juego los vuelve automáticos antes de tu primera sesión en vivo.'],
+      wrong: {
+        d: ['The last hand is over. Your decision depends on this hand: your cards, your position and the price.', 'La mano anterior ya terminó. Tu decisión depende de esta mano: tus cartas, tu posición y el precio.'],
+      },
     },
     1: {
       type: 'choice',
@@ -1808,11 +1952,11 @@ const SPECS = {
       },
     },
     5: {
-      type: 'truefalse',
-      prompt: ['Rehearsing each step at a play-credit table first helps it feel familiar on the day of your visit.', 'Ensayar cada paso primero en una mesa con créditos de juego ayuda a que te resulte familiar el día de tu visita.'],
-      options: TF,
-      answer: 't',
-      explain: ['Run through Phase 2 in the order you will meet it, and practice each step with play credits first.', 'Repasa la Fase 2 en el orden en que la vas a encontrar, y practica cada paso primero con créditos de juego.'],
+      type: 'order',
+      prompt: ['Put your first cardroom visit in order.', 'Ordena tu primera visita a una sala de póker.'],
+      options: [['a', 'Buy chips and wait for the big blind', 'Comprar fichas y esperar la ciega grande'], ['b', 'Check the game and the waiting list', 'Revisar el juego y la lista de espera'], ['c', 'Rack your chips and cash out', 'Guardar tus fichas en el rack y cobrar'], ['d', 'Check in at the desk', 'Registrarte en el mostrador']],
+      answer: ['b', 'd', 'a', 'c'],
+      explain: ['Check the game before you go, check in when you arrive, buy chips and wait for the big blind, and cash out at the cage when you leave. Rehearse each step with play credits first.', 'Revisa el juego antes de salir, regístrate al llegar, compra fichas y espera la ciega grande, y cobra en la caja al irte. Ensaya cada paso primero con créditos de juego.'],
     },
     6: {
       type: 'multi',

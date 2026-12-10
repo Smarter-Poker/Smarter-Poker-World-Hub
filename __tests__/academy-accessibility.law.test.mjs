@@ -161,7 +161,10 @@ test('pager buttons say what they turn and dialogs keep their title, Escape and 
   // 'Previous Question', 'Next Question') are pinned in academy-spanish-course.test.mjs.
   assert.match(canvas, /<nav aria-label=\{ui\.lessonPages\}/);
   assert.match(canvas, /aria-label=\{pageNumber > 1 \? ui\.previousPage : ui\.previousLesson\}/);
-  assert.match(canvas, /aria-label=\{isLast \? ui\.nextFinish : ui\.nextPage\}/);
+  // On the last page the button names what the press does, after "Next", so
+  // its accessible name still contains the visible label.
+  assert.match(canvas, /aria-label=\{isLast \? \(completionAction\?\.label \? `\$\{ui\.next\}, \$\{completionAction\.label\}` : ui\.nextFinish\) : ui\.nextPage\}/);
+  assert.match(canvas, /\{isLast && completionAction\?\.label \? completionAction\.label : ui\.next\}/);
   const exam = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(exam, /aria-label=\{focusIdx === 0 \? ui\.previousPage : ui\.previousQuestion\}/);
   assert.match(exam, /aria-label=\{focusIdx \+ 1 < questions\.length \? ui\.nextQuestion/);
