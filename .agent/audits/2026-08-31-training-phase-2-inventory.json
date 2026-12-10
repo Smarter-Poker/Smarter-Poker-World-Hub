@@ -5862,6 +5862,7 @@
             "src/lib/academy/offlineCache.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -6840,6 +6841,7 @@
             "src/lib/academy/offlineCache.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -7473,6 +7475,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -8193,6 +8196,7 @@
             "src/lib/academy/course2OfflinePack.mjs",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -8562,6 +8566,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -8971,6 +8976,7 @@
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
             "src/lib/horses/playerSessionAccess.mjs",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -9414,6 +9420,7 @@
             "src/lib/academy/offlineCache.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -9943,6 +9950,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -10326,6 +10334,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -10662,6 +10671,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -11035,6 +11045,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -13436,6 +13447,7 @@
             "src/lib/poker-engine/ChipBridge.js",
             "src/lib/poker-engine/SupabaseResilience.js",
             "src/lib/poker-engine/brain/session-analytics.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/lib/training/browserAttemptResume.mjs",
             "src/lib/training/horseBrainTrainingAdapter.js",
@@ -14718,6 +14730,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -15120,6 +15133,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -15447,6 +15461,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -18810,6 +18825,7 @@
             "src/lib/poker-engine/ChipBridge.js",
             "src/lib/poker-engine/SupabaseResilience.js",
             "src/lib/poker-engine/brain/session-analytics.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/lib/training/browserAttemptResume.mjs",
             "src/lib/training/horseBrainTrainingAdapter.js",
@@ -21846,6 +21862,7 @@
             "src/lib/headerStats.js",
             "src/lib/poker/localTrainingEquity.js",
             "src/lib/poker/runLocalTrainingEquity.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -23254,6 +23271,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -23675,6 +23693,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/lib/training/publicLeaderboardSeed.mjs",
             "src/services/avatar-service.js",
@@ -24046,6 +24065,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -27318,6 +27338,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/lib/store/phoneWelcomeOfferTerms.mjs",
             "src/lib/store/vipIntroPrompt.mjs",
@@ -29624,6 +29645,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -30065,6 +30087,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -35607,6 +35630,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -35958,6 +35982,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -36657,6 +36682,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -37586,6 +37612,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -37979,6 +38006,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -38448,6 +38476,7 @@
             "src/lib/academy/academyPrefs.js",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
+            "src/lib/push-client.js",
             "src/lib/push/enrollment-nudge.mjs",
             "src/services/avatar-service.js",
             "src/stores/toastStore.js"
@@ -118234,7 +118263,7 @@
         "retry": true,
         "offline": false,
         "stale": true,
-        "success": false,
+        "success": true,
         "authExpiry": true
       },
       "persistenceWrites": {
@@ -118414,7 +118443,7 @@
         },
         {
           "name": "sendTestPush",
-          "line": 535,
+          "line": 536,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -118422,7 +118451,7 @@
         },
         {
           "name": "thisDeviceServerEnrolled",
-          "line": 576,
+          "line": 596,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -118430,7 +118459,7 @@
         },
         {
           "name": "hasLocalSubscription",
-          "line": 592,
+          "line": 612,
           "references": 2,
           "exported": true,
           "defaultExport": false,
