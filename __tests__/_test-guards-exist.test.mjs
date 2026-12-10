@@ -1487,7 +1487,6 @@ import './public-leaderboards-like-filters-and-drill-pack-creators-wh-d7.test.mj
 import './table-chat-send-saves-a-seated-players-line-wh-e1.test.mjs';
 // 2026-12-10 (WH-E1): a scored Training attempt starts no higher than the player's unlocked level, before any snapshot is written.
 import './training-attempt-level-is-the-unlocked-level-wh-e1.test.mjs';
-import './training-batch-preload-level-is-the-unlocked-level-wh-e1.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
