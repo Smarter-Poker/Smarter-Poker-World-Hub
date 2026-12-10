@@ -48,6 +48,35 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+// lessonVoice.mjs carries the activity index, so the page loads it lazily, in
+// the chunk the voice bar already loads when a lesson opens. The tap then
+// finds it in voiceModule and starts the audio inside the learner's gesture.
+let voiceModule = null;
+let voiceModuleLoading = null;
+function loadVoiceModule() {
+  if (voiceModule) return Promise.resolve(voiceModule);
+  voiceModuleLoading ||= import('../../../lib/academy/lessonVoice.mjs')
+    .then((module) => { voiceModule = module; return module; })
+    .catch(() => { voiceModuleLoading = null; return null; });
+  return voiceModuleLoading;
+}
+
+// One audio element for the whole-lesson voice-over, kept across lessons, so a
+// browser that unlocked it with the learner's tap lets the Course Audio
+// Playlist go on to the next lesson by itself.
+let lessonAudio = null;
+function lessonAudioElement(create) {
+  if (lessonAudio || !create) return lessonAudio;
+  if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+  try {
+    lessonAudio = new window.Audio();
+    lessonAudio.preload = 'auto';
+    lessonAudio.setAttribute?.('playsinline', '');
+  } catch {
+    lessonAudio = null;
+  }
+  return lessonAudio;
+}
 import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
 
 
@@ -576,15 +605,19 @@ export default function LessonCanvas({
   useEffect(() => {
     let cancelled = false;
     try {
+      // The lesson plays its recorded voice-over through an audio element, and
+      // the browser's speech only fills a page that has no recording.
       setSpeechSupported(
         typeof window !== 'undefined' &&
-          'speechSynthesis' in window &&
-          Boolean(window.speechSynthesis) &&
-          typeof window.SpeechSynthesisUtterance !== 'undefined'
+          (typeof window.Audio === 'function' ||
+            ('speechSynthesis' in window &&
+              Boolean(window.speechSynthesis) &&
+              typeof window.SpeechSynthesisUtterance !== 'undefined'))
       );
     } catch {
       setSpeechSupported(false);
     }
+    loadVoiceModule();
     const initialNotes = readLessonNotesSafe();
     setBookmarks(readBookmarksSafe());
     setLessonNotes(initialNotes);
@@ -850,75 +883,132 @@ export default function LessonCanvas({
     }).catch(() => {});
   }
 
-  function buildLessonSpeechText() {
-    if (!progress.completed) return readerPageNarration(page, courseLang);
-    const parts = pages.filter(topic => topic.kind === 'teaching').map(topic => readerPageNarration(topic, courseLang));
-    if (lesson.mythBuster) {
-      parts.push(ui.mythSpeech(lesson.mythBuster.myth, lesson.mythBuster.truth));
+  // The text of one page for the browser's speech, used only when that page
+  // has no recorded voice-over.
+  function buildLessonSpeechText(topic = page) {
+    return readerPageNarration(topic, courseLang);
+  }
+
+  // The whole finished lesson read aloud in the recorded voice: every teaching
+  // page's voice-over file in order (lessonVoiceQueue), with the browser's
+  // speech only for a page whose file is missing or fails. The myth, trap and
+  // habit cards stay on screen; they are not voiced, so the robotic voice never
+  // follows the recorded one.
+  function speakLessonText(seq, text, rateValue, done) {
+    let synth = null;
+    try { synth = window.speechSynthesis || null; } catch {}
+    if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined' || !text) {
+      done();
+      return;
     }
-    if (lesson.beginnerTrap) parts.push(ui.trapSpeech(lesson.beginnerTrap));
-    if (lesson.proTip) parts.push(ui.habitSpeech(lesson.proTip));
-    return parts.filter(Boolean).join('. ');
+    try {
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = (lesson?.lang === 'es' ? academyUi('es') : academyUi('en')).speechLang;
+      utterance.rate = rateValue;
+      utterance.onend = () => { if (seq === speechSeqRef.current) done(); };
+      utterance.onerror = () => { if (seq === speechSeqRef.current) done(); };
+      synth.speak(utterance);
+    } catch {
+      done();
+    }
   }
 
   function stopSpeech() {
     speechSeqRef.current += 1;
-    try {
-      if (canvasSpeakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis?.cancel();
+    if (canvasSpeakingRef.current) {
+      const audio = lessonAudioElement(false);
+      if (audio) {
+        audio.onended = null;
+        audio.onerror = null;
+        try { if (!audio.paused) audio.pause(); } catch {}
       }
-    } catch {}
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis?.cancel();
+      } catch {}
+    }
     canvasSpeakingRef.current = false;
     setSpeaking(false);
   }
 
   function startSpeechWithRate(rateValue) {
     if (!speechSupported || typeof window === 'undefined') return;
+    if (canvasSpeakingRef.current) stopSpeech();
+    speechSeqRef.current += 1;
+    const seq = speechSeqRef.current;
+    // Claim the audio first, so the page voice stops before this speaks.
+    academyMediaCoordinator().setPlaying('narration', true);
     try {
-      const synth = window.speechSynthesis;
-      if (!synth) {
-        setSpeaking(false);
-        return;
-      }
-      speechSeqRef.current += 1;
-      const seq = speechSeqRef.current;
-      // Claim the audio first, so the page voice stops before this speaks.
-      academyMediaCoordinator().setPlaying('narration', true);
-      try {
-        window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'tts' } }));
-        if (typeof document !== 'undefined') {
-          document.querySelectorAll('video').forEach((v) => {
-            try {
-              if (!v.paused) v.pause();
-            } catch {}
-          });
-        }
-      } catch {}
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
-      utterance.lang = (lesson?.lang === 'es' ? academyUi('es') : academyUi('en')).speechLang;
-      utterance.rate = rateValue;
-      utterance.onend = () => {
-        if (seq === speechSeqRef.current) {
-          canvasSpeakingRef.current = false;
-          setSpeaking(false);
-          if (playlistModeRef.current && hasNextLessonRef.current) {
-            onRequestNextLessonRef.current?.();
-          }
-        }
-      };
-      utterance.onerror = () => {
-        if (seq === speechSeqRef.current) {
-          canvasSpeakingRef.current = false;
-          setSpeaking(false);
-        }
-      };
-      canvasSpeakingRef.current = true;
-      setSpeaking(true);
-      synth.speak(utterance);
-    } catch {
+      window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'tts' } }));
+      document.querySelectorAll('video').forEach((v) => {
+        try {
+          if (!v.paused) v.pause();
+        } catch {}
+      });
+    } catch {}
+    canvasSpeakingRef.current = true;
+    setSpeaking(true);
+    const finish = () => {
+      if (seq !== speechSeqRef.current) return;
+      canvasSpeakingRef.current = false;
       setSpeaking(false);
-    }
+      if (playlistModeRef.current && hasNextLessonRef.current) {
+        onRequestNextLessonRef.current?.();
+      }
+    };
+    const topics = progress.completed ? pages : pages.map(topic => (topic === page ? topic : null));
+    const run = (voice, manifest) => {
+      if (seq !== speechSeqRef.current) return;
+      const lessonVoiceQueue = voice ? voice.lessonVoiceQueue : (_m, _id, _lang, list, textFor) =>
+        list.filter((topic) => topic?.kind === 'teaching').map((topic) => ({ url: null, text: textFor(topic) }));
+      const queue = lessonVoiceQueue(manifest, lessonId, lesson?.lang, topics, (topic) => buildLessonSpeechText(topic));
+      const audio = lessonAudioElement(true);
+      const playItem = (index) => {
+        if (seq !== speechSeqRef.current) return;
+        if (index >= queue.length) {
+          finish();
+          return;
+        }
+        const item = queue[index];
+        let moved = false;
+        const next = () => {
+          if (moved || seq !== speechSeqRef.current) return;
+          moved = true;
+          playItem(index + 1);
+        };
+        const speakInstead = () => {
+          if (moved || seq !== speechSeqRef.current) return;
+          moved = true;
+          speakLessonText(seq, item.text, speechRateRef.current, () => playItem(index + 1));
+        };
+        if (!item.url || !audio) {
+          speakInstead();
+          return;
+        }
+        audio.onended = next;
+        audio.onerror = speakInstead;
+        audio.src = item.url;
+        audio.defaultPlaybackRate = rateValue;
+        audio.playbackRate = speechRateRef.current;
+        try {
+          const played = audio.play();
+          if (played && typeof played.catch === 'function') played.catch(speakInstead);
+        } catch {
+          speakInstead();
+        }
+      };
+      playItem(0);
+    };
+    // The page voice bar loads this manifest when the lesson opens, so the
+    // tap normally starts audio at once, inside the learner's gesture.
+    const start = (voice) => {
+      const manifestUrl = voice ? voice.voiceManifestUrl(lessonId) : null;
+      const cached = manifestUrl ? voice.cachedVoiceManifest(manifestUrl) : null;
+      if (cached || !manifestUrl) run(voice, cached || null);
+      else voice.loadVoiceManifest(manifestUrl).then((manifest) => run(voice, manifest), () => run(voice, null));
+    };
+    if (voiceModule) start(voiceModule);
+    else loadVoiceModule().then(start);
   }
 
   startSpeechRef.current = startSpeechWithRate;
@@ -952,8 +1042,11 @@ export default function LessonCanvas({
 
   function handleSelectSpeechRate(nextRate) {
     setSpeechRate(nextRate);
-    if (speaking) {
-      startSpeechWithRate(nextRate);
+    speechRateRef.current = nextRate;
+    // A recorded page changes speed where it is; the next page keeps it.
+    const audio = canvasSpeakingRef.current ? lessonAudioElement(false) : null;
+    if (audio) {
+      try { audio.playbackRate = nextRate; } catch {}
     }
   }
 
