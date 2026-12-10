@@ -217,3 +217,11 @@ the source law still passes over the merged tree.
 Added for the Commander lane: `pages/hub/commander/squads/[id].js` `fetchSquad` sends the
 session bearer token when one exists, so the Commander squad route can return
 `invite_code` only to a verified leader or member. Signed out still loads.
+
+## After The First Required Check Run (2026-12-10)
+
+`pages/api/video/analyze.js` is back to main's version whole: lane WH-D4 owns that file's
+cron compare and its test loader, so this lane's edit there is dropped and the compare in
+that one file is still inline until D4 lands. The source law skips that file by name with
+a note to remove the entry. The three new test files are imported by
+`__tests__/_test-guards-exist.test.mjs`, so required checks run them.

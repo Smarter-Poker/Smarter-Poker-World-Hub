@@ -1441,6 +1441,10 @@ import './og-cards-fetch-only-platform-image-hosts.test.mjs';
 // 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
 import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
+// 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
+import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
+import './social-pages-viewer-comes-from-the-token.test.mjs';
+import './no-credential-literals-in-the-tree.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
