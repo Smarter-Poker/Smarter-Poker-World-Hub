@@ -2029,14 +2029,17 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin "refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}" "$PR_HEAD_SHA"
+          # Name the PR head by its sha. With two refspecs, FETCH_HEAD resolves
+          # to its FIRST line, which is the base branch, so "--head FETCH_HEAD"
+          # merged main onto main and never looked at the PR at all.
           node scripts/ci/check-module-parse-and-bindings.mjs \
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
-            --head FETCH_HEAD
+            --head "$PR_HEAD_SHA"
           node scripts/ci/check-vercelignore-parity.mjs \
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
-            --head FETCH_HEAD
+            --head "$PR_HEAD_SHA"
 
       - name: Report Check Duration
         if: always()
