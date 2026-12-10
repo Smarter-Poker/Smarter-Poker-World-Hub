@@ -3,7 +3,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeMessage } from '../../../src/utils/messageSanitizer';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { notifyNewMessage } from '../../../src/lib/notify';
+import { deliverCommittedMessagePushes } from '../../../src/lib/push/message-delivery';
 import { parseMessageMedia } from '../../../src/lib/messenger/messageMedia.mjs';
 import { randomUUID } from 'node:crypto';
 import { authorizeMessengerConversation } from '../../../src/lib/messengerWorkspace.mjs';
@@ -224,8 +224,19 @@ export default async function handler(req, res) {
               throw unavailable();
           }
 
-          // The transaction rechecks access and binds this sender/request pair
-          // to one immutable payload, including when the first reply is lost.
+          // The same attachment reader owns the thread and lock-screen preview.
+          // Prepare it before persistence so a parser failure cannot leave a
+          // committed message without its notification intent.
+          const attachment = parseMessageMedia(content);
+          const preview = attachment
+              ? `Sent ${ATTACHMENT_PREVIEW[attachment.kind] || 'an attachment'}`
+              : messageType && messageType !== 'text'
+                  ? `Sent ${messageType === 'image' ? 'a photo' : 'an attachment'}`
+                  : Array.from(String(content || '')).slice(0, 140).join('');
+
+          // This overload commits the message and each recipient's original
+          // notification/outbox together. The database derives recipients and
+          // sender identity, and suppresses actual call-receipt content.
           const { data: rpcResult, error } = await getSupabase().rpc('fn_send_message_once', {
               p_conversation_id: conversationId,
               p_sender_id: userId,
@@ -233,6 +244,7 @@ export default async function handler(req, res) {
               p_content: content,
               p_message_type: messageType,
               p_metadata: safeMetadata,
+              p_notification_preview: preview,
           });
 
           if (error) {
@@ -245,65 +257,30 @@ export default async function handler(req, res) {
               throw unavailable();
           }
           const realMsgId = rpcResult?.message_id;
-          if (rpcResult?.success !== true || !isUUID(realMsgId) || typeof rpcResult.replayed !== 'boolean') throw unavailable();
+          const outboxIds = rpcResult?.push_outbox_ids;
+          if (rpcResult?.success !== true || !isUUID(realMsgId)
+              || typeof rpcResult.replayed !== 'boolean'
+              || typeof rpcResult.notifications_committed !== 'boolean'
+              || !Array.isArray(outboxIds) || !outboxIds.every(isUUID)
+              || new Set(outboxIds.map(id => id.toLowerCase())).size !== outboxIds.length
+              || (!rpcResult.notifications_committed && (!rpcResult.replayed || outboxIds.length !== 0))) throw unavailable();
 
           // Sending a message is activity: the sender reads Online to the
           // person they are chatting with (src/lib/messenger/senderPresence.mjs).
           if (!rpcResult.replayed) await stampSenderPresence(getSupabase(), userId);
 
-          // ── Notify the recipients ────────────────────────────────────────
-          // Until now a direct message produced NOTHING: no bell entry, no
-          // push. Delivery relied entirely on Supabase Realtime, so a message
-          // only landed if the recipient already had the app open. Someone
-          // messaging you was silent on a locked phone.
-          //
-          // Routed through notify() rather than a bare insert so it delivers
-          // INLINE (a message that arrives up to 5 minutes late via the outbox
-          // cron is useless) while still passing the full preference gate --
-          // mute_all, push_enabled, per-type prefs, the legacy messenger_alerts
-          // column, quiet hours and the daily cap.
-          //
-          // Only the first committed send owns fan-out. Retrying an acknowledged
-          // or ambiguous send must not insert another bell item or push event.
-          // Notification failures never change the persisted message outcome.
+          // Keep immediate delivery on both the first request and an explicit
+          // retry. The claim derives its rows from this immutable send receipt;
+          // an already claimed or completed push cannot be sent again here.
+          // Old receipts carry no notification intent and are never backfilled.
           try {
-              // A call receipt is a record in the thread, not a message to
-              // announce: pushing it showed "[CALL_RECEIPT]{...}" on the lock
-              // screen. A missed call has its own notice.
-              const isCallReceipt = String(content || '').startsWith('[CALL_RECEIPT]');
-              if (!rpcResult.replayed && otherIds.length > 0 && !isCallReceipt) {
-                  const { data: senderProfile } = await getSupabase()
-                      .from('profiles')
-                      .select('username, avatar_url')
-                      .eq('id', userId)
-                      .maybeSingle();
-                  const senderName =
-                      senderProfile?.username || 'Someone';
-
-                  // Never put message media or metadata in a lock-screen preview.
-                  // An attachment is recognised from the content itself, not
-                  // only from message_type: the uploader sends a photo as an
-                  // ordinary text row, so trusting message_type alone put the
-                  // raw storage markup on the lock screen.
-                  const attachment = parseMessageMedia(content);
-                  const preview = attachment
-                      ? `Sent ${ATTACHMENT_PREVIEW[attachment.kind] || 'an attachment'}`
-                      : messageType && messageType !== 'text'
-                          ? `Sent ${messageType === 'image' ? 'a photo' : 'an attachment'}`
-                          : String(content || '').slice(0, 140);
-
-                  await Promise.all(
-                      otherIds.map((recipientId) =>
-                          notifyNewMessage(
-                              getSupabase(), recipientId, senderName, preview, conversationId,
-                              senderProfile?.avatar_url || null, userId
-                          )
-                      )
-                  );
+              if (rpcResult.notifications_committed && outboxIds.length > 0) {
+                  await deliverCommittedMessagePushes(getSupabase(), userId, requestId, outboxIds);
               }
           } catch (notifyErr) {
-              // A notification problem must never fail a message that was sent.
-              console.warn('[send-message] notify failed:', notifyErr?.message || notifyErr);
+              // Message and notification intent are already durable. Delivery
+              // failure cannot change that outcome or create a second event.
+              console.warn('[send-message] committed push delivery incomplete:', notifyErr?.message || notifyErr);
           }
 
           return res.json({ success: true, msgId: realMsgId, content, requestId, replayed: rpcResult.replayed });

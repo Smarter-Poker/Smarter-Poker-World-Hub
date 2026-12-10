@@ -326,6 +326,7 @@ jobs:
           __tests__/club-notice-board-component.test.mjs
           __tests__/payout-owner-notifications-and-notice-board.law.test.mjs
           __tests__/messenger-send-reliability.test.mjs
+          __tests__/message-push-delivery.test.mjs
           __tests__/messenger-send-operation.test.mjs
           __tests__/messenger-send-live-safety.test.mjs
           __tests__/messenger-continuity-client.test.mjs
@@ -1157,6 +1158,18 @@ jobs:
             exit 0
           fi
           node scripts/ci/check-phantom-rpcs.mjs
+
+      - name: "CHECK 26a: Message RPC contract is installed"
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+        run: |
+          # Both requests use fixed NULL inputs and stop before any write.
+          # A named RPC alone cannot prove that its seven-argument overload
+          # is installed and visible in PostgREST's current schema cache.
+          # Missing credentials or either unexpected response must fail.
+          node --test __tests__/message-rpc-readiness.test.mjs
+          node scripts/ci/check-message-rpc-readiness.mjs
 
       - name: "CHECK 14: Vendor drift guard (CJS-under-ESM + override bypass)"
         run: |
