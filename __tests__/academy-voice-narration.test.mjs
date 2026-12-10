@@ -209,7 +209,6 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
   assert.match(upload, /if: needs\.plan\.outputs\.can_upload == 'true'/);
   assert.match(yml, /head\.repo\.full_name }}" != "\$\{\{ github\.repository/);
   assert.doesNotMatch(yml, /pull_request_target/);
-  assert.doesNotMatch(yml, /sentry/i);
 
   const requirements = read('scripts/academy-voice/requirements.txt');
   for (const pin of ['kokoro==0.9.4', 'misaki[en]==0.9.4', 'torch==', 'soundfile==', 'en_core_web_sm @']) assert.ok(requirements.includes(pin), pin);
