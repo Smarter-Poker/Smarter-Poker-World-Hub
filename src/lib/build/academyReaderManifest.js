@@ -1,6 +1,9 @@
 // Emit the actual client compilation's files. Chunk IDs or filenames copied
 // from another deployment cannot hydrate an offline page after a release.
 
+/** The Course 2 unit reader page, saved for offline study unit by unit. */
+const COURSE2_UNIT_ENTRY = 'pages/hub/training/academy/course-2/[unitId]';
+
 const ACADEMY_ISSUER = /[/\\](?:training[/\\]academy|content[/\\]academy|lib[/\\]academy)[/\\]/;
 
 // The shared global header's menu and its Academy settings are deferred
@@ -53,6 +56,14 @@ class AcademyReaderManifest {
           if (!point) throw new Error('Missing Academy offline entrypoint: ' + name);
           add(point.getFiles());
         }
+        // The Course 2 unit reader is saved one unit at a time. Its page entry
+        // is listed on its own as well, so a saved unit can prove it carries
+        // the page that opens it; a build without it is not offline-ready.
+        const course2Unit = new Set();
+        const course2Point = compilation.entrypoints.get(COURSE2_UNIT_ENTRY);
+        if (!course2Point) throw new Error('Missing Academy offline entrypoint: ' + COURSE2_UNIT_ENTRY);
+        add(course2Point.getFiles(), course2Unit);
+        if (![...course2Unit].some(file => file.endsWith('.js'))) throw new Error('Missing Academy offline Course 2 unit page chunk');
         // A chunk group also lists the shared vendor chunks needed before
         // these deferred reader components (chips, preferences, lesson content).
         let settingsMenuFound = false;
@@ -68,6 +79,7 @@ class AcademyReaderManifest {
           buildId: this.buildId,
           assets: [...files].sort(),
           headerSettings: [...headerSettings].sort(),
+          course2Unit: [...course2Unit].sort(),
         });
         compilation.emitAsset('static/' + this.buildId + '/academy-reader-manifest.json', new sources.RawSource(payload));
       });
@@ -77,4 +89,5 @@ class AcademyReaderManifest {
 AcademyReaderManifest.isAcademyOrigin = isAcademyOrigin;
 AcademyReaderManifest.headerSettingsLink = headerSettingsLink;
 AcademyReaderManifest.HEADER_SETTINGS_CHAIN = HEADER_SETTINGS_CHAIN;
+AcademyReaderManifest.COURSE2_UNIT_ENTRY = COURSE2_UNIT_ENTRY;
 module.exports = AcademyReaderManifest;

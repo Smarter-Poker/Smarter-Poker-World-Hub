@@ -1,6 +1,6 @@
 const { academyReaderOfflineFallback } = require('./src/lib/academy/offlineWorker');
 const {
-  isPublicApiRequest, isVenuesApiRequest, isPnmCatalogRequest, isAnyApiRequest, storeOnlyPublicAnswers,
+  isPublicApiRequest, isVenuesApiRequest, isPnmCatalogRequest, isAnyApiRequest, isAcademyCourse2UnitRequest, storeOnlyPublicAnswers,
   PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
@@ -494,6 +494,13 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         options: {
           cacheName: 'no-cache-auth',
         },
+      },
+      // A Course 2 unit's lessons: the network only. Offline, the worker may
+      // answer from the copy the same signed-in learner saved for offline study.
+      {
+        urlPattern: isAcademyCourse2UnitRequest,
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
       },
       // Every other same-origin API request: the network, and nothing else.
       // This must stay the LAST api rule; the cacheable ones above match first.

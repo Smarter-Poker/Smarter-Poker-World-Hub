@@ -69,6 +69,17 @@ function isPnmCatalogRequest({ url, sameOrigin, request }) {
   ].some((pattern) => new RegExp(pattern).test(url.pathname));
 }
 
+/**
+ * A Poker Academy Course 2 unit's lessons. Fetched from the network only and
+ * never stored by Workbox; when the network is gone the worker may answer
+ * from the copy the signed-in learner saved for offline study, matched to the
+ * same account (src/lib/academy/offlineWorker.js).
+ */
+function isAcademyCourse2UnitRequest({ url, sameOrigin, request }) {
+  return Boolean(sameOrigin) && (!request || request.method === 'GET') && url.pathname === '/api/training/academy/course2' &&
+    /^unit-[a-d]$/.test(url.searchParams.get('unit') || '');
+}
+
 /** Every same-origin API request that reached this rule: never cached, never served from a cache. */
 function isAnyApiRequest({ url, sameOrigin }) {
   return Boolean(sameOrigin) && url.pathname.startsWith('/api/');
@@ -100,5 +111,6 @@ module.exports = {
   isVenuesApiRequest,
   isPnmCatalogRequest,
   isAnyApiRequest,
+  isAcademyCourse2UnitRequest,
   storeOnlyPublicAnswers,
 };
