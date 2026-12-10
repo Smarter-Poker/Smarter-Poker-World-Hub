@@ -37,7 +37,10 @@ export default async function handler(req, res) {
               return res.status(401).json({ error: 'Invalid token' });
           }
 
-          const { limit = 10 } = req.query;
+          // [2026-12-10] Bounded: the caller's number used to go to the
+          // database as sent, so one request could ask for every row.
+          const requestedLimit = Number.parseInt(String(Array.isArray(req.query.limit) ? req.query.limit[0] : (req.query.limit ?? '10')), 10);
+          const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50) : 10;
 
           // Fetch conversations (left join — don't crash if no messages)
           const { data: conversations, error } = await getSupabase()
@@ -50,7 +53,7 @@ export default async function handler(req, res) {
               `)
               .eq('user_id', user.id)
               .order('updated_at', { ascending: false })
-              .limit(parseInt(limit));
+              .limit(limit);
 
           if (error) {
               console.warn('[Geeves Conversations] Query error:', error);

@@ -171,8 +171,7 @@ export default async function handler(req, res) {
       } catch (error) {
           console.warn('Send message error:', error);
           return res.status(500).json({
-              error: 'Failed to process message',
-              details: error.message
+              error: 'Failed to process message'
           });
       }
 

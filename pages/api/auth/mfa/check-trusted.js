@@ -78,12 +78,13 @@ export default async function handler(req, res) {
         .maybeSingle();
 
     if (factorError) {
-        // Fail OPEN on a lookup hiccup: this route only decides whether to
-        // *prompt*. Every server-side gate still enforces independently via
-        // mfaGate, so a false "not enrolled" here cannot grant access to
-        // anything — it would just skip a prompt the API would then demand.
+        // [2026-12-10] "Could not tell" is not "no second factor". This used
+        // to answer 200 { mfaEnabled: false }, a false statement the settings
+        // card then showed as "off". It now answers 503. The login page treats
+        // any non-200 as "do not prompt" and lets the player in, as before;
+        // every server-side gate still enforces independently via mfaGate.
         console.warn('[mfa/check-trusted] Factor lookup failed:', factorError.message);
-        return res.status(200).json({ mfaEnabled: false, trusted: false, degraded: true });
+        return res.status(503).json({ error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' });
     }
 
     const mfaEnabled = factor?.enabled === true;

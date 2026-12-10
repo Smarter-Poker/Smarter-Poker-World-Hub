@@ -691,4 +691,6 @@ export function createAcademyAnalyticsHandler(deps = {}) {
   };
 }
 
-export default withAdminSecondFactor(createAcademyAnalyticsHandler());
+// adminSession 'handler': this route authorises its own callers. requireAdminAccess: the owner role and the operator secrets are admitted beside platform admins.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(createAcademyAnalyticsHandler(), { adminSession: 'handler' });

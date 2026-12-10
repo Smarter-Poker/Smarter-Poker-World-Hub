@@ -437,4 +437,6 @@ async function handler(req, res) {
   });
 }
 
-export default withAdminSecondFactor(handler);
+// adminSession 'handler': this route authorises its own callers. operatorHoldsPermission(console.read): a console operator need not be a platform admin.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

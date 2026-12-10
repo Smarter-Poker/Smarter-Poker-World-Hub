@@ -53,7 +53,6 @@ export default async function handler(req, res) {
               return res.status(500).json({
                   status: 'error',
                   message: 'Database query failed',
-                  error: error.message,
                   latency_ms: latency
               });
           }
@@ -82,7 +81,7 @@ export default async function handler(req, res) {
           console.warn('[health/header] Exception:', e);
           return res.status(500).json({
               status: 'error',
-              message: e.message,
+              message: 'Header health check failed',
               latency_ms: Date.now() - startTime
           });
       }

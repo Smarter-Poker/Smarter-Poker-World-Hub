@@ -436,7 +436,7 @@ export default async function handler(req, res) {
             console.warn('[GenerateScenario] Error:', error);
             return res.status(500).json({
                 success: false,
-                error: error.message || 'Failed to generate scenario',
+                error: 'Failed to generate scenario',
             });
         }
     } catch (err) {
