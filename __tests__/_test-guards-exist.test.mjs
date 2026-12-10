@@ -706,6 +706,11 @@ import './push-worker-device-receipt.test.mjs';
 import './admin-wrapper-requires-the-admin-role.law.test.mjs';
 // Unknown is refused (503) and identity comes from the verified token.
 import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+// 2026-12-10 (lane WH-D5): funding a club has the mint's single-operation
+// ceiling; the admin load test only targets this deployment; the one-time
+// content cleanup route is retired; no chat line is written at, or read back
+// from, an anonymous table.
+import './operator-console-bounds-and-anonymous-table-chat.test.mjs';
 
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.

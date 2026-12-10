@@ -18,6 +18,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 
+const TABLE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -46,8 +48,37 @@ export default async function handler(req, res) {
       const user = authData?.user;
       if (authErr || !user) return res.status(401).json({ error: 'Invalid token' });
 
-      const { action, tableId, clubId, message, targetUserId } = req.body;
+      const { action, tableId, clubId, message, targetUserId } = req.body || {};
       if (!tableId) return res.status(400).json({ error: 'tableId required' });
+
+      // ANONYMOUS TABLES CARRY NO CHAT (2026-12-10, security lane WH-D5).
+      // At a table with tables.is_anonymous every seat is shown as
+      // "Player <seat>". A chat row carries user_id, display_name and
+      // avatar_url, so one line names its author to the whole table. The
+      // database refuses such a line for browser roles; this route writes
+      // with the service role, which no row policy binds, and it never read
+      // the flag. It is read here, before any action, and the answer is
+      // explicit: no line is written at an anonymous table and none is read
+      // back. A table that cannot be read is refused, never assumed open.
+      if (action === 'send' || action === 'dealer_msg' || action === 'history') {
+          if (typeof tableId !== 'string' || !TABLE_ID_PATTERN.test(tableId)) {
+              return res.status(400).json({ error: 'tableId must be a table id' });
+          }
+          const { data: chatTable, error: chatTableError } = await getSupabase()
+              .from('tables')
+              .select('id, is_anonymous')
+              .eq('id', tableId)
+              .maybeSingle();
+          if (chatTableError) {
+              console.warn('[table-chat] table rule could not be read:', chatTableError?.message || chatTableError);
+              return res.status(503).json({ error: 'Chat is unavailable right now. Try again' });
+          }
+          if (!chatTable) return res.status(404).json({ error: 'Table not found' });
+          if (chatTable.is_anonymous === true) {
+              if (action === 'history') return res.status(200).json({ success: true, messages: [], anonymousTable: true });
+              return res.status(403).json({ error: 'Chat is off at anonymous tables', code: 'anonymous_table_chat_refused' });
+          }
+      }
 
       try {
           switch (action) {

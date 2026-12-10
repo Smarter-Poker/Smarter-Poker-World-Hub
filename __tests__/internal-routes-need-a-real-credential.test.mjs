@@ -289,6 +289,7 @@ test('F1.7 every retired route under debug and emergency is a pure 410 tombstone
     ...readdirSync(join(ROOT, 'pages/api/debug')).map((f) => `pages/api/debug/${f}`),
     'pages/api/emergency/create-sports-table.js',
     'pages/api/admin/exec-sql.js',
+    'pages/api/admin/emergency-cleanup.js',
   ];
   assert.ok(files.length >= 15);
   for (const file of files) {

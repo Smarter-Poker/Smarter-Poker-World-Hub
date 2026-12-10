@@ -14,6 +14,7 @@ import { enumOf, money2dp, text, uuid } from '../../../src/lib/horses/validate.j
 import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { approvalPendingResponse, markApprovalExecuted, requireApproval, requiresApproval } from '../../../src/lib/horses/approvals.js';
 import { mapDbError } from '../../../src/lib/horses/dbErrors.js';
+import { MINT_SINGLE_OPERATION_CAPS } from '../../../src/lib/horses/mintCaps.js';
 import {
   FLOOR_ADMIN_CONTROL_MANIFEST,
   FLOOR_ADMIN_CONTROL_AVAILABILITY,
@@ -37,6 +38,9 @@ const CLUB_STATUSES = Object.freeze(['active', 'suspended']);
 const MEMBER_CHIP_PAGE_SIZE = 1000;
 const MEMBER_CHIP_MAX_ROWS = 100000;
 const EVENT_REFUND_EVIDENCE_LIMIT = 500;
+/** The mint route's single-operation ceiling for chips (pages/api/horses/mint.js
+ *  CAPS.chips). One number, one source: src/lib/horses/mintCaps.js. */
+const FUND_CLUB_SINGLE_OPERATION_CAP = MINT_SINGLE_OPERATION_CAPS.chips;
 
 function controls(section) {
   return { controls: FLOOR_ADMIN_CONTROL_MANIFEST[section], availability: FLOOR_ADMIN_CONTROL_AVAILABILITY[section] || {}, links: FLOOR_ADMIN_LINKS };
@@ -608,6 +612,13 @@ async function fundClub(db, op, req, res, body) {
   const opId = uuid(body.opId);
   if (!clubId) throw badRequest('Pick A Valid Club', 'invalid_club');
   if (amount === null) throw badRequest('Enter A Positive Amount With No More Than Two Decimal Places', 'invalid_amount');
+  // Funding a club IS a chip mint to a club treasury (fn_ca_fund_club journals
+  // a system_mint leg and writes a 'mint' row in ca_mint_ledger), so it gets
+  // the mint route's own single-operation ceiling. Before 2026-12-10 the only
+  // bound here was the 15 digits money2dp accepts.
+  if (amount > FUND_CLUB_SINGLE_OPERATION_CAP) {
+    throw badRequest(`That Is Over The Single-Operation Cap Of ${FUND_CLUB_SINGLE_OPERATION_CAP.toLocaleString('en-US')}`, 'amount_over_the_single_operation_cap');
+  }
   if (!reason) throw badRequest('Give A Reason Of At Least 10 Characters', 'invalid_reason');
   if (!opId) throw badRequest('A Secure Operation Identifier Is Required', 'invalid_operation_id');
 
