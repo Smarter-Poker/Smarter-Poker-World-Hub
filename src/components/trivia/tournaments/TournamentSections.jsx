@@ -1132,7 +1132,7 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                     />
                 ))}
             </div>
-            <p className="tt-play__privacy tc-ink--muted">The Server Records The First Answer. Verdicts Stay Hidden Until The Round Closes.</p>
+            <p className="tt-play__privacy tc-ink--muted">The Server Records Your First Answer And Tells You Right Or Wrong. The Correct Answer Stays Hidden Until The Round Closes.</p>
             <div className="tt-actions"><TriviaGlassAction label={pending ? 'Recording' : 'Skip Question'} disabled={pending || selected !== null} onClick={onSkip} /><TriviaGlassAction label="Finish Round" disabled={pending} onClick={onFinish} /></div>
         </section>
     );
