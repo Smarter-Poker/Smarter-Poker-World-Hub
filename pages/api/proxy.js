@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
 import { assertFetchableUrl, fetchGuarded } from '../../src/lib/security/fetchableUrl';
 import { reportApiError } from '../../src/lib/apiErrorHandler';
 /**
@@ -97,6 +98,8 @@ setInterval(() => {
  * Main handler with comprehensive error handling
  */
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   try {
       const { url } = req.query;
 

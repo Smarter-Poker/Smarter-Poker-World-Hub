@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 
@@ -24,6 +25,8 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });

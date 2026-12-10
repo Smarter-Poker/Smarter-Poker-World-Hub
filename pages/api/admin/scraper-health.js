@@ -51,7 +51,11 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    // [2026-12-10, WH-E2] The service key or nothing. The anon key fallback
+    // made an operator console read as a public client when the service key
+    // was unset, which then failed in ways that looked like empty data.
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!key) throw new Error('Supabase service credentials are not configured');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -237,6 +241,7 @@ async function handler(req, res) {
   // Auth check — require valid Supabase session token
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ error: 'Not authenticated' });
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(503).json({ error: 'Scraper health is not configured' });
 
   // Verify the JWT and resolve canonical console.read, including named grants.
   // A legacy profile role alone cannot express an enforced narrowed grant.
