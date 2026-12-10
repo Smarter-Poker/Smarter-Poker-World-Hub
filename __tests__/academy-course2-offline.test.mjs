@@ -49,12 +49,13 @@ function memoryStorage() {
 // Cache Storage with named caches, the subset the pack, the worker and sign-out use.
 function cacheStorage() {
   const named = new Map();
-  const pathOf = (key) => { const url = new URL(typeof key === 'string' ? key : key.url, origin); return url.pathname + url.search; };
+  // Same-origin keys by path, cross-origin keys (the voice CDN) by full URL, like real Cache Storage.
+  const pathOf = (key) => { const url = new URL(typeof key === 'string' ? key : key.url, origin); return url.origin === origin ? url.pathname + url.search : url.href; };
   const cacheOf = (store) => ({
     store,
     match: async (key) => store.get(pathOf(key))?.clone(),
     put: async (key, response) => { store.set(pathOf(key), response.clone()); },
-    keys: async () => [...store.keys()].map((p) => new Request(origin + p)),
+    keys: async () => [...store.keys()].map((p) => new Request(/^https?:\/\//.test(p) ? p : origin + p)),
   });
   return {
     named,
@@ -139,6 +140,9 @@ test('a Course 2 unit pack holds the unit page, its reader chunks, header menu, 
   assert.deepEqual(await (await (await caches.open(receipt.accountCacheName)).match(receipt.apiPath)).json(), unitAnswer());
   assert.equal([...storage.named.get(receipt.cacheName).keys()].some((p) => p.startsWith('/api/')), false);
   assert.equal(storage.named.has('sp-academy-c2-account-v1:' + other), false);
+  // The unit's recorded English page voice is saved with it.
+  assert.ok(receipt.voiceFiles.includes('/academy/voice/course-2.json'));
+  assert.ok(receipt.voiceFiles.filter((file) => /academy-voice\/en\/[0-9a-f]+\.m4a$/.test(file)).length >= 5);
   assert.equal(await verifyCourse2UnitPack(receipt, learner), true);
 });
 
