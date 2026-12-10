@@ -217,7 +217,7 @@ Redirect: `c/[code].js` sends only an `https://` URL returned by `fn_ad_click_re
 
 ## Verified
 
-Node 22.23.5, no `node_modules` in this worktree.
+Node 22.23.5. Dependencies were installed once (`npm ci`) so the pre-push hook could run.
 
 - `node --experimental-vm-modules --test` on the four new files: 7, 7, 9 and 25 pass.
 - The same files with `ROUTE_SOURCE_REF=HEAD` before the commit: 4, 5, 5 and 12 fail.
@@ -232,12 +232,13 @@ Node 22.23.5, no `node_modules` in this worktree.
   `a-server-route-hands-a-stranger-no-private-field.law` (6), `aeo-ai-agent-api` (15),
   `tests/video-source-registry-phase3` (7).
 
+- With dependencies installed: `admin-second-factor` (24), `internal-routes-need-a-real-credential`
+  (12), `admin-routes-verify-the-second-factor.law` (8), `video-library-owner-panel` (7) pass.
+- The repository pre-push hook passed on the pushed commit.
+
 Not run or not verified: the full suite; a production build; `_test-guards-exist.test.mjs`
-(it imports `typescript`, which is not installed here; the four new files are imported in it);
-`admin-second-factor.test.mjs` cases 6 to 8, `internal-routes-need-a-real-credential.test.mjs`
-case 11 and `video-library-owner-panel.test.mjs` cannot
-load here for the same reason (`next/server`, `react-test-renderer`) and fail the same way
-without this change; lint; any browser or live check.
+(it imports every guard, which is the full suite; the four new files are imported in it);
+lint; any browser or live check.
 
 ## Deploy Prerequisites
 
