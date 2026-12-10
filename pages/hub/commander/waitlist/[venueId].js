@@ -14,6 +14,23 @@ import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
+function PersonalStatus({ entry }) {
+  if (!entry?.id) return null;
+  const called = entry.status === 'called';
+  const deadline = called ? entry.call_expires_at : !entry.checked_in_at && entry.hold_expires_at;
+  const url = `/commander/waitlist/status/${encodeURIComponent(entry.id)}`;
+  const time = Number.isFinite(Date.parse(deadline)) ? new Intl.DateTimeFormat('en-US', {
+    timeZone: entry.venue_time_zone || 'UTC', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(new Date(deadline)) : null;
+  return <div style={{ flexBasis: '100%', fontSize: 13 }}>
+    {time && <div>{called ? 'Respond By' : 'Check In At The Desk By'} <time dateTime={deadline}>{time}</time></div>}
+    <a referrerPolicy="no-referrer" style={{ color: '#86DAFF', textDecoration: 'underline' }}
+      href={entry.status_token ? `${url}?k=${encodeURIComponent(entry.status_token)}` : url}>
+      Open My Status
+    </a>
+  </div>;
+}
+
 // Capitalize first letter of every word
 function titleCase(str) {
   if (!str) return '';
@@ -46,6 +63,7 @@ export default function PlayerWaitlistPage() {
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [arrived, setArrived] = useState(false);
   const debounceRef = useRef(null);
+  const receiptOwner = useRef(null);
 
   
   // fetchData declared first - must precede useEffect/useCommanderSync that reference it
@@ -71,16 +89,21 @@ export default function PlayerWaitlistPage() {
       setVenue(accessible ? room.venue : null);
       setReason(board.reason);
       setWaitlistColumns(board.columns.map(col => ({ ...col, label: `${GAME_LABELS[col.gameType] || col.gameType.toUpperCase()} ${col.stakes}` })));
-      if (!accessible) { setMyEntries([]); return; }
+      if (!accessible) { setMyEntries([]); setResults([]); return; }
 
       // Fetch my entries
       const token = await getAuthToken();
+      if (sequence !== requestId.current || activeVenue.current !== venueId) return;
+      if (receiptOwner.current !== token) {
+        receiptOwner.current = token;
+        setResults([]); setMyEntries([]);
+      }
       if (token) {
         const myRes = await fetch('/api/commander/waitlist/my', {
           headers: { Authorization: `Bearer ${token}` },
           ...fetchOpts,
         });
-        if ([401, 403].includes(myRes.status) && sequence === requestId.current) { setMyEntries([]); setArrived(false); }
+        if ([401, 403].includes(myRes.status) && sequence === requestId.current) { setMyEntries([]); setArrived(false); setResults([]); }
         if (!myRes.ok) throw new Error(`Request failed (${myRes.status})`);
         const myData = await myRes.json();
         if (myData.success) {
@@ -100,7 +123,7 @@ export default function PlayerWaitlistPage() {
             ? { ...r, status: 'existing', message: 'Confirmed On List' } : r));
           setArrived(venueEntries.some(e => e.checked_in_at));
         }
-      } else if (sequence === requestId.current) { setMyEntries([]); setArrived(false); }
+      } else if (sequence === requestId.current) { setMyEntries([]); setArrived(false); setResults([]); }
     } catch (err) {
       if (err.name !== 'AbortError') console.warn('Failed to fetch data:', err);
     } finally {
@@ -178,12 +201,13 @@ export default function PlayerWaitlistPage() {
       const token = await getAuthToken();
       if (activeVenue.current !== venueId) return;
       if (!token) { router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`); return; }
+      if (receiptOwner.current !== token) { receiptOwner.current = token; setResults([]); setMyEntries([]); }
       const updates = [];
       for (const col of games) {
         if (activeVenue.current !== venueId) return;
         updates.push(await submitPlayerGame(col, venueId, token, fetch));
       }
-      if (activeVenue.current !== venueId) return;
+      if (activeVenue.current !== venueId || receiptOwner.current !== token) return;
       const keys = new Set(updates.map(col => queueKey(col.gameType, col.stakes)));
       setResults(old => [...old.filter(col => !keys.has(queueKey(col.gameType, col.stakes))), ...updates]);
       await fetchData();
@@ -322,7 +346,13 @@ export default function PlayerWaitlistPage() {
 
         {reason !== 'open' && <div role="status" style={S.alertArea}>{({ closed: 'Room Closed', full: 'Waitlist Full', no_games: 'No Games Accepting Mobile Signups' })[reason] || 'Mobile Signup Unavailable'} · See The Desk</div>}
         {results.length > 0 && <section aria-label="Signup Results" aria-live="polite" style={S.alertArea}>
-          {results.map(r => <div key={queueKey(r.gameType, r.stakes)}>{r.label} · {r.message}</div>)}
+          {results.map(r => <div key={queueKey(r.gameType, r.stakes)}>
+            {r.label} · {r.message}
+            {r.entry && !myEntries.some(e => e.id === r.entry.id) && <>
+              {Number.isInteger(r.entry.position) && r.entry.position > 0 && <span> · #{r.entry.position}</span>}
+              <PersonalStatus entry={r.entry} />
+            </>}
+          </div>)}
           {retryGames.length > 0 && <button style={S.joinBtn} disabled={joiningAll} onClick={() => joinGames(retryGames)}>Retry Failed Games</button>}
         </section>}
         {/* ═══ ALERTS ═══ */}
@@ -357,7 +387,7 @@ export default function PlayerWaitlistPage() {
               <div style={S.myEntriesList}>
                 {activeEntries.map(entry => (
                   <div key={entry.id} style={{
-                    ...S.myEntryChip,
+                    ...S.myEntryChip, flexWrap: 'wrap',
                     ...(entry.status === 'called' ? S.myEntryChipCalled : {})
                   }}>
                     <span style={{ fontWeight: 700, color: entry.status === 'called' ? '#86DAFF' : '#F2F7FF' }}>
@@ -366,6 +396,7 @@ export default function PlayerWaitlistPage() {
                     <span style={{ fontSize: 11, color: entry.status === 'called' ? '#86DAFF' : '#9FB3C8' }}>
                       {entry.status === 'called' ? 'CALLED' : `#${entry.position || '?'}`}
                     </span>
+                    <PersonalStatus entry={entry} />
                   </div>
                 ))}
               </div>
