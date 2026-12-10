@@ -917,6 +917,7 @@ const REQUIRED_TEST_FILES = [
     // neighbouring money RPC returns.
     'tests/spin-reserve-fund-contract.test.mjs',
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
+    '__tests__/magazine-manifest-edit-clears-pdf.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
     '__tests__/magazine-editorial-gate.law.test.mjs',
@@ -1107,6 +1108,8 @@ import './trivia-wave4-pvp-rematch-laws.test.mjs';
 import './trivia-wave4-study-pool-laws.test.mjs';
 import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
+// Magazine pass 5 (2026-12-10): any manifest edit clears the cached PDF so the download is rebuilt.
+import './magazine-manifest-edit-clears-pdf.law.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
 // Magazine pass 5 (2026-12-10): editorial gate for pull quotes, captions, cover lines and contents deks.
