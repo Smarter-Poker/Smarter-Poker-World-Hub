@@ -409,6 +409,16 @@ test('the reader renders the activity on teaching pages and the component is acc
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.pageActivity \*/);
   assert.match(css, /\.activityCards, \.activityCardOptions \{ display: flex; flex-wrap: wrap/, 'cards wrap on a 375px phone');
   assert.match(css, /\.activityOptionText \{[^}]*overflow-wrap: anywhere/);
+  // The reader makes each card wrapper a size container, which shrinks to
+  // nothing without a width of its own. Activity cards set one, with more
+  // specificity than the reader's rule, so they never show as a dot.
+  const reader = read(A + 'LessonReader.module.css');
+  if (/\[role="img"\]\[data-suit\] \{[^}]*container-type: inline-size/.test(reader)) {
+    assert.match(css, /\.pageActivity :is\(\.activityCards, \.activityCardRow\) \[role="img"\]\[data-suit\] \{[^}]*width: clamp\(/,
+      'shown and scenario cards carry their own width inside the reader');
+    assert.match(css, /\.pageActivity :is\(\.activityCardFace, \.activityOption \.activityCardRow\) \[role="img"\]\[data-suit\] \{[^}]*width: clamp\(/,
+      'tap-a-card options carry their own width inside the reader');
+  }
   assert.doesNotMatch(css, /minmax\(\d{3}px,/);
   assert.doesNotMatch(css, /#(?:ffd700|fbbf24|f59e0b|eab308|facc15|a855f7|8b5cf6|7c3aed|c084fc|ec4899|f472b6|db2777|d946ef|ff00ff)\b/i);
 });

@@ -721,6 +721,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(foundationPages.map(topic => topic.id)).toEqual([
       'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
     ]);
+    let activityCardsSeen = 0;
     for (const [index, topic] of foundationPages.entries()) {
       await expect(teaching).toHaveAttribute('data-reader-page', String(index + 1));
       await expect(teaching.getByRole('heading', { level: 1 })).toHaveText(matchingText(topic.title));
@@ -730,6 +731,15 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       // buttons; the illustration itself stays a picture, not a control.
       await expect(illustration.locator('button[aria-pressed]')).toHaveCount(0);
       await expect(teaching.locator('[data-academy-activity]')).toHaveCount(1);
+      // Every card in the page activity is drawn at a real size on a phone.
+      // A reader rule once made the card wrapper a size container with no
+      // width, so the activity showed a dot and Tap The Card could not be played.
+      for (const card of await teaching.locator('[data-academy-activity] [role="img"][data-suit]').all()) {
+        const box = await card.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(30);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+        activityCardsSeen += 1;
+      }
       const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
       await demo.click();
       const video = teaching.locator('video');
@@ -742,6 +752,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       }
       await nextPage(page).click();
     }
+    // Lesson 1.1.1 asks about cards on every page: read a suit, then tap a card.
+    expect(activityCardsSeen).toBeGreaterThan(0);
     const transfer = screen(page, 'practice');
     await expect(transfer).toContainText(/which two cards make the pair/i);
     await transfer.getByRole('button', { name: /^the two clubs$/i }).click();

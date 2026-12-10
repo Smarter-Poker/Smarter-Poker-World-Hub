@@ -80,6 +80,18 @@
 .activityOption:focus-visible, .activityReset:focus-visible, .activityCheck:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
 .activityOptionText { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .activityCardFace { display: inline-flex; pointer-events: none; }
+/* Every activity card carries its own width. Inside the lesson reader the
+   card wrapper is a size container (so the art and its letter can scale with
+   the figure), and a size container with no width of its own shrinks to
+   nothing: the card showed as a dot and "Tap The Four Of Spades" could not be
+   played. Reader figures give their cards a width; these rules do the same for
+   the activity, with more specificity than the reader's container rule. */
+.pageActivity :is(.activityCards, .activityCardRow) [role="img"][data-suit] {
+  flex: 0 0 auto; width: clamp(2.9rem, 14vw, 4.2rem); min-width: 2.9rem;
+}
+.pageActivity :is(.activityCardFace, .activityOption .activityCardRow) [role="img"][data-suit] {
+  flex: 0 0 auto; width: clamp(2.3rem, 10vw, 3rem); min-width: 2.3rem;
+}
 .activityVerdict {
   flex: none; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px;
   color: #f4f8ff; font-size: .78em; font-weight: 800; line-height: 1.3;
