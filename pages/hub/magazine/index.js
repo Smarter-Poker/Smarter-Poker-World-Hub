@@ -73,7 +73,7 @@ function summarizeIssueRow(row) {
         coverSubheadline: String(manifest.coverSubheadline),
         coverImageUrl: String(manifest.coverImageUrl || FALLBACK_MAGAZINE_IMAGE),
         coverLines: (manifest.coverLines || []).slice(0, 4).map(String),
-        pageCount: Number(manifest.pageCount || 44),
+        pageCount: Number(manifest.pageCount || 48),
         status: String(row?.status || 'published'),
         publishedAt: row?.published_at ? String(row.published_at) : null,
         departments: departments.length > 0 ? departments : ['features', 'departments', 'strategy'],
@@ -150,7 +150,7 @@ export default function SmarterPokerMagazineNewsstandPage({
             for (const iss of candidateIssues) {
                 if (!iss?.slug) continue;
                 const raw = window.localStorage.getItem(`sp_mag_progress_v1:${iss.slug}`);
-                const maxPage = Number(iss.pageCount || 44);
+                const maxPage = Number(iss.pageCount || 48);
                 let parsedPage = parseInt(String(raw || ''), 10);
                 if (!Number.isFinite(parsedPage) && raw && raw.startsWith('{')) {
                     try {
@@ -190,7 +190,7 @@ export default function SmarterPokerMagazineNewsstandPage({
     const canonicalUrl = `${MAGAZINE_SITE_URL}/hub/magazine`;
     const pageTitle = 'Monthly Poker Magazine & Strategy | Smarter.Poker';
     const pageDesc =
-        'Read Every 44-Page Monthly Issue Of Smarter.Poker Magazine: Major Circuit Coverage, Global POY Standings, GTO Solver Columns, Kings Club 25450 Champions, And Cardroom Print Editions.';
+        'Read Every 48-Page Monthly Issue Of Smarter.Poker Magazine: Major Circuit Coverage, Global POY Standings, GTO Solver Columns, Kings Club 25450 Champions, And Cardroom Print Editions.';
     const ogImageUrl =
         currentHero?.coverImageUrl?.startsWith('http')
             ? currentHero.coverImageUrl
@@ -254,7 +254,7 @@ export default function SmarterPokerMagazineNewsstandPage({
         standings: [],
         meta: {
             coverLines: [
-                '44-Page Commercial Print & Interactive Digital Format',
+                '48-Page Commercial Print & Interactive Digital Format',
                 'NLH, ICM, PLO5 & AI Leak-Busting Strategy Columns',
                 'Free Monthly Print Bundles For Partner Cardrooms',
             ],
@@ -477,7 +477,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                         borderRadius: 0,
                                     }}
                                 >
-                                    {`${currentHero?.pageCount || 44} Pages \u2022 Monthly Issue`}
+                                    {`${currentHero?.pageCount || 48} Pages \u2022 Monthly Issue`}
                                 </span>
                             </div>
 
@@ -592,7 +592,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                                 borderRadius: 0,
                                             }}
                                         >
-                                            Download 44-Page PDF
+                                            Download 48-Page PDF
                                         </a>
                                         <Link
                                             href={`/hub/magazine/print/${currentHero.slug}${previewSuffix}`}
@@ -786,7 +786,7 @@ export default function SmarterPokerMagazineNewsstandPage({
                                 </h3>
                                 <p style={{ margin: '0 auto 18px auto', maxWidth: '580px', color: '#9fb3c8', fontSize: '14.5px', lineHeight: 1.6 }}>
                                     {allDisplayIssues.length === 0
-                                        ? 'While Our First 44-Page Monthly Issue Completes Compilation, Read Every Weekly Wire Dispatch Or Request Complimentary Print Copies For Your Cardroom.'
+                                        ? 'While Our First 48-Page Monthly Issue Completes Compilation, Read Every Weekly Wire Dispatch Or Request Complimentary Print Copies For Your Cardroom.'
                                         : 'Try Clearing Your Search Query Or Selecting All Departments Above.'}
                                 </p>
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>

@@ -29,9 +29,10 @@ import {
 } from './magazineSchema.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
 import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
+import { auditHouseSections } from './magazineHouseSections.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
-export const MAGAZINE_ISSUE_PAGE_COUNT = 44;
+export const MAGAZINE_ISSUE_PAGE_COUNT = 48;
 export const MAGAZINE_HEADLINE_MAX = 80;
 export const MAGAZINE_SUBHEADLINE_MAX = 140;
 
@@ -45,13 +46,14 @@ export const MAGAZINE_PAGE_BUDGETS = Object.freeze({
     house_promo_spread: { para: 400, items: 4, itemChars: 400 },
     editor_first_hand: { para: 780, items: 4, itemChars: 400 },
     toc_left: { para: 0, items: 9, itemChars: 360 },
-    toc_right: { para: 0, items: 9, itemChars: 360 },
+    toc_right: { para: 0, items: 10, itemChars: 420 },
     news_rail: { para: 200, items: 3, itemChars: 1400 },
     capture_the_moment_left: { para: 215, items: 0, itemChars: 0 },
     capture_the_moment_right: { para: 215, items: 0, itemChars: 0 },
     cover_feature: { para: 960, items: 0, itemChars: 0 },
     secondary_feature: { para: 880, items: 0, itemChars: 0 },
     platform_feature: { para: 180, items: 3, itemChars: 600 },
+    feature_spotlight: { para: 520, items: 4, itemChars: 640 },
     poy_standings: { para: 420, items: 13, itemChars: 1400 },
     final_table_live: { para: 200, items: 3, itemChars: 1170 },
     kings_club_champions: { para: 470, items: 4, itemChars: 340 },
@@ -61,6 +63,8 @@ export const MAGAZINE_PAGE_BUDGETS = Object.freeze({
     strategy_ai_coach: { para: 760, items: 4, itemChars: 400 },
     the_test_quiz: { para: 200, items: 2, itemChars: 760, options: 4 },
     video_tool_spotlight: { para: 200, items: 4, itemChars: 680 },
+    hand_of_the_month: { para: 1250, items: 5, itemChars: 900 },
+    new_on_smarter_poker: { para: 0, items: 5, itemChars: 1400 },
     live_series_radar: { para: 200, items: 8, itemChars: 830 },
     poker_rooms_directory: { para: 200, items: 12, itemChars: 1000 },
     cardroom_bundle_cta: { para: 350, items: 4, itemChars: 540 },
@@ -657,7 +661,7 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     const today = asOfDate(now);
     const vault = (Array.isArray(vaultItems) ? vaultItems : []).filter((v) => v && v.is_excluded !== true);
 
-    // Signature: 44 pages, a multiple of four, numbered in order.
+    // Signature: 48 pages, a multiple of four, numbered in order.
     if (pages.length !== MAGAZINE_ISSUE_PAGE_COUNT) block(0, 'page_count', `The issue has ${pages.length} pages, not ${MAGAZINE_ISSUE_PAGE_COUNT}.`);
     if (pages.length % 4 !== 0) block(0, 'signature', 'The page count is not a multiple of four, so it cannot be stapled.');
     pages.forEach((p, i) => {
@@ -665,6 +669,10 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     });
     const kinds = new Set(pages.map((p) => p?.kind));
     for (const k of MAGAZINE_PAGE_KINDS) if (!kinds.has(k)) block(0, 'missing_section', `The ${k.replace(/_/g, ' ')} section is missing.`);
+    // House sections (pass 6): the Feature Spotlight with a screenshot and steps,
+    // the Hand Of The Month labeled hypothetical with a valid answer key, and
+    // New On Smarter.Poker with enough shipped features traced to merged PRs.
+    for (const problem of auditHouseSections(pages)) block(problem.pageNumber, problem.code, problem.message);
 
     // Cover.
     if (isMagazineFallbackImageUrl(manifest?.coverImageUrl)) block(1, 'cover_art', 'The cover has no real picture.');
@@ -933,7 +941,7 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     });
 
     const radarRows = pages.filter((p) => p?.kind === 'live_series_radar').reduce((s, p) => s + (p.items || []).length, 0);
-    if (pages.length && radarRows === 0) block(38, 'radar_empty', 'The Live Series Radar has no upcoming events.');
+    if (pages.length && radarRows === 0) block(Number(pages.find((p) => p?.kind === 'live_series_radar')?.pageNumber) || 0, 'radar_empty', 'The Live Series Radar has no upcoming events.');
     else if (pages.length && radarRows < 6) warn(38, 'radar_thin', `The Live Series Radar lists only ${radarRows} upcoming events.`);
 
     return {

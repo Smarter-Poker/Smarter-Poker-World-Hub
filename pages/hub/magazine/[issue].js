@@ -6,6 +6,7 @@ import {
     FALLBACK_MAGAZINE_IMAGE,
     MagazinePageSheet,
     deckEchoesCopy,
+    magazineCardLabel,
     parseLiveSpotVotePayload,
     toInternalMagazineHref,
 } from '../../../src/components/magazine/MagazineSpreadRenderer.js';
@@ -25,13 +26,31 @@ import {
 import { firstThatFits } from '../../../src/lib/seo/titleFit.js';
 import { optimizedImageUrl } from '../../../src/lib/images/optimizedSrcSet.mjs';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import {
+    MAGAZINE_PAGE_VIEW_DWELL_MS,
+    MAGAZINE_PAGE_VIEW_EVENT,
+    estimateReadMinutes,
+    formatReadTime,
+    magazinePageViewProperties,
+    sendMagazineEvent,
+} from '../../../src/lib/magazine/magazineReaderMetrics.mjs';
+
+// Pages already counted in this visit, as "<issue>:<view>:<page>".
+const countedMagazineViews = new Set();
+
+function countMagazinePageView(issueSlug, page, view) {
+    const key = `${issueSlug}:${view}:${page?.pageNumber}`;
+    if (!issueSlug || !page || countedMagazineViews.has(key)) return;
+    countedMagazineViews.add(key);
+    sendMagazineEvent(MAGAZINE_PAGE_VIEW_EVENT, magazinePageViewProperties({ issueSlug, page, view }));
+}
 
 const SLUG_SHAPE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-function clampPageNumber(rawPage, maxPage = 44) {
+function clampPageNumber(rawPage, maxPage = 48) {
     const parsed = parseInt(String(rawPage ?? ''), 10);
     if (!Number.isFinite(parsed) || parsed < 1) return null;
-    return Math.min(Math.max(1, parsed), Math.max(1, Number(maxPage) || 44));
+    return Math.min(Math.max(1, parsed), Math.max(1, Number(maxPage) || 48));
 }
 
 function findSpreadIndexForPage(spreads, pageNum) {
@@ -119,7 +138,7 @@ export async function getServerSideProps({ params, query, res }) {
             issue: null,
             previewSelector,
             initialView,
-            initialPage: clampPageNumber(rawQueryPage, 44) || 1,
+            initialPage: clampPageNumber(rawQueryPage, 48) || 1,
         },
     };
 
@@ -167,7 +186,7 @@ export async function getServerSideProps({ params, query, res }) {
         const chosen = publishedRows[0];
         const manifest = normalizeIssueManifest(chosen.manifest_json || {}, chosen);
         const safeManifest = JSON.parse(JSON.stringify(manifest));
-        const maxPage = safeManifest.pages?.length || safeManifest.pageCount || 44;
+        const maxPage = safeManifest.pages?.length || safeManifest.pageCount || 48;
         const initialPage = clampPageNumber(rawQueryPage, maxPage) || 1;
 
         return {
@@ -416,7 +435,7 @@ function buildMagazineCardOgUrl(manifest, pageObj, explicitPageNumber) {
     params.set('issue', String(manifest?.slug || manifest?.issuePeriod || '2026-11'));
     params.set('issueNum', String(manifest?.issueNumber || 1));
     params.set('vol', String(manifest?.volumeNumber || 1));
-    params.set('pages', String(manifest?.pageCount || manifest?.pages?.length || 44));
+    params.set('pages', String(manifest?.pageCount || manifest?.pages?.length || 48));
     params.set('page', String(pageNum));
     if (pageObj?.department) {
         params.set('dept', stripMagazineDashes(pageObj.department));
@@ -491,7 +510,39 @@ function buildAudioNarrationChapters(pages, manifest) {
     ];
 }
 
-function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 }) {
+function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0, issueSlug = '' }) {
+    const articleRef = useRef(null);
+    const readTime = formatReadTime(estimateReadMinutes(page));
+
+    // A reader-view article counts as read once half of it has stayed on screen for the dwell time.
+    useEffect(() => {
+        const el = articleRef.current;
+        if (!el || !issueSlug || typeof window === 'undefined' || typeof IntersectionObserver !== 'function') {
+            return undefined;
+        }
+        let timer = null;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const visible = entries.some((entry) => entry.isIntersecting);
+                if (visible && !timer) {
+                    timer = window.setTimeout(() => {
+                        countMagazinePageView(issueSlug, page, 'reader');
+                        observer.disconnect();
+                    }, MAGAZINE_PAGE_VIEW_DWELL_MS);
+                } else if (!visible && timer) {
+                    window.clearTimeout(timer);
+                    timer = null;
+                }
+            },
+            { threshold: 0.5 }
+        );
+        observer.observe(el);
+        return () => {
+            if (timer) window.clearTimeout(timer);
+            observer.disconnect();
+        };
+    }, [issueSlug, page]);
+
     const [quizPick, setQuizPick] = useState({});
     const [heroImageFailed, setHeroImageFailed] = useState(false);
     const [spotPick, setSpotPick] = useState('');
@@ -610,6 +661,9 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
     // The first few articles load their pictures at once; the rest load lazily
     // into a box that already has its 16:9 size, so nothing jumps or collapses.
     const heroImageEager = readerIndex < 3;
+    const isAppScreenshot = page?.kind === 'feature_spotlight';
+    const screenshotWidth = Number(page?.meta?.screenshotWidth) || 500;
+    const screenshotHeight = Number(page?.meta?.screenshotHeight) || 785;
     const showHeroImage =
         !heroImageFailed &&
         !isFallbackBanner &&
@@ -632,9 +686,15 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
         page?.kind !== 'toc_left' &&
         page?.kind !== 'toc_right';
     const sideStats = Array.isArray(page?.stats) ? page.stats.slice(0, 6) : [];
+    // Hand Of The Month: the spot asks the question, and its answer stays covered until the reader asks for it.
+    const handOfMonth = page?.kind === 'hand_of_the_month' && page?.meta?.hand ? page.meta.hand : null;
+    const isHandAnswer = Boolean(handOfMonth) && page?.meta?.spreadHalf === 'answer';
+    const [handAnswerShown, setHandAnswerShown] = useState(false);
+    const hideHandAnswer = isHandAnswer && !handAnswerShown;
 
     return (
         <article
+            ref={articleRef}
             id={`reader-page-${page.pageNumber}`}
             style={{
                 scrollMarginTop: 'calc(clamp(58px, 10.2vw, 168px) + 8px)',
@@ -664,7 +724,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                         textTransform: 'uppercase',
                     }}
                 >
-                    {`${page.department || MAGAZINE_MASTHEAD} \u2022 Page ${page.pageNumber}`}
+                    {`${page.department || MAGAZINE_MASTHEAD} \u2022 Page ${page.pageNumber}${readTime ? ` \u2022 ${readTime}` : ''}`}
                 </span>
                 <button
                     type="button"
@@ -695,7 +755,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                         fontFamily: "Georgia, 'Times New Roman', serif",
                     }}
                 >
-                    {stripMagazineDashes(page.headline)}
+                    {hideHandAnswer ? 'The Answer' : stripMagazineDashes(page.headline)}
                 </h3>
             )}
 
@@ -705,7 +765,32 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                 </div>
             )}
 
-            {readerDeck && (
+            {hideHandAnswer && (
+                <button
+                    type="button"
+                    onClick={() => setHandAnswerShown(true)}
+                    style={{
+                        display: 'block',
+                        width: '100%',
+                        margin: '6px 0 14px 0',
+                        padding: '18px 16px',
+                        background: '#102131',
+                        border: '1px solid #4fc1b3',
+                        borderRadius: 0,
+                        color: '#ffffff',
+                        fontSize: '17px',
+                        fontWeight: 900,
+                        cursor: 'pointer',
+                    }}
+                >
+                    Reveal The Answer
+                    <span style={{ display: 'block', marginTop: '4px', fontSize: '13px', fontWeight: 600, color: '#9fb3c8' }}>
+                        Make Your Pick In The Hand Above First.
+                    </span>
+                </button>
+            )}
+
+            {readerDeck && !hideHandAnswer && (
                 <p style={{ margin: '0 0 14px 0', fontSize: '16px', lineHeight: 1.55, color: '#9fb3c8' }}>
                     {stripMagazineDashes(readerDeck)}
                 </p>
@@ -713,15 +798,28 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
 
             {showHeroImage && (
                 <div
-                    style={{
-                        marginBottom: '14px',
-                        borderRadius: 0,
-                        overflow: 'hidden',
-                        border: '1px solid #1b2c3d',
-                        aspectRatio: '16 / 9',
-                        maxHeight: '420px',
-                        background: '#05070a',
-                    }}
+                    style={
+                        isAppScreenshot
+                            ? {
+                                  // An app screenshot keeps its phone shape, framed like a phone.
+                                  width: 'min(100%, 300px)',
+                                  margin: '0 auto 14px',
+                                  borderRadius: '22px',
+                                  overflow: 'hidden',
+                                  border: '6px solid #05070a',
+                                  aspectRatio: `${screenshotWidth} / ${screenshotHeight}`,
+                                  background: '#05070a',
+                              }
+                            : {
+                                  marginBottom: '14px',
+                                  borderRadius: 0,
+                                  overflow: 'hidden',
+                                  border: '1px solid #1b2c3d',
+                                  aspectRatio: '16 / 9',
+                                  maxHeight: '420px',
+                                  background: '#05070a',
+                              }
+                    }
                 >
                     <img
                         src={magazineScreenImageUrl(readerPicture)}
@@ -750,7 +848,24 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                 </div>
             )}
 
-            {Array.isArray(page.paragraphs) && page.paragraphs.length > 0 && (
+            {isHandAnswer && !hideHandAnswer && handOfMonth.verdict && (
+                <p
+                    style={{
+                        margin: '0 0 14px 0',
+                        padding: '12px 14px',
+                        background: '#05070a',
+                        border: '1px solid #4fc1b3',
+                        fontSize: '16px',
+                        fontWeight: 800,
+                        lineHeight: 1.5,
+                        color: '#ffffff',
+                    }}
+                >
+                    {stripMagazineDashes(handOfMonth.verdict)}
+                </p>
+            )}
+
+            {!hideHandAnswer && Array.isArray(page.paragraphs) && page.paragraphs.length > 0 && (
                 <div style={{ display: 'grid', gap: '12px', marginBottom: '14px' }}>
                     {page.paragraphs.map((p, idx) => (
                         <p key={idx} style={{ margin: 0, fontSize: '17px', lineHeight: 1.65, color: '#e2e8f0' }}>
@@ -778,7 +893,7 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                 </blockquote>
             )}
 
-            {sideStats.length > 0 && (
+            {sideStats.length > 0 && !hideHandAnswer && (
                 <div
                     style={{
                         display: 'grid',
@@ -1178,6 +1293,29 @@ function ArticleReaderSectionCard({ page, onJumpFlipbookPage, readerIndex = 0 })
                 </div>
             )}
 
+            {handOfMonth && !isHandAnswer && (
+                <div
+                    style={{
+                        background: '#05070a',
+                        border: '1px solid #1b2c3d',
+                        padding: '14px',
+                        marginBottom: '14px',
+                    }}
+                >
+                    <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '1.4px', textTransform: 'uppercase', color: '#4fc1b3' }}>
+                        {`Your Hand: ${(Array.isArray(handOfMonth.heroCards) ? handOfMonth.heroCards : []).map(magazineCardLabel).join(' ')}`}
+                    </div>
+                    <p style={{ margin: '8px 0 10px 0', fontSize: '16px', fontWeight: 800, lineHeight: 1.5, color: '#ffffff' }}>
+                        {stripMagazineDashes(handOfMonth.question || '')}
+                    </p>
+                    <ol style={{ margin: 0, paddingLeft: '20px', color: '#e2e8f0', fontSize: '15px', lineHeight: 1.6 }} type="A">
+                        {(Array.isArray(handOfMonth.options) ? handOfMonth.options : []).map((opt) => (
+                            <li key={opt.key}>{stripMagazineDashes(opt.label || '')}</li>
+                        ))}
+                    </ol>
+                </div>
+            )}
+
             {page.ctaUrl && (
                 <Link
                     href={toInternalMagazineHref(page.ctaUrl, '/hub/magazine')}
@@ -1341,7 +1479,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
     const router = useRouter();
     const manifest = issue?.manifest || normalizeIssueManifest({});
     const pages = manifest.pages || [];
-    const maxPageCount = pages.length || manifest.pageCount || 44;
+    const maxPageCount = pages.length || manifest.pageCount || 48;
     const boundedInitialPage = clampPageNumber(initialPage, maxPageCount) || 1;
 
     const [viewMode, setViewMode] = useState(initialView === 'reader' ? 'reader' : 'flipbook');
@@ -1358,6 +1496,18 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
     const resumeAppliedRef = useRef(false);
     const [bookmarkedPages, setBookmarkedPages] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
+
+    // A flipbook page counts as viewed once the reader has stayed on it for the dwell time.
+    useEffect(() => {
+        if (viewMode !== 'flipbook' || typeof window === 'undefined') return undefined;
+        const page = pages.find((p) => Number(p?.pageNumber) === Number(activePageNumber));
+        if (!page) return undefined;
+        const timer = window.setTimeout(
+            () => countMagazinePageView(manifest.slug, page, 'flipbook'),
+            MAGAZINE_PAGE_VIEW_DWELL_MS
+        );
+        return () => window.clearTimeout(timer);
+    }, [activePageNumber, viewMode, pages, manifest.slug]);
     const [speechSupported, setSpeechSupported] = useState(false);
     const [audioBarOpen, setAudioBarOpen] = useState(false);
     const [audioStatus, setAudioStatus] = useState('idle');
@@ -1974,7 +2124,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                 description: pageDesc,
                 image: coverImageUrl,
                 pageStart: 1,
-                pageEnd: manifest.pageCount || pages.length || 44,
+                pageEnd: manifest.pageCount || pages.length || 48,
                 ...(issue?.publishedAt ? { datePublished: issue.publishedAt } : {}),
                 isPartOf: {
                     '@type': 'Periodical',
@@ -2333,8 +2483,8 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search All 44 Pages... (Press /)"
-                                aria-label="Search All 44 Pages"
+                                placeholder="Search All 48 Pages... (Press /)"
+                                aria-label="Search All 48 Pages"
                                 style={{
                                     flex: 1,
                                     minWidth: 0,
@@ -2965,6 +3115,7 @@ function MagazineIssueReader({ issue, initialView = 'flipbook', initialPage = 1 
                                     <ArticleReaderSectionCard
                                         page={page}
                                         readerIndex={idx}
+                                        issueSlug={manifest.slug}
                                         onJumpFlipbookPage={jumpToPageNumber}
                                     />
                                 </div>
