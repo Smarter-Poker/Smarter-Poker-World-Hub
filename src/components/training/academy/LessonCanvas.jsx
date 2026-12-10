@@ -62,6 +62,11 @@ const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
 // The lesson video player loads only when a learner opens a page's video.
 const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
+// The page voice bar loads after the page; its slot keeps the same height.
+const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
+  ssr: false,
+  loading: () => <div data-academy-voice-slot="" style={{ minHeight: 70 }} />,
+});
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
@@ -229,10 +234,13 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBl
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
+// One speed for the recorded voice and the speech fallback. The page voice
+// bar loads the saved speed and saves every change (LessonVoiceBar.jsx).
 const SPEECH_SPEED_OPTIONS = [
-  { rate: 0.85, label: '0.85x' },
-  { rate: 1.0, label: '1.0x' },
+  { rate: 0.75, label: '0.75x' },
+  { rate: 1, label: '1.0x' },
   { rate: 1.25, label: '1.25x' },
+  { rate: 1.5, label: '1.5x' },
 ];
 
 function readBookmarksSafe() {
@@ -520,6 +528,9 @@ export default function LessonCanvas({
   const [readingComfort, setReadingComfort] = useState(false);
   const fitScreen = useReaderTextFit(page, prefs.fontSize, readingComfort);
   const speechSeqRef = useRef(0);
+  // True only while this component's own whole-lesson narration speaks, so
+  // stopping it never cancels the page voice's speech fallback.
+  const canvasSpeakingRef = useRef(false);
   const activeLessonIdRef = useRef(String(lesson?.id || ''));
   const hadSavedNoteRef = useRef(false);
   const prevSavedNoteTextRef = useRef('');
@@ -642,6 +653,8 @@ export default function LessonCanvas({
     speechSeqRef.current += 1;
     setSpeaking(false);
     setNoteSavedNotice(false);
+    const wasSpeaking = canvasSpeakingRef.current;
+    canvasSpeakingRef.current = false;
     const currentLid = String(lesson?.id || '');
     activeLessonIdRef.current = currentLid;
     const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
@@ -649,17 +662,18 @@ export default function LessonCanvas({
     prevSavedNoteTextRef.current = existing?.text || '';
     setNoteDraft(existing?.text || '');
     try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+      if (wasSpeaking && typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
     } catch {}
     return () => {
       speechSeqRef.current += 1;
       try {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+        if (canvasSpeakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
           window.speechSynthesis.cancel();
         }
       } catch {}
+      canvasSpeakingRef.current = false;
     };
   }, [lesson?.id, lesson?.headline, readerUserId]);
 
@@ -843,10 +857,11 @@ export default function LessonCanvas({
   function stopSpeech() {
     speechSeqRef.current += 1;
     try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (canvasSpeakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis?.cancel();
       }
     } catch {}
+    canvasSpeakingRef.current = false;
     setSpeaking(false);
   }
 
@@ -860,6 +875,8 @@ export default function LessonCanvas({
       }
       speechSeqRef.current += 1;
       const seq = speechSeqRef.current;
+      // Claim the audio first, so the page voice stops before this speaks.
+      academyMediaCoordinator().setPlaying('narration', true);
       try {
         window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'tts' } }));
         if (typeof document !== 'undefined') {
@@ -876,6 +893,7 @@ export default function LessonCanvas({
       utterance.rate = rateValue;
       utterance.onend = () => {
         if (seq === speechSeqRef.current) {
+          canvasSpeakingRef.current = false;
           setSpeaking(false);
           if (playlistModeRef.current && hasNextLessonRef.current) {
             onRequestNextLessonRef.current?.();
@@ -883,8 +901,12 @@ export default function LessonCanvas({
         }
       };
       utterance.onerror = () => {
-        if (seq === speechSeqRef.current) setSpeaking(false);
+        if (seq === speechSeqRef.current) {
+          canvasSpeakingRef.current = false;
+          setSpeaking(false);
+        }
       };
+      canvasSpeakingRef.current = true;
       setSpeaking(true);
       synth.speak(utterance);
     } catch {
@@ -1043,6 +1065,9 @@ export default function LessonCanvas({
       lang={lesson.lang === 'es' ? 'es' : 'en'} data-course-lang={courseLang}
       style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
+      <LessonVoiceBar lessonId={lessonId} lessonLang={lesson.lang} pageIndex={pageNumber - 1}
+        fallbackText={readerPageNarration(page, courseLang)} speechLang={academyUi(lesson.lang === 'es' ? 'es' : 'en').speechLang}
+        courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate} />
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
         {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length)}</p>}
@@ -1191,7 +1216,8 @@ export default function LessonCanvas({
 
             {speechSupported && (
               <>
-                <button
+                {/* Each page has its own voice bar; this reads the whole finished lesson. */}
+                {progress.completed && <button
                   type="button"
                   onClick={handleToggleSpeech}
                   aria-pressed={speaking}
@@ -1212,7 +1238,7 @@ export default function LessonCanvas({
                 >
                   {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
                   <span>{speaking ? ui.stopAudio : progress.completed ? ui.listenLesson : ui.listenPage}</span>
-                </button>
+                </button>}
                 {progress.completed && <button
                   type="button"
                   onClick={handleToggleAudioPlaylist}

@@ -82,7 +82,7 @@ test('eviction invalidates a chapter receipt and unfinished downloads cannot ser
     match: async key => paths.get(new URL(key, origin).pathname)?.clone() };
   mockGlobal(t, 'caches', { has: async key => key === cacheName, keys: async () => [cacheName], open: async () => cache });
   mockGlobal(t, 'self', { location: new URL(origin) });
-  const receipt = { version: 2, cacheName, files: [...paths.keys()], headerSettingsFiles: ['/cards/hearts_a.png'] };
+  const receipt = { version: 2, cacheName, files: [...paths.keys()], headerSettingsFiles: ['/cards/hearts_a.png'], voiceFiles: [] };
   const get = path => academyReaderOfflineFallback({ request: new Request(new URL(path, origin)) });
   assert.equal(await verifyReaderFiles(receipt), false);
   assert.equal(await get(route), undefined);

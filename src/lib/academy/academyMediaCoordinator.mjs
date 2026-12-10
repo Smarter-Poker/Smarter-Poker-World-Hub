@@ -27,15 +27,19 @@ export const MEDIA_PLAY_EVENT = 'sp-academy-media-play';
 const SESSION_ACTIONS = ['play', 'pause', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto', 'stop'];
 
 /**
- * Which registered source the Media Session controls: narration while it
- * speaks; otherwise a playing video (the most recently started); otherwise
- * the source used last; otherwise narration, so the lock-screen play button
+ * Which registered source the Media Session controls: a narration source
+ * (whole-lesson speech or the recorded page voice) while it speaks;
+ * otherwise a playing video (the most recently started); otherwise the
+ * source used last; otherwise narration, so the lock-screen play button
  * can still read the lesson.
  */
 export function pickMediaSessionOwner(sources, lastUsed = null) {
   const list = Array.isArray(sources) ? sources : [];
+  // The whole-lesson narration and the page voice are both narration; the
+  // one speaking owns the controls.
+  const speaking = list.find((source) => source.kind === 'narration' && source.playing);
+  if (speaking) return speaking.id;
   const narration = list.find((source) => source.kind === 'narration');
-  if (narration?.playing) return narration.id;
   const playing = list.filter((source) => source.kind === 'video' && source.playing)
     .sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
   if (playing.length) return playing[0].id;
