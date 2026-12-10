@@ -5,16 +5,16 @@
     "en": "Narrow A Range From 88 Combos To 27",
     "es": "Reduce Un Rango De 88 Combos A 27"
   },
-  "seconds": 18,
+  "seconds": 22,
   "en": [
     "A tight early raiser starts with 88 combos.",
-    "The flop comes K♠ 8♥ 3♦. Board cards cannot be in a hand, so 77 combos remain.",
+    "The flop comes king, eight, three. Board cards cannot be in a hand, so 77 combos remain.",
     "They bet the flop and the turn only with top pair or better: 27 combos left.",
     "Never shrink a range to one hand. Compare your hand to the whole group."
   ],
   "es": [
     "Un jugador tight que sube desde posición temprana empieza con 88 combos.",
-    "El flop es K♠ 8♥ 3♦. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.",
+    "El flop es rey, ocho, tres. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.",
     "Apuesta flop y turn solo con top pair o mejor: quedan 27 combos.",
     "Nunca reduzcas un rango a una sola mano. Compara tu mano con todo el grupo."
   ]

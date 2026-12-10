@@ -46,8 +46,8 @@ import { COURSE2_LESSONS } from '../src/content/academy/course2/course2Curriculu
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
 import { course2ReaderPages } from '../src/lib/academy/course2.server.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
-import { COURSE2_DEMO_SCRIPTS } from '../scripts/academy-video/course2DemoScripts.mjs';
-import { buildDemoTimeline, demoVtt } from '../scripts/academy-video/course2DemoTimeline.mjs';
+import { COURSE2_DEMO_NARRATION, COURSE2_DEMO_SCRIPTS } from '../scripts/academy-video/course2DemoScripts.mjs';
+import { NARRATION_OFFSET, buildDemoTimeline, demoVtt } from '../scripts/academy-video/course2DemoTimeline.mjs';
 import { lessonMediaEntries, lessonMediaFiles, mediaTypeFor } from '../src/lib/academy/lessonMediaManifest.mjs';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { downloadReaderPack } from '../src/lib/academy/offlineReaderPack.mjs';
@@ -384,7 +384,7 @@ function mp4Atoms(buffer) {
   return atoms;
 }
 
-test('each demonstration is a small faststart H.264 MP4 with a WebP poster', () => {
+test('each demonstration is a small faststart H.264 MP4 with an AAC narration track and a WebP poster', () => {
   for (const demo of COURSE2_DEMOS) {
     const files = course2DemoFiles(demo.slug);
     const mp4 = readFileSync(diskPath(files.video));
@@ -392,11 +392,52 @@ test('each demonstration is a small faststart H.264 MP4 with a WebP poster', () 
     assert.equal(atoms[0], 'ftyp', demo.slug);
     assert.ok(atoms.indexOf('moov') > -1 && atoms.indexOf('moov') < atoms.indexOf('mdat'), `${demo.slug} is faststart`);
     assert.ok(mp4.includes(Buffer.from('avc1')), `${demo.slug} is H.264`);
-    assert.ok(!mp4.includes(Buffer.from('mp4a')), `${demo.slug} is silent`);
+    assert.ok(mp4.includes(Buffer.from('mp4a')), `${demo.slug} carries its AAC narration`);
     assert.ok(statSync(diskPath(files.video)).size < 400_000, `${demo.slug} stays small`);
     const poster = readFileSync(diskPath(files.poster));
     assert.equal(poster.toString('latin1', 0, 4), 'RIFF');
     assert.equal(poster.toString('latin1', 8, 12), 'WEBP');
+  }
+});
+
+test('every demonstration is narrated: the Kokoro recording speaks each English cue inside its caption window', () => {
+  assert.match(COURSE2_DEMO_NARRATION.model, /^hexgrad\/Kokoro-82M@[0-9a-f]{40}$/, 'the model revision is pinned');
+  assert.equal(COURSE2_DEMO_NARRATION.voice, 'af_heart');
+  assert.deepEqual(Object.keys(COURSE2_DEMO_NARRATION.cues).sort(), COURSE2_DEMOS.map((demo) => demo.slug).sort());
+  for (const demo of COURSE2_DEMOS) {
+    const script = COURSE2_DEMO_SCRIPTS[demo.slug];
+    const spoken = COURSE2_DEMO_NARRATION.cues[demo.slug];
+    assert.equal(spoken.length, script.length, `${demo.slug}: one recording per cue`);
+    const { cues } = buildDemoTimeline(script);
+    let at = 0;
+    script.forEach((frame, i) => {
+      const start = at + NARRATION_OFFSET;
+      assert.ok(spoken[i] > 0.5, `${demo.slug} cue ${i + 1} has speech`);
+      // A suit symbol is read aloud as words the caption does not show.
+      assert.doesNotMatch(frame.cue.en, /[♠♥♦♣]/, `${demo.slug} cue ${i + 1} reads aloud as written`);
+      assert.ok(cues[i].start <= start && start + spoken[i] <= cues[i].end, `${demo.slug} cue ${i + 1} speech sits inside its caption`);
+      at += frame.dur;
+    });
+    // The transcript is the captions, and the captions are what the narration speaks.
+    const transcript = JSON.parse(read('public' + course2DemoFiles(demo.slug).transcript));
+    assert.deepEqual(transcript.en, script.map((frame) => frame.cue.en), `${demo.slug} transcript is the narration`);
+  }
+  assert.equal(course2DemoMedia(COURSE2_DEMOS[0]).silent, undefined, 'a narrated demonstration offers the sound control');
+});
+
+test('each demonstration has exactly one audio stream that covers its last cue', { skip: !FFMPEG && 'ffmpeg is not installed' }, () => {
+  for (const demo of COURSE2_DEMOS) {
+    const path = diskPath(course2DemoFiles(demo.slug).video);
+    const info = spawnSync(FFMPEG, ['-hide_banner', '-i', path], { encoding: 'utf8' }).stderr;
+    assert.equal((info.match(/Stream #\S+.*: Audio: aac/g) || []).length, 1, `${demo.slug} has one AAC audio stream`);
+    assert.equal((info.match(/Stream #\S+.*: Audio:/g) || []).length, 1, `${demo.slug} has no other audio stream`);
+    // Decode the audio alone and measure how long it runs.
+    const decoded = spawnSync(FFMPEG, ['-hide_banner', '-i', path, '-map', '0:a:0', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+    const times = [...decoded.matchAll(/time=(\d+):(\d+):([\d.]+)/g)];
+    const last = times[times.length - 1];
+    const seconds = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]);
+    const cues = parseVtt(read('public' + course2DemoFiles(demo.slug).captions.en));
+    assert.ok(seconds >= cues[cues.length - 1].end, `${demo.slug} audio runs ${seconds}s, past its last cue`);
   }
 });
 

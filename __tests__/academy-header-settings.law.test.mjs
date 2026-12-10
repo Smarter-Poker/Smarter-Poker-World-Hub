@@ -441,7 +441,8 @@ test('the build manifest lists the header menu and Academy settings chunks from 
   const compiler = wp({
     mode: 'production', context: dir, devtool: false, optimization: { minimize: false },
     resolve: { extensions: ['.js', '.jsx'] },
-    entry: { 'pages/_app': './src/app.js', 'pages/hub/training/academy': './pages/hub/training/academy/index.js', 'pages/hub/training/academy/[phaseId]/[courseId]': './pages/hub/training/academy/index.js' },
+    entry: { 'pages/_app': './src/app.js', 'pages/hub/training/academy': './pages/hub/training/academy/index.js', 'pages/hub/training/academy/[phaseId]/[courseId]': './pages/hub/training/academy/index.js',
+      'pages/hub/training/academy/course-2/[unitId]': './pages/hub/training/academy/index.js' },
     output: { path: path.join(dir, 'out'), filename: 'static/chunks/[name].js', chunkFilename: 'static/chunks/[name]-[id].js' },
     plugins: [new AcademyReaderManifest('fixture')],
   });

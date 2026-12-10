@@ -129,7 +129,7 @@ export async function currentReaderWorker() {
   });
 }
 
-function publicAsset(raw, base) {
+export function publicAsset(raw, base) {
   if (!raw || raw.startsWith('data:') || raw.startsWith('#')) return null;
   const url = new URL(raw, base);
   if (url.origin !== location.origin || !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return null;
@@ -138,7 +138,7 @@ function publicAsset(raw, base) {
   return url.pathname + url.search;
 }
 
-async function fetchPublic(url, type, mode) {
+export async function fetchPublic(url, type, mode) {
   const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error', ...(mode ? { mode } : {}) });
   const mime = response.headers.get('content-type') || '';
   if (!response.ok || response.type === 'opaque' || (type && !type.test(mime))) throw new Error('Could Not Save ' + url);
@@ -146,7 +146,7 @@ async function fetchPublic(url, type, mode) {
   return response;
 }
 
-async function parallel(items, fn) {
+export async function parallel(items, fn) {
   const queue = [...items];
   if (!queue.length) return;
   const workers = Array.from({length: Math.min(queue.length, 8)}, async () => {
@@ -157,7 +157,7 @@ async function parallel(items, fn) {
   if (failed) throw failed.reason;
 }
 
-function mimeFor(path) {
+export function mimeFor(path) {
   if (/^\/academy\/(?:foundations|clips|course2|activities)\//.test(path)) return mediaTypeFor(path);
   if (/\.js(?:\?|$)/i.test(path)) return /javascript/;
   if (/\.css(?:\?|$)/i.test(path)) return /text\/css/;

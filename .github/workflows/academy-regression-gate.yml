@@ -29,6 +29,8 @@ on:
       - 'scripts/academy-video/renderCourse2Demos.mjs'
       - 'src/lib/academy/**'
       - 'src/lib/build/academyReaderManifest.js'
+      - 'src/lib/pwa/apiCachePolicy.js'
+      - 'src/lib/accountState.mjs'
       - 'src/components/ui/HamburgerMenu.jsx'
       - 'pages/api/seo/qr.js'
       - 'src/lib/seo/qrCodeSvg.js'
@@ -110,6 +112,7 @@ jobs:
           __tests__/academy-learner-study.test.mjs
           __tests__/academy-mobile-practice-progress.test.mjs
           __tests__/academy-offline-reader.test.mjs
+          __tests__/academy-course2-offline.test.mjs
           __tests__/academy-header-settings.law.test.mjs
           __tests__/academy-range-labels.test.mjs
           __tests__/academy-retention-reminders.test.mjs

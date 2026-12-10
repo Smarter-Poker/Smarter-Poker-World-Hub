@@ -43,16 +43,36 @@ Every lesson plays exactly one optional narrated worked-example clip, and 26 bon
 
 ### Course 2 Demonstration Videos (20 Clips, One Per Lesson)
 
-Each Course 2 lesson has one short, silent demonstration that opens on the first reader page of the section it shows. The mapping is `src/content/academy/course2/course2Demos.mjs`; the frame scripts and caption text are `scripts/academy-video/course2DemoScripts.mjs`. Render them with `node scripts/academy-video/renderCourse2Demos.mjs [slug ...]`, which needs ffmpeg and rsvg-convert with the Inter font.
+Each Course 2 lesson has one short, narrated demonstration that opens on the first reader page of the section it shows. The mapping is `src/content/academy/course2/course2Demos.mjs`; the frame scripts and caption text are `scripts/academy-video/course2DemoScripts.mjs`.
 
-- Files: `public/academy/course2/<slug>.mp4` (720x944, H.264, `-preset veryfast`, faststart, no audio track), `<slug>.webp` poster, `<slug>.vtt` and `<slug>.es.vtt` captions with identical cue times, and `<slug>.transcript.json` holding both languages.
-- The captions are the transcript: the renderer writes both from the same script, and every frame decodes completely before the render succeeds.
-- Every figure on a frame or in a caption is copied from the lesson text, and `__tests__/academy-lesson-video-player.test.mjs` fails when one is not in the lesson.
-- Narration is not recorded. When a narration service is available, record it from the English cues and keep the cue times.
+- Files: `public/academy/course2/<slug>.mp4` (720x944, H.264, `-preset veryfast`, faststart, one mono 48 kHz AAC narration track at 64 kbps, loudness normalized to -16 LUFS), `<slug>.webp` poster, `<slug>.vtt` and `<slug>.es.vtt` captions with identical cue times, and `<slug>.transcript.json` holding both languages. Each MP4 stays under 400 KB.
+- The captions are the transcript, and the narration speaks the English captions word for word: the renderer writes captions and transcript from the same script, and the narration script records each English cue from that same text. Every frame decodes completely before the render succeeds.
+- Every figure on a frame or in a caption is copied from the lesson text, and `__tests__/academy-lesson-video-player.test.mjs` fails when one is not in the lesson. The same test checks that every clip has exactly one audio stream that runs past its last cue, that each cue's recording fits inside its caption window, and that the English and Spanish cue times are identical.
+
+#### Narration: Kokoro-82M, Voice af_heart
+
+The narration is recorded with the open Kokoro-82M text-to-speech model (Apache-2.0, `hexgrad/Kokoro-82M` on Hugging Face, pinned revision `f3ff3571791e39611d31c381e3a41a3af07b4987`, `kokoro` 0.9.4), American English voice `af_heart`, at 24 kHz and normal speed. Kokoro reads figures as a person would ("1/2" as "one two", "5%" as "five percent", "-9.3" as "minus nine point three"), so a caption never needs a spelled-out twin.
+
+`scripts/academy-video/course2DemoNarration.json` records the spoken length of every cue. A frame holds for its authored length or, when its cue takes longer to say, for the whole seconds needed to start the recording 0.2 seconds into the frame and leave 0.4 seconds of quiet after it (`fitFramesToNarration` in `course2DemoTimeline.mjs`). The Spanish captions keep the English cue times.
+
+To change a caption or regenerate the narration:
+
+1. Edit the cue in `course2DemoScripts.mjs` (English and Spanish together).
+2. Record the narration. Kokoro needs Python 3.10 to 3.12:
+   ```
+   uv venv -p python3.12 /tmp/ttsenv
+   uv pip install -p /tmp/ttsenv/bin/python --index-url https://download.pytorch.org/whl/cpu \
+     --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match torch kokoro==0.9.4 soundfile
+   VIRTUAL_ENV=/tmp/ttsenv /tmp/ttsenv/bin/python scripts/academy-video/narrateCourse2Demos.py [slug ...]
+   ```
+   This writes one WAV per cue to `.cache/course2-narration/<slug>/` (ignored by Git, never deployed) and updates `course2DemoNarration.json`.
+3. Update `seconds` for any clip whose length changed in `course2Demos.mjs` (the renderer refuses a mismatch).
+4. Render with `node scripts/academy-video/renderCourse2Demos.mjs [slug ...]`, which needs ffmpeg and rsvg-convert with the Inter font. It places each cue recording at its frame, normalizes the mix with two-pass `loudnorm` and muxes it with the video.
+5. Run `node --test __tests__/academy-lesson-video-player.test.mjs`.
 
 ### Lesson Video Player
 
-`src/components/training/academy/AcademyLessonVideoPlayer.jsx` plays the card clips, the worked-example clips and the Course 2 demonstrations in the reader. It starts muted when opened, never starts by itself while lesson narration is speaking, and offers play and pause, replay, speed, sound, captions on or off in the course language, and a transcript. A failed video or caption file can be retried. Turning the page, leaving the page or hiding the tab stops it. `src/lib/academy/academyMediaCoordinator.mjs` keeps narration and video from playing over each other and points the lock-screen controls at whichever is playing. Media URLs must be same-origin Academy media folders or the configured Academy clips CDN (`src/lib/academy/lessonVideoPlayer.mjs`).
+`src/components/training/academy/AcademyLessonVideoPlayer.jsx` plays the card clips, the worked-example clips and the Course 2 demonstrations in the reader. It starts muted when opened (a narrated clip, including every Course 2 demonstration, shows the sound control; a clip marked `silent` shows a Silent Demonstration label instead), never starts by itself while lesson narration is speaking, and offers play and pause, replay, speed, sound, captions on or off in the course language, and a transcript. A failed video or caption file can be retried. Turning the page, leaving the page or hiding the tab stops it. `src/lib/academy/academyMediaCoordinator.mjs` keeps narration and video from playing over each other and points the lock-screen controls at whichever is playing. Media URLs must be same-origin Academy media folders or the configured Academy clips CDN (`src/lib/academy/lessonVideoPlayer.mjs`).
 
 Offline chapter downloads save every lesson video, poster, caption file and transcript with the chapter pages (`src/lib/academy/lessonMediaManifest.mjs`), and the service worker answers video seeks from the saved file with byte ranges.
 

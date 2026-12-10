@@ -38,6 +38,7 @@ import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
 import { signMfaProofToken } from '../../../../src/lib/mfaGate';
@@ -157,10 +158,7 @@ export default async function handler(req, res) {
     }
 
     // ── Mint the cookies. ───────────────────────────────────────────────
-    const secret =
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const secret = resolveMfaSigningSecret(process.env)?.secret || null;
 
     if (!secret) {
         console.warn('[mfa/challenge] MFA_SESSION_SECRET not configured');

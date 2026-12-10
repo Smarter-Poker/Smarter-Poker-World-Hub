@@ -41,6 +41,7 @@ async function routes(db) {
         apiErrorHandler: { reportApiError() {} },
         mfaSmsCode: stack.mfaSmsCode,
         mfaGate: stack.mfaGate,
+        adminMfaProof: stack.shared.adminMfaProof,
         antiAbuse: { isDisposableEmail: () => false },
         welcomePackage: { welcomePackageAlreadyPaid: async () => ({ paid: true, reason: 'test' }) },
         promoSignupToken: { isValidDeviceUuid: () => false, verifyPromoSignupToken: () => ({ valid: false }) },

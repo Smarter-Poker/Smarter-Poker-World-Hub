@@ -59,6 +59,7 @@ async function routes(db) {
         apiErrorHandler: { reportApiError() {} },
         mfaSmsCode: stack.mfaSmsCode,
         mfaGate: stack.mfaGate,
+        adminMfaProof: stack.shared.adminMfaProof,
         transactionalEmail: stack.shared.transactionalEmail,
     };
     const loaded = {};
