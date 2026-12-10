@@ -23,7 +23,9 @@
  * manually from the Supabase dashboard.
  *
  * Body: { confirm: true, reason?: string }
- * Auth: Bearer <access_token>
+ * Auth: Bearer <access_token>, plus fresh proof (src/lib/accountClosureProof.mjs):
+ *       a recent second-factor confirmation, or a recent sign-in when the
+ *       account has no second factor.
  * Response: { ok, request_id, summary }
  *
  * Rate limit: 2/day per user — this is a one-way action.
@@ -33,6 +35,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { rateLimit } from "../../../src/lib/apiRateLimit";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requireAccountClosureProof } from '../../../src/lib/accountClosureProof.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -103,6 +106,17 @@ export default async function handler(req, res) {
             typeof body.reason === "string" && body.reason.trim()
                 ? body.reason.trim().slice(0, 500)
                 : null;
+
+        // [2026-12-10] A bearer token alone no longer erases the account.
+        // Same proof /api/auth/delete-account asks for: a second-factor
+        // confirmation inside the step-up window when the account has a
+        // factor, otherwise a recent sign-in. An unreadable factor record is
+        // 503, never "no factor". Before this, the only checks here were the
+        // token and `confirm: true`.
+        const proof = await requireAccountClosureProof(req, supabase, user);
+        if (!proof.ok) {
+            return res.status(proof.status).json(proof.body);
+        }
 
         // ─────────────────────────────────────────────────────────────
         // STAGE 1 — Call the SECURITY DEFINER RPC to anonymise the

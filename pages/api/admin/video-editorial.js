@@ -1,6 +1,7 @@
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
@@ -10,8 +11,8 @@ function clients() {
   return { anon:createClient(url,anon,{auth:{persistSession:false}}), admin:createClient(url,service,{auth:{persistSession:false}}) };
 }
 async function authorize(req,res,c) {
-  const configured=(process.env.ADMIN_ROUTE_SECRET||'').trim();
-  if (configured && req.headers['x-admin-secret']===configured && req.method==='GET') return {id:null};
+  // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+  if (req.method==='GET' && authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return {id:null};
   const header=req.headers.authorization||'';
   if (!header.startsWith('Bearer ')) { res.status(401).json({error:'Admin session required'}); return null; }
   const {data,error}=await c.anon.auth.getUser(header.slice(7));
