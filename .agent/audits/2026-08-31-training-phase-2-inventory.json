@@ -11,16 +11,16 @@
     "dynamicGameRouteExpansions": 214,
     "trainingApiRouteTemplates": 86,
     "apiReferencePrefixes": 3,
-    "dependencyFiles": 730,
-    "componentFiles": 190,
+    "dependencyFiles": 732,
+    "componentFiles": 191,
     "hookFiles": 17,
-    "ctas": 1294,
+    "ctas": 1295,
     "dialogs": 47,
-    "persistenceFiles": 161,
+    "persistenceFiles": 162,
     "realtimeFiles": 8,
-    "tests": 321,
+    "tests": 322,
     "markerCandidates": 512,
-    "possibleUnwiredFunctions": 1061,
+    "possibleUnwiredFunctions": 1064,
     "routeStateCells": 848,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
@@ -1043,7 +1043,7 @@
         "empty": false,
         "error": true,
         "retry": false,
-        "offline": false,
+        "offline": true,
         "stale": false,
         "success": true,
         "authExpiry": true
@@ -5380,6 +5380,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -5510,6 +5511,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -5634,6 +5636,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -5743,6 +5746,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -5862,6 +5866,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -5990,6 +5995,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -6094,6 +6100,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -6199,6 +6206,7 @@
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
             "__tests__/academy-course-testout.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
             "__tests__/academy-felt-champion-run.test.mjs",
@@ -6285,6 +6293,7 @@
         "__tests__/academy-accessibility.law.test.mjs",
         "__tests__/academy-course-quiz-reward-display.test.mjs",
         "__tests__/academy-course-testout.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
         "__tests__/academy-felt-champion-run.test.mjs",
@@ -6605,6 +6614,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6663,6 +6673,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6721,6 +6732,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6763,6 +6775,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6819,6 +6832,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6884,6 +6898,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6919,6 +6934,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6955,6 +6971,7 @@
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
             "__tests__/academy-course-quiz-reward-display.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-first-session-card.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-spanish-course.test.mjs",
@@ -6972,6 +6989,7 @@
       "existingTests": [
         "__tests__/academy-accessibility.law.test.mjs",
         "__tests__/academy-course-quiz-reward-display.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-first-session-card.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-spanish-course.test.mjs",
@@ -7097,6 +7115,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7183,6 +7202,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7274,6 +7294,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7351,6 +7372,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7437,6 +7459,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7529,6 +7552,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7600,6 +7624,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7677,6 +7702,7 @@
           ],
           "tests": [
             "__tests__/academy-accessibility.law.test.mjs",
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/academy-private-assessments.test.mjs",
@@ -7740,6 +7766,7 @@
       },
       "existingTests": [
         "__tests__/academy-accessibility.law.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-private-assessments.test.mjs",
@@ -7841,6 +7868,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
         "src/components/training/academy/AcademyWorkedExample.jsx",
+        "src/components/training/academy/Course2OfflineSave.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
         "src/components/training/academy/LessonCanvas.jsx",
         "src/components/training/academy/PracticeLanguage.jsx",
@@ -7900,8 +7928,11 @@
         "src/lib/academy/academyMediaCoordinator.mjs",
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/course2OfflinePack.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
+        "src/lib/academy/lessonMediaManifest.mjs",
         "src/lib/academy/lessonVideoPlayer.mjs",
+        "src/lib/academy/offlineReaderPack.mjs",
         "src/lib/academy/readerPage.mjs",
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/showdownEvaluator.js",
@@ -7977,6 +8008,7 @@
             "src/lib/sandbox/handEvaluatorSimple.mjs"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8005,6 +8037,8 @@
             "src/contexts/AvatarContext.jsx",
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
+            "src/lib/academy/course2OfflinePack.mjs",
+            "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/clubArenaTheme.js",
             "src/lib/mediaStreamSingleton.js",
             "src/lib/ownProfile.js",
@@ -8016,6 +8050,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8028,6 +8063,7 @@
             "src/components/store/DiamondWalletModal.jsx",
             "src/components/store/StoreToast.jsx",
             "src/components/training/academy/AcademyLessonVideoPlayer.jsx",
+            "src/components/training/academy/Course2OfflineSave.jsx",
             "src/components/training/academy/LessonCanvas.jsx",
             "src/components/training/academy/useCourse2State.js",
             "src/components/training/academy/useLessonReaderProgress.js",
@@ -8043,6 +8079,7 @@
             "src/hooks/useCurrentUser.js",
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/lessonVideoPlayer.mjs",
+            "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/academy/showdownEvaluator.js",
             "src/lib/authUtils.js",
             "src/lib/clubArenaTheme.js",
@@ -8060,6 +8097,7 @@
             "src/utils/trainingSounds.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8074,12 +8112,15 @@
             "src/components/training/academy/AcademySpotReport.jsx",
             "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
             "src/components/training/academy/AcademyWorkedExample.jsx",
+            "src/components/training/academy/Course2OfflineSave.jsx",
             "src/components/training/academy/LessonCanvas.jsx",
             "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/ui/UniversalHeader.js",
             "src/components/ui/WorldCommandMenuBoundary.jsx",
             "src/lib/academy/academyPrefs.js",
+            "src/lib/academy/course2OfflinePack.mjs",
             "src/lib/academy/lessonVideoPlayer.mjs",
+            "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
             "src/lib/push-client.js",
@@ -8088,6 +8129,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8115,6 +8157,7 @@
             "src/hooks/useHaptics.js",
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
+            "src/lib/academy/course2OfflinePack.mjs",
             "src/lib/authUtils.js",
             "src/lib/headerStats.js",
             "src/lib/push/enrollment-nudge.mjs",
@@ -8122,6 +8165,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8143,6 +8187,7 @@
             "src/hooks/useDiamondBalance.js",
             "src/hooks/useUnreadCount.jsx",
             "src/lib/academy/academyPrefs.js",
+            "src/lib/academy/course2OfflinePack.mjs",
             "src/lib/academy/guestReaderReceipts.mjs",
             "src/lib/academy/storedSession.mjs",
             "src/lib/academy/studyNotesSync.js",
@@ -8164,6 +8209,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8172,7 +8218,9 @@
         "offline": {
           "status": "implemented-or-detected",
           "evidence": [
+            "pages/hub/training/academy/course-2/[unitId].js",
             "src/components/training/academy/AcademyInlineWidgets.jsx",
+            "src/components/training/academy/Course2OfflineSave.jsx",
             "src/components/training/academy/LessonCanvas.jsx",
             "src/components/training/academy/teachingPageActivities.mjs",
             "src/components/training/academy/useLessonReaderProgress.js",
@@ -8180,10 +8228,14 @@
             "src/content/academy/es/readerUi.mjs",
             "src/contexts/AvatarContext.jsx",
             "src/lib/academy/academyHeaderSettings.mjs",
+            "src/lib/academy/course2OfflinePack.mjs",
+            "src/lib/academy/lessonMediaManifest.mjs",
+            "src/lib/academy/offlineReaderPack.mjs",
             "src/lib/academy/studyNotesSync.js",
             "src/lib/accountState.mjs"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8205,6 +8257,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-course2.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "e2e/global-footer-visual.spec.ts"
@@ -8212,6 +8265,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "e2e/global-footer-visual.spec.ts"
@@ -37712,6 +37766,7 @@
             "src/lib/authUtils.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37758,6 +37813,7 @@
             "src/stores/pageOverlayStore.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37807,6 +37863,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37842,6 +37899,7 @@
             "src/lib/training/boundedTrainingFetch.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37885,6 +37943,7 @@
             "src/stores/toastStore.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37938,6 +37997,7 @@
             "src/tutorials/index.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -37968,6 +38028,7 @@
             "src/lib/accountState.mjs"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -38004,6 +38065,7 @@
             "src/services/avatar-service.js"
           ],
           "tests": [
+            "__tests__/academy-course2-offline.test.mjs",
             "__tests__/academy-header-settings.law.test.mjs",
             "__tests__/aeo-ai-agent-api.test.mjs",
             "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -38026,6 +38088,7 @@
         }
       },
       "existingTests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/aeo-ai-agent-api.test.mjs",
         "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -48651,6 +48714,7 @@
         "src/components/seo/SEOHead.js",
         "src/components/training/academy/AcademyReaderHeader.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
+        "src/components/training/academy/Course2OfflineSave.jsx",
         "src/components/training/academy/LessonCanvas.jsx",
         "src/components/training/academy/useCourse2State.js",
         "src/components/ui/HubPageShell.jsx",
@@ -48668,7 +48732,7 @@
         {
           "element": "link",
           "name": "Course 2 Overview",
-          "line": 102,
+          "line": 118,
           "handler": null,
           "destination": "COURSE2_BASE_HREF",
           "type": null,
@@ -48678,7 +48742,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 104,
+          "line": 120,
           "handler": null,
           "destination": "course2LessonHref(lesson.id)",
           "type": null,
@@ -48688,7 +48752,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 109,
+          "line": 125,
           "handler": null,
           "destination": "unit.quizHref",
           "type": null,
@@ -48698,7 +48762,7 @@
         {
           "element": "link",
           "name": "Sign In To Continue",
-          "line": 135,
+          "line": 151,
           "handler": null,
           "destination": "`/auth/login?redirect=${encodeURIComponent(unit.href)}`",
           "type": null,
@@ -48708,7 +48772,7 @@
         {
           "element": "link",
           "name": "Go To The Day 30 Capstone",
-          "line": 147,
+          "line": 163,
           "handler": null,
           "destination": "/hub/training/academy/exam/capstone",
           "type": null,
@@ -48718,7 +48782,7 @@
         {
           "element": "link",
           "name": "Go To Your Next Step",
-          "line": 160,
+          "line": 176,
           "handler": null,
           "destination": "data.next?.href || nextHref || COURSE2_BASE_HREF",
           "type": null,
@@ -48728,7 +48792,7 @@
         {
           "element": "link",
           "name": "<dynamic>",
-          "line": 200,
+          "line": 219,
           "handler": null,
           "destination": "link.href",
           "type": null,
@@ -48746,7 +48810,7 @@
         "empty": false,
         "error": true,
         "retry": false,
-        "offline": false,
+        "offline": true,
         "stale": false,
         "success": true,
         "authExpiry": true
@@ -48768,7 +48832,7 @@
       "functions": [
         {
           "name": "Course2UnitPage",
-          "line": 38,
+          "line": 42,
           "references": 1,
           "exported": true,
           "defaultExport": true,
@@ -48776,7 +48840,7 @@
         },
         {
           "name": "completeLesson",
-          "line": 69,
+          "line": 85,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -48784,15 +48848,31 @@
         },
         {
           "name": "getServerSideProps",
-          "line": 212,
+          "line": 231,
           "references": 1,
           "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
+          "name": "offline",
+          "line": 58,
+          "references": 7,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "online",
+          "line": 59,
+          "references": 5,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "courseReference",
-          "line": 100,
+          "line": 116,
           "references": 3,
           "exported": false,
           "defaultExport": false,
@@ -77689,6 +77769,79 @@
       "markers": []
     },
     {
+      "file": "src/components/training/academy/Course2OfflineSave.jsx",
+      "imports": [
+        "src/lib/academy/course2OfflinePack.mjs",
+        "src/lib/authUtils.js"
+      ],
+      "links": [],
+      "apiReferences": [],
+      "apiReferencePrefixes": [],
+      "ctas": [
+        {
+          "element": "button",
+          "name": "<dynamic>",
+          "line": 47,
+          "handler": "save",
+          "destination": null,
+          "type": "button",
+          "disabled": "saving",
+          "wiring": "handler"
+        }
+      ],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": false,
+        "error": true,
+        "retry": true,
+        "offline": true,
+        "stale": false,
+        "success": false,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 0,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 0,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "Course2OfflineSave",
+          "line": 16,
+          "references": 1,
+          "exported": true,
+          "defaultExport": true,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "save",
+          "line": 29,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "Course2OfflineSave"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
       "imports": [
         "src/components/training/academy/AcademyCopy.jsx"
@@ -104571,6 +104724,202 @@
       "markers": []
     },
     {
+      "file": "src/lib/academy/course2OfflinePack.mjs",
+      "imports": [
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/lib/academy/lessonMediaManifest.mjs",
+        "src/lib/academy/offlineReaderPack.mjs"
+      ],
+      "links": [
+        "/hub/training/academy/course-2/"
+      ],
+      "apiReferences": [
+        "/api/training/academy/course2"
+      ],
+      "apiReferencePrefixes": [],
+      "ctas": [],
+      "dialogs": {
+        "native": 0,
+        "aria": 0,
+        "modalComponents": []
+      },
+      "states": {
+        "loading": false,
+        "empty": true,
+        "error": false,
+        "retry": true,
+        "offline": true,
+        "stale": true,
+        "success": true,
+        "authExpiry": false
+      },
+      "persistenceWrites": {
+        "localStorage": 1,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 2,
+        "rpc": 0
+      },
+      "realtime": {
+        "channels": 0,
+        "postgresChanges": 0,
+        "webSockets": 0,
+        "eventSources": 0
+      },
+      "functions": [
+        {
+          "name": "validCourse2UnitLessons",
+          "line": 47,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "validCourse2UnitAnswer",
+          "line": 54,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "course2UnitPackFiles",
+          "line": 60,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "hasCourse2UnitAssets",
+          "line": 70,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "cachedPaths",
+          "line": 77,
+          "references": 2,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "clearOtherCourse2Accounts",
+          "line": 82,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "downloadCourse2UnitPack",
+          "line": 99,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "verifyCourse2UnitPack",
+          "line": 170,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "loadCourse2UnitReceipt",
+          "line": 186,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "verifiedCourse2Unit",
+          "line": 193,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "saveCourse2UnitOffline",
+          "line": 200,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "course2PackCacheName",
+          "line": 44,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "job",
+          "line": 203,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "unitOf",
+          "line": 39,
+          "references": 3,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "validUser",
+          "line": 40,
+          "references": 4,
+          "exported": false,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "course2UnitApiPath",
+          "line": 41,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "course2UnitRoute",
+          "line": 42,
+          "references": 3,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "course2AccountCacheName",
+          "line": 43,
+          "references": 4,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        }
+      ],
+      "possibleUnwiredFunctions": [
+        "verifiedCourse2Unit",
+        "saveCourse2UnitOffline"
+      ],
+      "markers": []
+    },
+    {
       "file": "src/lib/academy/courseContinuation.mjs",
       "imports": [
         "src/content/academy/curriculum.js",
@@ -106263,7 +106612,7 @@
           "name": "publicAsset",
           "line": 95,
           "references": 3,
-          "exported": false,
+          "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
@@ -106271,7 +106620,7 @@
           "name": "fetchPublic",
           "line": 104,
           "references": 4,
-          "exported": false,
+          "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
@@ -106279,7 +106628,7 @@
           "name": "parallel",
           "line": 112,
           "references": 2,
-          "exported": false,
+          "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
@@ -106287,7 +106636,7 @@
           "name": "mimeFor",
           "line": 122,
           "references": 2,
-          "exported": false,
+          "exported": true,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
@@ -108054,7 +108403,7 @@
         "sessionStorage": 0,
         "inserts": 0,
         "updates": 0,
-        "deletes": 2,
+        "deletes": 3,
         "rpc": 0
       },
       "realtime": {
@@ -108066,7 +108415,7 @@
       "functions": [
         {
           "name": "storageOf",
-          "line": 94,
+          "line": 99,
           "references": 8,
           "exported": false,
           "defaultExport": false,
@@ -108074,7 +108423,7 @@
         },
         {
           "name": "sessionUserId",
-          "line": 108,
+          "line": 113,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -108082,7 +108431,7 @@
         },
         {
           "name": "accountOwner",
-          "line": 117,
+          "line": 122,
           "references": 5,
           "exported": true,
           "defaultExport": false,
@@ -108090,7 +108439,7 @@
         },
         {
           "name": "resetters",
-          "line": 124,
+          "line": 129,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -108098,7 +108447,7 @@
         },
         {
           "name": "onAccountStateCleared",
-          "line": 128,
+          "line": 133,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -108106,7 +108455,7 @@
         },
         {
           "name": "clearAccountStorage",
-          "line": 140,
+          "line": 145,
           "references": 7,
           "exported": true,
           "defaultExport": false,
@@ -108114,7 +108463,7 @@
         },
         {
           "name": "clearAccountCaches",
-          "line": 167,
+          "line": 178,
           "references": 6,
           "exported": true,
           "defaultExport": false,
@@ -108122,7 +108471,7 @@
         },
         {
           "name": "clearAccountState",
-          "line": 196,
+          "line": 213,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108130,7 +108479,7 @@
         },
         {
           "name": "restoreParkedFor",
-          "line": 203,
+          "line": 220,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -108138,7 +108487,7 @@
         },
         {
           "name": "reconcileAccountOwner",
-          "line": 224,
+          "line": 241,
           "references": 4,
           "exported": true,
           "defaultExport": false,
@@ -108146,7 +108495,7 @@
         },
         {
           "name": "installAccountStateGuard",
-          "line": 251,
+          "line": 268,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -108154,7 +108503,7 @@
         },
         {
           "name": "read",
-          "line": 101,
+          "line": 106,
           "references": 9,
           "exported": false,
           "defaultExport": false,
@@ -108162,7 +108511,7 @@
         },
         {
           "name": "write",
-          "line": 102,
+          "line": 107,
           "references": 5,
           "exported": false,
           "defaultExport": false,
@@ -108170,15 +108519,15 @@
         },
         {
           "name": "drop",
-          "line": 103,
-          "references": 9,
+          "line": 108,
+          "references": 10,
           "exported": false,
           "defaultExport": false,
           "namedFunctionExpression": false
         },
         {
           "name": "parkedName",
-          "line": 105,
+          "line": 110,
           "references": 4,
           "exported": false,
           "defaultExport": false,
@@ -108186,7 +108535,7 @@
         },
         {
           "name": "settle",
-          "line": 254,
+          "line": 271,
           "references": 2,
           "exported": false,
           "defaultExport": false,
@@ -139006,6 +139355,10 @@
     },
     {
       "from": "pages/hub/training/academy/course-2/[unitId].js",
+      "to": "src/components/training/academy/Course2OfflineSave.jsx"
+    },
+    {
+      "from": "pages/hub/training/academy/course-2/[unitId].js",
       "to": "src/components/training/academy/LessonCanvas.jsx"
     },
     {
@@ -142949,6 +143302,14 @@
       "to": "src/lib/format/countLabel.mjs"
     },
     {
+      "from": "src/components/training/academy/Course2OfflineSave.jsx",
+      "to": "src/lib/academy/course2OfflinePack.mjs"
+    },
+    {
+      "from": "src/components/training/academy/Course2OfflineSave.jsx",
+      "to": "src/lib/authUtils.js"
+    },
+    {
       "from": "src/components/training/academy/courseQuizReward.mjs",
       "to": "src/content/academy/curriculum.js"
     },
@@ -145521,6 +145882,18 @@
       "to": "src/content/academy/course2/course2Curriculum.mjs"
     },
     {
+      "from": "src/lib/academy/course2OfflinePack.mjs",
+      "to": "src/content/academy/course2/course2Curriculum.mjs"
+    },
+    {
+      "from": "src/lib/academy/course2OfflinePack.mjs",
+      "to": "src/lib/academy/lessonMediaManifest.mjs"
+    },
+    {
+      "from": "src/lib/academy/course2OfflinePack.mjs",
+      "to": "src/lib/academy/offlineReaderPack.mjs"
+    },
+    {
       "from": "src/lib/academy/courseContinuation.mjs",
       "to": "src/content/academy/curriculum.js"
     },
@@ -146543,6 +146916,7 @@
     "src/components/training/academy/CheatSheetEquityTab.jsx",
     "src/components/training/academy/CheatSheetPreflopAndTools.jsx",
     "src/components/training/academy/Course2EntryCard.jsx",
+    "src/components/training/academy/Course2OfflineSave.jsx",
     "src/components/training/academy/CourseSeoGeoAeoSection.jsx",
     "src/components/training/academy/FirstNightCasinoWalkthrough.jsx",
     "src/components/training/academy/FirstSessionChecklist.jsx",
@@ -146662,6 +147036,7 @@
     "__tests__/academy-authored-activities.test.mjs",
     "__tests__/academy-course-quiz-reward-display.test.mjs",
     "__tests__/academy-course-testout.test.mjs",
+    "__tests__/academy-course2-offline.test.mjs",
     "__tests__/academy-course2.test.mjs",
     "__tests__/academy-curriculum-and-labs-fortress.test.mjs",
     "__tests__/academy-deck-and-handoff.test.mjs",
@@ -148110,6 +148485,17 @@
       }
     },
     {
+      "file": "src/lib/academy/course2OfflinePack.mjs",
+      "writes": {
+        "localStorage": 1,
+        "sessionStorage": 0,
+        "inserts": 0,
+        "updates": 0,
+        "deletes": 2,
+        "rpc": 0
+      }
+    },
+    {
       "file": "src/lib/academy/guestReaderReceipts.mjs",
       "writes": {
         "localStorage": 1,
@@ -148204,7 +148590,7 @@
         "sessionStorage": 0,
         "inserts": 0,
         "updates": 0,
-        "deletes": 2,
+        "deletes": 3,
         "rpc": 0
       }
     },
@@ -149071,11 +149457,11 @@
       "effectRef": "pages/hub/training/academy/[phaseId]/[courseId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:102:1",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:118:1",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "Course 2 Overview",
-      "line": 102,
+      "line": 118,
       "handler": null,
       "destination": "COURSE2_BASE_HREF",
       "type": null,
@@ -149084,11 +149470,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:104:2",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:120:2",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 104,
+      "line": 120,
       "handler": null,
       "destination": "course2LessonHref(lesson.id)",
       "type": null,
@@ -149097,11 +149483,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:109:3",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:125:3",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 109,
+      "line": 125,
       "handler": null,
       "destination": "unit.quizHref",
       "type": null,
@@ -149110,11 +149496,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:135:4",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:151:4",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "Sign In To Continue",
-      "line": 135,
+      "line": 151,
       "handler": null,
       "destination": "`/auth/login?redirect=${encodeURIComponent(unit.href)}`",
       "type": null,
@@ -149123,11 +149509,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:147:5",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:163:5",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "Go To The Day 30 Capstone",
-      "line": 147,
+      "line": 163,
       "handler": null,
       "destination": "/hub/training/academy/exam/capstone",
       "type": null,
@@ -149136,11 +149522,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:160:6",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:176:6",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "Go To Your Next Step",
-      "line": 160,
+      "line": 176,
       "handler": null,
       "destination": "data.next?.href || nextHref || COURSE2_BASE_HREF",
       "type": null,
@@ -149149,11 +149535,11 @@
       "effectRef": "pages/hub/training/academy/course-2/[unitId].js"
     },
     {
-      "id": "pages/hub/training/academy/course-2/[unitId].js:200:7",
+      "id": "pages/hub/training/academy/course-2/[unitId].js:219:7",
       "file": "pages/hub/training/academy/course-2/[unitId].js",
       "element": "link",
       "name": "<dynamic>",
-      "line": 200,
+      "line": 219,
       "handler": null,
       "destination": "link.href",
       "type": null,
@@ -158988,6 +159374,19 @@
       "disabled": null,
       "wiring": "destination",
       "effectRef": "src/components/training/academy/Course2EntryCard.jsx"
+    },
+    {
+      "id": "src/components/training/academy/Course2OfflineSave.jsx:47:1",
+      "file": "src/components/training/academy/Course2OfflineSave.jsx",
+      "element": "button",
+      "name": "<dynamic>",
+      "line": 47,
+      "handler": "save",
+      "destination": null,
+      "type": "button",
+      "disabled": "saving",
+      "wiring": "handler",
+      "effectRef": "src/components/training/academy/Course2OfflineSave.jsx"
     },
     {
       "id": "src/components/training/academy/CourseSeoGeoAeoSection.jsx:85:1",
@@ -173344,7 +173743,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -173549,6 +173948,7 @@
         "src/components/training/academy/AcademySpotReport.jsx",
         "src/components/training/academy/AcademyWidgetErrorBoundary.jsx",
         "src/components/training/academy/AcademyWorkedExample.jsx",
+        "src/components/training/academy/Course2OfflineSave.jsx",
         "src/components/training/academy/InlineLingoHighlighter.jsx",
         "src/components/training/academy/LessonCanvas.jsx",
         "src/components/training/academy/PracticeLanguage.jsx",
@@ -173608,8 +174008,11 @@
         "src/lib/academy/academyMediaCoordinator.mjs",
         "src/lib/academy/academyPrefs.js",
         "src/lib/academy/assessmentSummary.mjs",
+        "src/lib/academy/course2OfflinePack.mjs",
         "src/lib/academy/guestReaderReceipts.mjs",
+        "src/lib/academy/lessonMediaManifest.mjs",
         "src/lib/academy/lessonVideoPlayer.mjs",
+        "src/lib/academy/offlineReaderPack.mjs",
         "src/lib/academy/readerPage.mjs",
         "src/lib/academy/reportedSpot.mjs",
         "src/lib/academy/showdownEvaluator.js",
@@ -173824,9 +174227,31 @@
           }
         },
         {
+          "file": "src/lib/academy/course2OfflinePack.mjs",
+          "writes": {
+            "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
           "file": "src/lib/academy/guestReaderReceipts.mjs",
           "writes": {
             "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/offlineReaderPack.mjs",
+          "writes": {
+            "localStorage": 0,
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
@@ -173863,7 +174288,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -174026,6 +174451,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs"
       ]
@@ -174265,7 +174691,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -174671,7 +175097,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -174824,6 +175250,7 @@
       ],
       "tests": [
         "__tests__/academy-accessibility.law.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-private-assessments.test.mjs",
@@ -175156,7 +175583,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -175695,7 +176122,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -176312,7 +176739,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -176723,7 +177150,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -177305,7 +177732,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -177469,6 +177896,7 @@
       ],
       "tests": [
         "__tests__/academy-accessibility.law.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-private-assessments.test.mjs",
@@ -177780,7 +178208,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -178200,7 +178628,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -179826,7 +180254,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -180444,7 +180872,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -180923,7 +181351,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -181338,7 +181766,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -183210,7 +183638,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -184837,7 +185265,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -185669,7 +186097,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -186150,7 +186578,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -186574,7 +187002,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -188025,7 +188453,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -189045,7 +189473,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -189455,7 +189883,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -192398,7 +192826,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -192914,7 +193342,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -193392,7 +193820,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -194002,7 +194430,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -194418,7 +194846,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -194570,6 +194998,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/aeo-ai-agent-api.test.mjs",
         "__tests__/aeo-dynamic-og-cards.test.mjs",
@@ -194864,7 +195293,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -198464,6 +198893,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs"
       ]
     },
@@ -199667,6 +200097,106 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-course2.test.mjs"
+      ]
+    },
+    {
+      "file": "src/components/training/academy/Course2OfflineSave.jsx",
+      "reachableFiles": [
+        "src/components/training/academy/Course2OfflineSave.jsx",
+        "src/components/training/academy/cardAccessibleName.mjs",
+        "src/components/training/academy/lessonReaderPages.mjs",
+        "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authoredActivityCards.mjs",
+        "src/content/academy/activities/authoredKey.mjs",
+        "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2/course2Demos.mjs",
+        "src/content/academy/es/overlay.mjs",
+        "src/content/academy/es/readerUi.mjs",
+        "src/content/academy/firstHand.js",
+        "src/content/academy/lessonRegistry.mjs",
+        "src/content/academy/lessonVideoLessons.mjs",
+        "src/content/academy/readerIntroIllustrations.mjs",
+        "src/content/academy/videoEdition.mjs",
+        "src/lib/academy/course2OfflinePack.mjs",
+        "src/lib/academy/lessonMediaManifest.mjs",
+        "src/lib/academy/lessonVideoPlayer.mjs",
+        "src/lib/academy/offlineReaderPack.mjs",
+        "src/lib/academy/showdownEvaluator.js",
+        "src/lib/academy/storedSession.mjs",
+        "src/lib/academy/videoProgress.js",
+        "src/lib/authUtils.js",
+        "src/lib/clubArenaCardUrl.js",
+        "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js"
+      ],
+      "apiReferences": [
+        "/api/training/academy/course2",
+        "/api/training/academy/telemetry",
+        "/api/training/challenges",
+        "/api/training/save-session"
+      ],
+      "persistence": [
+        {
+          "file": "src/lib/academy/course2OfflinePack.mjs",
+          "writes": {
+            "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/offlineReaderPack.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/videoProgress.js",
+          "writes": {
+            "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-course2-offline.test.mjs"
       ]
     },
     {
@@ -203512,6 +204042,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/daily-challenges-casino-realism.test.mjs",
         "__tests__/global-header-approved.test.mjs",
@@ -203691,7 +204222,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -203805,6 +204336,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/page-tutorials.test.mjs",
         "__tests__/world-menu-mobile-phase3.test.mjs",
@@ -204036,7 +204568,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -204480,7 +205012,7 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         },
@@ -204632,6 +205164,7 @@
         }
       ],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/daily-challenges-casino-realism.test.mjs",
         "__tests__/global-header-approved.test.mjs",
@@ -204953,6 +205486,7 @@
       "persistence": [],
       "realtime": [],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs",
         "__tests__/academy-reward-ledger.test.mjs"
@@ -204987,6 +205521,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-authored-activities.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs",
         "__tests__/academy-teaching-page-activities.law.test.mjs",
@@ -207825,6 +208360,105 @@
       ]
     },
     {
+      "file": "src/lib/academy/course2OfflinePack.mjs",
+      "reachableFiles": [
+        "src/components/training/academy/cardAccessibleName.mjs",
+        "src/components/training/academy/lessonReaderPages.mjs",
+        "src/components/training/academy/teachingPageActivities.mjs",
+        "src/content/academy/activities/authoredActivityCards.mjs",
+        "src/content/academy/activities/authoredKey.mjs",
+        "src/content/academy/cardFoundations.mjs",
+        "src/content/academy/course2/course2Curriculum.mjs",
+        "src/content/academy/course2/course2Demos.mjs",
+        "src/content/academy/es/overlay.mjs",
+        "src/content/academy/es/readerUi.mjs",
+        "src/content/academy/firstHand.js",
+        "src/content/academy/lessonRegistry.mjs",
+        "src/content/academy/lessonVideoLessons.mjs",
+        "src/content/academy/readerIntroIllustrations.mjs",
+        "src/content/academy/videoEdition.mjs",
+        "src/lib/academy/course2OfflinePack.mjs",
+        "src/lib/academy/lessonMediaManifest.mjs",
+        "src/lib/academy/lessonVideoPlayer.mjs",
+        "src/lib/academy/offlineReaderPack.mjs",
+        "src/lib/academy/showdownEvaluator.js",
+        "src/lib/academy/storedSession.mjs",
+        "src/lib/academy/videoProgress.js",
+        "src/lib/authUtils.js",
+        "src/lib/clubArenaCardUrl.js",
+        "src/lib/supabase.js",
+        "src/lib/supabaseKeys.js",
+        "src/lib/training/boundedTrainingFetch.js"
+      ],
+      "apiReferences": [
+        "/api/training/academy/course2",
+        "/api/training/academy/telemetry",
+        "/api/training/challenges",
+        "/api/training/save-session"
+      ],
+      "persistence": [
+        {
+          "file": "src/lib/academy/course2OfflinePack.mjs",
+          "writes": {
+            "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 2,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/offlineReaderPack.mjs",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/academy/videoProgress.js",
+          "writes": {
+            "localStorage": 1,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/authUtils.js",
+          "writes": {
+            "localStorage": 2,
+            "sessionStorage": 2,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 0,
+            "rpc": 0
+          }
+        },
+        {
+          "file": "src/lib/training/boundedTrainingFetch.js",
+          "writes": {
+            "localStorage": 0,
+            "sessionStorage": 0,
+            "inserts": 0,
+            "updates": 0,
+            "deletes": 1,
+            "rpc": 0
+          }
+        }
+      ],
+      "realtime": [],
+      "tests": [
+        "__tests__/academy-course2-offline.test.mjs"
+      ]
+    },
+    {
       "file": "src/lib/academy/courseContinuation.mjs",
       "reachableFiles": [
         "src/content/academy/curriculum.js",
@@ -208078,6 +208712,7 @@
       ],
       "realtime": [],
       "tests": [
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs"
       ]
     },
@@ -208310,6 +208945,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-authored-activities.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-lesson-video-player.test.mjs",
         "__tests__/academy-offline-reader.test.mjs",
@@ -208833,13 +209469,15 @@
             "sessionStorage": 0,
             "inserts": 0,
             "updates": 0,
-            "deletes": 2,
+            "deletes": 3,
             "rpc": 0
           }
         }
       ],
       "realtime": [],
-      "tests": []
+      "tests": [
+        "__tests__/academy-course2-offline.test.mjs"
+      ]
     },
     {
       "file": "src/lib/acquisition/firstTouch.mjs",
@@ -213720,6 +214358,7 @@
       "realtime": [],
       "tests": [
         "__tests__/academy-accessibility.law.test.mjs",
+        "__tests__/academy-course2-offline.test.mjs",
         "__tests__/academy-course2.test.mjs",
         "__tests__/academy-header-settings.law.test.mjs",
         "__tests__/academy-private-assessments.test.mjs",
@@ -219862,7 +220501,7 @@
       {
         "file": "pages/hub/training/academy/course-2/[unitId].js",
         "name": "Course2UnitPage",
-        "line": 38,
+        "line": 42,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -219875,7 +220514,7 @@
       {
         "file": "pages/hub/training/academy/course-2/[unitId].js",
         "name": "getServerSideProps",
-        "line": 212,
+        "line": 231,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -222643,6 +223282,21 @@
         ]
       },
       {
+        "file": "src/components/training/academy/Course2OfflineSave.jsx",
+        "name": "Course2OfflineSave",
+        "line": 16,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/hub/training/academy/course-2/[unitId].js"
+        ]
+      },
+      {
         "file": "src/components/training/academy/FirstTablePath.jsx",
         "name": "FirstTablePath",
         "line": 8,
@@ -224796,6 +225450,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
           "__tests__/academy-course2.test.mjs",
           "pages/api/training/academy/course2.js"
         ]
@@ -227666,6 +228321,38 @@
         ]
       },
       {
+        "file": "src/lib/academy/course2OfflinePack.mjs",
+        "name": "verifiedCourse2Unit",
+        "line": 193,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
+          "src/components/training/academy/Course2OfflineSave.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/course2OfflinePack.mjs",
+        "name": "saveCourse2UnitOffline",
+        "line": 200,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
+          "src/components/training/academy/Course2OfflineSave.jsx"
+        ]
+      },
+      {
         "file": "src/lib/academy/courseContinuation.mjs",
         "name": "lastPractice",
         "line": 13,
@@ -228068,7 +228755,9 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
           "__tests__/academy-lesson-video-player.test.mjs",
+          "src/lib/academy/course2OfflinePack.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
       },
@@ -228434,12 +229123,13 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-header-settings.law.test.mjs",
-          "__tests__/academy-offline-reader.test.mjs"
+          "__tests__/academy-offline-reader.test.mjs",
+          "src/lib/academy/course2OfflinePack.mjs"
         ]
       },
       {
@@ -229117,7 +229807,7 @@
       {
         "file": "src/lib/accountState.mjs",
         "name": "onAccountStateCleared",
-        "line": 128,
+        "line": 133,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -229132,7 +229822,7 @@
       {
         "file": "src/lib/accountState.mjs",
         "name": "installAccountStateGuard",
-        "line": 251,
+        "line": 268,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -242900,7 +243590,7 @@
       {
         "file": "pages/hub/training/academy/course-2/[unitId].js",
         "name": "Course2UnitPage",
-        "line": 38,
+        "line": 42,
         "references": 1,
         "exported": true,
         "defaultExport": true,
@@ -242913,7 +243603,7 @@
       {
         "file": "pages/hub/training/academy/course-2/[unitId].js",
         "name": "getServerSideProps",
-        "line": 212,
+        "line": 231,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -245681,6 +246371,21 @@
         ]
       },
       {
+        "file": "src/components/training/academy/Course2OfflineSave.jsx",
+        "name": "Course2OfflineSave",
+        "line": 16,
+        "references": 1,
+        "exported": true,
+        "defaultExport": true,
+        "namedFunctionExpression": false,
+        "disposition": "imported-default-entrypoint",
+        "review": "accepted",
+        "rationale": "Default export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "pages/hub/training/academy/course-2/[unitId].js"
+        ]
+      },
+      {
         "file": "src/components/training/academy/FirstTablePath.jsx",
         "name": "FirstTablePath",
         "line": 8,
@@ -247834,6 +248539,7 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
           "__tests__/academy-course2.test.mjs",
           "pages/api/training/academy/course2.js"
         ]
@@ -250704,6 +251410,38 @@
         ]
       },
       {
+        "file": "src/lib/academy/course2OfflinePack.mjs",
+        "name": "verifiedCourse2Unit",
+        "line": 193,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
+          "src/components/training/academy/Course2OfflineSave.jsx"
+        ]
+      },
+      {
+        "file": "src/lib/academy/course2OfflinePack.mjs",
+        "name": "saveCourse2UnitOffline",
+        "line": 200,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
+          "src/components/training/academy/Course2OfflineSave.jsx"
+        ]
+      },
+      {
         "file": "src/lib/academy/courseContinuation.mjs",
         "name": "lastPractice",
         "line": 13,
@@ -251106,7 +251844,9 @@
         "review": "accepted",
         "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
+          "__tests__/academy-course2-offline.test.mjs",
           "__tests__/academy-lesson-video-player.test.mjs",
+          "src/lib/academy/course2OfflinePack.mjs",
           "src/lib/academy/offlineReaderPack.mjs"
         ]
       },
@@ -251472,12 +252212,13 @@
         "exported": true,
         "defaultExport": false,
         "namedFunctionExpression": false,
-        "disposition": "test-or-audit-entrypoint",
+        "disposition": "imported-entrypoint",
         "review": "accepted",
-        "rationale": "Named export is intentionally consumed only by an automated test or audit harness.",
+        "rationale": "Named export is imported by another repository source file.",
         "externalReferenceFiles": [
           "__tests__/academy-header-settings.law.test.mjs",
-          "__tests__/academy-offline-reader.test.mjs"
+          "__tests__/academy-offline-reader.test.mjs",
+          "src/lib/academy/course2OfflinePack.mjs"
         ]
       },
       {
@@ -252155,7 +252896,7 @@
       {
         "file": "src/lib/accountState.mjs",
         "name": "onAccountStateCleared",
-        "line": 128,
+        "line": 133,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -252170,7 +252911,7 @@
       {
         "file": "src/lib/accountState.mjs",
         "name": "installAccountStateGuard",
-        "line": 251,
+        "line": 268,
         "references": 1,
         "exported": true,
         "defaultExport": false,
