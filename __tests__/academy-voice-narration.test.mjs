@@ -23,9 +23,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   NARRATION_BASE, NARRATION_GROUPS, VOICE, narrationAudioUrl, narrationGroupFor, narrationHash, narrationKeyForPage,
-  narrationManifestUrl, narrationTextForPage, numberWords, sha256Hex, speakable,
+  narrationManifestUrl, narrationTextForPage, numberWords, phraseKey, sha256Hex, speakable,
 } from '../src/lib/academy/narrationScript.mjs';
-import { buildNarrationCatalog, manifestFiles, staleManifests, uniqueRecordings } from '../scripts/academy-voice/exportNarrationManifest.mjs';
+import { ACADEMY_LINGO } from '../src/content/academy/lingo.js';
+import { DEALER_SHOT_CLOCK_CALLOUTS } from '../src/content/academy/dealerCallouts.mjs';
+import {
+  buildNarrationCatalog, buildPhraseCatalog, manifestFiles, phraseManifestFile, staleManifests, uniqueRecordings,
+} from '../scripts/academy-voice/exportNarrationManifest.mjs';
 import { shardRecordings } from '../scripts/academy-voice/planNarration.mjs';
 import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 
@@ -151,8 +155,8 @@ test('narration hashes are deterministic, match node:crypto and change with ever
 
 test('every reader page in both courses and languages has a hash in the current manifests', async () => {
   const entries = await catalog();
-  const files = manifestFiles(entries);
-  assert.deepEqual(Object.keys(files).sort(), NARRATION_GROUPS.map((group) => group + '.json').sort());
+  const files = { ...manifestFiles(entries), ...phraseManifestFile(buildPhraseCatalog()) };
+  assert.deepEqual(Object.keys(files).sort(), [...NARRATION_GROUPS, 'phrases'].map((group) => group + '.json').sort());
   assert.deepEqual(staleManifests(files), [], 'run node scripts/academy-voice/exportNarrationManifest.mjs');
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'public/academy/voice')).sort(), Object.keys(files).sort());
 
@@ -176,6 +180,23 @@ test('every reader page in both courses and languages has a hash in the current 
     for (const langs of Object.values(pages)) assert.deepEqual(Object.keys(langs), ['en'], 'Course 2 is English only');
   }
   execFileSync(process.execPath, ['scripts/academy-voice/exportNarrationManifest.mjs', '--check'], { stdio: 'pipe' });
+});
+
+test('every glossary term and dealer callout has a recording in phrases.json', () => {
+  const manifest = JSON.parse(read('public/academy/voice/phrases.json'));
+  assert.equal(manifest.group, 'phrases');
+  assert.equal(manifest.base, NARRATION_BASE);
+  const hashFor = (kind, id, lang) => manifest.phrases[phraseKey(kind, id)]?.[lang];
+  for (const item of ACADEMY_LINGO) {
+    assert.equal(hashFor('lingo', item.slug, 'en'), narrationHash(speakable(item.term + '. ' + item.shortDef, 'en'), 'en'), item.slug);
+    assert.equal(hashFor('lingo-term', item.slug, 'en'), narrationHash(speakable(item.term, 'en'), 'en'), item.slug);
+    assert.ok(hashFor('lingo-es', item.slug, 'es'), item.slug + ' Spanish name');
+  }
+  for (const callout of DEALER_SHOT_CLOCK_CALLOUTS) {
+    assert.equal(hashFor('dealer', callout.id, 'en'), narrationHash(speakable(callout.callout, 'en'), 'en'), callout.id);
+  }
+  assert.equal(phraseKey('lingo', '../x'), null);
+  assert.equal(phraseKey('page', 'nuts'), null);
 });
 
 test('missing recordings are split into at most 12 balanced shards', async () => {

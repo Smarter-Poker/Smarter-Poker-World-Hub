@@ -10,6 +10,10 @@
 //   node scripts/academy-voice/exportNarrationManifest.mjs --check   exit 1 if out of date
 //   node scripts/academy-voice/exportNarrationManifest.mjs --jobs FILE
 //        also write every recording as JSON lines { hash, lang, text, words }
+//
+// It also writes phrases.json: the glossary terms and the First Night dealer
+// callouts, so those buttons play the same recorded voice (narrationScript.mjs
+// PHRASE_KINDS).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +22,12 @@ import { COURSE2_LESSON_CONTENT } from '../../src/content/academy/course2/course
 import { buildLessonReaderPages } from '../../src/components/training/academy/lessonReaderPages.mjs';
 import { createSpanishLoader, lessonForCourseLang } from '../../src/content/academy/es/loadSpanish.mjs';
 import {
-  NARRATION_BASE, NARRATION_GROUPS, narrationGroupFor, narrationHash, narrationKeyForPage, narrationTextForPage,
+  NARRATION_BASE, NARRATION_GROUPS, PHRASE_GROUP, narrationGroupFor, narrationHash, narrationKeyForPage, narrationTextForPage,
+  phraseKey, speakable,
 } from '../../src/lib/academy/narrationScript.mjs';
+import { ACADEMY_LINGO } from '../../src/content/academy/lingo.js';
+import { BILINGUAL_LINGO_MAP } from '../../src/content/academy/lingoBilingual.js';
+import { DEALER_SHOT_CLOCK_CALLOUTS } from '../../src/content/academy/dealerCallouts.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const VOICE_MANIFEST_DIR = path.join(ROOT, 'public/academy/voice');
@@ -54,6 +62,44 @@ export async function buildNarrationCatalog() {
   }
   for (const lesson of course2) add(lesson, 'en');
   return entries;
+}
+
+/**
+ * The short recordings outside the reader pages: every glossary term with its
+ * definition, the term alone, its Spanish name, and every dealer callout.
+ */
+export function buildPhraseCatalog() {
+  const entries = [];
+  const add = (kind, id, raw, lang) => {
+    const key = phraseKey(kind, id);
+    const text = speakable(raw, lang);
+    if (!key || !text) throw new Error(`No phrase for ${kind} ${id} (${lang})`);
+    entries.push({ group: PHRASE_GROUP, key, lang, text, hash: narrationHash(text, lang) });
+  };
+  for (const item of ACADEMY_LINGO) {
+    add('lingo', item.slug, item.term + '. ' + item.shortDef, 'en');
+    add('lingo-term', item.slug, item.term, 'en');
+    const es = BILINGUAL_LINGO_MAP[item.slug]?.es?.label;
+    if (es) add('lingo-es', item.slug, es, 'es');
+  }
+  for (const callout of DEALER_SHOT_CLOCK_CALLOUTS) add('dealer', callout.id, callout.callout, 'en');
+  return entries;
+}
+
+/** phrases.json, keyed by file name, as its exact bytes. */
+export function phraseManifestFile(entries) {
+  const phrases = {};
+  for (const entry of entries) (phrases[entry.key] ||= {})[entry.lang] = entry.hash;
+  const sorted = {};
+  for (const key of Object.keys(phrases).sort()) sorted[key] = phrases[key];
+  return { [PHRASE_GROUP + '.json']: JSON.stringify({ group: PHRASE_GROUP, base: NARRATION_BASE, phrases: sorted }) + '\n' };
+}
+
+/** Every manifest file (the six lesson groups and phrases.json) and every recording behind them. */
+export async function buildAllNarration() {
+  const pages = await buildNarrationCatalog();
+  const phrases = buildPhraseCatalog();
+  return { pages, phrases, files: { ...manifestFiles(pages), ...phraseManifestFile(phrases) }, recordings: uniqueRecordings([...pages, ...phrases]) };
 }
 
 /** The six manifest files, keyed by file name, as their exact bytes. */
@@ -100,14 +146,12 @@ export function staleManifests(files, dir = VOICE_MANIFEST_DIR) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const entries = await buildNarrationCatalog();
-  const files = manifestFiles(entries);
+  const { pages: entries, phrases, files, recordings } = await buildAllNarration();
   const args = process.argv.slice(2);
   const jobsAt = args.indexOf('--jobs');
   if (jobsAt !== -1) {
     const out = args[jobsAt + 1];
     if (!out) { console.error('--jobs needs a file path'); process.exit(2); }
-    const recordings = uniqueRecordings(entries);
     fs.writeFileSync(out, recordings.map((recording) => JSON.stringify(recording)).join('\n') + '\n');
     console.log(`Wrote ${recordings.length} recordings to ${out}.`);
   }
@@ -117,10 +161,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       console.error('Academy voice manifests are out of date: ' + stale.join(', ') + '. Run node scripts/academy-voice/exportNarrationManifest.mjs');
       process.exit(1);
     }
-    console.log(`Academy voice manifests are current (${entries.length} page recordings in ${Object.keys(files).length} groups).`);
+    console.log(`Academy voice manifests are current (${entries.length} page recordings and ${phrases.length} phrases in ${Object.keys(files).length} files).`);
   } else if (jobsAt === -1) {
     fs.mkdirSync(VOICE_MANIFEST_DIR, { recursive: true });
     for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(VOICE_MANIFEST_DIR, name), body);
-    console.log(`Wrote ${Object.keys(files).length} voice manifests (${entries.length} page recordings).`);
+    console.log(`Wrote ${Object.keys(files).length} voice manifests (${entries.length} page recordings and ${phrases.length} phrases).`);
   }
 }

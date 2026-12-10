@@ -56,7 +56,7 @@ test('Phase 9: Bilingual Lingo Hub uses CSS module, dynamic pokerAcademySeo impo
   assert.ok(lingoPage.includes('hrefLang="pt"'));
   assert.ok(lingoPage.includes('rankLingoResults(categoryTerms, q, BILINGUAL_LINGO_MAP)'));
   assert.ok(lingoPage.includes('bi.pt.label'));
-  assert.ok(lingoPage.includes('speechSynthesis'));
+  assert.ok(lingoPage.includes('playPhrase('));
   assert.ok(lingoPage.includes('Hear EN') && lingoPage.includes('Hear ES'));
 });
 

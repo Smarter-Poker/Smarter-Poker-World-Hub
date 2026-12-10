@@ -52,6 +52,20 @@ export const NARRATION_MANIFEST_PATH = '/academy/voice/';
 const LANGS = new Set(['en', 'es']);
 const langOf = (lang) => (LANGS.has(lang) ? lang : 'en');
 
+/**
+ * Short recordings outside the reader pages, listed in
+ * public/academy/voice/phrases.json as phrases[key][lang] = hash:
+ *   lingo:<slug>       a glossary term and its short definition (the Lingo Vault)
+ *   lingo-term:<slug>  the term alone, in English (the Lingo page's Hear EN)
+ *   lingo-es:<slug>    its Spanish name (the Lingo page's Hear ES)
+ *   dealer:<id>        a dealer callout in the First Night walkthrough
+ */
+export const PHRASE_GROUP = 'phrases';
+export const PHRASE_KINDS = Object.freeze(['lingo', 'lingo-term', 'lingo-es', 'dealer']);
+export function phraseKey(kind, id) {
+  return PHRASE_KINDS.includes(kind) && /^[a-z0-9][a-z0-9-]*$/.test(String(id || '')) ? kind + ':' + id : null;
+}
+
 /** The manifest group of a lesson (phase-1 .. phase-5, course-2), or null. */
 export function narrationGroupFor(lessonId) {
   const id = String(lessonId || '');

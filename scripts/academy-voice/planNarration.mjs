@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildNarrationCatalog, manifestFiles, staleManifests, uniqueRecordings } from './exportNarrationManifest.mjs';
+import { buildAllNarration, staleManifests } from './exportNarrationManifest.mjs';
 import { NARRATION_BASE, VOICE, narrationAudioUrl } from '../../src/lib/academy/narrationScript.mjs';
 
 // About ten minutes of rendering on a four-core runner (measured: one worker
@@ -74,13 +74,12 @@ function setOutput(name, value) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const at = args.indexOf(name); return at === -1 ? fallback : args[at + 1]; };
-  const entries = await buildNarrationCatalog();
-  const stale = staleManifests(manifestFiles(entries));
+  const { files, recordings } = await buildAllNarration();
+  const stale = staleManifests(files);
   if (stale.length) {
     console.error('Academy voice manifests are out of date (' + stale.join(', ') + '). Run node scripts/academy-voice/exportNarrationManifest.mjs');
     process.exit(1);
   }
-  const recordings = uniqueRecordings(entries);
   const probes = await probeRecordings(recordings);
   const missing = probes.filter((probe) => !present(probe));
   const unreachable = probes.filter((probe) => probe.status === 0 || probe.status >= 500);
