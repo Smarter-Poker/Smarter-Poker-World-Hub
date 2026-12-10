@@ -208,7 +208,7 @@ publication, not these registered production roots or their credential store.
   the host load spike, nor replace the required Mac installation/readback.
 - **A completed connection owns no remaining kill callback.** The related
   audit reproduced the same dispatched-timer race in the daily tournament
-  daemon and the maintained series discovery job, after both a successful
+  daemon and the maintained series discovery source, after both a successful
   start and a failed start. Their connection deadlines now retire under a
   lock before returning or cleaning up a failure. The tournament start still
   has its 90-second await limit and 60-second hard-kill grace; discovery still
@@ -218,8 +218,12 @@ publication, not these registered production roots or their credential store.
   build safety gate and `test_series_discovery_handoff.py` in the discovery
   contracts workflow enforce these cases. Install the tournament change with
   `--component tournaments` through the immutable Mac runtime route above.
-  Discovery runs from protected source in the existing
-  `poker-series-auto-pilot.yml` workflow; it is not the local `series` runtime.
+  Discovery is referenced by `poker-series-auto-pilot.yml` and the manual
+  `run_series_pipeline.sh` entrypoint; it is not the local `series` runtime.
+  On 2026-12-10, GitHub reported that workflow as `disabled_manually`, last
+  updated 2026-09-15 at 21:25:28 UTC. Its maintained contracts run in CI, but
+  this source hardening does not establish a production invocation. Preserve
+  that disabled state; do not enable or trigger it as part of this repair.
   Bravo live remains intentionally disabled. No schedule changes are needed.
 - If the previous PokerAtlas cycle confirmed writes or healthy progress, the
   next cycle gets one attempt even when host sleep or the configured backoff
