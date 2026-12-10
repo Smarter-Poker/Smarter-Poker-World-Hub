@@ -396,6 +396,10 @@ test('the reader renders the voice bar on every page and keeps the speech narrat
   assert.match(canvas, /lessonVoiceQueue\(manifest, lessonId, lesson\?\.lang, topics, \(topic\) => buildLessonSpeechText\(topic\)\)/);
   assert.match(canvas, /audio\.onended = next;\s*audio\.onerror = speakInstead;\s*audio\.src = item\.url;/);
   assert.match(canvas, /new SpeechSynthesisUtterance\(text\)/);
+  // lessonVoice.mjs pulls in the activity index; a static import pushes the
+  // course page past its bundle budget, so the reader loads it lazily.
+  assert.doesNotMatch(canvas, /^import [^;]*lessonVoice\.mjs/m);
+  assert.match(canvas, /import\('\.\.\/\.\.\/\.\.\/lib\/academy\/lessonVoice\.mjs'\)/);
   assert.doesNotMatch(canvas, /mythSpeech|trapSpeech|habitSpeech/, 'no robotic voice after the recorded one');
   assert.match(canvas, /\{ rate: 0\.75, label: '0\.75x' \}[\s\S]*\{ rate: 1\.5, label: '1\.5x' \}/);
   const bar = read('src/components/training/academy/LessonVoiceBar.jsx');

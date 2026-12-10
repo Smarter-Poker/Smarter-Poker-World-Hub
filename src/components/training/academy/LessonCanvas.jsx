@@ -48,7 +48,18 @@ import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
-import { cachedVoiceManifest, lessonVoiceQueue, loadVoiceManifest, voiceManifestUrl } from '../../../lib/academy/lessonVoice.mjs';
+// lessonVoice.mjs carries the activity index, so the page loads it lazily, in
+// the chunk the voice bar already loads when a lesson opens. The tap then
+// finds it in voiceModule and starts the audio inside the learner's gesture.
+let voiceModule = null;
+let voiceModuleLoading = null;
+function loadVoiceModule() {
+  if (voiceModule) return Promise.resolve(voiceModule);
+  voiceModuleLoading ||= import('../../../lib/academy/lessonVoice.mjs')
+    .then((module) => { voiceModule = module; return module; })
+    .catch(() => { voiceModuleLoading = null; return null; });
+  return voiceModuleLoading;
+}
 
 // One audio element for the whole-lesson voice-over, kept across lessons, so a
 // browser that unlocked it with the learner's tap lets the Course Audio
@@ -599,6 +610,7 @@ export default function LessonCanvas({
     } catch {
       setSpeechSupported(false);
     }
+    loadVoiceModule();
     const initialNotes = readLessonNotesSafe();
     setBookmarks(readBookmarksSafe());
     setLessonNotes(initialNotes);
@@ -938,8 +950,10 @@ export default function LessonCanvas({
       }
     };
     const topics = progress.completed ? pages : pages.map(topic => (topic === page ? topic : null));
-    const run = (manifest) => {
+    const run = (voice, manifest) => {
       if (seq !== speechSeqRef.current) return;
+      const lessonVoiceQueue = voice ? voice.lessonVoiceQueue : (_m, _id, _lang, list, textFor) =>
+        list.filter((topic) => topic?.kind === 'teaching').map((topic) => ({ url: null, text: textFor(topic) }));
       const queue = lessonVoiceQueue(manifest, lessonId, lesson?.lang, topics, (topic) => buildLessonSpeechText(topic));
       const audio = lessonAudioElement(true);
       const playItem = (index) => {
@@ -980,10 +994,14 @@ export default function LessonCanvas({
     };
     // The page voice bar loads this manifest when the lesson opens, so the
     // tap normally starts audio at once, inside the learner's gesture.
-    const manifestUrl = voiceManifestUrl(lessonId);
-    const cached = manifestUrl ? cachedVoiceManifest(manifestUrl) : null;
-    if (cached || !manifestUrl) run(cached || null);
-    else loadVoiceManifest(manifestUrl).then(run, () => run(null));
+    const start = (voice) => {
+      const manifestUrl = voice ? voice.voiceManifestUrl(lessonId) : null;
+      const cached = manifestUrl ? voice.cachedVoiceManifest(manifestUrl) : null;
+      if (cached || !manifestUrl) run(voice, cached || null);
+      else voice.loadVoiceManifest(manifestUrl).then((manifest) => run(voice, manifest), () => run(voice, null));
+    };
+    if (voiceModule) start(voiceModule);
+    else loadVoiceModule().then(start);
   }
 
   startSpeechRef.current = startSpeechWithRate;
