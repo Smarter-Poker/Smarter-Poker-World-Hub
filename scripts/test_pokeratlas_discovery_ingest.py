@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Behavior tests for fail-closed PokerAtlas discovery and venue ingest."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import json
 import sys

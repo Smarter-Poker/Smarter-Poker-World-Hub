@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the conservative tour-stop scraper contract."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import unittest
 from datetime import date
@@ -10,6 +12,13 @@ import types
 from unittest import mock
 
 import tour_stealth_scraper as scraper
+
+# A test that drives main() with a placeholder key must not leave the real
+# production URL in place: until December 10, 2026 these tests sent their
+# registry PATCHes, scraper_metrics rows and operational alerts to production,
+# where every one answered 401. Port 9 on loopback refuses at once, so the
+# writes fail exactly as a refused write does, on this machine only.
+OFFLINE_SUPABASE_URL = 'http://127.0.0.1:9'
 # These legacy publishers are imported only to exercise their real parser and
 # fail-disabled write guards. Their eager browser/client imports must not turn
 # offline contracts into browser-package installation or credential access.
@@ -682,6 +691,7 @@ class TourSourceContractTests(unittest.TestCase):
             stops = [dict(self.current_stop(), stop_name=value['stop_name']) for value in rows]
             with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
                  mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+                 mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
                  mock.patch.object(scraper, 'load_tours', return_value=[('WPT', 'World Poker Tour', row['source_url'])]), \
                  mock.patch.object(scraper, 'create_session', return_value=session), \
                  mock.patch.object(scraper, 'fetch_page', return_value=('poker schedule ' * 100, 'a' * 64, session, row['source_url'])), \
@@ -716,6 +726,7 @@ class TourSourceContractTests(unittest.TestCase):
         session = mock.Mock()
         with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
              mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
              mock.patch.object(scraper, 'load_tours', return_value=[('WPT', 'World Poker Tour', row['source_url'])]), \
              mock.patch.object(scraper, 'create_session', return_value=session), \
              mock.patch.object(scraper, 'fetch_page', return_value=('poker schedule ' * 100, 'a' * 64, session, row['source_url'])), \
@@ -927,6 +938,7 @@ class TourSourceContractTests(unittest.TestCase):
         heartbeats = []
         with mock.patch.object(sys, "argv", ["tour_stealth_scraper.py"]), \
              mock.patch.object(scraper, "SUPABASE_KEY", "offline-key"), \
+             mock.patch.object(scraper, "SUPABASE_URL", OFFLINE_SUPABASE_URL), \
              mock.patch.object(
                  scraper, "load_tours", return_value=[(
                      "WSOPC", "WSOP Circuit", "https://www.wsop.com/circuit/",
@@ -1113,6 +1125,7 @@ class OfficialSourceParserTests(unittest.TestCase):
                  {'stop_name': 'Main Event 330 - MSPT Festival', 'start': '2099-10-28', 'end': '2099-11-01'}]
         with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
              mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
              mock.patch.object(scraper, 'load_tours', return_value=[('MSPT', 'Mid-States Poker Tour', source)]), \
              mock.patch.object(scraper, 'create_session', return_value=session), \
              mock.patch.object(scraper, 'fetch_page', return_value=('poker schedule ' * 100, 'a' * 64, session, source)), \
@@ -1199,6 +1212,7 @@ class ARunReportsTheRuntimeNotEachSiteTests(unittest.TestCase):
         session, heartbeats, registry = mock.Mock(), [], []
         with mock.patch.object(sys, 'argv', ['tour_stealth_scraper.py']), \
              mock.patch.object(scraper, 'SUPABASE_KEY', 'offline-key'), \
+             mock.patch.object(scraper, 'SUPABASE_URL', OFFLINE_SUPABASE_URL), \
              mock.patch.object(scraper, 'load_tours', return_value=tours), \
              mock.patch.object(scraper, 'create_session', return_value=session), \
              mock.patch.object(scraper, 'fetch_page', side_effect=lambda _session, u: (fetch(u)[0], 'a' * 64, session, u)), \
@@ -1309,6 +1323,7 @@ class WsopScheduleCardTests(unittest.TestCase):
         lines, registry_updates = [], []
         with mock.patch.object(sys, "argv", ["tour_stealth_scraper.py"]), \
              mock.patch.object(scraper, "SUPABASE_KEY", "offline-key"), \
+             mock.patch.object(scraper, "SUPABASE_URL", OFFLINE_SUPABASE_URL), \
              mock.patch.object(scraper, "load_tours", return_value=[("WSOP", "World Series of Poker", self.URL)]), \
              mock.patch.object(scraper, "create_session", return_value=session), \
              mock.patch.object(scraper, "fetch_page", return_value=(page, "a" * 64, session, self.URL)), \

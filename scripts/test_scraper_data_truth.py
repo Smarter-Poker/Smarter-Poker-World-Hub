@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Executable behavior tests for scraper data-truth contracts."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import unittest
 

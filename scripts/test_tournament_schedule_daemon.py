@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Offline regression checks for the daily tournament generic fallback."""
-
 from __future__ import annotations
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import importlib.util
 import io

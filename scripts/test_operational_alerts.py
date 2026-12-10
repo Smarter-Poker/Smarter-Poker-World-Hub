@@ -4,6 +4,8 @@ Real modules and a real loopback HTTP recorder. Nothing here can reach
 production: the transport is wrapped so any URL other than this test's
 loopback server fails the test before a connection is made.
 """
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 import contextlib
 import hashlib
 import http.server

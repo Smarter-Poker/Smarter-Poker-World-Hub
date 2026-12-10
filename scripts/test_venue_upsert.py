@@ -5,6 +5,8 @@ Austin's address and city, and other casinos' contact details on 25 venues.
 The upsert helper matched an existing venue by name prefix alone and then
 overwrote every field. These tests pin the replacement rules.
 """
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 import io
 import json
 import os

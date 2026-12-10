@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Disposable-PostgreSQL contracts for the Home Games membership migration."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import concurrent.futures
 import json

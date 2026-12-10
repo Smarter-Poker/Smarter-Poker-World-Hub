@@ -1,4 +1,6 @@
 """Both maintenance helpers must require externally supplied proxy credentials."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 from contextlib import redirect_stderr, redirect_stdout
 import io

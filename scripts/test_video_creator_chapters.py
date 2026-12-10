@@ -2,6 +2,8 @@
 
 Run: python3 scripts/test_video_creator_chapters.py -v
 """
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 import importlib.util
 import re
 import unittest

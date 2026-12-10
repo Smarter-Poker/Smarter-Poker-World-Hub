@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the discovery database-to-master handoff without network or writes."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 import json
 import os
 import tempfile

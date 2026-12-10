@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Offline contract tests for live series discovery and source quarantine."""
+import offline_test_network  # noqa: E402  every scripts/test_*.py stays off the network
+offline_test_network.install()
 
 import io
 import json
@@ -13,9 +15,17 @@ from unittest import mock
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "offline-test-key")
+# Always the placeholder, never a key the shell happens to hold: with the real
+# service key in the environment these tests would write fixture rows into
+# production. And never the production URL: until December 10, 2026 the
+# daemon and reconciliation tests sent scraper_metrics POSTs and poker_events
+# reads to production, where each answered 401. Port 9 on loopback refuses at
+# once, so those calls fail as a refused call does, on this machine only.
+os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "offline-test-key"
+OFFLINE_SUPABASE_URL = "http://127.0.0.1:9"
 
 import poker_series_scraper as scraper  # noqa: E402
+scraper.SUPABASE_URL = OFFLINE_SUPABASE_URL
 from poker_series_scraper import (  # noqa: E402
     build_series_parent_record,
     build_series_parent_refresh_patch,
