@@ -9,6 +9,25 @@ import { resendApiKey, resendFrom } from './email/resendAccount.mjs';
 
 const resend = new Resend(resendApiKey());
 
+// [2026-12-10] Everything a player typed is escaped before it goes into the
+// staff email. subject, description and the display name used to be placed in
+// the HTML as typed, so a ticket could carry its own markup (a fake sign-in
+// link, a tracking image) into the support inbox. Priority is one of three
+// words or it is 'medium'.
+const TICKET_PRIORITIES = ['low', 'medium', 'high'];
+export function ticketPriority(value) {
+    const word = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    return TICKET_PRIORITIES.includes(word) ? word : 'medium';
+}
+export function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#x27;');
+}
+
 /**
  * Send support ticket notification email
  */
@@ -19,9 +38,10 @@ export async function sendTicketNotification({
     userName,
     subject,
     description,
-    priority,
+    priority: rawPriority,
     conversationId
 }) {
+    const priority = ticketPriority(rawPriority);
     try {
         const { data, error } = await resend.emails.send({
             from: resendFrom('Live Help <support@smarter.poker>'),
@@ -58,27 +78,27 @@ export async function sendTicketNotification({
                         
                         <div class="field">
                             <div class="label">Ticket ID</div>
-                            <div class="value"><code>${ticketId}</code></div>
+                            <div class="value"><code>${escapeHtml(ticketId)}</code></div>
                         </div>
                         
                         <div class="field">
                             <div class="label">User</div>
-                            <div class="value">${userName} (${userEmail})</div>
+                            <div class="value">${escapeHtml(userName)} (${escapeHtml(userEmail)})</div>
                         </div>
                         
                         <div class="field">
                             <div class="label">User ID</div>
-                            <div class="value"><code>${userId}</code></div>
+                            <div class="value"><code>${escapeHtml(userId)}</code></div>
                         </div>
                         
                         <div class="field">
                             <div class="label">Subject</div>
-                            <div class="value"><strong>${subject}</strong></div>
+                            <div class="value"><strong>${escapeHtml(subject)}</strong></div>
                         </div>
                         
                         <div class="description">
                             <div class="label">Description</div>
-                            <div class="value">${description.replace(/\n/g, '<br>')}</div>
+                            <div class="value">${escapeHtml(description).replace(/\n/g, '<br>')}</div>
                         </div>
                         
                         <div class="footer">
@@ -91,7 +111,7 @@ export async function sendTicketNotification({
                                      identifiers are kept as text, which is what staff can
                                      actually search on; make them links again in the change
                                      that builds those pages. -->
-                                Ticket <strong>${ticketId}</strong>${conversationId ? ` &middot; Conversation <strong>${conversationId}</strong>` : ''}
+                                Ticket <strong>${escapeHtml(ticketId)}</strong>${conversationId ? ` &middot; Conversation <strong>${escapeHtml(conversationId)}</strong>` : ''}
                             </p>
                             <p>This ticket was created via the Live Help system at ${new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })} CST</p>
                         </div>
@@ -150,19 +170,19 @@ export async function sendTicketStatusUpdate({
                     <div class="container">
                         <div class="header">
                             <h1>📬 Support Ticket Update</h1>
-                            <span class="status">${status}</span>
+                            <span class="status">${escapeHtml(status)}</span>
                         </div>
                         
-                        <p>Hi ${userName},</p>
+                        <p>Hi ${escapeHtml(userName)},</p>
                         <p>Your Support Ticket Has Been Updated:</p>
                         
-                        <p><strong>Subject:</strong> ${subject}</p>
-                        <p><strong>Ticket ID:</strong> <code>${ticketId.slice(0, 8)}</code></p>
+                        <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
+                        <p><strong>Ticket ID:</strong> <code>${escapeHtml(String(ticketId).slice(0, 8))}</code></p>
                         
                         ${responseMessage ? `
                             <div class="message">
                                 <p><strong>Response From Support Team:</strong></p>
-                                <p>${responseMessage.replace(/\n/g, '<br>')}</p>
+                                <p>${escapeHtml(responseMessage).replace(/\n/g, '<br>')}</p>
                             </div>
                         ` : ''}
                         

@@ -23,6 +23,7 @@
  */
 import { createClient } from "../../../src/lib/supabaseServerClient";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -43,7 +44,6 @@ function getSupabase() {
 
 // Provider-specific signature checks. Returns { ok, payload } or { ok: false, error }.
 function verifyStub(req) {
-    const auth = req.headers.authorization;
     const secret = process.env.KYC_WEBHOOK_SECRET;
     if (!secret) {
         return {
@@ -51,7 +51,8 @@ function verifyStub(req) {
             error: "KYC_WEBHOOK_SECRET not configured"
         };
     }
-    if (auth !== `Bearer ${secret}`) {
+    // [2026-12-10] Constant-time compare (authorizedAlert). Was `!==`.
+    if (!authorizedAlert(req, secret)) {
         return { ok: false, error: "Unauthorized" };
     }
     return {

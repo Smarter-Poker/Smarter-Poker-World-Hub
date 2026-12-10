@@ -25,6 +25,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecard.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
@@ -43,8 +44,8 @@ async function handler(req, res) {
         }
 
         // ── Gate ───────────────────────────────────────────────────────────
-        const envSecret = process.env.ADMIN_ROUTE_SECRET;
-        const hasAdminSecret = !!envSecret && req.headers['x-admin-secret'] === envSecret;
+        // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+        const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
 
         if (!hasAdminSecret) {
             const auth = req.headers.authorization;
