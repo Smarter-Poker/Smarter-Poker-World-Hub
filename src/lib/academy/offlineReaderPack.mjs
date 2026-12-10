@@ -102,6 +102,14 @@ function mimeFor(path) {
   return /image\//;
 }
 
+/** The manifest names the header settings menu chunks, and every one of them is saved with the chapter. */
+export function hasHeaderSettingsAssets(manifest) {
+  const settings = manifest?.headerSettings;
+  if (!Array.isArray(settings) || !settings.length || !Array.isArray(manifest.assets)) return false;
+  const assets = new Set(manifest.assets);
+  return settings.every(path => typeof path === 'string' && path.startsWith('/_next/static/') && assets.has(path));
+}
+
 export async function downloadReaderPack(phaseId, lessons) {
   if (!validPackLessons(phaseId, lessons)) throw new Error('Chapter Content Is Incomplete');
   if (!await currentReaderWorker()) throw new Error('Offline Reader Is Not Available On This Device Yet');
@@ -113,6 +121,10 @@ export async function downloadReaderPack(phaseId, lessons) {
   const manifest = await (await fetchPublic(manifestUrl, /json/)).json();
   if (manifest.buildId !== buildId || !Array.isArray(manifest.assets) || !manifest.assets.length ||
       manifest.assets.some(path => !path.startsWith('/_next/static/'))) throw new Error('Academy Build Changed. Reload And Retry.');
+  // The shared header menu carries the Academy language and course settings.
+  // Its deferred chunks are saved with every chapter so the settings still
+  // open after a cold offline reopen; a build without them is not offline-ready.
+  if (!hasHeaderSettingsAssets(manifest)) throw new Error('Academy Settings Menu Is Missing From This Build. Reload And Retry.');
 
   const urls = new Set();
   const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), '/images/smarterdesign/chrome-readout.webp']);
@@ -160,13 +172,19 @@ export async function downloadReaderPack(phaseId, lessons) {
   const files = [...urls];
   const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
   if (files.some(path => !keys.has(path))) throw new Error('One Or More Chapter Files Were Evicted');
-  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files };
+  const receipt = { version: 2, cacheName, buildId, phaseId, savedAt: Date.now(), lessonCount: 20, files,
+    headerSettingsFiles: [...manifest.headerSettings] };
   await cache.put(readyKey, new Response(JSON.stringify({ savedAt: receipt.savedAt })));
   return receipt;
 }
 
 export async function verifyReaderFiles(receipt) {
   if (receipt?.version !== 2 || !receipt.files?.length || !await caches.has(receipt.cacheName)) return false;
+  // A chapter saved before the header settings menu was part of the pack
+  // cannot open the Academy settings offline: it reads as not downloaded and
+  // one tap saves it again with the menu.
+  const settings = receipt.headerSettingsFiles;
+  if (!Array.isArray(settings) || !settings.length || settings.some(path => !receipt.files.includes(path))) return false;
   const cache = await caches.open(receipt.cacheName);
   const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname + new URL(request.url).search));
   return keys.has(readyKey) && receipt.files.every(path => keys.has(path));
