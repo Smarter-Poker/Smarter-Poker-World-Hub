@@ -24,7 +24,10 @@ import { AUTHORED_ACTIVITIES as PHASE_3 } from './authored-phase-3.mjs';
 import { AUTHORED_ACTIVITIES as PHASE_4 } from './authored-phase-4.mjs';
 import { AUTHORED_ACTIVITIES as PHASE_5 } from './authored-phase-5.mjs';
 import { AUTHORED_ACTIVITIES as COURSE_2 } from './authored-course-2.mjs';
-import { lessonIdForTopic, topicForLessonId } from '../lessonRegistry.mjs';
+import { authoredKeyFor, lessonIdForAuthoredKey } from './authoredKey.mjs';
+import { setAuthoredActivityResolver } from '../../../components/training/academy/teachingPageActivities.mjs';
+
+export { authoredKeyFor, lessonIdForAuthoredKey };
 
 export const AUTHORED_ACTIVITY_GROUPS = Object.freeze({
   'phase-1': PHASE_1 || {},
@@ -36,20 +39,6 @@ export const AUTHORED_ACTIVITY_GROUPS = Object.freeze({
 });
 
 export const AUTHORED_ACTIVITY_TYPES = Object.freeze(['choice', 'multi', 'order', 'truefalse', 'scenario']);
-
-/** The key an authored file uses for a lesson: its topic in Course 1, its id in Course 2. */
-export function authoredKeyFor(lessonId) {
-  const id = String(lessonId || '');
-  if (id.startsWith('lesson-c2-')) return id;
-  return topicForLessonId(id) || null;
-}
-
-/** The lesson id an authored file key names, or null. */
-export function lessonIdForAuthoredKey(key) {
-  const text = String(key || '');
-  if (text.startsWith('lesson-c2-')) return text;
-  return lessonIdForTopic(text) || null;
-}
 
 /** The group a lesson's authored activities live in, or null. */
 export function authoredGroupFor(lessonId) {
@@ -78,3 +67,17 @@ export function authoredActivityFor(lessonId, pageIndex, lang = 'en') {
   if (entry[language]) return entry[language];
   return group === 'course-2' ? entry.en || null : null;
 }
+
+/** Every authored page of one lesson: { pageIndex: { en, es } }, or null. */
+export function authoredEntriesFor(lessonId) {
+  const key = authoredKeyFor(lessonId);
+  if (!key) return null;
+  const groups = String(lessonId).startsWith('lesson-c2-') ? ['course-2'] : ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
+  const owner = groups.find((name) => AUTHORED_ACTIVITY_GROUPS[name]?.[key]);
+  return owner ? AUTHORED_ACTIVITY_GROUPS[owner][key] : null;
+}
+
+// Node callers (tests, the export script, the validator) read the authored
+// files directly. The reader never imports this module: it fetches one
+// lesson's file from public/academy/activities and passes it in.
+setAuthoredActivityResolver(authoredEntriesFor);

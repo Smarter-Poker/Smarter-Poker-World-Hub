@@ -5,7 +5,7 @@ async function academyReaderOfflineFallback({ request }) {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return undefined;
   const isDocument = /^\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\/?$/.test(url.pathname);
   const isData = /^\/_next\/data\/[^/]+\/hub\/(?:poker-academy|training\/academy(?:\/phase-[1-5]\/course-[1-5]-[1-4])?)\.json$/.test(url.pathname);
-  const isMedia = /^\/academy\/(?:clips|foundations|course2)\//.test(url.pathname);
+  const isMedia = /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname);
   if (!isDocument && !isData && !isMedia && !/^\/(?:_next\/(?:static\/|image$)|images\/|cards\/|fonts\/|hub\/club-arena\/cards\/)/.test(url.pathname)) return undefined;
   if (isMedia) {
     // Lesson videos, posters, captions and transcripts: the phase video cache,

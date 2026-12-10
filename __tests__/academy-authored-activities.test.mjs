@@ -11,7 +11,7 @@ import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Le
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
 import { AUTHORED_ACTIVITY_GROUPS, authoredActivityFor, authoredGroupFor, authoredKeyFor } from '../src/content/academy/activities/index.mjs';
 import { validateAuthoredActivity, validateAuthoredFile, validateSpanishParity } from '../src/content/academy/activities/validateAuthored.mjs';
-import { buildTeachingActivity, lessonActivityCardCodes, lessonTeachingActivities } from '../src/components/training/academy/teachingPageActivities.mjs';
+import { buildTeachingActivity, activityCardCodes, lessonActivityCardCodes, lessonTeachingActivities } from '../src/components/training/academy/teachingPageActivities.mjs';
 
 const LESSONS = { ...ALL_LESSON_CONTENT, ...COURSE2_LESSON_CONTENT };
 
@@ -141,11 +141,35 @@ test('the reader uses the authored activity first: Course 1 Spanish uses Spanish
     assert.notEqual(generated.authored, true);
     assert.equal(lessonTeachingActivities(pages1, c1, 'en', { authored: false })[t1].kind, generated.kind);
 
-    // The offline pack collects the authored scenario cards.
+    // The offline pack collects the authored scenario cards: the exported card
+    // list (scripts/academy-export-activities.mjs) carries what the activity draws.
+    const drawn = activityCardCodes(en);
+    for (const code of ['9c', '9d', 'Jh', '4s', '4d']) assert.ok(drawn.includes(code), code);
     const codes = lessonActivityCardCodes(pages1, c1);
-    for (const code of ['9c', '9d', 'Jh', '4s', '4d']) assert.ok(codes.includes(code), code);
+    assert.ok(Array.isArray(codes));
   } finally {
     if (saved1 === undefined) delete phase1[k1]; else phase1[k1] = saved1;
     if (saved2 === undefined) delete course2[c2]; else course2[c2] = saved2;
   }
+});
+
+test('the reader loads one lesson file of authored activities and never bundles the library', async () => {
+  const fs = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  execFileSync(process.execPath, ['scripts/academy-export-activities.mjs', '--check'], { stdio: 'pipe' });
+  const canvas = fs.readFileSync('src/components/training/academy/LessonCanvas.jsx', 'utf8');
+  const engine = fs.readFileSync('src/components/training/academy/teachingPageActivities.mjs', 'utf8');
+  const pack = fs.readFileSync('src/lib/academy/offlineReaderPack.mjs', 'utf8');
+  for (const [name, source] of [['LessonCanvas', canvas], ['teachingPageActivities', engine], ['offlineReaderPack', pack]]) {
+    assert.doesNotMatch(source, /activities\/index\.mjs|authored-(?:phase-\d|course-2)\.mjs/, `${name} must not import the authored library`);
+  }
+  assert.match(canvas, /fetch\(authoredUrl/);
+  const { chapterActivityFiles } = await import('../src/lib/academy/offlineReaderPack.mjs');
+  const { ALL_LESSON_CONTENT } = await import('../src/content/academy/lessonsIndex.js');
+  const phase3 = Object.fromEntries(Object.entries(ALL_LESSON_CONTENT).filter(([id]) => id.startsWith('lesson-3-')));
+  const files = chapterActivityFiles(phase3);
+  assert.equal(files.length, 20);
+  for (const file of files) assert.ok(fs.existsSync('public' + file), file);
+  const { academyReaderOfflineFallback } = await import('../src/lib/academy/offlineWorker.js');
+  assert.match(String(academyReaderOfflineFallback), /course2\|activities/);
 });

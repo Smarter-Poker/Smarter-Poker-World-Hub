@@ -2247,7 +2247,8 @@ test('short teaching pages scale into spare phone space and dense capstone pages
   await page.setViewportSize({ width: 320, height: 568 });
   const lateLesson = base + '/phase-5/course-5-4?lesson=' + capstone;
   await gotoReady(page, lateLesson + '&step=3');
-  const formula = lessonReader(page).getByText(/12 of 46 unseen cards/i);
+  // The page's own worked formula, not the activity options that reuse it.
+  const formula = lessonReader(page).locator('figcaption').getByText(/12 of 46 unseen cards/i);
   await expect(formula).toBeVisible();
   await formula.scrollIntoViewIfNeeded();
   await expect(formula).toBeInViewport();

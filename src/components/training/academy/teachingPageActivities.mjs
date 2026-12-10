@@ -25,7 +25,25 @@
 
 import { evaluateBestHand, evaluateFiveCards, normalizeCardCode, resolveShowdown } from '../../../lib/academy/showdownEvaluator.js';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
-import { authoredActivityFor } from '../../../content/academy/activities/index.mjs';
+import { AUTHORED_ACTIVITY_CARDS } from '../../../content/academy/activities/authoredActivityCards.mjs';
+import { authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
+
+// Node callers register the full authored library (the activities index). The
+// reader passes one lesson's fetched entries instead, so the library never
+// enters a page bundle.
+let authoredResolver = null;
+export function setAuthoredActivityResolver(resolver) {
+  authoredResolver = typeof resolver === 'function' ? resolver : null;
+}
+
+/** One page's authored activity in a language from a lesson's entries. Course 2 has no Spanish edition, so it falls back to English. */
+export function authoredActivityFromEntries(entries, lessonId, pageIndex, lang = 'en') {
+  const entry = entries && typeof entries === 'object' ? entries[String(pageIndex)] : null;
+  if (!entry || typeof entry !== 'object') return null;
+  const language = lang === 'es' ? 'es' : 'en';
+  if (entry[language]) return entry[language];
+  return String(lessonId || '').startsWith('lesson-c2-') ? entry.en || null : null;
+}
 
 const SUIT_SYMBOL = Object.freeze({ s: '♠', h: '♥', d: '♦', c: '♣' });
 const RANK_ORDER = '23456789TJQKA';
@@ -721,13 +739,14 @@ export function authoredTeachingActivity(raw, base) {
  * language; `lang` picks the activity text. A hand-authored activity for the
  * page wins over the generated one unless `authored: false`.
  */
-export function buildTeachingActivity(pages, pageIndex, { lessonId, lang = 'en', authored = true } = {}) {
+export function buildTeachingActivity(pages, pageIndex, { lessonId, lang = 'en', authored = true, entries } = {}) {
   const page = pages?.[pageIndex];
   if (!page || page.kind !== 'teaching') return null;
   const language = lang === 'es' ? 'es' : 'en';
   const base = { id: `${lessonId}:page-${pageIndex + 1}`, lang: language };
   if (authored) {
-    const own = authoredTeachingActivity(authoredActivityFor(lessonId, pageIndex, language), base);
+    const lessonEntries = entries !== undefined ? entries : authoredResolver?.(lessonId);
+    const own = authoredTeachingActivity(authoredActivityFromEntries(lessonEntries, lessonId, pageIndex, language), base);
     if (own) return own;
   }
   const builders = [
@@ -795,9 +814,8 @@ export function activityCardCodes(activity) {
 export function lessonActivityCardCodes(pages, lessonId) {
   const codes = [];
   for (const lang of ['en', 'es']) {
-    for (const authored of [true, false]) {
-      for (const activity of lessonTeachingActivities(pages, lessonId, lang, { authored })) codes.push(...activityCardCodes(activity));
-    }
+    for (const activity of lessonTeachingActivities(pages, lessonId, lang, { authored: false })) codes.push(...activityCardCodes(activity));
   }
+  codes.push(...(AUTHORED_ACTIVITY_CARDS[authoredKeyFor(lessonId)] || []));
   return uniqueCodes(codes);
 }

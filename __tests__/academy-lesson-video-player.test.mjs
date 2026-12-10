@@ -500,7 +500,7 @@ test('a saved chapter receipt includes its lesson media, fetched with the right 
   });
   const receipt = await downloadReaderPack(phase, lessons);
   const media = lessonMediaFiles(lessons);
-  assert.deepEqual(receipt.mediaFiles, media);
+  assert.deepEqual(receipt.mediaFiles.filter((file) => !file.startsWith('/academy/activities/')), media);
   for (const file of media) {
     assert.ok(receipt.files.includes(file), `${file} is in the receipt`);
     assert.ok(cache.store.has(file), `${file} is saved`);
@@ -607,7 +607,7 @@ test('the worker serves media from the phase video cache or a completed chapter 
 
 test('the root worker routes every Academy media folder to the offline fallback', () => {
   const config = read('next.config.js');
-  assert.match(config, /sameOrigin && \/\^\\\/academy\\\/\(\?:clips\|foundations\|course2\)\\\/\/\.test\(url\.pathname\)/);
+  assert.match(config, /sameOrigin && \/\^\\\/academy\\\/\(\?:clips\|foundations\|course2\|activities\)\\\/\/\.test\(url\.pathname\)/);
   assert.ok(foundationClipMedia('deal', 'Deal').src === '/academy/foundations/deal.mp4');
   assert.equal(foundationClipMedia('../x'), null);
 });

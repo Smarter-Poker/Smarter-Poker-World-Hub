@@ -385,7 +385,7 @@ test('the offline chapter pack holds every card face an activity draws, in both 
 test('the reader renders the activity on teaching pages and the component is accessible', () => {
   const canvas = read(A + 'LessonCanvas.jsx');
   assert.match(canvas, /import AcademyPageActivity from '\.\/AcademyPageActivity';/, 'statically imported, so it is in the offline reader bundle');
-  assert.match(canvas, /lessonTeachingActivities\(pages, lesson\?\.id, lesson\?\.lang === 'es' \? 'es' : 'en'\)/);
+  assert.match(canvas, /lessonTeachingActivities\(pages, lesson\?\.id, lesson\?\.lang === 'es' \? 'es' : 'en', \{ entries: authoredEntries \}\)/);
   assert.match(canvas, /page\.kind === 'teaching' && pageActivities\[pageNumber - 1\] &&\s*<AcademyPageActivity key=\{pageActivities\[pageNumber - 1\]\.id\}/);
 
   const view = read(A + 'AcademyPageActivity.jsx');

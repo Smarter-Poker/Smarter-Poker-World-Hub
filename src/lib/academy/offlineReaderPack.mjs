@@ -2,6 +2,18 @@ import { buildLessonReaderPages } from '../../components/training/academy/lesson
 import { lessonActivityCardCodes } from '../../components/training/academy/teachingPageActivities.mjs';
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
 import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
+import { authoredActivityUrl, authoredKeyFor } from '../../content/academy/activities/authoredKey.mjs';
+import { AUTHORED_ACTIVITY_CARDS } from '../../content/academy/activities/authoredActivityCards.mjs';
+
+/** The authored activity files of a chapter's lessons, saved with the chapter so its activities work offline. */
+export function chapterActivityFiles(lessons) {
+  const files = new Set();
+  for (const lesson of Object.values(lessons || {})) {
+    const key = authoredKeyFor(lesson?.id);
+    if (key && AUTHORED_ACTIVITY_CARDS[key]) files.add(authoredActivityUrl(key));
+  }
+  return [...files].sort();
+}
 
 const suits = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 const readyKey = '/__academy_offline_ready__';
@@ -107,7 +119,7 @@ async function parallel(items, fn) {
 }
 
 function mimeFor(path) {
-  if (/^\/academy\/(?:foundations|clips|course2)\//.test(path)) return mediaTypeFor(path);
+  if (/^\/academy\/(?:foundations|clips|course2|activities)\//.test(path)) return mediaTypeFor(path);
   if (/\.js(?:\?|$)/i.test(path)) return /javascript/;
   if (/\.css(?:\?|$)/i.test(path)) return /text\/css/;
   if (/\.(?:woff2?|ttf)(?:\?|$)/i.test(path)) return /font|octet-stream/;
@@ -141,7 +153,7 @@ export async function downloadReaderPack(phaseId, lessons) {
   const urls = new Set();
   // Lesson videos, posters, captions and transcripts are saved with the pages,
   // so the reader plays them offline; the worker answers seeks with ranges.
-  const mediaFiles = lessonMediaFiles(lessons);
+  const mediaFiles = [...lessonMediaFiles(lessons), ...chapterActivityFiles(lessons)];
   const assets = new Set([...manifest.assets, ...chapterCardAssets(lessons), ...mediaFiles, '/images/smarterdesign/chrome-readout.webp']);
   const courses = [1,2,3,4].map(n => '/hub/training/academy/' + phaseId + '/course-' + phaseId.at(-1) + '-' + n);
   const routes = ['/hub/poker-academy', '/hub/training/academy', ...courses];

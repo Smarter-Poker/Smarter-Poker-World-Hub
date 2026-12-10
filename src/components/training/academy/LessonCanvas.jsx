@@ -30,6 +30,8 @@ import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
 import { lessonTeachingActivities } from './teachingPageActivities.mjs';
+import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
+import { AUTHORED_ACTIVITY_CARDS } from '../../../content/academy/activities/authoredActivityCards.mjs';
 import AcademyPageActivity from './AcademyPageActivity';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import useReaderTextFit from './useReaderTextFit';
@@ -436,8 +438,30 @@ export default function LessonCanvas({
   const [lingoLookup, setLingoLookup] = useState(null);
   const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
   // One interactive activity per teaching page, in the lesson's text language.
-  const pageActivities = useMemo(() => lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en'),
-    [pages, lesson?.id, lesson?.lang]);
+  // The hand-authored activities for this lesson load from their own small
+  // file (saved with an offline chapter); until it answers, the page shows no
+  // activity, and if it cannot load, the page's generated activity is used.
+  const authoredKey = authoredKeyFor(lesson?.id);
+  const authoredUrl = authoredKey && AUTHORED_ACTIVITY_CARDS[authoredKey] ? authoredActivityUrl(authoredKey) : null;
+  const [authored, setAuthored] = useState({ url: null, entries: null, done: false });
+  useEffect(() => {
+    if (!authoredUrl) return undefined;
+    let live = true;
+    fetch(authoredUrl, { credentials: 'same-origin' })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then(data => {
+        if (!live) return;
+        const entries = data && data.key === authoredKey && data.pages && typeof data.pages === 'object' ? data.pages : null;
+        setAuthored({ url: authoredUrl, entries, done: true });
+      });
+    return () => { live = false; };
+  }, [authoredUrl, authoredKey]);
+  const authoredReady = !authoredUrl || (authored.url === authoredUrl && authored.done);
+  const authoredEntries = authoredReady && authoredUrl ? authored.entries : null;
+  const pageActivities = useMemo(() => (authoredReady
+    ? lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en', { entries: authoredEntries })
+    : []), [pages, lesson?.id, lesson?.lang, authoredReady, authoredEntries]);
   // Lesson score for the page activities: the first answer to each activity
   // counts. Kept only in this component's state for the session, never stored.
   const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
