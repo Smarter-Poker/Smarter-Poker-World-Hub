@@ -1,5 +1,5 @@
 /**
- * Server-Side Commercial 44-Page PDF Builder for Smarter.Poker Magazine
+ * Server-Side Commercial 48-Page PDF Builder for Smarter.Poker Magazine
  *
  * Builds an exact `8.375in x 10.875in` multi-page Vanguard edition PDF (`%PDF-1.x`)
  * using `jspdf` and pure-vector ISO/IEC 18004 QR matrices from `qrcode/lib/core/qrcode.js`.
@@ -148,6 +148,37 @@ export function isAllowedMagazineAssetImageUrl(rawUrl) {
     }
 }
 
+const SPOTLIGHT_SCREENSHOT_PATH = /^\/images\/magazine\/spotlight\/[a-z0-9-]+\.(?:webp|jpg)$/;
+
+/**
+ * The Feature Spotlight screenshots are site art committed under
+ * public/images/magazine/spotlight, each with a JPEG twin for print. Only
+ * that folder on the magazine's own site origin is ever fetched.
+ */
+export function isAllowedSpotlightScreenshotUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return false;
+    try {
+        const parsed = new URL(clean);
+        const site = new URL(MAGAZINE_SITE_URL);
+        if (parsed.protocol !== 'https:') return false;
+        if (parsed.hostname.toLowerCase() !== site.hostname.toLowerCase()) return false;
+        if (parsed.search || parsed.hash || parsed.pathname.includes('..')) return false;
+        return /^\/images\/magazine\/spotlight\/[a-z0-9-]+\.jpg$/.test(parsed.pathname);
+    } catch {
+        return false;
+    }
+}
+
+/** The print (JPEG) URL of a Feature Spotlight page's screenshot, or ''. */
+export function pdfSpotlightScreenshotUrl(page) {
+    if (!page || String(page.kind || '') !== 'feature_spotlight') return '';
+    const path = String(page.imageUrl || '').trim();
+    if (!SPOTLIGHT_SCREENSHOT_PATH.test(path)) return '';
+    const url = buildDefaultUrl(path.replace(/\.webp$/, '.jpg'));
+    return isAllowedSpotlightScreenshotUrl(url) ? url : '';
+}
+
 /**
  * Reads the pixel size from a JPEG's start-of-frame marker, so a photo is placed
  * at its own shape and never stretched. Returns null when no frame header is found.
@@ -203,7 +234,10 @@ export function pdfPagePhotoUrl(page) {
  * Returns a Map of url to { dataUri, width, height }.
  */
 export async function fetchMagazinePagePhotos(pages, fetchImpl = fetch, concurrency = 6) {
-    const urls = [...new Set((Array.isArray(pages) ? pages : []).map(pdfPagePhotoUrl).filter(Boolean))];
+    const list = Array.isArray(pages) ? pages : [];
+    const urls = [
+        ...new Set([...list.map(pdfPagePhotoUrl), ...list.map(pdfSpotlightScreenshotUrl)].filter(Boolean)),
+    ];
     const out = new Map();
     let next = 0;
     const worker = async () => {
@@ -243,7 +277,8 @@ function drawPhotoCover(doc, img, x, y, w, h) {
 }
 
 async function fetchAllowlistedJpegDataUri(rawUrl, fetchImpl = fetch) {
-    if (!isAllowedMagazineAssetImageUrl(rawUrl) || typeof fetchImpl !== 'function') {
+    const allowed = isAllowedMagazineAssetImageUrl(rawUrl) || isAllowedSpotlightScreenshotUrl(rawUrl);
+    if (!allowed || typeof fetchImpl !== 'function') {
         return null;
     }
     const controller = new AbortController();
@@ -973,6 +1008,228 @@ function renderQuizPdfPage(doc, page, issueMeta) {
     });
 }
 
+/**
+ * Feature Spotlight. The intro page sets the app screenshot in a phone frame
+ * beside what the feature does and its facts; the how-to page is the four
+ * numbered steps (the shared list renderer prints those).
+ */
+function renderFeatureSpotlightIntroPdfPage(doc, page, issueMeta, screenshot = null) {
+    drawInteriorChrome(doc, page, issueMeta, false);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    setTextRgb(doc, RGB.tealInk);
+    doc.text(toPdfSafeText(page?.kicker, 'Feature Spotlight').toUpperCase(), MARGIN_X, 0.82);
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(18);
+    setTextRgb(doc, RGB.obsidian);
+    let y = drawWrappedLines(doc, toPdfSafeText(page?.headline, MAGAZINE_MASTHEAD), MARGIN_X, 1.12, CONTENT_W, 0.26, 3);
+
+    if (page?.subheadline) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.8);
+        setTextRgb(doc, RGB.slateBody);
+        y = drawWrappedLines(doc, page.subheadline, MARGIN_X, y + 0.06, CONTENT_W, 0.17, 3);
+    }
+    y += 0.24;
+
+    const phoneW = 2.45;
+    let copyX = MARGIN_X;
+    let copyW = CONTENT_W;
+    if (screenshot && screenshot.width > 0 && screenshot.height > 0) {
+        const pad = 0.07;
+        const imgW = phoneW - pad * 2;
+        const imgH = Math.min(imgW * (screenshot.height / screenshot.width), 4.6);
+        setFill(doc, RGB.navyDark);
+        doc.roundedRect(MARGIN_X, y, phoneW, imgH + pad * 2, 0.2, 0.2, 'F');
+        try {
+            drawPhotoCover(doc, screenshot, MARGIN_X + pad, y + pad, imgW, imgH);
+        } catch {
+            // A screenshot that will not decode leaves an empty frame, never a broken page.
+        }
+        const caption = toPdfSafeText(page?.imageCaption);
+        if (caption) {
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(7.2);
+            setTextRgb(doc, RGB.slateBody);
+            drawWrappedLines(doc, caption, MARGIN_X, y + imgH + pad * 2 + 0.16, phoneW, 0.12, 3);
+        }
+        copyX = MARGIN_X + phoneW + 0.3;
+        copyW = CONTENT_W - phoneW - 0.3;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    setTextRgb(doc, RGB.blueInk);
+    doc.text('WHAT IT DOES', copyX, y + 0.1);
+    let cy = y + 0.32;
+    doc.setFont('times', 'normal');
+    doc.setFontSize(10.6);
+    setTextRgb(doc, RGB.slateInk);
+    const paragraphs = Array.isArray(page?.paragraphs) ? page.paragraphs : [];
+    for (const para of paragraphs.slice(0, 3)) {
+        cy = drawWrappedLines(doc, para, copyX, cy, copyW, 0.19, 9) + 0.14;
+    }
+
+    const stats = Array.isArray(page?.stats) ? page.stats.slice(0, 3) : [];
+    if (stats.length) {
+        cy += 0.06;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        setTextRgb(doc, RGB.blueInk);
+        doc.text('AT A GLANCE', copyX, cy);
+        cy += 0.12;
+        for (const stat of stats) {
+            setFill(doc, RGB.paperCard);
+            setStroke(doc, RGB.paperBorder);
+            doc.setLineWidth(0.008);
+            doc.roundedRect(copyX, cy, copyW, 0.62, 0.05, 0.05, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(15);
+            setTextRgb(doc, RGB.tealInk);
+            doc.text(toPdfSafeText(stat?.value), copyX + 0.14, cy + 0.32);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.2);
+            setTextRgb(doc, RGB.slateBody);
+            drawWrappedLines(doc, toPdfSafeText(stat?.label), copyX + 0.14, cy + 0.5, copyW - 0.28, 0.12, 1);
+            cy += 0.72;
+        }
+    }
+
+    drawVectorQrBadge(doc, {
+        qrUrl: page?.qrUrl || buildDefaultUrl(String(page?.ctaUrl || '/hub')),
+        ctaLabel: page?.ctaLabel || 'Open It On Smarter.Poker',
+    });
+}
+
+/**
+ * Hand Of The Month. A hypothetical spot (setup, the action street by street,
+ * the question and its options) on the left page, and its answer (verdict,
+ * reasoning, key numbers) on the right. Print has no reveal, so the spot page
+ * points at the answer page instead.
+ */
+function renderHandOfTheMonthPdfPage(doc, page, issueMeta) {
+    drawInteriorChrome(doc, page, issueMeta, false);
+    const hand = page?.meta?.hand && typeof page.meta.hand === 'object' ? page.meta.hand : {};
+    const isAnswer = String(page?.meta?.spreadHalf || '') === 'answer';
+    const label = toPdfSafeText(page?.kicker, 'Hypothetical Hand').toUpperCase();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.2);
+    setTextRgb(doc, RGB.tealInk);
+    doc.text(`${label} | ${isAnswer ? 'THE ANSWER' : 'WHAT WOULD YOU DO?'}`, MARGIN_X, 0.82);
+
+    doc.setFont('times', 'bold');
+    doc.setFontSize(17);
+    setTextRgb(doc, RGB.obsidian);
+    let y = drawWrappedLines(doc, toPdfSafeText(page?.headline, 'Hand Of The Month'), MARGIN_X, 1.1, CONTENT_W, 0.25, 2);
+
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8.6);
+    setTextRgb(doc, RGB.slateBody);
+    y = drawWrappedLines(doc, toPdfSafeText(page?.subheadline), MARGIN_X, y + 0.06, CONTENT_W, 0.15, 2) + 0.1;
+
+    if (!isAnswer) {
+        const heroCards = Array.isArray(hand.heroCards) ? hand.heroCards.join(' ') : '';
+        setFill(doc, RGB.navyDark);
+        setStroke(doc, RGB.teal);
+        doc.setLineWidth(0.012);
+        doc.roundedRect(MARGIN_X, y, CONTENT_W, 0.42, 0.06, 0.06, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        setTextRgb(doc, RGB.teal);
+        const facts = [
+            heroCards ? `HERO: ${toPdfSafeText(heroCards)}` : '',
+            hand.heroSeat ? `SEAT: ${toPdfSafeText(hand.heroSeat)}` : '',
+            hand.effectiveStackBb ? `STACKS: ${toPdfSafeText(String(hand.effectiveStackBb))} BB` : '',
+        ].filter(Boolean);
+        doc.text(facts.join('    |    '), MARGIN_X + 0.14, y + 0.27);
+        y += 0.6;
+
+        doc.setFont('times', 'normal');
+        doc.setFontSize(10.4);
+        setTextRgb(doc, RGB.slateInk);
+        y = drawWrappedLines(doc, toPdfSafeText(hand.setup || page?.paragraphs?.[0]), MARGIN_X, y, CONTENT_W, 0.18, 4) + 0.12;
+
+        const streets = Array.isArray(hand.streets) ? hand.streets : [];
+        for (const street of streets.slice(0, 4)) {
+            if (y > PAGE_H - 3.2) break;
+            const board = Array.isArray(street?.board) && street.board.length ? ` ${street.board.join(' ')}` : '';
+            const pot = street?.potBb ? ` (pot ${street.potBb} BB)` : '';
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.6);
+            setTextRgb(doc, RGB.tealInk);
+            doc.text(toPdfSafeText(`${String(street?.street || '').toUpperCase()}${board}${pot}`), MARGIN_X, y);
+            doc.setFont('times', 'normal');
+            doc.setFontSize(10);
+            setTextRgb(doc, RGB.slateInk);
+            y = drawWrappedLines(doc, toPdfSafeText(street?.action), MARGIN_X, y + 0.17, CONTENT_W, 0.17, 3) + 0.1;
+        }
+
+        setFill(doc, RGB.paperCard);
+        setStroke(doc, RGB.paperBorder);
+        doc.setLineWidth(0.01);
+        const boxTop = y + 0.04;
+        doc.roundedRect(MARGIN_X, boxTop, CONTENT_W, 1.5, 0.06, 0.06, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        setTextRgb(doc, RGB.obsidian);
+        let qY = drawWrappedLines(doc, toPdfSafeText(hand.question, 'What is your play?'), MARGIN_X + 0.14, boxTop + 0.28, CONTENT_W - 0.28, 0.17, 2) + 0.06;
+        const opts = Array.isArray(hand.options) ? hand.options.slice(0, 4) : [];
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.2);
+        setTextRgb(doc, RGB.slateInk);
+        for (const opt of opts) {
+            qY = drawWrappedLines(doc, `${toPdfSafeText(opt?.key)}) ${toPdfSafeText(opt?.label)}`, MARGIN_X + 0.22, qY, CONTENT_W - 0.44, 0.16, 1) + 0.04;
+        }
+        const answerPage = Number(page?.pageNumber) > 0 ? Number(page.pageNumber) + 1 : null;
+        if (answerPage) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.2);
+            setTextRgb(doc, RGB.blueInk);
+            doc.text(`Decide, then turn to page ${answerPage} for the answer.`, MARGIN_X + 0.14, boxTop + 1.38);
+        }
+    } else {
+        setFill(doc, RGB.navyDark);
+        setStroke(doc, RGB.teal);
+        doc.setLineWidth(0.012);
+        doc.roundedRect(MARGIN_X, y, CONTENT_W, 0.78, 0.06, 0.06, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.4);
+        setTextRgb(doc, RGB.white);
+        drawWrappedLines(doc, toPdfSafeText(hand.verdict), MARGIN_X + 0.14, y + 0.3, CONTENT_W - 0.28, 0.18, 3);
+        y += 0.98;
+
+        const reasoning = Array.isArray(hand.reasoning) && hand.reasoning.length ? hand.reasoning : page?.paragraphs || [];
+        doc.setFont('times', 'normal');
+        setTextRgb(doc, RGB.slateInk);
+        const fitted = drawBodyParagraphsToFit(doc, reasoning, y, 0.75);
+        y = fitted.y;
+
+        const numbers = Array.isArray(hand.keyNumbers) ? hand.keyNumbers.slice(0, 3) : [];
+        if (numbers.length && y < BODY_BOTTOM_LIMIT) {
+            const colW = CONTENT_W / numbers.length;
+            numbers.forEach((n, i) => {
+                const x = MARGIN_X + i * colW;
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(15);
+                setTextRgb(doc, RGB.blueInk);
+                doc.text(toPdfSafeText(n?.value), x, y + 0.26);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.6);
+                setTextRgb(doc, RGB.slateBody);
+                drawWrappedLines(doc, toPdfSafeText(n?.label), x, y + 0.44, colW - 0.1, 0.12, 2);
+            });
+        }
+    }
+
+    drawVectorQrBadge(doc, {
+        qrUrl: page?.qrUrl || buildDefaultUrl('/hub/training'),
+        ctaLabel: page?.ctaLabel || 'Train Spots Like This In Smarter.Poker Training',
+    });
+}
+
 const BODY_FONT_STEPS = [10.8, 10.2, 9.6, 9.0, 8.6];
 const BODY_BOTTOM_LIMIT = PAGE_H - 2.15;
 
@@ -1064,7 +1321,9 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
     setTextRgb(doc, isDarkSpread ? RGB.teal : RGB.tealInk);
-    doc.text(toPdfSafeText(page?.department, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
+    const sectionLabel =
+        (kind === 'feature_spotlight' || kind === 'new_on_smarter_poker') && page?.kicker ? page.kicker : page?.department;
+    doc.text(toPdfSafeText(sectionLabel, MAGAZINE_MASTHEAD).toUpperCase(), MARGIN_X, 0.82);
 
     doc.setFont('times', 'bold');
     doc.setFontSize(18);
@@ -1199,7 +1458,7 @@ function renderItemsOrFeaturePdfPage(doc, page, issueMeta, photo = null) {
 }
 
 function buildSynthesizedPagesWhenEmpty(normalized) {
-    const count = Math.max(4, normalized.pageCount || 44);
+    const count = Math.max(4, normalized.pageCount || 48);
     const out = [];
     for (let i = 1; i <= count; i += 1) {
         if (i === 1) {
@@ -1303,6 +1562,10 @@ export async function buildMagazineIssuePdfBuffer(
             renderStrategyColumnPdfPage(doc, page, normalized);
         } else if (kind === 'the_test_quiz') {
             renderQuizPdfPage(doc, page, normalized);
+        } else if (kind === 'hand_of_the_month') {
+            renderHandOfTheMonthPdfPage(doc, page, normalized);
+        } else if (kind === 'feature_spotlight' && pdfSpotlightScreenshotUrl(page) && page?.meta?.spreadHalf !== 'howto') {
+            renderFeatureSpotlightIntroPdfPage(doc, page, normalized, pagePhotos.get(pdfSpotlightScreenshotUrl(page)) || null);
         } else {
             const photoUrl = pdfPagePhotoUrl(page);
             const photo = photoUrl && !printedPhotoUrls.has(photoUrl) ? pagePhotos.get(photoUrl) || null : null;

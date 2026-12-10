@@ -30,6 +30,7 @@ import {
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
 import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
+import { MAGAZINE_HAND_PICK_EVENT, sendMagazineEvent } from '../../lib/magazine/magazineReaderMetrics.mjs';
 
 export const FALLBACK_MAGAZINE_IMAGE = '/api/news/email-image?fallback=1&w=960&h=540';
 
@@ -1085,7 +1086,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
 function HandOfTheMonthBox({ hand }) {
     return (
         <div className="spm-box spm-hand">
-            <div className="spm-box__title">{cleanText(hand.title) || 'Hand Of The Month'}</div>
+            <div className="spm-box__title">{cleanText(hand.title) || 'The Biggest Pot Shared This Month'}</div>
             <div className="spm-hand__headline">{cleanText(hand.headline)}</div>
             <div className="spm-hand__board">
                 <span className="spm-hand__label">Board</span>
@@ -1433,6 +1434,269 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
                     </div>
                 </div>
             ) : null}
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/* House sections (pass 6): Feature Spotlight, Hand Of The Month and   */
+/* New On Smarter.Poker.                                               */
+/* ------------------------------------------------------------------ */
+
+const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+
+/** "Kd" -> "K♦" and "Td" -> "10♦"; anything else is printed as given. */
+export function magazineCardLabel(code) {
+    const m = /^([2-9TJQKA]|10)([shdc])$/i.exec(String(code || '').trim());
+    if (!m) return String(code || '').trim();
+    const rank = m[1].toUpperCase() === 'T' ? '10' : m[1].toUpperCase();
+    // U+FE0E keeps the suit a text glyph, never a color emoji.
+    return `${rank}${SUIT_SYMBOLS[m[2].toLowerCase()]}︎`;
+}
+
+function HandCards({ cards }) {
+    const list = (Array.isArray(cards) ? cards : []).map((c) => String(c || '').trim()).filter(Boolean);
+    if (!list.length) return null;
+    return <PlayingCards cards={list.map(magazineCardLabel)} />;
+}
+
+/** Feature Spotlight (pp. 18-19): a screenshot and what the feature does, then four steps. */
+function FeatureSpotlightLayout({ page, issueMeta, mode }) {
+    const meta = page?.meta || {};
+    const name = cleanText(meta.featureName, 'Smarter.Poker');
+    const isIntro = meta.spreadHalf !== 'howto';
+    const shot = pagePicture(page, mode);
+    const steps = (Array.isArray(page?.items) ? page.items : []).filter((s) => s && (s.headline || s.title));
+    const w = Number(meta.screenshotWidth) || 500;
+    const h = Number(meta.screenshotHeight) || 785;
+    const cta = cleanText(page?.ctaLabel, `Open ${name}`);
+
+    if (isIntro) {
+        return (
+            <Frame page={page} issueMeta={issueMeta} mode={mode} section="Feature Spotlight">
+                <SectionHead kicker={`Feature Spotlight • ${name}`} headline={page?.headline} size="opener" deck={page?.subheadline} byline={page?.byline} />
+                <div className="spm-spotlight">
+                    {shot ? (
+                        <figure className="spm-spotlight__phone" data-spm-figure="1">
+                            <div className="spm-spotlight__screen">
+                                <MagImg src={shot} alt={cleanText(page?.imageCaption, `${name} on a phone`)} mode={mode} width={w} height={h} />
+                            </div>
+                            {page?.imageCaption ? <figcaption className="spm-caption">{cleanText(page.imageCaption)}</figcaption> : null}
+                        </figure>
+                    ) : null}
+                    <div className="spm-spotlight__copy">
+                        <div className="spm-box__title">What It Does</div>
+                        <Copy paragraphs={page?.paragraphs} dropcap />
+                        {Array.isArray(page?.stats) && page.stats.length ? (
+                            <div className="spm-box">
+                                <div className="spm-box__title">At A Glance</div>
+                                <Stats stats={page.stats} cols={1} />
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
+                <div className="spm-push" data-spm-optional="3">
+                    <QrBlock page={page} mode={mode} />
+                </div>
+            </Frame>
+        );
+    }
+
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Feature Spotlight">
+            <SectionHead kicker={`Feature Spotlight • How To Use ${name}`} headline={page?.headline} size="md" deck={page?.subheadline} />
+            <ol className="spm-steps spm-stack--keep">
+                {steps.map((st, i) => (
+                    <li key={i} className="spm-point">
+                        <span className="spm-point__num">{Number(st.stepNumber) || i + 1}</span>
+                        <div>
+                            <div className="spm-point__title">{cleanText(st.headline || st.title)}</div>
+                            {st.summary ? <p className="spm-point__text">{cleanText(st.summary)}</p> : null}
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            <div className="spm-box spm-spotlight__cta">
+                <div className="spm-box__title">Try It Now</div>
+                <p className="spm-spotlight__cta-text">
+                    <MagLink href={page?.ctaUrl} mode={mode} className="spm-spotlight__cta-link">
+                        {isPrint(mode) ? `${cta}: ${formatReadableShortPath(page?.qrUrl || page?.ctaUrl)}` : cta}
+                    </MagLink>
+                </p>
+            </div>
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
+const HAND_PICK_EVENT = 'sp_magazine_hand_pick';
+const handPickCache = new Map();
+
+/** The reader's pick on the Hand Of The Month, shared by its spot and answer pages. */
+function useHandPick(slug) {
+    const [pick, setPick] = useState(() => (slug ? handPickCache.get(slug) || '' : ''));
+    useEffect(() => {
+        if (!slug || typeof window === 'undefined') return undefined;
+        const onPick = (e) => {
+            if (e?.detail?.slug === slug) setPick(String(e.detail.key || ''));
+        };
+        window.addEventListener(HAND_PICK_EVENT, onPick);
+        return () => window.removeEventListener(HAND_PICK_EVENT, onPick);
+    }, [slug]);
+    const choose = useCallback(
+        (key) => {
+            if (!slug) return;
+            const first = !handPickCache.has(slug);
+            handPickCache.set(slug, key);
+            setPick(key);
+            if (first) sendMagazineEvent(MAGAZINE_HAND_PICK_EVENT, { hand: String(slug).slice(0, 80), pick: String(key).slice(0, 2) });
+            if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(HAND_PICK_EVENT, { detail: { slug, key } }));
+        },
+        [slug]
+    );
+    return [pick, choose];
+}
+
+/** Hand Of The Month (pp. 38-39): a hypothetical spot, then the answer on the next page. */
+function HandOfTheMonthLayout({ page, issueMeta, mode }) {
+    const meta = page?.meta || {};
+    const hand = meta.hand && typeof meta.hand === 'object' ? meta.hand : null;
+    const slug = String(meta.handSlug || hand?.slug || '');
+    const [pick, choose] = useHandPick(slug);
+    const [revealed, setRevealed] = useState(false);
+    const interactive = !isPrint(mode);
+    const label = cleanText(meta.label, 'Hypothetical Hand');
+    if (!hand) return <FeatureArticleLayout page={page} issueMeta={issueMeta} mode={mode} />;
+    const options = Array.isArray(hand.options) ? hand.options : [];
+    const correct = String(hand.answer || '');
+    const answerPage = Number(page?.pageNumber || 0) + 1;
+
+    if (meta.spreadHalf !== 'answer') {
+        return (
+            <Frame page={page} issueMeta={issueMeta} mode={mode} section="Hand Of The Month">
+                <div className="spm-hypo" role="note">
+                    <b>{label}</b> A spot we built for study. It is not a real hand and names no real player.
+                </div>
+                <SectionHead kicker={`Hand Of The Month • ${label}`} headline={page?.headline} size="md" deck={page?.subheadline} />
+                <div className="spm-hand-hero">
+                    <div>
+                        <div className="spm-hand__label">Your Hand</div>
+                        <HandCards cards={hand.heroCards} />
+                    </div>
+                    <div className="spm-hand-hero__facts">
+                        <span>{`Hero: ${cleanText(hand.heroSeat)}`}</span>
+                        {hand.villainSeat ? <span>{`Opponent: ${cleanText(hand.villainSeat)}`}</span> : null}
+                        {hand.effectiveStackBb ? <span>{`Effective Stack: ${cleanText(String(hand.effectiveStackBb))}bb`}</span> : null}
+                    </div>
+                </div>
+                <Copy paragraphs={[hand.setup]} />
+                <div className="spm-streets spm-stack--keep">
+                    {(Array.isArray(hand.streets) ? hand.streets : []).map((st, i) => (
+                        <div key={i} className="spm-street">
+                            <div className="spm-street__head">
+                                <span className="spm-street__name">{cleanText(st.street)}</span>
+                                <HandCards cards={st.board} />
+                            </div>
+                            <p className="spm-street__action">{cleanText(st.action)}</p>
+                        </div>
+                    ))}
+                </div>
+                <div className="spm-box spm-hand-question">
+                    <div className="spm-box__title">Your Decision</div>
+                    <div className="spm-brief__title">{cleanText(hand.question)}</div>
+                    <div className="spm-quiz-options">
+                        {options.map((o) => {
+                            const key = String(o?.key || '');
+                            return (
+                                <OptionRow
+                                    key={key}
+                                    option={o}
+                                    className={`spm-option${pick && key === pick ? ' spm-option--picked' : ''}`}
+                                    interactive={interactive && !pick}
+                                    onPick={choose}
+                                />
+                            );
+                        })}
+                    </div>
+                    <p className="spm-caption spm-caption--note">
+                        {pick
+                            ? `You picked ${pick}. Turn to page ${answerPage} for the answer.`
+                            : interactive
+                              ? `Make your pick, then turn to page ${answerPage} for the answer.`
+                              : `Make your pick, then check the answer on page ${answerPage}.`}
+                    </p>
+                </div>
+            </Frame>
+        );
+    }
+
+    const answerOption = options.find((o) => String(o?.key) === correct) || null;
+    const showAnswer = !interactive || revealed || Boolean(pick);
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Hand Of The Month">
+            <SectionHead kicker={`Hand Of The Month • ${label} • The Answer`} headline={showAnswer ? page?.headline : 'The Answer'} size="md" deck={showAnswer ? page?.subheadline : ''} />
+            <div className="spm-reveal">
+                <div className="spm-reveal__body" aria-hidden={showAnswer ? undefined : 'true'} inert={showAnswer ? undefined : ''}>
+                    <div className="spm-box spm-hand-verdict">
+                        <div className="spm-box__title">{answerOption ? `Best Play: ${correct}, ${cleanText(answerOption.label)}` : 'Best Play'}</div>
+                        {pick ? (
+                            <p className="spm-caption spm-caption--note">
+                                <b>{pick === correct ? 'You got it.' : `You picked ${pick}.`}</b>
+                            </p>
+                        ) : null}
+                        <p className="spm-hand-verdict__text">{cleanText(hand.verdict)}</p>
+                    </div>
+                    <Copy paragraphs={page?.paragraphs} cols endmark />
+                    {Array.isArray(page?.stats) && page.stats.length ? (
+                        <div className="spm-box">
+                            <div className="spm-box__title">The Key Numbers</div>
+                            <Stats stats={page.stats} cols={3} />
+                        </div>
+                    ) : null}
+                </div>
+                {showAnswer ? null : (
+                    <button type="button" className="spm-reveal__cover" onClick={() => setRevealed(true)}>
+                        <span className="spm-reveal__title">Reveal The Answer</span>
+                        <span className="spm-reveal__note">{`Make your pick on page ${Number(page?.pageNumber || 1) - 1} first, or tap to see the answer now.`}</span>
+                    </button>
+                )}
+            </div>
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
+/** New On Smarter.Poker (pp. 40-41): what shipped this month, each with its place in the app. */
+function NewOnSmarterPokerLayout({ page, issueMeta, mode }) {
+    const rows = (Array.isArray(page?.items) ? page.items : [])
+        .filter((it) => it && (it.headline || it.title))
+        .map((it) => ({
+            ...it,
+            badge: [cleanText(it.category), it.dates ? `Shipped ${cleanText(it.dates)}` : ''].filter(Boolean).join(' • '),
+            category: '',
+            sourceName: '',
+            byline: '',
+            imageUrl: '',
+            masterImageUrl: '',
+        }));
+    const isOpener = !page?.runIndex;
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="New On Smarter.Poker">
+            <SectionHead
+                kicker={isOpener ? 'New On Smarter.Poker' : 'New On Smarter.Poker • Continued'}
+                headline={page?.headline}
+                size={isOpener ? 'opener' : 'md'}
+                deck={page?.subheadline}
+                byline={isOpener ? page?.byline : ''}
+            />
+            <Briefs items={rows} mode={mode} keep={rows.length} />
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
@@ -1798,6 +2062,12 @@ export function MagazinePageSheet({ page, issueMeta = {}, mode = 'screen', onSel
         inner = <StrategyColumnLayout {...props} />;
     } else if (kind === 'the_test_quiz') {
         inner = <TheTestQuizLayout {...props} />;
+    } else if (kind === 'feature_spotlight') {
+        inner = <FeatureSpotlightLayout {...props} />;
+    } else if (kind === 'hand_of_the_month') {
+        inner = <HandOfTheMonthLayout {...props} />;
+    } else if (kind === 'new_on_smarter_poker') {
+        inner = <NewOnSmarterPokerLayout {...props} />;
     } else if (kind === 'video_tool_spotlight' || kind === 'live_series_radar' || kind === 'poker_rooms_directory') {
         inner = <DirectoryGridLayout {...props} />;
     } else if (kind === 'cardroom_bundle_cta') {

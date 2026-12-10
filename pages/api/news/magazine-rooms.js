@@ -338,7 +338,7 @@ export async function sendCardroomConfirmationEmail(
         <div style="margin:0 0 22px 0;">
           <a href="${escapeHtml(tableTentUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;font-size:14px;font-weight:900;text-decoration:none;padding:13px 22px;border-radius:10px;">Print Your Complimentary QR Table-Tent Kit &rarr;</a>
         </div>
-        <p style="margin:0;font-size:13.5px;line-height:1.55;color:#9fb3c8;">Browse the latest 44-page digital issue anytime at <a href="${escapeHtml(newsstandUrl)}" style="color:#60a5fa;text-decoration:none;font-weight:700;">${escapeHtml(newsstandUrl)}</a>.</p>
+        <p style="margin:0;font-size:13.5px;line-height:1.55;color:#9fb3c8;">Browse the latest 48-page digital issue anytime at <a href="${escapeHtml(newsstandUrl)}" style="color:#60a5fa;text-decoration:none;font-weight:700;">${escapeHtml(newsstandUrl)}</a>.</p>
       </td>
     </tr>
     <tr>
@@ -357,7 +357,7 @@ export async function sendCardroomConfirmationEmail(
         `Your request for ${copies} monthly print copies for ${cleanRoom} (${cleanStreet}, ${cleanCity}, ${cleanState} ${cleanZip}) has been recorded.`,
         ``,
         `Print Your Complimentary QR Table-Tent Kit: ${tableTentUrl}`,
-        `Browse Latest 44-Page Digital Issue: ${newsstandUrl}`,
+        `Browse Latest 48-Page Digital Issue: ${newsstandUrl}`,
         ``,
         `Smarter.Poker Magazine - ${CARDROOM_POSTAL_ADDRESS}`,
     ].join('\n');

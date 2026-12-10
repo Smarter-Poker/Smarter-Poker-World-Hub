@@ -234,7 +234,7 @@ function TableTentFaceCard({
                             lineHeight: 1.3,
                         }}
                     >
-                        44 Pages Of GTO Strategy, Top 25 POY Standings, And Live Tour Schedules.
+                        48 Pages Of GTO Strategy, Top 25 POY Standings, And Live Tour Schedules.
                     </div>
                 </div>
             </div>

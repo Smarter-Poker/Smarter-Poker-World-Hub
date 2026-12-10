@@ -929,6 +929,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/magazine-benchmark-rules.law.test.mjs',
     '__tests__/magazine-screen-images.law.test.mjs',
+    '__tests__/magazine-house-sections.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',

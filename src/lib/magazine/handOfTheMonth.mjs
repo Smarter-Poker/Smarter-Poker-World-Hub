@@ -161,7 +161,7 @@ export function buildHandOfMonthSpot(vaultItem, { siteOrigin = 'https://smarter.
     const potBigBlinds = Number(meta.potBigBlinds) || 0;
     return {
         kind: 'hand_of_month',
-        title: 'Hand Of The Month',
+        title: 'The Biggest Pot Shared This Month',
         headline: `${senderName}'s ${potLabel} Pot`,
         summary: `The biggest pot a Club Arena player shared this month, measured in big blinds. ${senderName} shared it from the table, so anyone can watch the full replay.`,
         senderName,

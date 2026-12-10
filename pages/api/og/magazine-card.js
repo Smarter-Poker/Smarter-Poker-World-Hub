@@ -70,14 +70,14 @@ export default async function handler(req) {
         const sub = clampText(
             cardText(
                 searchParams.get('sub'),
-                '44 Pages Of GTO Strategy Columns, Global POY Standings, Live Tour Radar & Kings Club 25450 Action'
+                '48 Pages Of GTO Strategy Columns, Global POY Standings, Live Tour Radar & Kings Club 25450 Action'
             ),
             150
         );
 
         const folioLine = pageNum
             ? `PAGE ${pageNum} OF ${totalPages} - VOL. ${vol} ISSUE #${issueNum} (${issue.toUpperCase()})`
-            : `44-PAGE EDITION - VOL. ${vol} ISSUE #${issueNum} (${issue.toUpperCase()})`;
+            : `48-PAGE EDITION - VOL. ${vol} ISSUE #${issueNum} (${issue.toUpperCase()})`;
 
         const sharePath = pageNum && pageNum > 1
             ? `smarter.poker/hub/magazine/${issue}?page=${pageNum}`
