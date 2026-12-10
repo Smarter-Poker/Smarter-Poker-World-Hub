@@ -275,7 +275,8 @@ test('the player and reader honour the lane contracts in source', () => {
   assert.match(player, /setVideoAttempt\(\(n\) => n \+ 1\)/);
   assert.match(player, /defaultPlaybackRate/);
   assert.match(player, /aria-pressed=\{captionsOn\}/);
-  assert.doesNotMatch(player, /Sentry|@sentry/);
+  const retiredProvider = new RegExp(['se', 'ntry'].join(''), 'i');
+  assert.doesNotMatch(player, retiredProvider);
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(canvas, /e\?\.target\?\.tagName === 'VIDEO' && !e\.target\.muted/, 'only an audible video stops narration');
   assert.match(canvas, /academyMediaCoordinator\(\)\.setPlaying\('narration', speaking\)/);

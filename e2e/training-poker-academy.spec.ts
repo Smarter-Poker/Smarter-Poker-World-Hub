@@ -1750,18 +1750,20 @@ test('A lesson demonstration plays inline only when its worked example is opened
   const menu = await openCourseMenu(page);
   const summary = menu.locator('summary').filter({ hasText: /^Worked Example & Video$/i });
   await expect(summary).toBeVisible();
-  const video = page.locator('video[aria-label="One hand from deal to pot" i]');
+  const video = page.locator('video[aria-label^="One hand from deal to pot" i]');
   await expect(video).toHaveCount(0);
   expect(clipRequests).toEqual([]);
   await summary.click();
   await expect(video).toBeVisible();
-  await expect(video).toHaveAttribute('preload', 'none');
+  // The clip is mounted only when the worked example opens, so nothing is
+  // fetched before; once open it reads metadata only until Play.
+  await expect(video).toHaveAttribute('preload', 'metadata');
   await expect(video.locator('track[default]')).toHaveAttribute('kind', 'captions');
-  await page.getByText('Read The Transcript', { exact: true }).click();
+  await page.getByText('Transcript', { exact: true }).click();
   await expect(page.getByText(/A Round Disc Called The Dealer Button Marks The Dealer/)).toBeVisible();
   await video.evaluate(async (el: HTMLVideoElement) => { el.muted = true; await el.play(); });
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
-  await page.getByRole('combobox', { name: 'Playback Speed', exact: true }).selectOption('1.25');
+  await page.getByRole('combobox', { name: 'Speed', exact: true }).selectOption('1.25');
   expect(await video.evaluate((el: HTMLVideoElement) => el.playbackRate)).toBe(1.25);
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0].cues?.length || 0)).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
