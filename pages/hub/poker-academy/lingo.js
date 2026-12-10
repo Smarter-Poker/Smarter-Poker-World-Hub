@@ -23,6 +23,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
+import { loadPhraseManifest, playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../src/content/academy/lingo';
 import {
@@ -47,17 +48,16 @@ export default function PokerAcademyBilingualLingoPage({
     setMounted(true);
   }, []);
 
-  const speakTerm = useCallback((text, langCode) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new window.SpeechSynthesisUtterance(text);
-      utterance.lang = langCode;
-      utterance.rate = 0.95;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // Ignore unsupported speech synthesis environments
-    }
+  // The recorded voice (public/academy/voice/phrases.json); playPhrase falls
+  // back to the browser's speechSynthesis for a term with no recording yet.
+  useEffect(() => {
+    loadPhraseManifest();
+    return () => stopPhrase();
+  }, []);
+
+  const speakTerm = useCallback((key, text, lang) => {
+    if (!text) return;
+    playPhrase({ key, lang, text, speechLang: lang === 'es' ? 'es-ES' : 'en-US' });
   }, []);
 
   const filteredTerms = useMemo(() => {
@@ -406,7 +406,7 @@ export default function PokerAcademyBilingualLingoPage({
                               type="button"
                               className={lingoStyles.speakBtn}
                               aria-label={`Hear English Pronunciation Of ${entry.term}`}
-                              onClick={() => speakTerm(entry.term, 'en-US')}
+                              onClick={() => speakTerm('lingo-term:' + entry.slug, entry.term, 'en')}
                             >
                               Hear EN
                             </button>
@@ -415,7 +415,7 @@ export default function PokerAcademyBilingualLingoPage({
                                 type="button"
                                 className={lingoStyles.speakBtn}
                                 aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
-                                onClick={() => speakTerm(bi.es.label, 'es-ES')}
+                                onClick={() => speakTerm('lingo-es:' + entry.slug, bi.es.label, 'es')}
                               >
                                 Hear ES
                               </button>

@@ -33,7 +33,13 @@ export const VOICE = Object.freeze({
   revision: 'f3ff3571791e39611d31c381e3a41a3af07b4987',
   en: 'af_heart',
   es: 'ef_dora',
-  speed: 1.0,
+  // A little slower than the model's natural pace (about 160 words a minute
+  // instead of 174) with fuller pauses between sentences, so a first-time
+  // player hears each new word and has a breath to take it in. The pauses are
+  // seconds of silence after a sentence ending in that mark (a long sentence
+  // split at a comma uses ','); renderNarration.py reads them from here.
+  speed: 0.92,
+  pauses: Object.freeze({ '.': 0.48, '?': 0.52, '!': 0.48, ':': 0.34, ';': 0.3, ',': 0.22 }),
   format: 'm4a',
   bitrate: '48k',
 });
@@ -45,6 +51,20 @@ export const NARRATION_MANIFEST_PATH = '/academy/voice/';
 
 const LANGS = new Set(['en', 'es']);
 const langOf = (lang) => (LANGS.has(lang) ? lang : 'en');
+
+/**
+ * Short recordings outside the reader pages, listed in
+ * public/academy/voice/phrases.json as phrases[key][lang] = hash:
+ *   lingo:<slug>       a glossary term and its short definition (the Lingo Vault)
+ *   lingo-term:<slug>  the term alone, in English (the Lingo page's Hear EN)
+ *   lingo-es:<slug>    its Spanish name (the Lingo page's Hear ES)
+ *   dealer:<id>        a dealer callout in the First Night walkthrough
+ */
+export const PHRASE_GROUP = 'phrases';
+export const PHRASE_KINDS = Object.freeze(['lingo', 'lingo-term', 'lingo-es', 'dealer']);
+export function phraseKey(kind, id) {
+  return PHRASE_KINDS.includes(kind) && /^[a-z0-9][a-z0-9-]*$/.test(String(id || '')) ? kind + ':' + id : null;
+}
 
 /** The manifest group of a lesson (phase-1 .. phase-5, course-2), or null. */
 export function narrationGroupFor(lessonId) {
@@ -132,8 +152,8 @@ export function sha256Hex(text) {
 /** The content address of one recording: the voice settings and the exact text. */
 export function narrationHash(text, lang) {
   const language = langOf(lang);
-  return sha256Hex(JSON.stringify([VOICE.model, VOICE.revision, VOICE[language], VOICE.speed, VOICE.format,
-    VOICE.bitrate, language, String(text)]));
+  return sha256Hex(JSON.stringify([VOICE.model, VOICE.revision, VOICE[language], VOICE.speed, VOICE.pauses,
+    VOICE.format, VOICE.bitrate, language, String(text)]));
 }
 
 // ------------------------------------------------------------ number words

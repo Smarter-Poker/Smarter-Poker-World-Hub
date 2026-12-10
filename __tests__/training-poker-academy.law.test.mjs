@@ -1116,7 +1116,9 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.match(cheatSheet, /Uncalled Chips Returned/);
   assert.match(cheatSheet, /hydrateAcademyStudyNotes/);
   const lingoModal = read('src/components/training/academy/LingoEncyclopediaModal.jsx');
-  assert.match(lingoModal, /speechSynthesis/);
+  // Terms play the recorded voice; phraseVoice.mjs speaks one with no recording.
+  assert.match(lingoModal, /playPhrase\(/);
+  assert.match(read('src/lib/academy/phraseVoice.mjs'), /speechSynthesis/);
   assert.match(lingoModal, /Pronounce/);
 
   // 5. Felt Lab Villain Archetype Inspector & Practice Replay
@@ -1745,7 +1747,7 @@ test('Master Elevation Suite: Tier 6 Endless Arena, Replay Scrubber, ICM/Facing/
   assert.match(cheatSrc, /cheatSheetData/);
 
   // 5. Spoken Live Dealer Shot-Clock, Shared InlineLingoHighlighter, Duel OG, Offline Phase Packs, Retention & SEO Micro-Tryouts
-  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /speechSynthesis/);
+  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /playPhrase\(\{ key: 'dealer:'/);
   assert.match(read('src/components/training/academy/AcademyDailyHandCard.jsx'), /InlineLingoHighlighter/);
   assert.match(read('pages/hub/training/academy/exam/[examId].js'), /InlineLingoHighlighter/);
   assert.match(read('pages/api/og/academy-certificate.js'), /duel/);
