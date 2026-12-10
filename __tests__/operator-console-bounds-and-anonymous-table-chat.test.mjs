@@ -288,3 +288,181 @@ test('table-chat: an ordinary table keeps its chat', async () => {
   assert.deepEqual(rule.calls.slice(0, 2), [['select', 'id, is_anonymous'], ['eq', 'id', TABLE]]);
   assert.ok(dealer.db.queries.indexOf(rule) < dealer.db.queries.indexOf(dealer.inserts[0]));
 });
+
+// ---------------------------------------------------------------- 5. operator console permissions
+
+/** Load a console route with its real libraries; only the wrapper and the audit writer are doubles. */
+async function loadConsoleRoute(relativePath) {
+  const source = readFileSync(join(SOURCE_ROOT, relativePath), 'utf8');
+  const specifiers = [...source.matchAll(/^import[\s\S]*?from '([^']+)';$/gm)].map((m) => m[1]);
+  const doubles = {
+    '../../../src/lib/horses/operatorRoute.js': { withOperatorRoute: (_spec, handler) => handler },
+    '../../../src/lib/horses/operatorAudit.js': { auditOperatorAction: async () => ({ ok: true }) },
+  };
+  return loadRoute(relativePath, { doubles, real: specifiers.filter((s) => !Object.hasOwn(doubles, s)) });
+}
+
+const ALL = ['console.read', 'audit.read', 'fleet.read', 'fleet.write', 'players.read', 'players.write', 'support.write',
+  'moderation.write', 'clubs.read', 'clubs.write', 'money.read', 'money.write', 'cashier.write', 'promo.write', 'catalog.write',
+  'content.write', 'settings.write', 'incidents.ack', 'avatars.generate', 'gdpr.erase', 'sql.execute', 'admin.manage'];
+const READ_FLOOR = ['console.read', 'audit.read', 'fleet.read', 'players.read', 'clubs.read'];
+const TARGET = '77777777-7777-4777-8777-777777777777';
+
+async function grantRole({ permissions, roleKey, userId = TARGET, stored = null, storedError = null }) {
+  const db = fakeDb({
+    answer: (table) => {
+      if (table === 'ca_operator_role_permissions') {
+        return storedError ? { data: null, error: { message: storedError } } : { data: (stored || []).map((permission) => ({ permission })), error: null };
+      }
+      return { data: null, error: null };
+    },
+    rpc: () => ({ data: { ok: true, grant_id: 'g1' }, error: null }),
+  });
+  const route = await loadConsoleRoute('pages/api/horses/operator-admin.js');
+  let error = null;
+  try {
+    await route.handle({ req: fakeReq({ method: 'POST' }), op: { user: { id: ME }, permissions }, db, method: 'POST', query: {},
+      body: { action: 'grant_role', userId, roleKey, reason: 'A real reason for this grant' } });
+  } catch (err) { error = err; }
+  return { error, granted: db.queries.filter((q) => q.table === 'rpc:fn_ca_operator_grant') };
+}
+
+test('operator-admin: admin.manage alone cannot hand out a role that carries permissions the grantor does not hold (FAILS before the fix)', async () => {
+  // A legacy admin narrowed to read_only keeps admin.manage (the recovery hatch) and nothing else above the read floor.
+  const narrowed = [...READ_FLOOR, 'money.read', 'admin.manage'];
+  for (const [who, userId] of [['itself', ME], ['another operator', TARGET]]) {
+    const owner = await grantRole({ permissions: narrowed, roleKey: 'owner', userId });
+    assert.equal(owner.error?.status, 403, `granting owner to ${who} is refused`);
+    assert.equal(owner.error?.code, 'grant_above_own_permissions');
+    assert.match(owner.error.message, /money\.write/);
+    assert.equal(owner.granted.length, 0, 'fn_ca_operator_grant is never called');
+  }
+  const finance = await grantRole({ permissions: narrowed, roleKey: 'finance' });
+  assert.equal(finance.error?.status, 403);
+  assert.equal(finance.granted.length, 0);
+  // The table the grant confers from decides, not only the code vocabulary.
+  const widened = await grantRole({ permissions: narrowed, roleKey: 'read_only', stored: [...READ_FLOOR, 'sql.execute'] });
+  assert.equal(widened.error?.status, 403);
+  assert.match(widened.error.message, /sql\.execute/);
+});
+
+test('operator-admin: a grant inside the grantor own permissions goes through, and an unreadable role is refused', async () => {
+  const owner = await grantRole({ permissions: ALL, roleKey: 'owner' });
+  assert.equal(owner.error, null, owner.error?.message);
+  assert.equal(owner.granted.length, 1);
+  const lesser = await grantRole({ permissions: [...READ_FLOOR, 'money.read', 'admin.manage'], roleKey: 'read_only' });
+  assert.equal(lesser.error, null, lesser.error?.message);
+  assert.equal(lesser.granted.length, 1);
+  if (!ON_FIXED_SOURCE) return;
+  const down = await grantRole({ permissions: ALL, roleKey: 'owner', storedError: 'relation "secret_internal_table" does not exist' });
+  assert.equal(down.error?.status, 503);
+  assert.ok(!down.error.message.includes('secret_internal_table'));
+  assert.equal(down.granted.length, 0);
+});
+
+async function antiAbuse(permissions, section) {
+  const db = fakeDb({ answer: (table) => ({ data: table === 'profiles' ? [{ id: TARGET, username: 'whale', diamonds: 999999 }] : [], count: 0, error: null }) });
+  const route = await loadConsoleRoute('pages/api/horses/anti-abuse.js');
+  let error = null;
+  let result = null;
+  try { result = await route.handle({ db, op: { user: { id: ME }, permissions }, query: { section }, requestId: 'unit' }); } catch (err) { error = err; }
+  return { error, result, tables: db.queries.map((q) => q.table) };
+}
+
+test('anti-abuse: the audit log needs audit.read and the diamond figures need money.read (FAILS before the fix)', async () => {
+  const support = ['console.read', 'fleet.read', 'players.read', 'clubs.read', 'support.write', 'players.write'];
+  const economy = await antiAbuse(support, 'economy');
+  assert.equal(economy.error?.status, 403);
+  assert.ok(!economy.tables.includes('diamond_transactions'));
+  const audit = await antiAbuse(support, 'audit');
+  assert.equal(audit.error?.status, 403);
+  assert.ok(!audit.tables.includes('admin_audit_log'));
+  const all = await antiAbuse(support, 'all');
+  assert.equal(all.error, null);
+  assert.equal(all.result.economy, undefined);
+  assert.equal(all.result.audit, undefined);
+  assert.deepEqual(all.result.withheldSections, ['audit', 'economy']);
+  assert.ok(all.result.abuse, 'the signup log this permission is for is still served');
+  assert.ok(!all.tables.includes('diamond_transactions') && !all.tables.includes('admin_audit_log'));
+});
+
+test('anti-abuse: an operator holding the permissions sees every section as before', async () => {
+  const all = await antiAbuse([...READ_FLOOR, 'money.read'], 'all');
+  assert.equal(all.error, null);
+  assert.equal(all.result.economy.topHolders.length, 1);
+  assert.ok(Array.isArray(all.result.audit));
+  assert.ok(all.tables.includes('diamond_transactions') && all.tables.includes('admin_audit_log'));
+});
+
+async function fleetHorse(permissions) {
+  const db = fakeDb({
+    answer: (table) => (table === 'club_members' ? { data: [{ club_id: CLUB, role: 'member', status: 'active' }], count: 1, error: null } : { data: null, error: null }),
+    rpc: () => ({ data: { rows: [], total: 0 }, error: null }),
+  });
+  const route = await loadConsoleRoute('pages/api/horses/fleet-admin.js');
+  const result = await route.handle({ req: fakeReq(), res: fakeRes(), op: { user: { id: ME }, permissions }, db, body: {}, method: 'GET', requestId: 'unit',
+    query: { section: 'horse', horseId: TARGET } });
+  const select = db.queries.find((q) => q.table === 'club_members').calls.find((c) => c[0] === 'select')[1];
+  return { result, select };
+}
+
+test('fleet-admin horse section: club chip balances are read only with money.read (FAILS before the fix)', async () => {
+  const without = await fleetHorse(READ_FLOOR);
+  assert.ok(!without.select.includes('chip_balance'), without.select);
+  assert.equal(without.result.moneyVisible, false);
+  const withMoney = await fleetHorse([...READ_FLOOR, 'money.read']);
+  assert.ok(withMoney.select.includes('chip_balance'));
+});
+
+const PLAYER_EMAIL = 'private.person@example.test';
+
+async function clubArena(permissions, query) {
+  const db = fakeDb({
+    answer: (table, calls) => {
+      const single = calls.some((c) => c[0] === 'maybeSingle');
+      if (table === 'profiles') {
+        const row = { id: TARGET, display_name: null, username: null, email: PLAYER_EMAIL, player_number: 7 };
+        return { data: single ? row : [row], error: null };
+      }
+      if (table === 'club_members') return { data: [{ club_id: CLUB, user_id: TARGET, role: 'member', status: 'active', chip_balance: '5.00' }], count: 1, error: null };
+      if (table === 'cashout_requests') return { data: [{ id: 'c1', club_id: CLUB, player_id: TARGET, amount: 5, status: 'pending' }], count: 1, error: null };
+      if (table === 'clubs') return { data: [{ id: CLUB, name: 'Unit Club', owner_id: TARGET }], count: 1, error: null };
+      return { data: single ? null : [], count: 0, error: null };
+    },
+    rpc: () => ({ data: [], error: null }),
+  });
+  const route = await loadConsoleRoute('pages/api/horses/club-arena-admin.js');
+  let error = null;
+  let result = null;
+  try { result = await route.handle({ req: fakeReq(), op: { user: { id: ME }, permissions }, db, body: {}, query, method: 'GET', requestId: 'unit' }); } catch (err) { error = err; }
+  return { error, result, tables: db.queries.map((q) => q.table) };
+}
+
+test('club-arena-admin: an operator without players.write is never handed a full email address, in any section (FAILS before the fix)', async () => {
+  for (const query of [{ section: 'club', clubId: CLUB }, { section: 'user', userId: TARGET }, { section: 'overview' }]) {
+    const { result, error } = await clubArena(READ_FLOOR, query);
+    assert.equal(error, null, error?.message);
+    const text = JSON.stringify(result);
+    assert.ok(!text.includes(PLAYER_EMAIL), `${query.section}: the address is not in the answer`);
+    assert.ok(text.includes('p***@example.test'), `${query.section}: the masked form is`);
+  }
+  const user = await clubArena(READ_FLOOR, { section: 'user', userId: TARGET });
+  assert.equal(user.result.profile.emailMasked, true);
+});
+
+test('club-arena-admin: players.write still sees the address, as the search section always allowed', async () => {
+  const club = await clubArena([...READ_FLOOR, 'players.write'], { section: 'club', clubId: CLUB });
+  assert.equal(club.result.members[0].email, PLAYER_EMAIL);
+  const user = await clubArena([...READ_FLOOR, 'players.write'], { section: 'user', userId: TARGET });
+  assert.equal(user.result.profile.email, PLAYER_EMAIL);
+});
+
+test('club-arena-admin: the ledger and revenue reports need money.read (FAILS before the fix)', async () => {
+  for (const section of ['ledger', 'revenue']) {
+    const refused = await clubArena(READ_FLOOR, { section });
+    assert.equal(refused.error?.status, 403, section);
+    assert.equal(refused.tables.length, 0, `${section}: nothing was read`);
+    const allowed = await clubArena([...READ_FLOOR, 'money.read'], { section });
+    assert.equal(allowed.error, null, allowed.error?.message);
+  }
+});
