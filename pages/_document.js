@@ -6,6 +6,7 @@
 import Document, { Html, Head, Main, NextScript } from 'next/document';
 import { getWorldFromPath } from '../src/components/WorldThemeProvider';
 import { getSupabaseOrigin, getStorageCdnBaseUrl } from '../src/lib/storageUrl';
+import { isMagazineCriticalCssRoute, fullCssLoaderScript } from '../src/lib/magazine/magazineCriticalCssRoutes.mjs';
 
 export default class MyDocument extends Document {
     // WORLD CLASS IN THE SERVER HTML (2026-10-16). WorldThemeProvider adds
@@ -18,7 +19,27 @@ export default class MyDocument extends Document {
     static async getInitialProps(ctx) {
         const initialProps = await Document.getInitialProps(ctx);
         const worldId = getWorldFromPath(ctx.pathname || '');
-        return { ...initialProps, worldBodyClass: worldId ? `world-${worldId}` : undefined };
+        const worldBodyClass = worldId ? `world-${worldId}` : undefined;
+        // MAGAZINE ROUTE-SCOPED STYLESHEET (2026-12-10). Only the magazine
+        // routes: collect what the rendered page uses so <Head> can inline the
+        // matching rules and load the 1.2 MB site-wide sheet without blocking
+        // first paint. Server-only module, loaded only on these routes. Any
+        // failure leaves the page exactly as before. See
+        // src/lib/magazine/magazineCriticalCss.mjs.
+        let magazineCss = null;
+        if (typeof window === 'undefined' && isMagazineCriticalCssRoute(ctx.pathname)) {
+            try {
+                const mod = await import('../src/lib/magazine/magazineCriticalCss.mjs');
+                magazineCss = await mod.prepareMagazineCriticalCss({
+                    html: initialProps.html,
+                    extraClasses: [worldBodyClass],
+                    req: ctx.req,
+                });
+            } catch {
+                magazineCss = null;
+            }
+        }
+        return { ...initialProps, worldBodyClass, magazineCss };
     }
 
     render() {
@@ -26,7 +47,7 @@ export default class MyDocument extends Document {
         const storageCdnBaseUrl = getStorageCdnBaseUrl();
         return (
             <Html lang="en">
-                <Head>
+                <DocumentHead magazineCss={this.props.magazineCss}>
                     {/* ═══ RESOURCE HINTS — reduce connection latency ═══ */}
                     {/* Supabase: DB + storage requests start pre-connecting immediately */}
                     <link rel="preconnect" href="https://auth.smarter.poker" crossOrigin="anonymous" />
@@ -291,7 +312,7 @@ export default class MyDocument extends Document {
                             }, true);
                         `
                     }} />
-                </Head>
+                </DocumentHead>
                 <body className={this.props.worldBodyClass}>
                     {/* ═══ NUCLEAR CSS FAILSAFE ═══════════════════════════════════
                          next/font/google wraps content in visibility:hidden during SSR.
@@ -333,4 +354,53 @@ export default class MyDocument extends Document {
             </Html>
         );
     }
+}
+
+/**
+ * Next's <Head>, except on the magazine routes when a trimmed stylesheet is
+ * ready: there the site-wide CSS chunk is inlined as just the rules the page
+ * uses, and the full chunk loads without blocking first paint, inserted at the
+ * same place in <head> so the cascade order is unchanged. Every other route,
+ * and any magazine request without a ready trimmed sheet, renders Next's own
+ * stylesheet links untouched.
+ */
+function DocumentHead({ magazineCss, children }) {
+    if (!magazineCss) return <Head>{children}</Head>;
+    const MagazineHead = magazineCriticalCssHead(magazineCss);
+    return <MagazineHead>{children}</MagazineHead>;
+}
+
+function magazineCriticalCssHead(magazineCss) {
+    return class MagazineCriticalCssHead extends Head {
+        getCssLinks(files) {
+            const plan = magazineCss.plan(files.sharedFiles.filter((f) => f.endsWith('.css')));
+            if (!plan) return super.getCssLinks(files);
+            const { assetPrefix = '', cssAssetQueryString = '' } = this.context;
+            const href = (file) => `${assetPrefix}/_next/${file}${cssAssetQueryString}`;
+            const deferred = new Set(plan.deferredFiles);
+            const rest = super.getCssLinks({
+                ...files,
+                allFiles: files.allFiles.filter((f) => !deferred.has(f)),
+                sharedFiles: files.sharedFiles.filter((f) => !deferred.has(f)),
+            }) || [];
+            const hrefs = plan.deferredFiles.map(href);
+            return [
+                <style
+                    key="magazine-critical-css"
+                    id="magazine-critical-css"
+                    nonce={this.props.nonce}
+                    dangerouslySetInnerHTML={{ __html: plan.css }}
+                />,
+                <script
+                    key="magazine-full-css"
+                    nonce={this.props.nonce}
+                    dangerouslySetInnerHTML={{ __html: fullCssLoaderScript(hrefs) }}
+                />,
+                <noscript key="magazine-full-css-noscript">
+                    {hrefs.map((h) => <link key={h} rel="stylesheet" href={h} />)}
+                </noscript>,
+                ...rest,
+            ];
+        }
+    };
 }
