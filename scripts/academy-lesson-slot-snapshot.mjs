@@ -124,7 +124,8 @@ export async function computeLessonSlotSnapshot(root) {
     const id = meta.id;
     const content = getLessonContent(id) || {};
     const firstPage = buildLessonReaderPages(content)[0] || {};
-    const { title: _title, copy: _copy, ...illustration } = firstPage;
+    // `section` is the page's position in the lesson, not part of its illustration.
+    const { title: _title, copy: _copy, section: _section, ...illustration } = firstPage;
     const spot = resolveLessonFeltSpot(id);
     const scope = {
       lessonId: id,

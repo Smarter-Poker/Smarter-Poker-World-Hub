@@ -1,4 +1,5 @@
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
+import { activityCardCodes, lessonTeachingActivities } from '../../components/training/academy/teachingPageActivities.mjs';
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
 import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
 
@@ -14,18 +15,25 @@ export function validPackLessons(phaseId, lessons) {
   return true;
 }
 
+// Every card face the chapter's reader pages and page activities draw, in
+// both deck styles that use artwork. Activities share card codes across
+// languages, so the English pages cover the Spanish reader too.
 export function chapterCardAssets(lessons) {
   const codes = new Set();
-  for (const lesson of Object.values(lessons)) for (const page of buildLessonReaderPages(lesson)) {
-    for (const example of page.examples || []) for (const card of example.cards) codes.add(card);
-    const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
-    for (const group of groups) for (const code of group || []) codes.add(code);
+  for (const lesson of Object.values(lessons)) {
+    const pages = buildLessonReaderPages(lesson);
+    for (const page of pages) {
+      for (const example of page.examples || []) for (const card of example.cards) codes.add(card);
+      const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards?.hero, page.cards?.villain, page.cards?.board];
+      for (const group of groups) for (const code of group || []) codes.add(code);
+    }
+    for (const activity of lessonTeachingActivities(pages, lesson.id)) for (const code of activityCardCodes(activity)) codes.add(code);
   }
-  return [...codes].flatMap(code => {
+  return [...new Set([...codes].flatMap(code => {
     const suit = suits[code.slice(-1)];
     const rank = code.slice(0, -1).toLowerCase().replace(/^t$/, '10');
     return ['4color','2color'].map(deck => resolveArenaCardUrl(suit, rank, deck));
-  });
+  }))];
 }
 
 export async function currentReaderWorker() {

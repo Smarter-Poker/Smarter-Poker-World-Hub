@@ -77,18 +77,21 @@ function usableLayout(layout, blockCount) {
     layout.reduce((sum, n) => sum + n, 0) === blockCount;
 }
 
-function pagesForSection(section, layout, ui) {
+// `section` is the authored section's position: the same in every language,
+// so page activities (teachingPageActivities.mjs) can tell sections apart
+// without comparing translated headings.
+function pagesForSection(section, layout, ui, sectionIndex) {
   const text = sectionBlocks(section);
   const counts = usableLayout(layout, text.length) ? layout : sectionPageLayout(section);
   const topics = [];
   let next = 0;
   for (const count of counts) {
-    topics.push({ kind: 'teaching', title: section.heading, blocks: text.slice(next, next + count) });
+    topics.push({ kind: 'teaching', section: sectionIndex, title: section.heading, blocks: text.slice(next, next + count) });
     next += count;
   }
   const visuals = illustrations(section);
   for (const [index, visual] of visuals.entries()) {
-    if (!topics[index]) topics.push({ kind: 'teaching', title: section.heading, blocks: [] });
+    if (!topics[index]) topics.push({ kind: 'teaching', section: sectionIndex, title: section.heading, blocks: [] });
     Object.assign(topics[index], visual);
   }
   // Narrated card clips (public/academy/foundations) open on the page that
@@ -142,17 +145,17 @@ export function buildLessonReaderPages(lesson) {
   const ui = academyUi(lesson.lang);
   const foundations = lesson.reader?.foundationPages
     ? overlayStrings(foundationPages, lesson.reader.foundationPages) : foundationPages;
-  const pages = topic === 'meet-the-cards' ? foundations.map(topic => ({
-    kind: 'teaching', id: topic.id, title: topic.title, copy: topic.body,
+  const pages = topic === 'meet-the-cards' ? foundations.map((topic, index) => ({
+    kind: 'teaching', section: index, id: topic.id, title: topic.title, copy: topic.body,
     examples: topic.examples, videoId: topic.videoId,
   })) : [
     {
-      kind: 'teaching', title: lesson.headline, copy: lesson.summary,
+      kind: 'teaching', section: -1, title: lesson.headline, copy: lesson.summary,
       ...openingIllustration(lesson, topic),
     },
     ...sections.flatMap((section, index) => withSectionDemo(lesson.id, index,
-      pagesForSection(section, lesson.readerLayout?.[index], ui))),
-    ...(lesson.workedExample ? [{ kind: 'teaching', title: ui.atTheTable, copy: lesson.workedExample }] : []),
+      pagesForSection(section, lesson.readerLayout?.[index], ui, index))),
+    ...(lesson.workedExample ? [{ kind: 'teaching', section: sections.length, title: ui.atTheTable, copy: lesson.workedExample }] : []),
   ];
   const practice = lesson.transferExample;
   if (practice) pages.push({
