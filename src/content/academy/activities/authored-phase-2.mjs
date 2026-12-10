@@ -14,7 +14,7 @@
 const TF = [['t', 'True', 'Verdadero'], ['f', 'False', 'Falso']];
 
 const SPECS = {
-  'lesson-2-1-1': {
+  'read-a-hand-name': {
     2: {
       type: 'scenario',
       scenario: { heroCards: ['Ks', 'Ts'] },
@@ -97,7 +97,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-1-2': {
+  'name-the-first-bets': {
     0: {
       type: 'scenario',
       scenario: { note: ['1/2 game. Under the gun puts in 2. The hijack then raises to 6.', 'Partida de 1/2. Under the gun pone 2. Luego el hijack sube a 6.'] },
@@ -188,7 +188,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-1-3': {
+  'name-bets-after-the-flop': {
     0: {
       type: 'scenario',
       scenario: { position: ['Button', 'Botón'], heroCards: ['Ah', 'Kh'], board: ['Kd', '7c', '2s'], note: ['You raised before the flop and the big blind called. The big blind checks, and you bet.', 'Subiste antes del flop y la ciega grande igualó. La ciega grande pasa y tú apuestas.'] },
@@ -269,7 +269,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-1-4': {
+  'describe-the-board': {
     2: {
       type: 'scenario',
       scenario: { heroCards: ['Ah', '5h'], board: ['Qh', '8h', '3h'] },
@@ -348,7 +348,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-1-5': {
+  'table-talk': {
     0: {
       type: 'choice',
       prompt: ['A player has folded almost every hand for an hour. What word describes them?', 'Un jugador se ha retirado en casi todas las manos durante una hora. ¿Qué palabra lo describe?'],
@@ -440,7 +440,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-2-1': {
+  'call-with-one-chip': {
     0: {
       type: 'scenario',
       scenario: { pot: 30, toCall: 10, note: ['1/2 live game, on the flop. Your opponent bets 10. You silently put out one 100 chip.', 'Partida en vivo de 1/2, en el flop. Tu rival apuesta 10. Pones en silencio una ficha de 100.'] },
@@ -533,7 +533,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-2-2': {
+  'bet-in-one-motion': {
     0: {
       type: 'scenario',
       scenario: { toCall: 10, note: ['Your opponent bets 10. Without speaking, you push 10 forward, then reach back to your stack for 20 more.', 'Tu rival apuesta 10. Sin hablar, empujas 10 hacia adelante y luego vuelves a tu stack por 20 más.'] },
@@ -610,7 +610,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-2-3': {
+  'say-what-you-mean': {
     0: {
       type: 'scenario',
       scenario: { note: ['Two players still have to act before you. You already know you want to raise to 20.', 'Todavía faltan dos jugadores por actuar antes que tú. Ya sabes que quieres subir a 20.'] },
@@ -695,7 +695,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-2-4': {
+  'protect-your-cards': {
     0: {
       type: 'choice',
       prompt: ['You are in a hand at a live table. Where should your cards be while you wait?', 'Estás en una mano en una mesa en vivo. ¿Dónde deben estar tus cartas mientras esperas?'],
@@ -776,7 +776,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-2-5': {
+  'show-for-the-pot': {
     2: {
       type: 'scenario',
       scenario: { note: ['On the river you bet 40 and your opponent calls.', 'En el river apuestas 40 y tu rival iguala.'] },
@@ -864,7 +864,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-3-1': {
+  'let-each-player-decide': {
     0: {
       type: 'scenario',
       scenario: { note: ['You folded this hand. Your friend is still in it and leans over to ask what you would do.', 'Te retiraste en esta mano. Tu amigo sigue en ella y se inclina para preguntarte qué harías.'] },
@@ -955,7 +955,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-3-2': {
+  'move-chips-clearly': {
     0: {
       type: 'multi',
       prompt: ['Tap every clear way to handle chips and cards.', 'Toca cada forma clara de manejar fichas y cartas.'],
@@ -1038,7 +1038,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-3-3': {
+  'ask-for-a-ruling': {
     0: {
       type: 'scenario',
       scenario: { note: ['An opponent’s action is unclear, and you are not sure whether they bet or not.', 'La acción de un rival no está clara, y no sabes si apostó o no.'] },
@@ -1146,7 +1146,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-3-4': {
+  'keep-the-game-moving': {
     0: {
       type: 'multi',
       prompt: ['Tap every habit that keeps the game moving.', 'Toca cada hábito que mantiene el juego en marcha.'],
@@ -1230,7 +1230,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-3-5': {
+  'take-your-seat-online': {
     0: {
       type: 'order',
       prompt: ['Online, put your steps before pressing an action in order.', 'En línea, ordena tus pasos antes de pulsar una acción.'],
@@ -1311,7 +1311,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-4-1': {
+  'before-your-first-visit': {
     0: {
       type: 'multi',
       prompt: ['Tap everything to check before you travel to a cardroom.', 'Toca todo lo que debes revisar antes de ir a una sala de póker.'],
@@ -1461,7 +1461,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-4-2': {
+  'join-a-live-table': {
     0: {
       type: 'order',
       prompt: ['Put the steps for joining a live table in order.', 'Ordena los pasos para unirte a una mesa en vivo.'],
@@ -1558,7 +1558,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-4-3': {
+  'stack-and-count-chips': {
     0: {
       type: 'scenario',
       scenario: { note: ['You counted one column of twenty 5 chips: it is worth 100. A second column of 5s is exactly the same height.', 'Contaste una columna de veinte fichas de 5: vale 100. Una segunda columna de fichas de 5 tiene exactamente la misma altura.'] },
@@ -1669,7 +1669,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-4-4': {
+  'optional-rules': {
     0: {
       type: 'choice',
       prompt: ['Your table offers an extra blind, a second board and a special pot. When should you ask how they work?', 'Tu mesa ofrece una ciega extra, un segundo board y un bote especial. ¿Cuándo debes preguntar cómo funcionan?'],
@@ -1757,7 +1757,7 @@ const SPECS = {
     },
   },
 
-  'lesson-2-4-5': {
+  'rehearse-first-session': {
     0: {
       type: 'truefalse',
       prompt: ['When rehearsing with play credits, it is best to concentrate on one action at a time.', 'Al ensayar con créditos de juego, lo mejor es concentrarte en una acción a la vez.'],

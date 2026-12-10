@@ -5,7 +5,7 @@
 
 import { normalizeCardCode } from '../../../lib/academy/showdownEvaluator.js';
 import { buildLessonReaderPages } from '../../../components/training/academy/lessonReaderPages.mjs';
-import { AUTHORED_ACTIVITY_TYPES, authoredGroupFor } from './index.mjs';
+import { AUTHORED_ACTIVITY_TYPES, authoredGroupFor, lessonIdForAuthoredKey } from './index.mjs';
 
 const EM_DASH = /\u2014/;
 const SINGLE = new Set(['choice', 'truefalse', 'scenario']);
@@ -124,8 +124,8 @@ export function validateAuthoredActivity(activity) {
         }
       }
       for (const key of ['position', 'note']) if (scenario[key] !== undefined && typeof scenario[key] !== 'string') problems.push(`scenario ${key} must be text`);
-      if (type === 'scenario' && !all.length && !isText(scenario.position) && !SCENARIO_NUMBER_KEYS.some(key => typeof scenario[key] === 'number')) {
-        problems.push('scenario shows nothing: give cards, a position or the numbers');
+      if (type === 'scenario' && !all.length && !isText(scenario.position) && !isText(scenario.note) && !SCENARIO_NUMBER_KEYS.some(key => typeof scenario[key] === 'number')) {
+        problems.push('scenario shows nothing: give cards, a position, the numbers or a situation note');
       }
     }
   }
@@ -162,11 +162,12 @@ export function validateSpanishParity(en, es) {
 export function validateAuthoredFile(map, lessonsById = {}, { group } = {}) {
   const problems = [];
   if (!map || typeof map !== 'object' || Array.isArray(map)) return ['AUTHORED_ACTIVITIES must be an object keyed by lesson id'];
-  for (const [lessonId, pagesMap] of Object.entries(map)) {
-    const lesson = lessonsById[lessonId];
+  for (const [key, pagesMap] of Object.entries(map)) {
+    const lessonId = lessonIdForAuthoredKey(key);
+    const lesson = lessonId ? lessonsById[lessonId] : null;
     const lessonGroup = authoredGroupFor(lessonId);
     if (!lesson) {
-      problems.push(`${lessonId}: no such lesson`);
+      problems.push(`${key}: no such lesson (Course 1 is keyed by topic, Course 2 by lesson id)`);
       continue;
     }
     if (group && lessonGroup !== group) problems.push(`${lessonId}: belongs in authored-${lessonGroup}.mjs, not authored-${group}.mjs`);

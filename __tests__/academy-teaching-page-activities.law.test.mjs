@@ -161,9 +161,11 @@ test('every Spanish teaching page has a Spanish activity with the same ids, orde
     });
   });
   assert.equal(teaching, 940);
-  // Seat codes, notation and plain numbers read the same in both languages;
-  // every other option list is translated.
-  assert.ok(translated >= 850, `only ${translated} Spanish option lists differ from English`);
+  // Seat codes, notation, street names (flop, turn, river) and plain numbers
+  // read the same in both languages; every other option list is translated.
+  // Authored activities use more number and street answers than the generated
+  // ones did, so fewer option lists carry translatable words.
+  assert.ok(translated >= 760, `only ${translated} Spanish option lists differ from English`);
   const es0 = activityCopy('es');
   assert.equal(es0.title, 'Actividad Rápida');
   assert.equal(es0.reset, 'Reiniciar');
@@ -483,7 +485,7 @@ test('the activity checks an answer at once, explains it, allows a retry and res
 
   // A text activity renders its labels as text in the option buttons.
   const pages = buildLessonReaderPages(ALL_LESSON_CONTENT['lesson-3-4-3']);
-  const figure = lessonTeachingActivities(pages, 'lesson-3-4-3', 'en').find((activity) => activity?.kind === 'figure');
+  const figure = lessonTeachingActivities(pages, 'lesson-3-4-3', 'en', { authored: false }).find((activity) => activity?.kind === 'figure');
   let root;
   await act(async () => { root = TestRenderer.create(React.createElement(Activity, { activity: figure })); });
   const labels = root.root.findAll((node) => node.type === 'button' && node.props['data-option-id'])

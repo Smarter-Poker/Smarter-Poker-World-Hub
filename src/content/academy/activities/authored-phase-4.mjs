@@ -39,7 +39,7 @@ function put(lessonId, pageIndex, spec) {
 }
 
 // ─── Lesson 4.1.1: Name what you have, sort it into a bucket ───────────────
-put('lesson-4-1-1', 2, {
+put('what-the-flop-gave-you', 2, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['As', 'Qd'], board: ['Qh', '7c', '2s'] },
   en: {
@@ -56,7 +56,7 @@ put('lesson-4-1-1', 2, {
   },
 });
 
-put('lesson-4-1-1', 3, {
+put('what-the-flop-gave-you', 3, {
   type: 'multi', answer: ['a', 'c', 'e'],
   scenario: { board: ['9s', '6d', '2c'] },
   cards: { a: ['Jh', 'Jc'], b: ['8h', '8c'], c: ['Th', 'Td'], d: ['Ah', '9h'], e: ['Qs', 'Qc'] },
@@ -74,7 +74,7 @@ put('lesson-4-1-1', 3, {
   },
 });
 
-put('lesson-4-1-1', 4, {
+put('what-the-flop-gave-you', 4, {
   type: 'order', answer: ['b', 'c', 'a'],
   en: {
     p: 'Order these draws from most outs to fewest.',
@@ -88,7 +88,7 @@ put('lesson-4-1-1', 4, {
   },
 });
 
-put('lesson-4-1-1', 5, {
+put('what-the-flop-gave-you', 5, {
   type: 'truefalse', answer: 't',
   scenario: { heroCards: ['Ks', 'Qd'], board: ['9c', '5h', '2d'] },
   en: {
@@ -101,7 +101,7 @@ put('lesson-4-1-1', 5, {
   },
 });
 
-put('lesson-4-1-1', 7, {
+put('what-the-flop-gave-you', 7, {
   type: 'choice', answer: 'b',
   cards: { a: ['Kh', '7d', '2c'], b: ['Js', 'Ts', '9h'] },
   en: {
@@ -118,7 +118,7 @@ put('lesson-4-1-1', 7, {
   },
 });
 
-put('lesson-4-1-1', 8, {
+put('what-the-flop-gave-you', 8, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every hand that belongs in Bucket 1, very strong.',
@@ -134,7 +134,7 @@ put('lesson-4-1-1', 8, {
   },
 });
 
-put('lesson-4-1-1', 9, {
+put('what-the-flop-gave-you', 9, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['9h', '9c'], board: ['Kd', '7s', '2h'] },
   en: {
@@ -151,7 +151,7 @@ put('lesson-4-1-1', 9, {
   },
 });
 
-put('lesson-4-1-1', 11, {
+put('what-the-flop-gave-you', 11, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Tap the two classic bucket mistakes.',
@@ -167,7 +167,7 @@ put('lesson-4-1-1', 11, {
   },
 });
 
-put('lesson-4-1-1', 12, {
+put('what-the-flop-gave-you', 12, {
   type: 'scenario', answer: 'd',
   scenario: { heroCards: ['Ac', 'Qd'], board: ['Jh', 'Ts', '4c'] },
   en: {
@@ -185,7 +185,7 @@ put('lesson-4-1-1', 12, {
 });
 
 // ─── Lesson 4.1.2: Dry and wet flops ───────────────────────────────────────
-put('lesson-4-1-2', 2, {
+put('read-the-flop', 2, {
   type: 'multi', answer: ['a', 'b', 'd'],
   cards: { a: ['Ks', '7d', '2c'], b: ['Ah', '8d', '3c'], c: ['Jh', 'Th', '8s'], d: ['Qs', 'Qd', '4h'], e: ['9c', '8c', '6d'] },
   en: {
@@ -202,7 +202,7 @@ put('lesson-4-1-2', 2, {
   },
 });
 
-put('lesson-4-1-2', 3, {
+put('read-the-flop', 3, {
   type: 'truefalse', answer: 'f',
   scenario: { board: ['Ks', '7d', '2c'] },
   en: {
@@ -215,7 +215,7 @@ put('lesson-4-1-2', 3, {
   },
 });
 
-put('lesson-4-1-2', 5, {
+put('read-the-flop', 5, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Ac', 'Jd'], board: ['Jh', 'Th', '8s'] },
   cards: { a: ['Qh'], b: ['9c'], c: ['2c'], d: ['7h'] },
@@ -233,7 +233,7 @@ put('lesson-4-1-2', 5, {
   },
 });
 
-put('lesson-4-1-2', 6, {
+put('read-the-flop', 6, {
   type: 'choice', answer: 'a',
   en: {
     p: 'Why are medium hands in more danger on wet flops?',
@@ -249,7 +249,7 @@ put('lesson-4-1-2', 6, {
   },
 });
 
-put('lesson-4-1-2', 7, {
+put('read-the-flop', 7, {
   type: 'scenario', answer: 'c',
   scenario: { board: ['8c', '5c', '2c'] },
   en: {
@@ -266,7 +266,7 @@ put('lesson-4-1-2', 7, {
   },
 });
 
-put('lesson-4-1-2', 8, {
+put('read-the-flop', 8, {
   type: 'multi', answer: ['a', 'b', 'd', 'e'],
   en: {
     p: 'Ranks question: tap every flop whose ranks fit within a five-rank stretch.',
@@ -282,7 +282,7 @@ put('lesson-4-1-2', 8, {
   },
 });
 
-put('lesson-4-1-2', 9, {
+put('read-the-flop', 9, {
   type: 'truefalse', answer: 't',
   scenario: { board: ['Ks', '7d', '2c'] },
   en: {
@@ -296,7 +296,7 @@ put('lesson-4-1-2', 9, {
 });
 
 // ─── Lesson 4.1.3: Paired, monotone and ace-high flops ─────────────────────
-put('lesson-4-1-3', 2, {
+put('paired-and-single-suit-boards', 2, {
   type: 'scenario', answer: 'b',
   scenario: { board: ['Qs', 'Qh', '5d'], villainCards: ['5c', '5s'] },
   en: {
@@ -313,7 +313,7 @@ put('lesson-4-1-3', 2, {
   },
 });
 
-put('lesson-4-1-3', 3, {
+put('paired-and-single-suit-boards', 3, {
   type: 'choice', answer: 'b',
   scenario: { board: ['6c', '6d', '2h'] },
   en: {
@@ -330,7 +330,7 @@ put('lesson-4-1-3', 3, {
   },
 });
 
-put('lesson-4-1-3', 5, {
+put('paired-and-single-suit-boards', 5, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Kh', 'Kd'], board: ['Js', '8s', '4s'] },
   en: {
@@ -347,7 +347,7 @@ put('lesson-4-1-3', 5, {
   },
 });
 
-put('lesson-4-1-3', 6, {
+put('paired-and-single-suit-boards', 6, {
   type: 'choice', answer: 'c',
   scenario: { board: ['9s', '6s', '3s'] },
   cards: { a: ['Ks'], b: ['Ah'], c: ['As'], d: ['Qs'] },
@@ -365,7 +365,7 @@ put('lesson-4-1-3', 6, {
   },
 });
 
-put('lesson-4-1-3', 8, {
+put('paired-and-single-suit-boards', 8, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Kc', 'Kh'], board: ['Ad', '8s', '3c'] },
   en: {
@@ -382,7 +382,7 @@ put('lesson-4-1-3', 8, {
   },
 });
 
-put('lesson-4-1-3', 9, {
+put('paired-and-single-suit-boards', 9, {
   type: 'multi', answer: ['a', 'b'],
   scenario: { board: ['9c', '6c', '2c'] },
   cards: { a: ['Ac', '5c'], b: ['Kc', 'Qc'], c: ['Jc', 'Th'], d: ['Ah', 'Ad'] },
@@ -401,7 +401,7 @@ put('lesson-4-1-3', 9, {
 });
 
 // ─── Lesson 4.1.4: Range and nut advantage ──────────────────────────────────
-put('lesson-4-1-4', 2, {
+put('strongest-possible-hand', 2, {
   type: 'scenario', answer: 'a',
   scenario: { board: ['As', 'Kd', '5c'] },
   en: {
@@ -420,7 +420,7 @@ put('lesson-4-1-4', 2, {
   },
 });
 
-put('lesson-4-1-4', 3, {
+put('strongest-possible-hand', 3, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'A player with the range advantage can bet small and often, because the opponent’s many weak hands struggle to continue.',
@@ -432,7 +432,7 @@ put('lesson-4-1-4', 3, {
   },
 });
 
-put('lesson-4-1-4', 5, {
+put('strongest-possible-hand', 5, {
   type: 'multi', answer: ['a', 'c'],
   scenario: { board: ['7h', '6c', '5d'] },
   en: {
@@ -449,7 +449,7 @@ put('lesson-4-1-4', 5, {
   },
 });
 
-put('lesson-4-1-4', 6, {
+put('strongest-possible-hand', 6, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Your opponent holds more of the best hands on this board, and you have one pair. What is your plan?',
@@ -465,7 +465,7 @@ put('lesson-4-1-4', 6, {
   },
 });
 
-put('lesson-4-1-4', 7, {
+put('strongest-possible-hand', 7, {
   type: 'multi', answer: ['b', 'c'],
   en: {
     p: 'Tap every flop that suits the big blind caller more than the preflop raiser.',
@@ -481,7 +481,7 @@ put('lesson-4-1-4', 7, {
   },
 });
 
-put('lesson-4-1-4', 8, {
+put('strongest-possible-hand', 8, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['8c', '4c'], board: ['7h', '6c', '5d'] },
   en: {
@@ -501,7 +501,7 @@ put('lesson-4-1-4', 8, {
 });
 
 // ─── Lesson 4.1.5: Narrow the range one action at a time ───────────────────
-put('lesson-4-1-5', 2, {
+put('groups-of-hands', 2, {
   type: 'multi', answer: ['a', 'b', 'd'],
   scenario: { heroCards: ['Ac', 'Kd'] },
   en: {
@@ -520,7 +520,7 @@ put('lesson-4-1-5', 2, {
   },
 });
 
-put('lesson-4-1-5', 3, {
+put('groups-of-hands', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ac', 'Kd'], board: ['Ks', '9h', '4d'] },
   en: {
@@ -539,7 +539,7 @@ put('lesson-4-1-5', 3, {
   },
 });
 
-put('lesson-4-1-5', 4, {
+put('groups-of-hands', 4, {
   type: 'choice', answer: 'c',
   scenario: { heroCards: ['Ac', 'Kd'], board: ['Ks', '9h', '4d', '2c'] },
   en: {
@@ -556,7 +556,7 @@ put('lesson-4-1-5', 4, {
   },
 });
 
-put('lesson-4-1-5', 5, {
+put('groups-of-hands', 5, {
   type: 'multi', answer: ['a', 'b', 'd'],
   scenario: { heroCards: ['Ac', 'Kd'], board: ['Ks', '9h', '4d', '2c', '7c'] },
   en: {
@@ -573,7 +573,7 @@ put('lesson-4-1-5', 5, {
   },
 });
 
-put('lesson-4-1-5', 6, {
+put('groups-of-hands', 6, {
   type: 'choice', answer: 'b',
   scenario: { board: ['Ks', '9h', '4d', '2c', '7c'] },
   en: {
@@ -590,7 +590,7 @@ put('lesson-4-1-5', 6, {
   },
 });
 
-put('lesson-4-1-5', 7, {
+put('groups-of-hands', 7, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'If the range left by the river is mostly pairs that do not like to fold, a bluff is a good idea.',
@@ -602,7 +602,7 @@ put('lesson-4-1-5', 7, {
   },
 });
 
-put('lesson-4-1-5', 8, {
+put('groups-of-hands', 8, {
   type: 'multi', answer: ['a', 'c', 'd'],
   en: {
     p: 'Tap the three rough groups you sort a range into.',
@@ -618,7 +618,7 @@ put('lesson-4-1-5', 8, {
   },
 });
 
-put('lesson-4-1-5', 9, {
+put('groups-of-hands', 9, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Qs', 'Qd'], board: ['Kh', '7c', '2d'] },
   en: {
@@ -636,7 +636,7 @@ put('lesson-4-1-5', 9, {
 });
 
 // ─── Lesson 4.2.1: Give your bet a purpose ─────────────────────────────────
-put('lesson-4-2-1', 1, {
+put('bet-with-a-purpose', 1, {
   type: 'choice', answer: 'c',
   en: {
     p: 'You are about to put chips in. What must you know before any bet?',
@@ -652,7 +652,7 @@ put('lesson-4-2-1', 1, {
   },
 });
 
-put('lesson-4-2-1', 2, {
+put('bet-with-a-purpose', 2, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Ah', 'Kc'], board: ['Kd', '8s', '3c'] },
   en: {
@@ -669,7 +669,7 @@ put('lesson-4-2-1', 2, {
   },
 });
 
-put('lesson-4-2-1', 3, {
+put('bet-with-a-purpose', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['8h', '8d'], board: ['7c', '5s', '2h'] },
   en: {
@@ -686,7 +686,7 @@ put('lesson-4-2-1', 3, {
   },
 });
 
-put('lesson-4-2-1', 5, {
+put('bet-with-a-purpose', 5, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Js', '9s'], board: ['Kd', '9c', '4h', '2d', 'Ac'] },
   en: {
@@ -703,7 +703,7 @@ put('lesson-4-2-1', 5, {
   },
 });
 
-put('lesson-4-2-1', 6, {
+put('bet-with-a-purpose', 6, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'Betting “to find out where I stand” is a good reason to bet.',
@@ -715,7 +715,7 @@ put('lesson-4-2-1', 6, {
   },
 });
 
-put('lesson-4-2-1', 7, {
+put('bet-with-a-purpose', 7, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Tap every bet that is a value bet.',
@@ -732,7 +732,7 @@ put('lesson-4-2-1', 7, {
 });
 
 // ─── Lesson 4.2.2: Small flop bets ──────────────────────────────────────────
-put('lesson-4-2-2', 0, {
+put('small-flop-bet', 0, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ah', 'Kc'], board: ['Kd', '7c', '2s'], pot: 30 },
   en: {
@@ -751,7 +751,7 @@ put('lesson-4-2-2', 0, {
   },
 });
 
-put('lesson-4-2-2', 2, {
+put('small-flop-bet', 2, {
   type: 'choice', answer: 'a',
   en: {
     p: 'What is your own price as a bluffer?',
@@ -767,7 +767,7 @@ put('lesson-4-2-2', 2, {
   },
 });
 
-put('lesson-4-2-2', 3, {
+put('small-flop-bet', 3, {
   type: 'scenario', answer: 'c',
   scenario: { pot: 30 },
   en: {
@@ -786,7 +786,7 @@ put('lesson-4-2-2', 3, {
   },
 });
 
-put('lesson-4-2-2', 5, {
+put('small-flop-bet', 5, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'A small c-bet makes hands that missed completely fold almost as often as a big bet would, while risking less.',
@@ -798,7 +798,7 @@ put('lesson-4-2-2', 5, {
   },
 });
 
-put('lesson-4-2-2', 6, {
+put('small-flop-bet', 6, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Why use the same small size with your strong hands and your bluffs?',
@@ -814,7 +814,7 @@ put('lesson-4-2-2', 6, {
   },
 });
 
-put('lesson-4-2-2', 7, {
+put('small-flop-bet', 7, {
   type: 'scenario', answer: 'a',
   scenario: { pot: 30 },
   en: {
@@ -832,7 +832,7 @@ put('lesson-4-2-2', 7, {
 });
 
 // ─── Lesson 4.2.3: Bigger bets on wet flops ────────────────────────────────
-put('lesson-4-2-3', 3, {
+put('larger-bet', 3, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Jh', 'Jc'], board: ['Td', '9d', '5c'], pot: 30 },
   en: {
@@ -849,7 +849,7 @@ put('lesson-4-2-3', 3, {
   },
 });
 
-put('lesson-4-2-3', 4, {
+put('larger-bet', 4, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'If your opponent calls a large bet on a wet flop, they likely hold a real pair or a real draw.',
@@ -861,7 +861,7 @@ put('lesson-4-2-3', 4, {
   },
 });
 
-put('lesson-4-2-3', 5, {
+put('larger-bet', 5, {
   type: 'multi', answer: ['a', 'b', 'd', 'e'],
   en: {
     p: 'On a wet flop, tap every hand that should bet bigger.',
@@ -877,7 +877,7 @@ put('lesson-4-2-3', 5, {
   },
 });
 
-put('lesson-4-2-3', 6, {
+put('larger-bet', 6, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['4c', '4d'], board: ['Jh', 'Th', '8s'] },
   en: {
@@ -894,7 +894,7 @@ put('lesson-4-2-3', 6, {
   },
 });
 
-put('lesson-4-2-3', 7, {
+put('larger-bet', 7, {
   type: 'choice', answer: 'a',
   scenario: { heroCards: ['7s', '7c'], board: ['7d', 'Kd', '2h'], pot: 30 },
   en: {
@@ -912,7 +912,7 @@ put('lesson-4-2-3', 7, {
 });
 
 // ─── Lesson 4.2.4: Check behind ─────────────────────────────────────────────
-put('lesson-4-2-4', 2, {
+put('check-behind', 2, {
   type: 'multi', answer: ['a', 'c'],
   scenario: { heroCards: ['Ah', 'Td'], board: ['Ks', 'Tc', '5d'] },
   en: {
@@ -929,7 +929,7 @@ put('lesson-4-2-4', 2, {
   },
 });
 
-put('lesson-4-2-4', 3, {
+put('check-behind', 3, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'Checking behind avoids a check-raise and gives you a free card: you see the turn without paying more.',
@@ -941,7 +941,7 @@ put('lesson-4-2-4', 3, {
   },
 });
 
-put('lesson-4-2-4', 4, {
+put('check-behind', 4, {
   type: 'choice', answer: 'c',
   en: {
     p: 'Both players checked the flop. The player who checked first now bets the turn. What is that bet called?',
@@ -957,7 +957,7 @@ put('lesson-4-2-4', 4, {
   },
 });
 
-put('lesson-4-2-4', 5, {
+put('check-behind', 5, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Jc', 'Jh'], board: ['Qd', '8c', '3s'] },
   en: {
@@ -974,7 +974,7 @@ put('lesson-4-2-4', 5, {
   },
 });
 
-put('lesson-4-2-4', 6, {
+put('check-behind', 6, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every hand that is a good candidate to check behind on the flop.',
@@ -990,7 +990,7 @@ put('lesson-4-2-4', 6, {
   },
 });
 
-put('lesson-4-2-4', 7, {
+put('check-behind', 7, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['9h', '8h'], board: ['Ks', '9c', '4d'] },
   en: {
@@ -1010,7 +1010,7 @@ put('lesson-4-2-4', 7, {
 });
 
 // ─── Lesson 4.2.5: Several opponents ───────────────────────────────────────
-put('lesson-4-2-5', 2, {
+put('several-opponents', 2, {
   type: 'multi', answer: ['b', 'd'],
   scenario: { board: ['Ts', '8d', '2c'], villainCards: ['9h', '7h'] },
   en: {
@@ -1027,7 +1027,7 @@ put('lesson-4-2-5', 2, {
   },
 });
 
-put('lesson-4-2-5', 3, {
+put('several-opponents', 3, {
   type: 'choice', answer: 'd',
   en: {
     p: 'Each of three opponents would fold half the time on their own. How often do all three fold together?',
@@ -1043,7 +1043,7 @@ put('lesson-4-2-5', 3, {
   },
 });
 
-put('lesson-4-2-5', 4, {
+put('several-opponents', 4, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Ac', 'Qc'], board: ['8h', '7d', '6s'], pot: 24 },
   en: {
@@ -1062,7 +1062,7 @@ put('lesson-4-2-5', 4, {
   },
 });
 
-put('lesson-4-2-5', 5, {
+put('several-opponents', 5, {
   type: 'order', answer: ['b', 'c', 'a'],
   en: {
     p: 'Put your multiway betting routine in order.',
@@ -1076,7 +1076,7 @@ put('lesson-4-2-5', 5, {
   },
 });
 
-put('lesson-4-2-5', 6, {
+put('several-opponents', 6, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'You missed the flop against three opponents. If one of them would fold to a bet, that is enough to win the pot.',
@@ -1089,7 +1089,7 @@ put('lesson-4-2-5', 6, {
 });
 
 // ─── Lesson 4.3.1: Continuation bets ────────────────────────────────────────
-put('lesson-4-3-1', 1, {
+put('bet-again', 1, {
   type: 'choice', answer: 'b',
   en: {
     p: 'You raised before the flop, one player called, and they check to you. What is a bet now called?',
@@ -1105,7 +1105,7 @@ put('lesson-4-3-1', 1, {
   },
 });
 
-put('lesson-4-3-1', 2, {
+put('bet-again', 2, {
   type: 'choice', answer: 'c',
   en: {
     p: 'How often do two unpaired cards miss the flop, with no pair or better?',
@@ -1121,7 +1121,7 @@ put('lesson-4-3-1', 2, {
   },
 });
 
-put('lesson-4-3-1', 3, {
+put('bet-again', 3, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'Acting first, you should be more selective with c-bets, because if you get called your opponent acts after you on every later street.',
@@ -1133,7 +1133,7 @@ put('lesson-4-3-1', 3, {
   },
 });
 
-put('lesson-4-3-1', 4, {
+put('bet-again', 4, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ad', 'Jc'], board: ['8s', '7s', '6h'] },
   en: {
@@ -1150,7 +1150,7 @@ put('lesson-4-3-1', 4, {
   },
 });
 
-put('lesson-4-3-1', 6, {
+put('bet-again', 6, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every job that can justify a c-bet.',
@@ -1166,7 +1166,7 @@ put('lesson-4-3-1', 6, {
   },
 });
 
-put('lesson-4-3-1', 7, {
+put('bet-again', 7, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Ah', 'Qd'], board: ['7c', '6d', '5c'] },
   en: {
@@ -1184,7 +1184,7 @@ put('lesson-4-3-1', 7, {
 });
 
 // ─── Lesson 4.3.2: Build a pot with a strong hand ──────────────────────────
-put('lesson-4-3-2', 2, {
+put('build-a-pot', 2, {
   type: 'scenario', answer: 'c',
   scenario: { pot: 6 },
   en: {
@@ -1201,7 +1201,7 @@ put('lesson-4-3-2', 2, {
   },
 });
 
-put('lesson-4-3-2', 3, {
+put('build-a-pot', 3, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'You check a strong hand and give a free card. Tap what that free card can do.',
@@ -1217,7 +1217,7 @@ put('lesson-4-3-2', 3, {
   },
 });
 
-put('lesson-4-3-2', 4, {
+put('build-a-pot', 4, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'Many hands that would call a bet, like K-Q or K-J, will call anyway, so checking just lets them pay less.',
@@ -1229,7 +1229,7 @@ put('lesson-4-3-2', 4, {
   },
 });
 
-put('lesson-4-3-2', 5, {
+put('build-a-pot', 5, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ks', 'Kh'], board: ['Kd', '7c', '2s'] },
   en: {
@@ -1246,7 +1246,7 @@ put('lesson-4-3-2', 5, {
   },
 });
 
-put('lesson-4-3-2', 6, {
+put('build-a-pot', 6, {
   type: 'multi', answer: ['a', 'b', 'c'],
   en: {
     p: 'Tap every spot where you should bet your strong hand instead of slow-playing.',
@@ -1262,7 +1262,7 @@ put('lesson-4-3-2', 6, {
   },
 });
 
-put('lesson-4-3-2', 7, {
+put('build-a-pot', 7, {
   type: 'choice', answer: 'a',
   scenario: { heroCards: ['7d', '7s'], board: ['7c', 'Qh', '2d'] },
   en: {
@@ -1280,7 +1280,7 @@ put('lesson-4-3-2', 7, {
 });
 
 // ─── Lesson 4.3.3: Thin river value bets ───────────────────────────────────
-put('lesson-4-3-3', 2, {
+put('small-river-value-bet', 2, {
   type: 'multi', answer: ['a', 'b', 'd'],
   scenario: { heroCards: ['As', 'Jd'], board: ['Jc', '8s', '4d', '2h', '6c'] },
   en: {
@@ -1297,7 +1297,7 @@ put('lesson-4-3-3', 2, {
   },
 });
 
-put('lesson-4-3-3', 3, {
+put('small-river-value-bet', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['As', 'Jd'], board: ['Jc', '8s', '4d', '2h', '6c'], pot: 40 },
   en: {
@@ -1314,7 +1314,7 @@ put('lesson-4-3-3', 3, {
   },
 });
 
-put('lesson-4-3-3', 4, {
+put('small-river-value-bet', 4, {
   type: 'choice', answer: 'd',
   en: {
     p: 'You value bet thin, then plan to fold if a cautious opponent suddenly raises. What is this called?',
@@ -1330,7 +1330,7 @@ put('lesson-4-3-3', 4, {
   },
 });
 
-put('lesson-4-3-3', 5, {
+put('small-river-value-bet', 5, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'The best targets for a thin river value bet are players who call down with any pair.',
@@ -1342,7 +1342,7 @@ put('lesson-4-3-3', 5, {
   },
 });
 
-put('lesson-4-3-3', 6, {
+put('small-river-value-bet', 6, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Tap every spot where you should skip a thin value bet.',
@@ -1358,7 +1358,7 @@ put('lesson-4-3-3', 6, {
   },
 });
 
-put('lesson-4-3-3', 7, {
+put('small-river-value-bet', 7, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Kh', 'Qs'], board: ['Kc', '9d', '5s', '3h', '2c'] },
   en: {
@@ -1376,7 +1376,7 @@ put('lesson-4-3-3', 7, {
 });
 
 // ─── Lesson 4.3.4: Pot control ─────────────────────────────────────────────
-put('lesson-4-3-4', 2, {
+put('medium-hand-control', 2, {
   type: 'choice', answer: 'a',
   en: {
     p: 'Keeping the pot small on purpose, often by skipping one betting round, is called:',
@@ -1392,7 +1392,7 @@ put('lesson-4-3-4', 2, {
   },
 });
 
-put('lesson-4-3-4', 3, {
+put('medium-hand-control', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Th', 'Tc'], board: ['Ks', '7d', '2c'] },
   en: {
@@ -1411,7 +1411,7 @@ put('lesson-4-3-4', 3, {
   },
 });
 
-put('lesson-4-3-4', 4, {
+put('medium-hand-control', 4, {
   type: 'choice', answer: 'c',
   en: {
     p: 'You act first with a medium hand. How do you keep the pot small?',
@@ -1429,7 +1429,7 @@ put('lesson-4-3-4', 4, {
   },
 });
 
-put('lesson-4-3-4', 5, {
+put('medium-hand-control', 5, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'When you act last and your opponent checks, your own check ends the betting round.',
@@ -1441,7 +1441,7 @@ put('lesson-4-3-4', 5, {
   },
 });
 
-put('lesson-4-3-4', 6, {
+put('medium-hand-control', 6, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Pot control is not passive. Tap what a medium-sized pot lets you do.',
@@ -1457,7 +1457,7 @@ put('lesson-4-3-4', 6, {
   },
 });
 
-put('lesson-4-3-4', 7, {
+put('medium-hand-control', 7, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Qd', 'Tc'], board: ['Ah', 'Qc', '6s', '3d'] },
   en: {
@@ -1477,7 +1477,7 @@ put('lesson-4-3-4', 7, {
 });
 
 // ─── Lesson 4.3.5: Reconsider after a big raise ────────────────────────────
-put('lesson-4-3-5', 2, {
+put('big-raise-reconsider', 2, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'A player who has only been calling suddenly raises the turn. Tap what their range usually holds.',
@@ -1493,7 +1493,7 @@ put('lesson-4-3-5', 2, {
   },
 });
 
-put('lesson-4-3-5', 3, {
+put('big-raise-reconsider', 3, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Ah', 'Ks'], board: ['Kd', '9c', '6s', '4d'] },
   en: {
@@ -1510,7 +1510,7 @@ put('lesson-4-3-5', 3, {
   },
 });
 
-put('lesson-4-3-5', 4, {
+put('big-raise-reconsider', 4, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every reason that makes calling a turn raise with one pair more sensible.',
@@ -1526,7 +1526,7 @@ put('lesson-4-3-5', 4, {
   },
 });
 
-put('lesson-4-3-5', 5, {
+put('big-raise-reconsider', 5, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'A chip you save is worth the same as a chip you win.',
@@ -1538,7 +1538,7 @@ put('lesson-4-3-5', 5, {
   },
 });
 
-put('lesson-4-3-5', 6, {
+put('big-raise-reconsider', 6, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Ah', 'Ks'], board: ['Kd', '9c', '6s', '4d'] },
   en: {
@@ -1555,7 +1555,7 @@ put('lesson-4-3-5', 6, {
   },
 });
 
-put('lesson-4-3-5', 7, {
+put('big-raise-reconsider', 7, {
   type: 'order', answer: ['c', 'a', 'b'],
   en: {
     p: 'A calling player raises your big turn bet. Order your three questions before you call.',
@@ -1570,7 +1570,7 @@ put('lesson-4-3-5', 7, {
 });
 
 // ─── Lesson 4.4.1: Read the turn card ──────────────────────────────────────
-put('lesson-4-4-1', 2, {
+put('read-the-turn-card', 2, {
   type: 'scenario', answer: 'a',
   scenario: { board: ['Ks', '9d', '5h', '2c'] },
   en: {
@@ -1587,7 +1587,7 @@ put('lesson-4-4-1', 2, {
   },
 });
 
-put('lesson-4-4-1', 3, {
+put('read-the-turn-card', 3, {
   type: 'multi', answer: ['a', 'b', 'c'],
   scenario: { board: ['Qh', '8h', '6c', '9h'] },
   en: {
@@ -1604,7 +1604,7 @@ put('lesson-4-4-1', 3, {
   },
 });
 
-put('lesson-4-4-1', 4, {
+put('read-the-turn-card', 4, {
   type: 'choice', answer: 'b',
   scenario: { board: ['Qs', '8c', '3h', '8d'] },
   en: {
@@ -1621,7 +1621,7 @@ put('lesson-4-4-1', 4, {
   },
 });
 
-put('lesson-4-4-1', 5, {
+put('read-the-turn-card', 5, {
   type: 'multi', answer: ['a', 'b', 'c', 'd'],
   scenario: { heroCards: ['Qs', 'Ts'], board: ['Jc', '8d', '4s'] },
   en: {
@@ -1638,7 +1638,7 @@ put('lesson-4-4-1', 5, {
   },
 });
 
-put('lesson-4-4-1', 6, {
+put('read-the-turn-card', 6, {
   type: 'scenario', answer: 'b',
   scenario: { pot: 60 },
   en: {
@@ -1655,7 +1655,7 @@ put('lesson-4-4-1', 6, {
   },
 });
 
-put('lesson-4-4-1', 7, {
+put('read-the-turn-card', 7, {
   type: 'truefalse', answer: 'f',
   scenario: { board: ['9c', '6c', '2d', 'Kc'] },
   en: {
@@ -1669,7 +1669,7 @@ put('lesson-4-4-1', 7, {
 });
 
 // ─── Lesson 4.4.2: Semi-bluff with a draw ──────────────────────────────────
-put('lesson-4-4-2', 2, {
+put('bluff-with-a-draw', 2, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Jh', 'Th'], board: ['Kh', '6h', '2c'] },
   en: {
@@ -1686,7 +1686,7 @@ put('lesson-4-4-2', 2, {
   },
 });
 
-put('lesson-4-4-2', 3, {
+put('bluff-with-a-draw', 3, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Ah', '5h'], board: ['Kh', '8h', '3c', '2d'] },
   en: {
@@ -1703,7 +1703,7 @@ put('lesson-4-4-2', 3, {
   },
 });
 
-put('lesson-4-4-2', 4, {
+put('bluff-with-a-draw', 4, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'Hitting your flush draw always wins the pot.',
@@ -1715,7 +1715,7 @@ put('lesson-4-4-2', 4, {
   },
 });
 
-put('lesson-4-4-2', 5, {
+put('bluff-with-a-draw', 5, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Which draw makes the best semi-bluff?',
@@ -1731,7 +1731,7 @@ put('lesson-4-4-2', 5, {
   },
 });
 
-put('lesson-4-4-2', 6, {
+put('bluff-with-a-draw', 6, {
   type: 'order', answer: ['c', 'a', 'b'],
   en: {
     p: 'Order these flop draws by chance to hit by the river, highest first.',
@@ -1745,7 +1745,7 @@ put('lesson-4-4-2', 6, {
   },
 });
 
-put('lesson-4-4-2', 7, {
+put('bluff-with-a-draw', 7, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['8s', '7s'], board: ['Th', '8c', '6s'] },
   en: {
@@ -1762,7 +1762,7 @@ put('lesson-4-4-2', 7, {
   },
 });
 
-put('lesson-4-4-2', 8, {
+put('bluff-with-a-draw', 8, {
   type: 'multi', answer: ['a', 'c'],
   scenario: { heroCards: ['Ah', '7h'], board: ['Kh', '9h', '4c', '2s'] },
   en: {
@@ -1780,7 +1780,7 @@ put('lesson-4-4-2', 8, {
 });
 
 // ─── Lesson 4.4.3: Choose a bluff candidate ────────────────────────────────
-put('lesson-4-4-3', 2, {
+put('bluff-candidate', 2, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'The river is dealt. Tap every hand that is a good bluff candidate because it cannot win by checking.',
@@ -1796,7 +1796,7 @@ put('lesson-4-4-3', 2, {
   },
 });
 
-put('lesson-4-4-3', 3, {
+put('bluff-candidate', 3, {
   type: 'choice', answer: 'd',
   scenario: { heroCards: ['As', '5d'], board: ['Ks', '9d', '6s', '3c', '2s'] },
   en: {
@@ -1813,7 +1813,7 @@ put('lesson-4-4-3', 3, {
   },
 });
 
-put('lesson-4-4-3', 4, {
+put('bluff-candidate', 4, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'You checked the flop and the turn on a dry board. A sudden big river bet tells a believable story.',
@@ -1825,7 +1825,7 @@ put('lesson-4-4-3', 4, {
   },
 });
 
-put('lesson-4-4-3', 5, {
+put('bluff-candidate', 5, {
   type: 'choice', answer: 'a',
   en: {
     p: 'When you bluff, which of your opponent’s hands do you want your cards to block?',
@@ -1841,7 +1841,7 @@ put('lesson-4-4-3', 5, {
   },
 });
 
-put('lesson-4-4-3', 6, {
+put('bluff-candidate', 6, {
   type: 'scenario', answer: 'b',
   scenario: { board: ['Jd', '9d', '4c', '2s', '7c'] },
   cards: { a: ['Kd', 'Td'], b: ['Qs', 'Ts'] },
@@ -1859,7 +1859,7 @@ put('lesson-4-4-3', 6, {
   },
 });
 
-put('lesson-4-4-3', 7, {
+put('bluff-candidate', 7, {
   type: 'multi', answer: ['a', 'c'],
   en: {
     p: 'Tap every good river bluff.',
@@ -1875,7 +1875,7 @@ put('lesson-4-4-3', 7, {
   },
 });
 
-put('lesson-4-4-3', 8, {
+put('bluff-candidate', 8, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['9s', '8s'], board: ['Jh', 'Td', '3c', '2s', '4h'] },
   en: {
@@ -1893,7 +1893,7 @@ put('lesson-4-4-3', 8, {
 });
 
 // ─── Lesson 4.4.4: Choose who to bluff ──────────────────────────────────────
-put('lesson-4-4-4', 0, {
+put('who-to-bluff', 0, {
   type: 'choice', answer: 'b',
   en: {
     p: 'A player frequently calls with weak pairs. Which hands should you bet more against them?',
@@ -1909,7 +1909,7 @@ put('lesson-4-4-4', 0, {
   },
 });
 
-put('lesson-4-4-4', 1, {
+put('who-to-bluff', 1, {
   type: 'order', answer: ['c', 'a', 'b'],
   en: {
     p: 'Order these bluff sizes by how often the opponent must fold, lowest first.',
@@ -1923,7 +1923,7 @@ put('lesson-4-4-4', 1, {
   },
 });
 
-put('lesson-4-4-4', 2, {
+put('who-to-bluff', 2, {
   type: 'choice', answer: 'c',
   en: {
     p: 'Some players call almost every bet with any pair. What do players call them?',
@@ -1939,7 +1939,7 @@ put('lesson-4-4-4', 2, {
   },
 });
 
-put('lesson-4-4-4', 3, {
+put('who-to-bluff', 3, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Against a frequent caller, tap every right adjustment.',
@@ -1955,7 +1955,7 @@ put('lesson-4-4-4', 3, {
   },
 });
 
-put('lesson-4-4-4', 5, {
+put('who-to-bluff', 5, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Kc', 'Qc'], board: ['Jd', '8c', '4s', '2h', 'As'] },
   en: {
@@ -1972,7 +1972,7 @@ put('lesson-4-4-4', 5, {
   },
 });
 
-put('lesson-4-4-4', 6, {
+put('who-to-bluff', 6, {
   type: 'multi', answer: ['a', 'b', 'd'],
   en: {
     p: 'Tap every sign that your opponent’s range is capped.',
@@ -1988,7 +1988,7 @@ put('lesson-4-4-4', 6, {
   },
 });
 
-put('lesson-4-4-4', 7, {
+put('who-to-bluff', 7, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'When your range still holds strong hands and theirs mostly holds one pair, a large bet puts the most pressure on them.',
@@ -2000,7 +2000,7 @@ put('lesson-4-4-4', 7, {
   },
 });
 
-put('lesson-4-4-4', 8, {
+put('who-to-bluff', 8, {
   type: 'choice', answer: 'b',
   en: {
     p: 'A player has called several river bets with weak pairs. What should you check before trying to bluff them?',
@@ -2017,7 +2017,7 @@ put('lesson-4-4-4', 8, {
 });
 
 // ─── Lesson 4.4.5: Decide on the river ─────────────────────────────────────
-put('lesson-4-4-5', 0, {
+put('decide-on-the-river', 0, {
   type: 'choice', answer: 'a',
   en: {
     p: 'No more cards are coming and you face a bet. What do you compare?',
@@ -2033,7 +2033,7 @@ put('lesson-4-4-5', 0, {
   },
 });
 
-put('lesson-4-4-5', 1, {
+put('decide-on-the-river', 1, {
   type: 'truefalse', answer: 'f',
   en: {
     p: 'On the river, a draw can still improve.',
@@ -2045,7 +2045,7 @@ put('lesson-4-4-5', 1, {
   },
 });
 
-put('lesson-4-4-5', 2, {
+put('decide-on-the-river', 2, {
   type: 'choice', answer: 'c',
   en: {
     p: 'River bets usually come from strong hands betting for value and missed hands bluffing. What is that range called?',
@@ -2061,7 +2061,7 @@ put('lesson-4-4-5', 2, {
   },
 });
 
-put('lesson-4-4-5', 3, {
+put('decide-on-the-river', 3, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['8d', '8c'], board: ['Ks', '8h', '5d', '2c', 'Jh'] },
   en: {
@@ -2078,7 +2078,7 @@ put('lesson-4-4-5', 3, {
   },
 });
 
-put('lesson-4-4-5', 4, {
+put('decide-on-the-river', 4, {
   type: 'scenario', answer: 'a',
   scenario: { heroCards: ['Kh', '9h'], board: ['Kc', '8d', '5s', '2h', '3c'] },
   en: {
@@ -2095,7 +2095,7 @@ put('lesson-4-4-5', 4, {
   },
 });
 
-put('lesson-4-4-5', 5, {
+put('decide-on-the-river', 5, {
   type: 'multi', answer: ['a', 'c', 'd'],
   en: {
     p: 'You have nothing on the river. Tap the three things that must all hold before you bluff.',
@@ -2111,7 +2111,7 @@ put('lesson-4-4-5', 5, {
   },
 });
 
-put('lesson-4-4-5', 8, {
+put('decide-on-the-river', 8, {
   type: 'choice', answer: 'b',
   en: {
     p: 'Step 2, the bluffs. Which fact makes calling a river bet better?',
@@ -2127,7 +2127,7 @@ put('lesson-4-4-5', 8, {
   },
 });
 
-put('lesson-4-4-5', 9, {
+put('decide-on-the-river', 9, {
   type: 'truefalse', answer: 't',
   en: {
     p: 'On the river, raise only when your hand is strong enough that worse hands can call the raise.',
@@ -2139,7 +2139,7 @@ put('lesson-4-4-5', 9, {
   },
 });
 
-put('lesson-4-4-5', 10, {
+put('decide-on-the-river', 10, {
   type: 'scenario', answer: 'c',
   scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 40, toCall: 20 },
   en: {
@@ -2158,7 +2158,7 @@ put('lesson-4-4-5', 10, {
   },
 });
 
-put('lesson-4-4-5', 11, {
+put('decide-on-the-river', 11, {
   type: 'scenario', answer: 'b',
   scenario: { heroCards: ['Qc', 'Jc'], board: ['Qh', '9h', '5c', '2d', '3s'], pot: 40, toCall: 20 },
   en: {
@@ -2177,7 +2177,7 @@ put('lesson-4-4-5', 11, {
   },
 });
 
-put('lesson-4-4-5', 12, {
+put('decide-on-the-river', 12, {
   type: 'choice', answer: 'd',
   en: {
     p: 'A player bets the size of the pot on the river. About how often can they bluff before calling becomes profitable for you?',
@@ -2193,7 +2193,7 @@ put('lesson-4-4-5', 12, {
   },
 });
 
-put('lesson-4-4-5', 13, {
+put('decide-on-the-river', 13, {
   type: 'order', answer: ['d', 'b', 'e', 'a', 'c'],
   en: {
     p: 'Put your plan for every street in order.',
@@ -2207,7 +2207,7 @@ put('lesson-4-4-5', 13, {
   },
 });
 
-put('lesson-4-4-5', 14, {
+put('decide-on-the-river', 14, {
   type: 'scenario', answer: 'b',
   scenario: { pot: 60, toCall: 20 },
   en: {

@@ -11,7 +11,7 @@
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
-import { AUTHORED_ACTIVITY_GROUPS, authoredGroupFor } from '../src/content/academy/activities/index.mjs';
+import { AUTHORED_ACTIVITY_GROUPS, authoredGroupFor, authoredKeyFor } from '../src/content/academy/activities/index.mjs';
 import { validateAuthoredFile } from '../src/content/academy/activities/validateAuthored.mjs';
 
 const lessonsById = { ...ALL_LESSON_CONTENT, ...COURSE2_LESSON_CONTENT };
@@ -33,7 +33,7 @@ for (const group of groups) {
     buildLessonReaderPages(lesson).forEach((page, index) => {
       if (page.kind !== 'teaching') return;
       teaching++;
-      if (map?.[lesson.id]?.[String(index)]?.en) authored++;
+      if (map?.[authoredKeyFor(lesson.id)]?.[String(index)]?.en) authored++;
     });
   }
   const status = problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'valid';

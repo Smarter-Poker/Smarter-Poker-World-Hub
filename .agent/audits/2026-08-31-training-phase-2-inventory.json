@@ -20,12 +20,12 @@
     "realtimeFiles": 8,
     "tests": 320,
     "markerCandidates": 553,
-    "possibleUnwiredFunctions": 1056,
+    "possibleUnwiredFunctions": 1057,
     "routeStateCells": 848,
     "routeStateCoverageGaps": 0,
     "routeStateUnassignedGaps": 0,
     "ctaWiringGaps": 0,
-    "markerPhaseReview": 41,
+    "markerPhaseReview": 0,
     "markerDocumentedFollowUp": 0,
     "functionPhaseReview": 0
   },
@@ -94280,17 +94280,17 @@
           "kind": "TODO",
           "line": 529,
           "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 529,
           "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         }
       ]
     },
@@ -94354,89 +94354,89 @@
           "kind": "TODO",
           "line": 282,
           "excerpt": "c: ['Rainbow means three different suits. This flop is all hearts.', 'Rainbow significa tres palos distintos. Este flop es todo de corazones.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 365,
           "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 365,
           "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 389,
           "excerpt": "b: ['A maniac bets and raises with almost anything. This player mostly calls.', 'Un maníaco apuesta y sube con casi cualquier cosa. Este jugador sobre todo iguala.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1179,
           "excerpt": "b: ['Unrequested lessons, especially right after they beat you, are exactly what to avoid.', 'Las lecciones no pedidas, sobre todo justo después de que te ganen, son justo lo que hay que evitar.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1283,
           "excerpt": "options: [['a', 'It calls with your whole stack', 'Iguala con todo tu stack'], ['b', 'It folds for you', 'Se retira por ti'], ['c', 'It calls just the big blind', 'Iguala solo la ciega grande']],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1285,
           "excerpt": "explain: ['“Call Any” calls whatever bet is in front of you, so an all-in ahead of you takes your whole stack automatically.', '“Igualar cualquier apuesta” iguala cualquier apuesta que tengas delante, así que un all-in antes que tú se lleva",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1294,
           "excerpt": "c: ['“Call Any” can call an all-in with your whole stack.', '“Igualar cualquier apuesta” puede igualar un all-in con todo tu stack.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1317,
           "excerpt": "prompt: ['Tap everything to check before you travel to a cardroom.', 'Toca todo lo que debes revisar antes de ir a una sala de póker.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1717,
           "excerpt": "options: [['a', 'Results get less all-or-nothing', 'El resultado es menos de todo o nada'], ['b', 'Who is the favorite', 'Quién es favorito'], ['c', 'How much each wins on average', 'Cuánto gana cada uno en promedio']],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1719,
           "excerpt": "explain: ['Each run awards half the pot. It does not change who is favored or the average result; it only makes one result less all-or-nothing.', 'Cada reparto entrega la mitad del bote. No cambia quién es favorito ni el resultado promedio;",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         }
       ]
     },
@@ -94500,41 +94500,41 @@
           "kind": "TODO",
           "line": 379,
           "excerpt": "x: 'Ambos tienen par de ases, así que deciden los kickers: el rey supera todo lo que tu cinco puede ofrecer.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 704,
           "excerpt": "w: { b: '2.5BB es el estándar en todos los asientos salvo la ciega pequeña.', d: 'Mucho más que el estándar; arriesga demasiado con todo tu rango.' } });",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1549,
           "excerpt": "x: 'Con un SPR alto, tanta agresión normalmente significa un set o doble par. Compromete todo tu stack con doble par o algo mejor.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1578,
           "excerpt": "o: ['La mitad', 'Un tercio', 'Todo', 'Un cuarto'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1580,
           "excerpt": "w: { b: 'Un tercio corresponde a un SPR de 3, como un bote de 20 con 60 detrás.', c: 'Solo con un SPR de 1 una apuesta del tamaño del bote usa todo el stack.' } });",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         }
       ]
     },
@@ -94606,81 +94606,81 @@
           "kind": "TODO",
           "line": 55,
           "excerpt": "w: { a: 'Un par superior es un par de mano más alto que todo el tablero. Tú emparejaste una carta del tablero.', c: 'El par medio empareja una carta más baja del tablero. La dama es aquí la carta más alta.', d: 'Un gutshot es un proyecto de",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 600,
           "excerpt": "p: 'Si el rango que queda en el river es sobre todo pares a los que no les gusta retirarse, un farol es buena idea.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 634,
           "excerpt": "w: { b: 'As-rey es una mano de un rango amplio, no todo el rango.', c: 'También apuesta reyes fuertes y pares por valor.' },",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1008,
           "excerpt": "w: { b: 'Una apuesta grande con par medio construye un bote que pagan sobre todo manos mejores.', c: 'Nadie apostó, así que puedes pasar gratis. No te retires cuando puedes pasar.' },",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1060,
           "excerpt": "x: 'Contra varios rivales apuesta sobre todo por valor y pasa con más manos falladas. Si todos pasan, sale el turn sin añadir más fichas.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1410,
           "excerpt": "w: { a: 'Tres apuestas construyen un bote grande que pagan sobre todo manos mejores.', c: 'Ir all-in con una mano media es lo contrario del control del bote.' },",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1968,
           "excerpt": "p: 'Subiste antes del flop y apostaste en el flop; tu rival igualó. Ambos pasaron en el turn. El river es el A♠. ¿Qué es sobre todo su rango?',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1969,
           "excerpt": "o: ['Una jota, un ocho o un par de mano', 'Sets y dobles pares', 'Sobre todo ases'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1998,
           "excerpt": "p: 'Cuando tu rango todavía tiene manos fuertes y el suyo tiene sobre todo un solo par, una apuesta grande es la que más presión le pone.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 2206,
           "excerpt": "x: 'Lee el flop, dale una función a cada apuesta, controla el bote, lee el turn y termina con la rutina del river. La Fase 5 lo junta todo.',",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         }
       ]
     },
@@ -94752,105 +94752,105 @@
           "kind": "TODO",
           "line": 73,
           "excerpt": "x: ['A player who often bets and raises is aggressive. One who mostly checks and calls is passive.', 'Un jugador que apuesta y sube a menudo es agresivo. Uno que sobre todo pasa y paga es pasivo.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 214,
           "excerpt": "w: { t: ['Tight players raise mostly with strong hands, so the raise is a warning, not a sign of weakness.', 'Los jugadores cerrados suben sobre todo con manos fuertes, así que la subida es una alerta, no una señal de debilidad.'] },",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 307,
           "excerpt": "p: ['Before sitting down, tap everything you should check.', 'Antes de sentarte, toca todo lo que debes revisar.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 622,
           "excerpt": "x: ['On the bubble, losing your whole stack means no prize, unlike losing a small pot. The other stacks show who might bust first.', 'En la burbuja, perder todo tu stack significa quedarte sin premio, a diferencia de perder un bote pequeño.",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 629,
           "excerpt": "p: ['You reach a final table. Tap everything you should recheck.', 'Llegas a una mesa final. Toca todo lo que deberías volver a revisar.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 646,
           "excerpt": "x: ['Medium stacks have the most to lose from a close fight, especially while a very short stack is still in.', 'Los stacks medianos son los que más tienen que perder en una pelea ajustada, sobre todo mientras sigue un stack muy corto.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1000,
           "excerpt": "p: ['Before acting, tap everything on your hand checklist.', 'Antes de actuar, toca todo lo que está en tu lista de control.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1049,
           "excerpt": "p: ['Which of the winning habits lets weaker hands pay you, especially calling stations?', '¿Cuál de los hábitos ganadores deja que las manos más débiles te paguen, sobre todo los calling stations?'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1061,
           "excerpt": "w: { b: ['Putting everything in with one pair against a quiet player’s big raise is a big mistake.', 'Meterlo todo con un solo par ante la subida grande de un jugador tranquilo es un error grande.'], c: ['A quiet player’s sudden raise usual",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1073,
           "excerpt": "p: ['You want to review a hand later. Tap everything your note should include.', 'Quieres revisar una mano más tarde. Toca todo lo que tu nota debe incluir.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1266,
           "excerpt": "w: { b: ['One clear focus is easier to practice than several.', 'Un enfoque claro es más fácil de practicar que varios.'], c: ['Trying everything at once means practicing nothing well.', 'Intentar todo a la vez significa no practicar nada b",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1269,
           "excerpt": "p: ['Before a real-money session, tap everything that belongs in your readiness check.', 'Antes de una sesión con dinero real, toca todo lo que forma parte de tu preparación.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         },
         {
           "kind": "TODO",
           "line": 1325,
           "excerpt": "p: ['Tap everything you write at the end of your review.', 'Toca todo lo que escribes al final de tu revisión.'],",
-          "disposition": "runtime-marker",
-          "review": "phase-review",
-          "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+          "disposition": "spanish-learner-copy",
+          "review": "accepted",
+          "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
         }
       ]
     },
@@ -94862,7 +94862,8 @@
         "src/content/academy/activities/authored-phase-2.mjs",
         "src/content/academy/activities/authored-phase-3.mjs",
         "src/content/academy/activities/authored-phase-4.mjs",
-        "src/content/academy/activities/authored-phase-5.mjs"
+        "src/content/academy/activities/authored-phase-5.mjs",
+        "src/content/academy/lessonRegistry.mjs"
       ],
       "links": [],
       "apiReferences": [],
@@ -94899,8 +94900,24 @@
       },
       "functions": [
         {
+          "name": "authoredKeyFor",
+          "line": 41,
+          "references": 2,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
+          "name": "lessonIdForAuthoredKey",
+          "line": 48,
+          "references": 1,
+          "exported": true,
+          "defaultExport": false,
+          "namedFunctionExpression": false
+        },
+        {
           "name": "authoredGroupFor",
-          "line": 37,
+          "line": 55,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -94908,7 +94925,7 @@
         },
         {
           "name": "authoredActivityFor",
-          "line": 49,
+          "line": 67,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -94916,6 +94933,7 @@
         }
       ],
       "possibleUnwiredFunctions": [
+        "lessonIdForAuthoredKey",
         "authoredActivityFor"
       ],
       "markers": []
@@ -145415,6 +145433,10 @@
     {
       "from": "src/content/academy/activities/index.mjs",
       "to": "src/content/academy/activities/authored-phase-5.mjs"
+    },
+    {
+      "from": "src/content/academy/activities/index.mjs",
+      "to": "src/content/academy/lessonRegistry.mjs"
     },
     {
       "from": "src/content/academy/course2/course2Lessons.mjs",
@@ -203080,6 +203102,7 @@
         "src/content/academy/activities/authored-phase-4.mjs",
         "src/content/academy/activities/authored-phase-5.mjs",
         "src/content/academy/activities/index.mjs",
+        "src/content/academy/lessonRegistry.mjs",
         "src/lib/academy/showdownEvaluator.js"
       ],
       "apiReferences": [],
@@ -205588,7 +205611,8 @@
         "src/content/academy/activities/authored-phase-3.mjs",
         "src/content/academy/activities/authored-phase-4.mjs",
         "src/content/academy/activities/authored-phase-5.mjs",
-        "src/content/academy/activities/index.mjs"
+        "src/content/academy/activities/index.mjs",
+        "src/content/academy/lessonRegistry.mjs"
       ],
       "apiReferences": [],
       "persistence": [],
@@ -216805,369 +216829,369 @@
         "kind": "TODO",
         "line": 529,
         "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-1.mjs",
         "kind": "TODO",
         "line": 529,
         "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 282,
         "excerpt": "c: ['Rainbow means three different suits. This flop is all hearts.', 'Rainbow significa tres palos distintos. Este flop es todo de corazones.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 365,
         "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 365,
         "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 389,
         "excerpt": "b: ['A maniac bets and raises with almost anything. This player mostly calls.', 'Un maníaco apuesta y sube con casi cualquier cosa. Este jugador sobre todo iguala.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1179,
         "excerpt": "b: ['Unrequested lessons, especially right after they beat you, are exactly what to avoid.', 'Las lecciones no pedidas, sobre todo justo después de que te ganen, son justo lo que hay que evitar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1283,
         "excerpt": "options: [['a', 'It calls with your whole stack', 'Iguala con todo tu stack'], ['b', 'It folds for you', 'Se retira por ti'], ['c', 'It calls just the big blind', 'Iguala solo la ciega grande']],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1285,
         "excerpt": "explain: ['“Call Any” calls whatever bet is in front of you, so an all-in ahead of you takes your whole stack automatically.', '“Igualar cualquier apuesta” iguala cualquier apuesta que tengas delante, así que un all-in antes que tú se lleva",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1294,
         "excerpt": "c: ['“Call Any” can call an all-in with your whole stack.', '“Igualar cualquier apuesta” puede igualar un all-in con todo tu stack.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1317,
         "excerpt": "prompt: ['Tap everything to check before you travel to a cardroom.', 'Toca todo lo que debes revisar antes de ir a una sala de póker.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1717,
         "excerpt": "options: [['a', 'Results get less all-or-nothing', 'El resultado es menos de todo o nada'], ['b', 'Who is the favorite', 'Quién es favorito'], ['c', 'How much each wins on average', 'Cuánto gana cada uno en promedio']],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1719,
         "excerpt": "explain: ['Each run awards half the pot. It does not change who is favored or the average result; it only makes one result less all-or-nothing.', 'Cada reparto entrega la mitad del bote. No cambia quién es favorito ni el resultado promedio;",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 379,
         "excerpt": "x: 'Ambos tienen par de ases, así que deciden los kickers: el rey supera todo lo que tu cinco puede ofrecer.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 704,
         "excerpt": "w: { b: '2.5BB es el estándar en todos los asientos salvo la ciega pequeña.', d: 'Mucho más que el estándar; arriesga demasiado con todo tu rango.' } });",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1549,
         "excerpt": "x: 'Con un SPR alto, tanta agresión normalmente significa un set o doble par. Compromete todo tu stack con doble par o algo mejor.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1578,
         "excerpt": "o: ['La mitad', 'Un tercio', 'Todo', 'Un cuarto'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1580,
         "excerpt": "w: { b: 'Un tercio corresponde a un SPR de 3, como un bote de 20 con 60 detrás.', c: 'Solo con un SPR de 1 una apuesta del tamaño del bote usa todo el stack.' } });",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 55,
         "excerpt": "w: { a: 'Un par superior es un par de mano más alto que todo el tablero. Tú emparejaste una carta del tablero.', c: 'El par medio empareja una carta más baja del tablero. La dama es aquí la carta más alta.', d: 'Un gutshot es un proyecto de",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 600,
         "excerpt": "p: 'Si el rango que queda en el river es sobre todo pares a los que no les gusta retirarse, un farol es buena idea.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 634,
         "excerpt": "w: { b: 'As-rey es una mano de un rango amplio, no todo el rango.', c: 'También apuesta reyes fuertes y pares por valor.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1008,
         "excerpt": "w: { b: 'Una apuesta grande con par medio construye un bote que pagan sobre todo manos mejores.', c: 'Nadie apostó, así que puedes pasar gratis. No te retires cuando puedes pasar.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1060,
         "excerpt": "x: 'Contra varios rivales apuesta sobre todo por valor y pasa con más manos falladas. Si todos pasan, sale el turn sin añadir más fichas.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1410,
         "excerpt": "w: { a: 'Tres apuestas construyen un bote grande que pagan sobre todo manos mejores.', c: 'Ir all-in con una mano media es lo contrario del control del bote.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1968,
         "excerpt": "p: 'Subiste antes del flop y apostaste en el flop; tu rival igualó. Ambos pasaron en el turn. El river es el A♠. ¿Qué es sobre todo su rango?',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1969,
         "excerpt": "o: ['Una jota, un ocho o un par de mano', 'Sets y dobles pares', 'Sobre todo ases'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1998,
         "excerpt": "p: 'Cuando tu rango todavía tiene manos fuertes y el suyo tiene sobre todo un solo par, una apuesta grande es la que más presión le pone.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 2206,
         "excerpt": "x: 'Lee el flop, dale una función a cada apuesta, controla el bote, lee el turn y termina con la rutina del river. La Fase 5 lo junta todo.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 73,
         "excerpt": "x: ['A player who often bets and raises is aggressive. One who mostly checks and calls is passive.', 'Un jugador que apuesta y sube a menudo es agresivo. Uno que sobre todo pasa y paga es pasivo.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 214,
         "excerpt": "w: { t: ['Tight players raise mostly with strong hands, so the raise is a warning, not a sign of weakness.', 'Los jugadores cerrados suben sobre todo con manos fuertes, así que la subida es una alerta, no una señal de debilidad.'] },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 307,
         "excerpt": "p: ['Before sitting down, tap everything you should check.', 'Antes de sentarte, toca todo lo que debes revisar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 622,
         "excerpt": "x: ['On the bubble, losing your whole stack means no prize, unlike losing a small pot. The other stacks show who might bust first.', 'En la burbuja, perder todo tu stack significa quedarte sin premio, a diferencia de perder un bote pequeño.",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 629,
         "excerpt": "p: ['You reach a final table. Tap everything you should recheck.', 'Llegas a una mesa final. Toca todo lo que deberías volver a revisar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 646,
         "excerpt": "x: ['Medium stacks have the most to lose from a close fight, especially while a very short stack is still in.', 'Los stacks medianos son los que más tienen que perder en una pelea ajustada, sobre todo mientras sigue un stack muy corto.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1000,
         "excerpt": "p: ['Before acting, tap everything on your hand checklist.', 'Antes de actuar, toca todo lo que está en tu lista de control.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1049,
         "excerpt": "p: ['Which of the winning habits lets weaker hands pay you, especially calling stations?', '¿Cuál de los hábitos ganadores deja que las manos más débiles te paguen, sobre todo los calling stations?'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1061,
         "excerpt": "w: { b: ['Putting everything in with one pair against a quiet player’s big raise is a big mistake.', 'Meterlo todo con un solo par ante la subida grande de un jugador tranquilo es un error grande.'], c: ['A quiet player’s sudden raise usual",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1073,
         "excerpt": "p: ['You want to review a hand later. Tap everything your note should include.', 'Quieres revisar una mano más tarde. Toca todo lo que tu nota debe incluir.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1266,
         "excerpt": "w: { b: ['One clear focus is easier to practice than several.', 'Un enfoque claro es más fácil de practicar que varios.'], c: ['Trying everything at once means practicing nothing well.', 'Intentar todo a la vez significa no practicar nada b",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1269,
         "excerpt": "p: ['Before a real-money session, tap everything that belongs in your readiness check.', 'Antes de una sesión con dinero real, toca todo lo que forma parte de tu preparación.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1325,
         "excerpt": "p: ['Tap everything you write at the end of your review.', 'Toca todo lo que escribes al final de tu revisión.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/es/inlinePractice.es.mjs",
@@ -225551,8 +225575,23 @@
       },
       {
         "file": "src/content/academy/activities/index.mjs",
+        "name": "lessonIdForAuthoredKey",
+        "line": 48,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/content/academy/activities/validateAuthored.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/activities/index.mjs",
         "name": "authoredActivityFor",
-        "line": 49,
+        "line": 67,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -226300,6 +226339,7 @@
           "src/components/training/academy/beginnerPracticeLessons.mjs",
           "src/components/training/academy/lessonPracticeTools.mjs",
           "src/components/training/academy/lessonReaderPages.mjs",
+          "src/content/academy/activities/index.mjs",
           "src/content/academy/es/navigation.mjs",
           "src/content/academy/readerIntroIllustrations.mjs",
           "src/content/academy/transferExamples.js"
@@ -240120,369 +240160,369 @@
         "kind": "TODO",
         "line": 529,
         "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-1.mjs",
         "kind": "TODO",
         "line": 529,
         "excerpt": "explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diaman",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 282,
         "excerpt": "c: ['Rainbow means three different suits. This flop is all hearts.', 'Rainbow significa tres palos distintos. Este flop es todo de corazones.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 365,
         "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 365,
         "excerpt": "prompt: ['Loose or tight tells you how many hands a player plays; passive or aggressive tells you whether they mostly call or mostly bet and raise.', 'Loose o tight te dice cuántas manos juega alguien; pasivo o agresivo te dice si sobre tod",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 389,
         "excerpt": "b: ['A maniac bets and raises with almost anything. This player mostly calls.', 'Un maníaco apuesta y sube con casi cualquier cosa. Este jugador sobre todo iguala.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1179,
         "excerpt": "b: ['Unrequested lessons, especially right after they beat you, are exactly what to avoid.', 'Las lecciones no pedidas, sobre todo justo después de que te ganen, son justo lo que hay que evitar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1283,
         "excerpt": "options: [['a', 'It calls with your whole stack', 'Iguala con todo tu stack'], ['b', 'It folds for you', 'Se retira por ti'], ['c', 'It calls just the big blind', 'Iguala solo la ciega grande']],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1285,
         "excerpt": "explain: ['“Call Any” calls whatever bet is in front of you, so an all-in ahead of you takes your whole stack automatically.', '“Igualar cualquier apuesta” iguala cualquier apuesta que tengas delante, así que un all-in antes que tú se lleva",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1294,
         "excerpt": "c: ['“Call Any” can call an all-in with your whole stack.', '“Igualar cualquier apuesta” puede igualar un all-in con todo tu stack.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1317,
         "excerpt": "prompt: ['Tap everything to check before you travel to a cardroom.', 'Toca todo lo que debes revisar antes de ir a una sala de póker.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1717,
         "excerpt": "options: [['a', 'Results get less all-or-nothing', 'El resultado es menos de todo o nada'], ['b', 'Who is the favorite', 'Quién es favorito'], ['c', 'How much each wins on average', 'Cuánto gana cada uno en promedio']],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-2.mjs",
         "kind": "TODO",
         "line": 1719,
         "excerpt": "explain: ['Each run awards half the pot. It does not change who is favored or the average result; it only makes one result less all-or-nothing.', 'Cada reparto entrega la mitad del bote. No cambia quién es favorito ni el resultado promedio;",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 379,
         "excerpt": "x: 'Ambos tienen par de ases, así que deciden los kickers: el rey supera todo lo que tu cinco puede ofrecer.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 704,
         "excerpt": "w: { b: '2.5BB es el estándar en todos los asientos salvo la ciega pequeña.', d: 'Mucho más que el estándar; arriesga demasiado con todo tu rango.' } });",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1549,
         "excerpt": "x: 'Con un SPR alto, tanta agresión normalmente significa un set o doble par. Compromete todo tu stack con doble par o algo mejor.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1578,
         "excerpt": "o: ['La mitad', 'Un tercio', 'Todo', 'Un cuarto'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-3.mjs",
         "kind": "TODO",
         "line": 1580,
         "excerpt": "w: { b: 'Un tercio corresponde a un SPR de 3, como un bote de 20 con 60 detrás.', c: 'Solo con un SPR de 1 una apuesta del tamaño del bote usa todo el stack.' } });",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 55,
         "excerpt": "w: { a: 'Un par superior es un par de mano más alto que todo el tablero. Tú emparejaste una carta del tablero.', c: 'El par medio empareja una carta más baja del tablero. La dama es aquí la carta más alta.', d: 'Un gutshot es un proyecto de",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 600,
         "excerpt": "p: 'Si el rango que queda en el river es sobre todo pares a los que no les gusta retirarse, un farol es buena idea.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 634,
         "excerpt": "w: { b: 'As-rey es una mano de un rango amplio, no todo el rango.', c: 'También apuesta reyes fuertes y pares por valor.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1008,
         "excerpt": "w: { b: 'Una apuesta grande con par medio construye un bote que pagan sobre todo manos mejores.', c: 'Nadie apostó, así que puedes pasar gratis. No te retires cuando puedes pasar.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1060,
         "excerpt": "x: 'Contra varios rivales apuesta sobre todo por valor y pasa con más manos falladas. Si todos pasan, sale el turn sin añadir más fichas.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1410,
         "excerpt": "w: { a: 'Tres apuestas construyen un bote grande que pagan sobre todo manos mejores.', c: 'Ir all-in con una mano media es lo contrario del control del bote.' },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1968,
         "excerpt": "p: 'Subiste antes del flop y apostaste en el flop; tu rival igualó. Ambos pasaron en el turn. El river es el A♠. ¿Qué es sobre todo su rango?',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1969,
         "excerpt": "o: ['Una jota, un ocho o un par de mano', 'Sets y dobles pares', 'Sobre todo ases'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 1998,
         "excerpt": "p: 'Cuando tu rango todavía tiene manos fuertes y el suyo tiene sobre todo un solo par, una apuesta grande es la que más presión le pone.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-4.mjs",
         "kind": "TODO",
         "line": 2206,
         "excerpt": "x: 'Lee el flop, dale una función a cada apuesta, controla el bote, lee el turn y termina con la rutina del river. La Fase 5 lo junta todo.',",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 73,
         "excerpt": "x: ['A player who often bets and raises is aggressive. One who mostly checks and calls is passive.', 'Un jugador que apuesta y sube a menudo es agresivo. Uno que sobre todo pasa y paga es pasivo.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 214,
         "excerpt": "w: { t: ['Tight players raise mostly with strong hands, so the raise is a warning, not a sign of weakness.', 'Los jugadores cerrados suben sobre todo con manos fuertes, así que la subida es una alerta, no una señal de debilidad.'] },",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 307,
         "excerpt": "p: ['Before sitting down, tap everything you should check.', 'Antes de sentarte, toca todo lo que debes revisar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 622,
         "excerpt": "x: ['On the bubble, losing your whole stack means no prize, unlike losing a small pot. The other stacks show who might bust first.', 'En la burbuja, perder todo tu stack significa quedarte sin premio, a diferencia de perder un bote pequeño.",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 629,
         "excerpt": "p: ['You reach a final table. Tap everything you should recheck.', 'Llegas a una mesa final. Toca todo lo que deberías volver a revisar.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 646,
         "excerpt": "x: ['Medium stacks have the most to lose from a close fight, especially while a very short stack is still in.', 'Los stacks medianos son los que más tienen que perder en una pelea ajustada, sobre todo mientras sigue un stack muy corto.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1000,
         "excerpt": "p: ['Before acting, tap everything on your hand checklist.', 'Antes de actuar, toca todo lo que está en tu lista de control.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1049,
         "excerpt": "p: ['Which of the winning habits lets weaker hands pay you, especially calling stations?', '¿Cuál de los hábitos ganadores deja que las manos más débiles te paguen, sobre todo los calling stations?'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1061,
         "excerpt": "w: { b: ['Putting everything in with one pair against a quiet player’s big raise is a big mistake.', 'Meterlo todo con un solo par ante la subida grande de un jugador tranquilo es un error grande.'], c: ['A quiet player’s sudden raise usual",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1073,
         "excerpt": "p: ['You want to review a hand later. Tap everything your note should include.', 'Quieres revisar una mano más tarde. Toca todo lo que tu nota debe incluir.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1266,
         "excerpt": "w: { b: ['One clear focus is easier to practice than several.', 'Un enfoque claro es más fácil de practicar que varios.'], c: ['Trying everything at once means practicing nothing well.', 'Intentar todo a la vez significa no practicar nada b",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1269,
         "excerpt": "p: ['Before a real-money session, tap everything that belongs in your readiness check.', 'Antes de una sesión con dinero real, toca todo lo que forma parte de tu preparación.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/activities/authored-phase-5.mjs",
         "kind": "TODO",
         "line": 1325,
         "excerpt": "p: ['Tap everything you write at the end of your review.', 'Toca todo lo que escribes al final de tu revisión.'],",
-        "disposition": "runtime-marker",
-        "review": "phase-review",
-        "rationale": "Reachable runtime marker requiring phase-specific wiring verification."
+        "disposition": "spanish-learner-copy",
+        "review": "accepted",
+        "rationale": "Lowercase Spanish \"todo\" (all, every) in learner-facing copy, not an implementation marker."
       },
       {
         "file": "src/content/academy/es/inlinePractice.es.mjs",
@@ -248866,8 +248906,23 @@
       },
       {
         "file": "src/content/academy/activities/index.mjs",
+        "name": "lessonIdForAuthoredKey",
+        "line": 48,
+        "references": 1,
+        "exported": true,
+        "defaultExport": false,
+        "namedFunctionExpression": false,
+        "disposition": "imported-entrypoint",
+        "review": "accepted",
+        "rationale": "Named export is imported by another repository source file.",
+        "externalReferenceFiles": [
+          "src/content/academy/activities/validateAuthored.mjs"
+        ]
+      },
+      {
+        "file": "src/content/academy/activities/index.mjs",
         "name": "authoredActivityFor",
-        "line": 49,
+        "line": 67,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -249615,6 +249670,7 @@
           "src/components/training/academy/beginnerPracticeLessons.mjs",
           "src/components/training/academy/lessonPracticeTools.mjs",
           "src/components/training/academy/lessonReaderPages.mjs",
+          "src/content/academy/activities/index.mjs",
           "src/content/academy/es/navigation.mjs",
           "src/content/academy/readerIntroIllustrations.mjs",
           "src/content/academy/transferExamples.js"

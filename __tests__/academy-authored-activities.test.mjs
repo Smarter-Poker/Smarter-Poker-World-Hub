@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
 import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
-import { AUTHORED_ACTIVITY_GROUPS, authoredActivityFor, authoredGroupFor } from '../src/content/academy/activities/index.mjs';
+import { AUTHORED_ACTIVITY_GROUPS, authoredActivityFor, authoredGroupFor, authoredKeyFor } from '../src/content/academy/activities/index.mjs';
 import { validateAuthoredActivity, validateAuthoredFile, validateSpanishParity } from '../src/content/academy/activities/validateAuthored.mjs';
 import { buildTeachingActivity, lessonActivityCardCodes, lessonTeachingActivities } from '../src/components/training/academy/teachingPageActivities.mjs';
 
@@ -80,13 +80,14 @@ test('the validator checks Spanish parity and page placement', () => {
   const c1 = 'lesson-1-1-1';
   const c2 = 'lesson-c2-a-1';
   const teaching = firstTeaching(c1);
-  assert.deepEqual(validateAuthoredFile({ [c1]: { [teaching]: { en: choice(), es: choiceEs() } } }, LESSONS, { group: 'phase-1' }), []);
+  assert.deepEqual(validateAuthoredFile({ [authoredKeyFor(c1)]: { [teaching]: { en: choice(), es: choiceEs() } } }, LESSONS, { group: 'phase-1' }), []);
   const problems = (map, group) => validateAuthoredFile(map, LESSONS, { group }).join('; ');
-  assert.match(problems({ [c1]: { [teaching]: { en: choice() } } }, 'phase-1'), /missing es/);
-  assert.match(problems({ [c1]: { [firstQuestion(c1)]: { en: choice(), es: choiceEs() } } }, 'phase-1'), /not a teaching page/);
-  assert.match(problems({ [c1]: { 999: { en: choice(), es: choiceEs() } } }, 'phase-1'), /no such reader page/);
+  assert.match(problems({ [authoredKeyFor(c1)]: { [teaching]: { en: choice() } } }, 'phase-1'), /missing es/);
+  assert.match(problems({ [authoredKeyFor(c1)]: { [firstQuestion(c1)]: { en: choice(), es: choiceEs() } } }, 'phase-1'), /not a teaching page/);
+  assert.match(problems({ [authoredKeyFor(c1)]: { 999: { en: choice(), es: choiceEs() } } }, 'phase-1'), /no such reader page/);
   assert.match(problems({ 'lesson-9-9-9': {} }, 'phase-1'), /no such lesson/);
-  assert.match(problems({ [c1]: { [teaching]: { en: choice(), es: choiceEs() } } }, 'phase-2'), /belongs in authored-phase-1\.mjs/);
+  assert.match(problems({ [c1]: {} }, 'phase-1'), /keyed by topic/);
+  assert.match(problems({ [authoredKeyFor(c1)]: { [teaching]: { en: choice(), es: choiceEs() } } }, 'phase-2'), /belongs in authored-phase-1\.mjs/);
   assert.deepEqual(validateAuthoredFile({ [c2]: { [firstTeaching(c2)]: { en: choice() } } }, LESSONS, { group: 'course-2' }), []);
   assert.match(problems({ [c2]: { [firstTeaching(c2)]: { en: choice(), es: choiceEs() } } }, 'course-2'), /no Spanish edition/);
 });
@@ -105,10 +106,11 @@ test('the reader uses the authored activity first: Course 1 Spanish uses Spanish
   const t2 = firstTeaching(c2);
   const phase1 = AUTHORED_ACTIVITY_GROUPS['phase-1'];
   const course2 = AUTHORED_ACTIVITY_GROUPS['course-2'];
-  const saved1 = phase1[c1];
+  const k1 = authoredKeyFor(c1);
+  const saved1 = phase1[k1];
   const saved2 = course2[c2];
   try {
-    phase1[c1] = {
+    phase1[k1] = {
       [t1]: { en: choice({ type: 'scenario', scenario: { heroCards: ['9c', '9d'], board: ['Jh', '4s', '4d'] } }), es: choiceEs({ type: 'scenario', scenario: { heroCards: ['9c', '9d'], board: ['Jh', '4s', '4d'] } }) },
       [t1b]: { en: choice() },
     };
@@ -143,7 +145,7 @@ test('the reader uses the authored activity first: Course 1 Spanish uses Spanish
     const codes = lessonActivityCardCodes(pages1, c1);
     for (const code of ['9c', '9d', 'Jh', '4s', '4d']) assert.ok(codes.includes(code), code);
   } finally {
-    if (saved1 === undefined) delete phase1[c1]; else phase1[c1] = saved1;
+    if (saved1 === undefined) delete phase1[k1]; else phase1[k1] = saved1;
     if (saved2 === undefined) delete course2[c2]; else course2[c2] = saved2;
   }
 });

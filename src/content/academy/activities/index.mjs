@@ -2,7 +2,10 @@
 //
 // One file per group, each a dependency-free module exporting
 // AUTHORED_ACTIVITIES:
-//   { '<lessonId>': { '<pageIndex>': { en: Activity, es: Activity } } }
+//   { '<key>': { '<pageIndex>': { en: Activity, es: Activity } } }
+// Course 1 files are keyed by the lesson's permanent topic (lessonRegistry.mjs),
+// never by its slot id, so a lesson reorder moves its activities with it.
+// Course 2 files are keyed by the Course 2 lesson id.
 // pageIndex is the 0-based index into buildLessonReaderPages(lesson) and only
 // teaching pages carry one. Course 2 has no Spanish edition, so it holds en
 // only. Activity:
@@ -21,6 +24,7 @@ import { AUTHORED_ACTIVITIES as PHASE_3 } from './authored-phase-3.mjs';
 import { AUTHORED_ACTIVITIES as PHASE_4 } from './authored-phase-4.mjs';
 import { AUTHORED_ACTIVITIES as PHASE_5 } from './authored-phase-5.mjs';
 import { AUTHORED_ACTIVITIES as COURSE_2 } from './authored-course-2.mjs';
+import { lessonIdForTopic, topicForLessonId } from '../lessonRegistry.mjs';
 
 export const AUTHORED_ACTIVITY_GROUPS = Object.freeze({
   'phase-1': PHASE_1 || {},
@@ -32,6 +36,20 @@ export const AUTHORED_ACTIVITY_GROUPS = Object.freeze({
 });
 
 export const AUTHORED_ACTIVITY_TYPES = Object.freeze(['choice', 'multi', 'order', 'truefalse', 'scenario']);
+
+/** The key an authored file uses for a lesson: its topic in Course 1, its id in Course 2. */
+export function authoredKeyFor(lessonId) {
+  const id = String(lessonId || '');
+  if (id.startsWith('lesson-c2-')) return id;
+  return topicForLessonId(id) || null;
+}
+
+/** The lesson id an authored file key names, or null. */
+export function lessonIdForAuthoredKey(key) {
+  const text = String(key || '');
+  if (text.startsWith('lesson-c2-')) return text;
+  return lessonIdForTopic(text) || null;
+}
 
 /** The group a lesson's authored activities live in, or null. */
 export function authoredGroupFor(lessonId) {
@@ -49,7 +67,12 @@ export function authoredGroupFor(lessonId) {
 export function authoredActivityFor(lessonId, pageIndex, lang = 'en') {
   const group = authoredGroupFor(lessonId);
   if (!group) return null;
-  const entry = AUTHORED_ACTIVITY_GROUPS[group]?.[lessonId]?.[String(pageIndex)];
+  const key = authoredKeyFor(lessonId);
+  if (!key) return null;
+  // A Course 1 topic may sit in any phase file after a reorder, so look in all.
+  const groups = group === 'course-2' ? ['course-2'] : ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
+  const owner = groups.find((name) => AUTHORED_ACTIVITY_GROUPS[name]?.[key]);
+  const entry = owner ? AUTHORED_ACTIVITY_GROUPS[owner][key][String(pageIndex)] : null;
   if (!entry || typeof entry !== 'object') return null;
   const language = lang === 'es' ? 'es' : 'en';
   if (entry[language]) return entry[language];

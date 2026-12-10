@@ -44,7 +44,7 @@ const TF = [['t', 'True', 'Verdadero'], ['f', 'False', 'Falso']];
 
 /* ───────────── Lesson 1.1.2: How a hand is won ───────────── */
 
-add('lesson-1-1-2', 2, {
+add('how-a-hand-is-won', 2, {
   type: 'scenario',
   prompt: ['All five shared cards are out. Who wins this pot at showdown?', 'Ya salieron las cinco cartas comunitarias. ¿Quién gana este bote en el showdown?'],
   scenario: { heroCards: ['Qh', '7c'], villainCards: ['Kd', '4s'], board: ['2s', 'Qd', '9c', '5h', 'Jd'], note: ['Your queen found a match on the board.', 'Tu reina encontró pareja en la mesa.'] },
@@ -57,7 +57,7 @@ add('lesson-1-1-2', 2, {
   },
 });
 
-add('lesson-1-1-2', 3, {
+add('how-a-hand-is-won', 3, {
   type: 'choice',
   prompt: ['You bet on the flop and the only other player folds. What happens?', 'Apuestas en el flop y el único otro jugador se retira. ¿Qué pasa?'],
   options: [
@@ -73,7 +73,7 @@ add('lesson-1-1-2', 3, {
   },
 });
 
-add('lesson-1-1-2', 4, {
+add('how-a-hand-is-won', 4, {
   type: 'truefalse',
   prompt: ['Everyone folds to your bet on the flop. You must show your cards before you can take the pot.', 'Todos se retiran ante tu apuesta en el flop. Debes mostrar tus cartas antes de llevarte el bote.'],
   options: TF,
@@ -82,7 +82,7 @@ add('lesson-1-1-2', 4, {
   wrong: { t: ['Showing is for a showdown between two or more players. Nobody is left to compare hands with.', 'Mostrar es para un showdown entre dos o más jugadores. No queda nadie con quien comparar manos.'] },
 });
 
-add('lesson-1-1-2', 5, {
+add('how-a-hand-is-won', 5, {
   type: 'multi',
   prompt: ['You hold a queen and another queen lands on the board. Tap every true statement.', 'Tienes una reina y sale otra reina en la mesa. Toca cada afirmación verdadera.'],
   options: [
@@ -98,7 +98,7 @@ add('lesson-1-1-2', 5, {
 
 /* ───────────── Lesson 1.1.3: Button and blinds ───────────── */
 
-add('lesson-1-1-3', 0, {
+add('find-button-and-blinds', 0, {
   type: 'order',
   prompt: ['Put these seats in clockwise order, starting at the dealer button.', 'Ordena estos asientos en sentido horario, empezando por el botón del repartidor.'],
   options: [['a', 'Big blind', 'Ciega grande'], ['b', 'Dealer button', 'Botón del repartidor'], ['c', 'Small blind', 'Ciega pequeña']],
@@ -106,7 +106,7 @@ add('lesson-1-1-3', 0, {
   explain: ['The button marks where the deal starts. The next seat clockwise posts the small blind and the seat after it posts the big blind.', 'El botón marca dónde empieza el reparto. El siguiente asiento en sentido horario pone la ciega pequeña y el siguiente pone la ciega grande.'],
 });
 
-add('lesson-1-1-3', 2, {
+add('find-button-and-blinds', 2, {
   type: 'choice',
   prompt: ['This hand just ended. Where does the dealer button go now?', 'Esta mano acaba de terminar. ¿A dónde va ahora el botón del repartidor?'],
   options: [
@@ -124,7 +124,7 @@ add('lesson-1-1-3', 2, {
   },
 });
 
-add('lesson-1-1-3', 3, {
+add('find-button-and-blinds', 3, {
   type: 'scenario',
   prompt: ['You sit one seat clockwise from the button in a 1/2 game. How many chips do you post before the cards?', 'Estás un asiento en sentido horario desde el botón en una partida 1/2. ¿Cuántas fichas pones antes de las cartas?'],
   scenario: { position: 'SB', note: ['Stakes 1/2.', 'Niveles 1/2.'] },
@@ -137,7 +137,7 @@ add('lesson-1-1-3', 3, {
   },
 });
 
-add('lesson-1-1-3', 4, {
+add('find-button-and-blinds', 4, {
   type: 'choice',
   prompt: ['The game is listed as 5/10. What do the blinds post?', 'La partida aparece como 5/10. ¿Qué ponen las ciegas?'],
   options: [
@@ -154,7 +154,7 @@ add('lesson-1-1-3', 4, {
   },
 });
 
-add('lesson-1-1-3', 5, {
+add('find-button-and-blinds', 5, {
   type: 'scenario',
   prompt: ['You posted the 2-chip big blind. A player raises the price to 6. How many more chips do you add to call?', 'Pusiste la ciega grande de 2 fichas. Un jugador sube el precio a 6. ¿Cuántas fichas más agregas para igualar?'],
   scenario: { position: 'BB', pot: 9, note: ['Stakes 1/2. Your 2-chip blind is already in.', 'Niveles 1/2. Tu ciega de 2 fichas ya está puesta.'] },
@@ -167,7 +167,7 @@ add('lesson-1-1-3', 5, {
   },
 });
 
-add('lesson-1-1-3', 6, {
+add('find-button-and-blinds', 6, {
   type: 'multi',
   prompt: ['1/2 game. Everyone else only called the 2-chip big blind. You are the big blind. Tap every action your option gives you.', 'Partida 1/2. Todos los demás solo igualaron la ciega grande de 2 fichas. Tú eres la ciega grande. Toca cada acción que te da tu opción.'],
   scenario: { position: 'BB', note: ['Everyone only called.', 'Todos solo igualaron.'] },
@@ -177,7 +177,7 @@ add('lesson-1-1-3', 6, {
   wrong: { c: ['Your 2-chip blind already matches the price, so there is nothing more to call.', 'Tu ciega de 2 fichas ya cubre el precio, así que no hay nada más que igualar.'] },
 });
 
-add('lesson-1-1-3', 7, {
+add('find-button-and-blinds', 7, {
   type: 'choice',
   prompt: ['Only two players are at the table. Who posts the small blind?', 'Solo hay dos jugadores en la mesa. ¿Quién pone la ciega pequeña?'],
   options: [['a', 'The button', 'El botón'], ['b', 'The other player', 'El otro jugador'], ['c', 'Nobody posts it', 'Nadie la pone']],
@@ -189,7 +189,7 @@ add('lesson-1-1-3', 7, {
   },
 });
 
-add('lesson-1-1-3', 8, {
+add('find-button-and-blinds', 8, {
   type: 'scenario',
   prompt: ['Tournament blinds are 500/1,000 with a 1,000 big blind ante. How many chips does the big blind put in before the cards?', 'Las ciegas del torneo son 500/1,000 con un ante de ciega grande de 1,000. ¿Cuántas fichas pone la ciega grande antes de las cartas?'],
   scenario: { position: 'BB', note: ['Big blind ante format.', 'Formato de ante de ciega grande.'] },
@@ -202,7 +202,7 @@ add('lesson-1-1-3', 8, {
   },
 });
 
-add('lesson-1-1-3', 9, {
+add('find-button-and-blinds', 9, {
   type: 'truefalse',
   prompt: ['At a six-player table, the big blind sits one seat clockwise from the button.', 'En una mesa de seis jugadores, la ciega grande está un asiento en sentido horario desde el botón.'],
   options: TF,
@@ -213,7 +213,7 @@ add('lesson-1-1-3', 9, {
 
 /* ───────────── Lesson 1.1.4: The streets ───────────── */
 
-add('lesson-1-1-4', 2, {
+add('follow-the-deal', 2, {
   type: 'multi',
   prompt: ['Tap every true statement about preflop and the flop.', 'Toca cada afirmación verdadera sobre el preflop y el flop.'],
   options: [
@@ -227,7 +227,7 @@ add('lesson-1-1-4', 2, {
   wrong: { d: ['One card alone is the turn or the river. The flop is three cards at once.', 'Una sola carta es el turn o el river. El flop son tres cartas a la vez.'] },
 });
 
-add('lesson-1-1-4', 3, {
+add('follow-the-deal', 3, {
   type: 'order',
   prompt: ['Put the four betting rounds in the order they happen.', 'Ordena las cuatro rondas de apuestas como ocurren.'],
   options: [['a', 'River', 'River'], ['b', 'Preflop', 'Preflop'], ['c', 'Turn', 'Turn'], ['d', 'Flop', 'Flop']],
@@ -235,7 +235,7 @@ add('lesson-1-1-4', 3, {
   explain: ['Preflop comes first, then the flop of three cards, the turn as the fourth card and the river as the fifth.', 'Primero va el preflop, luego el flop de tres cartas, el turn como cuarta carta y el river como quinta.'],
 });
 
-add('lesson-1-1-4', 4, {
+add('follow-the-deal', 4, {
   type: 'choice',
   prompt: ['Why does the dealer burn a card before each new street?', '¿Por qué el repartidor quema una carta antes de cada calle nueva?'],
   options: [
@@ -251,7 +251,7 @@ add('lesson-1-1-4', 4, {
   },
 });
 
-add('lesson-1-1-4', 5, {
+add('follow-the-deal', 5, {
   type: 'choice',
   prompt: ['A hand goes all the way to the river. How many burn cards did the dealer use?', 'Una mano llega hasta el river. ¿Cuántas cartas quemó el repartidor?'],
   options: [['a', '3', '3'], ['b', '1', '1'], ['c', '5', '5'], ['d', '0', '0']],
@@ -263,7 +263,7 @@ add('lesson-1-1-4', 5, {
   },
 });
 
-add('lesson-1-1-4', 6, {
+add('follow-the-deal', 6, {
   type: 'scenario',
   prompt: ['On the flop the small blind bets 10, the big blind calls 10 and you call 10 on the button. What happens next?', 'En el flop la ciega pequeña apuesta 10, la ciega grande iguala 10 y tú igualas 10 en el botón. ¿Qué pasa ahora?'],
   scenario: { position: 'BTN', board: ['Jc', '8d', '4s'], note: ['Three players saw the flop.', 'Tres jugadores vieron el flop.'] },
@@ -280,7 +280,7 @@ add('lesson-1-1-4', 6, {
   },
 });
 
-add('lesson-1-1-4', 7, {
+add('follow-the-deal', 7, {
   type: 'truefalse',
   prompt: ['Everyone but one player folds on the flop. The dealer still deals the turn and river before awarding the pot.', 'Todos menos un jugador se retiran en el flop. El repartidor igual da el turn y el river antes de entregar el bote.'],
   options: TF,
@@ -289,7 +289,7 @@ add('lesson-1-1-4', 7, {
   wrong: { t: ['With one player left there is nobody to compare hands with, so no more cards come.', 'Con un solo jugador no hay con quién comparar manos, así que no salen más cartas.'] },
 });
 
-add('lesson-1-1-4', 8, {
+add('follow-the-deal', 8, {
   type: 'choice',
   prompt: ['The turn has just been dealt. How many shared cards are face up in the middle?', 'Acaba de salir el turn. ¿Cuántas cartas comunitarias hay boca arriba en el centro?'],
   options: [['a', '4', '4'], ['b', '3', '3'], ['c', '5', '5'], ['d', '1', '1']],
@@ -303,7 +303,7 @@ add('lesson-1-1-4', 8, {
 
 /* ───────────── Lesson 1.1.5: Actions ───────────── */
 
-add('lesson-1-1-5', 0, {
+add('the-five-actions', 0, {
   type: 'multi',
   prompt: ['Your opponent bets 4 on the flop and it is your turn. Tap every action you can take.', 'Tu rival apuesta 4 en el flop y es tu turno. Toca cada acción que puedes tomar.'],
   scenario: { heroCards: ['Qs', 'Qc'], board: ['Kh', '7d', '2c'], pot: 14, toCall: 4 },
@@ -313,7 +313,7 @@ add('lesson-1-1-5', 0, {
   wrong: { d: ['Checking is only possible when nobody has bet this round. There is a 4-chip bet to answer.', 'Pasar solo es posible cuando nadie ha apostado en esta ronda. Hay una apuesta de 4 fichas que responder.'] },
 });
 
-add('lesson-1-1-5', 1, {
+add('the-five-actions', 1, {
   type: 'scenario',
   prompt: ['Nobody has bet on this flop and you check. What did you just do?', 'Nadie ha apostado en este flop y pasas. ¿Qué acabas de hacer?'],
   scenario: { heroCards: ['9h', '9c'], board: ['Ad', '6s', '3h'], pot: 8 },
@@ -330,7 +330,7 @@ add('lesson-1-1-5', 1, {
   },
 });
 
-add('lesson-1-1-5', 2, {
+add('the-five-actions', 2, {
   type: 'choice',
   prompt: ['1/2 game, on the flop, nobody has bet. What is the smallest bet you can make?', 'Partida 1/2, en el flop, nadie ha apostado. ¿Cuál es la apuesta más pequeña que puedes hacer?'],
   options: [['a', '2 chips', '2 fichas'], ['b', '1 chip', '1 ficha'], ['c', '4 chips', '4 fichas']],
@@ -342,7 +342,7 @@ add('lesson-1-1-5', 2, {
   },
 });
 
-add('lesson-1-1-5', 3, {
+add('the-five-actions', 3, {
   type: 'truefalse',
   prompt: ['Before the flop, the first player to act may check.', 'Antes del flop, el primer jugador en actuar puede pasar.'],
   options: TF,
@@ -351,7 +351,7 @@ add('lesson-1-1-5', 3, {
   wrong: { t: ['There is already a bet you have not matched: the big blind. You can no longer check.', 'Ya hay una apuesta que no has igualado: la ciega grande. Ya no puedes pasar.'] },
 });
 
-add('lesson-1-1-5', 4, {
+add('the-five-actions', 4, {
   type: 'choice',
   prompt: ['Before the flop in a 1/2 game, a player just calls the 2-chip big blind. What is this called?', 'Antes del flop en una partida 1/2, un jugador solo iguala la ciega grande de 2 fichas. ¿Cómo se llama esto?'],
   options: [['a', 'Limping', 'Limpear'], ['b', 'Raising', 'Subir'], ['c', 'Checking', 'Pasar'], ['d', 'Folding', 'Retirarse']],
@@ -363,7 +363,7 @@ add('lesson-1-1-5', 4, {
   },
 });
 
-add('lesson-1-1-5', 5, {
+add('the-five-actions', 5, {
   type: 'choice',
   prompt: ['In no-limit Hold’em, what is the most you can raise?', 'En Hold’em sin límite, ¿cuánto es lo máximo que puedes subir?'],
   options: [
@@ -379,7 +379,7 @@ add('lesson-1-1-5', 5, {
   },
 });
 
-add('lesson-1-1-5', 6, {
+add('the-five-actions', 6, {
   type: 'scenario',
   prompt: ['Everyone only called the 2-chip big blind. You are the big blind with 7♣ 2♦. What is your play?', 'Todos solo igualaron la ciega grande de 2 fichas. Eres la ciega grande con 7♣ 2♦. ¿Cuál es tu jugada?'],
   scenario: { position: 'BB', heroCards: ['7c', '2d'], note: ['1/2 game. Nobody raised.', 'Partida 1/2. Nadie subió.'] },
@@ -392,7 +392,7 @@ add('lesson-1-1-5', 6, {
   },
 });
 
-add('lesson-1-1-5', 7, {
+add('the-five-actions', 7, {
   type: 'truefalse',
   prompt: ['Checking first and then raising after someone bets (a check-raise) is allowed in cardrooms, tournaments and online games.', 'Pasar primero y luego subir cuando alguien apuesta (check-raise) está permitido en salas, torneos y juegos en línea.'],
   options: TF,
@@ -401,7 +401,7 @@ add('lesson-1-1-5', 7, {
   wrong: { f: ['It is allowed. Checking does not stop you from raising later in the same round.', 'Está permitido. Pasar no te impide subir más tarde en la misma ronda.'] },
 });
 
-add('lesson-1-1-5', 8, {
+add('the-five-actions', 8, {
   type: 'choice',
   prompt: ['Someone bets 10 and you want to raise to 20. What do you say?', 'Alguien apuesta 10 y quieres subir a 20. ¿Qué dices?'],
   options: [
@@ -417,7 +417,7 @@ add('lesson-1-1-5', 8, {
   },
 });
 
-add('lesson-1-1-5', 9, {
+add('the-five-actions', 9, {
   type: 'scenario',
   prompt: ['You face a bet of 6 chips and have put in nothing this round. How many chips do you put in to call?', 'Enfrentas una apuesta de 6 fichas y no has puesto nada en esta ronda. ¿Cuántas fichas pones para igualar?'],
   scenario: { heroCards: ['Ah', 'Td'], board: ['Tc', '5s', '3d'], pot: 16 },
@@ -432,7 +432,7 @@ add('lesson-1-1-5', 9, {
 
 /* ───────────── Lesson 1.2.1: Pairs, two pair, three of a kind ───────────── */
 
-add('lesson-1-2-1', 2, {
+add('spot-a-pair', 2, {
   type: 'choice',
   prompt: ['Your hand is Q♠ Q♥ A♦ 9♣ 5♠. Which cards are the kickers?', 'Tu mano es Q♠ Q♥ A♦ 9♣ 5♠. ¿Cuáles son los kickers?'],
   options: [['a', 'A♦ 9♣ 5♠', 'A♦ 9♣ 5♠'], ['b', 'Q♠ Q♥', 'Q♠ Q♥'], ['c', 'A♦ only', 'Solo el A♦']],
@@ -444,7 +444,7 @@ add('lesson-1-2-1', 2, {
   },
 });
 
-add('lesson-1-2-1', 3, {
+add('spot-a-pair', 3, {
   type: 'multi',
   prompt: ['Tap every hand that is one pair.', 'Toca cada mano que sea un par.'],
   options: [
@@ -461,7 +461,7 @@ add('lesson-1-2-1', 3, {
   },
 });
 
-add('lesson-1-2-1', 4, {
+add('spot-a-pair', 4, {
   type: 'order',
   prompt: ['Order these hands from weakest to strongest.', 'Ordena estas manos de la más débil a la más fuerte.'],
   options: [['a', 'Three of a kind', 'Trío'], ['b', 'High card', 'Carta alta'], ['c', 'Two pair', 'Doble par'], ['d', 'One pair', 'Un par']],
@@ -469,7 +469,7 @@ add('lesson-1-2-1', 4, {
   explain: ['High card is weakest, then one pair, then two pair, and three of a kind is the strongest of the four common hands.', 'Carta alta es la más débil, luego un par, luego doble par, y el trío es la más fuerte de las cuatro manos comunes.'],
 });
 
-add('lesson-1-2-1', 5, {
+add('spot-a-pair', 5, {
   type: 'scenario',
   prompt: ['You hold a pocket pair and the flop brings a third eight. What do you have?', 'Tienes una pareja de mano y el flop trae un tercer ocho. ¿Qué tienes?'],
   scenario: { heroCards: ['8s', '8d'], board: ['8h', 'Kc', '3d'] },
@@ -482,7 +482,7 @@ add('lesson-1-2-1', 5, {
   },
 });
 
-add('lesson-1-2-1', 6, {
+add('spot-a-pair', 6, {
   type: 'truefalse',
   prompt: ['You hold A♠ 8♦ and the board shows 8♥ 8♣. Another player holding the last eight would also have trips, and the kickers would decide.', 'Tienes A♠ 8♦ y la mesa muestra 8♥ 8♣. Otro jugador con el último ocho también tendría trips, y decidirían los kickers.'],
   options: TF,
@@ -491,7 +491,7 @@ add('lesson-1-2-1', 6, {
   wrong: { f: ['Both players use the 8♥ 8♣ from the board plus their own eight. The hands tie on rank, so kickers break it.', 'Los dos usan el 8♥ 8♣ de la mesa más su propio ocho. Empatan en valor, así que los kickers deciden.'] },
 });
 
-add('lesson-1-2-1', 7, {
+add('spot-a-pair', 7, {
   type: 'scenario',
   prompt: ['Both players made three of a kind by the river. Who wins?', 'Los dos jugadores formaron un trío en el river. ¿Quién gana?'],
   scenario: { heroCards: ['9s', '9h'], villainCards: ['8c', '8d'], board: ['9d', '8s', '2c', 'Kh', '5d'] },
@@ -504,7 +504,7 @@ add('lesson-1-2-1', 7, {
   },
 });
 
-add('lesson-1-2-1', 8, {
+add('spot-a-pair', 8, {
   type: 'scenario',
   prompt: ['Your pair of threes meets your opponent’s ace-high hand. Who wins?', 'Tu par de treses se enfrenta a la mano de carta alta de as de tu rival. ¿Quién gana?'],
   scenario: { heroCards: ['3c', '3d'], villainCards: ['Ah', 'Js'], board: ['Kd', '9s', '7c', '5h', '2s'] },
@@ -516,7 +516,7 @@ add('lesson-1-2-1', 8, {
 
 /* ───────────── Lesson 1.2.2: The stronger hands ───────────── */
 
-add('lesson-1-2-2', 2, {
+add('stronger-hands', 2, {
   type: 'multi',
   prompt: ['Tap every hand that is a flush. Check the suit shapes, not the colors.', 'Toca cada mano que sea color. Fíjate en la figura del palo, no en el color.'],
   options: [
@@ -533,7 +533,7 @@ add('lesson-1-2-2', 2, {
   },
 });
 
-add('lesson-1-2-2', 3, {
+add('stronger-hands', 3, {
   type: 'choice',
   prompt: ['K♠ K♦ K♣ 6♥ 6♠: what is this hand called?', 'K♠ K♦ K♣ 6♥ 6♠: ¿cómo se llama esta mano?'],
   options: [['a', 'Kings full of sixes', 'Full de reyes con seises'], ['b', 'Sixes full of kings', 'Full de seises con reyes'], ['c', 'Two pair', 'Doble par'], ['d', 'Three kings', 'Trío de reyes']],
@@ -545,7 +545,7 @@ add('lesson-1-2-2', 3, {
   },
 });
 
-add('lesson-1-2-2', 4, {
+add('stronger-hands', 4, {
   type: 'truefalse',
   prompt: ['J♠ J♥ J♦ J♣ A♠ is four of a kind, and it uses every jack in the deck.', 'J♠ J♥ J♦ J♣ A♠ es un póker, y usa todas las jotas de la baraja.'],
   options: TF,
@@ -554,7 +554,7 @@ add('lesson-1-2-2', 4, {
   wrong: { f: ['There are only four suits, so four jacks are all the jacks there are.', 'Solo hay cuatro palos, así que cuatro jotas son todas las jotas que existen.'] },
 });
 
-add('lesson-1-2-2', 5, {
+add('stronger-hands', 5, {
   type: 'order',
   prompt: ['Order these hands from strongest to weakest.', 'Ordena estas manos de la más fuerte a la más débil.'],
   options: [['a', 'Four of a kind', 'Póker'], ['b', 'Royal flush', 'Escalera real'], ['c', 'Full house', 'Full house'], ['d', 'Straight flush', 'Escalera de color']],
@@ -562,7 +562,7 @@ add('lesson-1-2-2', 5, {
   explain: ['No hand beats a royal flush. A straight flush is a straight and a flush at once, so it beats four of a kind, which beats a full house.', 'Ninguna mano le gana a la escalera real. La escalera de color es escalera y color a la vez, así que le gana al póker, que le gana al full house.'],
 });
 
-add('lesson-1-2-2', 6, {
+add('stronger-hands', 6, {
   type: 'choice',
   prompt: ['Showdown: 9-9-9-2-2 against 8-8-8-A-A. Who wins?', 'Showdown: 9-9-9-2-2 contra 8-8-8-A-A. ¿Quién gana?'],
   options: [['a', 'Nines full of twos', 'Full de nueves con doses'], ['b', 'Eights full of aces', 'Full de ochos con ases'], ['c', 'Split pot', 'Bote repartido']],
@@ -574,7 +574,7 @@ add('lesson-1-2-2', 6, {
   },
 });
 
-add('lesson-1-2-2', 7, {
+add('stronger-hands', 7, {
   type: 'scenario',
   prompt: ['Three hearts are on the board and both players have a flush. Who wins?', 'Hay tres corazones en la mesa y los dos jugadores tienen color. ¿Quién gana?'],
   scenario: { heroCards: ['Ah', '3h'], villainCards: ['Qh', 'Th'], board: ['Kh', '9h', '6h', '2c', 'Jd'] },
@@ -587,7 +587,7 @@ add('lesson-1-2-2', 7, {
   },
 });
 
-add('lesson-1-2-2', 8, {
+add('stronger-hands', 8, {
   type: 'scenario',
   prompt: ['You made the ace-high flush. Your opponent shows K♦ K♣ on this paired board. Who wins?', 'Formaste el color al as. Tu rival muestra K♦ K♣ en esta mesa con par. ¿Quién gana?'],
   scenario: { heroCards: ['As', '9s'], villainCards: ['Kd', 'Kc'], board: ['7s', '7d', 'Ks', '4s', '2h'] },
@@ -600,7 +600,7 @@ add('lesson-1-2-2', 8, {
   },
 });
 
-add('lesson-1-2-2', 9, {
+add('stronger-hands', 9, {
   type: 'truefalse',
   prompt: ['A straight beats a flush.', 'Una escalera le gana a un color.'],
   options: TF,
@@ -611,7 +611,7 @@ add('lesson-1-2-2', 9, {
 
 /* ───────────── Lesson 1.2.3: Your best five cards ───────────── */
 
-add('lesson-1-2-3', 2, {
+add('best-five-cards', 2, {
   type: 'choice',
   prompt: ['Your best hand uses all five board cards and neither of your private cards. What is this called?', 'Tu mejor mano usa las cinco cartas de la mesa y ninguna de tus cartas privadas. ¿Cómo se llama esto?'],
   options: [['a', 'Playing the board', 'Jugar la mesa'], ['b', 'A set', 'Un set'], ['c', 'A kicker', 'Un kicker']],
@@ -623,7 +623,7 @@ add('lesson-1-2-3', 2, {
   },
 });
 
-add('lesson-1-2-3', 3, {
+add('best-five-cards', 3, {
   type: 'scenario',
   prompt: ['Four hearts are on the board. How many of your private cards play in your best hand?', 'Hay cuatro corazones en la mesa. ¿Cuántas de tus cartas privadas juegan en tu mejor mano?'],
   scenario: { heroCards: ['Ah', '3d'], board: ['Kh', '9h', '6h', '2h', 'Qc'] },
@@ -636,7 +636,7 @@ add('lesson-1-2-3', 3, {
   },
 });
 
-add('lesson-1-2-3', 4, {
+add('best-five-cards', 4, {
   type: 'choice',
   prompt: ['You hold 5♣ 4♣ and the board is A♠ K♦ Q♥ J♣ T♠. What is your best hand?', 'Tienes 5♣ 4♣ y la mesa es A♠ K♦ Q♥ J♣ T♠. ¿Cuál es tu mejor mano?'],
   options: [['a', 'Ace-high straight (the board)', 'Escalera al as (la mesa)'], ['b', 'Five high', 'Carta alta de cinco'], ['c', 'One pair', 'Un par']],
@@ -648,7 +648,7 @@ add('lesson-1-2-3', 4, {
   },
 });
 
-add('lesson-1-2-3', 5, {
+add('best-five-cards', 5, {
   type: 'multi',
   prompt: ['The board shows four ranks in a row. Tap every holding that makes a straight.', 'La mesa muestra cuatro valores seguidos. Toca cada mano que forme escalera.'],
   scenario: { board: ['9s', '8d', '7c', '6h', '2s'] },
@@ -666,7 +666,7 @@ add('lesson-1-2-3', 5, {
   },
 });
 
-add('lesson-1-2-3', 6, {
+add('best-five-cards', 6, {
   type: 'scenario',
   prompt: ['Four hearts are on the board and you hold just one heart. Do you have a flush?', 'Hay cuatro corazones en la mesa y tienes un solo corazón. ¿Tienes color?'],
   scenario: { heroCards: ['Jh', '4c'], board: ['Kh', '9h', '6h', '2h', 'Qc'] },
@@ -679,7 +679,7 @@ add('lesson-1-2-3', 6, {
   },
 });
 
-add('lesson-1-2-3', 7, {
+add('best-five-cards', 7, {
   type: 'truefalse',
   prompt: ['When you play the board, you can collect your share without showing your cards.', 'Cuando juegas la mesa, puedes cobrar tu parte sin mostrar tus cartas.'],
   options: TF,
@@ -688,7 +688,7 @@ add('lesson-1-2-3', 7, {
   wrong: { t: ['Show your cards. The dealer needs to see that nobody beats the board before splitting the pot.', 'Muestra tus cartas. El repartidor necesita ver que nadie supera la mesa antes de repartir el bote.'] },
 });
 
-add('lesson-1-2-3', 8, {
+add('best-five-cards', 8, {
   type: 'scenario',
   prompt: ['The board is a straight. You hold 3♦ 4♥ and your opponent shows a pair of twos. Who wins?', 'La mesa es una escalera. Tienes 3♦ 4♥ y tu rival muestra un par de doses. ¿Quién gana?'],
   scenario: { heroCards: ['3d', '4h'], villainCards: ['2s', '2d'], board: ['Tc', 'Jd', 'Qs', 'Kh', 'Ac'] },
@@ -703,7 +703,7 @@ add('lesson-1-2-3', 8, {
 
 /* ───────────── Lesson 1.2.4: Breaking ties ───────────── */
 
-add('lesson-1-2-4', 3, {
+add('break-a-tie', 3, {
   type: 'scenario',
   prompt: ['You and your opponent both have a pair of queens. Who wins?', 'Tú y tu rival tienen un par de reinas. ¿Quién gana?'],
   scenario: { heroCards: ['Qh', 'Ac'], villainCards: ['Qs', 'Kh'], board: ['Qd', '9c', '6s', '4h', '2d'] },
@@ -718,7 +718,7 @@ add('lesson-1-2-4', 3, {
 
 /* ───────────── Lesson 1.2.5: Where an ace fits ───────────── */
 
-add('lesson-1-2-5', 2, {
+add('where-an-ace-fits', 2, {
   type: 'choice',
   prompt: ['Which straight wins: 5-4-3-2-A or 6-5-4-3-2?', '¿Qué escalera gana: 5-4-3-2-A o 6-5-4-3-2?'],
   options: [['a', '6-5-4-3-2', '6-5-4-3-2'], ['b', '5-4-3-2-A', '5-4-3-2-A'], ['c', 'They split', 'Se reparten']],
@@ -730,7 +730,7 @@ add('lesson-1-2-5', 2, {
   },
 });
 
-add('lesson-1-2-5', 3, {
+add('where-an-ace-fits', 3, {
   type: 'multi',
   prompt: ['Tap every run that is a real straight.', 'Toca cada serie que sea una escalera de verdad.'],
   options: [
@@ -748,7 +748,7 @@ add('lesson-1-2-5', 3, {
   },
 });
 
-add('lesson-1-2-5', 4, {
+add('where-an-ace-fits', 4, {
   type: 'truefalse',
   prompt: ['A wheel in spades beats a wheel in hearts.', 'Una wheel de picas le gana a una wheel de corazones.'],
   options: TF,
@@ -757,7 +757,7 @@ add('lesson-1-2-5', 4, {
   wrong: { t: ['No suit ranks above another in Hold’em. Same five ranks means a split.', 'En Hold’em ningún palo vale más que otro. Los mismos cinco valores significan reparto.'] },
 });
 
-add('lesson-1-2-5', 5, {
+add('where-an-ace-fits', 5, {
   type: 'scenario',
   prompt: ['Six cards in a row are available to you. What is your best hand?', 'Tienes seis cartas seguidas a tu alcance. ¿Cuál es tu mejor mano?'],
   scenario: { heroCards: ['9c', '4d'], board: ['8s', '7h', '6d', '5c', '2h'] },
@@ -770,7 +770,7 @@ add('lesson-1-2-5', 5, {
   },
 });
 
-add('lesson-1-2-5', 6, {
+add('where-an-ace-fits', 6, {
   type: 'choice',
   prompt: ['A♠ 2♠ 3♠ 4♠ 5♠: which hand is this?', 'A♠ 2♠ 3♠ 4♠ 5♠: ¿qué mano es esta?'],
   options: [['a', 'Straight flush', 'Escalera de color'], ['b', 'Five-high straight', 'Escalera al cinco'], ['c', 'Ace-high flush', 'Color al as'], ['d', 'Royal flush', 'Escalera real']],
@@ -783,7 +783,7 @@ add('lesson-1-2-5', 6, {
   },
 });
 
-add('lesson-1-2-5', 7, {
+add('where-an-ace-fits', 7, {
   type: 'order',
   prompt: ['Order these five-card hands from strongest to weakest.', 'Ordena estas manos de cinco cartas de la más fuerte a la más débil.'],
   options: [['a', '5-4-3-2-A', '5-4-3-2-A'], ['b', 'A-K-Q-J-T', 'A-K-Q-J-T'], ['c', 'Q-K-A-2-3', 'Q-K-A-2-3'], ['d', '6-5-4-3-2', '6-5-4-3-2']],
@@ -791,7 +791,7 @@ add('lesson-1-2-5', 7, {
   explain: ['Broadway is the highest straight, six-high beats the five-high wheel, and Q-K-A-2-3 is no straight at all, just ace high.', 'Broadway es la escalera más alta, la escalera al seis le gana a la wheel al cinco, y Q-K-A-2-3 no es escalera, solo carta alta de as.'],
 });
 
-add('lesson-1-2-5', 8, {
+add('where-an-ace-fits', 8, {
   type: 'scenario',
   prompt: ['You made the wheel. Your opponent shows 6♠ 3♦. Who wins?', 'Formaste la wheel. Tu rival muestra 6♠ 3♦. ¿Quién gana?'],
   scenario: { heroCards: ['Ah', '3c'], villainCards: ['6s', '3d'], board: ['5d', '4s', '2c', 'Kh', '9d'] },
@@ -806,7 +806,7 @@ add('lesson-1-2-5', 8, {
 
 /* ───────────── Lesson 1.3.1: Stack in big blinds ───────────── */
 
-add('lesson-1-3-1', 0, {
+add('count-your-chips', 0, {
   type: 'scenario',
   prompt: ['You sit down with 60 chips in a 1/2 game. How many big blinds is your stack?', 'Te sientas con 60 fichas en una partida 1/2. ¿Cuántas ciegas grandes es tu stack?'],
   scenario: { stack: 60, note: ['Stakes 1/2.', 'Niveles 1/2.'] },
@@ -819,7 +819,7 @@ add('lesson-1-3-1', 0, {
   },
 });
 
-add('lesson-1-3-1', 2, {
+add('count-your-chips', 2, {
   type: 'multi',
   prompt: ['Tap every stack that equals 20 big blinds.', 'Toca cada stack que equivalga a 20 ciegas grandes.'],
   options: [
@@ -836,7 +836,7 @@ add('lesson-1-3-1', 2, {
   },
 });
 
-add('lesson-1-3-1', 3, {
+add('count-your-chips', 3, {
   type: 'order',
   prompt: ['Order these stacks from shortest to deepest, measured in big blinds.', 'Ordena estos stacks del más corto al más profundo, medidos en ciegas grandes.'],
   options: [['a', '200 chips at 1/2', '200 fichas en 1/2'], ['b', '500 chips at 25/50', '500 fichas en 25/50'], ['c', '40 chips at 1/2', '40 fichas en 1/2']],
@@ -844,7 +844,7 @@ add('lesson-1-3-1', 3, {
   explain: ['500 at 25/50 is only 10 big blinds, 40 at 1/2 is 20, and 200 at 1/2 is 100. The most chips is not always the deepest stack.', '500 en 25/50 son solo 10 ciegas grandes, 40 en 1/2 son 20, y 200 en 1/2 son 100. Más fichas no siempre es el stack más profundo.'],
 });
 
-add('lesson-1-3-1', 4, {
+add('count-your-chips', 4, {
   type: 'truefalse',
   prompt: ['150 chips in a 5/10 game is a stack of 15 big blinds.', '150 fichas en una partida 5/10 es un stack de 15 ciegas grandes.'],
   options: TF,
@@ -855,7 +855,7 @@ add('lesson-1-3-1', 4, {
 
 /* ───────────── Lesson 1.3.2: Reading stacks ───────────── */
 
-add('lesson-1-3-2', 0, {
+add('read-a-stack', 0, {
   type: 'scenario',
   prompt: ['Your stack is one full column of 20 green 25-chips plus 4 loose green 25-chips. What is it worth?', 'Tu stack es una columna completa de 20 fichas verdes de 25 más 4 fichas verdes sueltas de 25. ¿Cuánto vale?'],
   scenario: { note: ['Green chips are worth 25 each.', 'Cada ficha verde vale 25.'] },
@@ -869,7 +869,7 @@ add('lesson-1-3-2', 0, {
   },
 });
 
-add('lesson-1-3-2', 2, {
+add('read-a-stack', 2, {
   type: 'choice',
   prompt: ['How much is one column of 20 red 5-chips?', '¿Cuánto vale una columna de 20 fichas rojas de 5?'],
   options: [['a', '100', '100'], ['b', '20', '20'], ['c', '25', '25'], ['d', '200', '200']],
@@ -881,7 +881,7 @@ add('lesson-1-3-2', 2, {
   },
 });
 
-add('lesson-1-3-2', 3, {
+add('read-a-stack', 3, {
   type: 'order',
   prompt: ['Order these columns of 20 chips from lowest to highest value.', 'Ordena estas columnas de 20 fichas del menor al mayor valor.'],
   options: [['a', 'Black 100-chips', 'Fichas negras de 100'], ['b', 'White 1-chips', 'Fichas blancas de 1'], ['c', 'Green 25-chips', 'Fichas verdes de 25'], ['d', 'Red 5-chips', 'Fichas rojas de 5']],
@@ -889,7 +889,7 @@ add('lesson-1-3-2', 3, {
   explain: ['A column of 20 is worth 20 in white, 100 in red, 500 in green and 2,000 in black.', 'Una columna de 20 vale 20 en blancas, 100 en rojas, 500 en verdes y 2,000 en negras.'],
 });
 
-add('lesson-1-3-2', 4, {
+add('read-a-stack', 4, {
   type: 'truefalse',
   prompt: ['You have 300 chips and your only opponent has 80. In this hand you can lose at most 80 chips to that player.', 'Tienes 300 fichas y tu único rival tiene 80. En esta mano puedes perder como máximo 80 fichas ante ese jugador.'],
   options: TF,
@@ -898,7 +898,7 @@ add('lesson-1-3-2', 4, {
   wrong: { f: ['Your opponent can only win the 80 chips they can match. The small stack sets the limit.', 'Tu rival solo puede ganar las 80 fichas que puede cubrir. El stack pequeño fija el límite.'] },
 });
 
-add('lesson-1-3-2', 5, {
+add('read-a-stack', 5, {
   type: 'choice',
   prompt: ['When you play live, where should your higher-value chips be?', 'Cuando juegas en vivo, ¿dónde deben estar tus fichas de mayor valor?'],
   options: [['a', 'Visible at the front of your stack', 'Visibles al frente de tu stack'], ['b', 'Hidden behind smaller chips', 'Escondidas detrás de las pequeñas'], ['c', 'Off the table until needed', 'Fuera de la mesa hasta usarlas']],
@@ -910,7 +910,7 @@ add('lesson-1-3-2', 5, {
   },
 });
 
-add('lesson-1-3-2', 6, {
+add('read-a-stack', 6, {
   type: 'truefalse',
   prompt: ['If you cannot see another player’s stack clearly, you may ask for a count.', 'Si no puedes ver con claridad el stack de otro jugador, puedes pedir que lo cuenten.'],
   options: TF,
@@ -919,7 +919,7 @@ add('lesson-1-3-2', 6, {
   wrong: { f: ['Asking for a count is allowed. It helps you know how much is really at stake.', 'Pedir que lo cuenten está permitido. Te ayuda a saber cuánto está realmente en juego.'] },
 });
 
-add('lesson-1-3-2', 7, {
+add('read-a-stack', 7, {
   type: 'scenario',
   prompt: ['A player has two columns of 20 red 5-chips and 2 loose red 5-chips. What is the stack worth?', 'Un jugador tiene dos columnas de 20 fichas rojas de 5 y 2 fichas rojas sueltas de 5. ¿Cuánto vale el stack?'],
   scenario: { note: ['Red chips are worth 5 each.', 'Cada ficha roja vale 5.'] },
@@ -935,7 +935,7 @@ add('lesson-1-3-2', 7, {
 
 /* ───────────── Lesson 1.3.3: Legal raises ───────────── */
 
-add('lesson-1-3-3', 0, {
+add('size-a-legal-raise', 0, {
   type: 'scenario',
   prompt: ['A player bets 8 on the flop. What is the smallest full raise you can make?', 'Un jugador apuesta 8 en el flop. ¿Cuál es la subida completa más pequeña que puedes hacer?'],
   scenario: { board: ['Qd', '7s', '4c'], pot: 28, note: ['No-limit Hold’em, 1/2.', 'Hold’em sin límite, 1/2.'] },
@@ -948,7 +948,7 @@ add('lesson-1-3-3', 0, {
   },
 });
 
-add('lesson-1-3-3', 2, {
+add('size-a-legal-raise', 2, {
   type: 'truefalse',
   prompt: ['The smallest legal raise is always double the current bet.', 'La subida legal más pequeña siempre es el doble de la apuesta actual.'],
   options: TF,
@@ -957,7 +957,7 @@ add('lesson-1-3-3', 2, {
   wrong: { t: ['Doubling only works when the bet was the first increase. After a raise, add the last increase instead.', 'Doblar solo sirve cuando la apuesta fue el primer aumento. Después de una subida, suma el último aumento.'] },
 });
 
-add('lesson-1-3-3', 3, {
+add('size-a-legal-raise', 3, {
   type: 'scenario',
   prompt: ['Blinds are 1/2. The first player raises to 7. What is the smallest re-raise total?', 'Las ciegas son 1/2. El primer jugador sube a 7. ¿Cuál es el total de la resubida más pequeña?'],
   scenario: { position: 'CO', note: ['Before the flop. Big blind 2.', 'Antes del flop. Ciega grande 2.'] },
@@ -970,7 +970,7 @@ add('lesson-1-3-3', 3, {
   },
 });
 
-add('lesson-1-3-3', 4, {
+add('size-a-legal-raise', 4, {
   type: 'choice',
   prompt: ['After the flop, player A bets 20 and player B raises to 50. What is player C’s smallest re-raise?', 'Después del flop, el jugador A apuesta 20 y el jugador B sube a 50. ¿Cuál es la resubida más pequeña del jugador C?'],
   options: [['a', 'To 80', 'A 80'], ['b', 'To 100', 'A 100'], ['c', 'To 70', 'A 70'], ['d', 'To 60', 'A 60']],
@@ -982,7 +982,7 @@ add('lesson-1-3-3', 4, {
   },
 });
 
-add('lesson-1-3-3', 5, {
+add('size-a-legal-raise', 5, {
   type: 'choice',
   prompt: ['A player raises to 10. The next player has only 13 chips and goes all-in. How much did the all-in add?', 'Un jugador sube a 10. El siguiente tiene solo 13 fichas y va all-in. ¿Cuánto agregó el all-in?'],
   options: [['a', '3', '3'], ['b', '13', '13'], ['c', '8', '8']],
@@ -994,7 +994,7 @@ add('lesson-1-3-3', 5, {
   },
 });
 
-add('lesson-1-3-3', 6, {
+add('size-a-legal-raise', 6, {
   type: 'multi',
   prompt: ['You raised to 10. A player goes all-in for 13 and everyone else calls. Tap every action you may take.', 'Subiste a 10. Un jugador va all-in por 13 y todos los demás igualan. Toca cada acción que puedes tomar.'],
   scenario: { toCall: 3, note: ['Standard cardroom rules.', 'Reglas estándar de sala.'] },
@@ -1004,7 +1004,7 @@ add('lesson-1-3-3', 6, {
   wrong: { c: ['The all-in added only 3, less than a full raise, so you may not raise again.', 'El all-in agregó solo 3, menos que una subida completa, así que no puedes volver a subir.'] },
 });
 
-add('lesson-1-3-3', 7, {
+add('size-a-legal-raise', 7, {
   type: 'truefalse',
   prompt: ['You may go all-in even when your chips are less than a full raise.', 'Puedes ir all-in aunque tus fichas sean menos que una subida completa.'],
   options: TF,
@@ -1013,7 +1013,7 @@ add('lesson-1-3-3', 7, {
   wrong: { f: ['A short stack can always put in every chip it has. The minimum raise rule never stops an all-in.', 'Un stack corto siempre puede poner todas sus fichas. La regla de subida mínima nunca impide un all-in.'] },
 });
 
-add('lesson-1-3-3', 8, {
+add('size-a-legal-raise', 8, {
   type: 'order',
   prompt: ['The big blind is 2 and a player raises to 6. Put the steps for the smallest re-raise in order.', 'La ciega grande es 2 y un jugador sube a 6. Ordena los pasos para la resubida más pequeña.'],
   options: [
@@ -1027,7 +1027,7 @@ add('lesson-1-3-3', 8, {
 
 /* ───────────── Lesson 1.3.4: All-in and side pots ───────────── */
 
-add('lesson-1-3-4', 0, {
+add('what-all-in-means', 0, {
   type: 'scenario',
   prompt: ['You go all-in for 30. Two opponents each call 30, then keep betting between themselves. Which chips can you win?', 'Vas all-in por 30. Dos rivales igualan 30 cada uno y luego siguen apostando entre ellos. ¿Qué fichas puedes ganar?'],
   scenario: { stack: 30, note: ['You are all-in.', 'Estás all-in.'] },
@@ -1040,7 +1040,7 @@ add('lesson-1-3-4', 0, {
   },
 });
 
-add('lesson-1-3-4', 1, {
+add('what-all-in-means', 1, {
   type: 'choice',
   prompt: ['Your opponent bets 500 and you have only 120 chips on the table. Which is true?', 'Tu rival apuesta 500 y solo tienes 120 fichas en la mesa. ¿Qué es verdad?'],
   options: [
@@ -1056,7 +1056,7 @@ add('lesson-1-3-4', 1, {
   },
 });
 
-add('lesson-1-3-4', 2, {
+add('what-all-in-means', 2, {
   type: 'scenario',
   prompt: ['You have 200 chips and your only opponent has 60. What is the effective stack?', 'Tienes 200 fichas y tu único rival tiene 60. ¿Cuál es el stack efectivo?'],
   scenario: { stack: 200, note: ['Opponent stack: 60.', 'Stack del rival: 60.'] },
@@ -1069,7 +1069,7 @@ add('lesson-1-3-4', 2, {
   },
 });
 
-add('lesson-1-3-4', 3, {
+add('what-all-in-means', 3, {
   type: 'truefalse',
   prompt: ['You bet 100 and your only opponent calls all-in for 40. The 60 nobody matched comes back to you.', 'Apuestas 100 y tu único rival iguala all-in por 40. Los 60 que nadie igualó vuelven a ti.'],
   options: TF,
@@ -1078,7 +1078,7 @@ add('lesson-1-3-4', 3, {
   wrong: { f: ['Nobody matched those 60 chips, so they cannot be won. They return to you.', 'Nadie igualó esas 60 fichas, así que no se pueden ganar. Vuelven a ti.'] },
 });
 
-add('lesson-1-3-4', 5, {
+add('what-all-in-means', 5, {
   type: 'multi',
   prompt: ['A goes all-in for 50. B and C each have 150 and go all-in too. Tap every player who can win the 200-chip side pot.', 'A va all-in por 50. B y C tienen 150 cada uno y también van all-in. Toca cada jugador que puede ganar el bote secundario de 200.'],
   options: [['a', 'Player B', 'Jugador B'], ['b', 'Player C', 'Jugador C'], ['c', 'Player A', 'Jugador A']],
@@ -1087,7 +1087,7 @@ add('lesson-1-3-4', 5, {
   wrong: { c: ['A can win only the 150-chip main pot. A had no chips to put into the side pot.', 'A solo puede ganar el bote principal de 150. A no tenía fichas para poner en el bote secundario.'] },
 });
 
-add('lesson-1-3-4', 6, {
+add('what-all-in-means', 6, {
   type: 'truefalse',
   prompt: ['At showdown, the dealer settles the main pot first.', 'En el showdown, el repartidor resuelve primero el bote principal.'],
   options: TF,
@@ -1096,7 +1096,7 @@ add('lesson-1-3-4', 6, {
   wrong: { t: ['It is the reverse: side pot first, main pot last.', 'Es al revés: primero el bote secundario, al final el principal.'] },
 });
 
-add('lesson-1-3-4', 7, {
+add('what-all-in-means', 7, {
   type: 'choice',
   prompt: ['A (all-in, main pot only) shows four of a kind, B a flush, C two pair. Who wins each pot?', 'A (all-in, solo bote principal) muestra póker, B color y C doble par. ¿Quién gana cada bote?'],
   options: [
@@ -1114,7 +1114,7 @@ add('lesson-1-3-4', 7, {
   },
 });
 
-add('lesson-1-3-4', 8, {
+add('what-all-in-means', 8, {
   type: 'order',
   prompt: ['A hand has three pots. Put them in the order the dealer pays them.', 'Una mano tiene tres botes. Ordénalos como los paga el repartidor.'],
   options: [['a', 'Main pot (4 players)', 'Bote principal (4 jugadores)'], ['b', 'Side pot 1 (3 players)', 'Bote secundario 1 (3 jugadores)'], ['c', 'Side pot 2 (2 players)', 'Bote secundario 2 (2 jugadores)']],
@@ -1122,7 +1122,7 @@ add('lesson-1-3-4', 8, {
   explain: ['Pay side pots first, starting with the one with the fewest players, and the main pot last. Settling from the outside in keeps every live hand in play.', 'Paga primero los botes secundarios, empezando por el que tiene menos jugadores, y al final el bote principal. Resolver de afuera hacia adentro mantiene en juego toda mano viva.'],
 });
 
-add('lesson-1-3-4', 9, {
+add('what-all-in-means', 9, {
   type: 'scenario',
   prompt: ['Two opponents each put in 20 and you call all-in for your last 8. How big is the main pot?', 'Dos rivales ponen 20 cada uno y tú igualas all-in con tus últimas 8. ¿De cuánto es el bote principal?'],
   scenario: { stack: 8, note: ['Ignore the blinds for this count.', 'Ignora las ciegas para esta cuenta.'] },
@@ -1137,7 +1137,7 @@ add('lesson-1-3-4', 9, {
 
 /* ───────────── Lesson 1.3.5: Game format ───────────── */
 
-add('lesson-1-3-5', 0, {
+add('choose-a-game-format', 0, {
   type: 'scenario',
   prompt: ['You have 45 minutes free and want to be able to stop after any hand. Which format fits?', 'Tienes 45 minutos libres y quieres poder parar después de cualquier mano. ¿Qué formato te conviene?'],
   scenario: { note: ['45 minutes until you must leave.', '45 minutos hasta que debas irte.'] },
@@ -1147,7 +1147,7 @@ add('lesson-1-3-5', 0, {
   wrong: { b: ['In a tournament you stay in until you are eliminated or the event ends, which may take far longer.', 'En un torneo sigues hasta que te eliminan o termina el evento, lo que puede tardar mucho más.'] },
 });
 
-add('lesson-1-3-5', 1, {
+add('choose-a-game-format', 1, {
   type: 'multi',
   prompt: ['Tap every feature of a cash game.', 'Toca cada característica de una partida de cash.'],
   options: [
@@ -1164,7 +1164,7 @@ add('lesson-1-3-5', 1, {
   },
 });
 
-add('lesson-1-3-5', 2, {
+add('choose-a-game-format', 2, {
   type: 'truefalse',
   prompt: ['Tournament chips can be cashed in whenever you leave.', 'Las fichas de torneo se pueden cambiar cuando te vayas.'],
   options: TF,
@@ -1173,7 +1173,7 @@ add('lesson-1-3-5', 2, {
   wrong: { t: ['That describes cash game chips. Tournament chips only count toward your finishing place.', 'Eso describe las fichas de cash. Las fichas de torneo solo cuentan para tu puesto final.'] },
 });
 
-add('lesson-1-3-5', 3, {
+add('choose-a-game-format', 3, {
   type: 'choice',
   prompt: ['What do Smarter.Poker games use?', '¿Qué usan las partidas de Smarter.Poker?'],
   options: [['a', 'Play credits, never real money', 'Créditos de juego, nunca dinero real'], ['b', 'Real money', 'Dinero real'], ['c', 'Chips you cash at a cage', 'Fichas que cambias en caja']],
@@ -1185,7 +1185,7 @@ add('lesson-1-3-5', 3, {
   },
 });
 
-add('lesson-1-3-5', 4, {
+add('choose-a-game-format', 4, {
   type: 'choice',
   prompt: ['You are in a tournament and would like to stop for the night. When are you done?', 'Estás en un torneo y te gustaría parar por hoy. ¿Cuándo terminas?'],
   options: [
@@ -1203,7 +1203,7 @@ add('lesson-1-3-5', 4, {
 
 /* ───────────── Lesson 1.4.1: Seat names ───────────── */
 
-add('lesson-1-4-1', 2, {
+add('find-your-seat', 2, {
   type: 'order',
   prompt: ['Put the six seats of a six-player table in the order they act before the flop.', 'Ordena los seis asientos de una mesa de seis según actúan antes del flop.'],
   options: [['a', 'Button (BTN)', 'Botón (BTN)'], ['b', 'Under the gun (UTG)', 'Under the gun (UTG)'], ['c', 'Big blind (BB)', 'Ciega grande (BB)'], ['d', 'Cutoff (CO)', 'Cutoff (CO)'], ['e', 'Small blind (SB)', 'Ciega pequeña (SB)'], ['f', 'Hijack (HJ)', 'Hijack (HJ)']],
@@ -1211,7 +1211,7 @@ add('lesson-1-4-1', 2, {
   explain: ['Before the flop the order is UTG, hijack, cutoff, button, small blind and big blind, which acts last.', 'Antes del flop el orden es UTG, hijack, cutoff, botón, ciega pequeña y ciega grande, que actúa al final.'],
 });
 
-add('lesson-1-4-1', 3, {
+add('find-your-seat', 3, {
   type: 'choice',
   prompt: ['Which seat sits one seat to the right of the button?', '¿Qué asiento está un asiento a la derecha del botón?'],
   options: [['a', 'Cutoff (CO)', 'Cutoff (CO)'], ['b', 'Hijack (HJ)', 'Hijack (HJ)'], ['c', 'Small blind (SB)', 'Ciega pequeña (SB)'], ['d', 'Under the gun (UTG)', 'Under the gun (UTG)']],
@@ -1224,7 +1224,7 @@ add('lesson-1-4-1', 3, {
   },
 });
 
-add('lesson-1-4-1', 4, {
+add('find-your-seat', 4, {
   type: 'choice',
   prompt: ['Everyone sees the flop at a six-player table. Which seat acts first?', 'Todos ven el flop en una mesa de seis. ¿Qué asiento actúa primero?'],
   options: [['a', 'Small blind (SB)', 'Ciega pequeña (SB)'], ['b', 'Under the gun (UTG)', 'Under the gun (UTG)'], ['c', 'Big blind (BB)', 'Ciega grande (BB)'], ['d', 'Button (BTN)', 'Botón (BTN)']],
@@ -1237,7 +1237,7 @@ add('lesson-1-4-1', 4, {
   },
 });
 
-add('lesson-1-4-1', 6, {
+add('find-your-seat', 6, {
   type: 'multi',
   prompt: ['Nine-player table. Tap every late position seat.', 'Mesa de nueve jugadores. Toca cada asiento de posición tardía.'],
   options: [['a', 'Cutoff', 'Cutoff'], ['b', 'Button', 'Botón'], ['c', 'Hijack', 'Hijack'], ['d', 'UTG+2', 'UTG+2'], ['e', 'Lojack', 'Lojack']],
@@ -1250,7 +1250,7 @@ add('lesson-1-4-1', 6, {
   },
 });
 
-add('lesson-1-4-1', 7, {
+add('find-your-seat', 7, {
   type: 'truefalse',
   prompt: ['At a nine-player table, the small blind and big blind are called the blinds, not early position.', 'En una mesa de nueve, la ciega pequeña y la ciega grande se llaman las ciegas, no posición temprana.'],
   options: TF,
@@ -1259,7 +1259,7 @@ add('lesson-1-4-1', 7, {
   wrong: { f: ['Early position is UTG, UTG+1 and UTG+2. The two blinds are their own group.', 'La posición temprana es UTG, UTG+1 y UTG+2. Las dos ciegas son su propio grupo.'] },
 });
 
-add('lesson-1-4-1', 8, {
+add('find-your-seat', 8, {
   type: 'scenario',
   prompt: ['You are in the cutoff. The hand ends and the button moves one seat clockwise. What is your seat now?', 'Estás en el cutoff. La mano termina y el botón avanza un asiento en sentido horario. ¿Cuál es tu asiento ahora?'],
   scenario: { position: 'CO', note: ['Six-player table. You stay in your chair.', 'Mesa de seis. Te quedas en tu silla.'] },
@@ -1274,7 +1274,7 @@ add('lesson-1-4-1', 8, {
 
 /* ───────────── Lesson 1.4.2: Order of action ───────────── */
 
-add('lesson-1-4-2', 0, {
+add('whose-turn-is-it', 0, {
   type: 'scenario',
   prompt: ['Six-player table, cards just dealt, blinds posted. Who acts first?', 'Mesa de seis, cartas recién repartidas y ciegas puestas. ¿Quién actúa primero?'],
   scenario: { note: ['Before the flop.', 'Antes del flop.'] },
@@ -1287,7 +1287,7 @@ add('lesson-1-4-2', 0, {
   },
 });
 
-add('lesson-1-4-2', 2, {
+add('whose-turn-is-it', 2, {
   type: 'order',
   prompt: ['All six players saw the flop. Put them in the order they act on the flop.', 'Los seis jugadores vieron el flop. Ordénalos según actúan en el flop.'],
   options: [['a', 'BTN', 'BTN'], ['b', 'HJ', 'HJ'], ['c', 'SB', 'SB'], ['d', 'UTG', 'UTG'], ['e', 'BB', 'BB'], ['f', 'CO', 'CO']],
@@ -1295,7 +1295,7 @@ add('lesson-1-4-2', 2, {
   explain: ['From the flop on, action starts with the first player clockwise from the button: SB, BB, UTG, HJ, CO, and the button last.', 'Del flop en adelante, la acción empieza con el primer jugador en sentido horario desde el botón: SB, BB, UTG, HJ, CO, y el botón al final.'],
 });
 
-add('lesson-1-4-2', 3, {
+add('whose-turn-is-it', 3, {
   type: 'scenario',
   prompt: ['The small blind folded before the flop. The big blind, the cutoff and you on the button see the flop. Who acts first?', 'La ciega pequeña se retiró antes del flop. La ciega grande, el cutoff y tú en el botón ven el flop. ¿Quién actúa primero?'],
   scenario: { position: 'BTN', board: ['Td', '6c', '2h'], note: ['Three players on the flop.', 'Tres jugadores en el flop.'] },
@@ -1308,7 +1308,7 @@ add('lesson-1-4-2', 3, {
   },
 });
 
-add('lesson-1-4-2', 4, {
+add('whose-turn-is-it', 4, {
   type: 'choice',
   prompt: ['The flop comes. How do you find who acts first?', 'Sale el flop. ¿Cómo encuentras quién actúa primero?'],
   options: [
@@ -1324,7 +1324,7 @@ add('lesson-1-4-2', 4, {
   },
 });
 
-add('lesson-1-4-2', 5, {
+add('whose-turn-is-it', 5, {
   type: 'truefalse',
   prompt: ['If the button is still in the hand, it always acts last after the flop.', 'Si el botón sigue en la mano, siempre actúa al final después del flop.'],
   options: TF,
@@ -1333,7 +1333,7 @@ add('lesson-1-4-2', 5, {
   wrong: { f: ['Counting starts just after the button, so it always comes around to the button last.', 'La cuenta empieza justo después del botón, así que el botón siempre queda al final.'] },
 });
 
-add('lesson-1-4-2', 6, {
+add('whose-turn-is-it', 6, {
   type: 'multi',
   prompt: ['Only two players are at the table. Tap every true statement about the button.', 'Solo hay dos jugadores en la mesa. Toca cada afirmación verdadera sobre el botón.'],
   options: [
@@ -1349,7 +1349,7 @@ add('lesson-1-4-2', 6, {
 
 /* ───────────── Lesson 1.4.3: Position ───────────── */
 
-add('lesson-1-4-3', 0, {
+add('why-acting-last-helps', 0, {
   type: 'scenario',
   prompt: ['You are on the button against the big blind on the flop. What do you get to see before you choose?', 'Estás en el botón contra la ciega grande en el flop. ¿Qué puedes ver antes de elegir?'],
   scenario: { position: 'BTN', heroCards: ['Kh', 'Jh'], board: ['Jc', '7s', '3d'], pot: 11 },
@@ -1362,7 +1362,7 @@ add('lesson-1-4-3', 0, {
   },
 });
 
-add('lesson-1-4-3', 2, {
+add('why-acting-last-helps', 2, {
   type: 'choice',
   prompt: ['You act after your opponent on the flop, turn and river. What is that called?', 'Actúas después de tu rival en el flop, el turn y el river. ¿Cómo se llama eso?'],
   options: [['a', 'In position (IP)', 'En posición (IP)'], ['b', 'Out of position (OOP)', 'Fuera de posición (OOP)'], ['c', 'Under the gun (UTG)', 'Under the gun (UTG)']],
@@ -1374,7 +1374,7 @@ add('lesson-1-4-3', 2, {
   },
 });
 
-add('lesson-1-4-3', 3, {
+add('why-acting-last-helps', 3, {
   type: 'multi',
   prompt: ['You are in position on the flop. Tap every edge that gives you.', 'Estás en posición en el flop. Toca cada ventaja que eso te da.'],
   options: [
@@ -1388,7 +1388,7 @@ add('lesson-1-4-3', 3, {
   wrong: { d: ['Acting first is being out of position, the opposite of the edge.', 'Actuar primero es estar fuera de posición, lo contrario de la ventaja.'] },
 });
 
-add('lesson-1-4-3', 4, {
+add('why-acting-last-helps', 4, {
   type: 'scenario',
   prompt: ['You hold Q♠ J♠. In which seat are these cards easier to play?', 'Tienes Q♠ J♠. ¿En qué asiento son más fáciles de jugar estas cartas?'],
   scenario: { heroCards: ['Qs', 'Js'], note: ['Same two cards, different seats.', 'Mismas dos cartas, distintos asientos.'] },
@@ -1401,7 +1401,7 @@ add('lesson-1-4-3', 4, {
   },
 });
 
-add('lesson-1-4-3', 5, {
+add('why-acting-last-helps', 5, {
   type: 'truefalse',
   prompt: ['Being out of position means you act before your opponent.', 'Estar fuera de posición significa que actúas antes que tu rival.'],
   options: TF,
@@ -1410,7 +1410,7 @@ add('lesson-1-4-3', 5, {
   wrong: { f: ['Acting after your opponent is in position. Out of position is acting first.', 'Actuar después de tu rival es estar en posición. Fuera de posición es actuar primero.'] },
 });
 
-add('lesson-1-4-3', 6, {
+add('why-acting-last-helps', 6, {
   type: 'multi',
   prompt: ['You are in the cutoff. Tap every opponent you are in position against after the flop.', 'Estás en el cutoff. Toca cada rival contra el que estás en posición después del flop.'],
   scenario: { position: 'CO', note: ['Six-player table.', 'Mesa de seis.'] },
@@ -1420,7 +1420,7 @@ add('lesson-1-4-3', 6, {
   wrong: { c: ['The button acts after the cutoff, so against the button you are out of position.', 'El botón actúa después del cutoff, así que contra el botón estás fuera de posición.'] },
 });
 
-add('lesson-1-4-3', 7, {
+add('why-acting-last-helps', 7, {
   type: 'scenario',
   prompt: ['You are on the button and your opponent checks the flop to you. What does checking behind get you?', 'Estás en el botón y tu rival te pasa en el flop. ¿Qué consigues si pasas detrás?'],
   scenario: { position: 'BTN', heroCards: ['Ah', '6h'], board: ['Kc', '8d', '3s'], pot: 9, note: ['Opponent checked.', 'El rival pasó.'] },
@@ -1435,7 +1435,7 @@ add('lesson-1-4-3', 7, {
 
 /* ───────────── Lesson 1.4.4: The button and the blinds ───────────── */
 
-add('lesson-1-4-4', 0, {
+add('play-from-the-button', 0, {
   type: 'scenario',
   prompt: ['You are on the button and both blinds call your raise. Who acts last on the flop?', 'Estás en el botón y las dos ciegas igualan tu subida. ¿Quién actúa al final en el flop?'],
   scenario: { position: 'BTN', heroCards: ['Ac', 'Td'], board: ['9s', '5h', '2d'], note: ['Three players on the flop.', 'Tres jugadores en el flop.'] },
@@ -1448,7 +1448,7 @@ add('lesson-1-4-4', 0, {
   },
 });
 
-add('lesson-1-4-4', 2, {
+add('play-from-the-button', 2, {
   type: 'choice',
   prompt: ['A player folds every big blind for 100 hands in that seat. How many big blinds do they lose there?', 'Un jugador se retira en cada ciega grande durante 100 manos en ese asiento. ¿Cuántas ciegas grandes pierde ahí?'],
   options: [['a', '100', '100'], ['b', '50', '50'], ['c', '0', '0'], ['d', '200', '200']],
@@ -1460,7 +1460,7 @@ add('lesson-1-4-4', 2, {
   },
 });
 
-add('lesson-1-4-4', 3, {
+add('play-from-the-button', 3, {
   type: 'order',
   prompt: ['Order these seats from best to hardest for winning players.', 'Ordena estos asientos del mejor al más difícil para los jugadores ganadores.'],
   options: [['a', 'Small blind', 'Ciega pequeña'], ['b', 'Cutoff', 'Cutoff'], ['c', 'Button', 'Botón'], ['d', 'Big blind', 'Ciega grande']],
@@ -1468,7 +1468,7 @@ add('lesson-1-4-4', 3, {
   explain: ['The button is the best seat and the cutoff second. The big blind acts last before the flop, while the small blind acts first on every street after it: the hardest seat.', 'El botón es el mejor asiento y el cutoff el segundo. La ciega grande actúa al final antes del flop, mientras la ciega pequeña actúa primero en cada calle después: el asiento más difícil.'],
 });
 
-add('lesson-1-4-4', 4, {
+add('play-from-the-button', 4, {
   type: 'truefalse',
   prompt: ['The big blind acts last before the flop.', 'La ciega grande actúa al final antes del flop.'],
   options: TF,
@@ -1477,7 +1477,7 @@ add('lesson-1-4-4', 4, {
   wrong: { f: ['Before the flop the action starts at UTG and ends with the big blind.', 'Antes del flop la acción empieza en UTG y termina en la ciega grande.'] },
 });
 
-add('lesson-1-4-4', 5, {
+add('play-from-the-button', 5, {
   type: 'choice',
   prompt: ['You have folded your big blind four times in a row. What is true?', 'Te has retirado en tu ciega grande cuatro veces seguidas. ¿Qué es verdad?'],
   options: [
@@ -1493,7 +1493,7 @@ add('lesson-1-4-4', 5, {
   },
 });
 
-add('lesson-1-4-4', 6, {
+add('play-from-the-button', 6, {
   type: 'multi',
   prompt: ['Tap every habit that gives you an edge from your seat.', 'Toca cada hábito que te da ventaja según tu asiento.'],
   options: [
@@ -1506,7 +1506,7 @@ add('lesson-1-4-4', 6, {
   wrong: { c: ['The chips you already posted are gone either way. Do not put in more just because you paid.', 'Las fichas que ya pusiste se pierden de todos modos. No metas más solo porque ya pagaste.'] },
 });
 
-add('lesson-1-4-4', 7, {
+add('play-from-the-button', 7, {
   type: 'scenario',
   prompt: ['A player raises before you act. You are in the big blind with 8♣ 3♦. What is your play?', 'Un jugador sube antes de que actúes. Estás en la ciega grande con 8♣ 3♦. ¿Cuál es tu jugada?'],
   scenario: { position: 'BB', heroCards: ['8c', '3d'], note: ['Your 2-chip blind is already in.', 'Tu ciega de 2 fichas ya está puesta.'] },
@@ -1516,7 +1516,7 @@ add('lesson-1-4-4', 7, {
   wrong: { b: ['Your blind is already spent either way. Calling with a weak hand only risks more chips.', 'Tu ciega ya está gastada de todos modos. Igualar con una mano débil solo arriesga más fichas.'] },
 });
 
-add('lesson-1-4-4', 8, {
+add('play-from-the-button', 8, {
   type: 'truefalse',
   prompt: ['When the button and the big blind see a flop together, the button must decide first.', 'Cuando el botón y la ciega grande ven un flop juntos, el botón debe decidir primero.'],
   options: TF,
@@ -1527,7 +1527,7 @@ add('lesson-1-4-4', 8, {
 
 /* ───────────── Lesson 1.4.5: Choosing hands by position ───────────── */
 
-add('lesson-1-4-5', 0, {
+add('hands-by-position', 0, {
   type: 'choice',
   prompt: ['Which spot calls for stronger starting cards?', '¿Qué situación pide cartas iniciales más fuertes?'],
   options: [
@@ -1539,7 +1539,7 @@ add('lesson-1-4-5', 0, {
   wrong: { b: ['On the button only the two blinds are left to act, so you can play more hands there.', 'En el botón solo quedan las dos ciegas por actuar, así que ahí puedes jugar más manos.'] },
 });
 
-add('lesson-1-4-5', 2, {
+add('hands-by-position', 2, {
   type: 'choice',
   prompt: ['You are first to act at a six-player table. How many players still have cards to look at behind you?', 'Eres el primero en actuar en una mesa de seis. ¿Cuántos jugadores tienen cartas por mirar detrás de ti?'],
   options: [['a', '5', '5'], ['b', '2', '2'], ['c', '6', '6'], ['d', '4', '4']],
@@ -1551,7 +1551,7 @@ add('lesson-1-4-5', 2, {
   },
 });
 
-add('lesson-1-4-5', 3, {
+add('hands-by-position', 3, {
   type: 'truefalse',
   prompt: ['If a player calls your raise from the button, you will act last after the flop.', 'Si un jugador iguala tu subida desde el botón, actuarás al final después del flop.'],
   options: TF,
@@ -1560,7 +1560,7 @@ add('lesson-1-4-5', 3, {
   wrong: { f: ['The button is always last after the flop while it is in the hand.', 'El botón siempre actúa al final después del flop mientras siga en la mano.'] },
 });
 
-add('lesson-1-4-5', 4, {
+add('hands-by-position', 4, {
   type: 'scenario',
   prompt: ['You are first to act at a six-player table with K♦ 9♣. What is your play?', 'Eres el primero en actuar en una mesa de seis con K♦ 9♣. ¿Cuál es tu jugada?'],
   scenario: { position: 'UTG', heroCards: ['Kd', '9c'], note: ['Five players still to act behind you.', 'Cinco jugadores por actuar detrás de ti.'] },
@@ -1570,7 +1570,7 @@ add('lesson-1-4-5', 4, {
   wrong: { b: ['Early seats call for fewer and stronger hands. Save king-nine for the late seats.', 'Los asientos tempranos piden menos manos y más fuertes. Guarda el rey y nueve para los asientos tardíos.'] },
 });
 
-add('lesson-1-4-5', 5, {
+add('hands-by-position', 5, {
   type: 'multi',
   prompt: ['Phase 1 is complete. Tap every skill it taught you.', 'La Fase 1 está completa. Toca cada habilidad que te enseñó.'],
   options: [
@@ -1584,7 +1584,7 @@ add('lesson-1-4-5', 5, {
   wrong: { d: ['Starting-hand charts come later, in Phase 3.', 'Las tablas de manos iniciales llegan más adelante, en la Fase 3.'] },
 });
 
-add('lesson-1-4-5', 6, {
+add('hands-by-position', 6, {
   type: 'order',
   prompt: ['Put these next steps in the order you will meet them.', 'Ordena estos próximos pasos según los encontrarás.'],
   options: [
@@ -1596,7 +1596,7 @@ add('lesson-1-4-5', 6, {
   explain: ['First take the Phase 1 Boss Exam for your Table Ready badge, then Phase 2 teaches table words, rules and manners, and Phase 3 brings the starting-hand charts.', 'Primero haz el examen final de la Fase 1 para tu insignia, luego la Fase 2 enseña palabras, reglas y modales de la mesa, y la Fase 3 trae las tablas de manos iniciales.'],
 });
 
-add('lesson-1-4-5', 7, {
+add('hands-by-position', 7, {
   type: 'choice',
   prompt: ['A new hand is about to be dealt. What do you do first?', 'Está por repartirse una mano nueva. ¿Qué haces primero?'],
   options: [['a', 'Find your seat', 'Ubicar tu asiento'], ['b', 'Look at your cards', 'Mirar tus cartas'], ['c', 'Decide your bet size', 'Decidir cuánto apostar']],
@@ -1608,7 +1608,7 @@ add('lesson-1-4-5', 7, {
   },
 });
 
-add('lesson-1-4-5', 8, {
+add('hands-by-position', 8, {
   type: 'scenario',
   prompt: ['Everyone has folded to you on the button. How many players are left to act after you?', 'Todos se han retirado hasta ti en el botón. ¿Cuántos jugadores quedan por actuar después de ti?'],
   scenario: { position: 'BTN', heroCards: ['Qc', 'Th'], note: ['Six-player table. Folded to you.', 'Mesa de seis. Todos se retiraron hasta ti.'] },

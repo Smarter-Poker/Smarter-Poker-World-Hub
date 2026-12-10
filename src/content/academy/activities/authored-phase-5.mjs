@@ -45,7 +45,7 @@ const tf = make('truefalse');
 const scene = make('scenario');
 
 export const AUTHORED_ACTIVITIES = {
-  'lesson-5-1-1': {
+  'playing-patterns': {
     0: multi({
       p: ['You sit down at a new table. Tap the two things to track about each opponent.', 'Te sientas en una mesa nueva. Toca las dos cosas que debes seguir de cada rival.'],
       o: [['How often they enter pots', 'Con qué frecuencia entra en botes'], ['Whether they call or raise', 'Si suele pagar o subir'], ['Their exact cards this hand', 'Sus cartas exactas en esta mano'], ['How fast they stack chips', 'Qué tan rápido apila fichas']],
@@ -136,7 +136,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-1-2': {
+  'frequent-callers': {
     1: choice({
       p: ['What is a calling station’s main mistake?', '¿Cuál es el error principal de un calling station?'],
       o: [['Calling too often', 'Pagar demasiado'], ['Raising too often', 'Subir demasiado'], ['Folding too much', 'Retirarse demasiado'], ['Bluffing too much', 'Farolear demasiado']],
@@ -206,7 +206,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-1-3': {
+  'selective-opponents': {
     0: tf({
       p: ['True or false: a player who enters few pots has just raised, so their tight label means the raise is probably weak.', 'Verdadero o falso: un jugador que entra en pocos botes acaba de subir, así que su etiqueta de cerrado significa que la subida probablemente es débil.'],
       a: 'f',
@@ -251,7 +251,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-1-4': {
+  'frequent-raisers': {
     0: tf({
       p: ['True or false: a player who raises often never has strong cards.', 'Verdadero o falso: un jugador que sube a menudo nunca tiene cartas fuertes.'],
       a: 'f',
@@ -302,7 +302,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-1-5': {
+  'comfortable-table': {
     0: multi({
       p: ['Before sitting down, tap everything you should check.', 'Antes de sentarte, toca todo lo que debes revisar.'],
       o: [['The game', 'El juego'], ['The pace', 'El ritmo'], ['The blinds', 'Las ciegas'], ['Stack sizes', 'El tamaño de los stacks'], ['Who won the last pot', 'Quién ganó el último bote']],
@@ -354,7 +354,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-2-1': {
+  'cash-games-and-tournaments': {
     0: tf({
       p: ['True or false: in a tournament, the same pile of chips buys fewer rounds as the blinds rise.', 'Verdadero o falso: en un torneo, la misma pila de fichas alcanza para menos vueltas a medida que suben las ciegas.'],
       a: 't',
@@ -418,7 +418,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-2-2': {
+  'tournament-stack': {
     0: choice({
       p: ['You have 4,500 chips and the big blind is 150. How many big blinds is that?', 'Tienes 4,500 fichas y la ciega grande es 150. ¿Cuántas ciegas grandes son?'],
       o: [['30', '30'], ['45', '45'], ['15', '15'], ['300', '300']],
@@ -491,7 +491,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-2-3': {
+  'short-stack': {
     0: tf({
       p: ['True or false: with few big blinds left, a small raise can commit much of your stack.', 'Verdadero o falso: con pocas ciegas grandes, una subida pequeña puede comprometer gran parte de tu stack.'],
       a: 't',
@@ -566,7 +566,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-2-4': {
+  'money-bubble': {
     0: tf({
       p: ['True or false: near the paid places, surviving can have value beyond your chip count.', 'Verdadero o falso: cerca de los puestos pagados, sobrevivir puede valer más que tu número de fichas.'],
       a: 't',
@@ -624,7 +624,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-2-5': {
+  'final-table': {
     0: multi({
       p: ['You reach a final table. Tap everything you should recheck.', 'Llegas a una mesa final. Toca todo lo que deberías volver a revisar.'],
       o: [['Who has the shorter stacks', 'Quién tiene los stacks más cortos'], ['How the next place changes the prize', 'Cómo cambia el premio el siguiente puesto'], ['How often blinds reach you', 'Cada cuánto te llegan las ciegas'], ['How many players started', 'Cuántos jugadores empezaron']],
@@ -680,7 +680,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-3-1': {
+  'play-budget': {
     0: tf({
       p: ['True or false: following a buy-in guideline guarantees your funds will last.', 'Verdadero o falso: seguir una guía de buy-ins garantiza que tus fondos alcancen.'],
       a: 'f',
@@ -745,7 +745,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-3-2': {
+  'ups-and-downs': {
     1: tf({
       p: ['True or false: a coin that lands heads 55% of the time can easily show more tails than heads in ten flips.', 'Verdadero o falso: una moneda que cae cara el 55% de las veces puede mostrar fácilmente más cruces que caras en diez lanzamientos.'],
       a: 't',
@@ -799,7 +799,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-3-3': {
+  'review-the-decision': {
     0: order({
       p: ['Put the steps of an honest hand review in order.', 'Ordena los pasos de una revisión honesta de una mano.'],
       o: [['Look at the outcome', 'Mira el resultado'], ['Play the hand', 'Juega la mano'], ['Write down what you knew', 'Anota lo que sabías']],
@@ -858,7 +858,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-3-4': {
+  'know-when-to-pause': {
     0: multi({
       p: ['Tap every feeling that is a signal to sit out a hand.', 'Toca cada sensación que es una señal para dejar pasar una mano.'],
       o: [['Frustration', 'Frustración'], ['Fatigue', 'Cansancio'], ['Excitement', 'Euforia'], ['Calm focus', 'Calma y concentración']],
@@ -944,7 +944,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-3-5': {
+  'prepare-and-reflect': {
     0: order({
       p: ['Put one session in order.', 'Ordena una sesión.'],
       o: [['Write down one hand to study', 'Anota una mano para estudiar'], ['Pick one skill to practice', 'Elige una habilidad para practicar'], ['Play the session', 'Juega la sesión']],
@@ -995,7 +995,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-4-1': {
+  'hand-checklist': {
     0: multi({
       p: ['Before acting, tap everything on your hand checklist.', 'Antes de actuar, toca todo lo que está en tu lista de control.'],
       o: [['Your seat', 'Tu asiento'], ['The price to call', 'El precio para pagar'], ['The pot', 'El bote'], ['Hands that could beat you', 'Manos que podrían ganarte'], ['Your total win tonight', 'Lo que llevas ganado hoy']],
@@ -1068,7 +1068,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-4-2': {
+  'record-a-hand': {
     0: multi({
       p: ['You want to review a hand later. Tap everything your note should include.', 'Quieres revisar una mano más tarde. Toca todo lo que tu nota debe incluir.'],
       o: [['Positions', 'Las posiciones'], ['Stack sizes', 'El tamaño de los stacks'], ['The cards', 'Las cartas'], ['Each bet amount, in order', 'Cada apuesta, en orden'], ['Only whether you won', 'Solo si ganaste']],
@@ -1122,7 +1122,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-4-3': {
+  'five-common-decisions': {
     0: choice({
       p: ['In each practice hand, what should you be able to name before betting for value?', 'En cada mano de práctica, ¿qué deberías poder nombrar antes de apostar por valor?'],
       o: [['A weaker hand that could call', 'Una mano más débil que pueda pagar'], ['A better hand that calls', 'Una mano mejor que pague'], ['The next card to come', 'La siguiente carta que saldrá']],
@@ -1162,7 +1162,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-4-4': {
+  'five-new-situations': {
     0: tf({
       p: ['True or false: the best play with a hand stays the same against every opponent and stack size.', 'Verdadero o falso: la mejor jugada con una mano es la misma contra cualquier rival y tamaño de stack.'],
       a: 'f',
@@ -1210,7 +1210,7 @@ export const AUTHORED_ACTIVITIES = {
     }),
   },
 
-  'lesson-5-4-5': {
+  'first-real-session': {
     0: order({
       p: ['Put your first real session in order.', 'Ordena tu primera sesión real.'],
       o: [['Stop at your limits', 'Para al llegar a tus límites'], ['Plan budget, stakes and focus', 'Planea presupuesto, límites y enfoque'], ['Review a few decisions', 'Revisa unas cuantas decisiones'], ['Run your checklist every hand', 'Repasa tu lista en cada mano']],
