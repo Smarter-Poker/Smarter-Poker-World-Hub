@@ -349,7 +349,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     ],
     runtimeCaching: [
       {
-        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/academy/clips/'),
+        urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname),
         handler: 'NetworkOnly',
         options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
       },

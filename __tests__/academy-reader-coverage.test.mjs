@@ -132,13 +132,22 @@ test('the opening demonstrations have real MP4 media and synchronized bilingual 
 });
 
 test('all three players activate authored Spanish cue times and every clip has valid matching tracks', () => {
-  const paths = ['AcademyVideoLibrarySection','AcademyInlineVideoButton','AcademyWorkedExample'];
+  const paths = ['AcademyVideoLibrarySection','AcademyInlineVideoButton'];
   for (const path of paths) {
     const player = read('src/components/training/academy/' + path + '.jsx');
     assert.match(player, /captionLang === 'es' \? staticEsVttUrl : enVttUrl/);
     assert.match(player, /track\.mode = 'showing'/);
     assert.doesNotMatch(player, /buildSpanishVttBlobUrl/);
   }
+  // The worked example plays through the shared lesson player: the authored
+  // track for the course language, shown when captions are on.
+  const worked = read('src/components/training/academy/AcademyWorkedExample.jsx');
+  assert.match(worked, /es: getClipAssetUrl\(clip\.slug, 'es\.vtt'\)/);
+  const shared = read('src/components/training/academy/AcademyLessonVideoPlayer.jsx');
+  assert.match(shared, /captionRetryTrack\(safe, lang, captionAttempt\)/);
+  assert.match(shared, /textTrack\.mode = captionsOn \? 'showing' : 'hidden'/);
+  assert.match(shared, /element\.track\.mode = captionsOnRef\.current \? 'showing' : 'hidden'/);
+  assert.doesNotMatch(shared + worked, /buildSpanishVttBlobUrl/);
   const dir = new URL('../public/academy/clips/', import.meta.url);
   const tracks = readdirSync(dir).filter(name => name.endsWith('.es.vtt'));
   assert.equal(tracks.length, 54);

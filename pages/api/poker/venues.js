@@ -157,8 +157,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             created_at,
             last_activity_at,
             visibility_override_until,
-            settings,
-            owner_id
+            settings
         `)
         .eq('is_active', true)
         .eq('is_private', false);
@@ -360,7 +359,12 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             slug: g.slug,
             social_page_id: g.social_page_id,
             social_page_slug: g.slug || null,
-            owner_id: g.owner_id,
+            // No owner_id in the listing (security review WH-D7, 2026-12-10):
+            // this answer is shared-cached for signed-out callers and listed
+            // every public host's account id at once. Nothing that renders the
+            // list reads it; the single home-game detail (?id=<uuid>, private,
+            // no-store) still carries it for its Add Friend and Message Host
+            // buttons.
             created_at: g.created_at,
             last_activity_at: g.last_activity_at,
             distance_km: g.distance_km,

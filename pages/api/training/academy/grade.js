@@ -18,6 +18,12 @@
  *   6. Calls safeAward(award_diamonds_v2) idempotently on first-time phase/capstone pass,
  *      first pass of each course quiz, and a perfect phase exam or capstone.
  *   7. Returns graded breakdown, explanations, remedial lesson links, and milestone receipt.
+ *
+ * Attempts: a course quiz, test-out, phase exam or capstone is graded only
+ * with the signed attempt the assessment API issued to this learner for these
+ * exact question revisions (body.attempt). The attempt id is the submission
+ * identity, so a lost response replays the same receipt and a different
+ * answer set for the same attempt is refused.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -56,6 +62,12 @@ import { loadAcademyProgressSnapshot } from './progress.js';
 import {
   creditTestedOutLessons, loadReaderEnrollment, loadReaderOrder, outOfOrder, testOutEligibility,
 } from '../../../../src/lib/academy/readerCheckpoint.server.mjs';
+import {
+  ATTEMPT_REQUIRED_TYPES, assessmentAttemptSecret, verifyAssessmentAttempt,
+} from '../../../../src/lib/academy/assessmentAttempt.server.mjs';
+import {
+  academyAwardVerdict, reconcileAcademyMilestoneFromLedger, verdictPaidElsewhere,
+} from '../../../../src/lib/academy/academyRewardLedger.server.mjs';
 
 // The Spanish question text is loaded only for a lang=es request.
 function loadCourseLanguageKit(deps) {
@@ -145,13 +157,25 @@ export function createAcademyGradeHandler(deps = {}) {
     if (!ALLOWED_TYPES.has(assessmentType)) {
       return res.status(400).json({ success: false, error: 'Invalid assessmentType' });
     }
+    // The signed attempt names this learner, assessment and question revisions.
+    // It is checked here (pure) so the test-out receipt can use its id, and
+    // enforced below once locks and unknown targets have been answered.
+    const attemptRequired = ATTEMPT_REQUIRED_TYPES.includes(assessmentType) && body.restoreRecordedPass !== true;
+    const attemptSecret = deps.attemptSecret ?? assessmentAttemptSecret();
+    const attemptNow = deps.now ? deps.now() : Date.now();
+    const checkAttempt = (questionsForAttempt) => verifyAssessmentAttempt(body.attempt, {
+      secret: attemptSecret, userId: user.id, assessmentType, targetId,
+      bankVersion: ACADEMY_QUESTION_BANK_VERSION, questions: questionsForAttempt, now: attemptNow });
+    const attemptCheck = attemptRequired && typeof body.attempt === 'string' && body.attempt
+      ? checkAttempt(getAssessmentQuestions(assessmentType, targetId) || []) : null;
+    const submissionKey = attemptCheck?.ok ? attemptCheck.claims.aid : body.submissionId;
     if (!['placement', 'warmup'].includes(assessmentType)) {
       const { order, scores } = await loadReaderOrder(supabase, user.id);
       unfinishedAward = scores[targetId]?.pendingFinalization === true;
       if (assessmentType === 'course_testout') {
-        const validId = typeof body.submissionId === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(body.submissionId);
+        const validId = typeof submissionKey === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(submissionKey);
         const receiptId = validId ? officialSubmissionReceiptId(user.id, assessmentType, targetId,
-          ACADEMY_QUESTION_BANK_VERSION, body.submissionId) : null;
+          ACADEMY_QUESTION_BANK_VERSION, submissionKey) : null;
         const enrolled = await loadReaderEnrollment(supabase, user.id, 'highest_unlocked_phase');
         const blocked = await testOutEligibility(supabase, user.id, {
           order, courseId: targetId, highestUnlockedPhase: enrolled.highest_unlocked_phase, receiptId });
@@ -244,6 +268,17 @@ export function createAcademyGradeHandler(deps = {}) {
       return res.status(404).json({ success: false, error: 'No authoritative questions found for assessment' });
     }
 
+    if (!recordedPass && attemptRequired && !attemptCheck?.ok) {
+      const refused = attemptCheck || { status: 409, data: { success: false, code: 'ACADEMY_ATTEMPT_REQUIRED',
+        error: 'Reopen this assessment to start a fresh attempt.' } };
+      return res.status(refused.status).json(refused.data);
+    }
+    if (!recordedPass && !attemptRequired && typeof body.attempt === 'string' && body.attempt) {
+      // Placement and warm-up attempts are optional, but a supplied one must match.
+      const optional = checkAttempt(questions);
+      if (!optional.ok) return res.status(optional.status).json(optional.data);
+    }
+
     const protectedType = !['placement', 'warmup'].includes(assessmentType);
     const bankVersion = ACADEMY_QUESTION_BANK_VERSION;
     const entries = Array.isArray(submittedAnswers) ? submittedAnswers : [];
@@ -256,8 +291,8 @@ export function createAcademyGradeHandler(deps = {}) {
       return res.status(409).json({ success: false, code: 'ACADEMY_ASSESSMENT_VERSION_CHANGED',
         error: 'Reopen the updated questions before submitting.' });
     }
-    if (!recordedPass && body.submissionId != null && (typeof body.submissionId !== 'string' ||
-        !/^[a-zA-Z0-9_-]{1,100}$/.test(body.submissionId))) {
+    if (!recordedPass && submissionKey != null && (typeof submissionKey !== 'string' ||
+        !/^[a-zA-Z0-9_-]{1,100}$/.test(submissionKey))) {
       return res.status(400).json({ success: false, error: 'Invalid submission identifier.' });
     }
     const graded = recordedPass ? restoreRecordedAssessment({ assessmentType, targetId, questions, receipt: recordedPass }) :
@@ -297,8 +332,8 @@ export function createAcademyGradeHandler(deps = {}) {
         correctOptionId: result.correctOptionId, explanation: result.explanation,
         conceptTag: result.conceptTag, reviewLessonId: result.reviewLessonId,
       }));
-      const receiptId = protectedType && body.submissionId
-        ? officialSubmissionReceiptId(user.id, assessmentType, targetId, bankVersion, body.submissionId) : null;
+      const receiptId = protectedType && submissionKey
+        ? officialSubmissionReceiptId(user.id, assessmentType, targetId, bankVersion, submissionKey) : null;
       const table = supabase.from('academy_assessment_attempts');
       const payload = { ...(receiptId ? { id: receiptId } : {}),
         user_id: user.id, assessment_type: assessmentType, target_id: targetId,
@@ -481,12 +516,7 @@ export function createAcademyGradeHandler(deps = {}) {
                 score_pct: graded.scorePct,
               },
             });
-            if (awardRes.ok && awardRes.data) {
-              awardedDiamonds = Number(awardRes.data.awarded || 0);
-              awardReason = String(awardRes.data.reason || 'ok');
-            } else {
-              awardReason = awardRes.migrationMissing ? 'catalog_pending' : 'unavailable';
-            }
+            ({ awarded: awardedDiamonds, reason: awardReason } = academyAwardVerdict(awardRes));
           }
 
           if (!existingMilestone) {
@@ -499,6 +529,9 @@ export function createAcademyGradeHandler(deps = {}) {
             if (milestoneUpsertErr) throw milestoneUpsertErr;
             if (typeof firstTime !== 'boolean') throw new Error('Missing Academy milestone receipt');
 
+            if (verdictPaidElsewhere({ awarded: awardedDiamonds, reason: awardReason })) {
+              await reconcileAcademyMilestoneFromLedger(supabase, { uid: user.id, milestoneKey: milestone.milestoneKey });
+            }
             if (!firstTime && awardedDiamonds > 0) {
               const { error: reconcileErr } = await supabase
                 .from('academy_milestones')
@@ -520,6 +553,9 @@ export function createAcademyGradeHandler(deps = {}) {
               awardReason: firstTime ? awardReason : 'already_awarded',
               firstTime,
             };
+          } else if (verdictPaidElsewhere({ awarded: awardedDiamonds, reason: awardReason })) {
+            // The ledger already paid this reference: repair the receipt from it.
+            await reconcileAcademyMilestoneFromLedger(supabase, { uid: user.id, milestoneKey: milestone.milestoneKey });
           } else if (awardedDiamonds > 0) {
             const { error: milestoneUpdateErr } = await supabase
               .from('academy_milestones')
@@ -591,12 +627,7 @@ export function createAcademyGradeHandler(deps = {}) {
           p_target_id: targetId,
           p_metadata: { source: 'zero_to_hero_academy', attempt_id: attemptRow.id, score_pct: graded.scorePct },
         });
-        if (awardRes.ok && awardRes.data) {
-          awardedDiamonds = Number(awardRes.data.awarded || 0);
-          awardReason = String(awardRes.data.reason || 'ok');
-        } else {
-          awardReason = awardRes.migrationMissing ? 'catalog_pending' : 'unavailable';
-        }
+        ({ awarded: awardedDiamonds, reason: awardReason } = academyAwardVerdict(awardRes));
       }
       if (!held) {
         const { data: firstTime, error: recordErr } = await supabase.rpc('record_academy_reward_milestone', {
@@ -619,6 +650,10 @@ export function createAcademyGradeHandler(deps = {}) {
         const { error } = await supabase.from('academy_milestones')
           .update({ award_reason: awardReason }).eq('id', held.id).eq('diamonds_awarded', 0);
         if (error) throw error;
+      }
+      if (verdictPaidElsewhere({ awarded: awardedDiamonds, reason: awardReason })) {
+        // A lost receipt update: the ledger holds the payment, so record it.
+        await reconcileAcademyMilestoneFromLedger(supabase, { uid: user.id, milestoneKey: reward.milestoneKey });
       }
       if (!held || awardedDiamonds > 0 || receiptFirstTime) {
         rewardsAwarded.push({ milestoneKey: reward.milestoneKey, badgeSlug: reward.badgeSlug, badgeName: reward.badgeName,

@@ -123,6 +123,9 @@ jobs:
           DEPLOYMENT_URL: ${{ needs.plan.outputs.deployment_url }}
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          # academy and academy-full run only as the isolated qualification learner
+          # (scripts/ci/academy-qa-learner.mjs), never the designated audit account.
+          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

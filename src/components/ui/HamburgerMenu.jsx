@@ -61,10 +61,16 @@ import {
 } from '../../lib/world-menu/navigationState.mjs';
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
+import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
 const GeevesMenuWidget = dynamic(() => import('./GeevesMenuWidget'), { ssr: false });
 const ReportBugWidget = dynamic(() => import('./ReportBugWidget'), { ssr: false });
+// Poker Academy course language and course settings. Loaded only on Academy
+// pages (isAcademyRoute), so no other world downloads Academy code. The
+// offline reader pack saves this chunk with every downloaded chapter
+// (src/lib/build/academyReaderManifest.js).
+const AcademyHeaderSettings = dynamic(() => import('../training/academy/AcademyHeaderSettings'), { ssr: false, loading: () => null });
 
 const FALLBACK_AVATAR = '/default-avatar.png';
 
@@ -1494,6 +1500,8 @@ function HamburgerMenuContent({
             <div role="group" aria-label="Notifications" data-menu-top="notifications">
               {renderNavigation(NOTIFICATIONS_MENU_ROW, 'notifications-top')}
             </div>
+            {/* ── POKER ACADEMY SETTINGS — Academy pages only, under Notifications ── */}
+            {isAcademyRoute(currentPath) && <AcademyHeaderSettings colors={colors} />}
             {/* ── YOUR SHORTCUTS — directly under Notifications ── */}
             {shortcutItems.length > 0 && (
               <div>

@@ -350,6 +350,10 @@ function classifyMarker(file, marker) {
   if (commentOnly && /\b(?:former|removed|no |never |without |instead of|used to|shadowed|dead-link fix)\b/i.test(marker.excerpt)) {
     return { disposition: 'historical-or-prohibition-comment', review: 'accepted', rationale: 'Comment documents removed behavior or explicitly prohibits a fallback/stub.' };
   }
+  if (kind === 'TODO' && !/\bTODO\b/.test(marker.excerpt)
+    && (/\b[Tt]od[oa]s?\b/.test(marker.excerpt) || /^src\/content\/academy\/activities\/authored-[a-z0-9-]+\.mjs$/.test(file))) {
+    return { disposition: 'spanish-learner-copy', review: 'accepted', rationale: 'Lowercase Spanish "todo" (all, every) in learner-facing copy, not an implementation marker.' };
+  }
   if (kind === 'SIMULATE' || kind === 'SIMULATED' || kind === 'SIMULATION') {
     return { disposition: 'domain-simulation', review: 'accepted', rationale: 'Poker/training simulation is an intentional product capability; solver provenance is audited separately.' };
   }

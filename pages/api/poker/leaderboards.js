@@ -8,6 +8,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -42,6 +43,24 @@ async function fetchProfileMap(userIds) {
     const profileMap = {};
     (profiles || []).forEach(p => { profileMap[p.id] = p; });
     return profileMap;
+}
+
+// A public entry names the player (username, display name, avatar: the
+// product) but never carries the account id. The answer is shared-cached for
+// signed-out callers, so each entry gets an opaque key that is only unique
+// inside this one response (security review WH-D7, 2026-12-10). A signed-in
+// caller gets `is_viewer: true` on their own row instead of matching ids in
+// the browser, and that answer is never shared-cached.
+function publicEntry(profileMap, id, rank, viewerId) {
+    const profile = profileMap[id];
+    return {
+        key: `r${rank}`,
+        rank,
+        user: profile
+            ? { username: profile.username || null, display_name: profile.display_name || null, avatar_url: profile.avatar_url || null }
+            : { username: 'Player' },
+        ...(viewerId && viewerId === id ? { is_viewer: true } : {}),
+    };
 }
 
 async function fetchAllRows(buildQuery) {
@@ -94,9 +113,26 @@ export default async function handler(req, res) {
           dateFilter = new Date(now.getTime() - 30 * 86400000).toISOString();
       }
       
+      // A caller who sends a token gets their own row marked; that answer is
+      // private. A token that does not verify is treated as signed out.
+      const hasAuthorization = typeof req.headers?.authorization === 'string'
+          && req.headers.authorization.trim().length > 0;
+      let viewerId = null;
+      if (hasAuthorization) {
+          try {
+              const { user } = await getServerUserWithFallback(req, getSupabase());
+              if (user?.id && UUID_RE.test(String(user.id))) viewerId = user.id;
+          } catch (_authError) {
+              viewerId = null;
+          }
+      }
+
       // Vercel Edge Caching: Serve stale while revalidating in the background.
-      // Limits database hits to 1 per minute max across all users.
-      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+      // Limits database hits to 1 per minute max across all users. Only the
+      // signed-out answer, which marks nobody, is shared.
+      res.setHeader('Cache-Control', hasAuthorization
+          ? 'private, no-store'
+          : 'public, s-maxage=60, stale-while-revalidate=120');
 
       try {
           // Keyed by user_id. The merge used to be `leaders.find(...)` inside a
@@ -140,8 +176,7 @@ export default async function handler(req, res) {
                       type: 'checkins',
                       period,
                       leaders: sorted.map(([id, count], i) => ({
-                          rank: i + 1,
-                          user: profileMap[id] || { id, username: 'Player' },
+                          ...publicEntry(profileMap, id, i + 1, viewerId),
                           count,
                           metric: 'check-ins'
                       }))
@@ -179,8 +214,7 @@ export default async function handler(req, res) {
                       type: 'reviews',
                       period,
                       leaders: sorted.map(([id, count], i) => ({
-                          rank: i + 1,
-                          user: profileMap[id] || { id, username: 'Player' },
+                          ...publicEntry(profileMap, id, i + 1, viewerId),
                           count,
                           metric: 'reviews'
                       }))
@@ -218,8 +252,7 @@ export default async function handler(req, res) {
                       type: 'activity',
                       period,
                       leaders: sorted.map(([id, count], i) => ({
-                          rank: i + 1,
-                          user: profileMap[id] || { id, username: 'Player' },
+                          ...publicEntry(profileMap, id, i + 1, viewerId),
                           count,
                           metric: 'posts'
                       }))
@@ -240,8 +273,7 @@ export default async function handler(req, res) {
               type: 'overall',
               period,
               leaders: topLeaders.map((l, i) => ({
-                  rank: i + 1,
-                  user: profileMap[l.user_id] || { id: l.user_id, username: 'Player' },
+                  ...publicEntry(profileMap, l.user_id, i + 1, viewerId),
                   score: l.score,
                   checkins: l.checkins,
                   reviews: l.reviews,

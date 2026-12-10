@@ -1,0 +1,21 @@
+{
+  "slug": "c2-win-rate-range",
+  "lessonId": "lesson-c2-a-3",
+  "title": {
+    "en": "Win Rate Per Hour, Per 100 Hands And Its Range",
+    "es": "Ganancia Por Hora, Por 100 Manos Y Su Rango"
+  },
+  "seconds": 18,
+  "en": [
+    "Up 1,050 over 70 hours is 15 per hour. Up 600 big blinds over 12,000 hands is 5 per 100.",
+    "With swings of 80, your true rate could be anywhere from -9.3 to 19.3.",
+    "Log every session, winning or losing, on the day you play it.",
+    "A log with gaps describes the player you wish you were."
+  ],
+  "es": [
+    "Ganar 1,050 en 70 horas son 15 por hora. Ganar 600 ciegas grandes en 12,000 manos son 5 por cada 100.",
+    "Con oscilaciones de 80, tu tasa real podría estar entre -9.3 y 19.3.",
+    "Anota cada sesión, ganes o pierdas, el mismo día que juegas.",
+    "Un registro con huecos describe al jugador que quisieras ser."
+  ]
+}

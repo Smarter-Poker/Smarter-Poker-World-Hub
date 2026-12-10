@@ -43,6 +43,8 @@ import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
 import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
+import * as assessmentAttemptMod from '../src/lib/academy/assessmentAttempt.server.mjs';
+import * as rewardLedgerMod from '../src/lib/academy/academyRewardLedger.server.mjs';
 import { LESSONS_ES_PHASE_1 as LESSON_FIXTURE } from './fixtures/academy-es/lessons.phase1.es.mjs';
 import { QUESTIONS_ES_PHASE_1 as QUESTION_FIXTURE } from './fixtures/academy-es/questions.phase1.es.mjs';
 import { PRACTICE_ES_PHASE_1 as PRACTICE_FIXTURE } from './fixtures/academy-es/practice.phase1.es.mjs';
@@ -507,6 +509,8 @@ function loadApi(relPath) {
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
     if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
+    if (specifier.includes('assessmentAttempt.server')) return assessmentAttemptMod;
+    if (specifier.includes('academyRewardLedger.server')) return rewardLedgerMod;
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier === './progress' || specifier === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
     if (specifier.includes('es/assessmentLanguage')) throw new Error('the Spanish kit must be injected in tests');
@@ -762,7 +766,9 @@ test('the reader, course page, exam runner and APIs are wired to the course lang
   assert.match(exam, /submissionId: assessment\.submissionId,\s*\.\.\.\(courseLang === 'es' \? \{ lang: 'es' \} : \{\}\),/);
   assert.match(exam, /restoreRecordedPass: true,\s*\.\.\.\(courseLangRef\.current === 'es' \? \{ lang: 'es' \} : \{\}\) \}/);
   assert.doesNotMatch(exam, /lang: courseLang(?:Ref\.current)?[,\s}]/);
-  assert.match(exam, /relabelQuestions\(current\.questions, data\.questions\)/);
+  // A language switch resumes the same attempt and swaps only the text (examRequestGuard.mjs).
+  assert.match(exam, /applyLanguageSwitch\(current, data, \{ accountId: assessmentOwner, language: courseLang \}\) \|\| current/);
+  assert.match(read('src/lib/academy/examRequestGuard.mjs'), /questions: relabelQuestions\(current\.questions, fetched\.questions\)/);
   const hook = read('src/lib/academy/useCourseLanguage.js');
   assert.match(hook, /resolveCourseLang\(query, prefs\)/);
   assert.match(hook, /syncAcademyExtendedState\(\{ prefs: nextPrefs \}/);

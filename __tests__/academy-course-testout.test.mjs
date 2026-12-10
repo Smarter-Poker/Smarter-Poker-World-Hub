@@ -25,6 +25,8 @@ import * as questionBankMod from '../src/content/academy/questionBank.server.js'
 import * as academyEngineMod from '../src/lib/academy/academyEngine.server.js';
 import * as readerCheckpointMod from '../src/lib/academy/readerCheckpoint.server.mjs';
 import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
+import * as assessmentAttemptMod from '../src/lib/academy/assessmentAttempt.server.mjs';
+import * as rewardLedgerMod from '../src/lib/academy/academyRewardLedger.server.mjs';
 import { academyCourseOrder, academyTestOutHref, ACADEMY_TESTOUT_PASS_PCT } from '../src/lib/academy/courseOrder.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +35,7 @@ const { ACADEMY_PHASES } = curriculumMod;
 const PHASE1 = ACADEMY_PHASES[0];
 const [C11, C12] = PHASE1.courses;
 const BANK = questionBankMod.ACADEMY_QUESTION_BANK_VERSION;
+const ATTEMPT_SECRET = 'academy-testout-attempt-secret';
 
 function loadApi(relPath) {
   const absPath = path.join(ROOT, relPath);
@@ -47,6 +50,8 @@ function loadApi(relPath) {
     if (specifier.includes('academyEngine.server')) return academyEngineMod;
     if (specifier.includes('readerCheckpoint.server')) return readerCheckpointMod;
     if (specifier.includes('recentStudyFocus')) return recentStudyFocusMod;
+    if (specifier.includes('assessmentAttempt.server')) return assessmentAttemptMod;
+    if (specifier.includes('academyRewardLedger.server')) return rewardLedgerMod;
     if (specifier.endsWith('/assessmentSummary.mjs')) return createRequire(absPath)(specifier);
     if (specifier === './progress' || specifier === './progress.js') return { loadAcademyProgressSnapshot: async () => ({}) };
     if (specifier.includes('supabaseServerClient')) return { createClient: () => null };
@@ -159,7 +164,7 @@ function learner(uid, { receipt = 'testout', seed = {} } = {}) {
   const db = createDb({ academy_enrollments: [{ user_id: uid, current_phase: 1, current_day: 1, highest_unlocked_phase: 1,
     goal_track: 'live_cash', streak_days: 0, best_streak_days: 0, streak_shields: 1, last_activity_date: null }], ...seed }, receipt);
   const ledger = [];
-  const deps = { supabase: db, rateLimitFn: () => true, serviceRoleConfigured: true,
+  const deps = { supabase: db, rateLimitFn: () => true, serviceRoleConfigured: true, attemptSecret: ATTEMPT_SECRET,
     getUser: async () => ({ user: { id: uid }, error: null }), loadProgressSnapshotFn: async () => ({ userId: uid }),
     safeAwardFn: async (_db, args) => {
       if (ledger.some(row => row.p_reference_id === args.p_reference_id)) return { ok: true, data: { awarded: 0, reason: 'duplicate' } };
@@ -172,11 +177,21 @@ function learner(uid, { receipt = 'testout', seed = {} } = {}) {
     await fetchExam({ method: 'GET', headers: { authorization: 'Bearer t' }, query: { type, targetId } }, res);
     return res;
   }
+  // One server-issued attempt per draft label: the same label replays the same attempt.
+  const attempts = new Map();
+  function attemptFor(type, targetId, questions, label) {
+    const key = label ? `${type}:${targetId}:${label}` : null;
+    if (key && attempts.has(key)) return attempts.get(key);
+    const issued = assessmentAttemptMod.issueAssessmentAttempt({ secret: ATTEMPT_SECRET, userId: uid, assessmentType: type,
+      targetId, bankVersion: BANK, questions }).token;
+    if (key) attempts.set(key, issued);
+    return issued;
+  }
   async function submit(type, targetId, { correct = Infinity, submissionId, flip = false } = {}) {
     const questions = questionBankMod.getAssessmentQuestions(type, targetId) || questionBankMod.getAssessmentQuestions('course_quiz', C11.id);
     const res = makeRes();
     await grade({ method: 'POST', headers: { authorization: 'Bearer t' }, body: {
-      assessmentType: type, targetId, bankVersion: BANK, ...(submissionId ? { submissionId } : {}),
+      assessmentType: type, targetId, bankVersion: BANK, attempt: attemptFor(type, targetId, questions, submissionId),
       answers: questions.map((q, i) => ({ questionId: q.id, versionId: q.versionId,
         selectedOptionId: (i < correct) !== flip ? q.correctOptionId : q.options.find(o => o.id !== q.correctOptionId).id })),
     } }, res);
@@ -319,7 +334,7 @@ test('a refused award after a test-out stays pending and is paid on the next qui
   const uid = 'to-frozen';
   const l = learner(uid);
   let frozen = true;
-  const grade = createAcademyGradeHandler({ supabase: l.db, rateLimitFn: () => true, serviceRoleConfigured: true,
+  const grade = createAcademyGradeHandler({ supabase: l.db, rateLimitFn: () => true, serviceRoleConfigured: true, attemptSecret: ATTEMPT_SECRET,
     getUser: async () => ({ user: { id: uid } }), loadProgressSnapshotFn: async () => ({ userId: uid }),
     safeAwardFn: async (_db, args) => {
       if (frozen) return { ok: true, data: { awarded: 0, reason: 'diamond_issuance_frozen' } };
@@ -329,7 +344,9 @@ test('a refused award after a test-out stays pending and is paid on the next qui
   const send = async (type) => {
     const res = makeRes();
     const qs = questionBankMod.getAssessmentQuestions('course_quiz', C11.id);
-    await grade({ method: 'POST', headers: { authorization: 'Bearer t' }, body: { assessmentType: type, targetId: C11.id, bankVersion: BANK,
+    const attempt = assessmentAttemptMod.issueAssessmentAttempt({ secret: ATTEMPT_SECRET, userId: uid, assessmentType: type,
+      targetId: C11.id, bankVersion: BANK, questions: qs }).token;
+    await grade({ method: 'POST', headers: { authorization: 'Bearer t' }, body: { assessmentType: type, targetId: C11.id, bankVersion: BANK, attempt,
       answers: qs.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: q.correctOptionId })) } }, res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     return res.body;

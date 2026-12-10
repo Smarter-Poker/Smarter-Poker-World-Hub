@@ -1,0 +1,21 @@
+{
+  "slug": "c2-plo-starting-hands",
+  "lessonId": "lesson-c2-c-4",
+  "title": {
+    "en": "Choose Pot-Limit Omaha Starting Hands",
+    "es": "Elige Manos Iniciales De Pot-Limit Omaha"
+  },
+  "seconds": 19,
+  "en": [
+    "A♠ K♠ Q♥ J♥ is high, connected and double-suited.",
+    "Use exactly two hole cards and three board cards: 60 five-card hands each.",
+    "K♦ 7♣ 7♠ 2♥ has a pair and little else, so it rarely makes the best hand.",
+    "Aim for the nuts. A 9-out nut flush draw arrives by the river about 36.4% of the time."
+  ],
+  "es": [
+    "A♠ K♠ Q♥ J♥ es alta, conectada y doblemente suited.",
+    "Usa exactamente dos cartas propias y tres de la mesa: 60 manos de cinco cartas cada uno.",
+    "K♦ 7♣ 7♠ 2♥ tiene una pareja y poco más, así que rara vez hace la mejor mano.",
+    "Busca las nuts. Un proyecto de color máximo de 9 outs llega al river cerca del 36.4% de las veces."
+  ]
+}

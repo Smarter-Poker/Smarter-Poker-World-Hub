@@ -49,6 +49,20 @@ import {
 } from '../../../src/lib/training/customTrainerConfigContract.mjs';
 
 import { persistCanonicalTrainingQuestions } from '../../../src/lib/training/cacheTruthPersistence.mjs';
+import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
+
+// A Custom Training attempt completes through the same atomic completion as a
+// campaign attempt (fn_complete_training_attempt_v2): it writes
+// training_progress, the leaderboard period rows and the Diamond reward for
+// its game_id. That game_id came straight from the query string, so a caller
+// could open completed progress, leaderboard rows and canonical cache rows
+// for game ids that do not exist (security review WH-D7, 2026-12-10). Only a
+// catalog game may carry an attempt, the same rule get-question applies.
+const CATALOG_GAME_IDS = new Set(
+    (Array.isArray(TRAINING_LIBRARY) ? TRAINING_LIBRARY : [])
+        .map((game) => game?.id)
+        .filter((id) => typeof id === 'string' && id.length > 0),
+);
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -156,6 +170,9 @@ export default async function handler(req, res) {
       const gameId = sanitizeParam(rawGameId, 100);
       if (!gameId) {
           return res.status(400).json({ success: false, error: 'gameId is required' });
+      }
+      if (!CATALOG_GAME_IDS.has(gameId)) {
+          return res.status(404).json({ success: false, error: 'Game not found', code: 'TRAINING_GAME_NOT_FOUND' });
       }
 
       let customConfig;

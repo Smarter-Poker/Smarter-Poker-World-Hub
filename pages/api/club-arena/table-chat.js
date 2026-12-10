@@ -201,7 +201,7 @@ export default async function handler(req, res) {
                           user_id: user.id,
                           message: message.trim().slice(0, 500),
                           message_type: 'dealer',
-                          display_name: '🎰 Dealer',
+                          display_name: 'Dealer',
                       })
                       .select()
                       .maybeSingle();

@@ -1,0 +1,21 @@
+{
+  "slug": "c2-tournament-stages",
+  "lessonId": "lesson-c2-c-1",
+  "title": {
+    "en": "Stacks In Big Blinds At Each Tournament Stage",
+    "es": "Stacks En Ciegas Grandes En Cada Fase Del Torneo"
+  },
+  "seconds": 18,
+  "en": [
+    "You start with 20,000 chips at 100/200: 100 big blinds.",
+    "Hours later, 30,000 at 1,000/2,000 with a 2,000 ante is 15 big blinds, an M of 6.",
+    "Below about 15 big blinds, most decisions become all in or fold.",
+    "Measure your stack in big blinds, not chips, at every level."
+  ],
+  "es": [
+    "Empiezas con 20,000 fichas en 100/200: 100 ciegas grandes.",
+    "Horas después, 30,000 en 1,000/2,000 con ante de 2,000 son 15 ciegas grandes, una M de 6.",
+    "Por debajo de unas 15 ciegas grandes, casi todas las decisiones son all in o fold.",
+    "Mide tu stack en ciegas grandes, no en fichas, en cada nivel."
+  ]
+}
