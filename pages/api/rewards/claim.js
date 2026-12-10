@@ -54,6 +54,25 @@ import {
 
 // ── Config ────────────────────────────────────────────────────────────────
 const MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The actions this door pays. It pays an action only when it checks, itself,
+ * that the thing happened. Today that is one action: an easter egg, proven by
+ * verifyEgg() below.
+ *
+ * Every other catalog action has its proof in its own route (the post exists
+ * and is the caller's, today is the caller's birthday, the video was watched,
+ * the daily trivia was submitted) and is awarded there. Until 2026-12-10 this
+ * door paid any action that was not `serverOnly` on the caller's word alone:
+ * `{ actionKey: 'birthday', targetId: <anything> }` paid 100 a day with no
+ * birthday and no account age check, and the same call collected
+ * the follow, comment, post and profile rewards without doing any of them.
+ * award_diamonds_v2 enforces amounts, caps and idempotency; it cannot know
+ * whether the action took place.
+ *
+ * To let this door pay another action, add its proof here first.
+ */
+const ACTIONS_THIS_ROUTE_VERIFIES = new Set(['easter_egg']);
 const MAX_TARGET_ID_LEN = 128;
 const MAX_METADATA_BYTES = 2048;
 
@@ -266,6 +285,18 @@ export default async function handler(req, res) {
 
         // Actions keyed to a specific object need that object's id, or the
         // once-per-target guard degrades into once-per-day.
+        // No proof is checked here for this action, so nothing is paid here.
+        // It is earned, and paid, in the route that checks what happened.
+        if (!ACTIONS_THIS_ROUTE_VERIFIES.has(actionKey)) {
+            console.warn(`[Claim] Refused unverified action "${actionKey}" from ${userId}`);
+            return respond(res, 200, {
+                success: false,
+                awarded: 0,
+                reason: 'not_eligible',
+                extra: { detail: 'This reward is granted where it is earned.' },
+            });
+        }
+
         if (reward.oncePerTarget && !target.value) {
             return res.status(400).json({
                 success: false,

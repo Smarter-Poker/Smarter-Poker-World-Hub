@@ -138,16 +138,20 @@ async function claim(db) {
     return { res, awards };
 }
 
-test('legitimate: an ordinary confirmed account earns a social reward', async () => {
-    const { res, awards } = await claim(world(ordinary));
-    assert.equal(res.statusCode, 200);
-    assert.equal(awards.length, 1);
-});
-
-test('restricted: an unproven Reddit-route account earns no social reward until it proves the mailbox', async () => {
-    const { res, awards } = await claim(world(redditUnproven));
-    assert.equal(awards.length, 0);
-    assert.equal(res.body.reason, 'not_eligible');
-    const proven = await claim(world(redditUnproven, { emailVerified: true }));
-    assert.equal(proven.awards.length, 1);
+// 2026-12-10 (route audit WH-D2): this door no longer pays a social action at
+// all. It checked no proof that the share, post or comment happened, so it
+// now pays only what it verifies itself (an easter egg); social rewards are
+// earned in their own routes. The mailbox rule above therefore has no social
+// payment left to guard here, and both accounts get the same refusal.
+// See __tests__/rewards-claim-pays-only-what-it-verifies.test.mjs.
+test('restricted: the central claim door pays no social reward to any account', async () => {
+    const ordinaryClaim = await claim(world(ordinary));
+    assert.equal(ordinaryClaim.res.statusCode, 200);
+    assert.equal(ordinaryClaim.awards.length, 0);
+    assert.equal(ordinaryClaim.res.body.reason, 'not_eligible');
+    for (const db of [world(redditUnproven), world(redditUnproven, { emailVerified: true })]) {
+        const { res, awards } = await claim(db);
+        assert.equal(awards.length, 0);
+        assert.equal(res.body.reason, 'not_eligible');
+    }
 });
