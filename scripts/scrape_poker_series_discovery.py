@@ -531,21 +531,35 @@ class SeriesSessionManager:
             return False
 
         log.info("🔌 Establishing StealthySession (Camoufox, solve_cloudflare=True)…")
-        timer = threading.Timer(CONNECT_TIMEOUT_SECONDS, _hard_kill_on_hang,
-                                args=(f"connect() hung >{CONNECT_TIMEOUT_SECONDS}s",))
+        # cancel() cannot recall a dispatched callback. Completion and expiry
+        # claim the same state so a delayed timer cannot kill a later operation.
+        deadline_lock = threading.Lock()
+        deadline_active = True
+        def expire():
+            nonlocal deadline_active
+            with deadline_lock:
+                if not deadline_active:
+                    return
+                deadline_active = False
+            _hard_kill_on_hang(f"connect() hung >{CONNECT_TIMEOUT_SECONDS}s")
+        timer = threading.Timer(CONNECT_TIMEOUT_SECONDS, expire)
         timer.daemon = True
         timer.start()
         try:
-            self.session = StealthySession(headless=True, solve_cloudflare=True)
-            self.session.start()
-            self.last_connect_time = datetime.now(timezone.utc)
-            self._session_dead = False
-            self.consecutive_fetch_failures = 0
-            log.info("  ✅ StealthySession ready")
-            timer.cancel()
-            return True
+            try:
+                self.session = StealthySession(headless=True, solve_cloudflare=True)
+                self.session.start()
+                self.last_connect_time = datetime.now(timezone.utc)
+                self._session_dead = False
+                self.consecutive_fetch_failures = 0
+                log.info("  ✅ StealthySession ready")
+                return True
+            finally:
+                # Retire before failure cleanup can start another operation.
+                with deadline_lock:
+                    deadline_active = False
+                timer.cancel()
         except Exception as e:
-            timer.cancel()
             log.error(f"  ❌ Session failed: {e}")
             self.disconnect()
             return False
