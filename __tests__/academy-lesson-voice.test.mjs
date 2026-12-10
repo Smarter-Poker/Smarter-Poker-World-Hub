@@ -105,6 +105,25 @@ test('a page voice URL needs the contract base, a hex hash and a page that exist
   assert.equal(voice.validVoiceManifest([], 'phase-1'), null);
 });
 
+test('the whole lesson plays every teaching page recording in order and speaks only a page without one', () => {
+  const key = authoredKeyFor('lesson-1-1-1');
+  const manifest = { group: 'phase-1', base: VOICE_BASE, lessons: { [key]: { 0: { en: HASH_A, es: HASH_ES }, 2: { en: HASH_B }, 3: { en: HASH_C } } } };
+  const pages = [
+    { kind: 'teaching', title: 'One' }, { kind: 'teaching', title: 'Two' },
+    { kind: 'teaching', title: 'Three' }, { kind: 'practice', title: 'Quiz' }, null,
+  ];
+  const text = (page) => 'Text ' + page.title;
+  assert.deepEqual(voice.lessonVoiceQueue(manifest, 'lesson-1-1-1', 'en', pages, text), [
+    { pageIndex: 0, url: VOICE_BASE + '/en/' + HASH_A + '.m4a', text: 'Text One' },
+    { pageIndex: 1, url: null, text: 'Text Two' },
+    { pageIndex: 2, url: VOICE_BASE + '/en/' + HASH_B + '.m4a', text: 'Text Three' },
+  ], 'teaching pages only, in reading order, each at its own manifest index');
+  assert.deepEqual(voice.lessonVoiceQueue(manifest, 'lesson-1-1-1', 'es', pages, text).map((item) => item.url),
+    [VOICE_BASE + '/es/' + HASH_ES + '.m4a', null, null], 'Spanish plays Spanish files only');
+  assert.deepEqual(voice.lessonVoiceQueue(null, 'lesson-1-1-1', 'en', pages, text).map((item) => item.url), [null, null, null],
+    'with no manifest every page falls back to speech');
+});
+
 test('the six group manifests exist and keep the contract shape', () => {
   for (const group of voice.VOICE_GROUPS) {
     const path = 'public/academy/voice/' + group + '.json';
@@ -372,7 +391,12 @@ test('the reader renders the voice bar on every page and keeps the speech narrat
   assert.match(canvas, /const LessonVoiceBar = dynamic\(\(\) => import\('\.\/LessonVoiceBar'\)/);
   assert.match(canvas, /<LessonVoiceBar lessonId=\{lessonId\} lessonLang=\{lesson\.lang\} pageIndex=\{pageNumber - 1\}/);
   assert.match(canvas, /fallbackText=\{readerPageNarration\(page, courseLang\)\}/);
-  assert.match(canvas, /new SpeechSynthesisUtterance\(buildLessonSpeechText\(\)\)/);
+  // The finished lesson plays the recorded page files in order; the browser's
+  // speech only reads a page that has no recording.
+  assert.match(canvas, /lessonVoiceQueue\(manifest, lessonId, lesson\?\.lang, topics, \(topic\) => buildLessonSpeechText\(topic\)\)/);
+  assert.match(canvas, /audio\.onended = next;\s*audio\.onerror = speakInstead;\s*audio\.src = item\.url;/);
+  assert.match(canvas, /new SpeechSynthesisUtterance\(text\)/);
+  assert.doesNotMatch(canvas, /mythSpeech|trapSpeech|habitSpeech/, 'no robotic voice after the recorded one');
   assert.match(canvas, /\{ rate: 0\.75, label: '0\.75x' \}[\s\S]*\{ rate: 1\.5, label: '1\.5x' \}/);
   const bar = read('src/components/training/academy/LessonVoiceBar.jsx');
   assert.match(bar, /aria-pressed=\{playing\}/);
