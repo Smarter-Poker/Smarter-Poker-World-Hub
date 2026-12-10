@@ -144,6 +144,7 @@ export default async function handler(req, res) {
                   // reports count by. A seat that cannot be read is a refusal,
                   // never an assumed seat.
                   const { data: seatRows, error: seatError } = await getSupabase()
+                    // freeze-exempt: a read of the caller's own seat to allow a chat line; nothing here moves chips or seats
                       .from('table_seats')
                       .select('id')
                       .eq('table_id', tableId)
