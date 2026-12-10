@@ -1161,6 +1161,11 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       group: 'phase-1', base: VOICE_BASE,
       lessons: { [authoredKeyFor('lesson-1-1-2') as string]: { 0: { en: lessonHash } } },
     } }));
+    // Serve the recording itself, so the element loads it as it would live
+    // (an unanswered file fires an error and the lesson falls back to speech).
+    await page.route(VOICE_BASE + '/**', (route) => route.fulfill({ status: 200, body: VOICE_M4A, headers: {
+      'content-type': 'audio/mp4', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=31536000, immutable',
+    } }));
 
     // A legacy localStorage fragment has no service-worker receipt or complete chapter.
     await page.addInitScript(() => {
