@@ -31,7 +31,12 @@ export async function submitPlayerGame(col, venueId, token, request = fetch) {
       body: JSON.stringify({ venue_id: Number(venueId), game_type: col.gameType, stakes: col.stakes }),
     });
     const result = await response.json();
-    if (response.ok && result.success) return { ...col, status: 'joined', message: 'Joined' };
+    if (response.ok && result.success) {
+      const data = result.data;
+      const entry = data?.entry?.id ? { ...data.entry, status_token: data.status_token,
+        position: data.position, venue_time_zone: data.venue_time_zone } : null;
+      return { ...col, status: 'joined', message: 'Joined', entry };
+    }
     if (result.error?.code === 'ALREADY_ON_WAITLIST') return { ...col, status: 'existing', message: 'Already On List' };
     return { ...col, status: 'failed', message: result.error?.message || 'Could Not Join' };
   } catch {

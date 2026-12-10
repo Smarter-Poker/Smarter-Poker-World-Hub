@@ -49,7 +49,8 @@ test('phone page joins once, reports each actual result, retries only failed gam
       submits.push(game);
       if (game === 'B') return Response.json({ success: false, error: { code: 'ALREADY_ON_WAITLIST', message: 'Duplicate' } }, { status: 409 });
       if (game === 'C' && submits.filter(x => x === 'C').length === 1) return Response.json({ success: false, error: { message: 'Room Busy' } }, { status: 503 });
-      return Response.json({ success: true }, { status: 201 });
+      return Response.json({ success: true, data: { entry: { id: 'own-' + game, status: 'waiting', hold_expires_at: '2026-12-11T02:04:00Z' },
+        position: 3, venue_time_zone: 'America/Los_Angeles', status_token: 'private-' + game } }, { status: 201 });
     }
     if (url.includes('/waitlist/venue/')) return privateRoom ? Response.json({}, { status: 404 }) : Response.json({ success: true, data: { ...feed, mobile_waitlist_mode: mode, mobile_waitlist_reason: closed ? 'closed' : 'open' } });
     if (url.includes('/public/venue/')) return Response.json({ success: true, data: room });
@@ -78,6 +79,11 @@ test('phone page joins once, reports each actual result, retries only failed gam
   assert.deepEqual(submits, ['A', 'B', 'C']);
   assert.match(text(), /Joined/);
   assert.match(text(), /Already On List/);
+  const ownLink = tree.root.findAllByType('a').find(a => a.children.includes('Open My Status'));
+  assert.equal(ownLink.props.href, '/commander/waitlist/status/own-A?k=private-A');
+  assert.match(text(), /6:04 PM PST/);
+  assert.match(text(), /Check In At The Desk By/);
+  assert.ok(!text().includes('private-B'));
   assert.match(text(), /Room Busy/);
   await renderer.act(async () => { await button('Retry Failed Games').props.onClick(); });
   assert.deepEqual(submits, ['A', 'B', 'C', 'C']);
@@ -89,5 +95,5 @@ test('phone page joins once, reports each actual result, retries only failed gam
   privateRoom = true;
   await renderer.act(async () => { await sync(); });
   assert.match(text(), /Venue Not Found/);
-  assert.doesNotMatch(text(), /Test Room/);
+  assert.doesNotMatch(text(), /Test Room|private-A/);
 });
