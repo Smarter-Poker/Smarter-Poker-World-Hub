@@ -243,6 +243,9 @@ _legacy_sql/
 /scripts/horse-solver-v31/
 /scripts/qualification/
 /scripts/trivia-art/
+# Offline Python tooling that measured the trainer table against its design
+# template. Nothing at build or run time reads it.
+/scripts/table-reference/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs

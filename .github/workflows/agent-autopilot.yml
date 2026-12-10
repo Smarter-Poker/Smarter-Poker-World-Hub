@@ -135,7 +135,7 @@ jobs:
           node scripts/ci/check-module-parse-and-bindings.mjs \
             --merge-only \
             --merge-against "origin/${BASE_BRANCH}" \
-            --head FETCH_HEAD
+            --head "$PR_HEAD_SHA"
 
       - name: Mint the GitHub App installation token
         id: app-token
