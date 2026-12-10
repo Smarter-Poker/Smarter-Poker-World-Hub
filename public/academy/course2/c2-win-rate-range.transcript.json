@@ -5,7 +5,7 @@
     "en": "Win Rate Per Hour, Per 100 Hands And Its Range",
     "es": "Ganancia Por Hora, Por 100 Manos Y Su Rango"
   },
-  "seconds": 18,
+  "seconds": 25,
   "en": [
     "Up 1,050 over 70 hours is 15 per hour. Up 600 big blinds over 12,000 hands is 5 per 100.",
     "With swings of 80, your true rate could be anywhere from -9.3 to 19.3.",

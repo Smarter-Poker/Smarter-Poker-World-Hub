@@ -1,11 +1,13 @@
 /**
  * COURSE 2 DEMONSTRATION SCRIPTS
  * ===========================================================================
- * One short, silent demonstration per Course 2 lesson. Each frame is a full
+ * One short, narrated demonstration per Course 2 lesson. Each frame is a full
  * picture (rendered by renderCourse2Demos.mjs from SVG) held for `dur`
  * seconds, with one English and one Spanish caption cue. The captions are
  * also the transcript, so the words a learner reads in the transcript panel
- * are exactly the words shown under the video.
+ * are exactly the words shown under the video, and the English narration
+ * (narrateCourse2Demos.py, Kokoro-82M voice af_heart) speaks each English cue
+ * word for word.
  *
  * Every figure here is copied from the lesson text in
  * src/content/academy/course2/unit*.mjs, which computes it. The contract test
@@ -18,9 +20,20 @@
  * ===========================================================================
  */
 
+import { readFileSync } from 'node:fs';
+import { fitFramesToNarration } from './course2DemoTimeline.mjs';
+
 const f = (heading, visuals, en, es, dur = 4) => ({ heading, visuals, cue: { en, es }, dur });
 
-export const COURSE2_DEMO_SCRIPTS = {
+/**
+ * Spoken length of every English cue, written by narrateCourse2Demos.py from
+ * the Kokoro-82M recording. A frame holds for its authored `dur` or, when the
+ * narration needs longer, long enough for the whole cue to be spoken inside
+ * its caption window (fitFramesToNarration).
+ */
+export const COURSE2_DEMO_NARRATION = JSON.parse(readFileSync(new URL('./course2DemoNarration.json', import.meta.url), 'utf8'));
+
+const AUTHORED = {
   'c2-bankroll-buy-ins': [
     f('One Buy-In = 100 Big Blinds', [{ type: 'stat', items: [
       { label: 'Big blind', value: '2' }, { label: 'One buy-in', value: '200', tone: 'cyan' },
@@ -126,8 +139,8 @@ export const COURSE2_DEMO_SCRIPTS = {
     'A tight early raiser starts with 88 combos.',
     'Un jugador tight que sube desde posición temprana empieza con 88 combos.'),
     f('Remove What The Board Blocks', [{ type: 'cards', groups: [{ label: 'Flop', cards: ['Ks', '8h', '3d'] }] }, { type: 'stat', items: [{ label: 'Range after the flop', value: '77 combos', tone: 'cyan' }] }],
-    'The flop comes K♠ 8♥ 3♦. Board cards cannot be in a hand, so 77 combos remain.',
-    'El flop es K♠ 8♥ 3♦. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.', 5),
+    'The flop comes king, eight, three. Board cards cannot be in a hand, so 77 combos remain.',
+    'El flop es rey, ocho, tres. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.', 5),
     f('Each Action Is A Filter', [{ type: 'cards', groups: [{ label: 'Turn', cards: ['Ks', '8h', '3d', 'Tc'], hi: [3] }] }, { type: 'stat', items: [{ label: 'Bets flop and turn', value: '27 combos', tone: 'green' }] }],
     'They bet the flop and the turn only with top pair or better: 27 combos left.',
     'Apuesta flop y turn solo con top pair o mejor: quedan 27 combos.', 5),
@@ -264,15 +277,15 @@ export const COURSE2_DEMO_SCRIPTS = {
 
   'c2-plo-starting-hands': [
     f('Four Hole Cards', [{ type: 'cards', groups: [{ label: 'Good: high, connected, double-suited', cards: ['As', 'Ks', 'Qh', 'Jh'], hi: [0, 1, 2, 3] }] }],
-    'A♠ K♠ Q♥ J♥ is high, connected and double-suited.',
-    'A♠ K♠ Q♥ J♥ es alta, conectada y doblemente suited.'),
+    'Ace-king of spades with queen-jack of hearts is high, connected and double-suited.',
+    'As-rey de picas con dama-jota de corazones es alta, conectada y doblemente suited.'),
     f('Use Exactly Two', [{ type: 'stat', items: [
       { label: 'Possible starting hands', value: '270,725', tone: 'cyan' }, { label: 'Five-card hands at showdown', value: '60', tone: 'cyan' }] }],
     'Use exactly two hole cards and three board cards: 60 five-card hands each.',
     'Usa exactamente dos cartas propias y tres de la mesa: 60 manos de cinco cartas cada uno.', 5),
     f('Looks Good, Is Not', [{ type: 'cards', groups: [{ label: 'Weak: one pair and little else', cards: ['Kd', '7c', '7s', '2h'], dim: [0, 3] }] }],
-    'K♦ 7♣ 7♠ 2♥ has a pair and little else, so it rarely makes the best hand.',
-    'K♦ 7♣ 7♠ 2♥ tiene una pareja y poco más, así que rara vez hace la mejor mano.', 5),
+    'King, seven, seven, two has a pair and little else, so it rarely makes the best hand.',
+    'Rey, siete, siete, dos tiene una pareja y poco más, así que rara vez hace la mejor mano.', 5),
     f('Draw To The Nuts', [{ type: 'stat', items: [
       { label: 'Nut flush draw, 9 outs', value: '36.4% by the river', tone: 'green' }, { label: 'Unseen cards after the flop', value: '45', tone: 'cyan' }] }],
     'Aim for the nuts. A 9-out nut flush draw arrives by the river about 36.4% of the time.',
@@ -287,8 +300,8 @@ export const COURSE2_DEMO_SCRIPTS = {
     'Pot 20, an opponent bets 20. Your call makes 60, so the largest raise is to 80.',
     'Bote de 20 y el rival apuesta 20. Tu call deja 60, así que la subida máxima es a 80.', 5),
     f('A Wrap', [{ type: 'cards', groups: [{ label: 'Your hand', cards: ['Jh', 'Td', '8s', '7c'], hi: [0, 1, 2, 3] }, { label: 'Flop', cards: ['9d', '6h', '2c'] }] }],
-    'With J♥ 10♦ 8♠ 7♣ on 9♦ 6♥ 2♣, any 5, 7, 8 or 10 makes a straight: 13 cards.',
-    'Con J♥ 10♦ 8♠ 7♣ en 9♦ 6♥ 2♣, cualquier 5, 7, 8 o 10 hace escalera: 13 cartas.', 5),
+    'With jack, 10, 8, 7 on a 9, 6, 2 board, any 5, 7, 8 or 10 makes a straight: 13 cards.',
+    'Con jota, 10, 8, 7 en una mesa 9, 6, 2, cualquier 5, 7, 8 o 10 hace escalera: 13 cartas.', 5),
     f('Count The Outs With 45 Unseen', [{ type: 'bars', items: [
       { label: 'On the turn', value: 28.9, max: 50, display: '28.9%', tone: 'cyan' },
       { label: 'By the river', value: 49.9, max: 50, display: '49.9%', tone: 'green' }] }],
@@ -380,3 +393,6 @@ export const COURSE2_DEMO_SCRIPTS = {
     'Si el juego se vuelve un problema, habla con alguien. En Estados Unidos, llama al 1-800-GAMBLER.', 5),
   ],
 };
+
+export const COURSE2_DEMO_SCRIPTS = Object.fromEntries(Object.entries(AUTHORED).map(([slug, frames]) =>
+  [slug, fitFramesToNarration(frames, COURSE2_DEMO_NARRATION.cues[slug])]));

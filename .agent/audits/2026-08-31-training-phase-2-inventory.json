@@ -94537,7 +94537,7 @@
       "functions": [
         {
           "name": "course2DemoForLesson",
-          "line": 45,
+          "line": 47,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -94545,7 +94545,7 @@
         },
         {
           "name": "course2DemoFiles",
-          "line": 50,
+          "line": 52,
           "references": 2,
           "exported": true,
           "defaultExport": false,
@@ -94553,7 +94553,7 @@
         },
         {
           "name": "course2DemoMedia",
-          "line": 61,
+          "line": 63,
           "references": 1,
           "exported": true,
           "defaultExport": false,
@@ -94561,7 +94561,7 @@
         },
         {
           "name": "demo",
-          "line": 17,
+          "line": 19,
           "references": 22,
           "exported": false,
           "defaultExport": false,
@@ -224739,7 +224739,7 @@
       {
         "file": "src/content/academy/course2/course2Demos.mjs",
         "name": "course2DemoForLesson",
-        "line": 45,
+        "line": 47,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -224755,7 +224755,7 @@
       {
         "file": "src/content/academy/course2/course2Demos.mjs",
         "name": "course2DemoMedia",
-        "line": 61,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -247777,7 +247777,7 @@
       {
         "file": "src/content/academy/course2/course2Demos.mjs",
         "name": "course2DemoForLesson",
-        "line": 45,
+        "line": 47,
         "references": 1,
         "exported": true,
         "defaultExport": false,
@@ -247793,7 +247793,7 @@
       {
         "file": "src/content/academy/course2/course2Demos.mjs",
         "name": "course2DemoMedia",
-        "line": 61,
+        "line": 63,
         "references": 1,
         "exported": true,
         "defaultExport": false,
