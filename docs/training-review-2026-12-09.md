@@ -551,3 +551,82 @@ real concept-delivery regression passed afterward, zero failures or skips.
 Current protected Magazine revision `7cf8ceeca4f63d1369e7bc4b1984f17e2e06b4b0`
 also passed both simulated source-merge and packaging-merge checks with this
 Training candidate; its six unrelated Magazine files remain preserved.
+
+## Signed Concept Proof And Hand-Practice Visibility Follow-Up
+
+The combined correction passed the required protected route in PR #3826 and
+merged at 2026-12-09T23:19:58Z as
+`87b3f6e43be08aaf5146c123e9b5d573d1e85456`, tree
+`4792fbfa0b060bbe83bb4623358d2998ec50f6ea`. The production owner verified
+hub-vanguard deployment `dpl_6KEEw9Jb9nDtmFAhNVmP6hFNj8AB` READY at
+23:27:01.858Z and the same protected revision before and after the signed-in
+proof. Run 48430768302, job 148756467761, passed both Playwright tests with
+zero skips or retries, starting 23:29:31.089Z and taking 16.031 seconds.
+All twenty delivered concepts matched the exact reviewed source, with four
+choices, 0% then 5% completion, a different next question, no page errors or
+overflow, and no choices for unreviewed Bubble Pressure (mtt-003422).
+Exactly one record-question POST returned HTTP 200. The production owner's
+bounded independent readback established one answer, twenty unique immutable
+snapshots, one scored and nineteen allocated hands, and exact answer/snapshot
+binding. Both solver_verified and ev_loss_measured were false.
+Receipts are retained at
+`/workspace/scratch/8fbc104a1516/training-signed-proof-48430768302`.
+
+The retained `screenshots/cooler-cage-result.png` exposed a connected UI gap:
+an enabled Play Through This Hand control appeared below a cardless concept's
+result. That was outside the original proof's assertions; its bounded pass
+did not establish the absence of the control. The modal already refused
+missing hand data, but its owning arena always supplied open callbacks and
+rendered the outer result action whenever feedback existed.
+
+The narrow follow-up branch is
+`codex/training-concept-practice-visibility-20261209`, based on the protected
+revision above in the same owned training-release checkout. GodModeArena now
+uses the existing reviewedHandPresentation playable decision for the current
+question. Both router callbacks, the outer result action, the open handler and
+both modal render paths use that eligibility. A retained callback reads current
+eligibility; an ineligible question clears a stale open request and immediately
+releases the table timer. Supported signed hand answers and same-hand
+continuation retain their existing handlers and explicit unavailable state.
+No question, approval, database, workflow, authentication or dependency changes
+are part of this follow-up. The production owner retains protected merge,
+Vercel publication and the next signed-in proof.
+
+Four new real React component regressions initially failed against the
+unchanged arena and passed after the repair. They exercise both arena layouts,
+cardless question/result/next states, opening and closing an actual guided
+modal, normal answer forwarding, reviewed continuation, unavailable branches,
+missing or unsigned hand data, stale callbacks and timer release. The maintained
+published concept test now asserts zero hand-practice controls at question,
+result and next, retaining exactly one answer and the existing request guard.
+The actual GodModeArena and guided modal are mounted in isolation; these tests
+do not certify production solver content or replace the next live proof.
+
+Final scoped commands passed on the corrected working bytes:
+
+- `node --test __tests__/training-reviewed-hand-flow.test.mjs __tests__/training-pushfold-live-suite.test.mjs`: 47 passed, zero failures or skips.
+- `node --experimental-vm-modules --test __tests__/training-guided-hand-boundaries.test.mjs __tests__/training-simplification-mtt-design.test.mjs __tests__/training-hub-progressive-grid.test.mjs __tests__/training-surface-inventory.test.mjs __tests__/training-surface-inventory-classifier.test.mjs`: 35 passed, zero failures or skips.
+- Scoped ESLint on the five changed source/test files passed with zero errors and five unchanged GodModeArena warnings. Its initial fixture-hook naming error was corrected with a named useTrainerFixture function; behavior tests passed again afterward.
+- Scoped TypeScript on e2e/training-pushfold-live.spec.ts passed with no diagnostics.
+- The maintained inventory generator completed with exit 0 in session 43283 using a 768 MB Node heap limit. It records the added owning helper dependency, actual test references and shifted source locations. Inventory-current passed again after the fixture naming correction.
+
+The generated inventory SHA-256 is
+`7ec494fd3cd7f8b063c40ab0259489886ce74e797ac4b78eeeb19e6c9ccc2ea3`.
+The final reviewed-hand-flow test SHA-256 is
+`f71ff2f96f584e74a4ff4c76dbd0a017d54abf2d9954f7b71b417e1dc39c81ff`.
+The interrupted earlier inventory session 52669 could not be reattached after
+executor recovery and has an unknown terminal result; it is not counted as
+passing. All five source/test hashes matched the retained recovery packet
+before changes resumed. The subsequent named fixture-hook correction is the
+only change to those recovered bytes. No hooks or protected gates were bypassed.
+
+After recovery and context resumption, the direct reader emitted policy 2.9 at
+2026-12-10T00:00:42.217Z with the same manifest and policy hashes recorded above.
+Its full four portable references, AGENTS.md, CLAUDE.md, AGENT-PLAYBOOK.md,
+PUBLISHING.md, .agents/rules/00-agent-playbook.md, this checkpoint,
+QUESTION-REVIEW.md, SMARTERDESIGN.md and its skill, and the installed Next.js
+Playwright guide were freshly read. Ordinary Git readback still reports
+protected main at 87b3f6e4 and no remote follow-up branch. The normal commit,
+hooked push, current required hosted checks and new published assertions remain
+separate pending observations. The twenty reviewed authored concepts remain
+the only approved bank; this UI correction does not certify legacy solver hands.

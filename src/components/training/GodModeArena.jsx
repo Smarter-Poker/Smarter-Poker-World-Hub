@@ -36,6 +36,7 @@ import {
 import {
   resolvePresetForGame,
 } from '../../lib/training/trainingPresets.mjs';
+import { reviewedHandPresentation } from '../../lib/training/reviewedHandPresentation.mjs';
 // ●●● PHASE 18: Leaderboard ●●●
 import LeaderboardPanel from './LeaderboardPanel';
 // ●●● PHASE 19: Share Card + Achievement Toasts ●●●
@@ -787,6 +788,15 @@ function GodModeArenaInner({
   const adaptiveToastTimerRef = useRef(null);
   const [customHotkeys, setCustomHotkeys] = useState(() => ({ ...DEFAULT_ARENA_HOTKEYS }));
   const [showMultiStreetSim, setShowMultiStreetSim] = useState(false);
+  const canPracticeCurrentHand = reviewedHandPresentation(currentQuestion).playable;
+  const handPracticeEligibilityRef = useRef(canPracticeCurrentHand);
+  handPracticeEligibilityRef.current = canPracticeCurrentHand;
+  const isHandPracticeOpen = showMultiStreetSim && canPracticeCurrentHand;
+  useEffect(() => {
+    // Concepts and incomplete hand data cannot retain a dialog request from a
+    // previous question or keep the table timer paused behind an absent modal.
+    if (!canPracticeCurrentHand) setShowMultiStreetSim(false);
+  }, [canPracticeCurrentHand]);
   const [earlySessionComplete, setEarlySessionComplete] = useState(false);
   const effectiveSessionComplete = Boolean(gameComplete || earlySessionComplete);
 
@@ -848,6 +858,7 @@ function GodModeArenaInner({
   );
 
   const handleOpenMultiStreetSim = useCallback(() => {
+    if (!handPracticeEligibilityRef.current) return;
     setShowMultiStreetSim(true);
   }, []);
 
@@ -4840,8 +4851,8 @@ function GodModeArenaInner({
                   onTableConfigChange={handleTableConfigChange}
                   trainerConfig={resolvedTrainerConfig}
                   customHotkeys={customHotkeys}
-                  onOpenMultiStreetSim={handleOpenMultiStreetSim}
-                  externalModalOpen={showMultiStreetSim}
+                  onOpenMultiStreetSim={canPracticeCurrentHand ? handleOpenMultiStreetSim : null}
+                  externalModalOpen={isHandPracticeOpen}
                 />
                 <div
                   role="status"
@@ -4872,7 +4883,7 @@ function GodModeArenaInner({
                     gap: 8,
                   }}
                 >
-                  {showFeedback && (
+                  {showFeedback && canPracticeCurrentHand && (
                     <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 }}>
                       <button
                         type="button"
@@ -4902,9 +4913,9 @@ function GodModeArenaInner({
                     onSaveAndReview={handleFatigueSaveAndReview}
                   />
                 </div>
-                {showMultiStreetSim && (
+                {isHandPracticeOpen && (
                   <ArenaMultiStreetSimModal
-                    isOpen={showMultiStreetSim}
+                    isOpen={isHandPracticeOpen}
                     onClose={handleCloseMultiStreetSim}
                     question={currentQuestion}
                     onAnswer={handleSubmitAnswer}
@@ -5002,12 +5013,12 @@ function GodModeArenaInner({
             onTableConfigChange={handleTableConfigChange}
             trainerConfig={resolvedTrainerConfig}
             customHotkeys={customHotkeys}
-            onOpenMultiStreetSim={handleOpenMultiStreetSim}
-            externalModalOpen={showMultiStreetSim}
+            onOpenMultiStreetSim={canPracticeCurrentHand ? handleOpenMultiStreetSim : null}
+            externalModalOpen={isHandPracticeOpen}
           />
-          {showMultiStreetSim && (
+          {isHandPracticeOpen && (
             <ArenaMultiStreetSimModal
-              isOpen={showMultiStreetSim}
+              isOpen={isHandPracticeOpen}
               onClose={handleCloseMultiStreetSim}
               question={currentQuestion}
               onAnswer={handleSubmitAnswer}

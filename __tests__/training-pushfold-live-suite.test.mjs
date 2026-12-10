@@ -936,6 +936,8 @@ test('the concept live proof loads review evidence lazily and preserves one-answ
   assert.match(concept, /exactBinding: true/);
   assert.match(concept, /toContainText\('Question 2\/20'\)/);
   assert.match(concept, /toHaveAttribute\('aria-valuenow', '5'\)/);
+  assert.equal((concept.match(/expect\(page\.locator\('\[data-play-full-hand-pio\]'\)\)\.toHaveCount\(0\)/g) || []).length, 3,
+    'question, result and Next must omit hand practice for cardless concepts');
   assert.match(concept, /guard\.trainingPlay\.filter[\s\S]*toHaveLength\(1\)/);
   assert.match(concept, /process\.env\.TEST_USER_EMAIL \|\| ''/);
   assert.match(concept, /!\s*aliases\.some/);

@@ -735,6 +735,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     expect(conceptQuestionProblems(question, delivered, source, 1), 'the live first concept must match its signed reviewed packet').toEqual([]);
     await expect(screen).toContainText('Question 1/20');
     await expect(progress).toHaveAttribute('aria-valuenow', '0');
+    await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.question = { questionId: delivered.questionId, ...question };
     receipt.deliveredQuestionIds = [...deals.keys()];
     receipt.questionScreenshot = await saveViewport(page, testInfo, 'cooler-cage-question');
@@ -765,6 +766,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     await expect(result).not.toContainText(/\b(?:EV|GTO|solver|PioSOLVER)\b/i);
     await expect(progress).toHaveAttribute('aria-valuenow', '5');
     await expect(screen.getByText('5% Complete', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.result = { verdict: 'Correct', explanation: await explanation.innerText(), completedPercent: 5 };
     receipt.resultScreenshot = await saveViewport(page, testInfo, 'cooler-cage-result');
 
@@ -781,6 +783,7 @@ test('psy-003: reviewed Cooler Cage concepts save one answer and advance once', 
     expect(nextDeal.questionId).not.toBe(delivered.questionId);
     const nextQuestion = await readConcept();
     expect(conceptQuestionProblems(nextQuestion, nextDeal, reviewed.get(nextDeal.questionId), 2), 'Next must show the next reviewed four-choice concept at 5% completion').toEqual([]);
+    await expect(page.locator('[data-play-full-hand-pio]')).toHaveCount(0);
     receipt.next = { questionId: nextDeal.questionId, ...nextQuestion };
     receipt.nextScreenshot = await saveViewport(page, testInfo, 'cooler-cage-next');
 
