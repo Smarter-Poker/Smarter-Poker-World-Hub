@@ -13,6 +13,11 @@
  *           and the error handler tries the raw file once before hiding a figure.
  *   LAW S3: the cover picture is fetched first (fetchPriority high).
  *   LAW S4: the Reader View hero and the archive covers use optimized copies.
+ *   LAW S5: the magazine's own raster artwork (the masthead wordmark, a 144 KB
+ *           lossless WebP that PageSpeed measured as the heaviest phone
+ *           download on Dec 10 2026) goes through the optimizer too, in the
+ *           reader and on the newsstand banner, which also shrinks its cover
+ *           photograph and retries the raw file once if a copy fails.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +45,9 @@ test('LAW S1: public Supabase pictures go through the optimizer; everything else
     assert.equal(magazineScreenImageUrl(`  ${VAULT}  `), magazineScreenImageUrl(VAULT));
     for (const keep of [
         'data:image/png;base64,AAAA',
-        '/images/magazine/smarter-poker-wordmark.webp',
+        '/images/bridge/smarter-poker-wordmark.webp',
+        '/images/magazine/sub/logo.webp',
+        '/images/magazine/mark.svg',
         '/api/news/email-image?fallback=1&w=960&h=540',
         'https://images.example.com/photo.jpg',
         'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/logo.svg',
@@ -74,4 +81,18 @@ test('LAW S3: the cover picture is fetched first', () => {
 test('LAW S4: the Reader View hero and the archive covers use optimized copies', () => {
     assert.match(issue, /src=\{magazineScreenImageUrl\(readerPicture\)\}/);
     assert.match(archive, /src=\{magazineScreenImageUrl\(iss\.coverImageUrl, 640\) \|\| FALLBACK_MAGAZINE_IMAGE\}/);
+});
+
+test('LAW S5: the masthead wordmark and the newsstand cover are sent as optimized copies', () => {
+    const mark = '/images/magazine/smarter-poker-wordmark.webp';
+    assert.equal(magazineScreenImageUrl(mark), `/_next/image?url=${encodeURIComponent(mark)}&w=1200&q=75`);
+    assert.equal(magazineScreenImageUrl(mark, 640), `/_next/image?url=${encodeURIComponent(mark)}&w=640&q=75`);
+    // The reader draws the wordmark through MagImg, which optimizes on screen only.
+    assert.match(renderer, /<MagImg src=\{WORDMARK\} alt=\{MAGAZINE_MASTHEAD\} className="spm-masthead__wordmark"/);
+    assert.doesNotMatch(renderer, /<img[^>]*src=\{(?:WORDMARK|LOGO_LIGHT)\}/);
+    const banner = read('src/components/magazine/MagazineNewsstandBanner.js');
+    assert.match(banner, /src=\{magazineScreenImageUrl\(photo, 640\)\} onError=\{retryRawImage\(photo\)\}/);
+    assert.match(banner, /src=\{magazineScreenImageUrl\(MASTHEAD, 640\)\} onError=\{retryRawImage\(MASTHEAD\)\}/);
+    assert.doesNotMatch(banner, /src="\/images\/magazine\//);
+    assert.match(banner, /if \(!el \|\| el\.dataset\.rawTried\) return;\s*el\.dataset\.rawTried = '1';\s*el\.src = raw;/);
 });

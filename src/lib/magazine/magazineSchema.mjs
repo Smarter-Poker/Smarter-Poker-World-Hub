@@ -372,12 +372,18 @@ export const MAGAZINE_SCREEN_IMAGE_WIDTH = 1200;
  * The URL a magazine picture is shown from on screen. Vaulted Supabase JPEGs
  * (100 to 300 KB each) go through /_next/image, which answers AVIF or WebP at
  * a fraction of the size. Print keeps the raw master file and never calls this.
- * Anything that is not a public Supabase object (data: QR codes, local files,
- * the fallback plate) is returned unchanged.
+ * The magazine's own raster artwork under /images/magazine/ goes the same way:
+ * the masthead wordmark is a 144 KB lossless WebP that PageSpeed measured as
+ * the heaviest download on a phone (Dec 10 2026), and as AVIF it is about a
+ * fifth of that. Anything else (data: QR codes, other local files, the
+ * fallback plate, SVG) is returned unchanged.
  */
 export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WIDTH) {
     const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
     if (!url) return '';
+    if (/^\/images\/magazine\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(url)) {
+        return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+    }
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url)) return url;
     if (/\.svg(?:[?#]|$)/i.test(url)) return url;
     return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
