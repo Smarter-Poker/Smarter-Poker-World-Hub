@@ -39,14 +39,23 @@
  * into an oracle for guessing the credential.
  */
 
-export default function handler(req, res) {
-  // Byte-identical to pages/api/mlb/statsapi-relay.ts:24-26 and pages/api/cron/*.
-  // Kept identical on purpose: if this probe accepted a secret the real routes
-  // rejected, the watchdog would be worse than having no watchdog at all.
-  const auth = req.headers.authorization || '';
-  const secret = process.env.CRON_SECRET;
+import { validateCronAuth } from '../../../src/utils/cron-auth.js';
 
-  if (!secret || auth !== `Bearer ${secret}`) {
+export default function handler(req, res) {
+  // The same check every cron route makes (src/utils/cron-auth.js): header
+  // only, constant time, and an unset CRON_SECRET refuses everyone. Kept the
+  // same on purpose: if this probe accepted a secret the real routes
+  // rejected, the watchdog would be worse than having no watchdog at all.
+  // [2026-12-10] It used to compare with `!==` against a template string,
+  // which the cron routes stopped doing on 2026-12-08.
+  const secret = process.env.CRON_SECRET;
+  let authorised = false;
+  try {
+    authorised = validateCronAuth(req);
+  } catch (_unset) {
+    authorised = false;
+  }
+  if (!secret || !authorised) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

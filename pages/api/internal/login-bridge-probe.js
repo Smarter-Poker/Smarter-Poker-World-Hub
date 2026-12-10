@@ -21,6 +21,7 @@
  */
 import crypto from 'crypto';
 import { mintProbeTicket } from '../../../src/lib/probeTicket.js';
+import { validateCronAuth } from '../../../src/utils/cron-auth.js';
 
 const COMMANDER_PROBE_URL =
   process.env.COMMANDER_PROBE_URL || 'https://commander.smarter.poker/api/internal/login-bridge-probe';
@@ -48,11 +49,16 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // Byte-identical to pages/api/internal/cron-auth-probe.js: the bearer this
-  // relay accepts must be exactly the one every other gated route accepts.
-  const auth = req.headers.authorization || '';
-  const secret = process.env.CRON_SECRET;
-  if (!secret || auth !== `Bearer ${secret}`) {
+  // The same check as pages/api/internal/cron-auth-probe.js and every cron
+  // route (src/utils/cron-auth.js): header only, constant time, and an unset
+  // CRON_SECRET refuses everyone. [2026-12-10] Was `!==` on a template string.
+  let authorised = false;
+  try {
+    authorised = validateCronAuth(req);
+  } catch (_unset) {
+    authorised = false;
+  }
+  if (!authorised) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

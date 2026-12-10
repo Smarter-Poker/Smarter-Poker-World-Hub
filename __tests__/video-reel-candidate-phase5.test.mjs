@@ -70,7 +70,8 @@ test('admin review exposes bounded playback and protected approve or reject acti
  assert.match(api,/video_reel_candidates/);
  assert.match(api,/fn_review_video_reel_candidate/);
  assert.match(api,/req\.method==='GET'\?LIMITS\.read:LIMITS\.write/);
- assert.match(api,/x-admin-secret'\]===configured && req\.method==='GET'/);
+ // 2026-12-10: still GET only, now judged by the constant-time helper instead of ===.
+ assert.match(api,/req\.method==='GET' && authorizedAlert\(req, process\.env\.ADMIN_ROUTE_SECRET, 'x-admin-secret'\)/);
  assert.match(api,/\.in\('video_id',ids\)/);
  assert.match(page,/candidate\.embed_url/);
  assert.match(page,/Approve Candidate/);

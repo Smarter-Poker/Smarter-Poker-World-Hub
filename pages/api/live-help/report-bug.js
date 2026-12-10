@@ -41,9 +41,20 @@ export default async function handler(req, res) {
         // Rate limit: prevent spam
         if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-        const { subject, description, priority = 'medium', currentPage, userAgent } = req.body;
+        // [2026-12-10] This route answers signed-out callers and mails the
+        // support inbox, so every field is typed and bounded here. priority
+        // used to go into the email's HTML and subject line as sent: any
+        // caller could put markup in a staff email, and a non-string value
+        // threw after the report was stored.
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+        const subject = text(body.subject, 200);
+        const description = text(body.description, 5000);
+        const priority = ['low', 'medium', 'high'].includes(body.priority) ? body.priority : 'medium';
+        const currentPage = text(body.currentPage, 300);
+        const userAgent = text(body.userAgent, 300);
 
-        if (!subject?.trim() || !description?.trim()) {
+        if (!subject || !description) {
             return res.status(400).json({ error: 'Subject and description are required' });
         }
 
