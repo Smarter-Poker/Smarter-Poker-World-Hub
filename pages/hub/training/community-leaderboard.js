@@ -147,7 +147,7 @@ export default function CommunityLeaderboardPage() {
             accuracy: entry.accuracy || 0,
             sessions: entry.sessionsCompleted || 0,
             correctAnswers: entry.questionsCorrect || 0,
-            avatarColor: getAvatarColor(entry.userId),
+            avatarColor: getAvatarColor(entry.userId || entry.username),
           })),
           myRank: data.myRank ?? null,
           myEntry: data.myEntry || null,
@@ -161,7 +161,7 @@ export default function CommunityLeaderboardPage() {
   const entries = (swrData?.entries || []).map((entry) => ({
     ...entry,
     score: entry.accuracy,
-    isYou: user?.id === entry.id,
+    isYou: Boolean(user?.id) && user.id === entry.id,
   }));
 
   const listedUserEntry = entries.find((entry) => entry.isYou);
@@ -305,7 +305,7 @@ export default function CommunityLeaderboardPage() {
             <div className={sd.list}>
               {restEntries.map((entry, i) => (
                 <motion.div
-                  key={entry.id}
+                  key={entry.id || `rank-${entry.rank}`}
                   initial={{ opacity: 0, x: -6 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.03 }}
