@@ -15,6 +15,8 @@
  *       it ends on a whole sentence (a decimal like 11.7 is not a sentence end).
  *   P6: A built PDF with photo pages carries the page photos (checked where
  *       jspdf is installed, as in CI).
+ *   P7: The PDF is overwritten in place and cached for a day, so every rebuild
+ *       stores a versioned link and a reader never downloads yesterday's copy.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,4 +116,9 @@ test('P6: a built PDF carries the page photos', async (t) => {
     const imageObjects = (buf.toString('latin1').match(/\/Subtype \/Image/g) || []).length;
     assert.ok(imageObjects >= 1, 'the PDF embeds images');
     assert.ok(calls.some((u) => u.endsWith('p3-web.jpg')), 'page photos are fetched');
+});
+
+test('P7: each rebuilt PDF gets a versioned link', () => {
+    const route = fs.readFileSync(path.join(root, 'pages/api/news/magazine-pdf.js'), 'utf8');
+    assert.match(route, /uploadedPublicUrl = publicUrl \? `\$\{publicUrl\}\?v=\$\{Date\.now\(\)\}` : null;/);
 });
