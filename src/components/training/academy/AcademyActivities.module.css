@@ -50,3 +50,58 @@
   .page :global(.sd-button) { white-space: normal; overflow-wrap: break-word; }
   .page :global(.sd-panel) :is(p, label) { line-height: 1.48; }
 }
+
+/* Page activity under every reader teaching page (AcademyPageActivity.jsx).
+   Answer state is never colour alone: the chosen option fills its ring and
+   names its verdict in words, and the status line repeats it. */
+.pageActivity {
+  display: grid; gap: 10px; min-width: 0; margin-top: 4px; padding: 12px;
+  border: 1px solid #36576b; border-radius: 6px; background: #0b1c29; color: #edf7ff;
+}
+.activityTitle { margin: 0; font: 800 .82rem/1.2 var(--sd-type, Inter, system-ui, sans-serif); letter-spacing: .04em; color: #9fdcff; }
+.activityPrompt { margin: 0; font-size: 1rem; line-height: 1.42; font-weight: 600; }
+.activityCards, .activityCardOptions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.activityOptions { display: grid; gap: 6px; min-width: 0; }
+.activityOption {
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; margin: 0;
+  padding: 9px 12px; color: #edf7ff; text-align: start; border: 1px solid #68859a; border-radius: 5px;
+  background: linear-gradient(#193145, #0a1a27); font: 650 .95rem/1.3 var(--sd-type, Inter, system-ui, sans-serif);
+  cursor: pointer; transition: border-color .15s ease, background-color .15s ease;
+}
+.activityOptions .activityOption::before {
+  content: ''; flex: none; width: 1.05em; height: 1.05em; box-sizing: border-box;
+  border: 2px solid currentColor; border-radius: 50%;
+}
+.activityOptions .activityOption[aria-pressed='true']::before { background: radial-gradient(circle, currentColor 0 38%, transparent 42%); }
+.activityCardOptions .activityOption { flex-direction: column; justify-content: center; gap: 4px; min-width: 52px; padding: 5px; }
+.activityOption[aria-pressed='true'] { box-shadow: inset 0 0 0 1px #63ccff; }
+.activityOption[data-outcome='correct'] { border-color: #5bd5a3; background: #123b32; }
+.activityOption[data-outcome='retry'] { border-color: #f1b596; background: #3c2b27; border-style: dashed; }
+.activityOption:focus-visible, .activityReset:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
+.activityOptionText { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.activityCardFace { display: inline-flex; pointer-events: none; }
+.activityVerdict {
+  flex: none; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px;
+  color: #f4f8ff; font-size: .78em; font-weight: 800; line-height: 1.3;
+}
+.activityFeedback {
+  margin: 0; padding: 8px 10px; border-left: 2px solid #5dbcef; background: #102736;
+  font-size: .91rem; line-height: 1.42; overflow-wrap: anywhere;
+}
+.activityFeedback[data-outcome='correct'] { border-left-color: #5bd5a3; }
+.activityFeedback[data-outcome='retry'] { border-left-color: #f1b596; }
+.activityReset {
+  justify-self: start; min-height: 44px; padding: 7px 14px; color: #e9f5ff; background: #14344a;
+  border: 1px solid #6599b9; border-radius: 5px; font: 650 .9rem/1.2 var(--sd-type, Inter, system-ui, sans-serif); cursor: pointer;
+}
+.activityReset:disabled { color: #9eaebc; border-color: #4d6474; background: #132331; cursor: default; }
+
+@media screen and (max-width: 600px) {
+  .pageActivity { padding: 10px 8px; }
+  .activityOption { font-size: .92rem; padding-inline: 10px; }
+  .activityCardOptions .activityOption { min-width: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pageActivity *, .pageActivity *::before, .pageActivity *::after { animation: none !important; transition: none !important; }
+}

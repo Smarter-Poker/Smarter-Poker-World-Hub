@@ -29,6 +29,8 @@ import { cardAccessibleName } from './cardAccessibleName.mjs';
 import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
+import { lessonTeachingActivities } from './teachingPageActivities.mjs';
+import AcademyPageActivity from './AcademyPageActivity';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import useReaderTextFit from './useReaderTextFit';
 import useLessonReaderProgress from './useLessonReaderProgress';
@@ -425,6 +427,9 @@ export default function LessonCanvas({
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoLookup, setLingoLookup] = useState(null);
   const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
+  // One interactive activity per teaching page, in the lesson's text language.
+  const pageActivities = useMemo(() => lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en'),
+    [pages, lesson?.id, lesson?.lang]);
   // Interface text follows the chosen course language; the lesson text is
   // Spanish when the page passed a Spanish overlay (lesson.lang === 'es').
   const courseLang = lang || lesson?.lang || 'en';
@@ -1011,6 +1016,8 @@ export default function LessonCanvas({
           : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
         {page.videoId && !offlineStudy && <FoundationVideo key={page.id} id={page.videoId} title={page.title} ui={ui} />}
+        {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
+          <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs} />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"

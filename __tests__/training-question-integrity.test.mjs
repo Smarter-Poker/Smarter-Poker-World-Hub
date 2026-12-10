@@ -457,7 +457,14 @@ function authoredQuestionViolations() {
           const beginnerPractice = path.relative(repoRoot, file)
             === 'src/components/training/academy/AcademyBeginnerPractice.jsx';
           const beginnerCountValid = beginnerPractice && answers.length >= 2 && answers.length <= 4;
-          if (!beginnerCountValid && answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
+          // Reader page activities are generated, ungraded practice whose
+          // choices follow the page: a showdown has three outcomes, a
+          // two-part situation two, a card row as many cards as it shows.
+          // academy-teaching-page-activities.law.test.mjs requires at least
+          // two distinct options with the answer among them.
+          const pageActivity = path.relative(repoRoot, file)
+            === 'src/components/training/academy/teachingPageActivities.mjs' && answers.length >= 1;
+          if (!beginnerCountValid && !pageActivity && answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
             violations.push(`${path.relative(repoRoot, file)}:${node.loc?.start.line} has ${answers.length} choices`);
           }
           if (authoredText.some((text) => /\b(?:Button|BTN|Small Blind|SB|Big Blind|BB|Cutoff|CO|Hijack|HJ|Under The Gun|UTG|Middle Position|MP)\s+opens\b/i.test(text))) {
