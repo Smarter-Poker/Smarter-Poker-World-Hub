@@ -9,6 +9,7 @@
 import { calculateICM } from '../../../src/engines/ICMCalculator.js';
 
 const SITE_ORIGIN = 'https://smarter.poker';
+const ICM_MAX_PLAYERS = 500;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -48,6 +49,17 @@ export default async function handler(req, res) {
       .map(Number)
       .filter((n) => Number.isFinite(n) && n > 0);
 
+    // A signed-out caller reaches this route, and the work grows with the
+    // lists: past 12 stacks the engine runs 4,000 simulated finishes over
+    // every stack. 2026-12-10 (lane WH-D5): the lists are bounded before any
+    // work is done; a POST body could otherwise carry hundreds of thousands.
+    if (stacks.length > ICM_MAX_PLAYERS || payouts.length > ICM_MAX_PLAYERS) {
+      return res.status(400).json({
+        success: false,
+        error: `Too many entries: provide at most ${ICM_MAX_PLAYERS} stacks and ${ICM_MAX_PLAYERS} payouts.`,
+      });
+    }
+
     if (stacks.length === 0 || payouts.length === 0) {
       return res.status(400).json({
         success: false,
@@ -85,7 +97,7 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({
       success: false,
-      error: `ICM calculation error: ${err.message}`,
+      error: 'ICM calculation error. Check the stacks and payouts and try again.',
     });
   }
 }

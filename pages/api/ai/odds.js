@@ -10,6 +10,7 @@ import { calculateEquity } from '../../../src/lib/poker/pokerOddsEngine.js';
 import { normalizeCardGroup } from '../../../src/lib/mcp/mcpServer.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
+const ODDS_MAX_HANDS = 10;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -56,6 +57,15 @@ export default async function handler(req, res) {
       });
     }
 
+    // Signed-out callers reach this route and every extra hand is simulated
+    // on each runout: a table seats ten, so ten hands is the bound
+    // (2026-12-10, lane WH-D5).
+    if (rawHands.length > ODDS_MAX_HANDS) {
+      return res.status(400).json({
+        success: false,
+        error: `Too many hands: provide at most ${ODDS_MAX_HANDS}.`,
+      });
+    }
     const hands = rawHands.map(normalizeCardGroup).filter((h) => h.length > 0);
     if (hands.length === 0) {
       return res.status(400).json({

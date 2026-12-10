@@ -44,7 +44,8 @@ async function run(routePath, { env, method, headers }) {
 const ROUTES = [
   { path: 'pages/api/admin/load-test.js', env: { NODE_ENV: 'production', ADMIN_API_TOKEN: SECRET }, method: 'GET', refused: 403 },
   { path: 'pages/api/admin/security-audit.js', env: { NODE_ENV: 'production', ADMIN_API_TOKEN: SECRET }, method: 'GET', refused: 403 },
-  { path: 'pages/api/admin/emergency-cleanup.js', env: { CLEANUP_SECRET: SECRET }, method: 'POST', refused: 401 },
+  // pages/api/admin/emergency-cleanup.js was retired to a 410 tombstone on
+  // 2026-12-10 (lane WH-D5); it reads no secret any more.
 ];
 
 for (const r of ROUTES) {

@@ -430,7 +430,11 @@ async function sectionHorse(db, op, query, requestId) {
     runPaged(
       db
         .from('club_members')
-        .select('club_id, role, status, chip_balance, joined_at', { count: 'exact' })
+        // chip_balance is a money figure like diamonds and total_profit above:
+        // it is read only with money.read (2026-12-10, lane WH-D5). This
+        // section answers for any account id, so without the gate fleet.read
+        // alone showed every club balance of any player.
+        .select(mayReadMoney ? 'club_id, role, status, chip_balance, joined_at' : 'club_id, role, status, joined_at', { count: 'exact' })
         .eq('user_id', horseId)
         .order('joined_at', { ascending: false }),
       membershipPage
