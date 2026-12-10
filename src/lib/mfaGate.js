@@ -33,6 +33,7 @@
 
 import crypto from 'crypto';
 import { readMfaProofFactor, raiseMfaProofEpoch } from './mfaProofEpoch.js';
+import { resolveMfaSigningSecret } from './adminMfaProof.js';
 
 // Re-exported for routes that already import this module (verify-otp).
 export { raiseMfaProofEpoch };
@@ -108,12 +109,7 @@ export function signMfaProofToken(userId, issuedAt, secret, proofEpoch = 0) {
 }
 
 function getSigningSecret() {
-    return (
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        null
-    );
+    return resolveMfaSigningSecret(process.env)?.secret || null;
 }
 
 /**

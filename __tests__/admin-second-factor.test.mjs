@@ -108,19 +108,24 @@ test('either cookie satisfies the gate; the trusted device keeps its 30 days and
   assert.equal(viaSession.trustedDevice, false);
 });
 
-test('the signing secret resolves in the mint order, and nothing configured is a refusal', () => {
+test('the signing secret resolves in the mint order, the service-role key never signs, and nothing configured is a refusal', () => {
   assert.equal(resolveMfaSigningSecret({}), null);
   assert.equal(resolveMfaSigningSecret({ MFA_SESSION_SECRET: 'short' }), null);
   const all = { MFA_SESSION_SECRET: 'm'.repeat(32), SUPABASE_JWT_SECRET: 'j'.repeat(32), SUPABASE_SERVICE_ROLE_KEY: 's'.repeat(32) };
-  assert.equal(resolveMfaSigningSecret(all).source, 'MFA_SESSION_SECRET', 'the dedicated secret always wins over the service-role key');
+  assert.equal(resolveMfaSigningSecret(all).source, 'MFA_SESSION_SECRET', 'the dedicated secret always wins');
   assert.equal(resolveMfaSigningSecret({ ...all, MFA_SESSION_SECRET: '' }).source, 'SUPABASE_JWT_SECRET');
-  // The verifier and the mint must agree on the order, or every admin is locked out.
-  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js', 'src/lib/mfaGate.js']) {
-    assert.match(
-      readFileSync(join(ROOT, file), 'utf8'),
-      /process\.env\.MFA_SESSION_SECRET \|\|\s*process\.env\.SUPABASE_JWT_SECRET \|\|\s*process\.env\.SUPABASE_SERVICE_ROLE_KEY/,
-      `${file} resolves the signing secret in the same order as adminMfaProof.js`
-    );
+  assert.equal(
+    resolveMfaSigningSecret({ SUPABASE_SERVICE_ROLE_KEY: 's'.repeat(32) }),
+    null,
+    'a database credential is never a proof signing key (2026-12-10)'
+  );
+  // The verifier and every mint must agree, or every admin is locked out: they all call the one resolver.
+  for (const file of ['pages/api/auth/mfa/challenge.js', 'pages/api/auth/mfa/check-trusted.js', 'src/lib/mfaGate.js', 'middleware.ts']) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    assert.match(source, /resolveMfaSigningSecret\(/, `${file} resolves the signing secret through adminMfaProof.js`);
+    assert.doesNotMatch(source, /SECRET\s*\|\|\s*process\.env\.SUPABASE_SERVICE_ROLE_KEY/, `${file} never offers the service-role key as a signing key`);
+    assert.doesNotMatch(source, /resolveMfaSigningSecret\(\{[^}]*SERVICE_ROLE/, `${file} never hands the service-role key to the resolver`);
+    assert.doesNotMatch(source, /process\.env\.MFA_SESSION_SECRET\s*\|\|/, `${file} keeps no private copy of the order`);
   }
 });
 

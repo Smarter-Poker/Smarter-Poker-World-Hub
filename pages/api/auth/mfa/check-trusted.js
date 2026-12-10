@@ -31,6 +31,7 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { verifyTrustedDevice, signMfaProofToken } from '../../../../src/lib/mfaGate';
 
 let _supabase = null;
@@ -100,10 +101,7 @@ export default async function handler(req, res) {
     }
 
     // ── Trusted. Mint a fresh 12h session cookie. ───────────────────────
-    const secret =
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const secret = resolveMfaSigningSecret(process.env)?.secret || null;
 
     if (!secret) {
         console.warn('[mfa/check-trusted] MFA_SESSION_SECRET not configured');

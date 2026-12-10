@@ -356,7 +356,6 @@ export async function middleware(request: NextRequest) {
         const signing = resolveMfaSigningSecret({
           MFA_SESSION_SECRET: process.env.MFA_SESSION_SECRET,
           SUPABASE_JWT_SECRET: process.env.SUPABASE_JWT_SECRET,
-          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
         });
         if (!signing) {
           return NextResponse.json(
