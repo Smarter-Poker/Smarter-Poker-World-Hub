@@ -618,6 +618,27 @@ class RuntimeProof(unittest.TestCase):
         self.assertEqual(self.requests[0]['p_payload']['detected_at'], '1970-01-01T00:02:03Z')
         self.assertEqual(self.requests[0]['p_payload'], json.loads(path.read_text())['p_payload'])
 
+    def test_disconnect_timeout_reaches_the_inbox_from_the_exiting_writer(self):
+        script = self.repo / runtime.FILES[0]
+        script.write_text("""import json, os
+from pathlib import Path
+path = Path('data/pokeratlas-logs/last-terminal-heartbeat.json')
+path.parent.mkdir(exist_ok=True)
+path.write_text(json.dumps({'daemon': 'pokeratlas', 'runtime_run_id': os.environ['SMARTER_RUNTIME_RUN_ID'],
+                            'status': 'hard_kill', 'exit_reason': 'disconnect_timeout', 'reason': 'private URL'}))
+raise SystemExit(1)
+""")
+        self.git('commit', '-qam', 'fixture with bounded teardown')
+        self.sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.sha)
+        self.install()
+        self.assertEqual(runtime.run(self.root), 1)
+        payload = self.requests[0]['p_payload']
+        self.assertEqual(payload['terminal_observation'], 'disconnect_timeout')
+        self.assertIn('disconnect timeout', payload['alert']['annotations']['summary'])
+        self.assertNotIn('private URL', str(payload))
+        self.assertEqual(runtime.pokeratlas_exit_evidence(self.state, 'another-run'), (None, None))
+
     def test_exit_uses_only_this_invocations_terminal_marker(self):
         script = self.repo / runtime.FILES[0]
         script.write_text("""import json, os

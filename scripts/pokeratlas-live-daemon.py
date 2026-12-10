@@ -19,6 +19,7 @@ import hashlib
 import html as html_lib
 import fcntl
 import os
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import logging
@@ -1494,7 +1495,48 @@ def _pokeratlas_room_response_identity(requested_url, expected_slug,
     return False, 'page_room_identity_mismatch'
 
 
+@contextmanager
+def _operation_deadline(seconds, reason, exit_reason):
+    """Own one deadline until completion; an already-dispatched timer cannot outlive it.
+
+    Timer.cancel() only prevents callbacks that have not started. Under host
+    starvation a dispatched callback can resume after the operation returned.
+    Completion and expiry therefore claim the same lock-protected state before
+    either can retire the operation or kill its process.
+    """
+    state_lock = threading.Lock()
+    active = True
+
+    def expire():
+        nonlocal active
+        with state_lock:
+            if not active:
+                return
+            active = False
+        _hard_kill_on_hang(reason, exit_reason)
+
+    deadline = threading.Timer(seconds, expire)
+    deadline.daemon = True
+    deadline.start()
+    try:
+        yield
+    finally:
+        with state_lock:
+            active = False
+        deadline.cancel()
+
+
 def fallback_fetch_playwright(url, expected_slug=None, expected_name=None):
+    """Tier 2 has the same whole-operation bound as the persistent browser."""
+    with _operation_deadline(
+        FETCH_TIMEOUT_SECONDS,
+        f'fallback_fetch_playwright() hung for >{FETCH_TIMEOUT_SECONDS}s on {url}',
+        'fetch_timeout',
+    ):
+        return _fallback_fetch_playwright_unguarded(url, expected_slug, expected_name)
+
+
+def _fallback_fetch_playwright_unguarded(url, expected_slug=None, expected_name=None):
     """Tier 2 fallback: Use Scrapling's PlayWrightFetcher."""
     try:
         from scrapling.fetchers import PlayWrightFetcher
@@ -1533,6 +1575,16 @@ def fallback_fetch_playwright(url, expected_slug=None, expected_name=None):
 
 
 def fallback_fetch_urllib(url, expected_slug=None, expected_name=None):
+    """Bound the complete transfer, including a slow response body."""
+    with _operation_deadline(
+        FETCH_TIMEOUT_SECONDS,
+        f'fallback_fetch_urllib() hung for >{FETCH_TIMEOUT_SECONDS}s on {url}',
+        'fetch_timeout',
+    ):
+        return _fallback_fetch_urllib_unguarded(url, expected_slug, expected_name)
+
+
+def _fallback_fetch_urllib_unguarded(url, expected_slug=None, expected_name=None):
     """Tier 3 fallback: Use raw urllib (works when CF isn't blocking)."""
     try:
         req = urllib.request.Request(url, headers={
@@ -1606,6 +1658,16 @@ class PokerAtlasSessionManager:
         if _browser_heal is not None:
             _browser_heal.ensure_browser(log=log.warning)
 
+        # Arm before teardown/network/startup: a dead outgoing context used to
+        # hang in disconnect() before connect's timer even existed.
+        with _operation_deadline(
+            CONNECT_TIMEOUT_SECONDS,
+            f'connect() hung for >{CONNECT_TIMEOUT_SECONDS}s',
+            'connect_timeout',
+        ):
+            return self._connect_unguarded()
+
+    def _connect_unguarded(self):
         from scrapling.fetchers import StealthySession
         _configure_scrapling_logger()
 
@@ -1638,15 +1700,6 @@ class PokerAtlasSessionManager:
         except Exception as e:
             log.debug(f'  Event loop cleanup: {e}')
 
-        # Arm a hard-kill timer
-        watchdog_timer = threading.Timer(
-            CONNECT_TIMEOUT_SECONDS,
-            _hard_kill_on_hang,
-            args=('connect() hung for >{}s'.format(CONNECT_TIMEOUT_SECONDS), 'connect_timeout')
-        )
-        watchdog_timer.daemon = True
-        watchdog_timer.start()
-
         try:
             self.session = StealthySession(headless=True, solve_cloudflare=True)
             self.session.start()
@@ -1655,10 +1708,8 @@ class PokerAtlasSessionManager:
             self.consecutive_fetch_failures = 0
             self.tier2_failures = 0
             log.info('  ✅ Session ready')
-            watchdog_timer.cancel()
             return True
         except Exception as e:
-            watchdog_timer.cancel()
             log.error(f'  {ERROR_SESSION_DEAD}: {e}')
             # Only print full traceback for unexpected errors (not browser launch failures)
             if 'browser' not in str(e).lower() and 'timeout' not in str(e).lower():
@@ -1678,17 +1729,12 @@ class PokerAtlasSessionManager:
         never fired. A fetch now arms the same hard-kill timer connect() has
         always had; the supervisor restarts the process cleanly.
         """
-        deadline = threading.Timer(
+        with _operation_deadline(
             FETCH_TIMEOUT_SECONDS,
-            _hard_kill_on_hang,
-            args=('fetch_page() hung for >{}s on {}'.format(FETCH_TIMEOUT_SECONDS, url), 'fetch_timeout'),
-        )
-        deadline.daemon = True
-        deadline.start()
-        try:
+            f'fetch_page() hung for >{FETCH_TIMEOUT_SECONDS}s on {url}',
+            'fetch_timeout',
+        ):
             return self._fetch_page_unguarded(url, expected_slug, expected_name)
-        finally:
-            deadline.cancel()
 
     def _fetch_page_unguarded(self, url, expected_slug=None, expected_name=None):
         """Fetch a page using the persistent session.
@@ -1862,6 +1908,18 @@ class PokerAtlasSessionManager:
         return True
 
     def disconnect(self):
+        """Bound teardown too, including teardown outside a reconnect."""
+        if self.session is None:
+            self._session_dead = False
+            return
+        with _operation_deadline(
+            CONNECT_TIMEOUT_SECONDS,
+            f'disconnect() hung for >{CONNECT_TIMEOUT_SECONDS}s',
+            'disconnect_timeout',
+        ):
+            self._disconnect_unguarded()
+
+    def _disconnect_unguarded(self):
         """Release every resource owned by this session, including a dead context.
 
         Scrapling closes context, browser and Playwright sequentially. A dead

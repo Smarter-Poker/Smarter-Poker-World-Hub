@@ -63,10 +63,13 @@ export function proofEpochOf(row) {
 /**
  * The signing secret, resolved in the SAME order the mint uses
  * (pages/api/auth/mfa/challenge.js, check-trusted.js, src/lib/mfaGate.js).
- * The dedicated secret always wins; the service-role key is reached only when
- * neither dedicated secret is configured, because refusing it while the mint
- * still signs with it would lock every admin out. Returns null when nothing
- * is configured, and every caller treats null as "refuse".
+ * The dedicated secret wins, then the Supabase JWT secret (what production
+ * signs with). The service-role key is never a signing key (2026-12-10): it
+ * is a database credential, and the fallback existed only for a deployment
+ * with neither secret, which production is not (SUPABASE_JWT_SECRET is set on
+ * hub-vanguard). Every mint and verifier resolves through this one function.
+ * Returns null when nothing is configured, and every caller treats null as
+ * "refuse".
  *
  * @param {Record<string, string | undefined>} [env]
  * @returns {{ secret: string, source: string } | null}
@@ -75,7 +78,6 @@ export function resolveMfaSigningSecret(env = process.env) {
   const candidates = [
     ['MFA_SESSION_SECRET', env?.MFA_SESSION_SECRET],
     ['SUPABASE_JWT_SECRET', env?.SUPABASE_JWT_SECRET],
-    ['SUPABASE_SERVICE_ROLE_KEY', env?.SUPABASE_SERVICE_ROLE_KEY],
   ];
   for (const [source, value] of candidates) {
     if (typeof value === 'string' && value.length >= 16) return { secret: value, source };
