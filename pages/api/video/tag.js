@@ -10,6 +10,7 @@
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 // Lazy-init Supabase admin (avoids crash during Next.js static prerendering when env vars are undefined)
 let _supabaseAdmin = null;
@@ -150,8 +151,10 @@ function deriveTagsFromTitle(title, source, type, duration) {
 
 export default async function handler(req, res) {
     // Auth check
-    const secret = req.headers['x-cron-secret'] || req.headers['authorization']?.replace('Bearer ', '');
-    if (!CRON_SECRET || secret !== CRON_SECRET) {
+    // [2026-12-10] Constant-time compare (authorizedAlert); an unset secret
+    // refuses everyone. This was `!==`, which answers sooner the earlier a
+    // guess goes wrong.
+    if (!authorizedAlert(req, CRON_SECRET, 'x-cron-secret') && !authorizedAlert(req, CRON_SECRET)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 

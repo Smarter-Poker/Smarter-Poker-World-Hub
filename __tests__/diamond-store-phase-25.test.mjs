@@ -596,6 +596,12 @@ async function loadFulfillmentHandler(orders) {
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
     '../../../src/lib/store/privateCommerceResponse': { setPrivateCommerceResponse: () => {} },
+    // 2026-12-10 (WH-D4): a fulfillment write asks for the operator second
+    // factor. These cases only read the queue, which never reaches it; a
+    // write through this loader is refused rather than waved through.
+    '../../../src/lib/horses/operatorRoute.js': {
+      requireOperatorWriteSecondFactor: async (req) => String(req?.method || 'GET').toUpperCase() === 'GET',
+    },
   };
   const module = new SourceTextModule(FULFILLMENT_API, { identifier: 'fulfillment-operations.js' });
   await module.link(async (specifier) => {

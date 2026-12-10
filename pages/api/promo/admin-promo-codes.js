@@ -6,6 +6,7 @@ import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { requestIdOf } from '../../../src/lib/horses/apiEnvelope.js';
 import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js';
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
+import { requireOperatorWriteSecondFactor } from '../../../src/lib/horses/operatorRoute.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { randomInt } from 'crypto';
 
@@ -123,6 +124,13 @@ export default async function handler(req, res) {
       if (!profile || !gate.ok) {
           return res.status(403).json({ success: false, error: 'Platform admin access required' });
       }
+
+      // A write needs the operator second factor (2026-12-10, route audit
+      // WH-D4). This route is outside /api/admin and /api/horses, so neither
+      // the edge gate nor withOperatorRoute ran for it and a bearer token
+      // alone could mint, re-price or activate a code. Same rule as the
+      // console: an enrolled operator presents the proof; reads are unchanged.
+      if (!(await requireOperatorWriteSecondFactor(req, res, user.id, { name: 'promo.admin-promo-codes' }))) return;
 
       // The operator context the shared audit helper wants. Auth above is
       // unchanged; this only gives the audit rows the same actor, role, ip,

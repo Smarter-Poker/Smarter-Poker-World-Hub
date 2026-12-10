@@ -8,6 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { claimPromoCodeUse, releasePromoCodeUse, grantVipUntil } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -106,7 +107,7 @@ export default async function handler(req, res) {
               throw redeemInsertErr;
           }
 
-          // ── APPLY REWARD ──
+          // ── APPLY REWARD (after a use of the code is taken, below) ──
           const reward = {
               type: promo.reward_type,
               value: promo.reward_value,
@@ -137,6 +138,29 @@ export default async function handler(req, res) {
               }
           };
 
+          // ── TAKE ONE USE OF THE CODE, BEFORE ANYTHING IS GRANTED ──
+          // The cap was compared above against a value read earlier and the
+          // counter was written at the very end, so several accounts arriving
+          // together all passed and all were paid (2026-12-10, WH-D4). One
+          // conditional UPDATE decides it now: see promoRedemption.js.
+          const use = await claimPromoCodeUse(getSupabase(), promo);
+          if (!use.ok) {
+              await rollbackRedemption(`no use available: ${use.reason}`);
+              if (use.reason === 'cap_reached') {
+                  return res.status(400).json({ success: false, error: 'This promo code has reached its maximum redemptions' });
+              }
+              if (use.reason === 'inactive') {
+                  return res.status(400).json({ success: false, error: 'This promo code is no longer active' });
+              }
+              if (use.reason === 'error') console.warn('[Promo] use claim failed:', use.error?.message || use.error);
+              return res.status(503).json({ success: false, error: 'Promo code is busy - please retry' });
+          }
+          // A reward that cannot be applied gives the use back with the row.
+          const undoRedemption = async (label) => {
+              await rollbackRedemption(label);
+              await releasePromoCodeUse(getSupabase(), promo.id, label);
+          };
+
           if (promo.reward_type === 'diamonds') {
               // BUG #264 FIX: Use atomic RPC instead of read-modify-write
               const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
@@ -153,69 +177,39 @@ export default async function handler(req, res) {
                   // reason (RLS, deadlock), the second will too. Roll back the
                   // redemption row so the user can retry instead of being locked
                   // out by the unique constraint.
-                  await rollbackRedemption('diamond credit failed');
+                  await undoRedemption('diamond credit failed');
                   console.warn('[Promo] Diamond RPC failed (rolled back so user can retry):', diamondErr);
                   return res.status(500).json({ success: false, error: 'Failed to credit diamonds - please retry' });
               }
 
               reward.message = `${promo.reward_value} diamonds added to your account!`;
           } else if (promo.reward_type === 'vip_days') {
-              // Extend or create VIP subscription
-              const { data: profile } = await getSupabase()
-                  .from('profiles')
-                  .select('vip_expires_at')
-                  .eq('id', user.id)
-                  .maybeSingle();
-
-              const now = new Date();
-              const currentExpiry = profile?.vip_expires_at ? new Date(profile.vip_expires_at) : now;
-              const startDate = currentExpiry > now ? currentExpiry : now;
-              const newExpiry = new Date(startDate.getTime() + promo.reward_value * 24 * 60 * 60 * 1000);
-
-              // The redemption row is already committed, so a miss here burns
-              // the user's code and grants nothing. Folded into vipErr so it
-              // takes the existing rollback-and-fail path rather than being
-              // reported as a successful redemption.
-              const { data: vipRows, error: rawVipErr } = await getSupabase()
-                  .from('profiles')
-                  .update({
-                      is_vip: true,
-                      vip_expires_at: newExpiry.toISOString()
-                  })
-                  .eq('id', user.id)
-                  .select('id');
-              const vipErr = rawVipErr
-                  || ((!vipRows || vipRows.length === 0)
-                      ? new Error(`VIP grant matched zero rows for user ${user.id}`)
-                      : null);
+              // Extend or create VIP: the days are added to the later of now
+              // and the current expiry, and a lifetime membership is left as
+              // it is (grantVipUntil never moves the date earlier).
+              // The redemption row is already committed, so a miss here would
+              // burn the user's code and grant nothing: it takes the
+              // rollback-and-fail path rather than being reported as success.
+              const vipGrant = await grantVipUntil(getSupabase(), user.id, { extendDays: promo.reward_value });
+              const vipErr = vipGrant.ok ? null : vipGrant.error;
 
               if (vipErr) {
-                  await rollbackRedemption('vip_days update failed');
+                  await undoRedemption('vip_days update failed');
                   console.warn('[Promo] vip_days update failed (rolled back so user can retry):', vipErr);
                   return res.status(500).json({ success: false, error: 'Failed to activate VIP - please retry' });
               }
 
               reward.message = `${promo.reward_value} days of VIP access activated!`;
           } else if (promo.reward_type === 'free_trial') {
-              // Grant free trial days
-              const now = new Date();
-              const trialEnd = new Date(now.getTime() + promo.reward_value * 24 * 60 * 60 * 1000);
-
-              const { data: trialRows, error: rawTrialErr } = await getSupabase()
-                  .from('profiles')
-                  .update({
-                      is_vip: true,
-                      vip_expires_at: trialEnd.toISOString()
-                  })
-                  .eq('id', user.id)
-                  .select('id');
-              const trialErr = rawTrialErr
-                  || ((!trialRows || trialRows.length === 0)
-                      ? new Error(`free trial grant matched zero rows for user ${user.id}`)
-                      : null);
+              // Grant free trial days. Until 2026-12-10 this wrote "now plus N
+              // days" over whatever was there, which shortened a longer
+              // membership. The later date is kept.
+              const trialEnd = new Date(Date.now() + promo.reward_value * 24 * 60 * 60 * 1000);
+              const trialGrant = await grantVipUntil(getSupabase(), user.id, { until: trialEnd });
+              const trialErr = trialGrant.ok ? null : trialGrant.error;
 
               if (trialErr) {
-                  await rollbackRedemption('free_trial update failed');
+                  await undoRedemption('free_trial update failed');
                   console.warn('[Promo] free_trial update failed (rolled back so user can retry):', trialErr);
                   return res.status(500).json({ success: false, error: 'Failed to activate trial - please retry' });
               }
@@ -240,12 +234,7 @@ export default async function handler(req, res) {
           if (err_promo_code_redemptions_ufo99) console.error('[promo] reward_applied write failed:', err_promo_code_redemptions_ufo99.message);
           else if (!rewardRows || rewardRows.length === 0) console.error('[promo] reward_applied write matched ZERO rows for code', promo.id, 'user', user.id);
 
-          // ── INCREMENT USAGE COUNT ──
-          const { error: err_promo_codes_en9fo } = await getSupabase()
-            .from('promo_codes')
-            .update({ times_used: promo.times_used + 1 })
-              .eq('id', promo.id);
-          if (err_promo_codes_en9fo) console.warn('[Supabase] Silent mutation failed in promo_codes:', err_promo_codes_en9fo.message);
+          // The use was counted before the reward (claimPromoCodeUse above).
 
           return res.status(200).json({
               success: true,
