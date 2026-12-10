@@ -164,11 +164,12 @@ test('the reader loads one lesson file of authored activities and never bundles 
     assert.doesNotMatch(source, /activities\/index\.mjs|authored-(?:phase-\d|course-2)\.mjs/, `${name} must not import the authored library`);
   }
   assert.match(canvas, /fetch\(authoredUrl/);
+  assert.match(canvas, /data\.lessons\[authoredKey\]/);
   const { chapterActivityFiles } = await import('../src/lib/academy/offlineReaderPack.mjs');
   const { ALL_LESSON_CONTENT } = await import('../src/content/academy/lessonsIndex.js');
   const phase3 = Object.fromEntries(Object.entries(ALL_LESSON_CONTENT).filter(([id]) => id.startsWith('lesson-3-')));
   const files = chapterActivityFiles(phase3);
-  assert.equal(files.length, 20);
+  assert.deepEqual(files, ['/academy/activities/phase-3.json']);
   for (const file of files) assert.ok(fs.existsSync('public' + file), file);
   const { academyReaderOfflineFallback } = await import('../src/lib/academy/offlineWorker.js');
   assert.match(String(academyReaderOfflineFallback), /course2\|activities/);

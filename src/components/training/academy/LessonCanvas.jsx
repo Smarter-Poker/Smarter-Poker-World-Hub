@@ -31,7 +31,7 @@ import { orderedPracticeOptions } from './practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
 import { lessonTeachingActivities } from './teachingPageActivities.mjs';
 import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
-import { AUTHORED_ACTIVITY_CARDS } from '../../../content/academy/activities/authoredActivityCards.mjs';
+import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
 import AcademyPageActivity from './AcademyPageActivity';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import useReaderTextFit from './useReaderTextFit';
@@ -438,11 +438,11 @@ export default function LessonCanvas({
   const [lingoLookup, setLingoLookup] = useState(null);
   const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
   // One interactive activity per teaching page, in the lesson's text language.
-  // The hand-authored activities for this lesson load from their own small
+  // The hand-authored activities for this lesson load from their group's
   // file (saved with an offline chapter); until it answers, the page shows no
   // activity, and if it cannot load, the page's generated activity is used.
   const authoredKey = authoredKeyFor(lesson?.id);
-  const authoredUrl = authoredKey && AUTHORED_ACTIVITY_CARDS[authoredKey] ? authoredActivityUrl(authoredKey) : null;
+  const authoredUrl = authoredKey ? authoredActivityUrl(AUTHORED_ACTIVITY_INDEX[authoredKey]?.group) : null;
   const [authored, setAuthored] = useState({ url: null, entries: null, done: false });
   useEffect(() => {
     if (!authoredUrl) return undefined;
@@ -452,7 +452,8 @@ export default function LessonCanvas({
       .catch(() => null)
       .then(data => {
         if (!live) return;
-        const entries = data && data.key === authoredKey && data.pages && typeof data.pages === 'object' ? data.pages : null;
+        const pages = data && data.lessons && typeof data.lessons === 'object' ? data.lessons[authoredKey] : null;
+        const entries = pages && typeof pages === 'object' ? pages : null;
         setAuthored({ url: authoredUrl, entries, done: true });
       });
     return () => { live = false; };

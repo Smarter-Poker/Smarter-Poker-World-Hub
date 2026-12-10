@@ -3,14 +3,15 @@ import { lessonActivityCardCodes } from '../../components/training/academy/teach
 import { resolveArenaCardUrl } from '../clubArenaCardUrl.js';
 import { lessonMediaFiles, mediaTypeFor } from './lessonMediaManifest.mjs';
 import { authoredActivityUrl, authoredKeyFor } from '../../content/academy/activities/authoredKey.mjs';
-import { AUTHORED_ACTIVITY_CARDS } from '../../content/academy/activities/authoredActivityCards.mjs';
+import { AUTHORED_ACTIVITY_INDEX } from '../../content/academy/activities/authoredActivityCards.mjs';
 
 /** The authored activity files of a chapter's lessons, saved with the chapter so its activities work offline. */
 export function chapterActivityFiles(lessons) {
   const files = new Set();
   for (const lesson of Object.values(lessons || {})) {
     const key = authoredKeyFor(lesson?.id);
-    if (key && AUTHORED_ACTIVITY_CARDS[key]) files.add(authoredActivityUrl(key));
+    const group = key ? AUTHORED_ACTIVITY_INDEX[key]?.group : null;
+    if (group) files.add(authoredActivityUrl(group));
   }
   return [...files].sort();
 }

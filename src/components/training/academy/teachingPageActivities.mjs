@@ -25,7 +25,7 @@
 
 import { evaluateBestHand, evaluateFiveCards, normalizeCardCode, resolveShowdown } from '../../../lib/academy/showdownEvaluator.js';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
-import { AUTHORED_ACTIVITY_CARDS } from '../../../content/academy/activities/authoredActivityCards.mjs';
+import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
 import { authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
 
 // Node callers register the full authored library (the activities index). The
@@ -816,6 +816,6 @@ export function lessonActivityCardCodes(pages, lessonId) {
   for (const lang of ['en', 'es']) {
     for (const activity of lessonTeachingActivities(pages, lessonId, lang, { authored: false })) codes.push(...activityCardCodes(activity));
   }
-  codes.push(...(AUTHORED_ACTIVITY_CARDS[authoredKeyFor(lessonId)] || []));
+  codes.push(...(AUTHORED_ACTIVITY_INDEX[authoredKeyFor(lessonId)]?.cards || []));
   return uniqueCodes(codes);
 }

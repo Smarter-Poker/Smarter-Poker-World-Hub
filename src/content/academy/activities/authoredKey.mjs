@@ -19,7 +19,7 @@ export function lessonIdForAuthoredKey(key) {
 
 export const AUTHORED_ACTIVITY_PATH = '/academy/activities/';
 
-/** The same-origin JSON file holding one lesson's authored activities. */
-export function authoredActivityUrl(key) {
-  return key && /^[a-z0-9-]+$/.test(key) ? AUTHORED_ACTIVITY_PATH + key + '.json' : null;
+/** The same-origin JSON file holding one authored group (phase-1 .. phase-5, course-2). */
+export function authoredActivityUrl(group) {
+  return group && /^(?:phase-[1-5]|course-2)$/.test(group) ? AUTHORED_ACTIVITY_PATH + group + '.json' : null;
 }
