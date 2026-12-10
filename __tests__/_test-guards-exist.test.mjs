@@ -924,6 +924,7 @@ const REQUIRED_TEST_FILES = [
     '__tests__/magazine-vault-plate.law.test.mjs',
     '__tests__/magazine-reader-accessibility.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-pdf-photos.law.test.mjs',
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/magazine-benchmark-rules.law.test.mjs',
     '__tests__/magazine-screen-images.law.test.mjs',
@@ -1115,6 +1116,8 @@ import './magazine-vault-plate.law.test.mjs';
 // Magazine pass 5 (2026-12-10): reader accessibility (skip link, live spread label, focus ring, reduced motion).
 import './magazine-reader-accessibility.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+// Magazine pass 5 (2026-12-10): the PDF prints page photos at their own shape and ends copy on whole sentences.
+import './magazine-pdf-photos.law.test.mjs';
 import './magazine-layout-pass4.law.test.mjs';
 import './magazine-benchmark-rules.law.test.mjs';
 // Magazine pass 5 (2026-12-10): photos served as resized modern files, cover first.

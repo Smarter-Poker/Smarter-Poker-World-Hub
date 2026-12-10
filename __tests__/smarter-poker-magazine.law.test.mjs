@@ -2073,7 +2073,9 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     });
     assert.equal(pubRes.statusCode, 200);
     assert.ok(uploadedBytes > 25_000);
-    assert.equal(dbUpdatedPayload?.pdf_url, cachedPublicPdfUrl);
+    // The stored link carries a version (?v=), so a rebuilt PDF is never served from a stale browser or CDN copy.
+    assert.ok(String(dbUpdatedPayload?.pdf_url || '').startsWith(`${cachedPublicPdfUrl}?v=`), 'cached pdf_url is versioned');
+    assert.match(String(dbUpdatedPayload?.pdf_url), /\?v=\d+$/);
 
     // Subsequent published request redirects (302) to cached magazine-assets PDF URL
     const cachedRes = await callPdfApi({
