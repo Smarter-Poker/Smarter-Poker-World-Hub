@@ -486,7 +486,7 @@ test('a saved chapter receipt includes its lesson media, fetched with the right 
     fetched.push(url);
     const types = [[/academy-reader-manifest\.json$/, 'application/json'], [/\.mp4(\?|$)/, 'video/mp4'], [/\.vtt(\?|$)/, 'text/vtt'],
       [/\.json(\?|$)/, 'application/json'], [/\.(png|webp)(\?|$)/, 'image/webp'], [/\.js$/, 'text/javascript']];
-    if (url.endsWith('academy-reader-manifest.json')) return Response.json({ buildId: build, assets: ['/_next/static/app.js'] });
+    if (url.endsWith('academy-reader-manifest.json')) return Response.json({ buildId: build, assets: ['/_next/static/app.js', '/_next/static/menu.js'], headerSettings: ['/_next/static/menu.js'] });
     if (/^\/hub\/(?:poker-academy|training\/)/.test(url)) {
       const courseId = url.split('/').at(-1);
       const pageProps = /^course-/.test(courseId)
@@ -523,7 +523,7 @@ test('a media file with the wrong type cannot be saved into a chapter', async (t
     }
   });
   mockGlobal(t, 'fetch', async (url) => {
-    if (url.endsWith('academy-reader-manifest.json')) return Response.json({ buildId: 'fixture', assets: ['/_next/static/app.js'] });
+    if (url.endsWith('academy-reader-manifest.json')) return Response.json({ buildId: 'fixture', assets: ['/_next/static/app.js', '/_next/static/menu.js'], headerSettings: ['/_next/static/menu.js'] });
     if (/^\/hub\/(?:poker-academy|training\/)/.test(url)) {
       const courseId = url.split('/').at(-1);
       const pageProps = /^course-/.test(courseId)
