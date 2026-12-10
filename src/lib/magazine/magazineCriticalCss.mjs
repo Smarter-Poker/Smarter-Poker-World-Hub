@@ -42,6 +42,13 @@ export const MAX_CRITICAL_CSS_BYTES = 260 * 1024;
 
 const FETCH_TIMEOUT_MS = 2500;
 
+/**
+ * A url() to a PNG, JPEG or GIF image. Declarations that use one are left to
+ * the full sheet (see trimStylesheet). WebP, AVIF and SVG decorations are
+ * small and stay; fonts live in @font-face, which this never touches.
+ */
+export const RASTER_URL_PATTERN = /url\(\s*['"]?[^'")]*\.(?:png|jpe?g|gif)(?:[?#][^'")]*)?['"]?\s*\)/i;
+
 // ---------------------------------------------------------------------------
 // Tokens in the page
 // ---------------------------------------------------------------------------
@@ -207,6 +214,16 @@ export function trimStylesheet(cssText, tokens) {
         rule.walkDecls(/^(-webkit-)?animation(-name)?$/i, (decl) => {
             for (const word of decl.value.split(/[\s,]+/)) if (word) usedAnimationNames.add(word);
         });
+        // PNG, JPEG and GIF decorations (button plates, panel frames) wait for
+        // the full sheet. Kept here, the browser downloads them the moment the
+        // page lays out, alongside the cover photo, and on a phone that
+        // competition was most of the cover's delay (PageSpeed, 2026-12-10:
+        // two 55 KB button-plate PNGs for the sign-up box at the foot of the
+        // page). The full sheet restores them once the cover has loaded.
+        rule.walkDecls((decl) => {
+            if (RASTER_URL_PATTERN.test(decl.value)) decl.remove();
+        });
+        if (!rule.nodes || rule.nodes.length === 0) rule.remove();
     });
 
     root.walkAtRules((atRule) => {
