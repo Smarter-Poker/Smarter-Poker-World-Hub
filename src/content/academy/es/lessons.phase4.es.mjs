@@ -64,7 +64,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'Vuelve a clasificar con cada carta nueva',
         paragraphs: [
-          'La categoría puede cambiar cada vez que llega una carta. Con Q♣ Q♦ en J♥ 8♠ 3♥ tienes un par superior, Categoría 2. Si el turn es el 10♥, un tercer corazón permite que las manos con dos corazones hagan color, y cualquier nueve ahora hace escalera. Tus damas bajan a la Categoría 3.',
+          'La categoría puede cambiar cada vez que llega una carta. Con Q♣ Q♦ en J♥ 8♠ 3♥ tienes un par superior, Categoría 2. Si el turn es el 10♥, un tercer corazón permite que las manos con dos corazones hagan color, y manos como 9-7 ahora hacen escalera. Tus damas bajan a la Categoría 3.',
           'Los dos errores clásicos son construir un bote enorme con una mano de Categoría 3, de modo que solo siguen las manos mejores, y pasar una y otra vez con una mano de Categoría 1, de modo que las manos más débiles nunca te pagan.',
         ],
         cards: {
@@ -121,7 +121,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'Tableros húmedos: muchos proyectos, muchos cambios',
         paragraphs: [
-          'Ahora mira J♥ 10♥ 8♠. Dos cartas comparten palo, lo que los jugadores llaman un flop de dos palos (two-tone), así que cualquiera con dos corazones tiene un proyecto de color. Los valores están cerca, así que un jugador con Q-9 o 9-7 ya tiene escalera, y manos como Q-K, 9-x o 7-x tienen proyectos de escalera.',
+          'Ahora mira J♥ 10♥ 8♠. Dos cartas comparten palo, lo que los jugadores llaman un flop de dos palos (two-tone), así que cualquiera con dos corazones tiene un proyecto de color. Los valores están cerca, así que un jugador con Q-9 o 9-7 ya tiene escalera, y manos como K-Q, 9-x o 7-x tienen proyectos de escalera.',
           'Un flop así se llama húmedo. Cualquier corazón, y cualquier dama, nueve o siete, puede cambiar quién va por delante en el turn. Eso significa que una mano que lidera ahora puede ser superada fácilmente más adelante.',
         ],
         bullets: [
@@ -201,7 +201,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'Flops con as',
         paragraphs: [
-          'En un flop como A♦ 9♣ 4♥, piensa en quién es más probable que tenga un as. El jugador que subió antes del flop tiene muchas manos con as en su tabla de subidas (A-K, A-Q, A-J, A-A). Un jugador que solo igualó a menudo habría resubido con sus mejores ases.',
+          'En un flop como A♦ 9♣ 4♥, piensa en quién es más probable que tenga un as. El jugador que subió antes del flop tiene muchas manos con as en su tabla de subidas (A-K, A-Q, A-J, A-A). Un jugador que solo igualó normalmente habría resubido con sus mejores ases, así que le quedan menos ases fuertes en su rango.',
           'Un as en el flop también cambia tu propia mano. K♣ K♥ era antes un par superior, pero ahora cualquier as lo supera. Trátalo como una mano media: mantén el bote pequeño en lugar de apostar fuerte tres veces.',
         ],
         cards: {
@@ -255,7 +255,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: '¿Quién tiene más de las mejores manos?',
         paragraphs: [
-          'Una segunda pregunta es quién tiene más de las manos más fuertes: sets, dobles pares, escaleras y colores. Eso se llama ventaja de manos máximas (nut advantage). Las nuts son la mejor mano posible en el tablero.',
+          'Una segunda pregunta es quién tiene más de las manos más fuertes, como sets, dobles pares, escaleras y colores. Eso se llama ventaja de manos máximas (nut advantage). Las nuts son la mejor mano posible en el tablero.',
           'Cambia el flop a 7♥ 6♣ 5♦. Quien subió desde primera posición todavía tiene pares altos como A-A y K-K, y puede tener un set con 7-7 o 6-6. Pero la ciega grande iguala con muchas más manos bajas conectadas: 9-8 y 8-4 hacen escalera, y 7-6, 7-5 y 6-5 hacen doble par. En este flop, quien igualó tiene la ventaja de manos máximas.',
         ],
         bullets: [
@@ -451,7 +451,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         ],
         bullets: [
           'Hace que las manos que fallaron por completo se retiren casi tan a menudo como con una apuesta grande, arriesgando menos.',
-          'Cuando tienes un rey fuerte, mantiene igualando a pares más débiles como 8-x o 6-6, que con una apuesta grande podrían retirarse.',
+          'Cuando tienes un rey fuerte, una apuesta pequeña mantiene igualando a pares más débiles como 8-7 o 6-6, que con una apuesta grande podrían retirarse.',
           'Usa el mismo tamaño pequeño con tus manos fuertes y con tus faroles, para que el tamaño de tu apuesta no les diga a los rivales cuál tienes.',
         ],
       },
@@ -488,7 +488,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
   },
   'larger-bet': {
     headline: 'Cuándo tiene sentido una apuesta más grande',
-    summary: 'En tableros conectados, las manos fuertes pueden querer una apuesta mayor. Piensa en qué manos más débiles y qué proyectos todavía pueden igualar a ese precio.',
+    summary: 'En tableros con muchos proyectos, las manos fuertes pueden querer una apuesta mayor. Piensa en qué manos más débiles y qué proyectos todavía pueden igualar a ese precio.',
     workedExample: 'Tienes un set en un tablero con dos diamantes. Una apuesta más grande todavía puede recibir la igualada de un par o de un proyecto. Elige un tamaño contra el que esas manos puedan continuar.',
     sections: [
       {
@@ -621,7 +621,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Una apuesta, tres decisiones',
         paragraphs: [
           'Subiste antes del flop con as-dama. Tres rivales igualaron. El flop trae diez-ocho-cinco de tres palos distintos. Ni tu as ni tu dama se han emparejado.',
-          'Un rival podría retirar siete-cuatro. Otro podría igualar con un diez. Un tercero podría tener nueve-siete, que necesita un seis o una jota para la escalera, y querer ver el turn. La primera retirada por sí sola no puede ganarte el bote.',
+          'Un rival podría retirar rey-tres. Otro podría igualar con un diez. Un tercero podría tener nueve-siete, que necesita un seis o una jota para la escalera, y querer ver el turn. La primera retirada por sí sola no puede ganarte el bote.',
         ],
         cards: {
           caption: 'Tu mano de as alto se enfrenta a tres decisiones distintas.',
@@ -746,7 +746,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         ],
         bullets: [
           'Los rivales igualan apuestas en el flop con par mayor, par medio y proyectos. Cada igualada se suma al bote que esperas ganar.',
-          'Una carta gratis puede traer un as, una carta de color o una carta de escalera que frene su acción, o que incluso te gane.',
+          'Una carta gratis puede traer un as, una carta de color o una carta de escalera que haga que deje de igualar, o que incluso te gane.',
           'Muchas manos que igualarían una apuesta, como K-Q o K-J aquí, igualarán de todos modos. Pasar solo hace que paguen menos.',
         ],
         cards: {
@@ -800,7 +800,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Qué es una apuesta de valor ajustado',
         paragraphs: [
           'La Lección 4.2.1 dijo que una apuesta por valor quiere que iguale una mano peor. En el river no salen más cartas, así que la prueba es sencilla: de las manos que igualarían tu apuesta, ¿ganas a más de la mitad? Si es así, la apuesta gana fichas aunque a veces pierdas contra una mano mejor. Una apuesta por valor ajustada como esta se llama apuesta de valor ajustado (thin value bet).',
-          'Ejemplo: tienes A♠ J♦ en J♣ 8♠ 4♦ 2♥ 6♣. Tu rival pasa en el river. Jotas más débiles (K-J, Q-J, J-10), ochos y pares de mano como 9-9 o 10-10 pueden igualar. Existen manos mejores como doble par, un set o la rara escalera con 7-5, pero hay menos.',
+          'Ejemplo: tienes A♠ J♦ en J♣ 8♠ 4♦ 2♥ 6♣. Tu rival pasa en el river. Jotas más débiles (K-J, Q-J, J-10), ochos y pares de mano como 9-9 o 10-10 pueden igualar. Existen manos mejores como Q-Q, doble par, un set o una rara escalera como 7-5, pero hay menos.',
         ],
         bullets: [
           'No necesitas estar seguro de ir por delante. Necesitas ganar a la mayoría de las manos que igualan.',
@@ -861,7 +861,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         heading: 'Ajusta el bote a tu mano',
         paragraphs: [
           'La Lección 4.3.2 mostró lo rápido que crecen los botes cuando apuestas en cada calle. Eso es estupendo con una mano muy fuerte y peligroso con una media. Si una mano de Categoría 3, como Q-J en Q-9-4 o 9-9 en J-7-2, apuesta tres veces, en el river las que siguen igualando son sobre todo manos mejores.',
-          'Mantener el bote pequeño a propósito se llama control del bote (pot control). La forma habitual es saltarse una ronda de apuestas, a menudo pasando detrás en el flop o en el turn cuando actúas último, para que una mano media juegue un bote de dos apuestas en lugar de uno de tres.',
+          'Mantener el bote pequeño a propósito se llama control del bote (pot control). La forma habitual es saltarse una ronda de apuestas, a menudo pasando detrás en el flop o en el turn cuando actúas último, para que una mano media apueste en dos calles en lugar de tres.',
         ],
         bullets: [
           'Apuesta en el flop, pasa en el turn y luego apuesta o iguala en el river: bueno cuando quieres cobrar a los proyectos en el flop pero evitar un bote grande después.',
@@ -869,7 +869,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
           'Actuando primero: pasa e iguala una apuesta moderada en lugar de apostar o subir, para que el bote siga pequeño y los faroles de tu rival sigan dentro.',
         ],
         cards: {
-          caption: 'Par mayor con kicker de jota: a menudo una mano de dos apuestas.',
+          caption: 'Par mayor con kicker de jota: a menudo vale dos apuestas, no tres.',
         },
       },
       {
@@ -922,7 +922,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
           'El motivo es cómo se comporta la mayoría de los jugadores habituales. Muchos se tiran faroles en el flop, pero muchos menos suben de farol en el turn o en el river, donde las apuestas son más grandes. Cuando un jugador que solo ha estado igualando sube de repente en el turn, su rango suele ser doble par, un set, una escalera o un color.',
         ],
         bullets: [
-          'Ejemplo: tienes A♥ K♠ en K♦ 9♣ 6♠ y apuestas; un rival cuidadoso iguala. En el turn 4♦ vuelves a apostar y te hace check-raise. Manos como K-9, 6-4, 9-9 o 6-6 te ganan, y contra ellas tu par mayor solo tiene un puñado de outs.',
+          'Ejemplo: tienes A♥ K♠ en K♦ 9♣ 6♠ y apuestas; un rival cuidadoso iguala. En el turn 4♦ vuelves a apostar y te hace check-raise. Manos como K-9, 6-4, 9-9 o 6-6 te ganan, y contra ellas tu par mayor tiene pocos outs, o ninguno.',
           'Igualar con un solo par ante una subida en el turn o el river tiene más sentido cuando los stacks que quedan son pequeños en comparación con el bote, cuando este rival ya ha mostrado faroles grandes o cuando también tienes un proyecto fuerte.',
         ],
         cards: {
@@ -1104,7 +1104,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'Una lista de tres puntos para el farol',
         paragraphs: [
-          'Cuando tu proyecto falla, o nunca lo tuviste, quizá pienses en un farol en el turn o el river. Pon tu mano a prueba con tres criterios. Si falla dos de ellos, pasa.',
+          'Cuando tu proyecto falla, o nunca lo tuviste, quizá pienses en un farol en el turn o el river. Pon tu mano a prueba con tres criterios. El primero y el tercero son obligatorios; el bloqueador es un extra que mejora un buen farol.',
         ],
         bullets: [
           'No puede ganar pasando. Tírate faroles con manos falladas como 8-7 o Q-J alto, nunca con un par como 9-9 que ya puede ganar en el enfrentamiento final.',
@@ -1124,7 +1124,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
         bullets: [
           'Buen farol en el river: el as de un palo con el color completado en el tablero, que bloquea el mejor color.',
           'Buen farol en el river: un proyecto fallido que no bloquea los proyectos fallidos de tu rival.',
-          'Mal farol en el river: as alto o un par medio que podría ganar en el enfrentamiento final.',
+          'Mal farol en el river: un par medio, o as alto que todavía puede ganar a proyectos fallados en el enfrentamiento final.',
         ],
       },
     ],
@@ -1166,7 +1166,7 @@ export const LESSONS_ES_PHASE_4 = Object.freeze({
       {
         heading: 'No te tires un farol contra un jugador que no se retira',
         paragraphs: [
-          'La Lección 4.2.2 dio el precio del farol: apuesta ÷ (bote + apuesta). Un farol de dos tercios del bote necesita que tu rival se retire más del 40% de las veces; un farol del tamaño del bote necesita el 50%.',
+          'Recuerda el precio del farol, tu apuesta dividida entre el bote más tu apuesta. Un farol de dos tercios del bote necesita que tu rival se retire más del 40% de las veces; un farol del tamaño del bote necesita el 50%.',
           'Algunos jugadores igualan casi cualquier apuesta con cualquier par. Los jugadores los llaman calling stations. Contra ellos no sirve ningún bloqueador ni ninguna historia: la retirada que necesitas rara vez llega.',
         ],
         bullets: [

@@ -57,6 +57,13 @@ import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs'
 // animation library to read text.
 const Chip = dynamic(() => import('../Chip'));
 
+// The dotted number ("3.4.3": phase 3, course 4, lesson 3) that lesson text
+// uses when it points to another lesson. Course 2 lessons have none.
+function lessonCode(id) {
+  const match = /^lesson-(\d+)-(\d+)-(\d+)$/.exec(String(id || ''));
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : '';
+}
+
 // Both tools are reached only through the menu once the lesson is complete.
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
 const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
@@ -1070,7 +1077,7 @@ export default function LessonCanvas({
         courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate} />
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
-        {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length)}</p>}
+        {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
         <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
         {page.blocks?.map((block, index) => block.type === 'bullet'
@@ -1110,9 +1117,10 @@ export default function LessonCanvas({
         </button>
         <button type="button" data-training-raw-control="true"
           disabled={nextDisabled}
-          aria-label={isLast ? ui.nextFinish : ui.nextPage}
+          data-completion={isLast && completionAction?.label ? 'true' : undefined}
+          aria-label={isLast ? (completionAction?.label ? `${ui.next}, ${completionAction.label}` : ui.nextFinish) : ui.nextPage}
           aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
-          {ui.next} <ArrowRight size={18} aria-hidden="true" />
+          {isLast && completionAction?.label ? completionAction.label : ui.next} <ArrowRight size={18} aria-hidden="true" />
         </button>
       </nav>
       {readerToolsHost && createPortal(<div className={reader.tools}>

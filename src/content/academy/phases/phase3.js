@@ -40,6 +40,7 @@ import {
 // ─── Pre-Computed Exact Figures From pokerMath.js ───────────────────────────
 
 const TOTAL_COMBOS = choose(52, 2); // 1326
+const TOTAL_COMBOS_TEXT = TOTAL_COMBOS.toLocaleString('en-US'); // 1,326
 const PAIR_COMBOS = combosWithDead('AA'); // 6
 const SUITED_COMBOS = combosWithDead('AKs'); // 4
 const OFFSUIT_COMBOS = combosWithDead('AKo'); // 12
@@ -119,7 +120,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Turning 1,326 Card Combinations Into One Visual Map',
         paragraphs: [
-          `A standard 52-card deck deals ${TOTAL_COMBOS} distinct two-card starting combinations. Memorizing ${TOTAL_COMBOS} separate hands would be impossible, so poker players compress them into 169 strategically distinct hand classes arranged in a 13x13 grid from aces (top-left) down to deuces (bottom-right).`,
+          `A standard 52-card deck deals ${TOTAL_COMBOS_TEXT} distinct two-card starting combinations. Memorizing ${TOTAL_COMBOS_TEXT} separate hands would be impossible, so poker players compress them into 169 strategically distinct hand classes arranged in a 13x13 grid from aces (top-left) down to deuces (bottom-right).`,
           'Because all four suits are equal in Texas Hold’em, A♠ K♠ plays identically to A♥ K♥ before the flop. Grouping equivalent suit combinations turns chaos into a clean color-coded map.',
         ],
         bullets: [
@@ -130,8 +131,8 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['As', 'Ks', 'Ah', 'Kd'],
         mathBox: {
           formula: '13 pairs × 6 + 78 suited × 4 + 78 offsuit × 12',
-          inputs: `Pair = ${PAIR_COMBOS} combos | Suited = ${SUITED_COMBOS} combos | Offsuit = ${OFFSUIT_COMBOS} combos`,
-          result: `${13 * PAIR_COMBOS} + ${78 * SUITED_COMBOS} + ${78 * OFFSUIT_COMBOS} = ${TOTAL_COMBOS} total starting hands`,
+          inputs: `A pair has ${PAIR_COMBOS} combos, a suited hand ${SUITED_COMBOS} combos and an offsuit hand ${OFFSUIT_COMBOS} combos`,
+          result: `${13 * PAIR_COMBOS} + ${78 * SUITED_COMBOS} + ${78 * OFFSUIT_COMBOS} = ${TOTAL_COMBOS_TEXT} total starting hands`,
         },
       },
       {
@@ -150,7 +151,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      `All ${TOTAL_COMBOS} starting hands compress cleanly into 169 cells on a 13x13 grid.`,
+      `All ${TOTAL_COMBOS_TEXT} starting hands compress cleanly into 169 cells on a 13x13 grid.`,
       `Diagonal = pocket pairs (${PAIR_COMBOS} combos each); upper-right = suited (${SUITED_COMBOS} combos); lower-left = offsuit (${OFFSUIT_COMBOS} combos).`,
       'Offsuit hands occur 3 times more often than suited hands, so leaks in the lower-left triangle cost far more chips over time.',
     ],
@@ -195,22 +196,22 @@ export const PHASE_3_LESSONS = withTransferExamples({
         bullets: [
           'Tier 1 - Premium Hands (about 3% of hands): AA, KK, QQ, JJ, AKs, AKo. Raise from every seat; these hands are usually glad to play big pots.',
           'Tier 2 - Strong Broadways & High Pairs (about 7%): TT-88, AQs-ATs, KQs-KTs, QJs, QTs, JTs, AQo, AJo, KQo. Opens from every seat at a six-player table; strong enough to call or 3-bet (re-raise a raise, from Lesson 2.1.2) depending on seat.',
-          'Tier 3 - Solid Playables (about 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. Good opens from middle and late position, and value hands on the button.',
+          'Tier 3 - Solid Playables (about 11%): 77, 66, A9s-A6s, K9s, K8s, Q9s, J9s, T9s, 98s, ATo-A8o, KJo, KTo, QJo, QTo, JTo. The pairs, the suited hands, ATo, KJo and QJo open from middle position; almost all of Tier 3 opens from the cutoff, and all of it on the button.',
           'Tier 4 - Speculative & Late-Position Hands (about 15%): 55-22, A5s-A2s, K7s-K2s, Q8s-Q4s, J8s-J6s, T8s, T7s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, A7o, K9o, Q9o, J9o, T9o, 98o. Best in the cutoff and on the button, or when stacks are deep enough that hitting a straight, flush or set can win a big pot.',
-          'Tier 5 - Weak Hands & Usual Folds (about 64%): Everything else. Examples: offsuit weak aces (A6o-A2o), disconnected hands (K5o, Q4o, J3o, 94o, 72o). Fold these from every seat except two cases: a free check in the big blind, and a few of the best Tier 5 hands (such as A6o-A2o and small suited connectors like 64s) that become raises on the button when everyone folds to you (Lesson 3.2.4).',
+          'Tier 5 - Weak Hands & Usual Folds (about 64%): Everything else. Examples: offsuit weak aces (A6o-A2o), disconnected hands (K5o, Q4o, J3o, 94o, 72o). Fold these in almost every spot. The exceptions come later in this phase: a free check in the big blind, a few of the best Tier 5 hands (such as A6o-A2o and small suited connectors like 64s) that become raises on the button when everyone folds to you (Lesson 3.2.4), and some wider play from the blinds (Lessons 3.2.5 and 3.3.3).',
         ],
         cards: ['Ah', 'Ad', 'Ks', 'Qs'],
       },
       {
         heading: 'Why Tier Boundaries Shift With Your Seat',
         paragraphs: [
-          'Your hand tier never changes, but how many tiers you unlock expands as you move closer to the dealer button. Under the gun (UTG) at a six-player table unlocks Tiers 1 and 2 plus the pairs and suited hands of Tier 3 and a few Tier 4 hands such as 55 and A5s. On the button, you unlock Tiers 1 through 4 plus a handful of the best Tier 5 hands. Course 3.2 lists the exact hands for each seat.',
+          'Your hand tier never changes, but how many tiers you unlock expands as you move closer to the dealer button. Under the gun (UTG) at a six-player table unlocks Tiers 1 and 2, every Tier 3 pair and suited hand except K8s, and a few Tier 4 hands such as 55 and A5s. On the button, you unlock Tiers 1 through 4 plus a handful of the best Tier 5 hands. Course 3.2 lists the exact hands for each seat.',
           'Tier 5 stays folded in almost every seat. Cutting out Tier 5 calls is one of the fastest ways to stop losing chips at low-stakes tables.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN'],
           label: 'Tier Unlocks Expand Clockwise',
-          note: 'UTG plays Tiers 1-2 + part of Tier 3; BTN unlocks Tiers 1-4 + a few Tier 5 hands; Tier 5 folds almost everywhere.',
+          note: 'UTG plays Tiers 1-2 plus part of Tier 3; BTN unlocks Tiers 1-4 plus a few Tier 5 hands; Tier 5 folds almost everywhere.',
         },
       },
     ],
@@ -263,10 +264,9 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         cards: ['As', '5s', '9h', '8h'],
         mathBox: {
-          formula: 'Flop flush draw (9 outs) equity by river = 1 − (38/47 × 37/46)',
-          inputs: `9 clean flush outs with ${UNSEEN_ON_FLOP} unseen flop cards and ${UNSEEN_ON_TURN} unseen turn cards`,
-          result: `${FLUSH_BY_RIVER} by the river (${FLUSH_TURN} on turn)`,
-          ruleOf4And2: `Rule of 4 estimate: ${FLUSH_R4}`,
+          formula: 'Chance to complete a flopped flush draw by the river = 1 − (38/47 × 37/46)',
+          inputs: `9 unseen cards of your suit, with ${UNSEEN_ON_FLOP} unseen cards on the flop and ${UNSEEN_ON_TURN} on the turn`,
+          result: `${FLUSH_BY_RIVER} by the river (${FLUSH_TURN} on the turn alone)`,
         },
       },
       {
@@ -294,7 +294,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
     beginnerTrap:
       'Calling 3-bets out of position with hands like 65s or Q8s purely because they are suited, then check-folding 70%+ of flops.',
     proTip:
-      'Think of suitedness as a tie-breaker that upgrades a borderline playable hand (like A5o → A5s or KTo → KTs), not as something that turns a weak hand into a good one.',
+      'Think of suitedness as a tie-breaker that upgrades a borderline playable hand (like A5o becoming A5s, or KTo becoming KTs), not as something that turns a weak hand into a good one.',
     lingoSlugs: ['equity', 'backdoor-draw', 'implied-odds'],
     quickCheck: {
       prompt: 'You have the eight and seven of hearts. Which flop gives you a straight?',
@@ -532,7 +532,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['Ah', 'Js', 'Kd', 'Qd'],
         tableHighlight: {
           seats: ['UTG', 'UTG+1'],
-          label: 'Early Position RFI (about 15% 6-Max / about 12% 9-Max)',
+          label: 'Early Position RFI (about 15% at 6-Max, about 12% at 9-Max)',
           note: 'High cards, strong pairs, and clean suited broadways only. Avoid dominated offsuit traps.',
         },
       },
@@ -586,7 +586,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       {
         heading: 'Expanding Smoothly From About 15% To About 20%-24%',
         paragraphs: [
-          'At a 6-max table, the hijack (HJ) is two seats to the right of the button, so only four players remain behind you. At a 9-max table, middle position (MP/LJ/HJ) means the early seats have already folded, lowering the odds of running into a very strong hand.',
+          'At a 6-max table, the hijack (HJ) is two seats to the right of the button, so only four players remain behind you. At a 9-max table, the middle seats act after the early seats, so when the early seats have already folded, you are less likely to run into a very strong hand.',
           'Now you expand your opening core outward by one clean layer on the 13x13 matrix, moving from about 15% to about 20%-24% of starting hands.',
         ],
         bullets: [
@@ -598,7 +598,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['8s', '7s', '4d', '4c'],
         tableHighlight: {
           seats: ['MP', 'HJ'],
-          label: 'Middle / Hijack RFI (about 20%-24%)',
+          label: 'Middle Position And Hijack RFI (about 20%-24%)',
           note: 'Fewer players left to wake up with a strong hand: expand down the pair diagonal and the suited right edge.',
         },
       },
@@ -662,7 +662,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['Kh', '5h', '7d', '6d'],
         tableHighlight: {
           seats: ['CO', 'BTN'],
-          label: 'Late-Position Opens (CO about 28% | BTN about 44.5%)',
+          label: 'Late-Position Opens (CO about 28%, BTN about 44.5%)',
           note: 'Fewer players behind you, plus position after the flop on the button, make blind steals profitable.',
         },
         mathBox: {
@@ -726,13 +726,13 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Online / Club Arena 6-Max Standard: 2.5BB from every seat (2.2BB-2.5BB works well; 3BB from the small blind so the big blind cannot call cheaply).',
-          'Live 1/2 or 1/3 Casino Cash Standard: 3BB to 4BB (e.g., 9-12 chips at 1/3 blinds) when folded to you, because live players usually call much wider than online players. Some live games open even larger; watch what the table calls before going bigger.',
-          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus +1BB extra if you are out of position). Example: at 1/2 with two limpers (2 chips each), raise to 10-12 chips (6-8 base + 4 for two limpers), or 12-14 chips with the extra 2 chips when out of position.',
+          'Live Cash Game Standard (blinds of 1 and 2 or 1 and 3): 3BB to 4BB (for example, 9 to 12 chips with blinds of 1 and 3) when folded to you, because live players usually call much wider than online players. Some live games open even larger; watch what the table calls before going bigger.',
+          'Facing Limpers (Isolation Sizing): Standard Open + 1BB per limper (plus 1BB extra if you are out of position). Example: with blinds of 1 and 2 and two limpers (2 chips each), raise to 10 to 12 chips (6 to 8 base plus 4 for two limpers), or 12 to 14 chips with the extra 2 chips when out of position.',
         ],
         mathBox: {
           formula: 'Isolation Raise = Base Open + (1BB × Number of Limpers)',
           inputs: 'Live 3BB base open facing 2 limpers (in position)',
-          result: '3BB + 2BB = 5BB raise (15 chips at 1/3 blinds). Online, the same rule from a 2.5BB base gives 4.5BB.',
+          result: '3BB + 2BB = 5BB raise (15 chips with blinds of 1 and 3). Online, the same rule from a 2.5BB base gives 4.5BB.',
         },
       },
       {
@@ -801,14 +801,14 @@ export const PHASE_3_LESSONS = withTransferExamples({
         bullets: [
           '1. Zero Preflop Fold Equity: When you open-raise, everyone can fold and hand you the blinds right now. When you call a raise, you cannot win the pot preflop; you must beat their cards after the flop.',
           '2. Stronger Opponent Range: When you open, the blinds hold random cards, which are usually weak. An UTG raiser has already told you they hold one of the top 15% or so of hands from Lesson 3.2.2 (pairs 55 and up, AK, AQ, AJ, KQ and strong suited hands). Your ATo is often well behind AK, AQ, AJ, and big pairs.',
-          'Pot odds are the price of a call compared with the pot you could win. In one line: divide the chips you must call by the total pot after your call. That fraction is how often you must win just to break even. Lesson 3.4.3 teaches this in full; the box below uses it once.',
+          'Pot odds are the price of a call compared with the pot you could win. In one line: divide the chips you must call by the total pot after your call. That fraction is how often you must win just to break even. Lesson 3.4.3 teaches this in full; the price box earlier in this lesson used it once.',
           'Suited versions hold up better: AJs can sometimes continue against an early raise in position where AJo should fold, because the flush chance adds equity when the ace or jack does not pair.',
         ],
         cards: ['Ad', 'Tc'],
         mathBox: {
           formula: 'Price of cold-calling a 2.5BB open outside the blinds',
           inputs: 'Call 2.5BB into a pot of 4BB (0.5 SB + 1 BB + 2.5 opener), so the pot after your call is 6.5BB',
-          result: `2.5 / 6.5 = ${COLD_CALL_VS_25} equity needed just to break even on pot odds, against a tight top-15% range.`,
+          result: `2.5 / 6.5 = ${COLD_CALL_VS_25}: you must win at least that often just to break even, and the opener holds a tight top-15% range.`,
         },
       },
       {
@@ -872,9 +872,9 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         cards: ['As', '5s', 'Qd', 'Qh'],
         mathBox: {
-          formula: 'Blocker combo reduction: holding A♠ removes aces from villain’s strongest hands',
-          inputs: `Full AA = ${PAIR_COMBOS} combos, Full AK = ${combosWithDead('AK')} combos`,
-          result: `Holding A♠ cuts villain’s AA to ${AA_WITH_ACE_BLOCKER} combos (−50%) and AK to ${AK_WITH_ACE_BLOCKER} combos (−25%).`,
+          formula: 'Card removal: holding the A♠ takes an ace away from the villain’s strongest hands',
+          inputs: `With no ace in your hand: AA = ${PAIR_COMBOS} combos, AK = ${combosWithDead('AK')} combos`,
+          result: `Holding the A♠ cuts the villain’s AA to ${AA_WITH_ACE_BLOCKER} combos (half as many) and AK to ${AK_WITH_ACE_BLOCKER} combos (a quarter fewer).`,
         },
       },
       {
@@ -956,7 +956,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         tableHighlight: {
           seats: ['BB'],
-          label: 'Big Blind Discount + Action Closer',
+          label: 'Big Blind Discount And Action Closer',
           note: `Only ${BB_DEFENSE_VS_25} pot-odds price vs a 2.5BB open: defend suited and connected hands wide vs BTN, stay tight vs UTG.`,
         },
       },
@@ -1148,9 +1148,9 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         cards: ['8s', '7s', '9s', '6s', '2d'],
         mathBox: {
-          formula: 'Combo Draw Outs = 9 Flush + 8 OESD − 2 Overlapping Cards',
-          inputs: 'Holding 8♠ 7♠ on 9♠ 6♠ 2♦ (5♠ and T♠ complete both flush and straight)',
-          result: `15 distinct cards complete a straight or flush. The chance of seeing at least one by the river is ${COMBO_DRAW_BY_RIVER}. Completing a draw does not guarantee winning.`,
+          formula: 'Unseen cards = 52 − the cards you can see',
+          inputs: 'On the flop you see 5 cards (your 2 hole cards and 3 board cards). On the turn you see 6.',
+          result: `52 − 5 = ${UNSEEN_ON_FLOP} unseen cards on the flop, and 52 − 6 = ${UNSEEN_ON_TURN} on the turn.`,
         },
       },
       {
@@ -1207,32 +1207,32 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Exact deck math uses 47 unseen cards on the flop and 46 unseen cards on the turn. Dividing by 47 or 46 in your head under a 20-second shot clock is slow, so poker players use the rule of 4 and 2:',
         ],
         bullets: [
-          'On The Flop (2 cards to come, e.g. facing an all-in): Outs × 4 ≈ % chance to hit by the river.',
-          'On The Turn (1 card to come): Outs × 2 ≈ % chance to hit on the river.',
+          'On The Flop (2 cards to come, such as when facing an all-in): Outs × 4 gives a rough percentage chance to hit by the river.',
+          'On The Turn (1 card to come): Outs × 2 gives a rough percentage chance to hit on the river.',
           `Important: if you face a flop bet and expect another big bet on the turn if you miss, use outs × 2 for just the next card. Use outs × 4 only when you will see both cards (all-in, or when you expect a free turn card).`,
         ],
         mathBox: {
-          formula: 'Rule of 4 (Flop→River) vs Exact 1 − ((47−O)/47 × (46−O)/46)',
-          inputs: 'Compare exact pokerMath.js deck odds against Rule of 4 & 2 across the 4 core draws',
-          result: `Flush (9): ${FLUSH_BY_RIVER} exact vs ${FLUSH_R4} R4 | OESD (8): ${OESD_BY_RIVER} exact vs ${OESD_R4} R4 | Gutshot (4): ${GUTSHOT_BY_RIVER} exact vs ${GUTSHOT_R4} R4 | Set (2): ${SET_BY_RIVER} exact vs ${SET_R4} R4`,
-          ruleOf4And2: `Turn→River (1 card): Flush ${FLUSH_RIVER} vs ${FLUSH_R2} | OESD ${OESD_RIVER} vs ${OESD_R2} | Gutshot ${GUTSHOT_RIVER} vs ${GUTSHOT_R2} | Set ${SET_RIVER} vs ${SET_R2}`,
+          formula: 'Exact chance with two cards to come = 1 − ((47 − outs)/47 × (46 − outs)/46)',
+          inputs: 'The exact deck odds compared with the rule of 4 and 2 for the core draws',
+          result: `Two cards to come, exact versus rule of 4: flush draw (9 outs) ${FLUSH_BY_RIVER} versus ${FLUSH_R4}; open-ended straight draw (8 outs) ${OESD_BY_RIVER} versus ${OESD_R4}; gutshot (4 outs) ${GUTSHOT_BY_RIVER} versus ${GUTSHOT_R4}; pocket pair to a set (2 outs) ${SET_BY_RIVER} versus ${SET_R4}.`,
+          ruleOf4And2: `One card to come, exact versus rule of 2: flush draw ${FLUSH_RIVER} versus ${FLUSH_R2}; open-ended straight draw ${OESD_RIVER} versus ${OESD_R2}; gutshot ${GUTSHOT_RIVER} versus ${GUTSHOT_R2}; set ${SET_RIVER} versus ${SET_R2}.`,
         },
       },
       {
         heading: 'Where The Shortcut Bends (Big Draws)',
         paragraphs: [
-          `Compare the exact numbers in the box above: up to 9 outs, the rule of 4 is accurate within about 1 percentage point (9 outs = ${FLUSH_BY_RIVER} exact vs ${FLUSH_R4} rule of 4). That is close enough for mental math.`,
+          `Compare the exact numbers in the box earlier in this lesson: up to 9 outs, the rule of 4 is accurate within about 1 percentage point (9 outs = ${FLUSH_BY_RIVER} exact vs ${FLUSH_R4} rule of 4). That is close enough for mental math.`,
           `With 10 or more outs, the rule of 4 starts over-estimating, because it counts the runouts where both the turn and the river are outs as two hits when you only need one. With a 15-out combo draw, the rule of 4 says ${COMBO_DRAW_R4}, while the chance of catching at least one of those cards by the river is ${COMBO_DRAW_BY_RIVER}. Optional tweak for 9+ outs on the flop: (Outs × 4) − (Outs − 8). For 15 outs: 60 − 7 = 53%, within about 1 percentage point of ${COMBO_DRAW_BY_RIVER}.`,
         ],
         bullets: [
-          `On the turn (1 card left), the rule of 2 slightly underestimates because 1/46 is 2.17%, not 2% (9 outs = ${FLUSH_RIVER} exact vs ${FLUSH_R2} R2).`,
+          `On the turn (1 card left), the rule of 2 slightly underestimates because 1/46 is 2.17%, not 2% (9 outs = ${FLUSH_RIVER} exact versus ${FLUSH_R2} by the rule of 2).`,
           'Do not use the rule of 4 to call a flop bet if you plan to fold to a turn bet when you miss: you are only buying one card, so compare against outs × 2 plus implied odds.',
         ],
       },
     ],
     keyTakeaways: [
-      `Rule of 4 (Flop, seeing both cards): Outs × 4. Flush (9) ≈ ${FLUSH_R4} (${FLUSH_BY_RIVER} exact); OESD (8) ≈ ${OESD_R4} (${OESD_BY_RIVER} exact).`,
-      `Rule of 2 (Turn, 1 card left): Outs × 2. Flush (9) ≈ ${FLUSH_R2} (${FLUSH_RIVER} exact); Gutshot (4) ≈ ${GUTSHOT_R2} (${GUTSHOT_RIVER} exact).`,
+      `Rule of 4 (Flop, seeing both cards): Outs × 4. Flush (9) about ${FLUSH_R4} (${FLUSH_BY_RIVER} exact); OESD (8) about ${OESD_R4} (${OESD_BY_RIVER} exact).`,
+      `Rule of 2 (Turn, 1 card left): Outs × 2. Flush (9) about ${FLUSH_R2} (${FLUSH_RIVER} exact); Gutshot (4) about ${GUTSHOT_R2} (${GUTSHOT_RIVER} exact).`,
       'Use the rule of 4 only when all-in or sure of a free river; otherwise you pay for one card at a time.',
     ],
     mythBuster: {
@@ -1272,22 +1272,22 @@ export const PHASE_3_LESSONS = withTransferExamples({
           'Because most bets fall near four standard fractions of the pot, memorizing these four numbers lets you skip most of the division:',
         ],
         bullets: [
-          `Facing a 1/3 pot bet → you need ${POT_ODDS_THIRD} equity (pot 3, bet 1: call 1 into a final pot of 5 = 1/5).`,
-          `Facing a 1/2 pot bet → you need ${POT_ODDS_HALF} equity (pot 2, bet 1: call 1 into a final pot of 4 = 1/4).`,
-          `Facing a 2/3 pot bet → you need ${POT_ODDS_TWO_THIRDS} equity (pot 3, bet 2: call 2 into a final pot of 7 = 2/7).`,
-          `Facing a full pot bet → you need ${POT_ODDS_FULL} equity (pot 1, bet 1: call 1 into a final pot of 3 = 1/3).`,
+          `A bet of one third of the pot needs ${POT_ODDS_THIRD} equity. With a pot of 3 and a bet of 1, you call 1 into a final pot of 5, and 1 in 5 is ${POT_ODDS_THIRD}.`,
+          `A bet of half the pot needs ${POT_ODDS_HALF} equity. With a pot of 2 and a bet of 1, you call 1 into a final pot of 4, and 1 in 4 is ${POT_ODDS_HALF}.`,
+          `A bet of two thirds of the pot needs ${POT_ODDS_TWO_THIRDS} equity. With a pot of 3 and a bet of 2, you call 2 into a final pot of 7, and 2 in 7 is ${POT_ODDS_TWO_THIRDS}.`,
+          `A full-pot bet needs ${POT_ODDS_FULL} equity. With a pot of 1 and a bet of 1, you call 1 into a final pot of 3, and 1 in 3 is ${POT_ODDS_FULL}.`,
         ],
         mathBox: {
           formula: 'Required Equity = Bet / (Pot Before Bet + 2 × Bet)',
-          inputs: 'Standard bet sizes: 1/3 pot, 1/2 pot, 2/3 pot, and 1x full pot',
-          result: `1/3 Pot = ${POT_ODDS_THIRD} | 1/2 Pot = ${POT_ODDS_HALF} | 2/3 Pot = ${POT_ODDS_TWO_THIRDS} | Full Pot = ${POT_ODDS_FULL}`,
+          inputs: 'Standard bet sizes of one third, one half, two thirds and all of the pot',
+          result: `One third of the pot needs ${POT_ODDS_THIRD}, half the pot ${POT_ODDS_HALF}, two thirds ${POT_ODDS_TWO_THIRDS} and a full pot ${POT_ODDS_FULL}.`,
         },
       },
       {
         heading: 'Comparing Your Equity Against The Price In Two Seconds',
         paragraphs: [
           'Step 1: Estimate your equity (the rule of 4 and 2 for draws, or estimated win-rate against villain’s range on the river). Step 2: Match villain’s bet size to the 4 cheat numbers. If your equity is higher than the required equity, the call makes chips on average when no more betting follows.',
-          `Example: On the turn, the pot is 100 chips and villain bets 33 chips (1/3 pot). You hold a 9-out flush draw (${FLUSH_RIVER} chance to hit on the river). The price is 33 / (100 + 33 + 33) = 33 / 166 = ${pct(priceOfCall(33, 133))}, about the ${POT_ODDS_THIRD} cheat number. You are almost exactly break-even on direct odds alone, so a few extra chips won later when you hit (implied odds, Lesson 3.4.4) make the call profitable.`,
+          `Example: On the turn, the pot is 100 chips and villain bets 33 chips (one third of the pot). You hold a 9-out flush draw (${FLUSH_RIVER} chance to hit on the river). The price is 33 / (100 + 33 + 33) = 33 / 166 = ${pct(priceOfCall(33, 133))}, about the ${POT_ODDS_THIRD} cheat number. You are almost exactly break-even on direct odds alone, so a few extra chips won later when you hit (implied odds, Lesson 3.4.4) make the call profitable.`,
           `Now change villain’s turn bet to 100 chips (a full-pot bet). Calling now requires ${POT_ODDS_FULL} equity, while your turn flush draw only hits ${FLUSH_RIVER} of the time: a clear fold unless large implied odds exist.`,
         ],
         bullets: [
@@ -1297,7 +1297,7 @@ export const PHASE_3_LESSONS = withTransferExamples({
       },
     ],
     keyTakeaways: [
-      `Memorize the 4 cheat numbers: 1/3 Pot = ${POT_ODDS_THIRD}, 1/2 Pot = ${POT_ODDS_HALF}, 2/3 Pot = ${POT_ODDS_TWO_THIRDS}, Full Pot = ${POT_ODDS_FULL}.`,
+      `Memorize the 4 cheat numbers: one third of the pot needs ${POT_ODDS_THIRD}, half the pot ${POT_ODDS_HALF}, two thirds ${POT_ODDS_TWO_THIRDS} and a full pot ${POT_ODDS_FULL}.`,
       'Always include your own call in the final pot: Call ÷ (Pot Before The Bet + Bet + Your Call).',
       'Compare your hand’s equity directly to the required equity: when your equity is higher than the price, calling is profitable on average (Lesson 3.4.4 calls this +EV).',
     ],
@@ -1339,13 +1339,13 @@ export const PHASE_3_LESSONS = withTransferExamples({
         ],
         bullets: [
           `Win ${pct(hitByRiver(9), 2)} × 150 = +${num(hitByRiver(9) * 150, 2)} chips; Lose ${pct(1 - hitByRiver(9), 2)} × 50 = −${num((1 - hitByRiver(9)) * 50, 2)} chips.`,
-          `Net EV = ${num(hitByRiver(9) * 150, 2)} − ${num((1 - hitByRiver(9)) * 50, 2)} ≈ +${EV_FLUSH_ALLIN_CALL} chips per call on average. Even though you miss almost two-thirds of the time, the call gains about ${EV_FLUSH_ALLIN_CALL} chips each time you make it, averaged over many repeats.`,
+          `Net EV = ${num(hitByRiver(9) * 150, 2)} − ${num((1 - hitByRiver(9)) * 50, 2)}, about +${EV_FLUSH_ALLIN_CALL} chips per call on average. Even though you miss almost two-thirds of the time, the call gains about ${EV_FLUSH_ALLIN_CALL} chips each time you make it, averaged over many repeats.`,
           'Notice the turn contrast: if that same 50-chip bet into 100 happens on the turn (1 card left, equity = ' + FLUSH_RIVER + '), direct call EV is ' + EV_FLUSH_TURN_CALL_HALF + ' chips: negative unless you win enough extra chips on the river when you hit.',
         ],
         mathBox: {
           formula: 'EV = (Equity × Pot To Win) − ((1 − Equity) × Call)',
           inputs: `Flop all-in call of 50 to win 150 with 9-out flush draw (${FLUSH_BY_RIVER})`,
-          result: `+${EV_FLUSH_ALLIN_CALL} chips EV (a +EV call) | On turn (${FLUSH_RIVER}): ${EV_FLUSH_TURN_CALL_HALF} chips direct EV (needs ${IMPLIED_FLUSH_TURN_HALF} extra river chips)`,
+          result: `About +${EV_FLUSH_ALLIN_CALL} chips per call, so the call is +EV. On the turn (${FLUSH_RIVER}), the same call averages ${EV_FLUSH_TURN_CALL_HALF} chips and needs about ${IMPLIED_FLUSH_TURN_HALF} extra chips won on the river to break even.`,
         },
       },
       {
@@ -1411,8 +1411,8 @@ export const PHASE_3_LESSONS = withTransferExamples({
         cards: ['Ah', 'Kd', 'Kc', '8s', '3d'],
         mathBox: {
           formula: 'SPR = Effective Remaining Stack ÷ Flop Pot Size',
-          inputs: '100BB stacks: Single-Raised (97.5 / 5.5) | 3-Bet Pot (91 / 19.5) | 4-Bet Pot (76 / 49.5)',
-          result: `SRP = ${SPR_SRP_100} (High) | 3-Bet = ${SPR_3BET_100} (Medium) | 4-Bet = ${SPR_4BET_100} (Low)`,
+          inputs: 'With 100BB stacks: a single-raised pot (one raise and a call) leaves 97.5 behind with 5.5 in the pot, a 3-bet pot leaves 91 with 19.5, and a 4-bet pot leaves 76 with 49.5',
+          result: `Single-raised pot SPR ${SPR_SRP_100} (high), 3-bet pot SPR ${SPR_3BET_100} (medium), 4-bet pot SPR ${SPR_4BET_100} (low)`,
         },
       },
       {

@@ -107,7 +107,7 @@ const examples = {
     options: ["Yes", "No"],
     answerIndex: 1,
     explanation: "Tournament chips measure your stack. Prizes follow the tournament payout rules.",
-    retryExample: "A tournament player with 3,000 tournament chips asks to redeem half at the cashier. Those chips represent a tournament stack. Prize money depends on the payout schedule.",
+    retryExample: "A tournament player with 3,000 tournament chips asks to redeem half at the cashier. Those chips represent a tournament stack. Prizes depend on the payout schedule.",
   },
   'find-your-seat': {
     prompt: "Six players are seated. Which seat is immediately clockwise after the cutoff?",
@@ -194,7 +194,7 @@ const examples = {
     retryExample: "With 5 already bet, announce “raise to 15” before moving chips. The dealer can identify 15 as your full wager.",
   },
   'say-what-you-mean': {
-    prompt: "A stack of chips hides the bet size. What do you ask the dealer?",
+    prompt: "You cannot tell how big the bet is. What do you ask the dealer?",
     options: ["“Should I call?”", "“How much is the bet?”"],
     answerIndex: 1,
     explanation: "The dealer can clarify the price. You decide whether calling is worthwhile.",
@@ -250,7 +250,7 @@ const examples = {
     retryExample: "You already posted 2 and select “Raise to 10.” Your total becomes 10. The software adds the remaining 8.",
   },
   'before-your-first-visit': {
-    prompt: "You see two cardrooms list the same game. What identifies the cost of entering each?",
+    prompt: "Two cardrooms both list the same game. What tells you how much it costs to sit in each one?",
     options: ["Table number", "Blinds and buy-in limits"],
     answerIndex: 1,
     explanation: "Check the stakes and allowed buy-in before choosing a table.",

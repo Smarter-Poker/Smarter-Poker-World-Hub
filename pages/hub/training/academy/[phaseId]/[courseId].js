@@ -1309,10 +1309,15 @@ export default function AcademyCoursePlayerPage({
                       onReaderPageEarned={rememberEarnedPage}
                       courseAction={{
                         onSave: markLessonComplete,
-                        label: !authUser?.id
-                          ? nextLessonMeta?.previewFree ? 'Next Lesson' : 'Sign In To Continue'
-                          : nextLessonMeta ? 'Complete & Next Lesson'
-                            : 'Complete & Take Course Quiz',
+                        label: courseLang === 'es'
+                          ? (!authUser?.id
+                            ? nextLessonMeta?.previewFree ? 'Siguiente Lección' : 'Inicia Sesión Para Continuar'
+                            : nextLessonMeta ? 'Completar Y Siguiente Lección'
+                              : 'Completar Y Tomar El Cuestionario Del Curso')
+                          : (!authUser?.id
+                            ? nextLessonMeta?.previewFree ? 'Next Lesson' : 'Sign In To Continue'
+                            : nextLessonMeta ? 'Complete & Next Lesson'
+                              : 'Complete & Take Course Quiz'),
                         saving, status: statusMsg,
                       }}
                       key={activeLessonMeta.id}

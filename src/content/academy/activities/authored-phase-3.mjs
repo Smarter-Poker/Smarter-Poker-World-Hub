@@ -45,6 +45,36 @@ function add(lessonId, pageIndex, type, shared, en, es) {
 
 // ─── Lesson 3.1.1: Reading The 169-Hand Chart ─────────────────────────────
 
+add('read-a-starting-hand-chart', 0, 'scenario', { ans: 'a', sc: { heroCards: ['As', 'Ks'] } },
+  { p: 'You hold A♠ K♠. Which chart cell is your hand?',
+    o: ['AKs', 'AKo', 'AA', 'KK'],
+    x: 'An ace and a king of the same suit is AKs, the suited cell above the diagonal.',
+    w: { b: 'AKo is an ace and a king of different suits; both of your cards are spades.', c: 'AA is a pair of aces on the diagonal; you hold only one ace.', d: 'KK is a pair of kings on the diagonal; you hold only one king.' } },
+  { p: 'Tienes A♠ K♠. ¿Qué casilla de la tabla es tu mano?',
+    o: ['AKs', 'AKo', 'AA', 'KK'],
+    x: 'Un as y un rey del mismo palo son AKs, la casilla suited encima de la diagonal.',
+    w: { b: 'AKo es un as y un rey de palos distintos; tus dos cartas son picas.', c: 'AA es un par de ases en la diagonal; solo tienes un as.', d: 'KK es un par de reyes en la diagonal; solo tienes un rey.' } });
+
+add('read-a-starting-hand-chart', 1, 'choice', { ans: 'a' },
+  { p: 'How many hand classes does the 13 by 13 starting-hand chart hold?',
+    o: ['169', '1,326', '52', '13'],
+    x: 'Thirteen rows times thirteen columns gives 169 cells, and each cell groups every suit version of one hand.',
+    w: { b: '1,326 counts every exact two-card combination; the chart groups them into 169 cells.', c: '52 is the number of cards in the deck.', d: '13 is the number of ranks along one side of the chart.' } },
+  { p: '¿Cuántas clases de manos tiene la tabla de manos iniciales de 13 por 13?',
+    o: ['169', '1,326', '52', '13'],
+    x: 'Trece filas por trece columnas dan 169 casillas, y cada casilla agrupa todas las versiones de palo de una misma mano.',
+    w: { b: '1,326 cuenta cada combinación exacta de dos cartas; la tabla las agrupa en 169 casillas.', c: '52 es el número de cartas de la baraja.', d: '13 es el número de rangos en un lado de la tabla.' } });
+
+add('read-a-starting-hand-chart', 2, 'choice', { ans: 'a' },
+  { p: 'The 13 pairs give 78 combos and the 78 suited hands give 312. How many combos come from the 78 offsuit hands?',
+    o: ['936', '312', '78', '1,326'],
+    x: 'Each offsuit hand has 12 combos, so 78 × 12 = 936. Add 78 + 312 + 936 and you reach all 1,326 starting hands.',
+    w: { b: '312 is the suited total: 78 hands with 4 combos each.', c: '78 is the number of offsuit hands, not combos; each one has 12.', d: '1,326 is all three groups added together.' } },
+  { p: 'Los 13 pares dan 78 combinaciones y las 78 manos suited dan 312. ¿Cuántas combinaciones salen de las 78 manos offsuit?',
+    o: ['936', '312', '78', '1,326'],
+    x: 'Cada mano offsuit tiene 12 combinaciones, así que 78 × 12 = 936. Suma 78 + 312 + 936 y llegas a las 1,326 manos iniciales.',
+    w: { b: '312 es el total suited: 78 manos con 4 combinaciones cada una.', c: '78 es el número de manos offsuit, no de combinaciones; cada una tiene 12.', d: '1,326 es la suma de los tres grupos.' } });
+
 add('read-a-starting-hand-chart', 3, 'choice', { ans: 'a' },
   { p: 'Where does 76s sit on the chart, and how many combos does its cell hold?',
     o: ['Upper-right, 4 combos', 'Diagonal, 6 combos', 'Lower-left, 12 combos', 'Upper-right, 12 combos'],
@@ -130,6 +160,34 @@ add('read-a-starting-hand-chart', 11, 'multi', { ans: ['a', 'c', 'd'], cards: [[
     w: { b: 'Las dos cartas son de corazones, así que es AKs, otra casilla.' } });
 
 // ─── Lesson 3.1.2: The Five Playable Tiers ────────────────────────────────
+
+add('compare-starting-hands', 0, 'multi', { ans: ['a', 'b', 'c', 'd'] },
+  { p: 'Tap every feature that makes a starting hand stronger.',
+    o: ['It is already a pair', 'High ranks', 'Close ranks', 'Matching suits', 'Low ranks far apart'],
+    x: 'A pair is already made, high cards make strong pairs, and close ranks and matching suits help make straights and flushes.',
+    w: { e: 'Low cards far apart, like seven-two, rarely make a strong pair, a straight or a flush.' } },
+  { p: 'Toca cada rasgo que hace más fuerte una mano inicial.',
+    o: ['Ya es un par', 'Rangos altos', 'Rangos cercanos', 'Palos iguales', 'Rangos bajos y separados'],
+    x: 'Un par ya está hecho, las cartas altas forman pares fuertes, y los rangos cercanos y los palos iguales ayudan a formar escaleras y colores.',
+    w: { e: 'Las cartas bajas y separadas, como siete-dos, rara vez forman un par fuerte, una escalera o un color.' } });
+
+add('compare-starting-hands', 1, 'order', { ans: ['b', 'c', 'a'] },
+  { p: 'Put the beginner preflop routine in order.',
+    o: ['Check your seat at the table', 'Look at your two hole cards', 'Sort the hand into one of five tiers'],
+    x: 'Look at your cards, sort them into a tier, then check your seat to see which tiers that seat unlocks.' },
+  { p: 'Ordena la rutina de antes del flop para principiantes.',
+    o: ['Mira tu asiento en la mesa', 'Mira tus dos cartas propias', 'Clasifica la mano en uno de los cinco niveles'],
+    x: 'Mira tus cartas, clasifícalas en un nivel y luego mira tu asiento para ver qué niveles desbloquea.' });
+
+add('compare-starting-hands', 10, 'multi', { ans: ['a', 'b', 'c'], sc: { position: 'UTG' } },
+  { p: 'Under the gun at a six-player table, everyone else is still to act. Tap every hand you open.',
+    o: ['A9s', '66', 'A5s', 'KTo', 'K8s'],
+    x: 'Under the gun you open Tiers 1 and 2, the Tier 3 pairs and suited hands except K8s, and a few Tier 4 hands such as A5s.',
+    w: { d: 'KTo is in Tier 3, but it is offsuit; offsuit Tier 3 hands wait for later seats.', e: 'K8s is the one Tier 3 suited hand left out under the gun.' } },
+  { p: 'Under the gun en una mesa de seis jugadores, todos los demás aún deben actuar. Toca cada mano que abres.',
+    o: ['A9s', '66', 'A5s', 'KTo', 'K8s'],
+    x: 'Under the gun abres los Niveles 1 y 2, los pares y manos suited del Nivel 3 salvo K8s, y unas pocas manos del Nivel 4 como A5s.',
+    w: { d: 'KTo es del Nivel 3, pero es offsuit; las manos offsuit del Nivel 3 esperan a asientos posteriores.', e: 'K8s es la única mano suited del Nivel 3 que queda fuera under the gun.' } });
 
 add('compare-starting-hands', 2, 'truefalse', { ans: 'f' },
   { p: 'The bottom tier of starting hands is usually played from every seat.',
@@ -229,6 +287,36 @@ add('compare-starting-hands', 12, 'order', { ans: ['b', 'c', 'a'], cards: [['7c'
 
 // ─── Lesson 3.1.3: Suitedness And Connectivity ────────────────────────────
 
+add('connected-cards', 0, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['8h', '7h'] } },
+  { p: 'Tap every hand that eight-seven of hearts can make with help from the board.',
+    o: ['A flush', 'A straight', 'A royal flush'],
+    x: 'Matching suits can make a flush, and close ranks like eight and seven can make a straight.',
+    w: { c: 'A royal flush is ten through ace of one suit, so an eight and a seven can never be part of it.' } },
+  { p: 'Toca cada mano que ocho-siete de corazones puede formar con ayuda del tablero.',
+    o: ['Un color', 'Una escalera', 'Una escalera real'],
+    x: 'Los palos iguales pueden formar un color, y los rangos cercanos como ocho y siete pueden formar una escalera.',
+    w: { c: 'Una escalera real va del diez al as de un mismo palo, así que un ocho y un siete nunca forman parte de ella.' } });
+
+add('connected-cards', 1, 'choice', { ans: 'a' },
+  { p: 'A hand has 30% equity against another hand. Out of 100 such deals played to the river, about how many does it win?',
+    o: ['30', '70', '3'],
+    x: 'Equity is your share of the pot from how often you win: 30% means about 30 wins in 100 deals.',
+    w: { b: '70 is how often the other hand wins.', c: '30% means 30 out of 100, not 3.' } },
+  { p: 'Una mano tiene 30% de equity contra otra. De 100 repartos así jugados hasta el river, ¿cuántos gana más o menos?',
+    o: ['30', '70', '3'],
+    x: 'La equity es tu parte del bote según cuántas veces ganas: 30% significa unas 30 victorias de cada 100 repartos.',
+    w: { b: '70 es cuántas veces gana la otra mano.', c: '30% significa 30 de cada 100, no 3.' } });
+
+add('connected-cards', 2, 'choice', { ans: 'a' },
+  { p: 'About how much preflop equity does being suited add against a random hand?',
+    o: ['About 2 to 3 percentage points', 'About 10 to 15 percentage points', 'It doubles your equity', 'Nothing at all'],
+    x: 'Suits help, but only a little: eight-seven wins about 45% offsuit and about 48% suited.',
+    w: { b: 'Far too high: 87s against 87o is roughly 48% against 45%.', c: 'Suits help, but nowhere near that much.', d: 'Being suited does add a little, about 2 to 3 points.' } },
+  { p: '¿Cuánta equity antes del flop añade que la mano sea suited contra una mano al azar?',
+    o: ['Cerca de 2 a 3 puntos', 'Cerca de 10 a 15 puntos', 'Duplica tu equity', 'Nada'],
+    x: 'El palo ayuda, pero poco: ocho-siete gana cerca del 45% offsuit y cerca del 48% suited.',
+    w: { b: 'Demasiado: 87s contra 87o es más o menos 48% contra 45%.', c: 'El palo ayuda, pero ni de lejos tanto.', d: 'Ser suited sí añade algo, cerca de 2 a 3 puntos.' } });
+
 add('connected-cards', 3, 'choice', { ans: 'a' },
   { p: 'With a suited hand, how often do you flop a completed flush?',
     o: ['Less than 1%', 'About 11%', 'About 35%', 'About 25%'],
@@ -313,6 +401,36 @@ add('connected-cards', 11, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['8h', '
 
 // ─── Lesson 3.1.4: Domination And Reverse Implied Odds ────────────────────
 
+add('second-best-pair', 0, 'choice', { ans: 'a' },
+  { p: 'Two players both pair the ace. What usually decides who wins?',
+    o: ['The other card in each hand, the kicker', 'Who bet first', 'The suit of each ace'],
+    x: 'With the same pair, the next best card decides. Ace-king beats ace-five because the king outranks the five.',
+    w: { b: 'Betting order never decides a showdown; the best five cards do.', c: 'Suits never rank in Texas Hold’em, so one ace is as good as another.' } },
+  { p: 'Dos jugadores emparejan el as. ¿Qué suele decidir quién gana?',
+    o: ['La otra carta de cada mano, el kicker', 'Quién apostó primero', 'El palo de cada as'],
+    x: 'Con el mismo par decide la siguiente mejor carta. As-rey gana a as-cinco porque el rey supera al cinco.',
+    w: { b: 'El orden de apuesta nunca decide un enfrentamiento; deciden las mejores cinco cartas.', c: 'Los palos nunca tienen rango en Texas Hold’em, así que un as vale lo mismo que otro.' } });
+
+add('second-best-pair', 1, 'multi', { ans: ['a', 'b'] },
+  { p: 'Tap every matchup where your hand is dominated.',
+    o: ['Your AK against their AQ', 'Your K8 against their KJ', 'Your A5 against their KQ', 'Your QJ against their 88'],
+    x: 'You are dominated when the other player shares your high card and holds a bigger kicker, like K8 against KJ or A5 against AQ.',
+    w: { c: 'They hold no ace, so your ace is the high card and you are not dominated.', d: 'Their pair is ahead, but domination means they share your high card with a better kicker.' } },
+  { p: 'Toca cada enfrentamiento en el que tu mano está dominada.',
+    o: ['Tu AK contra su AQ', 'Tu K8 contra su KJ', 'Tu A5 contra su KQ', 'Tu QJ contra su 88'],
+    x: 'Estás dominado cuando el otro jugador comparte tu carta alta y tiene un kicker mayor, como K8 contra KJ o A5 contra AQ.',
+    w: { c: 'No tiene as, así que tu as es la carta alta y no estás dominado.', d: 'Su par va por delante, pero dominar significa compartir tu carta alta con un kicker mejor.' } });
+
+add('second-best-pair', 2, 'scenario', { ans: 'a', sc: { heroCards: ['Ad', '5c'], villainCards: ['As', 'Qs'], board: ['Ac', '9d', '3s'] } },
+  { p: 'Both hands are face up on this flop. How many turn cards put you in the lead?',
+    o: ['3', '4', '9'],
+    x: 'Only a five gives you two pair, aces and fives. One five is in your hand, so three fives remain.',
+    w: { b: 'Four counts the five in your own hand; only three fives are still unseen.', c: 'Nine counts the nines and threes too, but those pair the board for both of you, so the queen still beats your five.' } },
+  { p: 'Las dos manos están boca arriba en este flop. ¿Cuántas cartas del turn te ponen por delante?',
+    o: ['3', '4', '9'],
+    x: 'Solo un cinco te da doble pareja, ases y cincos. Un cinco está en tu mano, así que quedan tres cincos.',
+    w: { b: 'Cuatro cuenta el cinco de tu propia mano; solo quedan tres cincos sin ver.', c: 'Nueve cuenta también los nueves y los treses, pero esas cartas emparejan el tablero para los dos, así que la reina sigue ganando a tu cinco.' } });
+
 add('second-best-pair', 3, 'scenario', { ans: 'a', sc: { heroCards: ['Ad', '9c'], villainCards: ['As', 'Kh'], board: ['Ah', '7c', '2d'] } },
   { p: 'You called a raise with A♦ 9♣ and hit your ace. Your opponent holds A♠ K♥. What usually happens?',
     o: ['You lose a big pot', 'You win a big pot', 'You fold and lose little'],
@@ -372,14 +490,34 @@ add('second-best-pair', 8, 'truefalse', { ans: 'f' },
 add('second-best-pair', 9, 'scenario', { ans: 'a', sc: { heroCards: ['Ac', '5d'], villainCards: ['As', 'Kh'], board: ['Ad', '9c', '3h', '2s', '8d'] } },
   { p: 'Showdown on A-9-3-2-8 with no flush possible. Who wins?',
     o: ['Villain, with the king kicker', 'You, the five plays', 'Split pot'],
-    x: 'Both players have a pair of aces, so kickers decide: the king beats everything your five can offer.',
-    w: { b: 'Your five is not even used; your best five cards are A-A-9-8-5 against A-A-K-9-8.', c: 'The king kicker breaks the tie, so the pot is not split.' } },
+    x: 'Both players have a pair of aces, so the next cards decide: their king beats your nine, the best card you have after the aces.',
+    w: { b: 'Your five only plays as your last card: your best five is A-A-9-8-5 and theirs is A-A-K-9-8, so their king beats your nine.', c: 'The king kicker breaks the tie, so the pot is not split.' } },
   { p: 'Enfrentamiento en A-9-3-2-8 sin color posible. ¿Quién gana?',
     o: ['El rival, con el kicker rey', 'Tú, juega el cinco', 'Bote dividido'],
-    x: 'Ambos tienen par de ases, así que deciden los kickers: el rey supera todo lo que tu cinco puede ofrecer.',
-    w: { b: 'Tus mejores cinco cartas son A-A-9-8-5 contra A-A-K-9-8; tu cinco no alcanza.', c: 'El kicker rey rompe el empate, así que el bote no se divide.' } });
+    x: 'Ambos tienen par de ases, así que deciden las siguientes cartas: su rey le gana a tu nueve, tu mejor carta después de los ases.',
+    w: { b: 'Tu cinco solo juega como última carta: tus mejores cinco son A-A-9-8-5 y las suyas A-A-K-9-8, así que su rey le gana a tu nueve.', c: 'El kicker rey rompe el empate, así que el bote no se divide.' } });
 
 // ─── Lesson 3.1.5: Preflop Discipline And VPIP ────────────────────────────
+
+add('fold-and-wait', 0, 'multi', { ans: ['a', 'b', 'c', 'd'] },
+  { p: 'Tap everything that shapes a fold before the flop.',
+    o: ['Your cards', 'Your seat', 'Your stack', 'The action ahead of you', 'Whether you won the last hand'],
+    x: 'Your cards, your seat, your stack and the action in front of you decide whether a hand is worth playing.',
+    w: { e: 'The last hand has no effect on the cards you hold now.' } },
+  { p: 'Toca todo lo que influye en retirarte antes del flop.',
+    o: ['Tus cartas', 'Tu asiento', 'Tu stack', 'La acción antes que tú', 'Si ganaste la mano anterior'],
+    x: 'Tus cartas, tu asiento, tu stack y la acción por delante deciden si vale la pena jugar una mano.',
+    w: { e: 'La mano anterior no cambia nada de las cartas que tienes ahora.' } });
+
+add('fold-and-wait', 1, 'multi', { ans: ['a', 'b'] },
+  { p: 'Tap every action that counts toward your VPIP.',
+    o: ['Calling a raise before the flop', 'Opening with a raise', 'Posting the big blind', 'Checking for free in the big blind', 'Folding before the flop'],
+    x: 'VPIP counts the hands where you choose to put chips in before the flop, by calling or raising.',
+    w: { c: 'Posting a blind is forced, not voluntary.', d: 'A free check puts no new chips in by choice.', e: 'Folding puts no chips in at all.' } },
+  { p: 'Toca cada acción que cuenta para tu VPIP.',
+    o: ['Igualar una subida antes del flop', 'Abrir con una subida', 'Poner la ciega grande', 'Pasar gratis en la ciega grande', 'Retirarte antes del flop'],
+    x: 'El VPIP cuenta las manos en las que eliges poner fichas antes del flop, igualando o subiendo.',
+    w: { c: 'Poner una ciega es obligatorio, no voluntario.', d: 'Pasar gratis no añade fichas por decisión propia.', e: 'Retirarte no pone ninguna ficha.' } });
 
 add('fold-and-wait', 2, 'choice', { ans: 'a' },
   { p: 'What VPIP does a strong TAG player usually run at a 6-max table?',
@@ -449,6 +587,36 @@ add('fold-and-wait', 8, 'scenario', { ans: 'a', sc: { position: 'CO', heroCards:
 
 // ─── Lesson 3.2.1: Raise Or Fold, Never Open-Limp ─────────────────────────
 
+add('be-first-to-raise', 0, 'choice', { ans: 'a' },
+  { p: 'Everyone folds to you. What does it mean that the pot is unopened?',
+    o: ['Nobody has called or raised yet', 'Nobody has posted a blind yet', 'The flop has not been dealt yet'],
+    x: 'An unopened pot holds only the blinds: no player has called or raised, so you can be the first to raise.',
+    w: { b: 'The blinds are always posted before the cards are dealt.', c: 'Every preflop pot comes before the flop; unopened means nobody has entered it.' } },
+  { p: 'Todos se retiran hasta ti. ¿Qué significa que el bote no está abierto?',
+    o: ['Nadie ha igualado ni subido todavía', 'Nadie ha puesto una ciega todavía', 'Aún no se ha repartido el flop'],
+    x: 'Un bote sin abrir solo tiene las ciegas: nadie ha igualado ni subido, así que puedes ser el primero en subir.',
+    w: { b: 'Las ciegas siempre se ponen antes de repartir las cartas.', c: 'Todo bote antes del flop está antes del flop; sin abrir significa que nadie ha entrado.' } });
+
+add('be-first-to-raise', 1, 'choice', { ans: 'a' },
+  { p: 'Everyone folds to you and you just call the big blind. What is that play called?',
+    o: ['An open-limp', 'A 3-bet', 'A raise first in'],
+    x: 'Being the first player in by only calling 1BB is an open-limp.',
+    w: { b: 'A 3-bet is a re-raise over an opening raise.', c: 'Raising first in means raising, not calling.' } },
+  { p: 'Todos se retiran hasta ti y solo igualas la ciega grande. ¿Cómo se llama esa jugada?',
+    o: ['Un open-limp', 'Un 3-bet', 'Una subida como primer jugador'],
+    x: 'Ser el primer jugador en entrar igualando solo 1BB es un open-limp.',
+    w: { b: 'Un 3-bet es una resubida sobre una subida de apertura.', c: 'Subir como primer jugador significa subir, no igualar.' } });
+
+add('be-first-to-raise', 2, 'choice', { ans: 'a' },
+  { p: 'Same idea with a bigger open: you risk 3BB to win the 1.5BB in the blinds. What fold rate breaks even?',
+    o: ['66.7%', '62.5%', '50%', '33.3%'],
+    x: 'Risk divided by risk plus the blinds: 3 / (3 + 1.5) = 3 / 4.5 = 66.7%. A bigger raise needs the blinds to fold more often.',
+    w: { b: '62.5% is the price of a 2.5BB open; the bigger raise needs more folds.', c: 'Divide 3 by 4.5, not 1.5 by 3.', d: '33.3% is the blinds divided by the total; the break-even uses your risk on top.' } },
+  { p: 'La misma idea con una apertura mayor: arriesgas 3BB para ganar las 1.5BB de las ciegas. ¿Qué porcentaje de retiradas te deja sin perder?',
+    o: ['66.7%', '62.5%', '50%', '33.3%'],
+    x: 'Riesgo dividido entre riesgo más ciegas: 3 / (3 + 1.5) = 3 / 4.5 = 66.7%. Una subida mayor necesita que las ciegas se retiren más a menudo.',
+    w: { b: 'El 62.5% es el precio de una apertura de 2.5BB; la subida mayor necesita más retiradas.', c: 'Divide 3 entre 4.5, no 1.5 entre 3.', d: 'El 33.3% son las ciegas divididas entre el total; el punto de equilibrio pone tu riesgo arriba.' } });
+
 add('be-first-to-raise', 3, 'truefalse', { ans: 'f' },
   { p: 'An open-limp can win the pot before the flop if everyone else folds.',
     x: 'The big blind can always check, so a limp has zero fold equity. Raising first in is what lets you win the blinds right now.' },
@@ -512,6 +680,36 @@ add('be-first-to-raise', 9, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['Qs', 
     w: { c: 'Una subida hace lo contrario: la ciega grande debe pagar para ver el flop.', d: 'Con damas quieres un bote más grande, no más pequeño.' } });
 
 // ─── Lesson 3.2.2: Under The Gun Opening Range ────────────────────────────
+
+add('open-early-position', 0, 'choice', { ans: 'a' },
+  { p: 'Why should you start with hands that can stand up to a raise when you sit in an early seat?',
+    o: ['Many players behind you could hold a strong hand', 'Early seats are dealt weaker cards', 'You will act last after the flop'],
+    x: 'With several players still to act, someone may wake up with a strong hand, so your hand needs to hold up against a raise.',
+    w: { b: 'Cards are dealt at random; the risk comes from how many players are left.', c: 'An early seat usually acts first after the flop, not last.' } },
+  { p: '¿Por qué debes empezar con manos que aguanten una subida cuando estás en un asiento temprano?',
+    o: ['Muchos jugadores detrás pueden tener una mano fuerte', 'Los asientos tempranos reciben peores cartas', 'Actuarás último después del flop'],
+    x: 'Con varios jugadores aún por actuar, alguno puede despertar con una mano fuerte, así que tu mano debe aguantar una subida.',
+    w: { b: 'Las cartas se reparten al azar; el riesgo viene de cuántos jugadores quedan.', c: 'Un asiento temprano suele actuar primero después del flop, no último.' } });
+
+add('open-early-position', 1, 'choice', { ans: 'a', sc: { position: 'UTG' } },
+  { p: 'Under the gun at a 9-max table, how many players still act behind you?',
+    o: ['8', '5', '2'],
+    x: 'At a full 9-max table, all eight other players act after under the gun, which is why the range gets even tighter.',
+    w: { b: 'Five players act behind under the gun at a 6-max table.', c: 'Only the two blinds act behind the button.' } },
+  { p: 'Under the gun en una mesa 9-max, ¿cuántos jugadores actúan aún detrás de ti?',
+    o: ['8', '5', '2'],
+    x: 'En una mesa completa 9-max, los otros ocho jugadores actúan después de under the gun, por eso el rango se ajusta aún más.',
+    w: { b: 'Cinco jugadores actúan detrás de under the gun en una mesa 6-max.', c: 'Solo las dos ciegas actúan detrás del botón.' } });
+
+add('open-early-position', 2, 'choice', { ans: 'a', sc: { position: 'UTG' } },
+  { p: 'You open under the gun and only the button calls. Who acts first on the flop?',
+    o: ['You', 'The button'],
+    x: 'The button acts last on every street after the flop, so you act first, out of position, with less information.',
+    w: { b: 'The button always acts last after the flop; that is its big advantage.' } },
+  { p: 'Abres under the gun y solo el botón iguala. ¿Quién actúa primero en el flop?',
+    o: ['Tú', 'El botón'],
+    x: 'El botón actúa último en cada calle después del flop, así que tú actúas primero, fuera de posición y con menos información.',
+    w: { b: 'El botón siempre actúa último después del flop; esa es su gran ventaja.' } });
 
 add('open-early-position', 3, 'multi', { ans: ['a', 'b', 'd'] },
   { p: 'Tap every hand in the 6-max UTG opening range.',
@@ -577,6 +775,36 @@ add('open-early-position', 8, 'scenario', { ans: 'a', sc: { position: 'UTG', her
 
 // ─── Lesson 3.2.3: Middle Position And The Hijack ─────────────────────────
 
+add('open-middle-position', 0, 'choice', { ans: 'a' },
+  { p: 'Why can you open more hands in middle position than under the gun?',
+    o: ['Fewer players are left to act behind you', 'The blinds are bigger', 'You always act last after the flop'],
+    x: 'Each seat closer to the button leaves fewer players who could wake up with a strong hand.',
+    w: { b: 'The blinds are the same size from every seat.', c: 'Only the button is sure to act last after the flop.' } },
+  { p: '¿Por qué puedes abrir más manos en posición media que under the gun?',
+    o: ['Quedan menos jugadores por actuar detrás de ti', 'Las ciegas son mayores', 'Siempre actúas último después del flop'],
+    x: 'Cada asiento más cerca del botón deja menos jugadores que puedan despertar con una mano fuerte.',
+    w: { b: 'Las ciegas tienen el mismo tamaño desde cualquier asiento.', c: 'Solo el botón tiene asegurado actuar último después del flop.' } });
+
+add('open-middle-position', 1, 'choice', { ans: 'a', sc: { position: 'HJ' } },
+  { p: 'At a 6-max table, how many players act behind the hijack?',
+    o: ['4', '2', '3', '5'],
+    x: 'The hijack is two seats right of the button, so the cutoff, the button and both blinds act after it: four players.',
+    w: { b: 'Two players, the blinds, act behind the button.', c: 'Three players act behind the cutoff.', d: 'Five players act behind under the gun.' } },
+  { p: 'En una mesa 6-max, ¿cuántos jugadores actúan detrás del hijack?',
+    o: ['4', '2', '3', '5'],
+    x: 'El hijack está dos asientos a la derecha del botón, así que el cutoff, el botón y las dos ciegas actúan después: cuatro jugadores.',
+    w: { b: 'Dos jugadores, las ciegas, actúan detrás del botón.', c: 'Tres jugadores actúan detrás del cutoff.', d: 'Cinco jugadores actúan detrás de under the gun.' } });
+
+add('open-middle-position', 2, 'multi', { ans: ['a', 'b', 'c'], sc: { position: 'HJ' } },
+  { p: 'Everyone folds to you in the hijack at 6-max. Tap every pair that is now an open.',
+    o: ['55', '44', '33', '22'],
+    x: 'You already open 55 and up from under the gun, and the hijack adds 44 and 33.',
+    w: { d: '22 waits for the cutoff, or for very passive tables.' } },
+  { p: 'Todos se retiran hasta ti en el hijack en 6-max. Toca cada par que ahora abres.',
+    o: ['55', '44', '33', '22'],
+    x: 'Ya abres 55 o más desde under the gun, y el hijack añade 44 y 33.',
+    w: { d: '22 espera al cutoff, o a mesas muy pasivas.' } });
+
 add('open-middle-position', 3, 'multi', { ans: ['a', 'b', 'c'] },
   { p: 'Tap every hand you unlock when widening from UTG toward the hijack.',
     o: ['K7s', '65s', 'J8s', 'K9o', '75s', 'A9o'],
@@ -635,6 +863,42 @@ add('open-middle-position', 8, 'choice', { ans: 'a', sc: { position: 'HJ', heroC
 
 // ─── Lesson 3.2.4: Cutoff And Button Opens ────────────────────────────────
 
+add('open-late-position', 0, 'choice', { ans: 'a' },
+  { p: 'Why do some hands you fold from an early seat become opens near the button?',
+    o: ['You often act last after the flop', 'Late seats are dealt better cards', 'The blinds must call your raise'],
+    x: 'Near the button few players are left behind you, and you often act last on every street after the flop.',
+    w: { b: 'Cards are dealt at random to every seat.', c: 'The blinds can fold, call or raise as they like.' } },
+  { p: '¿Por qué algunas manos que tiras desde un asiento temprano se abren cerca del botón?',
+    o: ['A menudo actúas último después del flop', 'Los asientos tardíos reciben mejores cartas', 'Las ciegas deben igualar tu subida'],
+    x: 'Cerca del botón quedan pocos jugadores detrás y a menudo actúas último en cada calle después del flop.',
+    w: { b: 'Las cartas se reparten al azar en todos los asientos.', c: 'Las ciegas pueden retirarse, igualar o subir como quieran.' } });
+
+add('open-late-position', 1, 'truefalse', { ans: 't', sc: { position: 'BTN' } },
+  { p: 'If either blind calls your button open, you act last on the flop, turn and river.',
+    x: 'The button acts after both blinds on every street after the flop.' },
+  { p: 'Si cualquiera de las ciegas iguala tu apertura desde el botón, actúas último en el flop, el turn y el river.',
+    x: 'El botón actúa después de las dos ciegas en cada calle después del flop.' });
+
+add('open-late-position', 2, 'choice', { ans: 'a' },
+  { p: 'What is a steal?',
+    o: ['A late-position raise made mainly to win the blinds', 'An early raise with pocket aces', 'A call to see a cheap flop'],
+    x: 'A steal is a raise from a late seat, such as the cutoff or button, whose main goal is to pick up the blinds.',
+    w: { b: 'A steal comes from a late seat and aims at the blinds, not at playing a premium hand.', c: 'A steal is a raise, not a call.' } },
+  { p: '¿Qué es un robo de ciegas?',
+    o: ['Una subida desde posición tardía para ganar las ciegas', 'Una subida temprana con un par de ases', 'Un call para ver un flop barato'],
+    x: 'Un robo es una subida desde un asiento tardío, como el cutoff o el botón, cuyo objetivo principal es llevarse las ciegas.',
+    w: { b: 'Un robo sale de un asiento tardío y apunta a las ciegas, no a jugar una mano premium.', c: 'Un robo es una subida, no un call.' } });
+
+add('open-late-position', 3, 'multi', { ans: ['a', 'b', 'c'], sc: { position: 'CO' } },
+  { p: 'Everyone folds to you in the cutoff. Tap every hand in the cutoff list.',
+    o: ['K5s', '22', 'A9o', 'A8o', 'K4s'],
+    x: 'The cutoff opens all pairs, suited kings down to K5s, and offsuit aces down to A9o.',
+    w: { d: 'Offsuit aces stop at A9o in the cutoff.', e: 'Suited kings stop at K5s in the cutoff.' } },
+  { p: 'Todos se retiran hasta ti en el cutoff. Toca cada mano de la lista del cutoff.',
+    o: ['K5s', '22', 'A9o', 'A8o', 'K4s'],
+    x: 'El cutoff abre todos los pares, los reyes suited hasta K5s y los ases offsuit hasta A9o.',
+    w: { d: 'Los ases offsuit llegan solo hasta A9o en el cutoff.', e: 'Los reyes suited llegan solo hasta K5s en el cutoff.' } });
+
 add('open-late-position', 4, 'multi', { ans: ['a', 'b', 'c'] },
   { p: 'Tap every hand in the full button opening range.',
     o: ['Q4s', 'K9o', 'A2o', 'J5s', 'K8o', '63s'],
@@ -683,6 +947,22 @@ add('open-late-position', 8, 'order', { ans: ['c', 'a', 'd', 'b'], sc: { positio
 
 // ─── Lesson 3.2.5: Open-Raise Sizing ──────────────────────────────────────
 
+add('opening-size', 1, 'truefalse', { ans: 'f' },
+  { p: 'Raising 2BB with 88 but 6BB with pocket aces is a good way to hide your hand.',
+    x: 'Changing your size with hand strength is a sizing tell: alert players fold to your big raises and attack your small ones. Use the same size with every hand.' },
+  { p: 'Subir 2BB con 88 pero 6BB con un par de ases es una buena manera de esconder tu mano.',
+    x: 'Cambiar el tamaño según la fuerza de la mano es una pista de tamaño: los jugadores atentos se retiran ante tus subidas grandes y atacan las pequeñas. Usa el mismo tamaño con todas las manos.' });
+
+add('opening-size', 5, 'choice', { ans: 'a', sc: { position: 'SB' } },
+  { p: 'Everyone folds to you in the small blind, you raise and the big blind calls. Who acts first on the flop?',
+    o: ['You, in the small blind', 'The big blind'],
+    x: 'The small blind acts first on every street after the flop, which is why it plays the hand out of position.',
+    w: { b: 'The big blind acts after the small blind on every street after the flop.' } },
+  { p: 'Todos se retiran hasta ti en la ciega pequeña, subes y la ciega grande iguala. ¿Quién actúa primero en el flop?',
+    o: ['Tú, en la ciega pequeña', 'La ciega grande'],
+    x: 'La ciega pequeña actúa primero en cada calle después del flop, por eso juega la mano fuera de posición.',
+    w: { b: 'La ciega grande actúa después de la ciega pequeña en cada calle después del flop.' } });
+
 add('opening-size', 0, 'choice', { ans: 'a' },
   { p: 'Blinds are 5 and 10. A raise to 25 is how many big blinds?',
     o: ['2.5BB', '25BB', '5BB', '1.5BB'],
@@ -704,22 +984,22 @@ add('opening-size', 2, 'scenario', { ans: 'a', sc: { position: 'SB', heroCards: 
     w: { b: '2.5BB es el estándar en todos los asientos salvo la ciega pequeña.', d: 'Mucho más que el estándar; arriesga demasiado con todo tu rango.' } });
 
 add('opening-size', 3, 'choice', { ans: 'b' },
-  { p: 'Live 1/3 cash game, everyone folds to you. Which open fits the live standard?',
+  { p: 'Live cash game with blinds of 1 and 3, everyone folds to you. Which open fits the live standard?',
     o: ['Raise to 5', 'Raise to 10', 'Raise to 25'],
-    x: 'Live players call wider, so open 3BB to 4BB: 9 to 12 chips at 1/3 blinds. A raise to 10 fits.',
+    x: 'Live players call wider, so open 3BB to 4BB: 9 to 12 chips with blinds of 1 and 3. A raise to 10 fits.',
     w: { a: '5 chips is under 2BB, far too cheap for a live table.', c: '25 chips is over 8BB, well beyond the live standard.' } },
-  { p: 'Partida de cash en vivo 1/3, todos se retiran hasta ti. ¿Qué apertura encaja con el estándar en vivo?',
+  { p: 'Partida de cash en vivo con ciegas de 1 y 3, todos se retiran hasta ti. ¿Qué apertura encaja con el estándar en vivo?',
     o: ['Subir a 5', 'Subir a 10', 'Subir a 25'],
-    x: 'Los jugadores en vivo igualan más, así que abre de 3BB a 4BB: de 9 a 12 fichas con ciegas de 1/3. Subir a 10 encaja.',
+    x: 'Los jugadores en vivo igualan más, así que abre de 3BB a 4BB: de 9 a 12 fichas con ciegas de 1 y 3. Subir a 10 encaja.',
     w: { a: '5 fichas no llega a 2BB, demasiado barato para una mesa en vivo.', c: '25 fichas son más de 8BB, muy por encima del estándar en vivo.' } });
 
 add('opening-size', 4, 'scenario', { ans: 'a', sc: { position: 'BTN', heroCards: ['Ad', 'Qc'] } },
-  { p: 'Live 1/2, two players limp to you on the button. What isolation raise?',
+  { p: 'Live game with blinds of 1 and 2: two players limp to you on the button. What isolation raise?',
     o: ['10 to 12 chips', '6 to 8 chips', '12 to 14 chips', '4 chips'],
     n: 'You are in position.',
     x: 'Standard open (6 to 8) plus 1BB per limper (4) gives 10 to 12 chips in position.',
     w: { b: 'That ignores the two limpers; add 2 chips for each.', c: 'The extra 2 chips are only for when you are out of position.', d: '4 chips is a minimum raise that invites everyone in.' } },
-  { p: 'En vivo 1/2, dos jugadores entran de limp hasta ti en el botón. ¿Qué subida de aislamiento?',
+  { p: 'En vivo con ciegas de 1 y 2, dos jugadores entran de limp hasta ti en el botón. ¿Qué subida de aislamiento?',
     o: ['10 a 12 fichas', '6 a 8 fichas', '12 a 14 fichas', '4 fichas'],
     n: 'Estás en posición.',
     x: 'La apertura estándar (6 a 8) más 1BB por limper (4) da de 10 a 12 fichas en posición.',
@@ -762,6 +1042,36 @@ add('opening-size', 9, 'choice', { ans: 'a' },
     w: { b: 'Una cantidad poco clara puede interpretarse distinto a lo que querías; di el total.', c: 'Tres fichas son 1.5BB, no 3BB.', d: 'Subir seis más daría 8 fichas, no 6.' } });
 
 // ─── Lesson 3.3.1: Facing A Raise, The Gap Concept ────────────────────────
+
+add('face-an-opening-raise', 0, 'multi', { ans: ['a', 'b'] },
+  { p: 'Someone raises before you. Tap the two questions to ask before you call.',
+    o: ['How do my cards compare with the hands they might hold?', 'Who can still act after me?', 'Did I win the last pot?'],
+    x: 'A raise shows strength, so compare your cards with the raiser’s likely hands and check who can still act behind you.',
+    w: { c: 'The last pot has no effect on this decision.' } },
+  { p: 'Alguien sube antes que tú. Toca las dos preguntas que debes hacerte antes de igualar.',
+    o: ['¿Cómo se comparan mis cartas con las manos que puede tener?', '¿Quién puede actuar aún después de mí?', '¿Gané el bote anterior?'],
+    x: 'Una subida muestra fuerza, así que compara tus cartas con las manos probables de quien sube y mira quién puede actuar aún detrás de ti.',
+    w: { c: 'El bote anterior no influye en esta decisión.' } });
+
+add('face-an-opening-raise', 1, 'scenario', { ans: 'a', sc: { position: 'CO', heroCards: ['Ad', 'Tc'] } },
+  { p: 'Under the gun opens to 2.5BB. You are in the cutoff with A♦ T♣. What is your play?',
+    o: ['Fold', 'Call', 'Re-raise'],
+    x: 'You would open this hand when folded to you, but against a tight early raise it is usually behind, so you fold.',
+    w: { b: 'The same hand you would open is too weak to call a tight early raise.', c: 'A re-raise puts many chips in with a hand that is usually behind a tight early range.' } },
+  { p: 'Under the gun abre a 2.5BB. Estás en el cutoff con A♦ T♣. ¿Qué haces?',
+    o: ['Retirarte', 'Igualar', 'Resubir'],
+    x: 'Abrirías esta mano si todos se retiran hasta ti, pero contra una subida temprana y ajustada suele ir por detrás, así que te retiras.',
+    w: { b: 'La misma mano que abrirías es demasiado débil para igualar una subida temprana y ajustada.', c: 'Resubir pone muchas fichas con una mano que suele ir por detrás de un rango temprano y ajustado.' } });
+
+add('face-an-opening-raise', 2, 'choice', { ans: 'a' },
+  { p: 'Outside the blinds you face a 3BB open. The pot before your call is 4.5BB (0.5 + 1 + 3). What equity do you need to call?',
+    o: ['40%', '38.5%', '66.7%'],
+    x: 'You call 3BB and the pot after your call is 4.5 + 3 = 7.5BB, so 3 / 7.5 = 40%.',
+    w: { b: '38.5% is the price against a 2.5BB open.', c: '3 / 4.5 leaves your own call out of the pot after your call.' } },
+  { p: 'Fuera de las ciegas enfrentas una apertura de 3BB. El bote antes de tu call es de 4.5BB (0.5 + 1 + 3). ¿Qué equity necesitas para igualar?',
+    o: ['40%', '38.5%', '66.7%'],
+    x: 'Igualas 3BB y el bote después de tu call es 4.5 + 3 = 7.5BB, así que 3 / 7.5 = 40%.',
+    w: { b: 'El 38.5% es el precio contra una apertura de 2.5BB.', c: '3 / 4.5 deja tu propio call fuera del bote después de tu call.' } });
 
 add('face-an-opening-raise', 3, 'truefalse', { ans: 'f' },
   { p: 'After you call a raise preflop, you can still win the pot right there if the raiser folds.',
@@ -842,6 +1152,26 @@ add('face-an-opening-raise', 10, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['
 
 // ─── Lesson 3.3.2: The 3-Bet ──────────────────────────────────────────────
 
+add('understand-a-re-raise', 1, 'choice', { ans: 'a' },
+  { p: 'What is the main reason to 3-bet?',
+    o: ['Value: more chips go in while you are usually ahead', 'To see the flop more cheaply', 'To make the opener fold every hand'],
+    x: 'Your primary 3-bets are value hands: you build the pot while your hand is usually the best one.',
+    w: { b: 'A 3-bet makes the pot bigger, not cheaper.', c: 'With value hands you are happy when the opener calls.' } },
+  { p: '¿Cuál es la razón principal para hacer un 3-bet?',
+    o: ['Valor: entran más fichas cuando sueles ir por delante', 'Ver el flop más barato', 'Que quien abrió se retire con cualquier mano'],
+    x: 'Tus 3-bets principales son manos de valor: construyes el bote mientras tu mano suele ser la mejor.',
+    w: { b: 'Un 3-bet hace el bote más grande, no más barato.', c: 'Con manos de valor te alegra que quien abrió iguale.' } });
+
+add('understand-a-re-raise', 2, 'choice', { ans: 'a' },
+  { p: 'A player opens to 3BB and you 3-bet in position. What size fits the 3x rule?',
+    o: ['9BB', '6BB', '15BB', '3BB'],
+    x: 'In position, 3-bet to about three times the open: 3 × 3BB = 9BB.',
+    w: { b: '6BB is only twice the open, a cheap price for the opener.', c: '15BB is five times the open, far more than the standard.', d: '3BB just matches the open; that is a call, not a 3-bet.' } },
+  { p: 'Un jugador abre a 3BB y haces un 3-bet en posición. ¿Qué tamaño encaja con la regla de 3x?',
+    o: ['9BB', '6BB', '15BB', '3BB'],
+    x: 'En posición, haz el 3-bet a unas tres veces la apertura: 3 × 3BB = 9BB.',
+    w: { b: '6BB es solo el doble de la apertura, un precio barato para quien abrió.', c: '15BB es cinco veces la apertura, mucho más que el estándar.', d: '3BB solo iguala la apertura; eso es un call, no un 3-bet.' } });
+
 add('understand-a-re-raise', 0, 'choice', { ans: 'a' },
   { p: 'A player opens with a raise and you raise again. What is your raise called?',
     o: ['A three-bet', 'A four-bet', 'An isolation raise', 'A cold call'],
@@ -919,6 +1249,32 @@ add('understand-a-re-raise', 9, 'order', { ans: ['c', 'a', 'b'], sc: { heroCards
     x: 'La ciega grande pone 2, quien abre sube a 6 y tu resubida a 18 con ases es el three-bet.' });
 
 // ─── Lesson 3.3.3: Defending The Big Blind ────────────────────────────────
+
+add('defend-the-big-blind', 1, 'choice', { ans: 'a', sc: { position: 'BB' } },
+  { p: 'How much has the big blind already put in the pot before anyone acts?',
+    o: ['1BB', '0.5BB', 'Nothing'],
+    x: 'The big blind posts a forced 1BB before the cards are dealt, and that money already in the pot is the start of its discount.',
+    w: { b: '0.5BB is the small blind.', c: 'The big blind is a forced bet posted before the deal.' } },
+  { p: '¿Cuánto ha puesto ya la ciega grande en el bote antes de que nadie actúe?',
+    o: ['1BB', '0.5BB', 'Nada'],
+    x: 'La ciega grande pone 1BB obligatoria antes de repartir, y ese dinero que ya está en el bote es el comienzo de su descuento.',
+    w: { b: '0.5BB es la ciega pequeña.', c: 'La ciega grande es una apuesta obligatoria que se pone antes del reparto.' } });
+
+add('defend-the-big-blind', 2, 'choice', { ans: 'a', sc: { position: 'BB' } },
+  { p: 'In the big blind you face a 3BB open and call 2BB more. The pot after your call is 6.5BB. What equity do you need?',
+    o: ['30.8%', '27.3%', '46.2%'],
+    x: 'You pay only the 2BB you have not posted: 2 / 6.5 = 30.8%.',
+    w: { b: '27.3% is the price against a 2.5BB open.', c: '3 / 6.5 forgets that 1BB of the call is already in the pot.' } },
+  { p: 'En la ciega grande enfrentas una apertura de 3BB e igualas 2BB más. El bote después de tu call es de 6.5BB. ¿Qué equity necesitas?',
+    o: ['30.8%', '27.3%', '46.2%'],
+    x: 'Solo pagas las 2BB que aún no pusiste: 2 / 6.5 = 30.8%.',
+    w: { b: 'El 27.3% es el precio contra una apertura de 2.5BB.', c: '3 / 6.5 olvida que 1BB del call ya está en el bote.' } });
+
+add('defend-the-big-blind', 6, 'truefalse', { ans: 't', sc: { position: 'BB' } },
+  { p: 'Because you act first after the flop, the big blind wins less often than its raw equity suggests.',
+    x: 'Out of position you see fewer cheap cards and fold some hands that would have won, so you keep less of your equity.' },
+  { p: 'Como actúas primero después del flop, la ciega grande gana menos de lo que sugiere su equity pura.',
+    x: 'Fuera de posición ves menos cartas baratas y tiras algunas manos que habrían ganado, así que conservas menos de tu equity.' });
 
 add('defend-the-big-blind', 0, 'scenario', { ans: 'a', sc: { position: 'BB', heroCards: ['8s', '7s'] } },
   { p: 'Blinds are 1 and 2. The button raises to 6. How many more chips do you need to call?',
@@ -1008,6 +1364,26 @@ add('defend-the-big-blind', 11, 'multi', { ans: ['a', 'b'], sc: { position: 'BB'
 
 // ─── Lesson 3.3.4: The Squeeze ────────────────────────────────────────────
 
+add('raise-after-raise-and-call', 1, 'choice', { ans: 'a' },
+  { p: 'The hijack opens to 3BB and the cutoff calls. Counting the blinds, how much is in the pot when it reaches you?',
+    o: ['7.5BB', '6BB', '4.5BB', '9BB'],
+    x: 'Add both bets and the blinds: 3 + 3 + 1.5 = 7.5BB of dead money in the middle.',
+    w: { b: '6BB leaves out the 1.5BB already in the blinds.', c: '4.5BB counts only one of the two 3BB bets.', d: '9BB counts the 1.5BB of blinds twice.' } },
+  { p: 'El hijack abre a 3BB y el cutoff iguala. Contando las ciegas, ¿cuánto hay en el bote cuando llega a ti?',
+    o: ['7.5BB', '6BB', '4.5BB', '9BB'],
+    x: 'Suma las dos apuestas y las ciegas: 3 + 3 + 1.5 = 7.5BB de dinero muerto en el centro.',
+    w: { b: '6BB deja fuera las 1.5BB que ya están en las ciegas.', c: '4.5BB cuenta solo una de las dos apuestas de 3BB.', d: '9BB cuenta dos veces las 1.5BB de las ciegas.' } });
+
+add('raise-after-raise-and-call', 2, 'choice', { ans: 'a' },
+  { p: 'Why is the cutoff’s flat-call usually capped?',
+    o: ['Most players would 3-bet AA, KK, QQ and AK', 'The cutoff has fewer chips', 'The cutoff can no longer raise in this hand'],
+    x: 'Capped means the very best hands are usually missing from the range, because most players re-raise them.',
+    w: { b: 'Capped describes the range of hands, not the stack.', c: 'The cutoff can still raise later; capped only means the strongest hands are rarely there.' } },
+  { p: '¿Por qué el call del cutoff suele estar limitado?',
+    o: ['La mayoría haría 3-bet con AA, KK, QQ y AK', 'El cutoff tiene menos fichas', 'El cutoff ya no puede subir en esta mano'],
+    x: 'Limitado significa que las mejores manos suelen faltar en el rango, porque la mayoría de jugadores las resube.',
+    w: { b: 'Limitado describe el rango de manos, no el stack.', c: 'El cutoff aún puede subir más adelante; limitado solo significa que las manos más fuertes rara vez están ahí.' } });
+
 add('raise-after-raise-and-call', 0, 'choice', { ans: 'a' },
   { p: 'One player opens, another calls, and then you re-raise. What is this play called?',
     o: ['A squeeze', 'A four-bet', 'An isolation raise', 'A cold call'],
@@ -1025,12 +1401,12 @@ add('raise-after-raise-and-call', 3, 'truefalse', { ans: 't' },
     x: 'Quien igualó está limitado y quien abrió queda atrapado en medio, así que ambos se retiran más a menudo.' });
 
 add('raise-after-raise-and-call', 4, 'scenario', { ans: 'a', sc: { position: 'BTN' } },
-  { p: 'The cutoff opens to 2.5BB and one player calls. You squeeze on the button. What size?',
+  { p: 'The hijack opens to 2.5BB and the cutoff calls. You squeeze on the button. What size?',
     o: ['About 10-11BB', 'About 12-13BB', 'About 5BB', 'About 25BB'],
     n: 'You will be in position.',
     x: 'Squeeze to the standard 3-bet plus 2BB to 3BB per caller: about 10BB to 11BB in position.',
     w: { b: 'About 12BB to 13BB is the out-of-position size.', c: 'Too small: the caller and opener get a cheap price.', d: 'Far larger than the formula calls for.' } },
-  { p: 'El cutoff abre a 2.5BB y un jugador iguala. Haces squeeze en el botón. ¿Qué tamaño?',
+  { p: 'El hijack abre a 2.5BB y el cutoff iguala. Haces squeeze en el botón. ¿Qué tamaño?',
     o: ['Cerca de 10-11BB', 'Cerca de 12-13BB', 'Cerca de 5BB', 'Cerca de 25BB'],
     n: 'Estarás en posición.',
     x: 'Haz squeeze al 3-bet estándar más 2BB a 3BB por cada call: cerca de 10BB a 11BB en posición.',
@@ -1093,6 +1469,26 @@ add('raise-after-raise-and-call', 10, 'choice', { ans: 'a' },
     x: 'Tu squeeze pone un precio nuevo delante de ambos jugadores, así que quien abrió y quien igualó tienen que decidir.' });
 
 // ─── Lesson 3.3.5: Cold-Calling And The Small Blind ───────────────────────
+
+add('think-before-calling', 1, 'choice', { ans: 'a' },
+  { p: 'Which seat is the worst one to cold-call a raise from?',
+    o: ['The small blind', 'The button', 'The big blind'],
+    x: 'The small blind gets only a small discount, does not close the action and plays the rest of the hand out of position.',
+    w: { b: 'The button acts last after the flop, the best seat for playing a pot.', c: 'The big blind gets the biggest discount and closes the action.' } },
+  { p: '¿Cuál es el peor asiento para igualar una subida en frío?',
+    o: ['La ciega pequeña', 'El botón', 'La ciega grande'],
+    x: 'La ciega pequeña recibe solo un pequeño descuento, no cierra la acción y juega el resto de la mano fuera de posición.',
+    w: { b: 'El botón actúa último después del flop, el mejor asiento para jugar un bote.', c: 'La ciega grande recibe el mayor descuento y cierra la acción.' } });
+
+add('think-before-calling', 2, 'choice', { ans: 'a', sc: { position: 'SB' } },
+  { p: 'The cutoff raises, the button folds and you call from the small blind. Who can still squeeze behind you?',
+    o: ['The big blind', 'The button', 'Nobody'],
+    x: 'The big blind still acts after you before the flop and can squeeze or call cheaply.',
+    w: { b: 'The button folded, so it is out of the hand.', c: 'The big blind still has a decision after your call.' } },
+  { p: 'El cutoff sube, el botón se retira e igualas desde la ciega pequeña. ¿Quién puede hacer squeeze detrás de ti?',
+    o: ['La ciega grande', 'El botón', 'Nadie'],
+    x: 'La ciega grande actúa después de ti antes del flop y puede hacer squeeze o igualar barato.',
+    w: { b: 'El botón se retiró, así que está fuera de la mano.', c: 'La ciega grande aún tiene una decisión después de tu call.' } });
 
 add('think-before-calling', 0, 'truefalse', { ans: 'f' },
   { p: 'When you call a raise with players still behind you, the price to see the flop is locked in.',
@@ -1159,6 +1555,36 @@ add('think-before-calling', 8, 'order', { ans: ['b', 'c', 'a'], sc: { position: 
     x: 'Tu call no cierra la acción: la ciega grande todavía habla y puede subir, así que el precio del flop no está garantizado.' });
 
 // ─── Lesson 3.4.1: Counting Outs ──────────────────────────────────────────
+
+add('count-helpful-cards', 0, 'multi', { ans: ['a', 'b'], sc: { heroCards: ['Ah', '4h'], board: ['Kh', '8h', '2s'] }, cards: [['Qh'], ['5h'], ['Qs'], ['4d']] },
+  { p: 'Tap every turn card that is an out for your flush.',
+    o: ['Queen of hearts', 'Five of hearts', 'Queen of spades', 'Four of diamonds'],
+    x: 'Any unseen heart completes your ace-high flush, and nine hearts are still unseen.',
+    w: { c: 'The queen of spades is the wrong suit for your flush.', d: 'A four only pairs your small card, which rarely wins.' } },
+  { p: 'Toca cada carta del turn que es un out para tu color.',
+    o: ['Reina de corazones', 'Cinco de corazones', 'Reina de picas', 'Cuatro de diamantes'],
+    x: 'Cualquier corazón no visto completa tu color al as, y aún quedan nueve corazones sin ver.',
+    w: { c: 'La reina de picas es del palo equivocado para tu color.', d: 'Un cuatro solo empareja tu carta pequeña, que rara vez gana.' } });
+
+add('count-helpful-cards', 1, 'choice', { ans: 'a' },
+  { p: 'Which description fits an out?',
+    o: ['An unseen card that improves your hand to one you expect to win', 'Any card that is already on the board', 'A card in your opponent’s hand'],
+    x: 'An out is an unseen card that would turn your hand into one you expect to win.',
+    w: { b: 'Board cards are already seen, so they cannot be outs.', c: 'You cannot get a card from your opponent’s hand; outs come from the cards still to be dealt.' } },
+  { p: '¿Qué descripción encaja con un out?',
+    o: ['Una carta no vista que mejora tu mano a una que esperas que gane', 'Cualquier carta que ya está en el tablero', 'Una carta en la mano de tu rival'],
+    x: 'Un out es una carta no vista que convertiría tu mano en una que esperas que gane.',
+    w: { b: 'Las cartas del tablero ya están vistas, así que no pueden ser outs.', c: 'No puedes recibir una carta de la mano de tu rival; los outs vienen de las cartas que faltan por repartir.' } });
+
+add('count-helpful-cards', 2, 'choice', { ans: 'a' },
+  { p: 'After the river card is dealt you can see 7 cards. Using the same rule, how many cards are unseen?',
+    o: ['45', '46', '47', '52'],
+    x: 'Take the cards you can see away from 52: 52 − 7 = 45.',
+    w: { b: '46 is the turn count, when you can see 6 cards.', c: '47 is the flop count, when you can see 5 cards.', d: 'You must take away the cards you can see.' } },
+  { p: 'Cuando se reparte el river puedes ver 7 cartas. Con la misma regla, ¿cuántas cartas no has visto?',
+    o: ['45', '46', '47', '52'],
+    x: 'Resta de 52 las cartas que puedes ver: 52 − 7 = 45.',
+    w: { b: '46 es la cuenta del turn, cuando ves 6 cartas.', c: '47 es la cuenta del flop, cuando ves 5 cartas.', d: 'Debes restar las cartas que puedes ver.' } });
 
 add('count-helpful-cards', 3, 'scenario', { ans: 'a', sc: { heroCards: ['8c', '7d'], board: ['9h', '6s', '2c'] } },
   { p: 'You hold 8♣ 7♦ on 9♥ 6♠ 2♣. How many outs does your straight draw have?',
@@ -1245,6 +1671,16 @@ add('count-helpful-cards', 11, 'truefalse', { ans: 't', sc: { heroCards: ['Kh', 
 
 // ─── Lesson 3.4.2: The Rule Of 4 And 2 ────────────────────────────────────
 
+add('estimate-a-draw', 1, 'choice', { ans: 'a' },
+  { p: 'Why do players use the rule of 4 and 2 at the table instead of exact deck math?',
+    o: ['It is fast and lands within about two points', 'It is more exact than deck math', 'The rules of the game require it'],
+    x: 'Dividing by 47 or 46 is slow under a shot clock, and the rule of 4 and 2 stays within about two points for the common draws.',
+    w: { b: 'It is an estimate; the exact deck math is the true number.', c: 'It is only a mental shortcut that players choose to use.' } },
+  { p: '¿Por qué los jugadores usan la regla del 4 y del 2 en la mesa en lugar de la cuenta exacta de la baraja?',
+    o: ['Es rápida y queda a unos dos puntos', 'Es más exacta que la cuenta de la baraja', 'Las reglas del juego la exigen'],
+    x: 'Dividir entre 47 o 46 es lento con el reloj encima, y la regla del 4 y del 2 queda a unos dos puntos en los proyectos habituales.',
+    w: { b: 'Es una estimación; la cuenta exacta de la baraja es el número real.', c: 'Es solo un atajo mental que los jugadores eligen usar.' } });
+
 add('estimate-a-draw', 0, 'choice', { ans: 'a' },
   { p: 'You are all-in on the flop with an 8-out draw, so you will see both cards. Rough chance to hit?',
     o: ['About 32%', 'About 16%', 'About 8%', 'About 48%'],
@@ -1323,6 +1759,16 @@ add('estimate-a-draw', 8, 'scenario', { ans: 'a', sc: { heroCards: ['Ah', '7h'],
 
 // ─── Lesson 3.4.3: Pot Odds ───────────────────────────────────────────────
 
+add('price-of-a-call', 1, 'scenario', { ans: 'a', sc: { pot: 80, toCall: 40 } },
+  { p: 'The pot is 80 and the villain bets 40. What is the pot after your call?',
+    o: ['160', '120', '80', '200'],
+    x: 'Add the pot, the bet and your call: 80 + 40 + 40 = 160. Your price is 40 / 160 = 25%.',
+    w: { b: '120 leaves out your own call.', c: '80 is the pot before the bet.', d: 'Add the bet and your call once each: 80 + 40 + 40.' } },
+  { p: 'El bote es de 80 y el villano apuesta 40. ¿Cuánto es el bote después de tu call?',
+    o: ['160', '120', '80', '200'],
+    x: 'Suma el bote, la apuesta y tu call: 80 + 40 + 40 = 160. Tu precio es 40 / 160 = 25%.',
+    w: { b: '120 deja fuera tu propio call.', c: '80 es el bote antes de la apuesta.', d: 'Suma la apuesta y tu call una vez cada uno: 80 + 40 + 40.' } });
+
 add('price-of-a-call', 0, 'choice', { ans: 'a' },
   { p: 'The pot holds 50 including the bet and calling costs 25. How often must you win to break even?',
     o: ['33.3%', '50%', '25%', '20%'],
@@ -1334,32 +1780,32 @@ add('price-of-a-call', 0, 'choice', { ans: 'a' },
     w: { b: '25 / 50 deja tu propio call fuera del bote.', c: 'Suma primero tu call al bote: el bote final es 75.' } });
 
 add('price-of-a-call', 2, 'scenario', { ans: 'a', sc: { pot: 90, toCall: 30 } },
-  { p: 'The pot is 90 and the villain bets 30, a 1/3 pot bet. What equity do you need to call?',
+  { p: 'The pot is 90 and the villain bets 30, a bet of one third of the pot. What equity do you need to call?',
     o: ['20%', '25%', '33.3%', '28.6%'],
-    x: 'Call 30 into a final pot of 90 + 30 + 30 = 150: 30 / 150 = 20%, the 1/3 pot cheat number.',
-    w: { b: '25% is the price of a half-pot bet.', c: '33.3% is the price of a full-pot bet.', d: '28.6% is the price of a 2/3 pot bet.' } },
-  { p: 'El bote es de 90 y el villano apuesta 30, un 1/3 del bote. ¿Qué equity necesitas para igualar?',
+    x: 'Call 30 into a final pot of 90 + 30 + 30 = 150: 30 / 150 = 20%, the cheat number for one third of the pot.',
+    w: { b: '25% is the price of a half-pot bet.', c: '33.3% is the price of a full-pot bet.', d: '28.6% is the price of a bet of two thirds of the pot.' } },
+  { p: 'El bote es de 90 y el villano apuesta 30, un tercio del bote. ¿Qué equity necesitas para igualar?',
     o: ['20%', '25%', '33.3%', '28.6%'],
-    x: 'Igualas 30 en un bote final de 90 + 30 + 30 = 150: 30 / 150 = 20%, el número clave de 1/3 del bote.',
-    w: { b: 'El 25% es el precio de una apuesta de medio bote.', c: 'El 33.3% es el precio de una apuesta del tamaño del bote.', d: 'El 28.6% es el precio de una apuesta de 2/3 del bote.' } });
+    x: 'Igualas 30 en un bote final de 90 + 30 + 30 = 150: 30 / 150 = 20%, el número clave de un tercio del bote.',
+    w: { b: 'El 25% es el precio de una apuesta de medio bote.', c: 'El 33.3% es el precio de una apuesta del tamaño del bote.', d: 'El 28.6% es el precio de una apuesta de dos tercios del bote.' } });
 
 add('price-of-a-call', 3, 'order', { ans: ['c', 'a', 'b'] },
   { p: 'Order these bet sizes by the equity you need to call, lowest first.',
-    o: ['1/2 pot bet', '2/3 pot bet', '1/3 pot bet'],
-    x: 'A 1/3 pot bet needs 20%, a 1/2 pot bet 25% (1/4) and a 2/3 pot bet 28.6% (2/7).' },
+    o: ['Half-pot bet', 'Two-thirds-pot bet', 'One-third-pot bet'],
+    x: 'A bet of one third of the pot needs 20%, a half-pot bet 25% (1 in 4) and a bet of two thirds of the pot 28.6% (2 in 7).' },
   { p: 'Ordena estos tamaños de apuesta por la equity que necesitas para igualar, de menor a mayor.',
-    o: ['Apuesta de 1/2 del bote', 'Apuesta de 2/3 del bote', 'Apuesta de 1/3 del bote'],
-    x: 'Una apuesta de 1/3 del bote necesita 20%, una de 1/2 el 25% (1/4) y una de 2/3 el 28.6% (2/7).' });
+    o: ['Apuesta de medio bote', 'Apuesta de dos tercios del bote', 'Apuesta de un tercio del bote'],
+    x: 'Una apuesta de un tercio del bote necesita 20%, una de medio bote el 25% (1 de cada 4) y una de dos tercios el 28.6% (2 de cada 7).' });
 
 add('price-of-a-call', 4, 'scenario', { ans: 'a', sc: { pot: 60, toCall: 60 } },
   { p: 'On the river the pot is 60 and the villain bets 60, a full pot. What equity do you need to call?',
     o: ['33.3%', '50%', '25%', '28.6%'],
-    x: 'Call 60 into a final pot of 60 + 60 + 60 = 180: 60 / 180 = 1/3, or 33.3%.',
-    w: { b: '60 / 120 leaves your own call out of the final pot.', c: '25% is the half-pot price.', d: '28.6% is the 2/3 pot price.' } },
+    x: 'Call 60 into a final pot of 60 + 60 + 60 = 180: 60 / 180 = one third, or 33.3%.',
+    w: { b: '60 / 120 leaves your own call out of the final pot.', c: '25% is the half-pot price.', d: '28.6% is the price of a bet of two thirds of the pot.' } },
   { p: 'En el river el bote es de 60 y el villano apuesta 60, el tamaño del bote. ¿Qué equity necesitas para igualar?',
     o: ['33.3%', '50%', '25%', '28.6%'],
-    x: 'Igualas 60 en un bote final de 60 + 60 + 60 = 180: 60 / 180 = 1/3, es decir 33.3%.',
-    w: { b: '60 / 120 deja tu propio call fuera del bote final.', c: 'El 25% es el precio de medio bote.', d: 'El 28.6% es el precio de 2/3 del bote.' } });
+    x: 'Igualas 60 en un bote final de 60 + 60 + 60 = 180: 60 / 180 = un tercio, es decir 33.3%.',
+    w: { b: '60 / 120 deja tu propio call fuera del bote final.', c: 'El 25% es el precio de medio bote.', d: 'El 28.6% es el precio de una apuesta de dos tercios del bote.' } });
 
 add('price-of-a-call', 5, 'order', { ans: ['b', 'c', 'a'] },
   { p: 'Put the two-second pot-odds check in order.',
@@ -1373,11 +1819,11 @@ add('price-of-a-call', 6, 'scenario', { ans: 'a', sc: { heroCards: ['Qd', 'Jd'],
   { p: 'Turn: the pot is 100 and the villain bets 33. Your 9-out flush draw hits 19.6% of the time. What is your play?',
     o: ['Call: near break-even, implied odds help', 'Fold: you need 33.3%', 'Call: you are the favorite'],
     x: 'The price is 33 / 166 = 19.9%, almost exactly your 19.6%, so a few extra chips won when you hit make the call profitable.',
-    w: { b: '33.3% is the price of a full-pot bet; this is a 1/3 pot bet, about 20%.', c: 'You hit only about one time in five; the call works because the price is cheap.' } },
+    w: { b: '33.3% is the price of a full-pot bet; this bet is one third of the pot, about 20%.', c: 'You hit only about one time in five; the call works because the price is cheap.' } },
   { p: 'Turn: el bote es de 100 y el villano apuesta 33. Tu proyecto de color de 9 outs liga el 19.6% de las veces. ¿Qué haces?',
     o: ['Igualar: casi equilibrio, ayudan implícitas', 'Retirarte: necesitas 33.3%', 'Igualar: eres favorito'],
     x: 'El precio es 33 / 166 = 19.9%, casi exactamente tu 19.6%, así que unas pocas fichas extra ganadas cuando ligas hacen rentable el call.',
-    w: { b: 'El 33.3% es el precio de una apuesta del tamaño del bote; esta es de 1/3, cerca del 20%.', c: 'Ligas solo cerca de una vez de cada cinco; el call funciona porque el precio es barato.' } });
+    w: { b: 'El 33.3% es el precio de una apuesta del tamaño del bote; esta es de un tercio del bote, cerca del 20%.', c: 'Ligas solo cerca de una vez de cada cinco; el call funciona porque el precio es barato.' } });
 
 add('price-of-a-call', 7, 'scenario', { ans: 'a', sc: { heroCards: ['Qd', 'Jd'], board: ['Ad', '7d', '3c', '2s'], pot: 100, toCall: 100 } },
   { p: 'Same turn, but now the villain bets 100 into 100. Your flush draw still hits 19.6%. What is your play?',
@@ -1416,6 +1862,26 @@ add('price-of-a-call', 10, 'choice', { ans: 'a' },
     w: { b: '20 / 40 deja tu propio call fuera del bote final.' } });
 
 // ─── Lesson 3.4.4: Expected Value And Implied Odds ────────────────────────
+
+add('beyond-one-result', 1, 'choice', { ans: 'a' },
+  { p: 'A call wins chips on average over thousands of repeats, but it loses this time. What kind of decision is it?',
+    o: ['+EV', '-EV', 'A mistake'],
+    x: 'EV is the average result over many repeats, so a call that wins on average is +EV even when it loses today.',
+    w: { b: '-EV means it loses on average; this call wins on average.', c: 'One losing result does not make a +EV decision a mistake.' } },
+  { p: 'Un call gana fichas en promedio a lo largo de miles de repeticiones, pero esta vez pierde. ¿Qué tipo de decisión es?',
+    o: ['+EV', '-EV', 'Un error'],
+    x: 'El EV es el resultado promedio de muchas repeticiones, así que un call que gana en promedio es +EV aunque hoy pierda.',
+    w: { b: '-EV significa que pierde en promedio; este call gana en promedio.', c: 'Un resultado perdedor no convierte en error una decisión +EV.' } });
+
+add('beyond-one-result', 5, 'scenario', { ans: 'a', sc: { heroCards: ['5s', '5d'] } },
+  { p: 'Why can calling a 3BB raise with 5♠ 5♦ be profitable when you flop a set only about 1 time in 8.5?',
+    o: ['Implied odds: you win extra chips on later streets when you hit', 'Pocket fives are usually ahead', 'The price before the flop pays for it alone'],
+    x: 'When you do flop a set, you can win many more chips on later streets, and those future chips pay for the misses.',
+    w: { b: 'Small pairs often face higher cards and are not usually ahead after the flop.', c: 'The price alone is too high; the future chips are what make the call work.' } },
+  { p: '¿Por qué igualar una subida de 3BB con 5♠ 5♦ puede ser rentable si solo ligas un set en el flop cerca de 1 vez de cada 8.5?',
+    o: ['Probabilidades implícitas: ganas fichas extra en calles posteriores cuando ligas', 'Un par de cincos suele ir por delante', 'El precio antes del flop lo paga por sí solo'],
+    x: 'Cuando sí ligas un set en el flop, puedes ganar muchas más fichas en calles posteriores, y esas fichas futuras pagan las veces que fallas.',
+    w: { b: 'Los pares pequeños a menudo enfrentan cartas más altas y no suelen ir por delante después del flop.', c: 'El precio por sí solo es demasiado alto; las fichas futuras son las que hacen funcionar el call.' } });
 
 add('beyond-one-result', 0, 'choice', { ans: 'a' },
   { p: 'What does expected value describe?',
@@ -1492,6 +1958,24 @@ add('beyond-one-result', 9, 'truefalse', { ans: 'f' },
     x: 'Un call puede ser rentable en promedio aunque pierda esta mano en particular. Júzgalo anotando tanto las posibles ganancias como las pérdidas.' });
 
 // ─── Lesson 3.4.5: Stack-To-Pot Ratio ─────────────────────────────────────
+
+add('stacks-and-the-pot', 1, 'choice', { ans: 'a' },
+  { p: 'When do you measure the stack-to-pot ratio?',
+    o: ['When the flop arrives', 'Before the cards are dealt', 'On the river'],
+    x: 'SPR divides the smaller remaining stack by the pot when the flop arrives, after the preflop betting is done.',
+    w: { b: 'Before the deal no pot has been built yet.', c: 'By the river most of the betting is done; SPR is measured on the flop to plan every street.' } },
+  { p: '¿Cuándo mides la relación entre stack y bote?',
+    o: ['Cuando llega el flop', 'Antes de repartir las cartas', 'En el river'],
+    x: 'El SPR divide el stack restante más pequeño entre el bote cuando llega el flop, después de las apuestas antes del flop.',
+    w: { b: 'Antes del reparto aún no se ha formado ningún bote.', c: 'En el river ya pasaron casi todas las apuestas; el SPR se mide en el flop para planear cada calle.' } });
+
+add('stacks-and-the-pot', 2, 'order', { ans: ['c', 'a', 'b'] },
+  { p: 'With 100BB stacks, order these pots from the highest SPR to the lowest.',
+    o: ['A 3-bet pot', 'A 4-bet pot', 'A single-raised pot'],
+    x: 'Each extra raise grows the pot and shrinks the stacks: about 17.7 in a single-raised pot, 4.7 in a 3-bet pot and 1.5 in a 4-bet pot.' },
+  { p: 'Con stacks de 100BB, ordena estos botes del SPR más alto al más bajo.',
+    o: ['Un bote de 3-bet', 'Un bote de 4-bet', 'Un bote con una sola subida'],
+    x: 'Cada subida extra agranda el bote y achica los stacks: cerca de 17.7 en un bote con una sola subida, 4.7 en un bote de 3-bet y 1.5 en un bote de 4-bet.' });
 
 add('stacks-and-the-pot', 0, 'choice', { ans: 'a', sc: { pot: 30 } },
   { p: 'The pot is 30. One player has 90 behind and the other has 150. What is the stack-to-pot ratio?',

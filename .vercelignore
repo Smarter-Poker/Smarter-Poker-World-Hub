@@ -22,6 +22,12 @@ node_modules/
 /.npm-cache-temp/
 /.p3-shots/
 /solver-evidence/
+# Academy media production scripts (video renders, voice recordings) run in
+# GitHub Actions only; nothing in the app or build:vercel reads them.
+/scripts/academy-video/
+/scripts/academy-voice/
+/scripts/upload-academy-clips-to-storage.mjs
+/scripts/verify-academy-felt-mobile.mjs
 
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────
 # These subdirs contain scraper logs/evidence NOT imported by code

@@ -54,7 +54,7 @@ export const UNIT_D_LESSONS = {
         bullets: [
           'Body: faster heartbeat, clenched jaw, hot face, fidgeting.',
           'Thoughts: “I deserve this pot,” “I have to get it back,” “this guy again.”',
-          'Actions: calling faster, raising hands you would fold, wanting to rebuy at once.',
+          'Actions: calling faster, raising hands you would fold, wanting to buy more chips at once.',
         ],
       },
       {
@@ -116,7 +116,7 @@ export const UNIT_D_LESSONS = {
         heading: 'Fatigue Costs More Than You Notice',
         paragraphs: [
           'Late in a long session, players miss bet sizes, forget who raised and call out of habit. The hard part is that tired players also feel more sure of themselves.',
-          'Your results log from Unit A can show it: compare your results in the first hours of a session with the last hours. Many players find their worst decisions late at night.',
+          'Your results log from Unit A can show it. Compare your results in the first hours of a session with the last hours. Many players find their worst decisions late at night.',
         ],
       },
       {

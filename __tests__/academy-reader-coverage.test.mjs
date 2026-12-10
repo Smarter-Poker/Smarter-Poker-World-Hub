@@ -8,6 +8,7 @@ import { BILINGUAL_LINGO_MAP, getBilingualLingo } from '../src/content/academy/l
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { orderedPracticeOptions } from '../src/components/training/academy/practiceOrder.mjs';
 import { buildLessonReaderPages, readerPageNarration } from '../src/components/training/academy/lessonReaderPages.mjs';
+import { cardAccessibleName } from '../src/components/training/academy/cardAccessibleName.mjs';
 import { resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
 
 const lessons = Object.values(ALL_LESSON_CONTENT);
@@ -91,7 +92,7 @@ test('all introductions are illustrated, all dealt cards are legal, and narratio
       if (page.cards?.caption) assert.ok(narration.includes(page.cards.caption));
       for (const chip of page.chips || []) {
         assert.ok(narration.includes(String(chip.denomination)));
-        if (chip.count != null) assert.ok(narration.includes(chip.count + ' chips worth'));
+        if (chip.count != null) assert.ok(narration.includes(chip.count + (chip.count === 1 ? ' chip worth' : ' chips worth')));
       }
     }
   }
@@ -201,5 +202,41 @@ test('lesson 1 teaches only the deck, the deal and the best five, and course 1.2
   }
   for (const id of CARD_CLIP_LESSONS.slice(1)) for (const section of ALL_LESSON_CONTENT[id].sections) for (const clip of section.clips || []) {
     assert.ok(buildLessonReaderPages(ALL_LESSON_CONTENT[id]).some(page => page.videoId === clip.videoId), `${id}: clip ${clip.videoId} lost its page`);
+  }
+});
+
+// Hardening for the Academy audit (Dec 2026): the page text the voice reads,
+// and the compact activity card index that keeps the lesson page in budget.
+test('page narration reads card names in the course language, once per heading, with no doubled stops', async () => {
+  for (const lesson of lessons) {
+    for (const page of buildLessonReaderPages(lesson)) {
+      const en = readerPageNarration(page, 'en');
+      const es = readerPageNarration(page, 'es');
+      for (const text of [en, es]) assert.doesNotMatch(text, /\.\s*\./, `${lesson.id}: doubled stop in "${text.slice(0, 80)}"`);
+      const example = (page.examples || []).find(item => item.cards?.length);
+      if (example) {
+        assert.ok(en.includes(cardAccessibleName(example.cards[0])), `${lesson.id}: English card names`);
+        assert.ok(es.includes(cardAccessibleName(example.cards[0], undefined, 'es')), `${lesson.id}: Spanish card names in Spanish narration`);
+      }
+      const heading = String(page.topicHeading || page.title || '').replace(/\s+·\s+\d+\s+(?:Of|De)\s+\d+$/i, '').trim();
+      const core = heading.split(/[(:]/)[0].trim();
+      if (core.length > 3) {
+        const occurrences = en.toLowerCase().split(core.toLowerCase()).length - 1;
+        assert.ok(!en.toLowerCase().startsWith(core.toLowerCase() + '. ' + core.toLowerCase()), `${lesson.id}: heading read twice (${occurrences})`);
+      }
+      assert.doesNotMatch(en, /·\s*\d+\s+Of\s+\d+/, `${lesson.id}: page counter read aloud`);
+    }
+  }
+});
+
+test('the authored activity index stores each lesson\'s cards as one sorted string of valid codes', async () => {
+  const { AUTHORED_ACTIVITY_INDEX } = await import('../src/content/academy/activities/authoredActivityCards.mjs');
+  const entries = Object.entries(AUTHORED_ACTIVITY_INDEX);
+  assert.ok(entries.length >= 100, 'every Course 1 and Course 2 lesson is indexed');
+  for (const [key, entry] of entries) {
+    assert.equal(typeof entry.cards, 'string', `${key}: cards must be one string, not an array`);
+    assert.match(entry.cards, /^(?:[2-9TJQKA][cdhs])*$/, `${key}: invalid card code`);
+    const codes = entry.cards.match(/../g) || [];
+    assert.deepEqual(codes, [...new Set(codes)].sort(), `${key}: cards must be unique and sorted`);
   }
 });

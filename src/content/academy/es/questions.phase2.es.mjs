@@ -97,7 +97,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Un favorito que pierde al final frente a dos manos fuertes que chocan',
       d: 'Un call arriesgado frente a un farol que recibe call',
     },
-    explanation: 'En un cooler (como un set contra un set más alto, o reyes contra ases), los dos jugadores tienen manos muy fuertes y la mano que pierde no podía retirarse razonablemente. En un bad beat, un jugador metió las fichas siendo gran favorito (por ejemplo con 90% o más) y perdió por una carta afortunada en el turn o el river.',
+    explanation: 'En un cooler (como un set contra un set más alto, o reyes contra ases), los dos jugadores tienen manos muy fuertes y la mano que pierde no podía retirarse razonablemente. En un bad beat, un jugador metió las fichas siendo gran favorito (por ejemplo con 80% o más) y perdió por una carta afortunada en el turn o el river.',
   },
   'c21-q9': {
     prompt: '¿Qué tipo de jugador juega muy pocas manos y normalmente solo sube con manos fuertes?',
@@ -305,7 +305,7 @@ export const QUESTIONS_ES_PHASE_2 = Object.freeze({
       c: 'Decirle al ganador por qué igualar le bajó su rendimiento',
       d: 'Dejar pasar la mano y mantener la mesa acogedora',
     },
-    explanation: 'Regañar a los jugadores más flojos los ahuyenta o les enseña a jugar mejor, lo que hace la mesa menos divertida y el juego más difícil de ganar con el tiempo. Un simple “buena mano” mantiene el juego divertido y rentable.',
+    explanation: 'Regañar a los jugadores más flojos los ahuyenta o les enseña a jugar mejor, lo que hace la mesa menos divertida y el juego más difícil de ganar con el tiempo. Un simple “buena mano” mantiene el juego divertido y amistoso.',
   },
   'c23-q9': {
     prompt: '¿Qué hábito en la mesa mantiene un ritmo fluido y respetuoso en una sala de póker en vivo?',

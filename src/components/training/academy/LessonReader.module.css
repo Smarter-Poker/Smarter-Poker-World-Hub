@@ -163,6 +163,9 @@
   .reader[data-academy-reader] .answers button[data-training-raw-control] { font-size: var(--reader-copy); min-height: 3rem; }
   .turns { container-type: inline-size; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: .55rem; padding: .45rem 0 max(.45rem, env(safe-area-inset-bottom, 0px)); }
   .reader[data-academy-reader] .turns button[data-training-raw-control] { min-height: 3.1rem; font-size: clamp(1.12rem, 5vw, 1.45rem); padding-inline: clamp(2px, 1.4vw, 12px); overflow-wrap: normal; }
+  /* The last page names what the press does ("Complete & Next Lesson"), so it
+     gets a smaller size that fits two short lines on a phone. */
+  .reader[data-academy-reader] .turns button[data-training-raw-control][data-completion] { font-size: clamp(.95rem, 3.9vw, 1.2rem); line-height: 1.15; text-align: center; }
   .turns svg { flex: none; width: 1.2em; height: 1.2em; }
 }
 @media (max-width: 768px) and (min-height: 700px) and (orientation: portrait) {
