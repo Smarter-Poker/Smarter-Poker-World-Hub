@@ -213,3 +213,43 @@ lane).
   `cheerio` css-what chain, `@vercel/og` satori, `@tailwindcss/typography`
   postcss-selector-parser, `minimatch`, `filelist`): all need a major change or
   have no fix published.
+
+## Addendum: The Messenger Invoice Browser Check (PR #3829)
+
+The required check "Pre-Deploy Safety Checks" failed on the first run of the PR
+at `node scripts/ci/test-messenger-accounting-ui.mjs` with
+"TimeoutError: Waiting failed: 30000ms exceeded" from the `text` helper
+(line 57), called at line 72. Reproduced here with the system Chrome
+(158.0.8127.107) and puppeteer 25.19.0.
+
+Cause: line 71 selected the prefilled receipt amount with
+`fields[0].click({clickCount:3})` before typing the corrected amount.
+`clickCount` was a deprecated click option that puppeteer 24 still honoured
+(`cdp/Input.js`: `const { delay, count = 1, clickCount = count } = options`).
+Puppeteer 25 removed it and reads `count` only, so the call became a single
+click, the existing 250 was not selected, the typed 100 was inserted into it,
+and "Remaining After Correction: 150.00 Chips" (line 72) never appeared. The
+wait was correct; the input before it was wrong. No timeout was changed.
+
+Fix: `fields[0].click({count:3})`, the supported option (it also exists in 24).
+
+Sweep for the same class: the type declarations of 24.43.1 mark 22 members
+deprecated; four are absent from 25.19.0: `clickCount`, `isConnected`,
+`sameParty`, `product`. None of the 24 files in this repository that mention
+puppeteer uses any of the other three, and `clickCount` had this one use.
+
+Local results after the fix (system Chrome, `MESSENGER_UI_ROOT` scratch):
+
+- `scripts/ci/test-messenger-accounting-ui.mjs`: passed ("Real browser
+  components passed: outstanding invoices, two-tap mark paid, unknown-outcome
+  retry, invoice card, saved deletion/reopen, all six mobile/desktop designs.")
+- `scripts/ci/test-notice-payout-ui.mjs`: passed, unchanged.
+
+Those two are the only puppeteer callers in `build-safety-gate.yml`
+(lines 490 and 495). Run on Node 22.23.5 here; CI uses 24.12.0.
+
+Correction to the section above: the development script check there covered
+launch, evaluate and screenshot only, which is why it did not catch an input
+option. The puppeteer v25.0.0 release notes page could not be opened from this
+lane, so the removed-API list comes from comparing the two packages' type
+declarations, not from the changelog.
