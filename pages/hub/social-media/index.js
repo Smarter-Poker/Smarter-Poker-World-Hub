@@ -4950,10 +4950,10 @@ function SocialMediaPage() {
 
           // Fetch if this Commander already has a club page
           setMyPageLoading(true);
-          fetch(`/api/social/pages?linked_venue_id=${data.venue_id}`)
+          fetch(`/api/social/pages?linked_venue_id=${data.venue_id}`, { headers: getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {} })
             .then((r) => r.json())
             .then((json) => {
-              if (json.success && json.data && json.data.length > 0) {
+              if (json.success && json.data && json.data.length > 0 && !json.data[0].restricted) {
                 setMyClubPage(json.data[0]);
                 if (
                   typeof window !== 'undefined' &&
@@ -5001,7 +5001,9 @@ function SocialMediaPage() {
       const pageId = router.query.viewPage;
       (async () => {
         try {
-          const res = await fetch(`/api/social/pages?id=${pageId}`);
+          // A page that is not public is read only with the owner's token.
+          const viewToken = getAccessToken();
+          const res = await fetch(`/api/social/pages?id=${pageId}`, { headers: viewToken ? { Authorization: `Bearer ${viewToken}` } : {} });
           if (!res.ok) throw new Error(`Request failed (${res.status})`);
           const json = await res.json();
           if (json.success && json.data) {

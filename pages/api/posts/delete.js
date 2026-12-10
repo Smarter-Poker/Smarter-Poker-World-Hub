@@ -12,6 +12,21 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
+/**
+ * Is this storage path inside the given account's own folder?
+ * True only for <folder...>/<accountId>/<file>: the account id is one whole
+ * path segment with a file name after it. A path that is encoded, climbs
+ * ("..") or has an empty segment is never owned.
+ */
+function isOwnedStoragePath(path, accountId) {
+    if (typeof path !== 'string' || typeof accountId !== 'string' || !accountId) return false;
+    if (!path || path.includes('%') || path.includes('\\')) return false;
+    const segments = path.split('/');
+    if (segments.some(segment => segment === '' || segment === '.' || segment === '..')) return false;
+    const at = segments.indexOf(accountId);
+    return at !== -1 && at < segments.length - 1;
+}
+
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
@@ -85,9 +100,19 @@ export default async function handler(req, res) {
                   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
                   const BUCKET = 'social-media';
                   const publicPrefix = `${supabaseUrl}/storage/v1/object/public/${BUCKET}/`;
+                  // ONLY objects in the post author's own folder are removed
+                  // (2026-12-10, route audit WH-D4). media_urls is whatever the
+                  // author sent when the post was created, and nothing there
+                  // checks whose object a URL names. A post naming another
+                  // account's photo or video, then deleted, had that object
+                  // removed here by the service role. Uploads are always
+                  // stored under the uploader's account id
+                  // (<folder>/<account id>/<file>, pages/api/social/upload.js
+                  // and upload-url.js), so that folder is the ownership test.
                   const storagePaths = post.media_urls
                       .filter(url => typeof url === 'string' && url.startsWith(publicPrefix))
-                      .map(url => url.slice(publicPrefix.length).split('?')[0]); // strip query params
+                      .map(url => url.slice(publicPrefix.length).split('?')[0].split('#')[0]) // strip query params
+                      .filter(path => isOwnedStoragePath(path, post.author_id));
                   if (storagePaths.length > 0) {
                       const { error: storageErr } = await supabaseAdmin.storage
                           .from(BUCKET)

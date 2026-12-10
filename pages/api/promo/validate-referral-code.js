@@ -38,7 +38,7 @@ export default async function handler(req, res) {
       try {
           const query = getSupabase()
               .from('profiles')
-              .select('id, display_name, username, player_number');
+              .select('display_name, username, player_number');
           const { data, error } = await (isNumber
               ? query.eq('player_number', String(Number(raw)))
               : query.eq('referral_code', raw)
@@ -55,9 +55,13 @@ export default async function handler(req, res) {
               ? `${parts[0]} ${parts[parts.length - 1][0]}.`
               : parts[0];
 
+          // [2026-12-10] The referrer's account id is not returned. This route
+          // answers signed-out callers, and a player number (1 to 999999999)
+          // or a shared crew code was enough to read the account id behind
+          // it. Nothing needs it from here: the referral is settled by
+          // fn_settle_signup_referral from the referee's own record.
           return res.status(200).json({
               valid: true,
-              referrerId: data.id,
               playerNumber: data.player_number,
               referrerName: maskedName,
           });

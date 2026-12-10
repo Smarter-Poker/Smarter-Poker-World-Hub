@@ -203,7 +203,8 @@ test('LAW 1: the copyfit is wired into every page sheet and re-runs after fonts,
     }
     assert.match(cssSrc, /var\(--spm-fit, 1\)/);
     assert.match(rendererSrc, /className="spm-pullquote" data-spm-optional=/);
-    assert.match(rendererSrc, /data-spm-optional=\{i > 0 \? String\(10 \+ i\) : undefined\}/);
+    // Cards after the first may give way, except the ones a headline promises (magazine-promised-items).
+    assert.match(rendererSrc, /data-spm-optional=\{i > 0 && i >= kept \? String\(10 \+ i\) : undefined\}/);
 });
 
 test('LAW 2: a lead picture can shrink, so it never covers the headline under it', () => {

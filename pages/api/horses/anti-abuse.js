@@ -12,8 +12,8 @@
  * here, which was the inconsistency, not the intent.
  */
 import { withOperatorRoute } from '../../../src/lib/horses/operatorRoute.js';
-import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
-import { badRequest } from '../../../src/lib/horses/apiEnvelope.js';
+import { PERMISSIONS, hasPermission } from '../../../src/lib/horses/permissions.js';
+import { badRequest, forbidden } from '../../../src/lib/horses/apiEnvelope.js';
 import { runPaged } from '../../../src/lib/horses/paged.js';
 import { pageFor, shapeList } from '../../../src/lib/horses/listShape.js';
 import { enumOf } from '../../../src/lib/horses/validate.js';
@@ -68,7 +68,21 @@ export const spec = {
   limit: 'read',
 };
 
-export async function handle({ db, query, requestId }) {
+/**
+ * Two sections hold what another permission guards everywhere else in the
+ * console (2026-12-10, lane WH-D5): the admin audit log (audit.read on
+ * operator-admin and stable-admin) and the diamond ledger totals with the
+ * largest balances (money.read on the economy and mint routes). players.read
+ * admitted both here, so a role without money.read read money figures through
+ * this route. Asked for by name without the permission, the section is
+ * refused; under "all" it is left out and named in `withheldSections`.
+ */
+const SECTION_EXTRA_PERMISSION = Object.freeze({
+  audit: PERMISSIONS.AUDIT_READ,
+  economy: PERMISSIONS.MONEY_READ,
+});
+
+export async function handle({ db, op, query, requestId }) {
   // ?section=bogus used to fall through every branch and return
   // { success: true } with no keys, so every panel rendered empty and the
   // operator had no way to tell a typo from a quiet platform.
@@ -77,6 +91,14 @@ export async function handle({ db, query, requestId }) {
 
   // Two independent lists, two independent pagers: `abuseLimit`/`abuseOffset`
   // and `auditLimit`/`auditOffset`, each falling back to the shared params.
+  const withheldSections = Object.entries(SECTION_EXTRA_PERMISSION)
+    .filter(([, permission]) => !hasPermission(op?.permissions, permission))
+    .map(([name]) => name);
+  if (withheldSections.includes(section)) {
+    throw forbidden('Permission Required: ' + SECTION_EXTRA_PERMISSION[section], 'permission_denied');
+  }
+  const wants = (name) => (section === 'all' || section === name) && !withheldSections.includes(name);
+
   const abusePage = pageFor(query, 'abuse', ABUSE_PAGE);
   const auditPage = pageFor(query, 'audit', AUDIT_PAGE);
 
@@ -161,7 +183,7 @@ export async function handle({ db, query, requestId }) {
   }
 
   // -- ADMIN AUDIT LOG --
-  if (section === 'all' || section === 'audit') {
+  if (wants('audit')) {
     const auditRes = await runPaged(
       db.from('admin_audit_log').select('*', { count: 'exact' }).order('created_at', { ascending: false }),
       auditPage
@@ -174,7 +196,7 @@ export async function handle({ db, query, requestId }) {
   }
 
   // -- DIAMOND ECONOMY --
-  if (section === 'all' || section === 'economy') {
+  if (wants('economy')) {
     // Diamond source breakdown over a defined 30-day window. Previously this
     // pulled 5000 rows with NO order and NO window, so Postgres returned an
     // arbitrary 5000 rows and the breakdown described no particular period.
@@ -275,7 +297,7 @@ export async function handle({ db, query, requestId }) {
 
   // failedSources ships even when empty, so the UI can distinguish "nothing
   // failed" from "this route predates the field".
-  return { ...result, failedSources, pages, section };
+  return { ...result, failedSources, pages, section, withheldSections: section === 'all' ? withheldSections : [] };
 }
 
 export default withOperatorRoute(spec, handle);

@@ -710,6 +710,25 @@ async function sectionAuditTrail(db, query) {
 
 // -- WRITES ------------------------------------------------------------------
 
+/**
+ * The permissions `roleKey` confers that the operator does not hold. Empty
+ * means the grant stays inside the grantor's own set.
+ */
+async function permissionsAboveGrantor(db, op, roleKey) {
+  const { data, error } = await db
+    .from('ca_operator_role_permissions')
+    .select('permission')
+    .eq('role_key', roleKey);
+  if (error) {
+    console.error('[horses.operator-admin] role permissions unreadable, grant refused:', error.message);
+    throw new ApiError(503, 'The Role Could Not Be Checked, So Nothing Was Granted. Try Again', 'role_permissions_unavailable');
+  }
+  const stored = (data || []).map((row) => row?.permission).filter((value) => typeof value === 'string' && value);
+  const conferred = stored.length ? stored : permissionsForRole(roleKey);
+  const own = new Set(Array.isArray(op?.permissions) ? op.permissions : []);
+  return [...new Set(conferred)].filter((permission) => !own.has(permission)).sort();
+}
+
 async function grantRole(db, op, req, body) {
   const userId = uuid(body.userId);
   if (!userId) throw badRequest('Pick A Valid Operator');
@@ -732,6 +751,24 @@ async function grantRole(db, op, req, body) {
   // that the rule is a client-side nag.
   const reason = text(body.reason, { min: MIN_REASON_LENGTH, max: 500 });
   if (!reason) throw badRequest('Write A Reason Of At Least Ten Characters For This Grant');
+
+  // A GRANT CONFERS NO MORE THAN THE GRANTOR HOLDS (2026-12-10, lane WH-D5).
+  // admin.manage admitted the caller, and nothing compared the role being
+  // handed out with the caller's own permissions. An account can hold
+  // admin.manage without holding the rest: fn_ca_operator_permissions keeps
+  // admin.manage on a legacy profile role that enforcement has narrowed to
+  // its grants (the recovery hatch), so a legacy admin narrowed to read_only
+  // could grant itself owner and with it money.write, gdpr.erase and
+  // sql.execute. The role's permissions are read from the same table the
+  // grant will confer them from; the code vocabulary answers only when that
+  // table holds no row for the role. A read that fails refuses the grant.
+  const missing = await permissionsAboveGrantor(db, op, roleKey);
+  if (missing.length) {
+    throw forbidden(
+      `That Role Carries Permissions You Do Not Hold: ${missing.join(', ')}`,
+      'grant_above_own_permissions'
+    );
+  }
 
   const { data, error } = await db.rpc('fn_ca_operator_grant', {
     p_user_id: userId,

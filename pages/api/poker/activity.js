@@ -2,6 +2,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -55,9 +56,7 @@ try {
         // Require JWT auth for writes or admin secret
         // SECURITY: admin bypass only counts when ADMIN_ROUTE_SECRET is actually configured,
         // otherwise `undefined !== undefined` would treat every caller as an admin.
-        const adminSecret = req.headers['x-admin-secret'];
-        const envAdminSecret = process.env.ADMIN_ROUTE_SECRET;
-        const isAdmin = Boolean(envAdminSecret) && adminSecret === envAdminSecret;
+        const isAdmin = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
         // page_activity.user_id is `uuid NOT NULL`. This used to fall back to the
         // literal string 'admin', which Postgres rejects with 22P02
         // ("invalid input syntax for type uuid") — so the admin-secret path, the

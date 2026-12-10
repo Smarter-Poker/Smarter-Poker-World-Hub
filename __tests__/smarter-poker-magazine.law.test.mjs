@@ -2073,7 +2073,9 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     });
     assert.equal(pubRes.statusCode, 200);
     assert.ok(uploadedBytes > 25_000);
-    assert.equal(dbUpdatedPayload?.pdf_url, cachedPublicPdfUrl);
+    // The stored link carries a version (?v=), so a rebuilt PDF is never served from a stale browser or CDN copy.
+    assert.ok(String(dbUpdatedPayload?.pdf_url || '').startsWith(`${cachedPublicPdfUrl}?v=`), 'cached pdf_url is versioned');
+    assert.match(String(dbUpdatedPayload?.pdf_url), /\?v=\d+$/);
 
     // Subsequent published request redirects (302) to cached magazine-assets PDF URL
     const cachedRes = await callPdfApi({
@@ -2881,7 +2883,7 @@ test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow o
 test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
     const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
     const css = read('src/components/magazine/magazine-print.css');
-    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered\}\s/, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered(?: \|\| keepCards > 0)?\}\s/, 'the coaching art is a fill figure when the column is numbered');
     assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
     assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
 });

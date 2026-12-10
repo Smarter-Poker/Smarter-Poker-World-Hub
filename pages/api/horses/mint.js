@@ -86,12 +86,13 @@ import {
   sourceCollector,
 } from '../../../src/lib/horses/listShape.js';
 import { uuid, enumOf, money2dp, text, searchTerm } from '../../../src/lib/horses/validate.js';
+import { MINT_SINGLE_OPERATION_CAPS } from '../../../src/lib/horses/mintCaps.js';
 
 /** Sanity ceilings for the pre-flight check only. The real caps live in
  *  ca_mint_policy (10,000,000 chips / 1,000,000 diamonds per operation by
  *  default, plus a rolling 24h ceiling) and fn_ca_mint refuses over them with
  *  a reason code this route translates; the database has the last word. */
-const CAPS = { chips: 1000000000, diamonds: 10000000 };
+const CAPS = MINT_SINGLE_OPERATION_CAPS;
 
 /** Dan's law, expressed as data. `chips` never reaches a person. */
 const ALLOWED_TARGETS = { chips: ['club', 'union'], diamonds: ['player'] };

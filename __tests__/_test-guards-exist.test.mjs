@@ -706,6 +706,11 @@ import './push-worker-device-receipt.test.mjs';
 import './admin-wrapper-requires-the-admin-role.law.test.mjs';
 // Unknown is refused (503) and identity comes from the verified token.
 import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+// 2026-12-10 (lane WH-D5): funding a club has the mint's single-operation
+// ceiling; the admin load test only targets this deployment; the one-time
+// content cleanup route is retired; no chat line is written at, or read back
+// from, an anonymous table.
+import './operator-console-bounds-and-anonymous-table-chat.test.mjs';
 
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.
@@ -914,11 +919,16 @@ const REQUIRED_TEST_FILES = [
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    '__tests__/magazine-editorial-gate.law.test.mjs',
+    '__tests__/magazine-promised-items.law.test.mjs',
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-reader-accessibility.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-pdf-photos.law.test.mjs',
     '__tests__/magazine-layout-pass4.law.test.mjs',
     '__tests__/magazine-benchmark-rules.law.test.mjs',
+    '__tests__/magazine-screen-images.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
@@ -1099,12 +1109,22 @@ import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
+// Magazine pass 5 (2026-12-10): editorial gate for pull quotes, captions, cover lines and contents deks.
+import './magazine-editorial-gate.law.test.mjs';
+// Magazine pass 5 (2026-12-10): a page prints every item its headline promises.
+import './magazine-promised-items.law.test.mjs';
 // Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
+// Magazine pass 5 (2026-12-10): reader accessibility (skip link, live spread label, focus ring, reduced motion).
+import './magazine-reader-accessibility.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+// Magazine pass 5 (2026-12-10): the PDF prints page photos at their own shape and ends copy on whole sentences.
+import './magazine-pdf-photos.law.test.mjs';
 import './magazine-layout-pass4.law.test.mjs';
 import './magazine-benchmark-rules.law.test.mjs';
+// Magazine pass 5 (2026-12-10): photos served as resized modern files, cover first.
+import './magazine-screen-images.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
@@ -1440,7 +1460,27 @@ import './indexing-webhook-needs-its-secret-on-every-deployment.test.mjs';
 import './og-cards-fetch-only-platform-image-hosts.test.mjs';
 // 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
 import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
+// 2026-12-10 (WH-D4 route audit, poker, training, promo): an operator write outside /api/admin and /api/horses needs the operator second factor.
+import './operator-writes-outside-the-console-need-the-second-factor.test.mjs';
+// 2026-12-10 (WH-D4): the five routes that pay a social reward ask for a proven mailbox, not account age alone.
+import './social-rewards-need-a-mailbox-proven-email.test.mjs';
+// 2026-12-10 (WH-D4): a promo code never pays more accounts than max_uses, and a VIP grant never shortens a membership.
+import './promo-code-cap-and-vip-date-hold-under-concurrency.test.mjs';
+// 2026-12-10 (WH-D4): three more machine secrets are compared in constant time.
+import './machine-secrets-are-compared-in-constant-time-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): public live game and referral answers carry no account id and no withheld address.
+import './public-answers-do-not-carry-account-ids-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): the venue review reward is paid by the capped award function, once per venue.
+import './venue-review-reward-goes-through-the-capped-award-function.test.mjs';
+// 2026-12-10 (WH-D4): deleting a post removes only storage objects in the author's own folder.
+import './deleting-a-post-removes-only-the-authors-own-media.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
+// 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
+import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
+import './social-pages-viewer-comes-from-the-token.test.mjs';
+import './no-credential-literals-in-the-tree.law.test.mjs';
+// 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
+import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -45,6 +45,8 @@ const GUARDED_DIRECTORIES = [
  */
 const TOMBSTONES = new Set([
   'pages/api/admin/exec-sql.js',
+  // Retired 2026-12-10 (lane WH-D5): a one-time content deletion tool nothing called.
+  'pages/api/admin/emergency-cleanup.js',
   'pages/api/emergency/create-sports-table.js',
   ...readdirSync(join(ROOT, 'pages/api/debug')).map((file) => `pages/api/debug/${file}`),
 ]);

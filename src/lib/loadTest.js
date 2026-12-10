@@ -27,6 +27,9 @@ async function executeRequest(url, options = {}) {
                 ...options.headers,
             },
             body: options.body ? JSON.stringify(options.body) : undefined,
+            // 'manual' keeps a test on the address it was aimed at (the admin
+            // route passes it); the default follows redirects as before.
+            redirect: options.redirect || 'follow',
         });
         const duration = Date.now() - start;
         return {
@@ -65,6 +68,7 @@ export async function runLoadTest(config) {
         concurrency = 10,
         totalRequests = 100,
         rampUpMs = 1000,
+        redirect,
     } = config;
 
     const results = [];
@@ -85,7 +89,7 @@ export async function runLoadTest(config) {
         const batchPromises = [];
         for (let j = 0; j < batchSize; j++) {
             batchPromises.push(
-                executeRequest(url, { method, headers, body }).then(r => {
+                executeRequest(url, { method, headers, body, redirect }).then(r => {
                     completed++;
                     results.push(r);
                     return r;

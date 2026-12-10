@@ -1,6 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification } from '../../../src/lib/onesignal-server';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 // NOTE: onesignal-server is now a VAPID-backed compatibility shim. See that file.
 
 async function handler(req, res) {
@@ -19,8 +20,7 @@ async function handler(req, res) {
         console.warn('[late-reg-cron] CRON_SECRET is not configured - rejecting request');
         return res.status(500).json({ error: 'Server misconfigured' });
     }
-    const authHeader = req.headers.authorization;
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    if (!authorizedAlert(req, cronSecret)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 

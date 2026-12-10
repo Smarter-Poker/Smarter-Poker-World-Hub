@@ -290,6 +290,7 @@ jobs:
 
       - name: Poker Near Me Installed Collector Contracts
         run: |
+          python3 scripts/test_offline_test_network.py
           python3 scripts/test_scraper_data_truth.py
           python3 scripts/test_proxy_credentials.py
           python3 scripts/test_pnm_state_regulator_crosscheck.py

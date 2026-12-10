@@ -64,7 +64,7 @@ export default function ManageSocialPage() {
             const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pageId);
             const param = isUUID ? `id=${pageId}` : `slug=${pageId}`;
             const ownerToken = getAccessToken();
-            const res = await fetch(`/api/social/pages?${param}&user_id=${user.id}`, { headers: ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {} });
+            const res = await fetch(`/api/social/pages?${param}`, { headers: ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {} });
             if (!res.ok) throw new Error(`Request failed (${res.status})`);
             const json = await res.json();
             if (json.success && json.data) {

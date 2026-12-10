@@ -1,7 +1,6 @@
 {
   "pages/api/admin/check-notification-actors.js": 1,
   "pages/api/admin/diamond-liability.js": 1,
-  "pages/api/admin/emergency-cleanup.js": 2,
   "pages/api/admin/trivia-operations.js": 3,
   "pages/api/admin/venue-contributions.js": 1,
   "pages/api/admin/venue-integrity.js": 1,

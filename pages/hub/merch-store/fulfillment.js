@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import StoreImageHeader from '../../../src/components/diamond-store/StoreImageHeader';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
-import { ensureAuthReady, getAccessToken } from '../../../src/lib/authUtils';
+import { ensureAuthReady, getAccessToken, redirectToMfaChallenge } from '../../../src/lib/authUtils';
 import { acquireScrollLock } from '../../../src/lib/scrollLock';
 import supabase from '../../../src/lib/supabase';
 import styles from './fulfillment.module.css';
@@ -353,6 +353,13 @@ export default function MerchandiseFulfillmentConsole() {
         loadedOwnerRef.current !== expectedAccountId
       )
         return;
+      // A write refused for a missing second-factor proof sends the operator
+      // to the code challenge and back to this queue, as the operator console
+      // does. Nothing was changed, so the order is still where it was.
+      if (response.status === 403 && body?.requiresMfa === true) {
+        redirectToMfaChallenge();
+        throw new Error(body?.error || 'Confirm Your Second Factor To Continue');
+      }
       if (!response.ok || !body?.success) throw new Error(body?.error || 'Operation failed');
       setOperation(null);
       await loadOrders({ expectedAccountId });

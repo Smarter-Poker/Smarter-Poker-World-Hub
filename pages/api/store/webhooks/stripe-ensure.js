@@ -26,6 +26,8 @@
  */
 import Stripe from 'stripe';
 
+import { authorizedAlert } from '../../../../src/lib/operationalAlerts.mjs';
+
 export const WEBHOOK_URL = 'https://smarter.poker/api/store/webhooks/stripe';
 
 // Every event the webhook handler processes (pages/api/store/webhooks/stripe.js).
@@ -45,13 +47,16 @@ export const REQUIRED_EVENTS = [
     'charge.dispute.closed',
 ];
 
+// [2026-12-10] Constant-time compares (authorizedAlert); an unset secret
+// refuses everyone. These were `===`, which answers sooner the earlier a guess
+// goes wrong, on the route that rewrites the live Stripe webhook.
 function authorized(req) {
-    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const cronSecret = process.env.CRON_SECRET;
     const adminSecret = process.env.ADMIN_ROUTE_SECRET;
-    if (cronSecret && (req.headers['x-cron-secret'] === cronSecret || bearer === cronSecret)) return true;
-    if (adminSecret && req.headers['x-admin-secret'] === adminSecret) return true;
-    return false;
+    const byCronHeader = authorizedAlert(req, cronSecret, 'x-cron-secret');
+    const byBearer = authorizedAlert(req, cronSecret);
+    const byAdminHeader = authorizedAlert(req, adminSecret, 'x-admin-secret');
+    return byCronHeader || byBearer || byAdminHeader;
 }
 
 export function missingEvents(enabled) {

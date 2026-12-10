@@ -21,6 +21,7 @@ const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 const { logAudit, extractIP } = require('../../../src/lib/club-arena/auditLogger');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { secretMatches } from '../../../src/lib/operationalAlerts.mjs';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
   // so the ownership check + all audit fields resolve naturally with a valid id.
   const adminSecret = req.headers['x-admin-secret'];
   const isAdminCall =
-    !!adminSecret && !!process.env.ADMIN_ROUTE_SECRET && adminSecret === process.env.ADMIN_ROUTE_SECRET;
+    secretMatches(adminSecret, process.env.ADMIN_ROUTE_SECRET);
 
   let user;
   if (isAdminCall) {

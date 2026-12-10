@@ -21,6 +21,15 @@ const venuesList = Array.isArray(allVenuesData) ? allVenuesData : allVenuesData.
 const venueNameMap = {};
 venuesList.forEach(v => { if (v.id && v.name) venueNameMap[String(v.id)] = v.name; });
 
+// What a live game report shows the public (2026-12-10, route audit WH-D4).
+// The two reads below answer signed-out callers as the service role and
+// selected every column, so each answer carried live_games.user_id: the
+// account id of the player who reported the game, tied to a card room and a
+// time. The reporter is checked server-side where it matters (DELETE) and is
+// never published.
+const PUBLIC_LIVE_GAME_COLUMNS =
+    'id, venue_id, game_type, stakes, table_count, wait_time, game_quality, notes, confirmation_count, is_active, created_at, expires_at';
+
 function enrichGamesWithVenue(games) {
   return (games || []).map(g => ({
     ...g,
@@ -116,7 +125,7 @@ try {
 
           let query = getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .eq('venue_id', String(venueIdNum))
             .gt('expires_at', now)
             .order('created_at', { ascending: false })
@@ -161,7 +170,7 @@ try {
 
           let query = getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .gt('expires_at', now)
             .order('created_at', { ascending: false })
                 .limit(maxRows);

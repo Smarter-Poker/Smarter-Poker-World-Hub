@@ -28,6 +28,7 @@ import {
     stripMagazineDashes,
 } from './magazineSchema.mjs';
 import { HAND_OF_MONTH_SOURCE_TYPE } from './handOfTheMonth.mjs';
+import { magazinePromisedItemCount } from './magazinePromisedCount.mjs';
 
 export const MAGAZINE_GATE_VERSION = 1;
 export const MAGAZINE_ISSUE_PAGE_COUNT = 44;
@@ -144,6 +145,18 @@ function clone(value) {
 }
 
 /** Cuts text back to the last full sentence that fits; '' when no sentence fits. */
+// The same tool or video, ignoring tracking tags: ?v= picks the video, utm_ only counts the click.
+export function featuredItemKey(rawUrl) {
+    try {
+        const u = new URL(str(rawUrl));
+        for (const k of [...u.searchParams.keys()]) if (k.startsWith('utm_')) u.searchParams.delete(k);
+        u.hash = '';
+        return `${u.host.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+    } catch {
+        return '';
+    }
+}
+
 export function clipToSentence(text, max) {
     const clean = str(text).replace(/\s+/g, ' ').trim();
     if (clean.length <= max) return clean;
@@ -509,7 +522,29 @@ export function repairMagazineManifest(manifest, { now = new Date() } = {}) {
             }
         }
     }
+
+    // A pull quote is a sentence lifted from its own spread. One that stops
+    // mid-sentence, or cites a figure the spread never prints, is left out:
+    // the reader would quote it, and it would be wrong.
+    const byNumber = new Map(pages.map((p) => [Number(p?.pageNumber) || 0, p]));
+    for (const page of pages) {
+        const pn = Number(page.pageNumber) || 0;
+        const quote = str(page.pullQuote).trim();
+        if (!quote) continue;
+        const spreadText = `${pageNumberCorpus(page)} ${pageNumberCorpus(byNumber.get(facingPageNumber(pn)))}`;
+        if (!SENTENCE_END_RE.test(quote)) {
+            page.pullQuote = '';
+            note(pn, 'pull quote left out (not a complete sentence)');
+        } else if (significantNumbers(quote).some((n) => !spreadText.includes(n))) {
+            page.pullQuote = '';
+            note(pn, 'pull quote left out (it cites a figure the spread does not print)');
+        }
+    }
     return { manifest: out, repairs };
+}
+
+function pagePicFor(page) {
+    return page?.imageRole !== 'none' && page?.imageUrl && !isMagazineFallbackImageUrl(page.imageUrl) ? page.imageUrl : '';
 }
 
 function isFirstPartyImage(rawUrl) {
@@ -561,6 +596,54 @@ function significantNumbers(text) {
         .filter((n) => n.replace(/\D/g, '').length >= 3 && !/^(19|20)\d\d$/.test(n));
 }
 
+/** Editorial benchmark limits (2026-12 magazine benchmark, rules 1, 5 and 15). */
+export const MAGAZINE_COVER_LEAD_MAX_WORDS = 10;
+export const MAGAZINE_COVER_LINES_MIN = 3;
+export const MAGAZINE_COVER_LINES_MAX = 5;
+export const MAGAZINE_TOC_DEK_MIN_WORDS = 8;
+export const MAGAZINE_TOC_DEK_MAX_WORDS = 20;
+export const MAGAZINE_PULL_QUOTE_MAX = 110;
+
+function wordCount(text) {
+    return str(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
+/** The cover lead is the part of the cover headline before its colon; the rest prints as the strap. */
+export function coverLeadWords(coverHeadline) {
+    return wordCount(str(coverHeadline).split(':')[0]);
+}
+
+/** A caption set in Title Case reads as a headline; captions are sentences. */
+export function isTitleCaseCaption(text) {
+    const words = str(text).trim().split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
+    if (words.length < 6) return false;
+    const small = words.slice(1).filter((w) => /^(?:a|an|and|as|at|by|for|from|in|into|of|on|or|the|to|with|after|before|over)$/i.test(w));
+    if (small.length === 0) return false;
+    return small.every((w) => /^[A-Z]/.test(w));
+}
+
+/** Story paragraphs should name their subject, not open on a pronoun left over from a cut. */
+const PRONOUN_OPEN_RE = /^(?:He|She|They|It|His|Her|Their|Its|This|That|These|Those)\b/;
+export function opensOnPronoun(paragraph) {
+    return PRONOUN_OPEN_RE.test(str(paragraph).trim());
+}
+
+/** Text printed on a page, flattened for number checks. */
+function pageNumberCorpus(page) {
+    return collectPrintedText(page || {})
+        .filter((t) => t.where !== 'pullQuote')
+        .map((t) => t.text)
+        .join(' ')
+        .replace(/,/g, '');
+}
+
+/** The page printed opposite this one (even pages left, odd right; the cover stands alone). */
+export function facingPageNumber(pageNumber) {
+    const n = Number(pageNumber) || 0;
+    if (n <= 1) return 0;
+    return n % 2 === 0 ? n + 1 : n - 1;
+}
+
 /**
  * Reports what is still wrong with an issue. `blocking` stops publishing;
  * `warnings` go to the editor for the final check.
@@ -597,6 +680,33 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
     if (!coverPrintedOnPage && !isMagazineFallbackImageUrl(manifest?.coverImageUrl) && isPlatePicture(manifest?.coverImageUrl)) {
         block(1, 'plate_art', 'The cover picture is a generated placeholder plate, not a real photo.');
     }
+
+    // Cover lines (benchmark rule 1): a short lead and three to five secondary lines.
+    if (manifest?.coverHeadline && coverLeadWords(manifest.coverHeadline) > MAGAZINE_COVER_LEAD_MAX_WORDS) {
+        warn(1, 'cover_lead_long', `The cover lead runs ${coverLeadWords(manifest.coverHeadline)} words (most ${MAGAZINE_COVER_LEAD_MAX_WORDS}); put the rest after a colon as the strap.`);
+    }
+    if (Array.isArray(manifest?.coverLines)) {
+        const n = manifest.coverLines.filter((l) => str(l).trim()).length;
+        if (n < MAGAZINE_COVER_LINES_MIN || n > MAGAZINE_COVER_LINES_MAX) {
+            warn(1, 'cover_lines_count', `The cover sells ${n} stories (aim for ${MAGAZINE_COVER_LINES_MIN} to ${MAGAZINE_COVER_LINES_MAX}).`);
+        }
+    }
+
+    // Contents (benchmark rule 5): every entry has a page and a dek of 8 to 20 words.
+    (Array.isArray(manifest?.toc) ? manifest.toc : []).forEach((entry, i) => {
+        const title = str(entry?.headline || entry?.title).trim() || `entry ${i + 1}`;
+        const pageNo = Number(entry?.pageNumber);
+        if (!Number.isInteger(pageNo) || pageNo < 1 || (pages.length && pageNo > pages.length)) {
+            block(4, 'toc_page_missing', `Contents entry "${title}" has no page number on the issue.`);
+        }
+        const dek = str(entry?.subtitle || entry?.subheadline).trim();
+        const words = wordCount(dek);
+        if (!dek) warn(4, 'toc_dek_missing', `Contents entry "${title}" has no dek.`);
+        else if (words < MAGAZINE_TOC_DEK_MIN_WORDS || words > MAGAZINE_TOC_DEK_MAX_WORDS) {
+            warn(4, 'toc_dek_length', `Contents entry "${title}" dek is ${words} words (aim for ${MAGAZINE_TOC_DEK_MIN_WORDS} to ${MAGAZINE_TOC_DEK_MAX_WORDS}).`);
+        }
+    });
+    const pageByNumber = new Map(pages.map((p) => [Number(p?.pageNumber) || 0, p]));
 
     const seenHeadlines = new Map();
     const seenPictures = new Map();
@@ -682,6 +792,25 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
                 const k = rowBodyKey(r);
                 if (k && !SENTENCE_END_RE.test(r[k].trim())) block(pn, 'cut_sentence', `Page ${pn} row ${i + 1} stops mid-sentence.`);
             });
+        }
+
+        // Editorial voice (benchmark rule 15 and the copy desk).
+        const pullQuote = str(page?.pullQuote).trim();
+        if (pullQuote) {
+            if (!SENTENCE_END_RE.test(pullQuote)) block(pn, 'pull_quote_cut', `Page ${pn} pull quote is not a complete sentence.`);
+            if (pullQuote.length > MAGAZINE_PULL_QUOTE_MAX) warn(pn, 'pull_quote_long', `Page ${pn} pull quote is ${pullQuote.length} characters (most ${MAGAZINE_PULL_QUOTE_MAX}).`);
+            const spreadText = `${pageNumberCorpus(page)} ${pageNumberCorpus(pageByNumber.get(facingPageNumber(pn)))}`;
+            const strays = significantNumbers(pullQuote).filter((n) => !spreadText.includes(n));
+            if (strays.length) {
+                block(pn, 'pull_quote_unsourced', `Page ${pn} pull quote cites ${strays.slice(0, 3).join(', ')}, which the spread never prints.`);
+            }
+        }
+        const caption = str(page?.imageCaption).trim();
+        if (caption && pagePicFor(page) && isTitleCaseCaption(caption)) {
+            warn(pn, 'caption_title_case', `Page ${pn} caption is set like a headline; write it as a sentence.`);
+        }
+        if (SOURCED_KINDS.has(page?.kind) && opensOnPronoun(page?.paragraphs?.[0])) {
+            warn(pn, 'pronoun_open', `Page ${pn} opens on a pronoun; name who the story is about.`);
         }
 
         // Fit.
@@ -778,6 +907,30 @@ export function auditMagazineManifest(manifest, { vaultItems = [], now = new Dat
             block(pn, 'kings_empty', 'Kings Club has no completed events this month.');
         }
     }
+
+    // A page that promises a count in its headline ("Three Ways To Train")
+    // carries at least that many items, or the reader is short-changed.
+    pages.forEach((p, i) => {
+        const promised = magazinePromisedItemCount(p);
+        const listed = (Array.isArray(p?.items) ? p.items : []).filter((it) => it && (it.headline || it.title)).length;
+        if (promised && listed < promised) {
+            block(i + 1, 'promise_short', `Page ${i + 1} promises ${promised} in its headline but lists ${listed}.`);
+        }
+    });
+
+    // A tool or video is featured once per issue; the same card on two pages
+    // reads as filler (2026-11 listed the Mystery Bounty Tracker on 19 and 37).
+    const featuredAt = new Map();
+    pages.forEach((p, i) => {
+        if (p?.kind !== 'platform_feature' && p?.kind !== 'video_tool_spotlight') return;
+        for (const it of Array.isArray(p?.items) ? p.items : []) {
+            const key = featuredItemKey(it?.url);
+            if (!key) continue;
+            const first = featuredAt.get(key);
+            if (first && first !== i + 1) block(i + 1, 'duplicate_item', `Page ${i + 1} repeats ${str(it?.headline || it?.title)} from page ${first}.`);
+            else if (!first) featuredAt.set(key, i + 1);
+        }
+    });
 
     const radarRows = pages.filter((p) => p?.kind === 'live_series_radar').reduce((s, p) => s + (p.items || []).length, 0);
     if (pages.length && radarRows === 0) block(38, 'radar_empty', 'The Live Series Radar has no upcoming events.');

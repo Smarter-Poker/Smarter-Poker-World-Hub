@@ -153,7 +153,7 @@ const MEMBER_SUM_MAX = 20000;
  * embedding - an embed that silently fails is exactly how the old tab ended up
  * showing "Unknown" for every member.
  */
-async function resolveProfiles(db, ids) {
+async function resolveProfiles(db, ids, op) {
   // Chunked at 200 ids per .in(): a PostgREST .in() list travels in the URL,
   // and three 200-row lists on one club page could put 500 uuids (about 19 KB)
   // into a single query string.
@@ -163,8 +163,15 @@ async function resolveProfiles(db, ids) {
       .select('id, display_name, username, email, player_number, avatar_url')
       .in('id', part)
   );
+  // ONE EMAIL RULE FOR THE WHOLE ROUTE (2026-12-10, lane WH-D5). The search
+  // section masked addresses for an operator without players.write, and then
+  // the club and user sections, the owner names and the cashout names handed
+  // the same addresses back in full (as `email`, or as the display name of an
+  // account with no other name). The rule is applied here, where every
+  // section reads its profiles.
+  const canSeeEmail = hasPermission(op?.permissions, PERMISSIONS.PLAYERS_WRITE);
   const map = {};
-  for (const p of rows) map[p.id] = p;
+  for (const p of rows) map[p.id] = canSeeEmail ? p : { ...p, email: maskEmail(p.email) };
   return map;
 }
 
@@ -195,7 +202,7 @@ function pageOf(result, page, rows, extra) {
 }
 
 // -- SECTION: OVERVIEW -------------------------------------------------------
-async function sectionOverview(db, query, c) {
+async function sectionOverview(db, op, query, c) {
   const since24h = new Date(Date.now() - 86400000).toISOString();
 
   const clubsPage = pageFor(query, 'clubs', PAGE_OPTS.clubs);
@@ -287,7 +294,7 @@ async function sectionOverview(db, query, c) {
   const profileMap = await resolveProfiles(db, [
     ...pendingCashouts.map((x) => x.player_id),
     ...clubs.map((x) => x.owner_id),
-  ]);
+  ], op);
 
   // Computed ONCE. It used to be summed twice from the same rows, in two places
   // that could drift apart the moment either changed.
@@ -358,7 +365,7 @@ async function memberChipTotal(db, clubId, c) {
   return { total, rowsRead: rows.length, truncated: Boolean(truncated), available: true };
 }
 
-async function sectionClub(db, clubId, query, c) {
+async function sectionClub(db, op, clubId, query, c) {
   const membersPage = pageFor(query, 'members', PAGE_OPTS.members);
   const agentsPage = pageFor(query, 'agents', PAGE_OPTS.agents);
   const tablesPage = pageFor(query, 'tables', PAGE_OPTS.tables);
@@ -436,7 +443,7 @@ async function sectionClub(db, clubId, query, c) {
     ...members.map((m) => m.user_id),
     ...agents.map((a) => a.user_id),
     ...cashouts.map((x) => x.player_id),
-  ]);
+  ], op);
 
   const memberRows = members.map((m) => ({
     ...m,
@@ -569,7 +576,7 @@ async function sectionUserSearch(db, op, rawQuery, query, c) {
 }
 
 // -- SECTION: SINGLE USER ----------------------------------------------------
-async function sectionUser(db, userId, query, c) {
+async function sectionUser(db, op, userId, query, c) {
   const membershipsPage = pageFor(query, 'memberships', PAGE_OPTS.memberships);
   const cashoutsPage = pageFor(query, 'cashouts', PAGE_OPTS.cashouts);
   const txnsPage = pageFor(query, 'transactions', PAGE_OPTS.transactions);
@@ -647,7 +654,11 @@ async function sectionUser(db, userId, query, c) {
   }));
 
   return {
-    profile: profileRes.data || null,
+    profile: profileRes.data
+      ? hasPermission(op?.permissions, PERMISSIONS.PLAYERS_WRITE)
+        ? { ...profileRes.data, emailMasked: false }
+        : { ...profileRes.data, email: maskEmail(profileRes.data.email), emailMasked: true }
+      : null,
     memberships: membershipRows,
     cashouts: cashoutRows,
     txns,
@@ -670,7 +681,7 @@ async function sectionUser(db, userId, query, c) {
  * profiles by id, exactly as every other list in this file does it, because a
  * PostgREST embed that silently fails renders as "Unknown" forever.
  */
-async function sectionTickets(db, query, c) {
+async function sectionTickets(db, op, query, c) {
   const page = pageFor(query, 'tickets', PAGE_OPTS.tickets);
   const status = enumOf(query.status, [...TICKET_STATUS, 'all'], { fallback: 'all' });
   const q = searchTerm(query.q, { max: 60 });
@@ -686,7 +697,7 @@ async function sectionTickets(db, query, c) {
   c.check('tickets', result);
 
   const rows = result.data || [];
-  const profileMap = await resolveProfiles(db, rows.map((t) => t.user_id));
+  const profileMap = await resolveProfiles(db, rows.map((t) => t.user_id), op);
 
   const decorated = rows.map((t) => ({
     ...t,
@@ -729,7 +740,7 @@ async function sectionTickets(db, query, c) {
  * the most recent critical rows, in run order. `sampledCriticalDrift` sums the
  * page and `sampleSize` says how many rows that was.
  */
-async function sectionLedger(db, query, c) {
+async function sectionLedger(db, op, query, c) {
   const criticalPage = pageFor(query, 'critical', PAGE_OPTS.critical);
   const warnPage = pageFor(query, 'warn', PAGE_OPTS.warn);
 
@@ -788,7 +799,7 @@ async function sectionLedger(db, query, c) {
   const profileMap = await resolveProfiles(db, [
     ...critical.filter((r) => r.entity_type === 'player_wallet').map((r) => r.entity_id),
     ...exits.map((e) => e.user_id),
-  ]);
+  ], op);
 
   // Decorated, NOT re-sorted: the order is the query's order, so page 2
   // continues page 1 instead of being a different set sorted differently.
@@ -848,7 +859,7 @@ async function sectionLedger(db, query, c) {
  */
 const REVENUE_PAGE = 5000;
 
-async function sectionRevenue(db, query, c) {
+async function sectionRevenue(db, op, query, c) {
   const page = pageFor(query, 'revenue', PAGE_OPTS.revenue);
 
   const now = Date.now();
@@ -921,7 +932,7 @@ async function sectionRevenue(db, query, c) {
     byAgent[key].amount += Number(x.amount || 0);
     byAgent[key].rows += 1;
   }
-  const agentProfiles = await resolveProfiles(db, Object.keys(byAgent));
+  const agentProfiles = await resolveProfiles(db, Object.keys(byAgent), op);
   const agentsSorted = Object.values(byAgent)
     .map((a) => ({ ...a, agent_name: nameOf(agentProfiles[a.user_id], a.user_id) }))
     .sort((a, b) => b.amount - a.amount);
@@ -1159,21 +1170,28 @@ export async function handle({ req, op, db, body, query, method, requestId }) {
   // shipped to the browser.
   const c = sourceCollector({ requestId, route: 'horses.club-arena-admin' });
 
-  if (section === 'overview') return sectionOverview(db, query, c);
+  if (section === 'overview') return sectionOverview(db, op, query, c);
   if (section === 'club') {
     const clubId = uuid(query.clubId);
     if (!clubId) throw badRequest('A Valid Club Id Is Required');
-    return sectionClub(db, clubId, query, c);
+    return sectionClub(db, op, clubId, query, c);
   }
   if (section === 'user') {
     const userId = uuid(query.userId);
     if (!userId) throw badRequest('A Valid User Id Is Required');
-    return sectionUser(db, userId, query, c);
+    return sectionUser(db, op, userId, query, c);
   }
   if (section === 'user_search') return sectionUserSearch(db, op, query.q, query, c);
-  if (section === 'tickets') return sectionTickets(db, query, c);
-  if (section === 'ledger') return sectionLedger(db, query, c);
-  if (section === 'revenue') return sectionRevenue(db, query, c);
+  if (section === 'tickets') return sectionTickets(db, op, query, c);
+  // The ledger reconciliation and the rake and commission report are money
+  // reports. Everywhere else in the console those need money.read (floor-admin
+  // rake and cashouts, economy, mint); here clubs.read alone opened them.
+  if (section === 'ledger' || section === 'revenue') {
+    if (!hasPermission(op?.permissions, PERMISSIONS.MONEY_READ)) {
+      throw new ApiError(403, `Permission Required: ${PERMISSIONS.MONEY_READ}`, 'permission_denied');
+    }
+    return section === 'ledger' ? sectionLedger(db, op, query, c) : sectionRevenue(db, op, query, c);
+  }
   if (section === 'badges') return sectionBadges(db);
   return sectionPlatform(db, c);
 }
