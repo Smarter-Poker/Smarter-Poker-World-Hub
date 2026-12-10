@@ -1503,6 +1503,9 @@ import './satellite-award-messenger-dispatch.test.mjs';
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
 import './social-pages-viewer-comes-from-the-token.test.mjs';
 import './no-credential-literals-in-the-tree.law.test.mjs';
+// 2026-12-10 secret sweep: no Google API key literal in any tracked file, and
+// the messenger location share reads its map key from the environment.
+import './no-google-api-key-literals.law.test.mjs';
 // 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
 import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
 
