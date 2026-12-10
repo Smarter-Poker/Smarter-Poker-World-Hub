@@ -1,6 +1,9 @@
 // LAW: every teaching page of the Poker Academy reader carries a working
 // interactive activity, in Course 1, Course 2 and the Spanish edition of
-// Course 1 (teachingPageActivities.mjs, AcademyPageActivity.jsx).
+// Course 1 (teachingPageActivities.mjs, AcademyPageActivity.jsx). A page uses
+// its hand-authored activity (src/content/academy/activities) when one
+// exists and a generated one otherwise; the generator checks below run on the
+// generated activity of every page so it stays a sound fallback.
 //
 // Proves, for every teaching page in both courses and both languages:
 //   - an activity exists, its answer is one of its options, and option ids,
@@ -29,7 +32,8 @@ import { evaluateBestHand, evaluateFiveCards, normalizeCardCode, resolveShowdown
 import { chapterCardAssets } from '../src/lib/academy/offlineReaderPack.mjs';
 import { resolveArenaCardUrl } from '../src/lib/clubArenaCardUrl.js';
 
-const { activityCardCodes, activityCopy, alterableFigures, buildTeachingActivity, lessonTeachingActivities } = activities;
+const { activityAnswerIds, activityCardCodes, activityCopy, alterableFigures, authoredTeachingActivity, buildTeachingActivity,
+  isActivitySolution, lessonTeachingActivities } = activities;
 const ROOT = process.cwd();
 const require = createRequire(import.meta.url);
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -39,7 +43,8 @@ const COURSE1 = Object.values(ALL_LESSON_CONTENT);
 const COURSE2 = Object.values(COURSE2_LESSON_CONTENT);
 
 const KINDS = new Set(['card-suit', 'tap-card', 'suit-count', 'hand-notation', 'best-hand', 'best-hand-omaha', 'showdown',
-  'chip-total', 'math-result', 'math-parts', 'button-seat', 'acts-last', 'situation', 'figure', 'recall']);
+  'chip-total', 'math-result', 'math-parts', 'button-seat', 'acts-last', 'situation', 'figure', 'recall',
+  'choice', 'multi', 'order', 'truefalse', 'scenario']);
 
 async function spanishCourse1() {
   const loader = createSpanishLoader();
@@ -48,12 +53,14 @@ async function spanishCourse1() {
   return COURSE1.map((lesson) => lessonForCourseLang(lesson, 'es', byTopic));
 }
 
-function catalog(lessons, lang) {
+// `authored: false` gives the generated fallback for every page.
+function catalog(lessons, lang, options = {}) {
   return lessons.map((lesson) => {
     const pages = buildLessonReaderPages(lesson);
-    return { lesson, pages, activities: lessonTeachingActivities(pages, lesson.id, lang) };
+    return { lesson, pages, activities: lessonTeachingActivities(pages, lesson.id, lang, options) };
   });
 }
+const GENERATED = { authored: false };
 
 const pageTexts = (page) => [page.copy, ...(page.blocks || []).map((block) => block.text)].filter((text) => typeof text === 'string' && text.trim());
 const code = (raw) => normalizeCardCode(raw);
@@ -61,7 +68,11 @@ const unique = (list) => [...new Set(list.map(code))];
 const RANKS = '23456789TJQKA';
 
 let SPANISH;
-const spanish = async () => (SPANISH ||= catalog(await spanishCourse1(), 'es'));
+let SPANISH_GENERATED;
+let SPANISH_LESSONS;
+const spanishLessons = async () => (SPANISH_LESSONS ||= await spanishCourse1());
+const spanish = async () => (SPANISH ||= catalog(await spanishLessons(), 'es'));
+const spanishGenerated = async () => (SPANISH_GENERATED ||= catalog(await spanishLessons(), 'es', GENERATED));
 
 function assertValidActivity(activity, where, lang) {
   assert.ok(activity, `${where}: no activity`);
@@ -75,10 +86,19 @@ function assertValidActivity(activity, where, lang) {
   const labels = activity.options.map((option) => option.label.trim());
   assert.ok(labels.every(Boolean), `${where}: blank option`);
   assert.equal(new Set(labels).size, labels.length, `${where}: two options read the same: ${labels.join(' | ')}`);
-  assert.ok(ids.includes(activity.answerId), `${where}: answer ${activity.answerId} is not an option`);
-  assert.ok(activities.isActivityAnswer(activity, activity.answerId));
-  assert.ok(ids.filter((id) => id !== activity.answerId).every((id) => !activities.isActivityAnswer(activity, id)));
-  assert.doesNotMatch(activity.prompt + activity.explanation, /—/, `${where}: no em dashes in activity text`);
+  const answers = activityAnswerIds(activity);
+  assert.ok(answers.length >= 1 && answers.every((id) => ids.includes(id)), `${where}: answer ${answers} is not an option`);
+  if (activity.kind === 'multi') {
+    assert.ok(answers.length >= 2 && answers.length < ids.length, `${where}: multi needs 2+ right and 1+ wrong`);
+  } else if (activity.kind === 'order') {
+    assert.deepEqual([...answers].sort(), [...ids].sort(), `${where}: order covers every option`);
+    assert.notDeepEqual(ids, answers, `${where}: an order task never starts solved`);
+  } else {
+    assert.ok(activities.isActivityAnswer(activity, activity.answerId));
+    assert.ok(ids.filter((id) => id !== activity.answerId).every((id) => !activities.isActivityAnswer(activity, id)));
+  }
+  assert.ok(isActivitySolution(activity, answers), `${where}: the answer solves the activity`);
+  assert.doesNotMatch(activity.prompt + activity.explanation + labels.join(' '), /\u2014/, `${where}: no em dashes in activity text`);
 }
 
 test('every teaching page in Course 1 and Course 2 has a valid activity (1,117 pages)', () => {
@@ -127,9 +147,14 @@ test('every Spanish teaching page has a Spanish activity with the same ids, orde
       assert.equal(b.id, a.id, where);
       assert.equal(b.kind, a.kind, where);
       assert.equal(b.answerId, a.answerId, where);
+      assert.deepEqual(activityAnswerIds(b), activityAnswerIds(a), where);
+      assert.equal(Boolean(b.authored), Boolean(a.authored), `${where}: authored in one language only`);
       assert.deepEqual(b.options.map((option) => option.id), a.options.map((option) => option.id), where);
       assert.deepEqual(b.options.map((option) => option.card || null), a.options.map((option) => option.card || null), where);
+      assert.deepEqual(b.options.map((option) => option.cards || null), a.options.map((option) => option.cards || null), where);
       assert.deepEqual(b.cards, a.cards, where);
+      const spot = (x) => x.scenario && { ...x.scenario, position: null, note: null };
+      assert.deepEqual(spot(b) ?? null, spot(a) ?? null, `${where}: scenario cards and numbers differ from English`);
       assert.deepEqual(b.math ?? null, a.math ?? null, `${where}: numbers differ from English`);
       assert.equal(b.prompt === a.prompt, false, `${where}: prompt is not Spanish`);
       if (b.options.some((option, i) => option.label !== a.options[i].label)) translated++;
@@ -258,9 +283,9 @@ function verifyMath(activity, page, pages, pageIndex, where) {
   }
 }
 
-test('the poker math, figures and recall answers are right on every page in both languages', async () => {
+test('the generated poker math, figures and recall answers are right on every page in both languages', async () => {
   const kinds = {};
-  for (const { lesson, pages, activities: list } of [...catalog(COURSE1, 'en'), ...catalog(COURSE2, 'en'), ...await spanish()]) {
+  for (const { lesson, pages, activities: list } of [...catalog(COURSE1, 'en', GENERATED), ...catalog(COURSE2, 'en', GENERATED), ...await spanishGenerated()]) {
     pages.forEach((page, index) => {
       const activity = list[index];
       if (!activity) return;
@@ -278,7 +303,7 @@ test('the poker math, figures and recall answers are right on every page in both
 });
 
 test('activities never ask what has not been taught yet', () => {
-  for (const { lesson, activities: list } of catalog(COURSE1, 'en')) {
+  for (const { lesson, activities: list } of [...catalog(COURSE1, 'en'), ...catalog(COURSE1, 'en', GENERATED)]) {
     const [, phase, course] = lesson.id.match(/^lesson-(\d)-(\d)-\d$/).map(Number);
     for (const activity of list.filter(Boolean)) {
       if (activity.kind.startsWith('best-hand')) assert.ok(phase > 1 || course >= 2, `${activity.id}: hand rankings come in Course 1.2`);
@@ -292,7 +317,13 @@ test('the answer is not always in the same place and the order is stable', () =>
   for (const { lesson, pages, activities: list } of catalog([...COURSE1, ...COURSE2], 'en')) {
     list.forEach((activity, index) => {
       if (!activity) return;
-      const again = buildTeachingActivity(pages, index, { lessonId: lesson.id, lang: 'en' });
+      assert.deepEqual(buildTeachingActivity(pages, index, { lessonId: lesson.id, lang: 'en' }), activity, 'deterministic');
+    });
+  }
+  for (const { lesson, pages, activities: list } of catalog([...COURSE1, ...COURSE2], 'en', GENERATED)) {
+    list.forEach((activity, index) => {
+      if (!activity) return;
+      const again = buildTeachingActivity(pages, index, { lessonId: lesson.id, lang: 'en', authored: false });
       assert.deepEqual(again, activity, 'deterministic');
       const at = activity.options.findIndex((option) => option.id === activity.answerId);
       positions[Math.min(at, 3)]++;
@@ -324,8 +355,8 @@ test('the offline chapter pack holds every card face an activity draws, in both 
     const lessons = Object.fromEntries(COURSE1.filter((lesson) => lesson.id.startsWith(`lesson-${phase}-`)).map((lesson) => [lesson.id, lesson]));
     assert.equal(Object.keys(lessons).length, 20);
     const assets = new Set(chapterCardAssets(lessons));
-    const esLessons = es.filter(({ lesson }) => lesson.id.startsWith(`lesson-${phase}-`));
-    for (const { pages, activities: list } of [...catalog(Object.values(lessons), 'en'), ...esLessons]) {
+    const esLessons = [...es, ...await spanishGenerated()].filter(({ lesson }) => lesson.id.startsWith(`lesson-${phase}-`));
+    for (const { pages, activities: list } of [...catalog(Object.values(lessons), 'en'), ...catalog(Object.values(lessons), 'en', GENERATED), ...esLessons]) {
       void pages;
       for (const activity of list) {
         for (const card of activityCardCodes(activity)) {
@@ -342,7 +373,11 @@ test('the offline chapter pack holds every card face an activity draws, in both 
     }
   }
   assert.ok(cards > 100, `activities draw ${cards} cards`);
-  assert.match(read('src/lib/academy/offlineReaderPack.mjs'), /lessonTeachingActivities\(pages, lesson\.id\)/);
+  assert.match(read('src/lib/academy/offlineReaderPack.mjs'), /lessonActivityCardCodes\(pages, lesson\.id\)/);
+  // Authored option cards and scenario tables count as drawn cards.
+  const spot = authoredTeachingActivity({ type: 'scenario', prompt: 'p', scenario: { heroCards: ['As', 'Kd'], board: ['2c', '7h', 'Ts'], villainCards: ['Qs', 'Qh'] },
+    options: [{ id: 'a', label: 'x', cards: ['3d'] }, { id: 'b', label: 'y' }], answer: 'a', explain: 'e' }, { id: 'x:page-1', lang: 'en' });
+  assert.deepEqual([...activityCardCodes(spot)].sort(), ['2c', '3d', '7h', 'As', 'Kd', 'Qh', 'Qs', 'Ts']);
 });
 
 test('the reader renders the activity on teaching pages and the component is accessible', () => {
@@ -357,12 +392,18 @@ test('the reader renders the activity on teaching pages and the component is acc
   assert.match(view, /role="status" aria-live="polite"/);
   assert.match(view, /cardAccessibleName\(option\.card, undefined, activity\.lang\)/, 'card options are named in words');
   assert.match(view, /aria-label=\{copy\.resetLabel\}/);
-  assert.doesNotMatch(view, /—/);
+  assert.doesNotMatch(view, /\u2014/);
 
   const css = read(A + 'AcademyActivities.module.css');
   assert.match(css, /\.activityOption \{[^}]*min-height: 44px/);
   assert.match(css, /\.activityReset \{[^}]*min-height: 44px/);
-  assert.match(css, /\.activityOption:focus-visible, \.activityReset:focus-visible \{ outline: 3px solid/);
+  assert.match(css, /\.activityOption:focus-visible, \.activityReset:focus-visible, \.activityCheck:focus-visible \{ outline: 3px solid/);
+  assert.match(css, /\.activityCheck \{[^}]*min-height: 44px/);
+  assert.match(css, /\.scenarioFigures \{ display: flex; flex-wrap: wrap/, 'the scenario figures wrap on a 375px phone');
+  assert.match(view, /aria-pressed=\{selected\}/);
+  assert.match(view, /data-activity-action="check"/);
+  assert.match(view, /data-activity-action="try-again"/);
+  assert.match(view, /data-activity-action="undo"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.pageActivity \*/);
   assert.match(css, /\.activityCards, \.activityCardOptions \{ display: flex; flex-wrap: wrap/, 'cards wrap on a 375px phone');
   assert.match(css, /\.activityOptionText \{[^}]*overflow-wrap: anywhere/);
@@ -450,3 +491,164 @@ test('the activity checks an answer at once, explains it, allows a retry and res
   assert.deepEqual(labels, figure.options.map((option) => option.label));
   await act(async () => { root.unmount(); });
 });
+
+// Authored activity fixtures, in both languages, with identical ids, order,
+// answers, cards and numbers (the contract in src/content/academy/activities).
+const AUTHORED_FIXTURES = {
+  multi: {
+    en: { type: 'multi', prompt: 'Which of these hands are pocket pairs?', options: [{ id: 'a', label: 'Two Aces' }, { id: 'b', label: 'Ace King' },
+      { id: 'c', label: 'Two Sevens' }, { id: 'd', label: 'Queen Jack' }], answer: ['a', 'c'], explain: 'A pocket pair is two cards of the same rank.',
+    wrong: { b: 'Ace King is two different ranks.' } },
+    es: { type: 'multi', prompt: '¿Cuáles de estas manos son pares en mano?', options: [{ id: 'a', label: 'Dos Ases' }, { id: 'b', label: 'As Rey' },
+      { id: 'c', label: 'Dos Sietes' }, { id: 'd', label: 'Reina Jota' }], answer: ['a', 'c'], explain: 'Un par en mano son dos cartas del mismo valor.',
+    wrong: { b: 'As Rey son dos valores distintos.' } },
+  },
+  order: {
+    en: { type: 'order', prompt: 'Put the betting rounds in order.', options: [{ id: 'a', label: 'Preflop' }, { id: 'b', label: 'Flop' },
+      { id: 'c', label: 'Turn' }, { id: 'd', label: 'River' }], answer: ['a', 'b', 'c', 'd'], explain: 'Preflop, then flop, turn and river.' },
+    es: { type: 'order', prompt: 'Ordena las rondas de apuestas.', options: [{ id: 'a', label: 'Preflop' }, { id: 'b', label: 'Flop' },
+      { id: 'c', label: 'Turn' }, { id: 'd', label: 'River' }], answer: ['a', 'b', 'c', 'd'], explain: 'Preflop, luego flop, turn y river.' },
+  },
+  scenario: {
+    en: { type: 'scenario', prompt: 'You are on the button. What is your play?', scenario: { position: 'BTN', heroCards: ['As', 'Ks'], board: ['Qs', '7s', '2d'],
+      pot: 12, toCall: 4, stack: 96, note: 'One opponent bets.' }, options: [{ id: 'a', label: 'Fold' }, { id: 'b', label: 'Call' }, { id: 'c', label: 'Raise' }],
+    answer: 'c', explain: 'Two overcards and the nut flush draw are strong enough to raise.', wrong: { a: 'Folding gives up a very strong draw.' } },
+    es: { type: 'scenario', prompt: 'Estás en el botón. ¿Cuál es tu jugada?', scenario: { position: 'BTN', heroCards: ['As', 'Ks'], board: ['Qs', '7s', '2d'],
+      pot: 12, toCall: 4, stack: 96, note: 'Un rival apuesta.' }, options: [{ id: 'a', label: 'Retirarte' }, { id: 'b', label: 'Igualar' }, { id: 'c', label: 'Subir' }],
+    answer: 'c', explain: 'Dos sobrecartas y el proyecto de color máximo son suficientes para subir.', wrong: { a: 'Retirarte abandona un proyecto muy fuerte.' } },
+  },
+  truefalse: {
+    en: { type: 'truefalse', prompt: 'A flush beats a straight.', options: [{ id: 't', label: 'True' }, { id: 'f', label: 'False' }], answer: 't',
+      explain: 'A flush ranks above a straight.' },
+    es: { type: 'truefalse', prompt: 'Un color le gana a una escalera.', options: [{ id: 't', label: 'Verdadero' }, { id: 'f', label: 'Falso' }], answer: 't',
+      explain: 'El color está por encima de la escalera.' },
+  },
+};
+
+async function renderActivity(React, TestRenderer, Activity, activity, props = {}) {
+  let root;
+  await TestRenderer.act(async () => { root = TestRenderer.create(React.createElement(Activity, { activity, ...props })); });
+  const options = () => root.root.findAll((node) => node.type === 'button' && node.props['data-option-id']);
+  const option = (id) => options().find((button) => button.props['data-option-id'] === id);
+  const action = (name) => root.root.findAll((node) => node.type === 'button' && node.props['data-activity-action'] === name)[0];
+  const status = () => root.root.findAll((node) => node.props.role === 'status');
+  const click = async (button) => { await TestRenderer.act(async () => { button.props.onClick(); }); };
+  return { root, options, option, action, status, click };
+}
+
+test('authored multi, order, scenario and true or false activities work in English and Spanish', async () => {
+  const React = require('react');
+  const TestRenderer = require('react-test-renderer');
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const Activity = loadActivityComponent();
+  for (const lang of ['en', 'es']) {
+    const copy = activityCopy(lang);
+    const build = (type) => authoredTeachingActivity(AUTHORED_FIXTURES[type][lang], { id: `lesson-1-1-1:page-${type}`, lang });
+    const results = [];
+    const onResult = (id, correct) => results.push([id, correct]);
+
+    // multi: toggle, check, targeted feedback, try again, solve.
+    const multi = build('multi');
+    assertValidActivity(multi, 'multi ' + lang, lang);
+    let ui = await renderActivity(React, TestRenderer, Activity, multi, { onResult, score: { right: 1, tried: 2, streak: 0 } });
+    const scoreLine = ui.root.root.find((node) => node.props['data-activity-score'] === 'true');
+    assert.equal(textOfRoot(scoreLine), copy.streak(1, 2, 0), 'the lesson score line shows');
+    assert.equal(ui.action('check').props.disabled, true, 'nothing selected yet');
+    await ui.click(ui.option('a'));
+    await ui.click(ui.option('b'));
+    assert.equal(ui.option('a').props['aria-pressed'], true);
+    await ui.click(ui.option('b'));
+    assert.equal(ui.option('b').props['aria-pressed'], false, 'tapping again unselects');
+    await ui.click(ui.option('b'));
+    await ui.click(ui.action('check'));
+    assert.equal(ui.option('a').props['data-outcome'], 'correct');
+    assert.equal(ui.option('b').props['data-outcome'], 'retry');
+    assert.equal(ui.option('c').props['data-outcome'], 'missed');
+    let said = textOfRoot(ui.status()[0]);
+    assert.ok(said.includes(AUTHORED_FIXTURES.multi[lang].wrong.b) && said.includes(multi.explanation) && said.includes(copy.multiMissed));
+    assert.deepEqual(results.at(-1), [multi.id, false]);
+    await ui.click(ui.action('try-again'));
+    assert.equal(ui.status().length, 0);
+    for (const id of ['c', 'a']) await ui.click(ui.option(id));
+    await ui.click(ui.action('check'));
+    assert.ok(textOfRoot(ui.status()[0]).includes(copy.correctLead.trim()));
+    assert.equal(ui.action('try-again'), undefined);
+    assert.equal(results.length, 1, 'only the first answer counts toward the score');
+    await TestRenderer.act(async () => { ui.root.unmount(); });
+
+    // order: place, undo, check, correct order shown, retry and solve.
+    const order = build('order');
+    assertValidActivity(order, 'order ' + lang, lang);
+    ui = await renderActivity(React, TestRenderer, Activity, order, { onResult });
+    const shown = ui.options().map((b) => b.props['data-option-id']);
+    assert.notDeepEqual(shown, ['a', 'b', 'c', 'd'], 'never starts solved');
+    for (const id of ['b', 'a']) await ui.click(ui.option(id));
+    assert.equal(ui.option('b').props.disabled, true, 'a placed option is used');
+    await ui.click(ui.action('undo'));
+    assert.equal(ui.option('a').props['aria-pressed'], false);
+    for (const id of ['a', 'c', 'd']) await ui.click(ui.option(id));
+    assert.equal(ui.action('check').props.disabled, false, 'every option placed');
+    await ui.click(ui.action('check'));
+    said = textOfRoot(ui.status()[0]);
+    assert.ok(said.includes(copy.correctOrder) && said.includes(order.explanation));
+    const correctList = ui.root.root.find((node) => node.props['data-activity-order'] === 'correct');
+    assert.deepEqual(correctList.findAll((node) => node.type === 'li').map(textOfRoot), AUTHORED_FIXTURES.order[lang].options.map((o) => o.label));
+    await ui.click(ui.action('try-again'));
+    for (const id of ['a', 'b', 'c', 'd']) await ui.click(ui.option(id));
+    await ui.click(ui.action('check'));
+    assert.ok(textOfRoot(ui.status()[0]).includes(copy.correctLead.trim()));
+    await TestRenderer.act(async () => { ui.root.unmount(); });
+
+    // scenario: the table panel draws the spot, then a single decision.
+    const spot = build('scenario');
+    assertValidActivity(spot, 'scenario ' + lang, lang);
+    ui = await renderActivity(React, TestRenderer, Activity, spot, { onResult });
+    const panel = ui.root.root.find((node) => node.props['data-activity-scenario'] === 'true');
+    const panelText = textOfRoot(panel);
+    for (const word of [copy.scenario.position, copy.scenario.pot, copy.scenario.toCall, copy.scenario.stack, copy.scenario.hero, copy.scenario.board, 'BTN', '12', '96']) {
+      assert.ok(panelText.includes(word), `${lang} scenario shows ${word}`);
+    }
+    const cardNames = panel.findAll((node) => node.props.role === 'img').map((node) => node.props['aria-label']);
+    assert.equal(cardNames.length, 5, 'two hole cards and three board cards');
+    assert.ok(cardNames.includes(cardAccessibleName('As', undefined, lang)));
+    await ui.click(ui.option('a'));
+    said = textOfRoot(ui.status()[0]);
+    assert.ok(said.includes(AUTHORED_FIXTURES.scenario[lang].wrong.a) && said.includes(spot.explanation), 'targeted wrong feedback');
+    assert.equal(ui.option('a').props['data-outcome'], 'retry');
+    await ui.click(ui.action('try-again'));
+    await ui.click(ui.option('c'));
+    assert.equal(ui.option('c').props['data-outcome'], 'correct');
+    await ui.click(ui.root.root.find((node) => node.type === 'button' && node.props['aria-label'] === copy.resetLabel));
+    assert.ok(ui.options().every((b) => b.props['aria-pressed'] === false));
+    await TestRenderer.act(async () => { ui.root.unmount(); });
+
+    // true or false: True first, checked at once.
+    const tf = build('truefalse');
+    assertValidActivity(tf, 'truefalse ' + lang, lang);
+    assert.deepEqual(tf.options.map((o) => o.id), ['t', 'f']);
+    ui = await renderActivity(React, TestRenderer, Activity, tf, { onResult });
+    await ui.click(ui.option('t'));
+    assert.equal(ui.option('t').props['data-outcome'], 'correct');
+    const section = ui.root.root.find((node) => node.type === 'section');
+    assert.equal(section.props.lang, lang);
+    assert.equal(section.props['data-academy-activity'], 'truefalse');
+    assert.equal(section.props['data-activity-authored'], 'true');
+    await TestRenderer.act(async () => { ui.root.unmount(); });
+
+    assert.deepEqual(results.map(([id]) => id), [multi.id, order.id, spot.id, tf.id]);
+    assert.deepEqual(results.map(([, ok]) => ok), [false, false, false, true]);
+  }
+  // Spanish fixtures mirror English exactly.
+  for (const type of Object.keys(AUTHORED_FIXTURES)) {
+    const en = authoredTeachingActivity(AUTHORED_FIXTURES[type].en, { id: 'x:page-1', lang: 'en' });
+    const es = authoredTeachingActivity(AUTHORED_FIXTURES[type].es, { id: 'x:page-1', lang: 'es' });
+    assert.deepEqual(es.options.map((o) => o.id), en.options.map((o) => o.id), type);
+    assert.deepEqual(activityAnswerIds(es), activityAnswerIds(en), type);
+  }
+});
+
+function textOfRoot(node) {
+  if (typeof node === 'string') return node;
+  if (!node) return '';
+  return (node.children || []).map(textOfRoot).join('');
+}
