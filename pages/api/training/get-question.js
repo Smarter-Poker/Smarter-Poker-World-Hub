@@ -238,6 +238,18 @@ export default async function handler(req, res) {
     }
     const requestedArtifactId = rawArtifactStr || '';
     const requestedHoldingRaw = sanitizeParam(rawRequestedHolding, 16);
+    // [2026-12-10, WH-E2] A rated, PvP, duel or daily-challenge delivery is
+    // scored against other players, so the caller may not name the exact
+    // solver spot (artifactId) or holding it is dealt: both are answer-revealed
+    // in Spot Lab and Solutions. No client sends either with those flags; the
+    // linked-node and "play this spot" flows send neither.
+    if (competitiveAntiCheat && (requestedArtifactId || requestedHoldingRaw)) {
+      return res.status(400).json({
+        success: false,
+        code: 'TRAINING_SPOT_CHOICE_NOT_ALLOWED',
+        error: 'A scored match deals its own spots.',
+      });
+    }
     const gameId = sanitizeParam(rawGameId, 100) || (activeDrillPack ? activeDrillPack.gameId : '');
     const normalizedRawVariant = (sanitizeParam(rawVariant, 16) || activeDrillPack?.variant || '').toLowerCase();
     const mappedRawVariant = ['plo8', 'omaha8', 'plo_hilo', 'plo-hi-lo', 'plo_hi_lo', 'omaha_hi_lo', 'flo8', 'o8'].includes(normalizedRawVariant)

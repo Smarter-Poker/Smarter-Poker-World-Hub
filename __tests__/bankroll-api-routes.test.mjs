@@ -364,7 +364,7 @@ test('dealer reference bounds the history it forwards to the model', async (t) =
   const imports = {
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: USER }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
-    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { ai: {} } },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, applyDurableRateLimit: async () => true, LIMITS: { ai: {} } },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/grokClient': { getGrokClient: () => ({ chat: { completions: { async create(p) { sent.push(p); return { choices: [{ message: { content: 'Answer.' } }] }; } } } }) },
   };

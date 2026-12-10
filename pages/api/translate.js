@@ -27,7 +27,7 @@
  */
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../src/lib/serverAuth';
-import { applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
 import { reportApiError } from '../../src/lib/apiErrorHandler';
 
 // Mirrors TRANSLATION_LANGUAGES in src/hooks/useMessengerService.js.
@@ -65,6 +65,10 @@ export default async function handler(req, res) {
 
     const { user } = await getServerUserWithFallback(req, getSupabase());
     if (!user) return res.status(401).json({ success: false, error: 'Auth required' });
+    // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+    // per instance; this durable per-account cap is what bounds the cost.
+    if (!(await applyDurableRateLimit(getSupabase(), res, { key: `translate-model:min:${user.id}`, max: 20, windowSeconds: 60 }))) return;
+    if (!(await applyDurableRateLimit(getSupabase(), res, { key: `translate-model:day:${user.id}`, max: 1000, windowSeconds: 86400 }))) return;
 
     const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const target = String(req.body?.target || 'en').toLowerCase();
