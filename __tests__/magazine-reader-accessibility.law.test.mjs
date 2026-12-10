@@ -20,6 +20,8 @@
  *   A6: twitter:description is a name meta, like the other twitter tags.
  *   A7: Switching to Reader View (toolbar or phone tip) opens on the article for
  *       the page being read, below the sticky header, not at the top of the issue.
+ *   A8: The newsstand page talks to readers, not printers: no trim sizes,
+ *       saddle-stitch specs or "export commercial print sheets" in its copy.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,4 +81,14 @@ test('A7: Reader View opens at the page being read', () => {
     assert.doesNotMatch(reader, /onClick=\{\(\) => setViewMode\('reader'\)\}/);
     assert.match(reader, /n <= target && \(!best \|\| n > best\.n\)/);
     assert.match(reader, /id=\{`reader-page-\$\{page\.pageNumber\}`\}\s+style=\{\{\s+scrollMarginTop:/);
+});
+
+test('A8: the newsstand page speaks to readers', () => {
+    const index = fs.readFileSync(path.join(root, 'pages/hub/magazine/index.js'), 'utf8');
+    assert.doesNotMatch(index, /Saddle-Stitch Print Spec/);
+    assert.doesNotMatch(index, /Export Commercial/);
+    assert.doesNotMatch(index, /Clean Mobile Reader|Print-Ready Sheet View|Open Two-Page Flipbook/);
+    assert.match(index, /Read The Issue &rarr;/);
+    assert.match(index, />\s*Reader View\s*</);
+    assert.match(index, />\s*Print Edition\s*</);
 });
