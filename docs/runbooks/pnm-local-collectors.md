@@ -187,6 +187,25 @@ publication, not these registered production roots or their credential store.
 
 ## Process lifecycle
 
+- **Every fetch tier and browser lifecycle operation has a finite deadline.**
+  Incident `f4f42314-8a71-4aa6-b2e6-88d191c5efb6` recorded a primary fetch
+  timeout at 2026-12-10 07:49:58 UTC. Inbox investigation evidence associates
+  it with the Mac load spike; the primary 240-second safety bound remains in
+  place. The follow-up source audit reproduced separate gaps: Playwright
+  fallback, a slow urllib response body, and session teardown could block
+  outside any deadline while the between-cycle watchdog could not run.
+  Both fallback tiers now use the same 240-second whole-fetch bound, and
+  connect (including outgoing teardown) and standalone disconnect use the
+  existing 60-second lifecycle budget. A terminal disconnect is reported as
+  `disconnect_timeout` through the same run-bound marker and alert outbox.
+  A deadline's completion and expiry share lock-protected state, so a callback
+  already dispatched when `Timer.cancel()` runs cannot kill an operation
+  whose completion retired it first. The regression tests run stalled
+  operations in isolated processes and fire cancelled callbacks after both
+  success and failure. They are in `BrowserOperationDeadlineTests` and
+  `test_disconnect_timeout_reaches_the_inbox_from_the_exiting_writer`, under
+  the existing build safety gate. These repairs do not establish what created
+  the host load spike, nor replace the required Mac installation/readback.
 - If the previous PokerAtlas cycle confirmed writes or healthy progress, the
   next cycle gets one attempt even when host sleep or the configured backoff
   spans the 30-minute stale threshold. A failed attempt leaves the original

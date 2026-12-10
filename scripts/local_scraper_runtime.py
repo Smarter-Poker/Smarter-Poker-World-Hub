@@ -517,7 +517,7 @@ def pokeratlas_exit_evidence(state, run_id):
             return 'stale_data_watchdog', measured
         return 'stale_data_watchdog', None
     reason = heartbeat.get('exit_reason')
-    if status == 'hard_kill' and reason in ('connect_timeout', 'fetch_timeout'):
+    if status == 'hard_kill' and reason in ('connect_timeout', 'fetch_timeout', 'disconnect_timeout'):
         return reason, None
     return None, None
 
