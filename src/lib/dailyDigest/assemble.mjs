@@ -399,10 +399,25 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         let reviewed = 0;
         let verified = 0;
         let recovered = 0;
+        let synthetic = 0;
+        let reviewedSynthetic = 0;
+        const syntheticReviews = new Set();
         const fixes = new Set();
         for (const row of group.proofs) {
             if (typeof row.reviewed !== 'boolean' || typeof row.verified !== 'boolean') return null;
             if (row.reviewed) reviewed++;
+            if (row.kind === 'synthetic_drill') {
+                // The canonical proof owns this classification. Alert names
+                // alone never establish that an outage was an intentional test.
+                if (row.verified || row.recovered === true) return null;
+                synthetic++;
+                if (row.reviewed) {
+                    if (typeof row.reference !== 'string' || !row.reference.trim()) return null;
+                    reviewedSynthetic++;
+                    syntheticReviews.add(row.reference);
+                }
+                continue;
+            }
             if (row.recovered === true && !row.reviewed && !row.verified
                 && typeof row.recovery === 'string' && row.recovery.trim()) recovered++;
             if (row.verified) {
@@ -417,6 +432,11 @@ export function canonicalAlertFixes(sourceEvents, proof) {
             || JSON.stringify([...fixes].sort()) !== JSON.stringify([...new Set(group.fixes)].sort())) return null;
         const counts = { alertname: source.alertname, total: ids.length, verified, fixes: [...fixes] };
         if (recovered) counts.recovered = recovered;
+        if (synthetic) {
+            counts.synthetic = synthetic;
+            counts.reviewed_synthetic = reviewedSynthetic;
+            counts.synthetic_reviews = [...syntheticReviews];
+        }
         result.push(counts);
     }
     return result;
