@@ -19,7 +19,7 @@ export const MAGAZINE_TRIM = Object.freeze({
     bleedIn: 0.125,
     safeMarginIn: 0.5,
     aspectRatio: '8.375 / 10.875',
-    defaultPageCount: 44,
+    defaultPageCount: 48,
     minPageCount: 36,
     maxPageCount: 48,
 });
@@ -56,7 +56,7 @@ export const MAGAZINE_PAGE_KINDS = Object.freeze([
     'capture_the_moment_right',
     'cover_feature',
     'secondary_feature',
-    'platform_feature',
+    'feature_spotlight',
     'poy_standings',
     'final_table_live',
     'kings_club_champions',
@@ -66,11 +66,20 @@ export const MAGAZINE_PAGE_KINDS = Object.freeze([
     'strategy_ai_coach',
     'the_test_quiz',
     'video_tool_spotlight',
+    'hand_of_the_month',
+    'new_on_smarter_poker',
     'live_series_radar',
     'poker_rooms_directory',
     'cardroom_bundle_cta',
     'back_cover',
 ]);
+
+/**
+ * Kinds an older stored issue may still print. New issues never compile them:
+ * the Feature Spotlight replaced the Inside Smarter.Poker list on pp. 18-19 in
+ * December 2026.
+ */
+export const MAGAZINE_RETIRED_PAGE_KINDS = Object.freeze(['platform_feature']);
 
 const MONTH_NAMES = [
     'January',
@@ -441,6 +450,7 @@ export function magazineImageAssetKey(rawUrl) {
 export const MAGAZINE_QR_PAGE_KINDS = Object.freeze([
     'house_promo_spread',
     'platform_feature',
+    'feature_spotlight',
     'kings_club_champions',
     'strategy_nlh',
     'strategy_icm',
@@ -448,6 +458,8 @@ export const MAGAZINE_QR_PAGE_KINDS = Object.freeze([
     'strategy_ai_coach',
     'the_test_quiz',
     'video_tool_spotlight',
+    'hand_of_the_month',
+    'new_on_smarter_poker',
     'live_series_radar',
     'poker_rooms_directory',
     'cardroom_bundle_cta',
@@ -829,7 +841,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
         const page = pages[idx];
         page.runLength = next && next.runIndex === page.runIndex + 1 ? next.runLength : page.runIndex + 1;
     }
-    const pageCount = normalizeSignaturePageCount(pages.length || m.pageCount || fallbackIssue.page_count || 44);
+    const pageCount = normalizeSignaturePageCount(pages.length || m.pageCount || fallbackIssue.page_count || 48);
     const toc = Array.isArray(m.toc) ? m.toc.map(sanitizeTocEntry) : [];
     const slug = (String(m.slug || fallbackIssue.slug || period).trim() || period).slice(0, 128);
     const defaultTitle = `${MAGAZINE_MASTHEAD} - ${formatPeriodLabel(period)}`;

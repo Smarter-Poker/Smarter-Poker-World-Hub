@@ -281,6 +281,11 @@ export function finalizeMagazineIssueManifest(manifest, { vaultItems = [] } = {}
             if (p.imageUrl && !isMagazineFallbackImageUrl(p.imageUrl) && claim(p.imageUrl)) {
                 assigned.set(p, { url: p.imageUrl, master: p.masterImageUrl || p.imageUrl, role: 'spot', caption: '' });
             }
+        } else if (p.kind === 'feature_spotlight' && ri === 0) {
+            // The Feature Spotlight prints its own screenshot of the app, never a stock plate.
+            if (p.imageUrl && !isMagazineFallbackImageUrl(p.imageUrl) && claim(p.imageUrl)) {
+                assigned.set(p, { url: p.imageUrl, master: p.masterImageUrl || p.imageUrl, role: 'art', caption: p.imageCaption || '' });
+            }
         } else if (p.kind === 'video_tool_spotlight' && ri === 0) {
             const idx = p.items.findIndex((it) => it?.videoId && isUsablePicture(it.imageUrl, ledger));
             if (idx >= 0 && claim(p.items[idx].imageUrl)) {
