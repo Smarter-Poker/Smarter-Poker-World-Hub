@@ -175,11 +175,25 @@ export function resolveLessonReaderPage(raw, count) {
   return Number.isSafeInteger(number) ? Math.max(1, Math.min(count, number)) : 1;
 }
 
-const sayCard = code => cardAccessibleName(code);
+// The heading a page is read under, without its "· 2 Of 4" page counter.
+function spokenHeading(page) {
+  return String(page.topicHeading || page.title || '').replace(/\s+·\s+\d+\s+(?:Of|De)\s+\d+$/i, '').trim();
+}
+
+// A heading is not read when the page's first sentence already starts with
+// it ("Dealer button (BTN). Dealer button (BTN): marks the dealer seat").
+function headingRepeats(heading, next) {
+  const fold = value => String(value || '').toLowerCase().replace(/[^a-z0-9áéíóúñü]+/g, ' ').trim();
+  const core = fold(heading.split(/[(:]/)[0]);
+  return Boolean(core) && fold(next).startsWith(core);
+}
 
 export function readerPageNarration(page, lang = 'en') {
   const ui = academyUi(lang);
-  const parts = [page.topicHeading || page.title, page.copy, ...(page.blocks || []).map(block => block.text)];
+  const sayCard = code => cardAccessibleName(code, undefined, lang === 'es' ? 'es' : 'en');
+  const heading = spokenHeading(page);
+  const body = [page.copy, ...(page.blocks || []).map(block => block.text)];
+  const parts = [headingRepeats(heading, body.find(Boolean)) ? '' : heading, ...body];
   for (const example of page.examples || []) {
     parts.push(example.label, example.cards.map(sayCard).join(', '), example.note);
   }
@@ -200,5 +214,25 @@ export function readerPageNarration(page, lang = 'en') {
   }
   if (page.mathBox) parts.push(page.mathBox.formula, page.mathBox.inputs, page.mathBox.result, page.mathBox.ruleOf4And2);
   if (page.question) parts.push(...page.question.options);
-  return parts.filter(Boolean).join('. ');
+  // Join with a full stop only where a part does not already end a sentence,
+  // so the voice never reads "first.. Next".
+  return parts.map(part => String(part ?? '').trim()).filter(Boolean)
+    .reduce((text, part) => (text ? text + (/[.!?:;]$/.test(text) ? ' ' : '. ') : '') + part, '');
+}
+
+/**
+ * The written pieces the reader narrates, in order: the open page while the
+ * lesson is being worked through, every teaching page and the closing myth,
+ * trap and habit once it is complete. LessonCanvas speaks these and the
+ * narration recorder (scripts/academy-video/exportReaderNarration.mjs)
+ * records exactly these, so a recording always matches what the reader says.
+ */
+export function readerSpeechSegments(lesson, pages, { completed = false, page = null, lang = 'en' } = {}) {
+  if (!completed) return page ? [readerPageNarration(page, lang)] : [];
+  const ui = academyUi(lang);
+  const segments = (pages || []).filter(topic => topic.kind === 'teaching').map(topic => readerPageNarration(topic, lang));
+  if (lesson?.mythBuster) segments.push(ui.mythSpeech(lesson.mythBuster.myth, lesson.mythBuster.truth));
+  if (lesson?.beginnerTrap) segments.push(ui.trapSpeech(lesson.beginnerTrap));
+  if (lesson?.proTip) segments.push(ui.habitSpeech(lesson.proTip));
+  return segments.filter(Boolean);
 }

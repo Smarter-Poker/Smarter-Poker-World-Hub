@@ -29,11 +29,11 @@ Every lesson plays exactly one optional narrated worked-example clip, and 26 bon
 | `facing-raises-3bets-and-squeezes` | Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze | 3.3.1, 3.3.2, 3.3.4, 3.3.5 |
 | `stack-to-pot-ratio-commitment` | Stack-To-Pot Ratio (SPR): When One Pair Is Committed | 3.4.5 |
 | `flop-textures-and-range-advantage` | Dry Vs Wet Flops, Range Advantage And Hand Buckets | 4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5 |
-| `continuation-betting-and-multiway` | Continuation Betting: Small Range Bets, Big Polar Bets & Multiway | 4.2.2, 4.2.3, 4.2.4, 4.2.5, 4.3.1 |
+| `continuation-betting-and-multiway` | Continuation Betting: Small Bets, Big Bets And Several Opponents | 4.2.2, 4.2.3, 4.2.4, 4.2.5, 4.3.1 |
 | `value-betting-pot-control-and-raises` | Every Bet Needs A Job: Value, Pot Control & Facing Raises | 4.2.1, 4.3.2, 4.3.3, 4.3.4, 4.3.5 |
 | `semi-bluffs-blockers-and-river-reads` | Semi-Bluffs, Blockers, Turn Shifts & River Verdicts | 4.4.1, 4.4.2, 4.4.3, 4.4.4, 4.4.5 |
 | `player-archetypes-and-exploits` | Spotting Player Types And Adjusting Cleanly | 5.1.1, 5.1.2, 5.1.3, 5.1.4, 5.1.5 |
-| `tournament-stacks-and-push-fold` | Tournament Stacks In Big Blinds & Sub-15 BB Push/Fold | 5.2.1, 5.2.2, 5.2.3 |
+| `tournament-stacks-and-push-fold` | Tournament Stacks In Big Blinds And Short-Stack Push/Fold | 5.2.1, 5.2.2, 5.2.3 |
 | `icm-money-bubble-and-final-tables` | ICM Survival: The Money Bubble And Final Tables | 5.2.4, 5.2.5 |
 | `play-budget-variance-and-ev-review` | Play Budget, Variance And Decision-First Review | 5.3.1, 5.3.2, 5.3.3 |
 | `tilt-reset-and-session-ritual` | Spotting Tilt Early, Pause Controls & Responsible Play | 5.3.4, 5.3.5 |
@@ -69,6 +69,27 @@ To change a caption or regenerate the narration:
 3. Update `seconds` for any clip whose length changed in `course2Demos.mjs` (the renderer refuses a mismatch).
 4. Render with `node scripts/academy-video/renderCourse2Demos.mjs [slug ...]`, which needs ffmpeg and rsvg-convert with the Inter font. It places each cue recording at its frame, normalizes the mix with two-pass `loudnorm` and muxes it with the video.
 5. Run `node --test __tests__/academy-lesson-video-player.test.mjs`.
+
+To fix frame text only (a title or a list item) while every cue keeps its words and timing, run `node scripts/academy-video/renderCourse2Demos.mjs --keep-audio <slug>`: it redraws the frames and keeps the clip's recorded narration track unchanged.
+
+### Reader Narration
+
+Every reader page has a Listen control. The reader speaks exactly the text of `readerSpeechSegments()` (`lessonReaderPages.mjs`): the open page while a lesson is being worked through, every teaching page plus the myth, trap and habit once it is complete. `speakableNarration()` (`src/lib/academy/readerNarrationSpeech.mjs`) first turns the written page into spoken words in the course language: cards ("T♣" as "ten of clubs", Spanish "diez de tréboles"), suit symbols, stakes ("1/2 game" as "one two game"), fractions, stack sizes ("2.5BB"), hand names and ranges ("AQs-ATs", "QQ+"), math symbols and dotted lesson numbers. `__tests__/academy-reader-narration.test.mjs` reads every page of both courses that way and fails on any symbol or code left in the spoken text.
+
+Playback, in order of preference:
+
+1. **Recorded narration.** When every piece the reader is about to say has a recording of its current text in `public/academy/narration/manifest.json`, it plays those files (Kokoro-82M, `af_heart` in English, `ef_dora` in Spanish, the same model and revision as the Course 2 demonstrations). Files are named by `narrationHash()` of the spoken text, so an edited page never plays an old recording; it falls back to the device voice until it is recorded again.
+2. **The device's most natural voice.** `pickNarrationVoice()` chooses the installed voice for the course language that reads most like a person (Edge "Online (Natural)", Safari "Premium" or "Enhanced", Chrome "Google") instead of the device default, and the text is spoken in sentence-sized pieces because some browsers stop a long utterance part way through.
+
+To record or refresh the narration (Hugging Face must be reachable; Spanish also needs espeak-ng):
+
+```
+node scripts/academy-video/exportReaderNarration.mjs
+VIRTUAL_ENV=/tmp/ttsenv /tmp/ttsenv/bin/python scripts/academy-video/narrateReaderPages.py
+node --test __tests__/academy-reader-narration.test.mjs
+```
+
+The recorder only records texts that have no file yet, deletes files whose text is no longer spoken anywhere, and rewrites the manifest. Both languages together are about 3,150 texts and 786,000 characters (roughly 14 hours of speech; about 300 MB at 48 kbit/s AAC).
 
 ### Lesson Video Player
 

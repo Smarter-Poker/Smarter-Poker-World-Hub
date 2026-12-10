@@ -755,7 +755,7 @@
     ],
     "firstTableDrill": null,
     "videos": [
-      "your-turn"
+      "six-max-positions"
     ],
     "feltSpot": null,
     "openingIllustration": {
@@ -1139,7 +1139,7 @@
       "situation": [
         [
           "Facing 5",
-          "Silently Put Out One 25-Chip Piece"
+          "Silently Put Out One Chip Worth 25"
         ],
         [
           "Usual Live Ruling",
@@ -1214,7 +1214,7 @@
     "searchTerms": "verbal is binding, angle shoot, min raise, calling floor",
     "headline": "Say Exactly What You Mean",
     "quickCheckPrompt": "On your turn, you cannot tell how much someone bet. What should you do before saying “call”?",
-    "practiceExamplePrompt": "A stack of chips hides the bet size. What do you ask the dealer?",
+    "practiceExamplePrompt": "You cannot tell how big the bet is. What do you ask the dealer?",
     "practiceSequence": null,
     "lessonPageTools": [
       "Felt Spot Felt Lab Link",
@@ -1324,7 +1324,7 @@
           "8d",
           "Ks"
         ],
-        "caption": "Your Five Through Nine Make A Straight. Table Both Cards."
+        "caption": "The River Betting Is Over And You Want This Pot."
       }
     },
     "reviewedQuestionIds": [
@@ -1429,7 +1429,7 @@
     "previewFree": false,
     "searchTerms": "angle shoot, calling floor, rake, big chips in front, cards speak",
     "headline": "Ask for a Ruling",
-    "quickCheckPrompt": "Two players disagree about whether a raise counts. What should you do while the dealer checks?",
+    "quickCheckPrompt": "Two players disagree about whether a raise counts. What should you do while the dealer sorts it out?",
     "practiceExamplePrompt": "You think a dealer missed a bet. What is the best first step?",
     "practiceSequence": null,
     "lessonPageTools": [
@@ -1555,8 +1555,8 @@
     "previewFree": false,
     "searchTerms": "waitlist, must move table, cash game, buy in, rake, pot limit omaha, brush",
     "headline": "Before Your First Visit",
-    "quickCheckPrompt": "Before travelling to a cardroom, what should you check?",
-    "practiceExamplePrompt": "You see two cardrooms list the same game. What identifies the cost of entering each?",
+    "quickCheckPrompt": "Before traveling to a cardroom, what should you check?",
+    "practiceExamplePrompt": "Two cardrooms both list the same game. What tells you how much it costs to sit in each one?",
     "practiceSequence": null,
     "lessonPageTools": [
       "Felt Spot Felt Lab Link",
@@ -1663,7 +1663,7 @@
       "situation": [
         [
           "Twenty Chips Worth 5",
-          "100 Chips In Value"
+          "Worth 100 In All"
         ],
         [
           "One Visible 25",
@@ -2159,7 +2159,7 @@
       "situation": [
         [
           "Blinds",
-          "1 / 2"
+          "1 And 2"
         ],
         [
           "Open To 6",
@@ -2919,7 +2919,7 @@
           "Kh",
           "2c"
         ],
-        "caption": "Your Set Can Get Action From A King Or A Heart Draw."
+        "caption": "Your Set Can Get Paid By A King Or A Heart Draw."
       }
     },
     "reviewedQuestionIds": [
@@ -2962,7 +2962,7 @@
           "8h",
           "2s"
         ],
-        "caption": "Middle Pair Can Check Behind The Only Opponent."
+        "caption": "Middle Pair Can Check Behind When The Opponent Checks."
       }
     },
     "reviewedQuestionIds": [
@@ -3854,11 +3854,11 @@
       "situation": [
         [
           "Nine-Handed Table",
-          "Post Blinds Once Per Nine Hands"
+          "Post The Big Blind Once Per Nine Hands"
         ],
         [
           "Four-Handed Table",
-          "Post Blinds Once Per Four Hands"
+          "Post The Big Blind Once Per Four Hands"
         ]
       ]
     },

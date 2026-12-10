@@ -58,7 +58,7 @@ export const UNIT_B_LESSONS = {
       {
         heading: 'Remove What the Actions Make Unlikely',
         paragraphs: [
-          'Each action is a filter. Ask: which hands in this range would make this exact action, at this size, against me?',
+          'Each action is a filter. Ask yourself which hands in this range would make this exact action, at this size, against you.',
           `Suppose this player bets the flop and bets again when the turn is 10♣, and you have seen them do that only with top pair or better. The hands left are sets of kings and eights, aces, and the king hands ace-king and suited king-queen: ${TWO_BARREL_COMBOS} combos. Middle pairs such as queens and nines would more often check the turn.`,
         ],
         bullets: [
@@ -142,7 +142,7 @@ export const UNIT_B_LESSONS = {
         bullets: [
           'Calling: a card that blocks the hands that beat you, such as an ace when you fear aces, makes a call a little better.',
           'Bluffing: a card that blocks your opponent’s strongest calls, such as the ace of a suit when a flush could be completed, makes a bluff a little better.',
-          'Value betting: a card that blocks the hands that would call you, such as holding the case king when you want a king to call, makes a value bet a little worse.',
+          'Value betting: a card that blocks the hands that would call you, such as holding a king when you want an opponent with a king to call, makes a value bet a little worse.',
         ],
         paragraphs: [
           'Blockers shift the odds slightly. They help break close decisions, but they never turn a clear fold into a call by themselves.',
@@ -292,7 +292,7 @@ export const UNIT_B_LESSONS = {
         bullets: [
           'Good: “Called 3 streets with second pair, button versus blind.”',
           'Good: “Raised the turn with a flush draw, then gave up on the river.”',
-          'Weak: “Bad player.” It does not say what to do.',
+          'Avoid notes like “Bad player.” They do not say what to do.',
           'Rules differ between sites: some allow tracking software and on-screen statistics, others ban them. Follow each site’s rules.',
         ],
       },

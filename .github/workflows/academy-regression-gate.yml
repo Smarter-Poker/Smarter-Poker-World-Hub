@@ -24,6 +24,9 @@ on:
       - 'src/content/academy/**'
       - 'public/academy/foundations/**'
       - 'public/academy/course2/**'
+      - 'public/academy/narration/**'
+      - 'scripts/academy-video/*Narration*.mjs'
+      - 'scripts/academy-video/narrateReaderPages.py'
       - 'scripts/academy-video/course2*.mjs'
       - 'scripts/academy-video/renderCourse2Demos.mjs'
       - 'src/lib/academy/**'
@@ -107,6 +110,7 @@ jobs:
           __tests__/academy-hand-accuracy.test.mjs
           __tests__/academy-question-integrity.test.mjs
           __tests__/academy-reader-coverage.test.mjs
+          __tests__/academy-reader-narration.test.mjs
           __tests__/academy-learner-study.test.mjs
           __tests__/academy-mobile-practice-progress.test.mjs
           __tests__/academy-offline-reader.test.mjs

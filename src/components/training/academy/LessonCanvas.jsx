@@ -28,7 +28,7 @@ import styles from './AcademyLesson.module.css';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
-import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
+import { buildLessonReaderPages, readerSpeechSegments } from './lessonReaderPages.mjs';
 import { lessonTeachingActivities } from './teachingPageActivities.mjs';
 import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
 import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
@@ -49,6 +49,13 @@ import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
 import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
+import {
+  RECORDED_NARRATION_BASE,
+  pickNarrationVoice,
+  recordedNarrationUrl,
+  speakableNarration,
+  splitNarrationChunks,
+} from '../../../lib/academy/readerNarrationSpeech.mjs';
 
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
@@ -56,6 +63,41 @@ import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs'
 // chips in the lesson HTML; every other lesson no longer downloads the
 // animation library to read text.
 const Chip = dynamic(() => import('../Chip'));
+
+// The list of recorded page narrations (public/academy/narration/manifest.json),
+// fetched once. A page without a recording, or whose text changed since it was
+// recorded, is read by the best voice the device has.
+// The dotted number ("3.4.3": phase 3, course 4, lesson 3) that lesson text
+// uses when it points to another lesson. Course 2 lessons have none.
+function lessonCode(id) {
+  const match = /^lesson-(\d+)-(\d+)-(\d+)$/.exec(String(id || ''));
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : '';
+}
+
+function stopRecordedNarration(audioRef) {
+  const audio = audioRef.current;
+  audioRef.current = null;
+  if (!audio) return;
+  try {
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  } catch {}
+}
+
+let narrationManifestPromise = null;
+function loadNarrationManifest() {
+  if (!narrationManifestPromise) {
+    narrationManifestPromise = typeof fetch === 'function'
+      ? fetch(`${RECORDED_NARRATION_BASE}/manifest.json`)
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null)
+      : Promise.resolve(null);
+  }
+  return narrationManifestPromise;
+}
 
 // Both tools are reached only through the menu once the lesson is complete.
 const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
@@ -483,6 +525,9 @@ export default function LessonCanvas({
   // Spanish when the page passed a Spanish overlay (lesson.lang === 'es').
   const courseLang = lang || lesson?.lang || 'en';
   const ui = academyUi(courseLang);
+  // Narration follows the language the lesson text is written in, so one
+  // voice reads the whole page.
+  const narrationLang = lesson?.lang === 'es' ? 'es' : 'en';
   const [localPage, setLocalPage] = useState(1);
   const progress = useLessonReaderProgress({
     lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
@@ -534,6 +579,8 @@ export default function LessonCanvas({
   const speechRateRef = useRef(speechRate);
   const startSpeechRef = useRef(null);
   const stopSpeechRef = useRef(null);
+  const narrationAudioRef = useRef(null);
+  const narrationManifestRef = useRef(null);
   const lastAutoPlayedLessonRef = useRef('');
 
   playlistModeRef.current = activePlaylistMode;
@@ -552,6 +599,27 @@ export default function LessonCanvas({
       .catch(() => {});
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadNarrationManifest().then((manifest) => {
+      if (active) narrationManifestRef.current = manifest;
+    });
+    // Browsers fill the voice list after the page loads; asking for it early
+    // means the natural voice is ready by the first Listen press.
+    const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+    const warmVoices = () => {
+      try {
+        synth?.getVoices?.();
+      } catch {}
+    };
+    warmVoices();
+    synth?.addEventListener?.('voiceschanged', warmVoices);
+    return () => {
+      active = false;
+      synth?.removeEventListener?.('voiceschanged', warmVoices);
     };
   }, []);
 
@@ -653,6 +721,7 @@ export default function LessonCanvas({
         window.speechSynthesis.cancel();
       }
     } catch {}
+    stopRecordedNarration(narrationAudioRef);
     return () => {
       speechSeqRef.current += 1;
       try {
@@ -660,6 +729,7 @@ export default function LessonCanvas({
           window.speechSynthesis.cancel();
         }
       } catch {}
+      stopRecordedNarration(narrationAudioRef);
     };
   }, [lesson?.id, lesson?.headline, readerUserId]);
 
@@ -829,15 +899,13 @@ export default function LessonCanvas({
     }).catch(() => {});
   }
 
-  function buildLessonSpeechText() {
-    if (!progress.completed) return readerPageNarration(page, courseLang);
-    const parts = pages.filter(topic => topic.kind === 'teaching').map(topic => readerPageNarration(topic, courseLang));
-    if (lesson.mythBuster) {
-      parts.push(ui.mythSpeech(lesson.mythBuster.myth, lesson.mythBuster.truth));
-    }
-    if (lesson.beginnerTrap) parts.push(ui.trapSpeech(lesson.beginnerTrap));
-    if (lesson.proTip) parts.push(ui.habitSpeech(lesson.proTip));
-    return parts.filter(Boolean).join('. ');
+  // What the reader says: this page while the lesson is being worked
+  // through, the whole lesson once it is complete. Each piece is narrated on
+  // its own so a recording can stand for exactly one page.
+  function buildLessonSpeechSegments() {
+    return readerSpeechSegments(lesson, pages, { completed: progress.completed, page, lang: narrationLang })
+      .map((text) => speakableNarration(text, narrationLang))
+      .filter(Boolean);
   }
 
   function stopSpeech() {
@@ -847,17 +915,87 @@ export default function LessonCanvas({
         window.speechSynthesis?.cancel();
       }
     } catch {}
+    stopRecordedNarration(narrationAudioRef);
     setSpeaking(false);
+  }
+
+  function finishSpeech(seq) {
+    if (seq !== speechSeqRef.current) return;
+    narrationAudioRef.current = null;
+    setSpeaking(false);
+    if (playlistModeRef.current && hasNextLessonRef.current) {
+      onRequestNextLessonRef.current?.();
+    }
+  }
+
+  // The device voice, in sentence-sized pieces: some browsers stop a long
+  // utterance part way through a page.
+  function speakWithDeviceVoice(segments, rateValue, seq) {
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      setSpeaking(false);
+      return;
+    }
+    synth.cancel();
+    const speechLang = academyUi(narrationLang).speechLang;
+    let voice = null;
+    try {
+      voice = pickNarrationVoice(synth.getVoices(), speechLang);
+    } catch {}
+    const chunks = segments.flatMap((text) => splitNarrationChunks(text));
+    if (!chunks.length) {
+      setSpeaking(false);
+      return;
+    }
+    chunks.forEach((text, index) => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = voice?.lang || speechLang;
+      if (voice) utterance.voice = voice;
+      utterance.rate = rateValue;
+      if (index === chunks.length - 1) utterance.onend = () => finishSpeech(seq);
+      utterance.onerror = (event) => {
+        if (seq !== speechSeqRef.current) return;
+        if (event?.error === 'interrupted' || event?.error === 'canceled') return;
+        speechSeqRef.current += 1;
+        try {
+          synth.cancel();
+        } catch {}
+        setSpeaking(false);
+      };
+      synth.speak(utterance);
+    });
+  }
+
+  // Recorded narration, page by page, when every piece has a recording of
+  // its current text. A recording that fails to play hands the rest of the
+  // lesson to the device voice.
+  function playRecordedNarration(urls, segments, rateValue, seq, index = 0) {
+    if (seq !== speechSeqRef.current) return;
+    if (index >= urls.length) {
+      finishSpeech(seq);
+      return;
+    }
+    const audio = new Audio(urls[index]);
+    audio.preload = 'auto';
+    audio.playbackRate = rateValue;
+    try {
+      audio.preservesPitch = true;
+    } catch {}
+    narrationAudioRef.current = audio;
+    audio.onended = () => playRecordedNarration(urls, segments, rateValue, seq, index + 1);
+    const fallBack = () => {
+      if (seq !== speechSeqRef.current || narrationAudioRef.current !== audio) return;
+      narrationAudioRef.current = null;
+      speakWithDeviceVoice(segments.slice(index), rateValue, seq);
+    };
+    audio.onerror = fallBack;
+    const started = audio.play();
+    if (started && typeof started.catch === 'function') started.catch(fallBack);
   }
 
   function startSpeechWithRate(rateValue) {
     if (!speechSupported || typeof window === 'undefined') return;
     try {
-      const synth = window.speechSynthesis;
-      if (!synth) {
-        setSpeaking(false);
-        return;
-      }
       speechSeqRef.current += 1;
       const seq = speechSeqRef.current;
       try {
@@ -870,23 +1008,18 @@ export default function LessonCanvas({
           });
         }
       } catch {}
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
-      utterance.lang = (lesson?.lang === 'es' ? academyUi('es') : academyUi('en')).speechLang;
-      utterance.rate = rateValue;
-      utterance.onend = () => {
-        if (seq === speechSeqRef.current) {
-          setSpeaking(false);
-          if (playlistModeRef.current && hasNextLessonRef.current) {
-            onRequestNextLessonRef.current?.();
-          }
-        }
-      };
-      utterance.onerror = () => {
-        if (seq === speechSeqRef.current) setSpeaking(false);
-      };
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {}
+      stopRecordedNarration(narrationAudioRef);
+      const segments = buildLessonSpeechSegments();
+      const urls = segments.map((text) => recordedNarrationUrl(narrationManifestRef.current, text, narrationLang));
       setSpeaking(true);
-      synth.speak(utterance);
+      if (urls.length && urls.every(Boolean)) {
+        playRecordedNarration(urls, segments, rateValue, seq);
+      } else {
+        speakWithDeviceVoice(segments, rateValue, seq);
+      }
     } catch {
       setSpeaking(false);
     }
@@ -1045,7 +1178,7 @@ export default function LessonCanvas({
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
-        {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length)}</p>}
+        {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
         <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
         {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
         {page.blocks?.map((block, index) => block.type === 'bullet'
@@ -1085,9 +1218,10 @@ export default function LessonCanvas({
         </button>
         <button type="button" data-training-raw-control="true"
           disabled={nextDisabled}
-          aria-label={isLast ? ui.nextFinish : ui.nextPage}
+          data-completion={isLast && completionAction?.label ? 'true' : undefined}
+          aria-label={isLast ? (completionAction?.label ? `${ui.next}, ${completionAction.label}` : ui.nextFinish) : ui.nextPage}
           aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
-          {ui.next} <ArrowRight size={18} aria-hidden="true" />
+          {isLast && completionAction?.label ? completionAction.label : ui.next} <ArrowRight size={18} aria-hidden="true" />
         </button>
       </nav>
       {readerToolsHost && createPortal(<div className={reader.tools}>

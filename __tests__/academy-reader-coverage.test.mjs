@@ -91,7 +91,7 @@ test('all introductions are illustrated, all dealt cards are legal, and narratio
       if (page.cards?.caption) assert.ok(narration.includes(page.cards.caption));
       for (const chip of page.chips || []) {
         assert.ok(narration.includes(String(chip.denomination)));
-        if (chip.count != null) assert.ok(narration.includes(chip.count + ' chips worth'));
+        if (chip.count != null) assert.ok(narration.includes(chip.count + (chip.count === 1 ? ' chip worth' : ' chips worth')));
       }
     }
   }

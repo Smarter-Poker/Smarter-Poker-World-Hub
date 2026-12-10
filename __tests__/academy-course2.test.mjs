@@ -291,6 +291,7 @@ test('Course 2 questions reach the browser blind, and the release digest is pinn
   const manifest = ALL_COURSE2_QUESTIONS.map((q) => [q.id, q.versionId, q.correctOptionId, q.visual, q.explanation]);
   const releaseDigests = {
     'academy-course2-2026-12-09-v1': 'a3ae358c6f33558a405ded1dbacb5d34bc932bc535e29e3e5ecaf81e2cfafcd5',
+    'academy-course2-2026-12-10-v1': '72973948e2757728ffdac86996e4cf0e15ddefcf155ebe5f6b25dda73e66543c',
   };
   assert.equal(createHash('sha256').update(JSON.stringify(manifest)).digest('hex'), releaseDigests[COURSE2_QUESTION_BANK_VERSION]);
 });
@@ -758,7 +759,7 @@ test('Course 1 pins are unchanged by Course 2', () => {
   assert.equal(LESSON_SLOTS.length, 100);
   assert.ok(LESSON_SLOTS.every((slot) => !isCourse2LessonId(slot.id)));
   assert.equal(ALL_ACADEMY_QUESTIONS.length, 316);
-  assert.equal(ACADEMY_QUESTION_BANK_VERSION, 'academy-official-2026-12-09-v3');
+  assert.equal(ACADEMY_QUESTION_BANK_VERSION, 'academy-official-2026-12-10-v1');
   assert.equal(academyDiamondRewardTotal().total, 485);
   assert.equal(Object.keys(ALL_LESSON_CONTENT).length, 100);
   assert.ok(Object.keys(ALL_LESSON_CONTENT).every((id) => !isCourse2LessonId(id)));

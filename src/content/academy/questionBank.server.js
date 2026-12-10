@@ -1131,7 +1131,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'a',
       explanation:
-        'In a Cooler (like a set against a higher set, or kings against aces), both players hold very strong hands and the losing hand could not reasonably fold. In a Bad Beat, a player put the chips in as a big favorite (for example 90% or more) and lost to a lucky turn or river card.',
+        'In a Cooler (like a set against a higher set, or kings against aces), both players hold very strong hands and the losing hand could not reasonably fold. In a Bad Beat, a player put the chips in as a big favorite (for example 80% or more) and lost to a lucky turn or river card.',
     },
     {
       id: 'c21-q9',
@@ -1499,7 +1499,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       ],
       correctOptionId: 'd',
       explanation:
-        'Scolding looser players drives them away or teaches them to play better, which makes the table less fun and the game harder to win over time. A simple "nice hand" keeps the game fun and profitable.',
+        'Scolding looser players drives them away or teaches them to play better, which makes the table less fun and the game harder to win over time. A simple "nice hand" keeps the game fun and friendly.',
     },
     {
       id: 'c23-q9',
@@ -2806,7 +2806,7 @@ export const COURSE_QUIZ_BANKS = Object.freeze({
       reviewTopic: 'bet-with-a-purpose',
       visual: null,
       options: [
-        { id: 'a', label: 'Get called by worse or make opponents surrender equity' },
+        { id: 'a', label: 'Get called by worse hands, or make better hands fold' },
         { id: 'b', label: 'Find out where you stand or restore your table image' },
         { id: 'c', label: 'Avoid a difficult decision or show your hand cheaply' },
         { id: 'd', label: 'Force worse hands to fold or pay better hands for value' },
@@ -6328,7 +6328,7 @@ export const CAPSTONE_QUESTIONS = Object.freeze([
     ],
     correctOptionId: 'c',
     explanation:
-      'Everything lines up for a river bluff: 1) your missed Ace-high cannot win at showdown, 2) the Ad blocks the nut flush, 3) your flop and turn bets tell a believable story, and 4) the opponent is able to fold one-pair hands.',
+      'Everything lines up for a river bluff: 1) your missed hand rarely wins at showdown when called, 2) the Ad blocks the nut flush, 3) your flop and turn bets tell a believable story, and 4) the opponent is able to fold one-pair hands.',
   },
 
   // ── Capstone Phase 5 (5 Questions: Exploits, MTT/ICM, Mindset, 15-Sec Logging & PLO)
@@ -6434,7 +6434,7 @@ export const ALL_ACADEMY_QUESTIONS = Object.freeze([
 
 // The release identifier is part of every saved attempt. Changes to wording, keys
 // or diagrams must ship under a new catalog ID; the integrity suite pins the manifest.
-export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-09-v3';
+export const ACADEMY_QUESTION_BANK_VERSION = 'academy-official-2026-12-10-v1';
 
 for (const question of ALL_ACADEMY_QUESTIONS) {
   // Questions name the lesson they review by topic; the slot id comes from

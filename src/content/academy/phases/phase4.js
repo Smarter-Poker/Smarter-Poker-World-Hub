@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PHASE 4 LESSON CONTENT
  * ═══════════════════════════════════════════════════════════════════════════
- * Phase 4: Postflop Mastery (Days 17-23)
+ * Phase 4: Playing After the Flop (Days 17-23)
  * Courses 4.1 to 4.4 | 20 lessons keyed by topic; lessonRegistry.mjs places each one
  *
  * Course order (each lesson builds only on what came before):
@@ -104,7 +104,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Sort Again on Every New Card',
         paragraphs: [
-          'The bucket can change each time a card arrives. Hold Q♣ Q♦ on J♥ 8♠ 3♥ and you have an overpair, Bucket 2. If the turn is the 10♥, a third heart lets two-heart hands make a flush, and any nine now makes a straight. Your queens drop to Bucket 3.',
+          'The bucket can change each time a card arrives. Hold Q♣ Q♦ on J♥ 8♠ 3♥ and you have an overpair, Bucket 2. If the turn is the 10♥, a third heart lets two-heart hands make a flush, and hands like 9-7 now make a straight. Your queens drop to Bucket 3.',
           'The two classic mistakes are building a huge pot with a Bucket 3 hand, so only better hands stay in, and checking a Bucket 1 hand again and again, so weaker hands never pay you.',
         ],
         cards: { hero: ['Qc', 'Qd'], board: ['Jh', '8s', '3h', 'Th'], caption: 'An overpair on the flop becomes a medium hand after the 10♥.' },
@@ -160,7 +160,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Wet Boards: Many Draws, Many Changes',
         paragraphs: [
-          'Now look at J♥ 10♥ 8♠. Two cards share a suit, which players call a two-tone flop, so anyone with two hearts has a flush draw. The ranks are close, so a player with Q-9 or 9-7 already has a straight, and hands like Q-K, 9-x or 7-x hold straight draws.',
+          'Now look at J♥ 10♥ 8♠. Two cards share a suit, which players call a two-tone flop, so anyone with two hearts has a flush draw. The ranks are close, so a player with Q-9 or 9-7 already has a straight, and hands like K-Q, 9-x or 7-x hold straight draws.',
           'A flop like this is called wet. Any heart, and any queen, nine or seven, can change who is ahead on the turn. That means a hand that leads now can easily be passed later.',
         ],
         bullets: [
@@ -240,7 +240,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Ace-High Flops',
         paragraphs: [
-          'On a flop like A♦ 9♣ 4♥, think about who is likely to hold an ace. The player who raised before the flop has many ace hands in their raising chart (A-K, A-Q, A-J, A-A). A player who just called often re-raised their best aces instead.',
+          'On a flop like A♦ 9♣ 4♥, think about who is likely to hold an ace. The player who raised before the flop has many ace hands in their raising chart (A-K, A-Q, A-J, A-A). A player who only called would usually have re-raised their best aces, so fewer strong aces remain in their range.',
           'An ace on the flop also changes your own hand. K♣ K♥ was an overpair before, but now any ace beats it. Treat it as a medium hand: keep the pot small rather than betting big three times.',
         ],
         cards: { hero: ['Kc', 'Kh'], board: ['Ad', '9c', '4h'], caption: 'Kings become a medium hand when an ace flops.' },
@@ -293,7 +293,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Who Holds More of the Very Best Hands?',
         paragraphs: [
-          'A second question is who holds more of the very strongest hands: sets, two pairs, straights and flushes. That is called the nut advantage. The nuts means the best possible hand on the board.',
+          'A second question is who holds more of the very strongest hands, such as sets, two pairs, straights and flushes. That is called the nut advantage. The nuts means the best possible hand on the board.',
           'Change the flop to 7♥ 6♣ 5♦. The early raiser still has big pairs like A-A and K-K, and can have a set with 7-7 or 6-6. But the big blind calls with many more low connected hands: 9-8 and 8-4 make straights, and 7-6, 7-5 and 6-5 make two pair. On this flop the caller has the nut advantage.',
         ],
         bullets: [
@@ -342,7 +342,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Narrow the Range One Action at a Time',
         paragraphs: [
-          'Guessing one exact hand (“he has pocket jacks”) leads to bad decisions, because you stop noticing everything else they could hold. Instead, start with their range and remove hands as each action tells you more. Think of it as a funnel that gets narrower on every street.',
+          'Guessing one exact hand (“they have pocket jacks”) leads to bad decisions, because you stop noticing everything else they could hold. Instead, start with their range and remove hands as each action tells you more. Think of it as a funnel that gets narrower on every street.',
           'Follow one hand. You raise on the button with A♣ K♦ and the big blind calls.',
         ],
         bullets: [
@@ -376,7 +376,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       truth: 'Strong players think in ranges and narrow them with each action. What looks like a perfect read is usually careful elimination.',
     },
     beginnerTrap:
-      'Deciding “he must have the set” and folding top pair with a top kicker against a range that holds far more weaker kings and missed draws.',
+      'Deciding “they must have the set” and folding top pair with a top kicker against a range that holds far more weaker kings and missed draws.',
     proTip:
       'When you review a hand, write the opponent’s river range in three parts: hands that beat me, hands I beat, missed draws.',
     lingoSlugs: ['range', 'combo', 'villain', 'showdown'],
@@ -489,7 +489,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         ],
         bullets: [
           'It makes hands that missed completely fold almost as often as a big bet would, while risking less.',
-          'When you hold a strong king, it keeps weaker pairs like 8-x or 6-6 calling, where a big bet might make them fold.',
+          'When you hold a strong king, a small bet keeps weaker pairs like 8-7 or 6-6 calling, where a big bet might make them fold.',
           'Use the same small size with your strong hands and your bluffs, so your bet size does not tell opponents which one you have.',
         ],
         cards: ['Kh', '8c', '3d'],
@@ -525,7 +525,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
     phaseNumber: 4,
     headline: 'When a Larger Bet Makes Sense',
     summary:
-      'On connected boards, strong hands may want a bigger bet. Think about which weaker hands and draws can still call at that price.',
+      'On boards with many draws, strong hands may want a bigger bet. Think about which weaker hands and draws can still call at that price.',
     workedExample:
       'You hold a set on a board with two diamonds. A larger bet can still get called by a pair or a draw. Pick a size those hands can continue against.',
     durationMin: 6,
@@ -656,7 +656,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'One Bet, Three Decisions',
         paragraphs: [
           'You raised before the flop with ace-queen. Three opponents called. The flop comes ten-eight-five in three suits. Your ace and queen have not paired.',
-          'One opponent might fold seven-four. Another might call with a ten. A third might hold nine-seven, which needs a six or a jack for a straight, and want to see the turn. The first fold alone cannot win the pot for you.',
+          'One opponent might fold king-three. Another might call with a ten. A third might hold nine-seven, which needs a six or a jack for a straight, and want to see the turn. The first fold alone cannot win the pot for you.',
         ],
         cards: { hero: ['Ah', 'Qc'], board: ['Ts', '8d', '5c'], caption: 'Your ace-high hand faces three separate decisions.' },
       },
@@ -778,7 +778,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Opponents call flop bets with top pair, middle pair and draws. Each call adds to the pot you expect to win.',
-          'A free card can bring an ace, a flush card or a straight card that stops their action, or even beats you.',
+          'A free card can bring an ace, a flush card or a straight card that makes them stop calling, or even beats you.',
           'Many hands that would call a bet, like K-Q or K-J here, will call anyway. Checking just lets them pay less.',
         ],
         cards: { hero: ['7s', '7h'], board: ['Kd', '7c', '4s'], caption: 'A set of sevens: bet so the pot grows while the king calls.' },
@@ -830,7 +830,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'What a Thin Value Bet Is',
         paragraphs: [
           'Lesson 4.2.1 said a value bet wants a worse hand to call. On the river no more cards come, so the test is simple: of the hands that would call your bet, do you beat more than half? If yes, the bet earns chips even though you will sometimes lose to a better hand. A close value bet like this is called a thin value bet.',
-          'Example: you hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Your opponent checks the river. Weaker jacks (K-J, Q-J, J-10), eights and pocket pairs like 9-9 or 10-10 may call. Better hands such as two pair, a set, or the rare 7-5 straight exist, but there are fewer of them.',
+          'Example: you hold A♠ J♦ on J♣ 8♠ 4♦ 2♥ 6♣. Your opponent checks the river. Weaker jacks (K-J, Q-J, J-10), eights and pocket pairs like 9-9 or 10-10 may call. Better hands such as Q-Q, two pair, a set or a rare straight like 7-5 exist, but there are fewer of them.',
         ],
         bullets: [
           'You do not need to be sure you are ahead. You need to beat most of the hands that call.',
@@ -889,14 +889,14 @@ export const PHASE_4_LESSONS = withTransferExamples({
         heading: 'Match the Pot to Your Hand',
         paragraphs: [
           'Lesson 4.3.2 showed how fast pots grow when you bet every street. That is great with a very strong hand and dangerous with a medium one. If a Bucket 3 hand, like Q-J on Q-9-4 or 9-9 on J-7-2, bets three times, by the river mostly better hands are still calling.',
-          'Keeping the pot small on purpose is called pot control. The usual way is to skip one betting round, often by checking behind on the flop or the turn when you act last, so a medium hand plays a two-bet pot instead of a three-bet pot.',
+          'Keeping the pot small on purpose is called pot control. The usual way is to skip one betting round, often by checking behind on the flop or the turn when you act last, so a medium hand bets on two streets instead of three.',
         ],
         bullets: [
           'Bet the flop, check the turn, then bet or call the river: good when you want to charge draws on the flop but avoid a big pot later.',
           'Check the flop, then call or bet later: good on dry boards with second pair or a pocket pair, like 10-10 on K-7-2.',
           'Acting first: check and call a modest bet instead of betting or raising, so the pot stays small and your opponent’s bluffs stay in.',
         ],
-        cards: { hero: ['Qh', 'Jd'], board: ['Qs', '9c', '4d'], caption: 'Top pair with a jack kicker: often a two-bet hand.' },
+        cards: { hero: ['Qh', 'Jd'], board: ['Qs', '9c', '4d'], caption: 'Top pair with a jack kicker: often worth two bets, not three.' },
       },
       {
         heading: 'Why Acting Last Helps',
@@ -948,7 +948,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
           'The reason is how most everyday players behave. Many of them bluff on the flop, but far fewer bluff-raise the turn or river, where the bets are bigger. When a player who has only been calling suddenly raises the turn, their range is usually two pair, a set, a straight or a flush.',
         ],
         bullets: [
-          'Example: you hold A♥ K♠ on K♦ 9♣ 6♠ and bet; a careful opponent calls. On the 4♦ turn you bet again and they check-raise. Hands like K-9, 6-4, 9-9 or 6-6 beat you, and against them your top pair has only a handful of outs.',
+          'Example: you hold A♥ K♠ on K♦ 9♣ 6♠ and bet; a careful opponent calls. On the 4♦ turn you bet again and they check-raise. Hands like K-9, 6-4, 9-9 or 6-6 beat you, and against them your top pair has few outs, or none.',
           'Calling one pair against a turn or river raise makes more sense when the stacks left are small compared with the pot, when this opponent has shown big bluffs before, or when you also hold a strong draw.',
         ],
         cards: { hero: ['Ah', 'Ks'], board: ['Kd', '9c', '6s', '4d'], caption: 'Top pair, top kicker, facing a turn check-raise.' },
@@ -976,7 +976,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       truth: 'Refusing to fold one pair against a cautious player’s big raise is one of the most expensive habits in poker.',
     },
     beginnerTrap:
-      'Saying “he probably has a set, but I have to see it,” and paying a large call out of curiosity.',
+      'Saying “they probably have a set, but I have to see it,” and paying a large call out of curiosity.',
     proTip:
       'Keep a note of your best folds when you review sessions. A correct fold saved chips just like a win earned them.',
     lingoSlugs: ['check-raise', 'exploitative-play', 'villain', 'spr'],
@@ -1127,7 +1127,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'A Three-Part Bluff Checklist',
         paragraphs: [
-          'When your draw misses, or you never had one, you may think about a bluff on the turn or river. Check your hand against three tests. If it fails two of them, check instead.',
+          'When your draw misses, or you never had one, you may think about a bluff on the turn or river. Check your hand against three tests. The first and third are musts; the blocker is a bonus that makes a good bluff better.',
         ],
         bullets: [
           'It cannot win by checking. Bluff with missed hands like 8-7 or Q-J high, never with a pair like 9-9 that can already win at showdown.',
@@ -1145,7 +1145,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
         bullets: [
           'Good river bluff: the ace of a completed flush suit, which blocks the best flush.',
           'Good river bluff: a missed draw that does not block your opponent’s missed draws.',
-          'Poor river bluff: ace-high or a medium pair that could win at showdown.',
+          'Poor river bluff: a medium pair, or ace-high that may still beat missed draws at showdown.',
         ],
       },
     ],
@@ -1187,7 +1187,7 @@ export const PHASE_4_LESSONS = withTransferExamples({
       {
         heading: 'Do Not Bluff a Player Who Will Not Fold',
         paragraphs: [
-          `Lesson 4.2.2 gave the bluff price: bet ÷ (pot + bet). A two-thirds-pot bluff needs your opponent to fold more than ${BE_TWO_THIRDS} of the time; a pot-sized bluff needs ${BE_FULL_POT}.`,
+          `Remember the bluff price, your bet divided by the pot plus your bet. A two-thirds-pot bluff needs your opponent to fold more than ${BE_TWO_THIRDS} of the time; a pot-sized bluff needs ${BE_FULL_POT}.`,
           'Some players call almost every bet with any pair. Players call them calling stations. Against them, no blocker or story helps: the fold you need rarely comes.',
         ],
         bullets: [

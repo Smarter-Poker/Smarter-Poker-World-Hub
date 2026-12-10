@@ -912,7 +912,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
   });
 
-  test('2. Command Center signed-in view: 3-Min Warmup, Save Phase Offline, Placement Modal focus-trap & Cheat Sheet Equity Calculator', async ({ page }) => {
+  test('2. Command Center signed-in view: 3-Min Warmup, Save Chapter Offline, Placement Modal focus-trap & Cheat Sheet Equity Calculator', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     await installMockAuthAndAcademyRoutes(page);
@@ -947,7 +947,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
 
     // This project deliberately blocks service workers. Never claim the pack is usable.
     await nav.getByRole('link', { name: 'Chapters', exact: true }).click();
-    await page.getByRole('button', { name: /Save Phase 1 Offline/i }).click();
+    await page.getByRole('button', { name: /Save Chapter 1 Offline/i }).click();
     await expect(page.getByText(/Offline Reader Is Not Available On This Device Yet/i)).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('button', { name: /Offline Ready/i })).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
@@ -2291,10 +2291,10 @@ test.describe('Installed Academy reader', () => {
       };
     });
     const home = '/hub/training/academy/phase-1/course-1-1';
-    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await page.getByRole('button', { name: 'Save Chapter 1 Offline' }).click();
     await expect(page.getByText(/Retry To Finish Missing Files/)).toBeVisible({ timeout: 75000 });
     expect(await page.evaluate(() => localStorage.getItem('sp_academy_phase_pack_v1:phase-1'))).toBeNull();
-    await page.getByRole('button', { name: 'Save Phase 1 Offline' }).click();
+    await page.getByRole('button', { name: 'Save Chapter 1 Offline' }).click();
     await expect(page.getByRole('button', { name: 'Offline Ready (20 Lessons)' })).toBeVisible({ timeout: 75000 });
     expect(await page.evaluate(route => [sessionStorage.getItem('download:' + route), sessionStorage.getItem('download:/cards/hearts_a.png')], home))
       .toEqual(['1', '2']);
@@ -2333,6 +2333,6 @@ test.describe('Installed Academy reader', () => {
     });
     await resumed.goto(BASE + '/hub/poker-academy');
     await resumed.getByRole('link', { name: 'Chapters', exact: true }).click();
-    await expect(resumed.getByRole('button', { name: 'Save Phase 1 Offline' })).toBeVisible();
+    await expect(resumed.getByRole('button', { name: 'Save Chapter 1 Offline' })).toBeVisible();
   });
 });

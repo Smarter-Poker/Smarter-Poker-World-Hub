@@ -62,7 +62,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'See Who Wins When Hands Are Shown',
         paragraphs: [
           'Only you can use your two private cards. Everyone still playing can use the cards in the middle. If two or more players remain after betting ends, they compare their best five cards. This is called a showdown.',
-          'Deal the shared cards below. Watch for a queen to match the one in your hand. At showdown, compare your hand with your opponent’s.',
+          'In that hand your Q♦ matches the Q♠ on the board, so you have a pair of queens. Your opponent’s K♣ J♦ match nothing. A hand with no pair is called high card and is named for its top card, so theirs is king high. A pair beats high card, so you win the pot.',
         ],
         cards: FIRST_HAND,
       },
@@ -184,15 +184,15 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'Once the blinds are in, the hand moves through four betting rounds, called streets. The first happens before any shared cards appear. Each of the other three starts when new shared cards are turned face up.',
         ],
         bullets: [
-          'Preflop: the dealer gives each player two private cards, one at a time, starting with the small blind. The first betting round follows.',
-          'Flop: the dealer turns up three shared cards at once. The second betting round follows.',
+          'Preflop: each player gets two private cards, dealt one at a time from the small blind. The first betting round follows, starting left of the big blind.',
+          'Flop: three shared cards are turned up at once. The second round starts with the first player still in, left of the button.',
           'Turn: the dealer turns up one more shared card, making four. The third betting round follows.',
           'River: the dealer turns up the fifth and last shared card. The final betting round follows. If two or more players are still in after it, they show their hands at showdown.',
         ],
         cards: {
           hero: ['Js', 'Ts'],
           board: ['Qs', '9d', '4s', '2c', '8h'],
-          caption: 'Flop Q♠ 9♦ 4♠, turn 2♣, river 8♥. The river completes your straight: Q-J-T-9-8.',
+          caption: 'The flop is Q♠ 9♦ 4♠. The turn is the 2♣. The river is the 8♥. Each new card starts a new betting round.',
         },
       },
       {
@@ -201,7 +201,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'Just before the flop, the turn and the river, the dealer slides the top card of the deck face down to one side. This is the burn card. If anyone had glimpsed or marked that top card during the betting, burning it makes that knowledge useless. Burn cards are never used by any player.',
         ],
         bullets: [
-          'A hand that reaches the river uses three burn cards: one before the flop, one before the turn and one before the river.',
+          'A hand that reaches the river uses three burn cards, one before the flop, one before the turn and one before the river.',
           'At a live table, do not ask to see the burn cards or the cards that would have come next. That is called rabbit hunting, and many cardrooms do not allow it.',
         ],
       },
@@ -252,7 +252,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'When Nobody Has Bet Yet',
         paragraphs: [
-          'When it is your turn, ask one question first: has anyone put in a bet this round that I have not matched? If not, you have two choices.',
+          'When it is your turn, ask one question first. Has anyone put in a bet this round that I have not matched? If not, you have two choices.',
         ],
         bullets: [
           'Check: put in nothing and pass the turn to the next player. You stay in the hand. At a live table, tap the table or say "check".',
@@ -274,7 +274,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Do Not Fold When Checking Is Free',
         paragraphs: [
           'If checking is allowed, folding throws away a hand for nothing. A common example: everyone only calls the big blind, and the big blind folds instead of checking. Checking would have shown the flop for free.',
-          'You now know how a whole hand runs, from the blinds to the showdown. Course 1.2 makes sure you can always tell which hand wins.',
+          'Checking does not lock you out of the round. If someone bets after you check, the action comes back to you, and you may call, raise or fold.',
         ],
         bullets: [
           'Checking first and then raising after someone bets is called a check-raise. It is allowed in cardrooms, tournaments and online games.',
@@ -322,7 +322,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'The Four Most Common Hands',
         paragraphs: [
-          'In lesson 1 you saw that hands climb a ladder, with a pair one step above no pair. Course 1.2 teaches every step of that ladder so you can judge any showdown. Start with the four hands you will make most often.',
+          'In lesson 1 you saw that hands climb a ladder, with a pair one step above no pair. This course teaches every step of that ladder so you can judge any showdown. Start with the four hands you will make most often.',
           'Every poker hand is exactly five cards. When your hand is one pair, the other three cards still count. Those leftover cards are called kickers, and they can decide a close showdown.',
         ],
         bullets: [
@@ -335,7 +335,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
           hero: ['8s', '8d'],
           board: ['Kc', '8h', '7s', '4d', '2c'],
           villain: ['Ks', '7d'],
-          caption: 'Three of a kind (8-8-8-K-7) beats two pair (K-K-7-7-8).',
+          caption: 'Your three eights beat the opponent’s two pair, kings and sevens. The next pages teach both hands.',
         },
         clips: [
           { at: 'High card (weakest):', videoId: 'high-card' },
@@ -406,10 +406,10 @@ export const PHASE_1_LESSONS = withTransferExamples({
           'Royal flush: the ace-high straight flush, as in A♠ K♠ Q♠ J♠ T♠. No hand beats it.',
         ],
         cards: {
-          hero: ['As', 'Ks'],
-          board: ['Qs', 'Js', 'Ts', '4d', '2c'],
-          villain: ['Qh', 'Qd'],
-          caption: 'A royal flush (A♠ K♠ Q♠ J♠ T♠) beats the opponent’s set of queens.',
+          hero: ['Ts', '9d'],
+          board: ['8c', '7h', '6s', 'Kd', 'Kc'],
+          villain: ['Kh', 'Qc'],
+          caption: 'Your ten-high straight (T♠ 9♦ 8♣ 7♥ 6♠) beats the opponent’s three kings.',
         },
         clips: [
           { at: 'Straight:', videoId: 'straight' },
@@ -470,7 +470,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Using Two, One or No Private Cards',
         paragraphs: [
-          'In Hold’em your hand is the best five cards out of seven: your two private cards and the five on the board. The other two cards simply do not count.',
+          'In Hold’em your hand is the best five cards out of seven, chosen from your two private cards and the five on the board. The other two cards simply do not count.',
           'You can use both private cards with three from the board, one private card with four from the board, or no private cards at all. Using all five board cards is called playing the board. Some other poker games require a set number of private cards, but Hold’em does not.',
         ],
         bullets: [
@@ -529,7 +529,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     phaseNumber: 1,
     headline: 'Break a Tie',
     summary:
-      'Compare the best five cards for each player. With matching pairs, compare the highest remaining cards in order. Identical five-card hands share the pot.',
+      'Compare the best five cards for each player. With matching pairs, compare the highest remaining cards in order. With two pair, compare the higher pair first, then the lower pair, then the kicker. Identical five-card hands share the pot.',
     workedExample:
       'You and another player both have a pair of queens. Your next best card is an ace and theirs is a king. The ace breaks the tie.',
     durationMin: 5,
@@ -619,7 +619,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         paragraphs: [
           'Does a wheel in spades beat a wheel in hearts? No. Suits never break ties, so two identical straights split the pot. The only exception is when one player’s five cards are all one suit, because that hand is a straight flush.',
           'Can six cards in a row beat a five-card straight? A hand is only ever five cards, so use the highest five in the run. On 8-7-6-5-2 with 9-4 in your hand, your hand is a nine-high straight, 9-8-7-6-5.',
-          'That completes the hand rankings. Course 1.3 moves from cards to chips: counting your stack, sizing a legal raise and what happens when a player bets every chip they have.',
+          'One more wheel to know. When all five cards of a wheel share one suit, the hand is no longer just a straight. It is a straight flush, which beats four of a kind and every hand below it.',
         ],
         bullets: [
           'A♠ 2♠ 3♠ 4♠ 5♠ is a straight flush, sometimes called a steel wheel.',
@@ -678,7 +678,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Measure Your Stack in Big Blinds',
         paragraphs: [
-          'You met the big blind in Course 1.1: the larger forced bet. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
+          'You met the big blind, the larger forced bet, in Course 1.1. Divide your stack by the big blind to see how many big blinds you have. That number compares stacks at any table.',
         ],
         bullets: [
           '40 chips ÷ a 2-chip big blind = 20 big blinds.',
@@ -739,7 +739,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Read the Other Stacks Too',
         paragraphs: [
-          'Before you bet, glance at the stacks of the other players still in the hand. Nobody can win or lose more in one hand than the chips they started it with, so a small stack across from you limits what is really at stake. A later lesson in this course shows how that works when a player bets every chip they have.',
+          'Before you bet, glance at the stacks of the other players still in the hand. Nobody can lose more in one hand than the chips they started it with, or win more than that from any one opponent, so a small stack across from you limits what is really at stake. A later lesson in this course shows how that works when a player bets every chip they have.',
           'Smarter.Poker uses play credits, never real money, so you can practice reading stacks over hundreds of hands before you sit down in a live game.',
         ],
         bullets: [
@@ -854,7 +854,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'You Can Only Bet What Is in Front of You',
         paragraphs: [
-          'Poker is played table stakes: you can bet only the chips you had on the table when the hand began. Nobody can add money from a pocket in the middle of a hand, and nobody can push you out of a hand by betting more than you have.',
+          'Poker is played at table stakes. You can bet only the chips you had on the table when the hand began. Nobody can add money from a pocket in the middle of a hand, and nobody can push you out of a hand by betting more than you have.',
           'If a bet is bigger than your stack, you can call all-in for whatever you have left. In a hand between two players, the smaller stack sets the most either player can win or lose. This is called the effective stack. If you have 200 chips and your opponent has 60, the effective stack is 60, and your other 140 chips are not at risk.',
         ],
         bullets: [
@@ -866,7 +866,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Main Pots and Side Pots',
         paragraphs: [
-          'Now three players go all-in: player A has 50 chips, player B has 150 and player C has 150.',
+          'Now three players go all-in. Player A has 50 chips, player B has 150 and player C has 150.',
           'Step 1, the main pot: each player puts in as much as the smallest stack, 50 each, for 150 chips. All three players can win it.',
           'Step 2, the side pot: B and C each put in 100 more, for 200 chips. Only B and C can win it, because A had no chips left to match it.',
         ],
@@ -984,7 +984,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Six Seat Names at a Six-Player Table',
         paragraphs: [
           'Your seat name comes from where you sit compared with the dealer button, not from the number printed at your seat. Where you sit compared with the button is called your position. The button moves one seat clockwise (to the left) after every hand, so your seat name changes every hand even if you never move.',
-          'You already know three seats from Course 1.1: the button and the two blinds. A table for six players, often called 6-max, has six seat names. Here they are in the order they act before the flop:',
+          'You already know three seats from Course 1.1, the button and the two blinds. A table for six players, often called 6-max, has six seat names. The next pages list them in the order they act before the flop.',
         ],
         bullets: [
           '1. Under the gun (UTG): the first seat clockwise after the big blind. Acts first before the flop.',
