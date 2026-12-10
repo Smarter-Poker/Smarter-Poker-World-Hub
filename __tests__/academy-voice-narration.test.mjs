@@ -131,13 +131,18 @@ test('narration hashes are deterministic, match node:crypto and change with ever
   }
   const text = 'Meet the cards.';
   const expected = crypto.createHash('sha256').update(JSON.stringify([VOICE.model, VOICE.revision, VOICE.en, VOICE.speed,
-    VOICE.format, VOICE.bitrate, 'en', text])).digest('hex');
+    VOICE.pauses, VOICE.format, VOICE.bitrate, 'en', text])).digest('hex');
   assert.equal(narrationHash(text, 'en'), expected);
   assert.equal(narrationHash(text, 'en'), narrationHash(text, 'en'));
   assert.notEqual(narrationHash(text, 'en'), narrationHash(text, 'es'));
   assert.notEqual(narrationHash(text, 'en'), narrationHash(text + ' ', 'en'));
   assert.match(VOICE.revision, /^[0-9a-f]{40}$/);
-  assert.deepEqual({ ...VOICE, revision: 'x' }, { model: 'hexgrad/Kokoro-82M', revision: 'x', en: 'af_heart', es: 'ef_dora', speed: 1, format: 'm4a', bitrate: '48k' });
+  assert.deepEqual({ ...VOICE, revision: 'x' }, { model: 'hexgrad/Kokoro-82M', revision: 'x', en: 'af_heart', es: 'ef_dora', speed: 0.92,
+    pauses: { '.': 0.48, '?': 0.52, '!': 0.48, ':': 0.34, ';': 0.3, ',': 0.22 }, format: 'm4a', bitrate: '48k' });
+  // A beginner's pace: slower than the model's own and a full breath between
+  // sentences. Changing any of it re-addresses and re-records every file.
+  assert.ok(VOICE.speed >= 0.85 && VOICE.speed < 1, 'a little slower than the model default');
+  assert.ok(VOICE.pauses['.'] >= 0.4 && VOICE.pauses['?'] >= VOICE.pauses['.'], 'a full pause after each sentence');
   assert.equal(narrationAudioUrl(NARRATION_BASE, 'es', expected), NARRATION_BASE + '/es/' + expected + '.m4a');
   assert.equal(narrationAudioUrl(NARRATION_BASE, 'fr', expected), null);
   assert.equal(narrationManifestUrl('phase-3'), '/academy/voice/phase-3.json');
