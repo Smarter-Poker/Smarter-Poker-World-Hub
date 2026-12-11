@@ -149,6 +149,16 @@ function hasCompletePokerContext(question) {
   const allCards = [...heroCards, ...boardCards].map((card) => card.toLowerCase());
   if (new Set(allCards).size !== allCards.length) return false;
 
+  if (scenario.heroCards !== undefined) {
+    const scenarioHeroCards = normalizedCards(scenario.heroCards);
+    if (!scenarioHeroCards || !sameCards(normalizeHolding(heroCards), normalizeHolding(scenarioHeroCards))) return false;
+  }
+  if (question?.board !== undefined) {
+    const topBoardCards = Array.isArray(question.board)
+      ? normalizedCards(question.board)
+      : compactBoardCards(question.board);
+    if (!sameCards(boardCards, topBoardCards)) return false;
+  }
   if (scenario.boardCards !== undefined) {
     const scenarioBoardCards = normalizedCards(scenario.boardCards);
     if (!sameCards(boardCards, scenarioBoardCards)) return false;
@@ -652,6 +662,13 @@ function assertManifestSnapshots({ manifested, gameId, identity, handOrdinalStar
       'The Training question snapshot failed its integrity check.',
       'TRAINING_QUESTION_SNAPSHOT_MISMATCH',
       503,
+    );
+  }
+  if (manifested.some((snapshot) => !isTrainingQuestionValid(snapshot.question_data))) {
+    throw new TrainingAttemptDeliveryError(
+      'A persisted Training question failed contract validation.',
+      'TRAINING_ATTEMPT_MANIFEST_CONTRACT_INVALID',
+      422,
     );
   }
   if (identity.kind !== 'replay') {

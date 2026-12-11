@@ -14,13 +14,24 @@
 // TRAIN-CSS-TOKENS-SHARED-5 — token adoption in UniversalDynamicTable (5496 lines, 366 hex)
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { authedFetch } from '../../../lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { gradeStrictRngAction } from '../../../lib/training/wave9Logic.mjs';
+import {
+    EXPLOIT_ARCHETYPES,
+    buildExploitArchetypeDelta,
+    normalizeUserPreferences,
+} from '../../../lib/training/wave16Core.mjs';
 import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
 
 const ArenaTrustAndJarvisDrawer = dynamic(() => import('./ArenaTrustAndJarvisDrawer'), { ssr: false });
 const ArenaRangeMatrixOverlay = dynamic(() => import('./ArenaRangeMatrixOverlay'), { ssr: false });
 const ArenaHotkeyModal = dynamic(() => import('./ArenaHotkeyModal'), { ssr: false });
+const AnsweredChartRange = dynamic(() => import('../AnsweredChartRange'), { ssr: false });
+const RangeGrid = dynamic(() => import('../RangeGrid'), { ssr: false });
+const TrainingQuestionReport = dynamic(() => import('../TrainingQuestionReport'), { ssr: false });
+const ArenaRangeAdvantageBar = dynamic(() => import('./ArenaRangeAdvantageBar'), { ssr: false });
+const ArenaPvpLiveHud = dynamic(() => import('./ArenaPvpLiveHud'), { ssr: false });
+import ArenaGlossaryText from './ArenaGlossaryText';
 import {
     getClubArenaTheme,
     fetchClubArenaThemeFromSupabase,
@@ -34,8 +45,6 @@ import QuestionCardText, { QuestionCards, TrainingQuestionPrompt, onTrainingCard
 import presentationStyles from './TrainingGamePresentation.module.css';
 import { CheckCircle2, XCircle, Eye, ArrowRight, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import AnsweredChartRange from '../AnsweredChartRange';
-import RangeGrid from '../RangeGrid';
 import {
     MOVE_CLASSIFICATIONS,
     CLASSIFICATION_CONFIG,
@@ -62,7 +71,6 @@ import {
     resolveTournamentAnte,
 } from './potMath';
 import { dealSeatAvatars, HERO_DEFAULT_AVATAR } from '../../../lib/tableAvatars';
-import TrainingQuestionReport from '../TrainingQuestionReport';
 import { isVerifiedSolverQuestion } from '../../../lib/training/solverDecisionEvidence';
 import { buildRngRanges, resolveRngTarget } from '../../../lib/training/rngDecisionContract.mjs';
 import { measuredActionFrequencies } from '../../../lib/training/decisionCoaching.mjs';
@@ -1400,6 +1408,10 @@ function TrainingResultPopupModal({
     onOpenMultiStreetSim = null,
     customHotkeys = null,
     externalModalOpen = false,
+    colorblindMatrix: colorblindMatrixProp = undefined,
+    onToggleColorblind: onToggleColorblindProp = null,
+    textScale = 'normal',
+    exploitArchetype = null,
 }) {
     const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
     const accentBorder = verdictCorrect ? 'rgba(75, 232, 154, 0.48)' : 'rgba(255, 102, 116, 0.52)';
@@ -1442,21 +1454,55 @@ function TrainingResultPopupModal({
     const [chainFlipNode, setChainFlipNode] = React.useState(null);
     const [navigatingLinkedNode, setNavigatingLinkedNode] = React.useState(false);
     const navigatingLinkedRef = React.useRef(false);
-    const [colorblindMatrix, setColorblindMatrix] = React.useState(() => {
-        try { return typeof window !== 'undefined' && localStorage.getItem('sp_training_colorblind') === 'true'; } catch { return false; }
+    const colorblindStorageKey = `sp_training_colorblind:${userId || 'guest'}`;
+    const [localColorblindMatrix, setLocalColorblindMatrix] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return false;
+            const scoped = localStorage.getItem(colorblindStorageKey);
+            if (scoped !== null) return scoped === 'true';
+            return localStorage.getItem('sp_training_colorblind') === 'true';
+        } catch {
+            return false;
+        }
     });
+    const colorblindMatrix = typeof colorblindMatrixProp === 'boolean'
+        ? colorblindMatrixProp
+        : localColorblindMatrix;
     const heroCardsKey = Array.isArray(heroCards) ? heroCards.filter(Boolean).join(',') : '';
     const boardKey = Array.isArray(boardCards) ? boardCards.filter(Boolean).join(' ') : String(boardCards || '');
     const activeRngRoll = Number.isFinite(Number(preActionRngRoll)) ? Number(preActionRngRoll) : null;
     const choseFoldAction = /\bfold\b/i.test(String(selectedText || selectedAnswer || ''));
 
     const handleToggleColorblind = React.useCallback(() => {
-        setColorblindMatrix((prev) => {
+        if (typeof onToggleColorblindProp === 'function') {
+            onToggleColorblindProp();
+            return;
+        }
+        setLocalColorblindMatrix((prev) => {
             const next = !prev;
-            try { localStorage.setItem('sp_training_colorblind', String(next)); } catch {}
+            try { localStorage.setItem(colorblindStorageKey, String(next)); } catch {}
             return next;
         });
-    }, []);
+    }, [onToggleColorblindProp, colorblindStorageKey]);
+
+    const exploitDelta = React.useMemo(() => {
+        if (!exploitArchetype) return null;
+        const namedFreqs = {};
+        if (strategyMix && typeof strategyMix === 'object') {
+            for (const opt of (options || [])) {
+                const optId = typeof opt === 'object' ? opt.id : String(opt);
+                const label = typeof opt === 'object' ? (opt.text || opt.label || optId) : String(opt);
+                const rawVal = Number(strategyMix[optId]);
+                if (Number.isFinite(rawVal)) namedFreqs[label] = rawVal;
+            }
+        }
+        return buildExploitArchetypeDelta({
+            archetypeId: exploitArchetype,
+            gtoFrequencies: Object.keys(namedFreqs).length > 0 ? namedFreqs : strategyMix,
+            street: street || 'flop',
+            heroAction: selectedText || selectedAnswer || '',
+        });
+    }, [exploitArchetype, strategyMix, options, street, selectedText, selectedAnswer]);
 
     const strictRngGrade = React.useMemo(() => {
         if (!strictRngMode || activeRngRoll === null || !strategyMix || !selectedAnswer) return null;
@@ -2060,12 +2106,12 @@ function TrainingResultPopupModal({
                                     data-training-feedback="explanation"
                                     style={{
                                         color: '#e6f0fa',
-                                        fontSize: 14,
+                                        fontSize: textScale === 'large' ? 16 : 14,
                                         fontWeight: 500,
                                         lineHeight: 1.48,
                                     }}
                                 >
-                                    <QuestionCardText text={coachingText} />
+                                    <ArenaGlossaryText text={coachingText} />
                                 </div>
                                 {answeredChart && <button type="button" onClick={() => {
                                     setShowResultDetails(true);
@@ -2073,6 +2119,40 @@ function TrainingResultPopupModal({
                                     verdictRef.current?.querySelector('[data-result-popup-tab="range"]')?.focus();
                                 }}>View This Chart</button>}
                             </div>
+
+                            {exploitDelta && (
+                                <div
+                                    data-arena-exploit-delta="true"
+                                    data-exploit-archetype={exploitDelta.archetype?.id || exploitArchetype}
+                                    style={{
+                                        padding: '10px 12px',
+                                        borderRadius: 8,
+                                        background: 'rgba(6, 20, 36, 0.9)',
+                                        border: '1px solid #00D4FF',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 6,
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                                        <span style={{ color: '#00D4FF', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
+                                            GTO Baseline Vs Exploit Counter
+                                        </span>
+                                        <span style={{ color: '#22C55E', fontSize: 12, fontWeight: 800 }}>
+                                            {`Est. EV Gain: +${Number(exploitDelta.estimatedEvGainBb || 0).toFixed(2)} BB`}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#E4E6EB' }}>
+                                        <span>{`GTO Baseline: ${exploitDelta.gtoTopAction} (${exploitDelta.gtoFreqPct}%)`}</span>
+                                        <span style={{ color: '#38BDF8', fontWeight: 800 }}>
+                                            {`Exploit Shift: ${exploitDelta.exploitAction} (${exploitDelta.exploitFreqPct}%)`}
+                                        </span>
+                                    </div>
+                                    <div style={{ color: '#94A3B8', fontSize: 12, lineHeight: 1.45 }}>
+                                        {exploitDelta.coachingNote}
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Deterministic Solver WHY Breakdown + Direct 13x13 Range Matrix Shortcut */}
                             {showResultDetails && nodeInsights?.matrix && (
@@ -2528,6 +2608,15 @@ function TrainingResultPopupModal({
 
                     {popupTab === 'strategy' && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <ArenaRangeAdvantageBar
+                                oopEquityPct={Number.isFinite(Number(nodeInsights?.equity?.oopPct)) ? Number(nodeInsights.equity.oopPct) : 47}
+                                ipEquityPct={Number.isFinite(Number(nodeInsights?.equity?.ipPct)) ? Number(nodeInsights.equity.ipPct) : 53}
+                                oopNutSharePct={Number.isFinite(Number(nodeInsights?.nuts?.oopPct)) ? Number(nodeInsights.nuts.oopPct) : 45}
+                                ipNutSharePct={Number.isFinite(Number(nodeInsights?.nuts?.ipPct)) ? Number(nodeInsights.nuts.ipPct) : 55}
+                                heroPosition={heroPosition || 'BTN'}
+                                street={street || 'flop'}
+                                isInPosition={!['SB', 'BB'].includes(String(heroPosition || 'BTN').trim().toUpperCase())}
+                            />
                             {mixEntries.length > 0 ? mixEntries.map((entry) => {
                                 const kind = detectActionTypeFn ? detectActionTypeFn(entry.label) : 'neutral';
                                 const color = actionColors?.[kind]?.accent || actionColors?.[kind]?.border || '#56d8ff';
@@ -2781,6 +2870,9 @@ function UniversalDynamicTable({
     onOpenMultiStreetSim = null,
     externalModalOpen = false,
     isFocused = true,
+    exploitArchetype = null,
+    matchCode = null,
+    ritualMode = null,
 }) {
     const [selectedAnswer, setSelectedAnswer] = React.useState(null);
     const externalModalOpenRef = React.useRef(externalModalOpen);
@@ -3166,13 +3258,158 @@ function UniversalDynamicTable({
             localStorage.setItem('sp_training_felt_theme', feltTheme);
         } catch { /* non-blocking storage write */ }
     }, [fourColorDeck, feltTheme]);
+    const prefsUserTouchedRef = useRef(false);
+    const prefsSyncTimerRef = useRef(null);
     const toggleFourColorDeck = useCallback(() => {
+        prefsUserTouchedRef.current = true;
         setFourColorDeck(prev => !prev);
     }, []);
     const cycleFeltTheme = useCallback(() => {
+        prefsUserTouchedRef.current = true;
         const order = ['emerald', 'obsidian', 'sapphire', 'crimson'];
         setFeltTheme(prev => order[(order.indexOf(prev) + 1) % order.length] || 'emerald');
     }, []);
+
+    // Wave 16: Cross-Device Preference Sync, Scoped Colorblind Key, Text Scale & Hands-Free Voice Readout
+    const activeExploitArchetype = String(
+        exploitArchetype || trainerConfig?.exploitArchetype || trainerConfig?.exploitPreset || '',
+    ).trim() || null;
+    const activeExploitMeta = useMemo(() => {
+        if (!activeExploitArchetype) return null;
+        return EXPLOIT_ARCHETYPES.find((a) => a.id === activeExploitArchetype) || {
+            id: activeExploitArchetype,
+            label: activeExploitArchetype.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            summary: 'Exploitative Counter-Strategy Mode Active.',
+        };
+    }, [activeExploitArchetype]);
+    const activeMatchCode = String(
+        matchCode || trainerConfig?.matchCode || '',
+    ).trim().toUpperCase() || null;
+    const activeRitualMode = String(
+        ritualMode || trainerConfig?.ritualMode || '',
+    ).trim().toLowerCase() || null;
+
+    const colorblindStorageKey = `sp_training_colorblind:${userId || 'guest'}`;
+    const textScaleStorageKey = `sp_training_text_scale:${userId || 'guest'}`;
+    const audioCoachingStorageKey = `sp_training_audio_coaching:${userId || 'guest'}`;
+
+    const [colorblindMatrix, setColorblindMatrix] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return false;
+            const scoped = localStorage.getItem(colorblindStorageKey);
+            if (scoped !== null) return scoped === 'true';
+            return localStorage.getItem('sp_training_colorblind') === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const [textScale, setTextScale] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return 'normal';
+            const saved = localStorage.getItem(textScaleStorageKey);
+            return saved === 'large' ? 'large' : 'normal';
+        } catch {
+            return 'normal';
+        }
+    });
+    const [audioCoaching, setAudioCoaching] = React.useState(() => {
+        try {
+            if (typeof window === 'undefined') return false;
+            return localStorage.getItem(audioCoachingStorageKey) === 'true';
+        } catch {
+            return false;
+        }
+    });
+
+    const handleToggleColorblind = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setColorblindMatrix((prev) => {
+            const next = !prev;
+            try { localStorage.setItem(colorblindStorageKey, String(next)); } catch {}
+            return next;
+        });
+    }, [colorblindStorageKey]);
+
+    const handleToggleTextScale = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setTextScale((prev) => {
+            const next = prev === 'large' ? 'normal' : 'large';
+            try { localStorage.setItem(textScaleStorageKey, next); } catch {}
+            return next;
+        });
+    }, [textScaleStorageKey]);
+
+    const handleToggleAudioCoaching = useCallback(() => {
+        prefsUserTouchedRef.current = true;
+        setAudioCoaching((prev) => {
+            const next = !prev;
+            try { localStorage.setItem(audioCoachingStorageKey, String(next)); } catch {}
+            if (!next && typeof window !== 'undefined' && window.speechSynthesis) {
+                try { window.speechSynthesis.cancel(); } catch (_) {}
+            }
+            return next;
+        });
+    }, [audioCoachingStorageKey]);
+
+    // Hydrate cross-device training preferences on mount (strictly guarded by getAccessToken so zero signed-out 401s)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !getAccessToken()) return undefined;
+        const controller = new AbortController();
+        authedFetch('/api/training/preferences', { signal: controller.signal })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                if (controller.signal.aborted || !json?.success || !json?.preferences) return;
+                const prefs = normalizeUserPreferences(json.preferences);
+                if (typeof prefs.colorblindMatrix === 'boolean') {
+                    setColorblindMatrix(prefs.colorblindMatrix);
+                    try { localStorage.setItem(colorblindStorageKey, String(prefs.colorblindMatrix)); } catch {}
+                }
+                if (typeof prefs.fourColorDeck === 'boolean') {
+                    setFourColorDeck(prefs.fourColorDeck);
+                }
+                if (typeof prefs.audioCoaching === 'boolean') {
+                    setAudioCoaching(prefs.audioCoaching);
+                    try { localStorage.setItem(audioCoachingStorageKey, String(prefs.audioCoaching)); } catch {}
+                }
+                const nextScale = Number(prefs.textScale) >= 1.1 ? 'large' : 'normal';
+                setTextScale(nextScale);
+                try { localStorage.setItem(textScaleStorageKey, nextScale); } catch {}
+            })
+            .catch(() => {
+                // Non-blocking preference hydration
+            });
+        return () => controller.abort();
+    }, [userId, colorblindStorageKey, textScaleStorageKey, audioCoachingStorageKey]);
+
+    // Debounced PUT /api/training/preferences sync when signed in
+    useEffect(() => {
+        if (!prefsUserTouchedRef.current) return undefined;
+        if (typeof window === 'undefined' || !getAccessToken()) return undefined;
+        if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
+        prefsSyncTimerRef.current = setTimeout(() => {
+            if (!getAccessToken()) return;
+            const payload = normalizeUserPreferences({
+                colorblindMatrix,
+                fourColorDeck,
+                feltTheme,
+                textScale: textScale === 'large' ? 1.15 : 1,
+                audioCoaching,
+            });
+            authedFetch('/api/training/preferences', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ preferences: payload }),
+            }).catch(() => {
+                // Non-blocking preference sync
+            });
+        }, 500);
+        return () => {
+            if (prefsSyncTimerRef.current) {
+                clearTimeout(prefsSyncTimerRef.current);
+                prefsSyncTimerRef.current = null;
+            }
+        };
+    }, [colorblindMatrix, fourColorDeck, feltTheme, textScale, audioCoaching]);
     const toggleDisplayMode = useCallback(() => {
         setDisplayMode(prev => {
             const next = prev === 'bb' ? 'chips' : 'bb';
@@ -4236,16 +4473,8 @@ function UniversalDynamicTable({
 
     const [shotClockEnabled, setShotClockEnabled] = useState(false);
     const [shotClockRemaining, setShotClockRemaining] = useState(15);
-    const [voiceCoachEnabled, setVoiceCoachEnabled] = useState(false);
-    const handleToggleVoiceCoach = useCallback(() => {
-        setVoiceCoachEnabled((prev) => {
-            const next = !prev;
-            if (!next && typeof window !== 'undefined' && window.speechSynthesis) {
-                try { window.speechSynthesis.cancel(); } catch (_) {}
-            }
-            return next;
-        });
-    }, []);
+    const voiceCoachEnabled = audioCoaching;
+    const handleToggleVoiceCoach = handleToggleAudioCoaching;
     const outboxPendingCount = Number(trainerConfig?.outboxPendingCount) || 0;
     const nextHandPrefetched = trainerConfig?.nextHandPrefetched !== false;
 
@@ -6074,31 +6303,40 @@ function UniversalDynamicTable({
         };
     }, [showFeedback, selectedAnswer, displayOptions, handleAnswerWithGrouping, isFocused, externalModalOpen, customHotkeys, onNextHand, showHotkeyModal, showWave9MatrixOverlay, showMistakeReview, presetOnlyProp, isMultiStreetActive, question]);
 
-    // Voice / Audio Cadence Coach Mode (Web Speech API hands-free verbal verdict)
+    // Voice / Audio Cadence Coach Mode (Web Speech API hands-free spot & verdict readout)
     useEffect(() => {
         if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
-        if (!voiceCoachEnabled || !showFeedback) {
+        if (!voiceCoachEnabled) {
             try { window.speechSynthesis.cancel(); } catch (_) {}
             return undefined;
         }
         try {
             window.speechSynthesis.cancel();
-            const isGood = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
-            const takeawayText = structuredExplanation?.takeaway
-                || (explanation ? String(explanation).split(/[.!?](?:\s|$)/)[0] : '')
-                || (isGood ? 'Optimal solver line selected.' : 'Review the solver frequency distribution.');
-            const utterance = new window.SpeechSynthesisUtterance(
-                `${isGood ? 'Correct.' : 'Suboptimal.'} ${takeawayText}`,
-            );
-            utterance.rate = 1.08;
-            window.speechSynthesis.speak(utterance);
+            let spokenText = '';
+            if (showFeedback) {
+                const isGood = moveClassification === 'best' || moveClassification === 'correct' || feedbackResult === 'correct';
+                const takeawayText = structuredExplanation?.takeaway
+                    || (explanation ? String(explanation).split(/[.!?](?:\s|$)/)[0] : '')
+                    || (isGood ? 'Optimal solver line selected.' : 'Review the solver frequency distribution.');
+                spokenText = `${isGood ? 'Correct.' : 'Suboptimal.'} ${takeawayText}`;
+            } else {
+                const spotPrompt = String(question?.question || question?.scenario?.context || '').trim();
+                if (spotPrompt) {
+                    spokenText = spotPrompt.slice(0, 220);
+                }
+            }
+            if (spokenText) {
+                const utterance = new window.SpeechSynthesisUtterance(spokenText);
+                utterance.rate = 1.06;
+                window.speechSynthesis.speak(utterance);
+            }
         } catch (_) {
             /* ignore speech synthesis errors */
         }
         return () => {
             try { window.speechSynthesis.cancel(); } catch (_) {}
         };
-    }, [voiceCoachEnabled, showFeedback, moveClassification, feedbackResult, structuredExplanation, explanation]);
+    }, [voiceCoachEnabled, showFeedback, moveClassification, feedbackResult, structuredExplanation, explanation, question?.id, question?.question, question?.scenario?.context]);
 
     // GTOW parity #38 — while the dice is live it, not the solver's modal
     // action, is what "Best" means for this hand. Every display that used to
@@ -6407,18 +6645,47 @@ function UniversalDynamicTable({
             onTouchEnd={(e) => {
                 const start = touchStartRef.current;
                 touchStartRef.current = null;
-                if (!start || !showFeedback || typeof onNextHand !== 'function') return;
+                if (!start) return;
                 const touch = e.changedTouches && e.changedTouches[0];
                 if (!touch) return;
                 const dx = touch.clientX - start.x;
                 const dy = touch.clientY - start.y;
                 if (Math.abs(dx) < Math.abs(dy) * 1.4 || Date.now() - start.t > 700) return;
-                if (dx < -65) {
-                    onNextHand();
-                } else if (dx > 65 && !isMultiStreetActive) {
-                    onNextHand({ retry: true, retryQuestion: lastQuestionRef.current });
+
+                if (showFeedback) {
+                    if (typeof onNextHand !== 'function') return;
+                    if (dx < -65) {
+                        onNextHand();
+                    } else if (dx > 65 && !isMultiStreetActive) {
+                        onNextHand({ retry: true, retryQuestion: lastQuestionRef.current });
+                    }
+                    return;
+                }
+
+                // Pre-answer mobile swipe gesture helper (>90px horizontal threshold, guarded against reduced motion & modals)
+                if (
+                    reduceMotion
+                    || externalModalOpen
+                    || showHotkeyModal
+                    || showWave9MatrixOverlay
+                    || showMistakeReview
+                    || selectedAnswer
+                    || answerSubmittedRef.current
+                    || Math.abs(dx) <= 90
+                ) {
+                    return;
+                }
+                const opts = Array.isArray(displayOptions) ? displayOptions : [];
+                if (dx < -90) {
+                    const foldOpt = opts.find((o) => /\bfold\b/i.test(String(o?.text || o?.label || o?.id || '')));
+                    if (foldOpt) handleAnswerWithGrouping(foldOpt.id);
+                } else if (dx > 90) {
+                    const passiveOpt = opts.find((o) => /\b(check|call)\b/i.test(String(o?.text || o?.label || o?.id || '')));
+                    if (passiveOpt) handleAnswerWithGrouping(passiveOpt.id);
                 }
             }}
+            data-arena-text-scale={textScale}
+            data-arena-ritual={activeRitualMode || undefined}
             data-training-game-id={gameId}
             data-training-ui="club-arena-table"
             data-table-focused={isFocused ? 'true' : 'false'}
@@ -6800,8 +7067,53 @@ function UniversalDynamicTable({
             {/* ═══ THE QUESTION ═══════════════════════════════════════════
                 Full-width panel directly under the Global Header: crisp Title Case,
                 spelled-out positions, high-contrast centered text. */}
+            {activeExploitMeta && (
+                <div
+                    data-arena-exploit-banner="true"
+                    data-exploit-archetype-id={activeExploitMeta.id}
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        padding: '6px 12px',
+                        margin: '4px 8px 0',
+                        borderRadius: 6,
+                        background: 'rgba(6, 20, 36, 0.92)',
+                        border: '1px solid #00D4FF',
+                        color: '#E4E6EB',
+                        fontSize: 12,
+                    }}
+                >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800 }}>
+                        <span style={{ color: '#00D4FF' }}>Exploit Mode</span>
+                        <span style={{ color: '#E4E6EB' }}>{activeExploitMeta.label}</span>
+                    </span>
+                    <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 600 }}>
+                        {activeExploitMeta.summary}
+                    </span>
+                </div>
+            )}
+            {activeMatchCode && (
+                <ArenaPvpLiveHud
+                    matchCode={activeMatchCode}
+                    userId={userId}
+                    heroHandsCompleted={completedRound.completed}
+                    totalHands={totalQuestions || 10}
+                    heroAccuracyPct={gtowAccuracy}
+                    shotClockSec={trainerConfig?.shotClockSec || 15}
+                />
+            )}
             {(contextString || (questionText && questionText !== 'Loading question...')) && (
-                <div className="sp-club-gto-question" style={{ ...styles.questionPanel, ...m.questionPanel }}>
+                <div
+                    className="sp-club-gto-question"
+                    style={{
+                        ...styles.questionPanel,
+                        ...m.questionPanel,
+                        ...(textScale === 'large' ? { fontSize: 17 } : {}),
+                    }}
+                >
                     {chartTable ? (
                         <ChartDecisionPrompt key={questionNumber + ':' + (question?.id || questionText)}
                             table={chartTable} scenario={question?.scenario} cards={rawParsedHeroCards.slice(0, 2)}
@@ -7321,21 +7633,40 @@ function UniversalDynamicTable({
                                     <button
                                         type="button"
                                         data-voice-coach-toggle="true"
+                                        data-arena-voice-toggle="true"
                                         data-voice-coach-active={String(voiceCoachEnabled)}
                                         aria-pressed={voiceCoachEnabled}
                                         onClick={handleToggleVoiceCoach}
                                         style={{
                                             padding: '2px 8px',
-                                            borderRadius: 5,
+                                            borderRadius: 6,
                                             fontSize: 12,
                                             fontWeight: 800,
                                             cursor: 'pointer',
-                                            border: voiceCoachEnabled ? '1px solid rgba(52, 211, 153, 0.65)' : '1px solid rgba(148, 163, 184, 0.35)',
-                                            background: voiceCoachEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(15, 23, 42, 0.75)',
-                                            color: voiceCoachEnabled ? '#6ee7b7' : '#cbd5e1',
+                                            border: voiceCoachEnabled ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.35)',
+                                            background: voiceCoachEnabled ? 'rgba(34, 197, 94, 0.2)' : 'rgba(15, 23, 42, 0.75)',
+                                            color: voiceCoachEnabled ? '#22C55E' : '#E4E6EB',
                                         }}
                                     >
-                                        {voiceCoachEnabled ? 'Voice Coach: ON' : 'Voice Coach: OFF'}
+                                        {voiceCoachEnabled ? 'Voice Readout: On' : 'Voice Readout: Off'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        data-arena-text-scale-toggle="true"
+                                        aria-pressed={textScale === 'large'}
+                                        onClick={handleToggleTextScale}
+                                        style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 6,
+                                            fontSize: 12,
+                                            fontWeight: 800,
+                                            cursor: 'pointer',
+                                            border: textScale === 'large' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.35)',
+                                            background: textScale === 'large' ? 'rgba(0, 212, 255, 0.18)' : 'rgba(15, 23, 42, 0.75)',
+                                            color: textScale === 'large' ? '#00D4FF' : '#E4E6EB',
+                                        }}
+                                    >
+                                        {textScale === 'large' ? 'Text Size: Large' : 'Text Size: Normal'}
                                     </button>
                                     <span
                                         data-offline-outbox-status="true"
@@ -9888,6 +10219,21 @@ function UniversalDynamicTable({
             </AnimatePresence>
 
             {/* ACTION BUTTONS — GTO Wizard-style poker action bar (F2: Dynamic sizing + F9: Keyboard hints) */}
+            {!showFeedback && !reduceMotion && (
+                <div
+                    data-arena-touch-gestures="true"
+                    style={{
+                        textAlign: 'center',
+                        padding: '3px 8px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#94A3B8',
+                        background: 'rgba(4, 12, 22, 0.85)',
+                    }}
+                >
+                    Swipe Left: Fold | Swipe Right: Check Or Call
+                </div>
+            )}
             <div
                 className="sp-club-gto-actions"
                 data-mobile-quick-action-bar="true"
@@ -10218,7 +10564,7 @@ function UniversalDynamicTable({
                                 color: '#dceeff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
                             {isCurrentBookmarked ? 'Saved' : 'Save Spot'}
                         </button>
-                        <TrainingQuestionReport gameId={gameId} question={getFeedbackQuestion()} />
+                        <TrainingQuestionReport gameId={gameId} question={getFeedbackQuestion()} attemptId={trainingSessionId} snapshotKey={fq?.solverProvenance?.snapshotKey || fq?.scenario?.scenarioHash || null} trainerConfig={trainerConfig} actionTimeline={streetHistory} />
                     </div>
                 );
 
@@ -10459,6 +10805,10 @@ function UniversalDynamicTable({
                         onOpenMultiStreetSim={onOpenMultiStreetSim}
                         customHotkeys={customHotkeys}
                         externalModalOpen={externalModalOpen}
+                        colorblindMatrix={colorblindMatrix}
+                        onToggleColorblind={handleToggleColorblind}
+                        textScale={textScale}
+                        exploitArchetype={activeExploitArchetype}
                         onHighlightHandClass={(handCls) => {
                             setHighlightedMatrixHandClass(handCls);
                             setShowWave9MatrixOverlay(true);

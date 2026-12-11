@@ -65,6 +65,15 @@ const EXPECTED_SHA = normaliseSha(process.env.TRAINING_PUSHFOLD_LIVE_EXPECTED_SH
 const OUTPUT_DIR = path.resolve(__dirname, '../test-results/training-pushfold-live');
 const SCREENSHOT_DIR = path.join(OUTPUT_DIR, 'screenshots');
 const RECEIPT_DIR = path.join(OUTPUT_DIR, 'receipts');
+// Non-training global signed-in shell background pings that fire automatically
+// on page mount (alongside /api/rewards/eggs/evaluate and /api/auth/ensure-profile).
+// They are still aborted so nothing mutates server state, and recorded under
+// guard.shell instead of guard.outsideWrites so live runs do not false-fail.
+const SHELL_BACKGROUND_ALLOWLIST = new Set<string>([
+  '/api/rewards/daily-login',
+  '/api/rewards/eggs/evaluate',
+  '/api/auth/ensure-profile',
+]);
 let startingHealth: { ok: boolean; sha: string | null; deploymentId: string } | undefined;
 
 type Guard = {
@@ -115,7 +124,17 @@ async function guardPage(page: Page, gradeGate?: Promise<void>, conceptOnly = fa
       return route.continue();
     }
     if (kind === 'spend') guard.spend.push(label);
-    else if (kind === 'outside-write') guard.outsideWrites.push(label);
+    else if (kind === 'outside-write') {
+      let isShellBackground = false;
+      try {
+        const parsed = new URL(request.url());
+        isShellBackground = parsed.origin === APP_ORIGIN && SHELL_BACKGROUND_ALLOWLIST.has(parsed.pathname);
+      } catch {
+        isShellBackground = false;
+      }
+      if (isShellBackground) guard.shell.push(label);
+      else guard.outsideWrites.push(label);
+    }
     else if (kind === 'shell') guard.shell.push(label);
     else guard.telemetry += 1;
     return route.abort('blockedbyclient');

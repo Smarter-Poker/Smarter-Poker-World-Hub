@@ -291,6 +291,15 @@ export default function TrainingArenaPage() {
                 ? rawStudyMode
                 : (sharedDrillPack?.studyMode || null);
             const exploitPreset = typeof router.query.preset === 'string' ? router.query.preset.trim() : '';
+            const rawExploitArchetype = typeof router.query.exploitArchetype === 'string' && router.query.exploitArchetype.trim()
+                ? router.query.exploitArchetype.trim()
+                : (typeof router.query.archetype === 'string' ? router.query.archetype.trim() : '');
+            const exploitArchetype = rawExploitArchetype || null;
+            const rawRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';
+            const ritualMode = rawRitual === 'warmup' || rawRitual === 'cooldown' ? rawRitual : null;
+            const replayHandId = typeof router.query.replayHandId === 'string' && router.query.replayHandId.trim()
+                ? router.query.replayHandId.trim()
+                : null;
             const rawPackQuery = typeof router.query.pack === 'string' ? router.query.pack.trim() : '';
             const drillPackToken = rawPackQuery && !rawPackQuery.startsWith('sp1.') ? rawPackQuery : (sharedDrillPack?.drillPackToken || null);
             const matchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
@@ -300,7 +309,7 @@ export default function TrainingArenaPage() {
             const shotClockSec = matchCode
                 ? (Number.isFinite(rawShotClock) && rawShotClock >= 5 && rawShotClock <= 60 ? rawShotClock : 15)
                 : null;
-            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !exploitPreset && !drillPackToken && !matchCode) {
+            if (!baseConfig && !variant && !bettingStructure && !format && !targetStreet && !targetPosition && !duelToken && !duelRole && !syncedHandId && !sharedDrillPack && !coopStudyRoom && !clubCoachAssignment && !artifactId && !studyMode && !exploitPreset && !exploitArchetype && !ritualMode && !replayHandId && !drillPackToken && !matchCode) {
                 return { config: null, error: null };
             }
             return {
@@ -338,6 +347,9 @@ export default function TrainingArenaPage() {
                     ...(holding ? { holding } : {}),
                     ...(studyMode ? { studyMode } : {}),
                     ...(exploitPreset ? { exploitPreset } : {}),
+                    ...(exploitArchetype ? { exploitArchetype } : {}),
+                    ...(ritualMode ? { ritualMode } : {}),
+                    ...(replayHandId ? { replayHandId } : {}),
                     ...(drillPackToken ? { drillPackToken } : {}),
                     ...(matchCode ? { matchCode, shotClockSec: shotClockSec || 15 } : {}),
                 },
@@ -624,6 +636,19 @@ export default function TrainingArenaPage() {
 
     const syncedHandId = typeof router.query.syncedHandId === 'string' ? router.query.syncedHandId.trim() : '';
     const duelToken = typeof router.query.duelToken === 'string' ? router.query.duelToken.trim() : '';
+    const queryExploitArchetype = typeof router.query.exploitArchetype === 'string' && router.query.exploitArchetype.trim()
+        ? router.query.exploitArchetype.trim()
+        : (typeof router.query.archetype === 'string' && router.query.archetype.trim()
+            ? router.query.archetype.trim()
+            : null);
+    const queryMatchCode = typeof router.query.matchCode === 'string' && router.query.matchCode.trim()
+        ? router.query.matchCode.trim().toUpperCase()
+        : null;
+    const rawQueryRitual = typeof router.query.ritual === 'string' ? router.query.ritual.trim().toLowerCase() : '';
+    const queryRitualMode = rawQueryRitual === 'warmup' || rawQueryRitual === 'cooldown' ? rawQueryRitual : null;
+    const queryReplayHandId = typeof router.query.replayHandId === 'string' && router.query.replayHandId.trim()
+        ? router.query.replayHandId.trim()
+        : null;
     const validatedReturnTo = sanitizeHubReturnTo(router.query.returnTo);
     const queryFrom = typeof router.query.from === 'string' ? router.query.from.trim() : '';
     const querySource = typeof router.query.source === 'string' ? router.query.source.trim() : '';
@@ -960,6 +985,10 @@ export default function TrainingArenaPage() {
                     sessionId={resolvedSessionId}
                     initialConfig={initialConfig}
                     presetOnly={startsWithPreset}
+                    exploitArchetype={queryExploitArchetype}
+                    matchCode={queryMatchCode}
+                    ritualMode={queryRitualMode}
+                    replayHandId={queryReplayHandId}
                     onComplete={handleComplete}
                     onExit={handleExit}
                     exitLabel={isFromPersonalAssistant ? '← Return To Personal Assistant' : undefined}

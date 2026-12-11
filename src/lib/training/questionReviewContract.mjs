@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { validateQuestionBeforePublicServe } from './questionContract.mjs';
 
 export const TRAINING_QUESTION_REVIEW_VERSION = 'training-question-review.1';
 export const MIN_REVIEWED_PATH_PROBABILITY = 0.0001;
@@ -178,8 +179,12 @@ export function reviewedHandAccounting(question) {
 
 export function trainingQuestionReviewPrerequisites(question) {
   if (!trainingQuestionHasFourChoices(question)) return result(false, 'four_distinct_reviewed_choices_required');
-  if (standaloneConcept(question)) return question.solverPolicy?.kind === 'curated'
-    ? result(true, 'authored_concept_ready_for_individual_review') : result(false, 'concept_review_evidence_mismatch');
+  if (!text(question?.question) || !text(question?.explanation)) return result(false, 'prompt_or_explanation_missing');
+  if (standaloneConcept(question)) {
+    if (question.solverPolicy?.kind !== 'curated') return result(false, 'concept_review_evidence_mismatch');
+    if (!validateQuestionBeforePublicServe(question).valid) return result(false, 'question_contract_invalid');
+    return result(true, 'authored_concept_ready_for_individual_review');
+  }
   const fail = (reason) => result(false, reason);
   const policy = question.solverPolicy;
   const actions = (Array.isArray(policy?.actions) ? policy.actions : []).filter((action) => action && action.legal !== false);
@@ -194,6 +199,7 @@ export function trainingQuestionReviewPrerequisites(question) {
   const icmClaim = claimsIcmUtility(question);
   if ((icmClaim || policy.key.tournamentUtility?.model === 'icm') && (policy.key.tournamentUtility?.model !== 'icm' || !policy.key.payouts?.length
     || policy.tournamentUtilityEv?.measuredByAction !== true || policy.chipEv?.measuredByAction === true)) return fail('icm_utility_evidence_required');
+  if (!validateQuestionBeforePublicServe(question).valid) return fail('question_contract_invalid');
   return result(true, 'hand_ready_for_individual_review');
 }
 
@@ -216,6 +222,8 @@ export function evaluateTrainingQuestionReview(question, ledger, gameId = questi
     || text(evidence?.rationale).length < 40
     || !['choices', 'answer', 'explanation', 'source'].every((key) => evidence?.checks?.[key] === true)) return fail('individual_review_evidence_incomplete');
   if (standaloneConcept(question)) {
+    if (!text(question?.question) || !text(question?.explanation)) return fail('prompt_or_explanation_missing');
+    if (!validateQuestionBeforePublicServe(question).valid) return fail('question_contract_invalid');
     return ['authored_concept', 'exact_arithmetic'].includes(evidence.kind)
       && question.solverPolicy?.kind === 'curated'
       ? result(true, 'individually_reviewed_concept') : fail('concept_review_evidence_mismatch');

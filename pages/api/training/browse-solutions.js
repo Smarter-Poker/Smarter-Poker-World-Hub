@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getAllHands, sanitizeIdentifier, sanitizeParam, VALID_STREETS, withTiming } from '../../../src/utils/trainingApiUtils';
@@ -61,11 +62,11 @@ function verifiedIdentity(row) {
     return validation.ok ? validation.identity : null;
 }
 
-function listSpot(row) {
+function listSpot(row, { compact = false } = {}) {
     const identity = verifiedIdentity(row);
     if (!identity) return null;
     const v2 = row.strategy_matrix_v2;
-    return {
+    const base = {
         id: row.id,
         scenarioHash: row.scenario_hash,
         gameType: row.game_type,
@@ -77,6 +78,82 @@ function listSpot(row) {
         node: v2.node,
         source: 'PioSOLVER',
         auditedAt: row.audited_at,
+    };
+    if (!compact) return base;
+    const actions = Array.isArray(v2?.actions) ? v2.actions : [];
+    return {
+        ...base,
+        scenario_hash: row.scenario_hash,
+        game_type: row.game_type,
+        stack_depth: row.stack_depth,
+        actions,
+        strategy_summary: summarizeV2Strategy(v2, actions),
+    };
+}
+
+function summarizeV2Strategy(v2, actions) {
+    if (!v2 || !Array.isArray(actions) || actions.length === 0) return {};
+    const matrix = v2ToAppMatrix(v2);
+    if (!matrix || !matrix.frequencies) return {};
+    const gridData = buildGridData(matrix);
+    return summarizeGridStrategy(actions, gridData);
+}
+
+function summarizeGridStrategy(actions, gridData) {
+    if (!Array.isArray(actions) || actions.length === 0 || !gridData) return {};
+    const totals = {};
+    for (const action of actions) totals[action] = 0;
+    let counted = 0;
+    for (const cell of Object.values(gridData)) {
+        if (!cell) continue;
+        counted += 1;
+        for (const action of actions) {
+            totals[action] += Number(cell[action] || 0);
+        }
+    }
+    if (counted === 0) return {};
+    const summary = {};
+    for (const action of actions) {
+        summary[action] = Math.round((totals[action] / counted) * 10) / 10;
+    }
+    return summary;
+}
+
+function computeWeakEtag(payload) {
+    const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+    return `W/"${digest}"`;
+}
+
+function matchesIfNoneMatch(req, etag) {
+    const header = req?.headers?.['if-none-match'];
+    if (!header || typeof header !== 'string') return false;
+    if (header.trim() === '*') return true;
+    return header.split(',').some((candidate) => candidate.trim() === etag);
+}
+
+function toCompactFullSpot(spot) {
+    if (!spot) return null;
+    const strategySummary = summarizeGridStrategy(spot.actions, spot.gridData);
+    return {
+        id: spot.id,
+        scenario_hash: spot.scenarioHash,
+        scenarioHash: spot.scenarioHash,
+        game_type: spot.gameType,
+        gameType: spot.gameType,
+        stack_depth: spot.stackDepth,
+        stackDepth: spot.stackDepth,
+        street: spot.street,
+        board: spot.board,
+        heroPosition: spot.heroPosition,
+        actorRole: spot.actorRole,
+        node: spot.node,
+        source: spot.source,
+        auditedAt: spot.auditedAt,
+        actions: spot.actions,
+        handCount: spot.handCount,
+        strategy_summary: strategySummary,
+        decisionNode: spot.decisionNode,
+        provenance: spot.provenance,
     };
 }
 
@@ -178,6 +255,7 @@ export default async function handler(req, res) {
 
         const spotId = req.query.spotId ? sanitizeParam(req.query.spotId, 180) : null;
         const scenarioHash = req.query.scenarioHash ? sanitizeIdentifier(req.query.scenarioHash, 200) : null;
+        const compact = String(req.query.compact || '') === '1' || String(req.query.compact || '').toLowerCase() === 'true';
 
         if (spotId || scenarioHash) {
             const parsedScenario = scenarioHash ? parseSolverScenarioHash(scenarioHash) : null;
@@ -241,7 +319,17 @@ export default async function handler(req, res) {
             }
             res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
             if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
-            return res.status(200).json({ success: true, spot: matches[0] });
+            const detailPayload = {
+                success: true,
+                spot: compact ? toCompactFullSpot(matches[0]) : matches[0],
+                ...(compact ? { compact: true } : {}),
+            };
+            const detailEtag = computeWeakEtag(detailPayload);
+            res.setHeader('ETag', detailEtag);
+            if (matchesIfNoneMatch(req, detailEtag)) {
+                return res.status(304).end();
+            }
+            return res.status(200).json(detailPayload);
         }
 
         const gameType = sanitizeParam(req.query.gameType || 'hu_cash', 40);
@@ -292,10 +380,10 @@ export default async function handler(req, res) {
 
         const queried = data || [];
         const hasMore = queried.length > limit;
-        const spots = queried.slice(0, limit).map(listSpot).filter(Boolean);
+        const spots = queried.slice(0, limit).map((row) => listSpot(row, { compact })).filter(Boolean);
         res.setHeader('Cache-Control', PUBLIC_LIBRARY_CACHE);
         if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
-        return res.status(200).json({
+        const listPayload = {
             success: true,
             spots,
             page,
@@ -306,7 +394,14 @@ export default async function handler(req, res) {
             totalIsExact: false,
             totalPages: hasMore ? page + 1 : page,
             authority: 'provenance_complete_piosolver_v2_only',
-        });
+            ...(compact ? { compact: true } : {}),
+        };
+        const listEtag = computeWeakEtag(listPayload);
+        res.setHeader('ETag', listEtag);
+        if (matchesIfNoneMatch(req, listEtag)) {
+            return res.status(304).end();
+        }
+        return res.status(200).json(listPayload);
     } catch (error) {
         try { reportApiError(error, req); } catch (reportError) {
             console.warn('[BrowseSolutions] Error reporting failed:', reportError?.message || reportError);

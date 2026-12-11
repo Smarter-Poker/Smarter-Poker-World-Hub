@@ -121,6 +121,43 @@ const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
     'solverScenarioHash',
 ]);
 
+const UNUSED_WIRE_SOLVER_KEYS = new Set([
+    '_rawPioTree',
+    'raw_pio_tree',
+    'pioRawTree',
+    'raw_strategy_matrix',
+    'rawStrategyMatrix',
+    'strategy_matrix_v2',
+]);
+
+function trimUnusedWireFields(question) {
+    if (!question || typeof question !== 'object' || Array.isArray(question)) return question;
+    let changed = false;
+    const out = {};
+    for (const [key, value] of Object.entries(question)) {
+        if (UNUSED_WIRE_SOLVER_KEYS.has(key)) {
+            changed = true;
+            continue;
+        }
+        if (key === 'scenario' && value && typeof value === 'object' && !Array.isArray(value)) {
+            let scenarioChanged = false;
+            const trimmedScenario = {};
+            for (const [sk, sv] of Object.entries(value)) {
+                if (UNUSED_WIRE_SOLVER_KEYS.has(sk)) {
+                    scenarioChanged = true;
+                    continue;
+                }
+                trimmedScenario[sk] = sv;
+            }
+            if (scenarioChanged) changed = true;
+            out.scenario = scenarioChanged ? trimmedScenario : value;
+            continue;
+        }
+        out[key] = value;
+    }
+    return changed ? out : question;
+}
+
 function stripPreAnswerSolverIdentifiers(value, { stripScenarioHash = false } = {}) {
     if (Array.isArray(value)) return value.map((item) => stripPreAnswerSolverIdentifiers(item, { stripScenarioHash }));
     if (!value || typeof value !== 'object') return value;
@@ -787,9 +824,10 @@ export default async function handler(req, res) {
                               format: effectiveFormat,
                           }))
                           : recovered.questions;
-                      const clientRecoveredQuestions = competitiveAntiCheat
+                      const clientRecoveredQuestions = (competitiveAntiCheat
                           ? adaptedRecoveredQuestions.map((q) => stripPreAnswerSolverIdentifiers(q))
-                          : adaptedRecoveredQuestions;
+                          : adaptedRecoveredQuestions
+                      ).map(trimUnusedWireFields);
                       return res.status(200).json({
                           success: true,
                           gameId,
@@ -1771,9 +1809,10 @@ export default async function handler(req, res) {
               }
           }
 
-          const clientDeliveredQuestions = competitiveAntiCheat
+          const clientDeliveredQuestions = (competitiveAntiCheat
               ? (finalDeliveredQuestions || []).map((q) => stripPreAnswerSolverIdentifiers(q))
-              : finalDeliveredQuestions;
+              : (finalDeliveredQuestions || [])
+          ).map(trimUnusedWireFields);
 
           return res.status(200).json({
               success: true,
