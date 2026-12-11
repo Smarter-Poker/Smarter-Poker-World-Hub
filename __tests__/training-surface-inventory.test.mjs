@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { trainingInventory } from '../scripts/lib/trainingInventory.mjs';
 import test from 'node:test';
-
-const manifestPath = '.agent/audits/2026-08-31-training-phase-2-inventory.json';
 
 test('Phase 2 Training surface inventory is exhaustive and current', () => {
   const output = execFileSync(process.execPath, ['scripts/training-surface-inventory.mjs', '--check'], {
     encoding: 'utf8',
   });
   const summary = JSON.parse(output);
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const manifest = trainingInventory();
 
   assert.equal(summary.success, true);
   assert.equal(manifest.schemaVersion, 2);

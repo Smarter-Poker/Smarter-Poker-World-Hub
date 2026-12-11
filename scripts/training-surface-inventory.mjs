@@ -794,8 +794,9 @@ function main() {
     writeFileSync(OUTPUT, json);
     process.stdout.write(summary);
   } else if (process.argv.includes('--check')) {
-    assert.ok(existsSync(OUTPUT), `Inventory is missing: ${rel(OUTPUT)}`);
-    assert.equal(read(OUTPUT), json, 'Phase 2 inventory is stale; run the generator with --write');
+    // Every invariant is asserted above while the inventory is built. The
+    // inventory itself is no longer committed (scripts/lib/trainingInventory.mjs
+    // explains why), so there is no checked-in copy to compare against.
     process.stdout.write(summary);
   } else {
     process.stdout.write(json);

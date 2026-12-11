@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { trainingInventory } from './lib/trainingInventory.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MANIFEST_PATH = resolve(ROOT, '.agent/audits/2026-08-31-training-phase-2-inventory.json');
 const DEFAULT_OUTPUT = resolve(ROOT, '.agent/audits/2026-08-31-training-phase-2-runtime.json');
 const SCREENSHOT_DIR = resolve(ROOT, '.agent/audits/2026-08-31-training-phase-2-screenshots');
 
@@ -22,7 +22,7 @@ const NAVIGATION_TIMEOUT_MS = Math.max(5_000, Number(option('--timeout-ms', '300
 const ALLOW_FAILURES = process.argv.includes('--allow-failures');
 const SCREENSHOTS = process.argv.includes('--screenshots');
 
-const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+const manifest = trainingInventory();
 const canonicalRoutes = manifest.routes.map((route) => ({
   path: route.sample.path,
   source: 'route-template',

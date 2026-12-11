@@ -484,6 +484,18 @@ test('a saved chapter carries its voice manifest and every voice file, fetched w
   assert.equal(await verifyReaderFiles(older), false, 'a chapter saved before the voice reads as not saved');
   cache.store.delete(audio[0]);
   assert.equal(await verifyReaderFiles(receipt), false, 'an evicted voice file reads as not saved');
+
+  // A learner's own course language is all a chapter saves: about half the download.
+  for (const [lang, expected] of [['en', [HASH_A, HASH_B, HASH_C].map((h) => VOICE_BASE + '/en/' + h + '.m4a')], ['es', [VOICE_BASE + '/es/' + HASH_ES + '.m4a']]]) {
+    cache.store.clear();
+    const own = await downloadReaderPack('phase-1', phase1, { lang });
+    assert.deepEqual(own.voiceFiles, ['/academy/voice/phase-1.json', ...expected.sort()], lang + ' saves only its own voice');
+    assert.equal(await verifyReaderFiles(own), true, lang + ' chapter verifies');
+  }
+  const { chapterVoiceLangs } = await import('../src/lib/academy/offlineReaderPack.mjs');
+  assert.deepEqual(chapterVoiceLangs('en'), ['en']);
+  assert.deepEqual(chapterVoiceLangs(undefined), ['en', 'es'], 'an unknown language keeps every voice');
+  assert.deepEqual(chapterVoiceLangs('fr'), ['en', 'es']);
 });
 
 test('a voice manifest that is not the contract cannot be saved into a chapter', async (t) => {
