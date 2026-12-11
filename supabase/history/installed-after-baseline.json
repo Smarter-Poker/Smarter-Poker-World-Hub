@@ -1321,6 +1321,18 @@
       "sha256": "f1dcb0e41e1db74bc4cc35c5e6953e11f7ca01048100addd60c8116d02ed2553",
       "installedVersion": "20261211180642",
       "installedName": "academy_recent_holdem_hands"
+    },
+    {
+      "path": "supabase/migrations/20261211145536_academy_study_groups.sql",
+      "sha256": "9450f4056dab51c56af31365a4f634869f55b9399b7fb48403ca1becdacb9f85",
+      "installedVersion": "20261211214323",
+      "installedName": "academy_study_groups"
+    },
+    {
+      "path": "supabase/migrations/20261211145537_academy_study_group_functions.sql",
+      "sha256": "c85fa1d0e973ad240ccfc2d34775d7e2d912cde1c8ed257b8262526565ae9913",
+      "installedVersion": "20261211214416",
+      "installedName": "academy_study_group_functions"
     }
   ]
 }
