@@ -77,6 +77,7 @@ const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 const learnPages = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
+  { path: '/learn/best-poker-players-of-all-time', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/poker-math', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/cheat-sheets', priority: '0.85', changefreq: 'monthly' },
   { path: '/learn/online-vs-live-poker', priority: '0.85', changefreq: 'monthly' },

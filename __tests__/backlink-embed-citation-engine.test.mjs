@@ -531,7 +531,8 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/learn/hud-stats' &&
         !urlPath.startsWith('/learn/hud-stats/') &&
         urlPath !== '/learn/poker-myths-debunked' &&
-        urlPath !== '/learn/format-migration-guide'
+        urlPath !== '/learn/format-migration-guide' &&
+        urlPath !== '/learn/best-poker-players-of-all-time'
       ) {
         const s = urlPath.replace('/learn/', '');
         assert.ok(lessonSlugs.has(s), `[${rel}] broken /learn/ lesson slug: ${clean}`);
