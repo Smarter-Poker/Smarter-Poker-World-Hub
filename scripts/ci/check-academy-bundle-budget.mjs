@@ -70,12 +70,17 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // academyBonusVideos.json, which the inline video button bundles, plus the
 // English-only caption list. Together with the change above they stay inside
 // the 356 KB ceiling.
+// 2026-12-11 (PR #3937): every Course 1 clip is now rendered in-house, so each
+// of the 68 clips carries its render's cache revision (clipRevisions.mjs, about
+// 2.5 KB) and the English-only caption list names 43 clips. The course page
+// measured 358.6 KB and the exam page 322.3 KB (0.3 KB over) in CI; the
+// ceilings rise to the measurement plus about 1.5 KB.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 360 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
-  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 324 },
   { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 291 },
   { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
