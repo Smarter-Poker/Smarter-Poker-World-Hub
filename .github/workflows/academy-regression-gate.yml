@@ -367,6 +367,8 @@ jobs:
           CI: true
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-chromium
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          # Phone screenshots of the Academy flows, kept in the uploaded results.
+          ACADEMY_SHOTS: test-results/academy-shots
 
       - name: Run Poker Academy Mobile Safari / WebKit Smoke Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
