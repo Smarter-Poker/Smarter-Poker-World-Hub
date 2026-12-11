@@ -10,6 +10,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { isUUID } = require('../../../src/lib/club-arena/validate');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -286,6 +287,9 @@ export default async function handler(req, res) {
         if (!['admin', 'superadmin', 'god'].includes(profile?.role)) {
           return res.status(403).json({ error: 'Club owner or admin required' });
         }
+        // Platform authority over a club the caller does not staff: a change
+        // needs the second factor (2026-12-10, lane W3-B). Reading does not.
+        if (action !== 'get_config' && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
       }
 
       // GET_CONFIG — return current BBJ setting + pool snapshot

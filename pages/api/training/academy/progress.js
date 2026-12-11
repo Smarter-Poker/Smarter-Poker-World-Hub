@@ -28,6 +28,7 @@ import { lessonHrefForId } from '../../../../src/content/academy/lessonRegistry.
 import { course2LessonHref, getCourse2LessonMeta } from '../../../../src/content/academy/course2/course2Curriculum.mjs';
 import { summarizeReviewSchedule } from '../../../../src/lib/academy/reviewSchedule.mjs';
 import { placementTestStatusFromRows } from '../../../../src/lib/academy/placementTest.server.mjs';
+import { loadPlayLimits } from '../../../../src/lib/academy/firstWeekPlan.server.mjs';
 import {
   buildDays31To60Roadmap,
   computeBeginnerLeakRadar,
@@ -226,6 +227,10 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   });
   const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
 
+  // Play Within Your Limits: a graduate is offered the First Seat card and
+  // the First Week plan only after saving limits. A failed read hides them.
+  const playLimits = enrollment.graduated_at ? await loadPlayLimits(supabase, userId).catch(() => null) : null;
+
   const totalLessons = ALL_LESSONS.length;
   const completedCount = completedLessonIds.size;
   const overallPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
@@ -279,6 +284,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     milestones: milestoneRows,
     dueReviews: dueReviewRes.data || [],
     reviewSchedule,
+    playLimits,
     // Offered on the Academy home only while eligible (not started, not taken).
     placementTest: placementTestStatusFromRows({ completedLessonIds, attempts: coreAttemptsRes.data || [] }),
     recentStudy: recentStudyScopes(lessonRows.map((r) => ({ ...r, user_id: userId }))).get(userId) || null,

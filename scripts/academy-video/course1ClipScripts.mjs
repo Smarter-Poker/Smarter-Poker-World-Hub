@@ -23,14 +23,22 @@
  *               foundation clips, and the picture is the 720x540 card layout.
  *
  * Visual types (renderCourse1Clips.mjs): table, buttons, cards, tiles, list,
- * formula, online. Card codes are rank + suit (As, Td, 9h) and are drawn
- * with the real card art in public/cards.
+ * formula, online, hands (rows of named hands, for showdowns and the hand
+ * ladder) and matrix (the 13x13 starting-hand chart). Card codes are rank +
+ * suit (As, Td, 9h) and are drawn with the real card art in public/cards.
+ *
+ * `spanish: true` marks a clip whose cues are its published English words
+ * unchanged: its Spanish caption track still translates it cue for cue, so
+ * the renderer keeps that track and only moves it onto the new timing.
  *
  * Re-made clips carry English captions only (owner: no Spanish work now). The
  * slugs here are the English-only clips in src/content/academy/englishOnlyClips.mjs,
  * so no Spanish track recorded for an older cut is ever served out of sync.
  * ===========================================================================
  */
+
+import { COURSE1_LESSON_CLIP_SCRIPTS } from './course1ClipScriptsLessons.mjs';
+import { COURSE1_BONUS_CLIP_SCRIPTS, COURSE1_FOUNDATION_CLIP_SCRIPTS } from './course1ClipScriptsLibrary.mjs';
 
 const frame = (step, visuals, cues) => ({ step, visuals, cues });
 
@@ -42,7 +50,8 @@ const frame = (step, visuals, cues) => ({ step, visuals, cues });
 // stack and its bet can never disagree on screen again.
 const seat = (tag, name, extra = {}) => ({ tag, name, chips: 200, ...extra });
 
-export const COURSE1_CLIP_SCRIPTS = Object.freeze({
+/** The fourteen clips re-made after the 2026-12-10 audit (R1 to R14). */
+export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
   'your-turn': {
     kind: 'lesson',
     audit: 'R1',
@@ -640,6 +649,28 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
     ],
   },
 });
+
+/**
+ * Every Course 1 clip the Academy shows, all drawn, narrated and published by
+ * this pipeline: the fourteen audit re-makes above and the fifty-four clips
+ * moved in-house on 2026-12-11 (course1ClipScriptsLessons.mjs,
+ * course1ClipScriptsLibrary.mjs).
+ */
+export const COURSE1_CLIP_SCRIPTS = Object.freeze({
+  ...COURSE1_AUDIT_CLIP_SCRIPTS,
+  ...COURSE1_LESSON_CLIP_SCRIPTS,
+  ...COURSE1_BONUS_CLIP_SCRIPTS,
+  ...COURSE1_FOUNDATION_CLIP_SCRIPTS,
+});
+
+/**
+ * The public file name of a clip. It is the script's key, except where a
+ * worked-example clip and a card clip share a name in their two folders
+ * (clips/best-five.mp4 and foundations/best-five.mp4): then `file` names it.
+ */
+export function clipFile(slug) {
+  return COURSE1_CLIP_SCRIPTS[slug]?.file || slug;
+}
 
 /** Slugs of the re-made clips by kind. */
 export const COURSE1_CLIP_SLUGS = Object.freeze(Object.keys(COURSE1_CLIP_SCRIPTS));
