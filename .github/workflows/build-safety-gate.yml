@@ -354,6 +354,8 @@ jobs:
           __tests__/payout-owner-notifications-and-notice-board.law.test.mjs
           __tests__/messenger-send-reliability.test.mjs
           __tests__/message-push-delivery.test.mjs
+          __tests__/push-delivery-proofs.test.mjs
+          __tests__/push-delivery-receipt-route.test.mjs
           __tests__/messenger-send-operation.test.mjs
           __tests__/messenger-send-live-safety.test.mjs
           __tests__/messenger-continuity-client.test.mjs
@@ -382,6 +384,12 @@ jobs:
           __tests__/cashout-v2-bridge.test.mjs
           __tests__/correction-accounting-display.test.mjs
           __tests__/credit-change-accounting-display.test.mjs
+
+      # Dec 3 2026 (#3612): signup joined Kings Club without the invite and both
+      # repositories' tests passed alone. Contract shared byte-for-byte with Club
+      # Arena tests/the-world-hub-join-contract-holds.law.test.ts.
+      - name: An Invite Signup Reaches The Club Join
+        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs
 
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free

@@ -127,6 +127,8 @@ export default function AdminAcademyAnalyticsPage() {
   const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
   const stopReport = data?.confusingPages?.stops || null;
   const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
+  const graduateSteps = Array.isArray(data?.graduateFunnel?.steps) ? data.graduateFunnel.steps : [];
+  const course1 = data?.course1Summary || null;
   const biggestStops = lessonFunnel
     .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
     .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
@@ -318,6 +320,80 @@ export default function AdminAcademyAnalyticsPage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </section>
+
+            {/* Graduate Funnel: Take Your First Seat */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Graduate First Seat Funnel">
+              <h2 style={S.h2}>Graduate Funnel: Take Your First Seat</h2>
+              <p style={S.sectionNote}>
+                All Course 1 Graduates To Date. Saw And Pressed Count Browsers That Showed Or Pressed The First Seat Card, Once Each,
+                From Anonymous Telemetry. Seated Counts Graduates With A Club Arena Seat Taken After Graduating, And 20 Hands Counts
+                Graduates Dealt Into 20 Hands Since Graduating, Read From The Shared Club Arena Tables.
+                {data?.graduateFunnel?.sampled ? ` Seats And Hands Follow The ${Number(data.graduateFunnel.followed).toLocaleString('en-US')} Most Recent Graduates.` : ''}
+              </p>
+              {graduateSteps.length === 0 ? (
+                <p style={S.emptyText}>The Graduate Funnel Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Graduate First Seat Funnel Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Step</th>
+                        <th style={S.thRight}>Count</th>
+                        <th style={S.thRight}>Step</th>
+                        <th style={S.thRight}>Of Graduates</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {graduateSteps.map((step) => (
+                        <tr key={step.key} data-graduate-step={step.key}>
+                          <td style={S.td}><div style={S.cellPrimary}>{step.label}</div><div style={S.cellSub}>{step.unit}</div></td>
+                          <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
+                          <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Course 1 Completion And Drop-Off */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Course 1 Completion And Drop-Off">
+              <h2 style={S.h2}>Course 1 Completion And Drop-Off</h2>
+              <p style={S.sectionNote}>
+                All Learners To Date, Across Every Course 1 Lesson. Lost Counts Learners Who Stalled Inside A Lesson Or Finished It
+                And Never Opened The Next One.
+              </p>
+              {!course1 ? (
+                <p style={S.emptyText}>The Course 1 Summary Could Not Be Loaded.</p>
+              ) : (
+                <div style={S.kpiGrid} data-course1-summary="">
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Started Lesson 1</div>
+                    <div style={S.statValue}>{Number(course1.startedFirst).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{countLabel(course1.lessons, 'Lesson')} In Course 1</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Completed The Last Lesson</div>
+                    <div style={S.statValue}>{Number(course1.completedLast).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{course1.throughPct}% Of Lesson 1 Starters</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Lesson Completion</div>
+                    <div style={S.statValue}>{course1.lessonCompletionPct}%</div>
+                    <div style={S.statSub}>Completed Over Reached, Every Lesson</div>
+                  </div>
+                  {course1.biggestLosses.map((row) => (
+                    <div key={row.lessonId} className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Lesson {row.order} Loses</div>
+                      <div style={{ ...S.statValue, color: '#F87171' }}>{countLabel(row.lost, 'Learner')}</div>
+                      <div style={S.statSub}>{row.title} · {row.lostPct}% Of Those Who Reached It</div>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>

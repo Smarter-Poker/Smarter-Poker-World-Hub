@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import { FIRST_SEAT_PRESSED_EVENT, FIRST_SEAT_SEEN_EVENT, isPlainClick, pause, recordFirstSeatStep } from '../../../lib/academy/firstSeatTracking.mjs';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import { buildClubArenaFirstTwentyHref, prepareClubArenaGraduationHandoff } from '../../../lib/academy/graduationHandoff.mjs';
@@ -27,9 +30,22 @@ export const FIRST_SEAT_STEPS = Object.freeze([
 export default function AcademyFirstSeatCard({ graduated = false, goalTrack = 'live_cash', certificate = null }) {
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
+  // The admin graduate funnel (academyGraduateFunnel.server.mjs) counts the
+  // graduate browsers that saw and pressed this card (anonymous telemetry);
+  // Club Arena seats and hands are read on the server from shared tables.
+  useEffect(() => {
+    if (graduated) recordFirstSeatStep(FIRST_SEAT_SEEN_EVENT, { record: recordAcademyFunnelEvent });
+  }, [graduated]);
   if (!graduated) return null;
   const href = buildClubArenaFirstTwentyHref({ goalTrack, certificateCode: certificate?.code || '' });
-  const takeSeat = () => prepareClubArenaGraduationHandoff({ certificate: certificate || { goalTrack }, prefs, arenaTheme });
+  const takeSeat = async (event) => {
+    prepareClubArenaGraduationHandoff({ certificate: certificate || { goalTrack }, prefs, arenaTheme });
+    const sent = recordFirstSeatStep(FIRST_SEAT_PRESSED_EVENT, { record: recordAcademyFunnelEvent });
+    if (!sent || !isPlainClick(event)) return;
+    event.preventDefault();
+    await pause();
+    window.location.assign(href);
+  };
   return (
     <section className={`sd-panel ${desk.resume} ${styles.card}`} aria-labelledby="academy-first-seat" data-academy-first-seat="">
       <div className={desk.kicker}>Course 1 Complete</div>

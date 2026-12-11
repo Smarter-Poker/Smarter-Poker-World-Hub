@@ -100,6 +100,10 @@ const RAW_TABLE_USES = {
     role: 'service', reads: 3, writes: 0,
     why: 'Horses admin dashboard: planned row counts only.',
   },
+  'src/lib/academy/academyGraduateFunnel.server.mjs': {
+    role: 'service', reads: 1, writes: 0,
+    why: 'Admin graduate funnel: selects id only, at most 20 rows per graduate, to count hands a Course 1 graduate was dealt into since graduating. Counts leave the server; no row does.',
+  },
   'pages/api/cron/render-hand-clips.js': {
     role: 'service', reads: 1, writes: 0,
     why: 'CRON_SECRET hand clip renderer; reads one queued hand by id with the service role.',

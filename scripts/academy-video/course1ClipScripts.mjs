@@ -34,7 +34,13 @@
 
 const frame = (step, visuals, cues) => ({ step, visuals, cues });
 
-const seat = (tag, name, extra = {}) => ({ tag, name, chips: 198, ...extra });
+// Every table starts each seat with 200 chips (a table may set `start`). A
+// seat shows `chips` behind, `bet` in front of it this round, and `inPot` for
+// what it already put in the middle (a folded blind, an earlier street). The
+// pot label counts every bet and every inPot, plus a table's `dead` money.
+// scripts/ci/check-academy-clips.mjs holds every table to those sums, so a
+// stack and its bet can never disagree on screen again.
+const seat = (tag, name, extra = {}) => ({ tag, name, chips: 200, ...extra });
 
 export const COURSE1_CLIP_SCRIPTS = Object.freeze({
   'your-turn': {
@@ -45,9 +51,9 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('When Nobody Has Bet', [
         { type: 'table', pot: 'Pot: 6 Chips', note: 'No Raise Yet', dealer: 'BTN', seats: [
-          seat('BB', 'You', { hero: true, avatar: 'shark', bet: 2, heroCards: ['Ad', '9d'] }),
-          seat('BTN', 'Button', { avatar: 'cowboy', action: 'Call 2', tone: 'blue', bet: 2 }),
-          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Call 2', tone: 'blue', bet: 2 }),
+          seat('BB', 'You', { hero: true, avatar: 'shark', chips: 198, bet: 2, heroCards: ['Ad', '9d'] }),
+          seat('BTN', 'Button', { avatar: 'cowboy', action: 'Call 2', tone: 'blue', chips: 198, bet: 2 }),
+          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Call 2', tone: 'blue', chips: 198, bet: 2 }),
         ] },
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Never When Checking Is Free', tone: 'red' },
@@ -61,9 +67,9 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Facing A Raise', [
         { type: 'table', pot: 'Pot: 9 Chips', note: 'Facing A Bet Of 6', dealer: 'BTN', seats: [
-          seat('BB', 'You', { hero: true, avatar: 'shark', bet: 2, heroCards: ['Ad', '9d'] }),
+          seat('BB', 'You', { hero: true, avatar: 'shark', chips: 198, bet: 2, heroCards: ['Ad', '9d'] }),
           seat('BTN', 'Button', { avatar: 'cowboy', action: 'Raise To 6', tone: 'blue', bet: 6, chips: 194 }),
-          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 199 }),
+          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 199, inPot: 1 }),
         ] },
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Your 2 Stay In The Pot', tone: 'red' },
@@ -149,8 +155,8 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
       frame('Before The Flop', [
         { type: 'table', pot: 'Before The Flop', dealer: 'BTN', seats: [
           seat('BTN', 'Button', { hero: true, avatar: 'shark' }),
-          seat('SB', 'Small Blind', { avatar: 'cowboy', bet: 1 }),
-          seat('BB', 'Big Blind', { avatar: 'detective', bet: 2, action: 'Acts Last', tone: 'gray' }),
+          seat('SB', 'Small Blind', { avatar: 'cowboy', chips: 199, bet: 1 }),
+          seat('BB', 'Big Blind', { avatar: 'detective', chips: 198, bet: 2, action: 'Acts Last', tone: 'gray' }),
           seat('UTG', 'Under The Gun', { avatar: 'knight', action: 'Acts First', tone: 'green' }),
           seat('HJ', 'Hijack', { avatar: 'fox' }),
           seat('CO', 'Cutoff', { avatar: 'viking' }),
@@ -159,13 +165,13 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
         'Before The Flop, Under The Gun Acts First And The Big Blind Acts Last.',
       ]),
       frame('After The Flop', [
-        { type: 'table', pot: 'After The Flop', board: ['Qs', '8d', '3c'], dealer: 'BTN', seats: [
-          seat('BTN', 'Button', { hero: true, avatar: 'shark', action: 'Acts Last', tone: 'green' }),
-          seat('SB', 'Small Blind', { avatar: 'cowboy', action: 'Acts First', tone: 'blue' }),
-          seat('BB', 'Big Blind', { avatar: 'detective' }),
-          seat('UTG', 'Under The Gun', { avatar: 'knight' }),
-          seat('HJ', 'Hijack', { avatar: 'fox' }),
-          seat('CO', 'Cutoff', { avatar: 'viking' }),
+        { type: 'table', pot: 'Pot: 14 Chips', board: ['Qs', '8d', '3c'], dealer: 'BTN', seats: [
+          seat('BTN', 'Button', { hero: true, avatar: 'shark', action: 'Acts Last', tone: 'green', chips: 194, inPot: 6 }),
+          seat('SB', 'Small Blind', { avatar: 'cowboy', action: 'Acts First', tone: 'blue', chips: 194, inPot: 6 }),
+          seat('BB', 'Big Blind', { avatar: 'detective', folded: true, chips: 198, inPot: 2 }),
+          seat('UTG', 'Under The Gun', { avatar: 'knight', folded: true }),
+          seat('HJ', 'Hijack', { avatar: 'fox', folded: true }),
+          seat('CO', 'Cutoff', { avatar: 'viking', folded: true }),
         ] },
       ], [
         'After The Flop, The Small Blind Acts First And The Button Acts Last On Every Street.',
@@ -351,11 +357,11 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
         'With Medium Hands On Wet Boards, Check Behind And Keep The Pot Small.',
       ]),
       frame('Several Opponents', [
-        { type: 'table', pot: 'Pot: 32 Chips', board: ['Kd', '9s', '4h'], dealer: 'BTN', seats: [
-          seat('BTN', 'You', { hero: true, avatar: 'shark', heroCards: ['Qc', 'Jc'] }),
-          seat('BB', 'Big Blind', { avatar: 'detective', action: 'Check', tone: 'gray' }),
-          seat('HJ', 'Hijack', { avatar: 'fox', action: 'Check', tone: 'gray' }),
-          seat('CO', 'Cutoff', { avatar: 'viking', action: 'Check', tone: 'gray' }),
+        { type: 'table', pot: 'Pot: 33 Chips', dead: 1, board: ['Kd', '9s', '4h'], dealer: 'BTN', seats: [
+          seat('BTN', 'You', { hero: true, avatar: 'shark', heroCards: ['Qc', 'Jc'], chips: 192, inPot: 8 }),
+          seat('BB', 'Big Blind', { avatar: 'detective', action: 'Check', tone: 'gray', chips: 192, inPot: 8 }),
+          seat('HJ', 'Hijack', { avatar: 'fox', action: 'Check', tone: 'gray', chips: 192, inPot: 8 }),
+          seat('CO', 'Cutoff', { avatar: 'viking', action: 'Check', tone: 'gray', chips: 192, inPot: 8 }),
         ] },
       ], [
         'Against Two Or More Opponents, Someone Usually Connected. Bluff Less And Bet Mostly Value.',
@@ -465,8 +471,8 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('The Spot', [
         { type: 'table', pot: 'Facing A Bet Of 10', note: 'Live Cash Game', seats: [
-          seat('', 'Player', { hero: true, avatar: 'shark', action: 'One Silent 100 Chip', tone: 'blue', bet: 100 }),
-          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 10', tone: 'green', bet: 10 }),
+          seat('', 'Player', { hero: true, avatar: 'shark', action: 'One Silent 100 Chip', tone: 'blue', chips: 100, bet: 100 }),
+          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 10', tone: 'green', chips: 190, bet: 10 }),
         ] },
       ], [
         'Facing A Ten-Chip Bet, A Player Silently Puts A Single One-Hundred Chip Across The Line.',
