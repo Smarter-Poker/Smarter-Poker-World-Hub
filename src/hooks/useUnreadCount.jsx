@@ -290,16 +290,9 @@ export function UnreadProvider({ children }) {
 
             let notifChannel = null;
             let cancelled = false;
-            const subscribeNotifications = async () => {
+            const openNotificationChannel = () => {
+                if (cancelled || identityRef.current !== userId) return;
                 try {
-                    // Authenticate the Realtime socket before joining public.notifications:
-                    // restrictive RLS drops every INSERT/UPDATE/DELETE for anon sockets.
-                    const token = getAccessToken();
-                    if (token && typeof supabase.realtime?.setAuth === 'function') {
-                        await supabase.realtime.setAuth(token);
-                    }
-                    if (cancelled || identityRef.current !== userId) return;
-
                     const notifSuffix = Math.random().toString(36).slice(2, 8);
                     notifChannel = supabase
                         .channel(`unread-notifications:${userId}:${notifSuffix}`)
@@ -377,7 +370,16 @@ export function UnreadProvider({ children }) {
                     console.warn('[UnreadProvider] notifications realtime subscription failed - falling back to polling:', realtimeErr);
                 }
             };
-            void subscribeNotifications();
+            // Authenticate the Realtime socket before joining public.notifications:
+            // restrictive RLS drops every INSERT/UPDATE/DELETE for anon sockets.
+            const realtimeToken = typeof getAccessToken === 'function' ? getAccessToken() : null;
+            if (realtimeToken && typeof supabase.realtime?.setAuth === 'function') {
+                Promise.resolve(supabase.realtime.setAuth(realtimeToken))
+                    .catch(() => { /* fall through to subscribe */ })
+                    .then(() => openNotificationChannel());
+            } else {
+                openNotificationChannel();
+            }
 
             // BroadcastChannel for cross-tab sync (instantly updates other tabs when read)
             const cleanupUnreadSync = listenBroadcast('smarter_poker_unread_sync', (msg) => {
