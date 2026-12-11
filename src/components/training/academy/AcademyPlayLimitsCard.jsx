@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import Link from 'next/link';
-import { PLAY_LIMITS_PAGE_HREF } from '../../../content/academy/playWithinLimits.mjs';
+import { PLAY_LIMITS_PAGE_HREF } from '../../../content/academy/playLimitsHref.mjs';
 import ui from './AcademyLearningFeatures.module.css';
 
 export default function AcademyPlayLimitsCard() {
@@ -21,33 +21,5 @@ export default function AcademyPlayLimitsCard() {
         <Link className="sd-button sd-primary" href={PLAY_LIMITS_PAGE_HREF}>Set My Limits</Link>
       </div>
     </section>
-  );
-}
-
-const FIRST_LINK_STYLE = Object.freeze({
-  minHeight: 44,
-  padding: '0 16px',
-  borderRadius: 8,
-  border: '1px solid rgba(74, 222, 128, 0.45)',
-  background: 'rgba(74, 222, 128, 0.14)',
-  color: '#86EFAC',
-  fontWeight: 800,
-  fontSize: 13,
-  textDecoration: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-});
-
-/**
- * Stands where a graduate card would link straight to the first twenty hands
- * in Club Arena, until the graduate has saved limits: the seat is offered
- * only after Play Within Your Limits, wherever it is offered.
- */
-export function PlayLimitsFirstLink() {
-  return (
-    <Link href={PLAY_LIMITS_PAGE_HREF} style={FIRST_LINK_STYLE} data-play-limits-first="">
-      Set Your Limits Before Your First 20 Hands
-    </Link>
   );
 }

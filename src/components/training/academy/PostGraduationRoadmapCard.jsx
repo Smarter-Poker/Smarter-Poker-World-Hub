@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Compass, ExternalLink, Lock, Play, Wrench } from 'lucide-react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
-import { PlayLimitsFirstLink } from './AcademyPlayLimitsCard';
+import PlayLimitsFirstLink from './PlayLimitsFirstLink';
 import {
   buildDiamondArenaFirstTwentyHref,
   buildPhasePracticeSessionHref,

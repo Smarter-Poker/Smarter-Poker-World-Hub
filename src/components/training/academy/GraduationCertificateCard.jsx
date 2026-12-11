@@ -23,7 +23,7 @@ import { buildCertificateSharePayload, buildShareLinkPayload, publicCertificateS
 import { authedFetch } from '../../../lib/authUtils';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
-import { PlayLimitsFirstLink } from './AcademyPlayLimitsCard';
+import PlayLimitsFirstLink from './PlayLimitsFirstLink';
 import {
   buildDiamondArenaFirstTwentyHref,
   prepareClubArenaGraduationHandoff,
