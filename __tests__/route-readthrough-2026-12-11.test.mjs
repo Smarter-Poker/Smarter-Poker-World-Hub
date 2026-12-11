@@ -12,6 +12,7 @@
  *   F7  public/live-games/[id]        one account cannot switch a game off; fields checked
  *   F8  public/live-games (POST)      published fields must be text
  *   F1, F2, F3, F5, F10               no database or engine error text in a response
+ *   F9  public/venue/[id], social/pages/games   a private Home Game answers its host and approved players only
  *
  * Run: node --experimental-vm-modules --test __tests__/route-readthrough-2026-12-11.test.mjs
  */
@@ -21,6 +22,7 @@ import fs from 'node:fs';
 import { createRouteContext, fakeSupabase, loadModule, response } from './helpers/api-route-vm.mjs';
 import * as followPrivacy from '../src/lib/home-games/socialFollowPrivacy.mjs';
 import * as inBatches from '../src/lib/inBatches.mjs';
+import * as pageReadAccess from '../src/lib/home-games/pageReadAccess.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -356,3 +358,213 @@ test('restricted: no share-card route writes an error message into its response'
     }
     assert.deepEqual(offenders, []);
 });
+
+// ── F9: a private Home Game on /api/public/venue/[id] and /api/social/pages/games ──
+
+const PAGE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const CLUB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const PRIVATE_FACTS = ['12 Private Lane', '555-0100', 'kitchen.example', 'Buzz 4B', 'Friday Bounty', '7pm', '1/2', 'Austin'];
+
+function privateGameWorld({ groupPrivate = true, pagePublic = true, memberStatus = null, followerStatus = null, memberId = USER } = {}) {
+    const db = fakeSupabase({
+        tables: {
+            poker_venues: [],
+            social_pages: [
+                {
+                    id: PAGE, slug: 'kitchen-game', name: 'Kitchen Game', page_type: 'home_game', is_public: pagePublic, owner_id: OWNER,
+                    linked_entity_type: 'home_group', linked_entity_id: 'group-9', linked_venue_id: null,
+                    description: 'Buzz 4B and ask for Sam', phone: '555-0100', website: 'https://kitchen.example',
+                    location_city: 'Austin', location_state: 'TX', avatar_url: 'https://img.fixture.invalid/kitchen.png', follower_count: 12,
+                    metadata: { address: '12 Private Lane', run_schedule: { friday: '7pm' } },
+                },
+                {
+                    id: CLUB, slug: 'back-room-club', name: 'Back Room Club', page_type: 'club', is_public: false, owner_id: OWNER,
+                    linked_entity_type: null, linked_entity_id: null, linked_venue_id: null,
+                    description: 'Members club above the bakery', phone: '555-0199', website: 'https://backroom.example',
+                    location_city: 'Dallas', location_state: 'TX', avatar_url: null, follower_count: 3,
+                    metadata: { address: '9 Baker Street' },
+                },
+            ],
+            commander_home_groups: [{
+                id: 'group-9', owner_id: OWNER, is_active: true, is_private: groupPrivate, default_game_type: 'nlh', default_stakes: '1/2',
+                settings: { tables: [{ game_type: 'nlh', stakes: '1/2' }], tournaments: [{ name: 'Friday Bounty', buy_in: 60 }] },
+            }],
+            commander_home_members: memberStatus ? [{ group_id: 'group-9', user_id: memberId, role: 'member', status: memberStatus }] : [],
+            social_page_followers: followerStatus ? [{ page_id: PAGE, user_id: USER, role: 'follower', status: followerStatus }] : [],
+            club_live_games: [{ id: 'game-1', page_id: PAGE, game_type: 'NLH', stakes: '1/2' }],
+            club_game_seats: [{ id: 'seat-1', game_id: 'game-1', seat_number: 1, player_name: 'Sam K.' }],
+            clubs: [], tournaments: [],
+        },
+    });
+    // The stand-in has no ilike; an exact match is all these cases need.
+    const from = db.from;
+    db.from = (table) => { const api = from(table); api.ilike = (column, value) => api.eq(column, value); return api; };
+    return db;
+}
+
+async function readVenue(db, { id = PAGE, user = null } = {}) {
+    const route = await loadRoute('pages/api/public/venue/[id].js', {
+        db, user,
+        extra: {
+            pageReadAccess: { ...pageReadAccess },
+            publicOrigin: { canonicalPublicUrl: (path) => `https://smarter.poker${path}` },
+            venueIntegrity: { isPublicCanonicalVenue: () => true },
+            dailyTournamentData: { readVenueTournamentRows: async () => ({ rows: [] }), isServableDailyTournamentRow: () => true },
+            scheduleDiscovery: { orderDiscoverySchedules: (rows) => rows },
+            clubLiveSnapshot: { fetchLiveClubFloorDetail: async () => ({ games: [{ id: 'game-1', players: ['Sam K.'] }], waitlists: [], summary: null }) },
+        },
+    });
+    const res = response();
+    await route.default({ method: 'GET', headers: user ? bearer : {}, query: { id } }, res);
+    return res;
+}
+
+function assertReduced(res, label) {
+    assert.equal(res.statusCode, 200, label);
+    const venue = res.body.data.venue;
+    assert.equal(venue.name, 'Kitchen Game', label);
+    assert.equal(venue.profile_photo_url, 'https://img.fixture.invalid/kitchen.png', label);
+    assert.equal(venue.is_private, true, label);
+    const sent = text(res.body);
+    for (const fact of PRIVATE_FACTS) assert.equal(sent.includes(fact), false, `${label}: "${fact}" must not be sent`);
+    assert.deepEqual(res.body.data.live_games, [], label);
+    assert.deepEqual(res.body.data.upcoming_tournaments, [], label);
+    assert.match(res.headers['Cache-Control'], /private, no-store/, label);
+}
+
+function assertFull(res, label) {
+    assert.equal(res.statusCode, 200, label);
+    const { venue, upcoming_tournaments: tournaments } = res.body.data;
+    assert.equal(venue.address, '12 Private Lane', label);
+    assert.equal(venue.phone, '555-0100', label);
+    assert.equal(venue.website, 'https://kitchen.example', label);
+    assert.equal(venue.about, 'Buzz 4B and ask for Sam', label);
+    assert.deepEqual(venue.run_schedule, { friday: '7pm' }, label);
+    assert.deepEqual(venue.stakes_cash, ['1/2'], label);
+    assert.equal(tournaments.length, 1, label);
+    assert.equal(venue.is_private, undefined, label);
+}
+
+test('restricted: a private Home Game gives a caller with no session its name and picture only', async () => {
+    assertReduced(await readVenue(privateGameWorld()), 'by id');
+    assertReduced(await readVenue(privateGameWorld(), { id: 'kitchen-game' }), 'by slug');
+});
+
+test('restricted: a signed-in player the host has not approved gets the same reduced answer', async () => {
+    assertReduced(await readVenue(privateGameWorld(), { user: { id: USER } }), 'stranger');
+    for (const memberStatus of ['pending', 'declined', 'banned']) {
+        assertReduced(await readVenue(privateGameWorld({ memberStatus }), { user: { id: USER } }), memberStatus);
+    }
+    // A page follow alone is not standing: the public Follow route approves anyone.
+    assertReduced(await readVenue(privateGameWorld({ followerStatus: 'approved' }), { user: { id: USER } }), 'page follower');
+    // Another player's approval is not this caller's.
+    assertReduced(await readVenue(privateGameWorld({ memberStatus: 'approved', memberId: OTHER }), { user: { id: USER } }), 'someone else approved');
+});
+
+test('restricted: an unlisted Home Game page is private even when its group is not', async () => {
+    assertReduced(await readVenue(privateGameWorld({ groupPrivate: false, pagePublic: false })), 'unlisted home game');
+});
+
+test('legitimate: the host and an approved player still get the whole private Home Game', async () => {
+    assertFull(await readVenue(privateGameWorld(), { user: { id: OWNER } }), 'host');
+    assertFull(await readVenue(privateGameWorld({ memberStatus: 'approved' }), { user: { id: USER } }), 'approved player');
+});
+
+test('legitimate: a public Home Game answers everyone as before', async () => {
+    assertFull(await readVenue(privateGameWorld({ groupPrivate: false })), 'public home game, no session');
+});
+
+test('legitimate: an unlisted page that is not a Home Game is still reachable by its link', async () => {
+    for (const id of [CLUB, 'back-room-club']) {
+        const res = await readVenue(privateGameWorld(), { id });
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.body.data.venue.address, '9 Baker Street');
+        assert.equal(res.body.data.venue.phone, '555-0199');
+        assert.equal(res.body.data.venue.about, 'Members club above the bakery');
+        assert.equal(res.body.data.venue.is_private, undefined);
+        assert.match(res.headers['Cache-Control'], /^public, s-maxage=60/, 'a page that answers everyone the same stays cacheable');
+    }
+});
+
+async function readFloor(db, { query = { page_id: PAGE }, user = null } = {}) {
+    const route = await loadRoute('pages/api/social/pages/games.js', {
+        db, user,
+        extra: {
+            pageReadAccess: { ...pageReadAccess },
+            'auth-middleware': { requireAuth: async () => null },
+            clubLiveSnapshot: {
+                fetchLiveClubFloorDetail: async () => ({ games: [{ id: 'game-1', players: ['Sam K.'] }], waitlists: [{ id: 'w1' }], summary: { total_waiting: 1 }, high_hands: [], active_tournaments: [], room_open: true, source: 'social', venue_id: null }),
+                resolveSocialPageBySlugOrId: async (client, ref) => (await client.from('social_pages').select('*').eq('slug', ref).maybeSingle()).data,
+                resolveCanonicalClubSlug: (page) => page.slug,
+                redactName: (name) => name,
+                isExpiredWebWaitlistEntry: () => false,
+                MAX_ACTIVE_WEB_WAITLISTS: 3,
+            },
+        },
+    });
+    const res = response();
+    await route.default({ method: 'GET', headers: user ? bearer : {}, query }, res);
+    return res;
+}
+
+test('restricted: a private Home Game floor is empty for a caller with no standing', async () => {
+    for (const [label, options] of [
+        ['no session, by page id', {}],
+        ['no session, by slug', { query: { slug: 'kitchen-game' } }],
+        ['signed-in stranger', { user: { id: USER } }],
+    ]) {
+        const res = await readFloor(privateGameWorld(), options);
+        assert.equal(res.statusCode, 200, label);
+        assert.deepEqual(res.body.data, [], label);
+        assert.deepEqual(res.body.waitlists, [], label);
+        assert.equal(res.body.room_open, false, label);
+        assert.equal(res.body.is_private, true, label);
+        assert.equal(res.body.page.name, 'Kitchen Game', label);
+        assert.equal(text(res.body).includes('Sam K.'), false, label);
+        assert.equal(text(res.body).includes('Austin'), false, label);
+    }
+    const single = await readFloor(privateGameWorld(), { query: { game_id: 'game-1' } });
+    assert.equal(single.statusCode, 404);
+    assert.equal(text(single.body).includes('Sam K.'), false);
+});
+
+test('legitimate: the host, an approved player and every other kind of page still get the floor', async () => {
+    const host = await readFloor(privateGameWorld(), { user: { id: OWNER } });
+    assert.equal(host.body.data.length, 1);
+    const member = await readFloor(privateGameWorld({ memberStatus: 'approved' }), { user: { id: USER } });
+    assert.equal(member.body.data.length, 1);
+    assert.equal(member.body.is_private, undefined);
+    const memberGame = await readFloor(privateGameWorld({ memberStatus: 'approved' }), { query: { game_id: 'game-1' }, user: { id: USER } });
+    assert.equal(memberGame.statusCode, 200);
+    assert.equal(memberGame.body.data.seats.length, 1);
+    const publicGame = await readFloor(privateGameWorld({ groupPrivate: false }));
+    assert.equal(publicGame.body.data.length, 1);
+    const club = await readFloor(privateGameWorld(), { query: { page_id: CLUB } });
+    assert.equal(club.body.data.length, 1);
+    assert.equal(club.body.room_open, true);
+});
+
+// The screens that read those two routes send the session when there is one;
+// without it the host and approved players would get the reduced answer too.
+test('legitimate: every screen that reads a Home Game page or floor sends the session along', () => {
+    const sends = 'headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken())';
+    const expected = {
+        'src/components/social/ClubPageDashboard.jsx': 2,
+        'src/components/social/LiveClubFloorPanel.jsx': 1,
+        'src/components/social/ClubWaitlistModal.jsx': 1,
+        'src/components/social/PublicGameBoard.jsx': 1,
+        'pages/hub/social-pages/[pageId].js': 1,
+        'pages/club/[id].js': 2,
+        'pages/embed/club/[slug].js': 3,
+        'pages/display/[slug].js': 2,
+    };
+    for (const [file, count] of Object.entries(expected)) {
+        const source = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+        assert.match(source, /import \{[^}]*\bgetAccessToken\b[^}]*\} from '[./]+\/src\/lib\/authUtils'|import \{[^}]*\bgetAccessToken\b[^}]*\} from '[./]+\/lib\/authUtils'/, `${file} imports getAccessToken`);
+        const reads = source.split('\n').filter(line => /fetch\(/.test(line)
+            && (/\/api\/public\/venue\/\$\{[^}]+\}`/.test(line) || /\/api\/social\/pages\/games\?(page_id|slug)=/.test(line) || /fetch\(url, \{ cache: 'no-store'/.test(line)));
+        assert.equal(reads.length, count, `${file}: ${count} reads expected`);
+        for (const line of reads) assert.equal(line.includes(sends), true, `${file}: ${line.trim().slice(0, 80)}`);
+    }
+});
+

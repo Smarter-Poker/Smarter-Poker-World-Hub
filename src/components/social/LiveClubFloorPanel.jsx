@@ -101,7 +101,8 @@ export default function LiveClubFloorPanel({
       const url = resolvedPageId
         ? `/api/social/pages/games?page_id=${encodeURIComponent(resolvedPageId)}`
         : `/api/public/venue/${encodeURIComponent(resolvedVenueId)}`;
-      const res = await fetch(url, { cache: 'no-store' });
+      // The session goes along when there is one: a private Home Game answers only its host and approved players.
+      const res = await fetch(url, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (!res.ok) return;
       const json = await res.json();
       if (!json.success) return;

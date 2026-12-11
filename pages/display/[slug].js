@@ -12,6 +12,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { Volume2, VolumeX, Contrast, RefreshCw, Users, Clock, Trophy } from 'lucide-react';
 import { supabase } from '../../src/lib/supabase';
+import { getAccessToken } from '../../src/lib/authUtils';
 import { estimateWaitMinutes } from '../../src/lib/social/clubLiveSnapshot.mjs';
 import { applyRealtimeFloorDelta } from '../../src/lib/social/realtimeFloorPatch.mjs';
 import LivePromoTickerBar from '../../src/components/social/LivePromoTickerBar';
@@ -120,7 +121,8 @@ export default function ClubWallTvDisplay() {
     if (!slug) return;
     try {
       const target = encodeURIComponent(String(slug));
-      const res = await fetch(`/api/social/pages/games?slug=${target}`, { cache: 'no-store' });
+      // The session goes along when there is one: a private Home Game answers only its host and approved players.
+      const res = await fetch(`/api/social/pages/games?slug=${target}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (res.ok) {
         const json = await res.json();
         if (json.success) {
@@ -148,7 +150,7 @@ export default function ClubWallTvDisplay() {
         }
       }
       // Fallback: numeric venue or public venue route
-      const vRes = await fetch(`/api/public/venue/${target}`, { cache: 'no-store' });
+      const vRes = await fetch(`/api/public/venue/${target}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
       if (vRes.ok) {
         const vj = await vRes.json();
         const d = vj?.data;

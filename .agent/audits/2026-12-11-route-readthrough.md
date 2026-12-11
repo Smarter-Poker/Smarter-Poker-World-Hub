@@ -57,11 +57,11 @@ One file in the set, `pages/api/poker/checkins/streak.js`, is changed by open PR
 | | |
 |---|---|
 | Route files read | 121 (110 at D before, 11 at P) |
-| Verdict OK | 107 (two of them carry a note, N1 and N2) |
-| Files with a finding | 14 |
-| Findings | 10: 4 Medium, 6 Low |
-| Fixed in this branch | 9: 3 Medium, 6 Low |
-| Deferred, needs a decision | 1 Medium (F9), plus one design question (F6b) and two notes (N1, N2) |
+| Verdict OK | 106 (one carries a note, N1) |
+| Files with a finding | 15 (`venues/[...slug].js` joined them when N2 was resolved as a Low) |
+| Findings | 11: 4 Medium, 7 Low (N2 became a Low once the schema was read) |
+| Fixed in this branch | 11: 4 Medium, 7 Low |
+| Left for a decision | no finding; one design question (F6b), one note (N1), and four points recorded under F9 |
 
 No route in the set lacks authentication where it reads or writes one person's data,
 none takes the acting identity from the body or query, none fetches a caller-chosen
@@ -124,31 +124,100 @@ refuses a note that is not text and a count that is not a whole number from 0 to
 
 Each now logs the text and answers with the generic message the file already used.
 
+### F9. Medium: a private Home Game answered in full on the public venue route and the live floor route (`pages/api/public/venue/[id].js`, `pages/api/social/pages/games.js`)
+
+Cause. When the id is not a listed room the venue route looks it up in
+`social_pages` by id, linked venue and slug and answered with the page's
+description, phone, website, `metadata.address`, photos, run schedule, the home
+group's table and tournament settings and the live floor. It selected no
+`is_public` column and made no home-group privacy check. `GET
+/api/social/pages/games` (by `page_id`, `slug` or `game_id`) served the same floor
+and each seat row with no check either; the embed and the TV board read the floor
+from there, so restricting only the venue route would have left the floor open.
+
+Fix. One rule in `src/lib/home-games/pageReadAccess.mjs`, used by both routes:
+
+- not a Home Game page (club, charity, venue, listed or unlisted): unchanged;
+- a public Home Game (group active and not private, page not unlisted, the test
+  `homeGameFollowContext` already applies): unchanged;
+- a private Home Game: the page owner, the group owner and players approved in
+  Commander get everything as before. Anyone else, with or without a session, gets
+  the name, the picture and `is_private: true`. Every other key is present with the
+  empty value a page with nothing filled in already produces, so no screen needs a
+  new case. The floor route answers with an empty floor; a single game answers 404.
+
+Identity comes only from the verified session (`getServerUserWithFallback`); an
+absent, invalid or revoked session is treated as no session, never as an error. A
+failed group lookup is treated as private. Any Home Game answer is now `private,
+no-store`, because the shared cache keys on the address alone and the answer now
+depends on who asked; other pages keep their 60 second cache.
+
+What each screen that reads these routes does now:
+
+| Screen | Before | Now |
+|---|---|---|
+| `src/components/social/ClubPageDashboard.jsx` (owner dashboard: tournaments, live games tab) | no session sent | sends the session; the host sees what they saw |
+| `src/components/social/LiveClubFloorPanel.jsx` (floor refresh) | no session sent | sends the session |
+| `src/components/social/ClubWaitlistModal.jsx` (floor in the waitlist sheet) | no session sent | sends the session |
+| `src/components/social/PublicGameBoard.jsx`, `pages/hub/social-pages/[pageId].js` (floor) | no session sent | send the session |
+| `pages/club/[id].js` (first load and live refresh) | no session sent | sends the session; with the reduced answer it shows the name and picture and its existing empty sections |
+| `pages/embed/club/[slug].js`, `pages/display/[slug].js` | no session sent | send the session when the browser has one; otherwise the existing empty board for a private Home Game (point 1 under "What F9's fix leaves open") |
+| `pages/hub/venues/[id].js`, `pages/hub/commander/venue/[id].js`, `venues/[id].js`, `waitlist/[venueId].js`, `pages/hub/user/[username].js` | no session sent | not changed: they pass a listed room's number, which the room lookup answers before the page fallback is reached; if the fallback is reached the reduced answer has the same keys |
+
+The service worker already refuses to store an answer to a request that carries a
+session (`src/lib/pwa/apiCachePolicy.js`), so a signed-in player's fuller answer is
+not replayed to the next account on the same phone.
+
+### N2, now a Low and fixed: the review award was paid for an id that is not a room (`pages/api/venues/[...slug].js`)
+
+Source read, as asked (no database access). The only declaration in the tree is
+`supabase/migrations/20260403_venue_reviews_checkins.sql`: `venue_id UUID NOT NULL
+REFERENCES public.venues(id)`. `scripts/ci/world-hub-schema-manifest.json` lists the
+table from migrations only, not from the generated live types, and has no `venues`
+table at all (the route's own comment says the same). So on what the source
+declares, a room number such as `4242` cannot be stored in that column and an
+invented id cannot either: not exploitable as declared. But the route's own tests
+and the hub page write room numbers there, so the live column is evidently not what
+the migration says, and the source cannot say what it is.
+
+Rather than rest on that, the award no longer depends on it: `/reviews` pays only
+when the id is exactly the number of a room in `poker_venues`. A review for anything
+else is still saved and answers "Review saved." with 0, as a flagged review already
+does. A review of a listed room is paid exactly as before. What remains, by the
+route's own stated design: a listed room with no coordinates on file can be checked
+in to without proof of presence, bounded by the award function's once-per-room
+reference and its daily and monthly caps.
+
 ## Needs A Decision
 
-### F9. Medium: an unlisted page or a private home game answers in full on the public venue route (`pages/api/public/venue/[id].js`, lines 129 to 430)
+### What F9's fix leaves open
 
-When the id is not a listed room the route looks the id up in `social_pages` by id,
-by linked venue and by slug, and answers with the page's description, phone,
-website, `metadata.address`, photos, run schedule, the home group's table and
-tournament settings and the live floor. It selects no `is_public` column and makes
-no home-group privacy check, so an unlisted page (`is_public = false`) or a private
-home game is served to an anonymous caller who knows or guesses the slug. Every
-other public home-game route returns a stub for a private group, and
-`/api/social/pages` returns only `{ restricted: true }` for an unlisted page to a
-non-owner.
+Decided on 2026-12-11 (the coordinator, on Dan's delegation): a private Home Game's
+details are not served to a caller with no standing. The fix is under "Fixed"
+above. Four things it does not settle:
 
-Not fixed here, because the fix is visible: the same address is fetched without a
-session by the owner's own dashboard (`src/components/social/ClubPageDashboard.jsx`
-line 235), the live floor panel and waitlist modal, `pages/club/[id].js`,
-`pages/embed/club/[slug].js` and the TV display `pages/display/[slug].js`. Returning
-404 for unlisted pages would blank those for an owner who unlisted their page, and
-would end "anyone with the link can see it" if that is what unlisted is meant to be.
-
-Proposed: answer 404 unless the page is public (and, for a home game, its group is
-active and not private), or the caller presents a session that is the page owner or
-an approved member; send the session from the owner dashboard. The decision needed:
-does unlisted mean private, or reachable by link.
+1. A wall TV or an embedded board with no session. `/display/<slug>` and
+   `/embed/club/<slug>` now send the session when the browser has one, so the "Wall
+   TV Board" link opened from the host's or an approved player's own browser still
+   shows a private Home Game's floor. A TV or a third-party iframe with no session
+   shows the board's existing empty state for a private Home Game. No token scheme
+   was invented. Nothing in the repo shows a private Home Game depending on a
+   signed-out display; if one does, it needs a display link the host can issue and
+   revoke. Clubs, charities and public Home Games are unaffected.
+2. Standing is Commander approval, not a page follow. The reader with standing is
+   the page owner, the group owner, or a player whose `commander_home_members` row
+   is `approved` in an active group: the test `homeGameFollowContext` already
+   applies. An `approved` row in `social_page_followers` alone is not standing,
+   because the public Follow route (F6b) writes one for anyone signed in. A player
+   who followed a private Home Game through that button and was never approved in
+   Commander now gets the reduced answer.
+3. A Home Game page with no group, or with a group that is no longer active, is
+   treated as private, as the feed already treats it ("a missing link or group is
+   not proof of public visibility"). Its owner still gets everything.
+4. `pages/api/public/venue/[id]/posts.js` serves a page's `visibility = 'public'`
+   posts with no privacy check. Posts written on a private Home Game are stored as
+   `members` and are not served, but a post written while the game was public
+   stays `public` after the game turns private. Not changed here.
 
 ### F6b. The two follow routes disagree about approval
 
@@ -167,23 +236,23 @@ table or tournament has a club. The engine is retired for money (sit-down, add
 chips and buy-in approval answer 410), so nobody can be seated through it and there
 is nobody to kick. Left as is; removing the routes is the clean end.
 
-### N2. Venue check-in and review reward keyed by a caller-supplied venue id (`pages/api/venues/[...slug].js`)
-
-`/checkin` requires location only when the id is a listed room with coordinates,
-and never requires the id to be a listed room. `/reviews` then pays the
-`venue_review` award with a reference built from that id. Whether an invented id can
-be stored depends on the live column type of `user_venue_checkins.venue_id`, which
-this task could not check (no database access; the only migration in the tree
-declares it a uuid that references `venues`). If it is text, one account could earn
-the review award once per invented id, up to the award function's caps. Needs one
-read of the live schema, then a rule: only listed rooms.
-
 ## Tests
 
-`__tests__/route-readthrough-2026-12-11.test.mjs`, 21 cases, registered in
-`__tests__/_test-guards-exist.test.mjs`. The 15 "restricted" cases fail on
-`origin/main` and pass here; the 6 "legitimate" cases pass on both. The real
-handlers run against the stand-ins in `__tests__/helpers/api-route-vm.mjs`.
+`__tests__/route-readthrough-2026-12-11.test.mjs`, 30 cases, registered in
+`__tests__/_test-guards-exist.test.mjs`. 19 "restricted" cases fail on the tree
+before their fix and pass here; the 11 "legitimate" cases show the ordinary request
+still works. The real handlers run against the stand-ins in
+`__tests__/helpers/api-route-vm.mjs`. F9 adds nine of them: no session, a signed-in
+stranger, a pending, declined or banned player, a page follower without Commander
+approval and an unlisted Home Game all get the reduced answer on the venue route
+and an empty floor on the floor route; the host and an approved player get
+everything; a public Home Game and an unlisted club page are unchanged; every
+screen listed above sends the session. The listed-room path of the venue route
+(`poker_venues`) is not exercised by these cases; that code is not changed.
+
+N2: two cases added to
+`__tests__/venue-review-reward-goes-through-the-capped-award-function.test.mjs`
+(already registered). The invented-id case fails before the fix.
 
 130 existing test files that mention a touched route were run per file. Without
 `node_modules` 93 pass and 37 fail, the same 37 with the same counts before and
@@ -194,6 +263,11 @@ threshold constant is 18", 62 pass, 1 fail). That case reads files under
 untouched tree with `node_modules`, so "already failing on main" is an inference
 from that, not a measurement. ESLint on the changed files: 0 errors. The Next build
 and `_test-guards-exist.test.mjs` itself were not run locally.
+
+After the F9 and N2 changes, the 26 existing test files that mention a file those
+changes touch (the two routes, the eight screens, the follow-privacy helper, the
+venues router) were run per file with `node_modules` present: all 26 pass. ESLint on
+the files changed: 0 errors.
 
 ## Per-File Record
 
@@ -255,7 +329,7 @@ or refuse. "service only" means the route refuses or throws when the key is miss
 | public/live-games/[id].js | D | read: anonymous; confirm/update/report-expired: signed-in; end game: its reporter | getServerUserWithFallback | service only (503 if missing) | FIXED Medium F7: "multiple people" switch-off counted rows, not people, so one account could deactivate any reported game by sending expired twice; notes/seats/waitlist were stored (notes also published on the game) with no type or length check |
 | public/live-games/index.js | D | read: anonymous; report: signed-in | getServerUserWithFallback | service only | FIXED Low F8: stakes/notes/game_quality reached the report RPC with no type or length check (published fields). Note: the at-the-venue distance check runs only when the client sends coordinates |
 | public/live-games/nearby.js | D | anonymous | none | service only | OK |
-| public/venue/[id].js | D | anonymous | none | service/anon fallback | FINDING Medium F9, not fixed (needs a decision): when the id is not a listed room the route falls back to social_pages by id / linked venue / slug with no is_public check and no home-group privacy check, so an unlisted page or a private home game answers with description, phone, website, metadata address, run schedule, table settings and live floor. Listed-room branch OK |
+| public/venue/[id].js | D | anonymous; a private Home Game page answers in full only for its host and approved players | getServerUserWithFallback when a session is sent (optional) | service/anon fallback | FINDING Medium F9, fixed |
 | public/venue/[id]/photos.js | D | anonymous | none | service/anon fallback | OK |
 | public/venue/[id]/posts.js | D | anonymous (published posts) | none | service/anon fallback | OK (limit is not clamped; PostgREST row cap applies) |
 | public/venue/[id]/reviews.js | D | anonymous (published reviews) | none | service/anon fallback | OK |
@@ -325,4 +399,4 @@ or refuse. "service only" means the route refuses or throws when the key is miss
 | trivia/session-submit.js | D | signed-in | getServerUserWithFallback; session.user_id === caller; server grades | service | OK |
 | trivia/study-misses.js | D | signed-in | same; RPC re-checks owner | service only | OK |
 | trivia/tournament-lifecycle.js | D | machine/admin secret (handler retired: 410 after requireAdminSecret) | requireAdminSecret | service only (exported helpers) | OK |
-| venues/[...slug].js | D | signed-in (every sub-route) | getServerUserWithFallback in the Hono middleware | service/anon fallback; reviews need the service key | OK with note N2: check-in skips the location check when the venue id is not a listed room with coordinates, and the review award is keyed by the caller-supplied venue id; whether an invented id can be stored depends on the live column type (not checked: no database access in this task) |
+| venues/[...slug].js | D | signed-in (every sub-route) | getServerUserWithFallback in the Hono middleware | service/anon fallback; reviews need the service key | FINDING Low (was note N2), fixed: the review award is paid only for a listed room |
