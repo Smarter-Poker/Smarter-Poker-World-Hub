@@ -1352,7 +1352,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await settings.getByRole('button', { name: 'Close Course Menu' }).click();
 
     const reader = lessonReader(page);
-    await expect(reader.getByRole('img', { name: /^queen of diamonds(, |$)/ })).toBeVisible();
+    await expect(reader.getByRole('img', { name: /^queen of diamonds(, |$)/i })).toBeVisible();
     const interactive = await openMenuSection(page, 'Practice Tools');
     const hand = interactive.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
     await expect(hand.getByRole('img', { name: 'king of clubs' })).toHaveCount(0);
@@ -1421,7 +1421,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1?lesson=lesson-3-1-1`);
     const reader = lessonReader(page);
-    await expect(reader.getByRole('img', { name: /^ace of spades(, |$)/ }).first()).toBeVisible();
+    await expect(reader.getByRole('img', { name: /^ace of spades(, |$)/i }).first()).toBeVisible();
     await advanceLessonToCheck(page);
     await expect(screen(page, 'check')).toBeVisible();
 
