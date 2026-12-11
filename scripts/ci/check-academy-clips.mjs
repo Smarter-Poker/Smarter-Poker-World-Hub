@@ -16,6 +16,14 @@
  *         Bet Of N" label, agree with the chips in front.
  *     A small blind drawn as 197 behind with 1 in front (the 2026-12-10 bug
  *     that shipped as 197 against 199) cannot pass.
+ *     Everything else a script draws is held to the same standard
+ *     (scripts/academy-video/course1ClipChecks.mjs):
+ *       - every sum written on screen, in a tile, a list row, a formula line
+ *         or a table label, is recomputed ("20 / 60 = 33.3%");
+ *       - every showdown and named hand is judged from the cards drawn: the
+ *         hand a row says it makes, the winner marked, ties, and no card
+ *         dealt twice;
+ *       - every chart mark is a hand of the 13x13 chart, every card a card.
  *  2. Every clip in the lists (lessonVideos.json, academyBonusVideos.json) has
  *     its MP4, captions and WebP poster, and every MP4 in public/academy/clips
  *     is listed; its stated seconds are the MP4's own length.

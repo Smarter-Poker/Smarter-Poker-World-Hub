@@ -23,8 +23,13 @@
  *               foundation clips, and the picture is the 720x540 card layout.
  *
  * Visual types (renderCourse1Clips.mjs): table, buttons, cards, tiles, list,
- * formula, online. Card codes are rank + suit (As, Td, 9h) and are drawn
- * with the real card art in public/cards.
+ * formula, online, hands (rows of named hands, for showdowns and the hand
+ * ladder) and matrix (the 13x13 starting-hand chart). Card codes are rank +
+ * suit (As, Td, 9h) and are drawn with the real card art in public/cards.
+ *
+ * `spanish: true` marks a clip whose cues are its published English words
+ * unchanged: its Spanish caption track still translates it cue for cue, so
+ * the renderer keeps that track and only moves it onto the new timing.
  *
  * Re-made clips carry English captions only (owner: no Spanish work now). The
  * slugs here are the English-only clips in src/content/academy/englishOnlyClips.mjs,
