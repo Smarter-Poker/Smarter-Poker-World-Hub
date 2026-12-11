@@ -356,6 +356,12 @@ jobs:
           __tests__/correction-accounting-display.test.mjs
           __tests__/credit-change-accounting-display.test.mjs
 
+      # Dec 3 2026 (#3612): signup joined Kings Club without the invite and both
+      # repositories' tests passed alone. Contract shared byte-for-byte with Club
+      # Arena tests/the-world-hub-join-contract-holds.law.test.ts.
+      - name: An Invite Signup Reaches The Club Join
+        run: node --experimental-vm-modules --test __tests__/invite-signup-reaches-the-club-join.law.test.mjs
+
       # Executes the real useHideOnScroll hook (esbuild + react-test-renderer),
       # so it runs here where node_modules exist, not in the dependency-free
       # CHECK 8 step that holds the footer's source pins.
