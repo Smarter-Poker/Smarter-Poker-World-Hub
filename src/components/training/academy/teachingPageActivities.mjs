@@ -121,6 +121,11 @@ const COPY = Object.freeze({
     placed: step => `Step ${step}`,
     scenarioLabel: 'The Spot',
     scenario: { position: 'Position', hero: 'Your Hand', board: 'Board', villain: 'Opponent Shows', pot: 'Pot', toCall: 'To Call', stack: 'Your Stack' },
+    // Where a drawn card sits, as a screen reader says it after the card's
+    // name ("king of clubs, Your Opponent's Hand"). Cards inside an answer are
+    // named by that answer, so two answers that show the same card differ.
+    cardPlace: { hero: 'Your Hand', board: 'The Board', villain: "Your Opponent's Hand" },
+    answerCards: number => `Answer ${number}`,
     noBoard: 'Preflop',
     streak: (right, tried, streak) => `Lesson Score: ${right} Of ${tried} Right` + (streak > 1 ? ` · Streak ${streak}` : ''),
   }),
@@ -206,6 +211,18 @@ const SEAT_NAMES = Object.freeze({
 
 export function activityCopy(lang) {
   return lang === 'es' ? COPY.es : COPY.en;
+}
+
+/**
+ * Where an activity card sits, in words for its accessible name: 'hero',
+ * 'board' or 'villain' in the scenario table, 'answer' with the answer's
+ * number, or anything else for a card shown under the question. A language
+ * without its own wording uses the visible labels it already has.
+ */
+export function activityCardContext(copy, where, number) {
+  if (where === 'answer') return copy.answerCards ? copy.answerCards(number) : copy.title;
+  if (where === 'hero' || where === 'board' || where === 'villain') return (copy.cardPlace || copy.scenario)[where];
+  return copy.title;
 }
 
 // FNV-1a: a stable 32-bit hash, so every choice is the same on every device.

@@ -17,6 +17,21 @@ export function lessonIdForAuthoredKey(key) {
   return lessonIdForTopic(text) || null;
 }
 
+/**
+ * The authored group a lesson's activities are filed under, read from the
+ * lesson id alone: Course 1 lessons by their phase, Course 2 as one group.
+ * The reader uses it to ask for the lesson's activity file at once, before the
+ * activity index (authoredActivityCards.mjs) has loaded; the index stays the
+ * authority, and __tests__/academy-authored-activities.test.mjs proves the two
+ * agree for every lesson.
+ */
+export function authoredGroupForLesson(lessonId) {
+  const id = String(lessonId || '');
+  if (id.startsWith('lesson-c2-')) return 'course-2';
+  const match = /^lesson-([1-5])-\d+-\d+$/.exec(id);
+  return match ? 'phase-' + match[1] : null;
+}
+
 export const AUTHORED_ACTIVITY_PATH = '/academy/activities/';
 
 /** The same-origin JSON file holding one authored group (phase-1 .. phase-5, course-2). */

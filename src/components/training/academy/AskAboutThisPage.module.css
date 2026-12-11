@@ -1,6 +1,10 @@
-.row { display: flex; justify-content: flex-end; margin: 6px 0 2px; }
+/* The reader holds this row's exact box while the button loads (LessonCanvas.jsx:
+   height 44px, margin 6px 0 2px). The Training shell already gives every
+   button a 44px floor, so the button says 44px itself and the two agree at
+   every screen width; one line of text, so larger text cannot grow the row. */
+.row { display: flex; justify-content: flex-end; height: 44px; margin: 6px 0 2px; }
 .ask {
-  min-height: 40px; padding: 0 16px; border-radius: 8px; font-weight: 800; font-size: 14px; letter-spacing: .02em;
+  box-sizing: border-box; height: 44px; min-height: 44px; white-space: nowrap; padding: 0 16px; border-radius: 8px; font-weight: 800; font-size: 14px; letter-spacing: .02em;
   color: #04121f; background: linear-gradient(180deg, #bfe6ff 0%, #5cbcff 48%, #1f8de0 100%);
   border: 1px solid #d9f1ff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 0 16px rgba(92, 188, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .8);
   cursor: pointer;
