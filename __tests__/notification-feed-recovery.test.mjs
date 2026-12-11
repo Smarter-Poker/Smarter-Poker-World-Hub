@@ -57,6 +57,8 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
   const { FEED_VISIBLE_TYPE_OR_FILTER } = await import('../src/lib/notificationVisibility.mjs');
   const mocks = {
     createClient: () => client,
+    // 2026-12-10: unread-count reads as the caller (src/lib/server/callerSupabase.js).
+    callerSupabase: () => client,
     getServerUserWithFallback: async () => ({ user: state.userId ? { id: state.userId } : null }),
     reportApiError() {},
     enrichOperationalResolution: async (_db, rows) => rows, resolveNotificationRoute: () => '/hub/poker-near-me',

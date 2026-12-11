@@ -69,6 +69,7 @@ async function crash({ headers = {}, body }) {
   const route = await loadRoute('pages/api/client-crash.js', {
     doubles: {
       '../../src/lib/supabaseServerClient': { createClient: () => db },
+      '../../src/lib/server/callerSupabase': { callerSupabase: () => db },
       '../../src/lib/apiRateLimit': rateLimit,
       '../../src/lib/crashSource.mjs': { nonProductionCrashReason: () => null },
       '../../src/lib/crashTriage.mjs': { buildPersistedCrashStack: (_t, stack) => stack, enrichClientCrash: () => ({ fingerprint: 'fp', freshness: { status: 'active_regression' } }) },
@@ -120,6 +121,7 @@ async function startConversation({ blockedError = null, friendshipError = null }
       '../../../src/lib/serverAuth': signedIn(ME),
       '../../../src/lib/apiRateLimit': rateLimit,
       '../../../src/lib/supabaseServerClient': { createClient: () => db },
+      '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
       '../../../src/lib/inBatches.mjs': { findSharedConversation: async () => ({ data: null, error: null }) },
     },
     real: ['../../../src/lib/security/postgrestInput.mjs'],
@@ -188,6 +190,7 @@ test('kyc/start: only a known provider reaches the database (FAILS before the fi
       const route = await loadRoute('pages/api/kyc/start.js', {
         doubles: {
           '../../../src/lib/supabaseServerClient': { createClient: () => db },
+          '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
           '../../../src/lib/serverAuth': signedIn(ME),
           '../../../src/lib/apiRateLimit': rateLimit,
           '../../../src/lib/apiErrorHandler': reporting,
@@ -219,6 +222,7 @@ test('geeves/conversations: the page size is bounded (FAILS before the fix)', as
         doubles: {
           '../../../src/lib/serverAuth': signedIn(ME),
           '../../../src/lib/supabaseServerClient': { createClient: () => db },
+          '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
           '../../../src/lib/apiErrorHandler': reporting,
         },
       });
@@ -252,6 +256,7 @@ test('live/moderate: the invite code is compared in constant time and a non-stri
         doubles: {
           '../../../src/lib/serverAuth': signedIn(ME),
           '../../../src/lib/supabaseServerClient': { createClient: () => db },
+          '../../../src/lib/server/callerSupabase': { callerSupabase: () => db },
           '../../../src/lib/apiRateLimit': rateLimit,
         },
         real: ON_FIXED_SOURCE ? ['../../../src/lib/adminMfaProof.js'] : [],

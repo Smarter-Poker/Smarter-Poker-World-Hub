@@ -11,6 +11,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { availabilityFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -48,7 +49,7 @@ export default async function handler(req, res) {
 
           if (!userId) return res.status(401).json({ success: false, error: 'Authentication required' });
 
-          const { data: rows, error } = await supabase
+          const { data: rows, error } = await callerSupabase(req)
               .from('sandbox_coach_results')
               .select('is_correct, ev_delta, hero_position, street')
               .eq('user_id', userId)

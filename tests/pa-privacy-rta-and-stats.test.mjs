@@ -1086,6 +1086,8 @@ test('Section 5.4 [Aggression Factor Math & Format Scope]: verifies (bets+raises
   const statsMod = compileRoute('pages/api/assistant/stats.js', {
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'u-stats' }, status: 200 }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+    // Caller-owned reads go through callerSupabase; _setSupabaseForTesting covers both.
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => { throw new Error('the test seam serves caller reads'); } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
     '../../../src/lib/personal-assistant/leakStats': {

@@ -10,6 +10,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
           const userId = _authUser.id; // Trust JWT, not client-supplied query param
 
           // Fetch recent training sessions
-          const { data: sessions, error } = await getSupabase()
+          const { data: sessions, error } = await callerSupabase(req)
               .from('training_sessions')
               .select('position_stats, classification_counts, hand_history, game_id, level, attempt_id, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only)')
               .eq('user_id', userId)
