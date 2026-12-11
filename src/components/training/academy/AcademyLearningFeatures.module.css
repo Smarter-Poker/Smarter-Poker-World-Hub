@@ -151,7 +151,7 @@
   line-height: 1.4;
 }
 
-.status { margin: 0; color: #ffd7a3; font-size: 14px; }
+.status { margin: 0; color: #ffc0c0; font-size: 14px; }
 .good { color: #9ef0bd; }
 .bad { color: #ffc0c0; }
 
@@ -272,11 +272,11 @@
   gap: 6px;
   padding: 12px;
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(60, 40, 10, 0.35), rgba(10, 14, 20, 0.9));
-  border: 1px solid rgba(255, 200, 120, 0.45);
+  background: linear-gradient(180deg, rgba(25, 70, 120, 0.4), rgba(8, 14, 22, 0.92));
+  border: 1px solid rgba(158, 227, 255, 0.55);
 }
 
-.coach h3 { margin: 0; font-size: 16px; color: #ffe2b0; }
+.coach h3 { margin: 0; font-size: 16px; color: #9ee3ff; }
 .coach p { margin: 0; color: var(--sd-text, #f2f7ff); line-height: 1.45; font-size: 15px; }
 
 .pageText { display: grid; gap: 10px; }
@@ -289,7 +289,7 @@
 .options { display: flex; flex-wrap: wrap; gap: 8px; }
 .options > button { min-height: 44px; min-width: 64px; }
 
-@media (max-width: 420px) {
+@media (max-width: 600px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .days { gap: 4px; }
   .day { min-height: 44px; font-size: 13px; }

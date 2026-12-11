@@ -2,14 +2,14 @@
  * AcademyPlacementOffer.jsx: "Already Know The Rules? Take The Placement
  * Test" on the Academy home, for a learner who has not started Course 1
  * (progress.placementTest.eligible, decided on the server). The test itself
- * is a full page: /hub/training/academy/placement-test.
+ * is a full page: /hub/poker-academy/placement-test.
  */
 import React from 'react';
 import Link from 'next/link';
 import { FIRST_LESSON_HREF } from '../../../content/academy/lessonRegistry.mjs';
 import ui from './AcademyLearningFeatures.module.css';
 
-export const PLACEMENT_TEST_HREF = '/hub/training/academy/placement-test';
+export const PLACEMENT_TEST_HREF = '/hub/poker-academy/placement-test';
 
 export default function AcademyPlacementOffer() {
   return (
