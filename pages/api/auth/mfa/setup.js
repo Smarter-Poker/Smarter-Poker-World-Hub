@@ -115,7 +115,7 @@ export default async function handler(req, res) {
     }
 
     // ── Send the code. ──────────────────────────────────────────────────
-    const sent = await sendMfaCode(supabase, phone, { userId: user.id });
+    const sent = await sendMfaCode(supabase, phone, { userId: user.id, req });
     if (!sent.ok) {
         const { ok, status, ...rest } = sent;
         return res.status(status).json(rest);
