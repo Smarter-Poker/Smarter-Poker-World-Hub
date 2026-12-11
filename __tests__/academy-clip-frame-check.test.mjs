@@ -62,6 +62,20 @@ test('every listed clip has its MP4, captions and WebP poster, and states its re
   assert.deepEqual(clipListProblems(), []);
 });
 
+test('the pot label is never drawn under a seat: with a board and a top seat it goes below the board', async () => {
+  const { potLabelPlacement } = await import('../scripts/academy-video/renderCourse1Clips.mjs');
+  let boardScenes = 0;
+  for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
+    for (const frame of script.frames) for (const v of frame.visuals) if (v.type === 'table' && v.board) {
+      boardScenes += 1;
+      // Seat layouts with 4 or 6 seats put a seat at the top (270 degrees), right where the label sat.
+      if ([4, 6].includes(v.seats.length)) assert.equal(potLabelPlacement(v), 'below-board', `${slug} ${frame.step}`);
+    }
+  }
+  assert.ok(boardScenes >= 2);
+  assert.equal(potLabelPlacement({ seats: [{}, {}] }), 'center');
+});
+
 test('the scripts it reads are the scripts the renderer draws', () => {
   // The renderer prints s.chips on every seat; a seat without chips would print "undefined Chips".
   for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
