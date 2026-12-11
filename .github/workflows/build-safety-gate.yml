@@ -150,6 +150,7 @@ jobs:
           node scripts/ci/check-actions-pinned.mjs
           node scripts/ci/check-lockfile-integrity.mjs
           node --test __tests__/supply-chain-and-sensitive-paths.test.mjs
+          node --test __tests__/independent-security-review.test.mjs
           node --test __tests__/emergency-money-freeze-route.test.mjs
 
       - name: sensitive-paths-reviewed

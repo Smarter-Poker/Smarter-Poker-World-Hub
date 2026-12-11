@@ -1556,3 +1556,4 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+import './independent-security-review.test.mjs';
