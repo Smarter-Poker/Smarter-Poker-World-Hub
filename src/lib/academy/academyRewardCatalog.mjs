@@ -15,6 +15,9 @@
  *   academy_course2_final_complete:c2-final
  *                                       reference '<key>:<user>'
  *   academy_felt_lab_champion           reference '<key>:<user>'
+ *   academy_first_week_day:day-<n>      reference '<key>:<user>'  (graduates,
+ *                                       First Week At The Tables, 5 a day,
+ *                                       at most one day per Chicago date)
  *
  * Amounts here are for display; award_diamonds_v2 resolves the paid amount
  * from diamond_reward_catalog on the server.
@@ -35,6 +38,10 @@ export const COURSE2_REWARD_KEYS = Object.freeze({
   unitQuiz: Object.freeze({ actionKey: 'academy_course2_unit_complete', diamonds: 5, targetPattern: /^c2-unit-[a-d]$/ }),
   finalExam: Object.freeze({ actionKey: 'academy_course2_final_complete', diamonds: 50, targetPattern: /^c2-final$/ }),
 });
+
+// The graduate First Week At The Tables plan (src/content/academy/firstWeekPlan.mjs).
+// Outside the Course 1 ladder total: it is earned after graduation.
+export const FIRST_WEEK_REWARD_KEY = Object.freeze({ actionKey: 'academy_first_week_day', diamonds: 5, targetPattern: /^day-[1-7]$/ });
 
 /**
  * Receipt reasons that never represent an earned payment: the legacy Felt Lab
@@ -77,7 +84,7 @@ export function academyRewardSource(milestoneKey) {
   if (prefix === ACADEMY_BONUS_REWARDS.perfectExam.actionKey && PERFECT_TARGETS.has(targetId)) {
     return { milestoneKey: key, actionKey: prefix, targetId, diamonds: ACADEMY_BONUS_REWARDS.perfectExam.diamonds, referenceStyle: 'colon' };
   }
-  for (const reward of Object.values(COURSE2_REWARD_KEYS)) {
+  for (const reward of [...Object.values(COURSE2_REWARD_KEYS), FIRST_WEEK_REWARD_KEY]) {
     if (prefix === reward.actionKey && reward.targetPattern.test(targetId)) {
       return { milestoneKey: key, actionKey: reward.actionKey, targetId, diamonds: reward.diamonds, referenceStyle: 'colon' };
     }
