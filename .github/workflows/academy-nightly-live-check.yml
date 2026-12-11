@@ -1,6 +1,8 @@
 name: Poker Academy Nightly Live Check
 
-# Every night, walks the live Poker Academy on smarter.poker as the isolated
+# Every night, checks that production answers and that the recorded lesson
+# voice is reachable (scripts/ci/academy-voice-live.mjs, no sign-in needed),
+# then walks the live Poker Academy on smarter.poker as the isolated
 # qualification learner (scripts/ci/academy-qa-learner.mjs, never a person or
 # the owner's account): the sample hand, the course home, lessons, an activity,
 # a quiz and the learner's own reward ledger, at phone and desktop widths
@@ -54,67 +56,74 @@ jobs:
         env:
           HUSKY: '0'
 
-      - name: Resolve what production is serving
-        id: serving
-        run: |
-          health=$(curl -fsS --retry 3 --max-time 20 https://smarter.poker/api/health)
-          sha=$(echo "$health" | jq -er '.commitSha')
-          host=$(echo "$health" | jq -er '.deploymentUrl')
-          echo "$sha" | grep -Eq '^[a-f0-9]{40}$'
-          echo "$host" | grep -Eq '^[a-z0-9-]+\.vercel\.app$'
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "url=https://$host" >> "$GITHUB_OUTPUT"
-          echo "Serving $sha from $host"
-
-      - name: Require the test learner
+      # The test learner's secret decides only whether the browser is installed.
+      # Its absence is not the end of the night: the site and the recorded
+      # voice are still checked, and the issue names exactly what is missing.
+      - name: See whether the test learner secret is set
+        id: learner
         env:
           ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
         run: |
-          if [ -z "$ACADEMY_QA_PASSWORD" ]; then
-            echo "::error::The isolated Academy test learner is not set up (no ACADEMY_QA_PASSWORD secret). See the SETUP section of scripts/ci/academy-qa-learner.mjs."
-            exit 1
-          fi
+          if [ -n "$ACADEMY_QA_PASSWORD" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
 
-      - run: npx playwright install --with-deps chromium
+      - if: steps.learner.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
 
-      - name: Walk the live Academy
-        timeout-minutes: 40
+      # Reads https://smarter.poker/api/health for the serving revision, checks
+      # every recorded voice manifest and a sample of its audio files, signs in
+      # as the isolated test learner and walks the live Academy. It names one
+      # outcome (scripts/ci/academy-nightly-live.mjs): passed, site-down,
+      # voice-broken, voice-unknown, secret-missing, sign-in-refused,
+      # auth-unknown, learner-unmarked or academy-defect.
+      - name: Check the live Academy
+        id: check
+        timeout-minutes: 45
         env:
-          # The verifier confirms the deployment really serves this revision.
-          SERVING_SHA: ${{ steps.serving.outputs.sha }}
-          DEPLOYMENT_URL: ${{ steps.serving.outputs.url }}
+          HEALTH_URL: https://smarter.poker/api/health
           ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           PUBLIC_EVIDENCE: ${{ runner.temp }}/academy-nightly/evidence.json
-        run: |
-          mkdir -p "$(dirname "$PUBLIC_EVIDENCE")"
-          node scripts/ci/academy-nightly-live.mjs
+          NIGHTLY_REPORT_DIR: ${{ runner.temp }}/academy-nightly
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/academy-nightly-live.mjs
 
       - name: Keep the evidence, never sessions
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: academy-nightly-${{ github.run_id }}
-          path: ${{ runner.temp }}/academy-nightly/evidence.json
+          path: |
+            ${{ runner.temp }}/academy-nightly/evidence.json
+            ${{ runner.temp }}/academy-nightly/diagnosis.json
           if-no-files-found: warn
           retention-days: 14
 
+      # One open issue at a time. Its title and body are rewritten with this
+      # run's diagnosis and the exact fix, so the owner can act from the issue
+      # alone; a short comment records each failing run.
       - name: Raise or update the Academy alert
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SERVING: ${{ steps.serving.outputs.sha }}
+          REPORT: ${{ runner.temp }}/academy-nightly
         run: |
           gh label create academy-nightly --color B60205 --description "Poker Academy nightly live check is failing" 2>/dev/null || true
-          open=$(gh issue list --label academy-nightly --state open --json number --jq '.[0].number // empty')
-          body="The nightly live Academy check failed against production revision ${SERVING:-unknown}. Run: $RUN_URL"
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --body "$body"
+          if [ -s "$REPORT/issue-body.md" ]; then
+            title=$(cat "$REPORT/issue-title.txt")
+            cp "$REPORT/issue-body.md" "$RUNNER_TEMP/issue-body.md"
           else
-            gh issue create --title "Poker Academy nightly live check is failing" --label academy-nightly --body "$body"
+            title="Poker Academy Nightly Check: The Check Itself Did Not Finish"
+            printf '## The Check Itself Did Not Finish\n\nThe nightly check stopped before it could write a diagnosis (a setup step failed). This is not a pass. Open the run to see which step failed.\n\nRun: %s\n' "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          fi
+          open=$(gh issue list --label academy-nightly --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+            gh issue comment "$open" --body "Still failing: $title. Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --label academy-nightly --body-file "$RUNNER_TEMP/issue-body.md"
           fi
 
       - name: Close the Academy alert after a passing run
