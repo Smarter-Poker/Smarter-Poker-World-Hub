@@ -147,6 +147,7 @@ async function analyze(headers, compare) {
         supabaseServerClient: { createClient: () => db },
         apiErrorHandler: { reportApiError() {} },
         operationalAlerts: { authorizedAlert: compare },
+        apiRateLimit: { applyDurableRateLimit: async () => true },
     }, context);
     const res = response();
     await route.namespace.default({ method: 'GET', headers, query: { videoId: 'abcdefghijk' } }, res);

@@ -1,4 +1,7 @@
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { getServiceSupabase } from '../../../src/lib/apiSupabase';
+import { applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 
@@ -14,7 +17,16 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
  *
  * Body: { clubName, style?, theme?, colorScheme? }
  * Response: { success, logoUrl?, error? }
+ *
+ * [2026-12-10, W1-E] Every call is a billed image generation. Until this date
+ * the route took ANY caller: no sign-in, only the in-memory per-instance
+ * limiter (60 a minute per address, reset by every new instance), and `theme`
+ * and `colorScheme` went into the prompt at any length. It now needs a signed-
+ * in account, counts that account against the durable cap the avatar image
+ * routes use (`check_rate_limit_strict`, 3 a minute and 20 a day, failing
+ * closed), and bounds every field that reaches the prompt.
  */
+export const LOGO_FIELD_MAX = { clubName: 80, theme: 200, colorScheme: 80 };
 
 const XAI_API_KEY = (process.env.XAI_API_KEY || '').trim();
 const XAI_API_URL = 'https://api.x.ai/v1/images/generations';
@@ -33,6 +45,12 @@ export default async function handler(req, res) {
   // bucket — which falls back to per-IP if no auth is established.
   if (!applyRateLimit(req, res, 'club-arena/generate-logo')) return;
 
+  const db = getServiceSupabase();
+  const { user, error: authError } = await getServerUserWithFallback(req, db);
+  if (authError || !user?.id) {
+    return res.status(401).json({ success: false, error: 'Sign in to generate a logo' });
+  }
+
   // Idempotency guard — prevents duplicate mutations from laggy mobile networks
   if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
     if (checkIdempotency(req, res)) return;
@@ -44,9 +62,19 @@ export default async function handler(req, res) {
 
     const { clubName, style = 'modern', theme, colorScheme } = req.body || {};
 
-    if (!clubName || typeof clubName !== 'string') {
+    if (!clubName || typeof clubName !== 'string' || !clubName.trim()) {
         return res.status(400).json({ success: false, error: 'clubName is required' });
     }
+    for (const [field, value] of [['clubName', clubName], ['theme', theme], ['colorScheme', colorScheme]]) {
+        if (value === undefined || value === null) continue;
+        if (typeof value !== 'string' || value.length > LOGO_FIELD_MAX[field]) {
+            return res.status(400).json({ success: false, error: `${field} must be text of at most ${LOGO_FIELD_MAX[field]} characters` });
+        }
+    }
+
+    // Counted only once the request is valid, and before the billed call.
+    if (!(await applyDurableRateLimit(db, res, { key: `club-logo-image-model:min:${user.id}`, max: 3, windowSeconds: 60 }))) return;
+    if (!(await applyDurableRateLimit(db, res, { key: `club-logo-image-model:day:${user.id}`, max: 20, windowSeconds: 86400 }))) return;
 
     // Build prompt
     let prompt = `${theme || 'poker club logo'}. `;

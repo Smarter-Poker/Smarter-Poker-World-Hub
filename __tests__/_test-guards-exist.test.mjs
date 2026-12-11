@@ -1498,6 +1498,8 @@ import './table-chat-send-saves-a-seated-players-line-wh-e1.test.mjs';
 import './training-attempt-level-is-the-unlocked-level-wh-e1.test.mjs';
 // 2026-12-10 (WH-E2): the Lows the 12-10 route audits left open: one shared training health probe, no development cron bypass, page post media bounded, no player 'system' messages, ensure-profile email from the token, durable model cost caps, a bounded MCP stream, no anon key on scraper health, no study group owner ids, public reads rate limited.
 import './remaining-route-lows-are-closed-wh-e2.test.mjs';
+// 2026-12-10 (W1-E): model routes bounded: no anonymous club logo images, durable per-account caps on the hand reader, GTO panel and video analysis, bounded live help and avatar prompts, review moderation fenced as untrusted data, MCP rate limited and batches capped.
+import './model-routes-are-bounded-w1e.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';

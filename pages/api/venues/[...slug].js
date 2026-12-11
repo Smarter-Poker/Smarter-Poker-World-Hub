@@ -34,6 +34,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { notifyVenueAlert } from '../../../src/lib/notify';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { moderateReviewText, REVIEW_MODERATION_MAX as REVIEW_BODY_MAX } from '../../../src/lib/ai/reviewModeration.mjs';
 import { safeAward } from '../../../src/lib/rewards/awardGuard';
 const { getServerUserWithFallback } = require('../../../src/lib/serverAuth');
 
@@ -304,6 +305,11 @@ app.post('/reviews', async (c) => {
     // column, so the old insert failed with 42703 and the review was never stored.
     // Any client-supplied title is folded into the review body instead.
     const reviewBody = [title, text].filter(v => v && String(v).trim()).join('\n\n').trim();
+    // Bounded like /api/poker/reviews (2026-12-10, W1-E): it was stored and
+    // sent to the moderation model at any length.
+    if (reviewBody.length > REVIEW_BODY_MAX) {
+      return c.json({ success: false, error: `Review must be at most ${REVIEW_BODY_MAX} characters` }, 400);
+    }
 
     let reviewerName = 'Anonymous';
     try {
@@ -320,33 +326,15 @@ app.post('/reviews', async (c) => {
       return c.json({ success: false, error: 'rating must be an integer between 1 and 5' }, 400);
     }
 
-    // Same Grok auto-triage /api/poker/reviews applies. Reviews written on this
-    // path used to bypass moderation and the is_flagged column entirely, so a
-    // farmed 5-star review landed straight in the public feed.
+    // Same Grok auto-triage /api/poker/reviews applies, through the same
+    // helper (2026-12-10, W1-E: the review is fenced as untrusted data and
+    // only a clear PASS passes). Reviews written on this path used to bypass
+    // moderation and the is_flagged column entirely, so a farmed 5-star
+    // review landed straight in the public feed.
     let is_flagged = false;
     let flag_reason = null;
     if (reviewBody && process.env.XAI_API_KEY) {
-      try {
-        const grok = getGrokClient();
-        const aiResult = await grok.chat.completions.create({
-          model: 'gpt-4o',  // maps to grok-3 via grokClient
-          messages: [{
-            role: 'system',
-            content: 'You are an automated moderation system. Analyze this poker venue user review. If it contains hate speech, extreme profanity, discrimination, or spam, respond with ONLY the word "FLAG". If acceptable, respond with ONLY "PASS".'
-          }, {
-            role: 'user',
-            content: reviewBody
-          }],
-          temperature: 0,
-          max_tokens: 10
-        });
-        if (aiResult.choices?.[0]?.message?.content?.trim() === 'FLAG') {
-          is_flagged = true;
-          flag_reason = 'AI auto-flagged for toxicity';
-        }
-      } catch (aiErr) {
-        console.warn('[Moderation AI] error:', aiErr);
-      }
+      ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), reviewBody));
     }
 
     const { data: savedReview, error: reviewErr } = await adminSupabase

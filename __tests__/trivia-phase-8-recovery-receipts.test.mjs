@@ -231,7 +231,7 @@ function loadGtoRenderReview(reviewResult) {
                 getServerUserWithFallback: async () => ({ user: { id: USER }, error: null }),
             },
             '../../../src/lib/supabaseServerClient': { createClient: () => client },
-            '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
+            '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, applyDurableRateLimit: async () => true, LIMITS: { write: {} } },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
             '../../../src/lib/trivia/gtoRenderSingleflight.mjs': {
                 renderGtoPanelSingleflight: async () => { throw new Error('paid render must not run'); },

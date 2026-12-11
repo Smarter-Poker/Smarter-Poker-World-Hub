@@ -299,7 +299,9 @@ async function reviews(db, modelCalls = []) {
         apiRateLimit: await realRateLimit(context),
         postgrestInput: { ...postgrestInput },
         apiErrorHandler: { reportApiError() {} },
-        grokClient: { getGrokClient: () => ({ chat: { completions: { create: async (req) => { modelCalls.push(req); return { choices: [{ message: { content: 'OK' } }] }; } } } }) },
+        grokClient: { getGrokClient: () => ({ chat: { completions: { create: async (req) => { modelCalls.push(req); return { choices: [{ message: { content: 'PASS' } }] }; } } } }) },
+        // 2026-12-10 (W1-E): moderation goes through the shared helper.
+        reviewModeration: await import('../src/lib/ai/reviewModeration.mjs'),
         httpCache: { sendJsonWithEtag: (_req, res, body) => res.status(200).json(body) },
     }, context);
     return async (method, body) => {
