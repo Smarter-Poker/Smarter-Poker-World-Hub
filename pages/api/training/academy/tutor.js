@@ -28,7 +28,7 @@ export default async function handler(req, res) {
 
     const body =
       req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-    const { question, lessonId, phaseNumber, currentPhase } = body;
+    const { question, lessonId, phaseNumber, currentPhase, pageIndex } = body;
     if (!question || typeof question !== 'string' || question.trim().length < 2) {
       return res.status(400).json({ success: false, error: 'A question string is required' });
     }
@@ -38,6 +38,7 @@ export default async function handler(req, res) {
       lessonId: typeof lessonId === 'string' ? lessonId : null,
       phaseNumber,
       currentPhase,
+      pageIndex: Number.isInteger(pageIndex) ? pageIndex : null,
     });
 
     return res.status(200).json({

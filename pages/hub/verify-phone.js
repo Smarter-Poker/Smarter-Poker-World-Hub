@@ -118,6 +118,9 @@ export function describePendingDestination(nextPath) {
     if (pathname === '/learn' || pathname.startsWith('/learn/')) {
         return 'Your GTO Strategy Drill';
     }
+    if (pathname === '/hub/training/academy' || pathname.startsWith('/hub/training/academy/') || pathname === '/hub/poker-academy') {
+        return 'Your Free Poker Academy';
+    }
     if (pathname === '/hub/training' || pathname.startsWith('/hub/training/')) {
         return 'Your 107 GTO Training Games';
     }

@@ -193,7 +193,9 @@ test('signup, the arena card, and the migration wire the offer without a cash va
     const page = readFileSync(new URL('../pages/hub/poker-arena.js', import.meta.url), 'utf8');
     const landing = readFileSync(new URL('../pages/r/[code].js', import.meta.url), 'utf8');
     const sql = readFileSync(new URL('../supabase/migrations/20261203070000_growth_reddit_welcome_and_arena_referral.sql', import.meta.url), 'utf8');
-    const hand = readFileSync(new URL('../pages/api/poker/engine/hand-history.js', import.meta.url), 'utf8');
+    // 2026-12-10 (W2-D): settlement runs from the signed-in arena-referral
+    // route; the legacy hand-history POST that also settled it is retired.
+    const settle = readFileSync(new URL('../pages/api/growth/arena-referral.js', import.meta.url), 'utf8');
     const menu = readFileSync(new URL('../src/config/hamburgerMenus.js', import.meta.url), 'utf8');
 
     assert.match(signup, /RedditWelcomeBanner/);
@@ -206,7 +208,7 @@ test('signup, the arena card, and the migration wire the offer without a cash va
     assert.match(card, /Successful Invites/);
     assert.match(page, /InviteFriendsCard/);
     assert.match(landing, /rememberArenaInvite/);
-    assert.match(hand, /settleArenaReferrals/);
+    assert.match(settle, /settleArenaReferrals\(supabase, user\.id, token\)/);
     assert.match(menu, /Invite Friends', '\/hub\/poker-arena'/);
 
     assert.match(sql, /ENABLE ROW LEVEL SECURITY/);

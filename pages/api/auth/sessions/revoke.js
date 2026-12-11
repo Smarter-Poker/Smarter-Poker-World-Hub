@@ -7,6 +7,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -48,7 +49,7 @@ export default async function handler(req, res) {
           }
 
           // Delete the session (RLS ensures user can only delete their own)
-          const { error: deleteError } = await getSupabase()
+          const { error: deleteError } = await callerSupabase(req)
               .from('user_sessions')
               .delete()
               .eq('id', sessionId)

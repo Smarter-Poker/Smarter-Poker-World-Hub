@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { normalizeReaderPage } from './readerPage.mjs';
 import { readGuestReceipt, forgetGuestReceipt, latestGuestCompletion, readGuestItem, writeGuestItem } from './guestReaderReceipts.mjs';
 import { FIVE_PILLARS, ALL_LESSONS } from '../../content/academy/curriculum.js';
-import { normalizeActiveCourse } from './academyHeaderSettings.mjs';
+import { normalizeActiveCourse, normalizeFontSize } from './academyHeaderSettings.mjs';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
 export const CLUB_ARENA_TABLE_SETTINGS_KEY = 'club-arena-table-settings';
@@ -45,7 +45,7 @@ export function resolveCourseLang(queryValue, prefs) {
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fourColorDeck: true,
   colorBlindDeck: false,
-  fontSize: 'md', // 'sm' | 'md' | 'lg'
+  fontSize: 'md', // 'sm' | 'md' | 'lg' | 'xl' (academyHeaderSettings.mjs ACADEMY_FONT_SIZES)
   soundMuted: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
   courseLang: 'en', // 'en' | 'es'
@@ -222,7 +222,7 @@ export function loadAcademyPrefs() {
 
   const resolvedDeckUpdatedAt = Math.max(academyDeckUpdatedAt, shouldAdoptArenaDeck ? arenaDeckUpdatedAt : 0);
 
-  const fontSize = ['sm', 'md', 'lg'].includes(raw.fontSize) ? raw.fontSize : 'md';
+  const fontSize = normalizeFontSize(raw.fontSize) || 'md';
   const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
   const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
   const courseLang = normalizeCourseLangPref(raw.courseLang) || 'en';
@@ -271,10 +271,7 @@ export function saveAcademyPrefs(patch = {}) {
   const next = {
     fourColorDeck: nextFourColorDeck,
     colorBlindDeck: nextColorBlindDeck,
-    fontSize:
-      safePatch.fontSize && ['sm', 'md', 'lg'].includes(safePatch.fontSize)
-        ? safePatch.fontSize
-        : prev.fontSize,
+    fontSize: normalizeFontSize(safePatch.fontSize) || prev.fontSize,
     soundMuted:
       safePatch.soundMuted !== undefined ? Boolean(safePatch.soundMuted) : prev.soundMuted,
     lingoLang:
@@ -483,6 +480,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
 export function getLessonFontScale(fontSize = 'md') {
   if (fontSize === 'sm') return { body: 13.5, heading: 15, lineHeight: 1.58 };
   if (fontSize === 'lg') return { body: 17, heading: 18, lineHeight: 1.72 };
+  if (fontSize === 'xl') return { body: 19.5, heading: 21, lineHeight: 1.76 };
   return { body: 15, heading: 16, lineHeight: 1.65 };
 }
 

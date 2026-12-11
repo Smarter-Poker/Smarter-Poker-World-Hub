@@ -817,8 +817,12 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(listen).toHaveAttribute('aria-pressed', 'false');
     await expect(voice.getByRole('button', { name: 'Auto-Read', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(voice.getByRole('button', { name: 'Voice Speed 1x' })).toBeVisible();
-    // Nothing plays with sound before the learner's first gesture.
-    expect(audioRequests).toEqual([]);
+    // Nothing plays with sound before the learner's first gesture. The only
+    // voice request is the quiet prefetch of the NEXT page (one page ahead),
+    // which never sets a source on the page's audio element.
+    await expect.poll(() => audioRequests).toContain(file(hashes[1]));
+    expect(audioRequests.filter((url) => url !== file(hashes[1]))).toEqual([]);
+    expect(await audio.getAttribute('src')).toBeNull();
     for (const button of await voice.getByRole('button').all()) {
       const box = await button.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
@@ -829,7 +833,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(voice).toHaveAttribute('data-voice-status', 'playing');
     await expect(voice.getByRole('button', { name: 'Pause', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused && el.currentTime > 0)).toBe(true);
-    expect(audioRequests[0]).toBe(file(hashes[0]));
+    expect(audioRequests).toContain(file(hashes[0]));
     expect(await audio.getAttribute('src')).toBe(file(hashes[0]));
 
     // Turning the page stops this page's voice and auto-read continues on the next.
@@ -854,6 +858,150 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       .toContain(foundationPages[2].title.toLowerCase());
     expect(await audio.evaluate((el: HTMLAudioElement) => el.paused)).toBe(true);
     expect(pageErrors).toEqual([]);
+  });
+
+  test('Read-along highlights the sentence the recorded voice is saying and clears on pause and page turn', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    // A controllable media clock: the read-along reads currentTime and
+    // duration from the page's <audio> element, so the test sets them.
+    await page.addInitScript(() => {
+      const clock = { time: 0, duration: 30, playing: new WeakSet<HTMLMediaElement>() };
+      (window as unknown as { __voiceClock: typeof clock }).__voiceClock = clock;
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !clock.playing.has(this); } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'ended', { configurable: true, get() { return false; } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get() { return clock.duration; } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return clock.time; }, set(value: number) { clock.time = value; } });
+      HTMLMediaElement.prototype.load = function load() {};
+      HTMLMediaElement.prototype.play = function play(this: HTMLMediaElement) {
+        clock.playing.add(this);
+        this.dispatchEvent(new Event('playing'));
+        return Promise.resolve();
+      };
+      HTMLMediaElement.prototype.pause = function pause(this: HTMLMediaElement) {
+        clock.playing.delete(this);
+        this.dispatchEvent(new Event('pause'));
+      };
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    await page.route(VOICE_BASE + '/**', (route) => route.fulfill({ status: 200, body: VOICE_M4A, headers: {
+      'content-type': 'audio/mp4', 'access-control-allow-origin': '*',
+    } }));
+    // The real manifest: the read-along runs only for the recording made from this page's text.
+    await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1&step=2`);
+    const reader = lessonReader(page);
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '2');
+    const voice = reader.locator('[data-academy-voice]');
+    const highlighted = () => page.evaluate(() => {
+      const marked = document.querySelector('[data-read-along]');
+      const range = (CSS as unknown as { highlights?: Map<string, Set<Range>> }).highlights?.get('academy-read-along');
+      const text = range ? [...range][0]?.toString() : '';
+      return { field: marked?.getAttribute('data-narration') || null, text: text || '' };
+    });
+    await voice.getByRole('button', { name: 'Listen', exact: true }).click();
+    await expect(voice).toHaveAttribute('data-voice-status', 'playing');
+    // The start of the file: the page title.
+    await expect.poll(highlighted).toEqual({ field: 'title', text: 'Reading Card Ranks' });
+    // Later in the file: a sentence of the copy, never the whole paragraph.
+    await page.evaluate(() => { (window as unknown as { __voiceClock: { time: number } }).__voiceClock.time = 7; });
+    await expect.poll(async () => (await highlighted()).field).toBe('copy');
+    const sentence = (await highlighted()).text;
+    const copyText = await reader.locator('[data-narration="copy"]').innerText();
+    expect(copyText).toContain(sentence);
+    expect(sentence.length).toBeGreaterThan(10);
+    expect(sentence.length).toBeLessThan(copyText.length);
+    // Pause clears it; the page turn clears it.
+    await voice.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect.poll(highlighted).toEqual({ field: null, text: '' });
+    await voice.getByRole('button', { name: 'Listen', exact: true }).click();
+    await expect.poll(async () => (await highlighted()).field).toBe('copy');
+    await nextPage(page).click();
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '3');
+    await page.evaluate(() => { (window as unknown as { __voiceClock: { time: number } }).__voiceClock.time = 0; });
+    await expect.poll(async () => (await highlighted()).field).not.toBe('copy');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Text Size in the header settings enlarges lesson text without widening a phone page', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    const course = `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1`;
+    const reader = lessonReader(page);
+    const copySize = () => reader.locator('[data-narration="copy"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    await gotoReady(page, course + '&step=2');
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '2');
+    let previous = await copySize();
+    for (const [value, label] of [['lg', 'Large'], ['xl', 'Extra Large']] as const) {
+      // The reader is full screen; the global header (and its Academy
+      // settings) shows on the course's other tabs.
+      await gotoReady(page, course + '&tab=lab');
+      await page.getByRole('button', { name: /^Open .*Command Menu$/i }).first().click();
+      const group = page.locator('[data-academy-setting="sp-academy-text-size"]');
+      await expect(group).toBeVisible();
+      await group.getByRole('button', { name: label, exact: true }).click();
+      await expect(group.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await gotoReady(page, course + '&step=2');
+      await expect(reader).toHaveAttribute('data-text-size', value);
+      await expect.poll(copySize).toBeGreaterThan(previous);
+      previous = await copySize();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    }
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_prefs_v1') || '{}').fontSize)).toBe('xl');
+  });
+
+  test('a brand-new signup lands on the Academy with Lesson 1 first and a way to skip', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await gotoReady(page, `${BASE}/hub/training/academy?welcome=signup`);
+    const skip = page.getByRole('link', { name: 'Skip To The World Hub', exact: true });
+    await expect(skip).toBeVisible({ timeout: 30000 });
+    await expect(skip).toHaveAttribute('href', '/hub');
+    await expect(page.getByRole('link', { name: /Start My First Lesson/i }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/signup-welcome.png' });
+  });
+
+  test('Ask About This Page explains the page in a sheet and returns focus when closed', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    const course = `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1`;
+    await gotoReady(page, course + '&step=1');
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '1');
+    const ask = page.getByRole('button', { name: 'Ask About This Page', exact: true });
+    await expect(ask).toBeVisible();
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-01-button.png' });
+    const tutorRequest = page.waitForRequest((request) => request.url().endsWith('/api/training/academy/tutor') && request.method() === 'POST');
+    await ask.click();
+    const sheet = page.getByRole('dialog', { name: /Asking About:/ });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Explain this page like I am brand new' }).first().click();
+    const sent = (await tutorRequest).postDataJSON();
+    expect(sent).toMatchObject({ lessonId: 'lesson-1-1-1', pageIndex: 0 });
+    await expect(sheet.getByText(/This Page In Plain Words/)).toBeVisible({ timeout: 45000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-02-sheet.png' });
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(ask).toBeFocused();
+  });
+
+  test('a Course 1 graduate sees Take Your First Seat first, linked to the Club Arena first twenty hands', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    // Registered after the fixture, so it answers first: the same learner, graduated.
+    await page.route('**/api/training/academy/progress*', async (route) => {
+      const progress = buildMockProgress([], MOCK_UID) as any;
+      progress.enrollment = { ...(progress.enrollment || {}), graduatedAt: '2026-12-01T12:00:00Z' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(progress) });
+    });
+    await gotoReady(page, `${BASE}/hub/training/academy`);
+    const card = page.locator('[data-academy-first-seat]');
+    await expect(card.getByRole('heading', { name: 'Take Your First Seat' })).toBeVisible({ timeout: 30000 });
+    const seat = card.getByRole('link', { name: 'Take My Seat', exact: true });
+    await expect(seat).toHaveAttribute('href', /^\/hub\/club-arena\/clubs\/kings-club\?academy=first20&track=/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-seat.png' });
   });
 
   test('Felt Lab teaches a first hand, deals only visible cards and preserves all practice levels', async ({ page }) => {
@@ -1223,7 +1371,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await settings.getByRole('button', { name: 'Close Course Menu' }).click();
 
     const reader = lessonReader(page);
-    await expect(reader.getByRole('img', { name: 'queen of diamonds' })).toBeVisible();
+    await expect(reader.getByRole('img', { name: /^queen of diamonds(, |$)/i })).toBeVisible();
     const interactive = await openMenuSection(page, 'Practice Tools');
     const hand = interactive.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
     await expect(hand.getByRole('img', { name: 'king of clubs' })).toHaveCount(0);
@@ -1292,7 +1440,7 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoReady(page, `${BASE}/hub/training/academy/phase-3/course-3-1?lesson=lesson-3-1-1`);
     const reader = lessonReader(page);
-    await expect(reader.getByRole('img', { name: 'ace of spades' }).first()).toBeVisible();
+    await expect(reader.getByRole('img', { name: /^ace of spades(, |$)/i }).first()).toBeVisible();
     await advanceLessonToCheck(page);
     await expect(screen(page, 'check')).toBeVisible();
 

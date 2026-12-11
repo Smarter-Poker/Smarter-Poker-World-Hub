@@ -40,6 +40,7 @@ import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
   getLessonFontScale,
   getSuitPalette,
+  resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
@@ -169,6 +170,13 @@ const InlineDeckAndChipsExplorer = dynamic(
 import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
 import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
 import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
+// Loads after the page (lesson first-load JS budget). On a teaching page it
+// holds the button's exact height (6px + 40px + 2px) meanwhile, so nothing
+// shifts when it arrives; the tutor inside loads only when it is opened.
+const AskAboutThisPage = dynamic(() => import('./AskAboutThisPage'), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" style={{ minHeight: 48 }} />,
+});
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
@@ -190,10 +198,22 @@ const InlineFacingRaiseMatrix = dynamic(
 const INLINE_CARD_BASE = '#071520';
 const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
 const DECK_PREVIEW_SUITS = ['♠', '♥', '♦', '♣'];
+// Which narration piece the page heading shows (readAlong.mjs): the voice
+// reads the page title, or a question's prompt, and the heading is marked
+// only when it shows exactly that text.
+function headingNarration(page) {
+  const shown = page?.topicHeading || page?.title;
+  if (page?.question && (page.kind === 'practice' || page.kind === 'check')) {
+    return shown && shown === (page.question.prompt || page.title) ? 'prompt' : undefined;
+  }
+  return shown && shown === page?.title ? 'title' : undefined;
+}
+
 const FONT_SIZE_OPTIONS = [
   { id: 'sm', label: 'A-', ariaLabel: 'Small Lesson Text Size' },
   { id: 'md', label: 'A', ariaLabel: 'Default Lesson Text Size' },
   { id: 'lg', label: 'A+', ariaLabel: 'Large Lesson Text Size' },
+  { id: 'xl', label: 'A++', ariaLabel: 'Extra Large Lesson Text Size' },
 ];
 
 function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false) {
@@ -1182,20 +1202,24 @@ export default function LessonCanvas({
 
   return (
     <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
-      lang={lesson.lang === 'es' ? 'es' : 'en'} data-course-lang={courseLang}
+      lang={lesson.lang === 'es' ? 'es' : 'en'} data-course-lang={courseLang} data-text-size={prefs.fontSize}
       style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
         '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
       <LessonVoiceBar lessonId={lessonId} lessonLang={lesson.lang} pageIndex={pageNumber - 1}
         fallbackText={readerPageNarration(page, courseLang)} speechLang={academyUi(lesson.lang === 'es' ? 'es' : 'en').speechLang}
-        courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate} />
+        courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate}
+        page={page} readAlongRoot={fitScreen} nextPage={pages[pageNumber] || null}
+        nextActivity={pages[pageNumber]?.kind === 'teaching' ? pageActivities[pageNumber] || null : null}
+        deckStyle={resolveAcademyDeckStyle(deckPrefs)} />
+      {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
         {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
-        <h1 id="academy-topic" ref={heading} tabIndex={-1}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
-        {page.copy && <p className={reader.copy}>{renderText(page.copy, 'topic-copy')}</p>}
+        <h1 id="academy-topic" ref={heading} tabIndex={-1} data-narration={headingNarration(page)}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
+        {page.copy && <p className={reader.copy} data-narration="copy">{renderText(page.copy, 'topic-copy')}</p>}
         {page.blocks?.map((block, index) => block.type === 'bullet'
-          ? <ul className={reader.bullet} key={index}><li>{renderText(block.text, 'bullet-' + index)}</li></ul>
-          : <p className={reader.copy} key={index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
+          ? <ul className={reader.bullet} key={index}><li data-narration={'block-' + index}>{renderText(block.text, 'bullet-' + index)}</li></ul>
+          : <p className={reader.copy} key={index} data-narration={'block-' + index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
         {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
         {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
         {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
@@ -1206,7 +1230,7 @@ export default function LessonCanvas({
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
             data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
             onClick={() => isCheck ? handleSelectQuick(index) : selectPracticeChoice(index)}>
-            <span className={reader.optionText}>{renderText(option, 'option-' + index)}</span>
+            <span className={reader.optionText} data-narration={'option-' + index}>{renderText(option, 'option-' + index)}</span>
             {choice === index && <span className={reader.outcome} data-outcome-label="">
               {index === answer ? ui.correct : ui.notThisOne}
             </span>}

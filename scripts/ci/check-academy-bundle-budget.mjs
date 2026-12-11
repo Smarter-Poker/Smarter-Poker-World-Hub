@@ -59,12 +59,17 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // language-switch guard, and the certificate page to 286 KB through the shared
 // Academy chunk. Ceilings were raised by the measured remainder plus about
 // 5 KB, as before.
-// 2026-12-10 (later): the course page measured 352.3 KB after the fourteen
-// re-made Course 1 clips (PR #3900): their transcripts, which must equal their
+// 2026-12-11: the course reader rose to 354.3 KB with the read-along marks,
+// the Text Size setting, card names that say where each card sits and Ask
+// About This Page. Ask About This Page, the read-along highlighter and the
+// next-page prefetch were moved out of the first load first (352.4 KB
+// measured after), so the ceiling rises by that 0.4 KB plus about 3 KB.
+// 2026-12-11 (PR #3900): the fourteen re-made Course 1 clips add about 2 KB to
+// the course page (352.3 KB measured on their own): their transcripts, which must equal their
 // captions, are about 1.7 KB longer than the old ones in lessonVideos.json and
 // academyBonusVideos.json, which the inline video button bundles, plus the
-// English-only caption list. The ceiling was raised by the measured remainder
-// plus about 4 KB.
+// English-only caption list. Together with the change above they stay inside
+// the 356 KB ceiling.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
   { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },

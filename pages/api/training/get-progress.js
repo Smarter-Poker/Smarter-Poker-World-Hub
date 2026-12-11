@@ -11,6 +11,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -67,7 +68,7 @@ export default async function handler(req, res) {
 
           // If gameId is provided, fetch progress for that game only
           if (gameId) {
-              const { data, error } = await getSupabase()
+              const { data, error } = await callerSupabase(req)
                   .from('training_progress')
                   .select(AUTHORITY_PROGRESS_SELECT)
                   .eq('user_id', userId)
@@ -86,7 +87,7 @@ export default async function handler(req, res) {
           }
 
           // Fetch all progress for user
-          const { data, error } = await getSupabase()
+          const { data, error } = await callerSupabase(req)
               .from('training_progress')
               .select(AUTHORITY_PROGRESS_SELECT)
               .eq('user_id', userId)

@@ -80,6 +80,7 @@ function loadReadApi(relativePath, resultsByTable) {
       getServerUserWithFallback: async () => ({ user: { id: 'user-a' }, error: null }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => client },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => String(value || ''), withTiming() {},

@@ -86,7 +86,10 @@ test.describe('Zero-To-Hero Poker Academy Mobile Safari / WebKit Smoke', () => {
     await expect(reader.locator('[data-foundation="ranks"]').getByRole('img')).toHaveCount(13);
     await advanceGuestCheckpoint(next, 'tap');
     await expect(title).toHaveText(/the four suits/i);
-    const suits = reader.getByRole('img', { name: /^queen of/i });
+    // The teaching figure's four queens. Quick Activity cards are named with
+    // where they sit ("queen of spades, Quick Activity"), so the figure is
+    // scoped explicitly and the names are matched whole.
+    const suits = reader.locator('[data-foundation]').getByRole('img', { name: /^queen of \w+$/i });
     await expect(suits).toHaveCount(4);
     for (const suit of await suits.all()) {
       const bounds = await suit.boundingBox();

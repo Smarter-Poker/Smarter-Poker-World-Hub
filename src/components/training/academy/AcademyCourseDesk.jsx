@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
 import { ACADEMY_PHASES, ALL_LESSONS } from '../../../content/academy/curriculum';
 import { CHAPTER_NAMES } from '../../../lib/academy/courseContinuation.mjs';
+import { ACADEMY_SIGNUP_SKIP } from '../../../lib/signupExperience.mjs';
 import styles from './AcademyCourseDesk.module.css';
 
 function lessonPath(lesson) {
@@ -17,7 +18,7 @@ const chapters = ACADEMY_PHASES.map(phase => {
   return { id: phase.id, start, end: start + count - 1 };
 });
 
-export default function AcademyCourseDesk({ lang = 'en', continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
+export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, continuation, signedIn, hasProgress, loading, readingPlacePending, courseTransferPending, onRetry, highestUnlockedPhase, onChooseChapter, courseOrder }) {
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -39,6 +40,9 @@ export default function AcademyCourseDesk({ lang = 'en', continuation, signedIn,
   return (
     <>
       <section className={`sd-panel ${styles.resume}`} aria-labelledby="academy-start">
+        {signupWelcome && <p className={styles.welcome} data-academy-signup-welcome="">
+          Welcome To Smarter.Poker. Your Free Poker Academy Starts Here, One Short Lesson At A Time.
+        </p>}
         {unknownProgress ? <>
           <div className={styles.kicker}>Your Place In The Course</div>
           <h2 id="academy-start" role="status">{loading || readingPlacePending ? 'Loading Your Progress…' : 'Progress Unavailable'}</h2>
@@ -54,6 +58,9 @@ export default function AcademyCourseDesk({ lang = 'en', continuation, signedIn,
           {continuation.label} <ArrowRight size={20} aria-hidden="true" />
         </Link>
         </>}
+        {signupWelcome && <Link href={ACADEMY_SIGNUP_SKIP} prefetch={false} className={`sd-button ${styles.skip}`} data-academy-signup-skip="">
+          Skip To The World Hub
+        </Link>}
       </section>
 
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">

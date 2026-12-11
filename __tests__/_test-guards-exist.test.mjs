@@ -1438,6 +1438,8 @@ import './anonymous-hands-reach-players-aliased.test.mjs';
 import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
 // 2026-12-08 security review F5.10: messenger attachments are stored as paths and shown through signed URLs.
 import './messenger-media-is-signed-not-public.test.mjs';
+import './caller-owned-routes-act-as-the-caller.test.mjs';
+import './browser-uploads-stay-in-the-uploaders-folder.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
@@ -1510,6 +1512,7 @@ import './no-credential-literals-in-the-tree.law.test.mjs';
 import './no-google-api-key-literals.law.test.mjs';
 // 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
 import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
+import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -42,8 +42,8 @@ const VIEW = /\.from\(\s*['"`]hand_history_for_viewer['"`]/g;
  */
 const RAW_TABLE_USES = {
   'pages/api/poker/engine/hand-history.js': {
-    role: 'service', reads: 2, writes: 1,
-    why: 'GET returns the caller\'s hands (every column) through maskHandRowsForViewer; POST records a hand.',
+    role: 'service', reads: 2, writes: 0,
+    why: 'GET returns the caller\'s hands (every column) through maskHandRowsForViewer. The POST that let a player write a hand was retired 2026-12-10 (W2-D).',
     masked: true,
   },
   'pages/api/assistant/data-controls.js': {

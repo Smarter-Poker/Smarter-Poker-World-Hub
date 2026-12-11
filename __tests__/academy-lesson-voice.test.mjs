@@ -21,6 +21,9 @@ import { join } from 'node:path';
 
 import * as voice from '../src/lib/academy/lessonVoice.mjs';
 import * as coordinatorModule from '../src/lib/academy/academyMediaCoordinator.mjs';
+import * as readAlongModule from '../src/lib/academy/readAlong.mjs';
+import * as readAlongDomModule from '../src/lib/academy/readAlongDom.mjs';
+import * as readerPrefetchModule from '../src/lib/academy/readerPrefetch.mjs';
 import { AUTHORED_ACTIVITY_INDEX } from '../src/content/academy/activities/authoredActivityCards.mjs';
 import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
@@ -239,6 +242,10 @@ function loadBar() {
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, k) => (k === '__esModule' ? false : String(k)) });
     if (name.endsWith('/lessonVoice.mjs')) return voice;
     if (name.endsWith('/academyMediaCoordinator.mjs')) return coordinatorModule;
+    // The read-along and the next-page prefetch (academy-reader-read-along.test.mjs).
+    if (name.endsWith('/readAlong.mjs')) return readAlongModule;
+    if (name.endsWith('/readAlongDom.mjs')) return readAlongDomModule;
+    if (name.endsWith('/readerPrefetch.mjs')) return readerPrefetchModule;
     throw new Error('Unexpected import ' + name);
   });
 }

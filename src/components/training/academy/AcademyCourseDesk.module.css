@@ -40,6 +40,18 @@
   font: 740 clamp(1.05rem, 4.8vw, 1.25rem)/1.15 var(--font-inter, Inter), system-ui, sans-serif;
 }
 
+.welcome { margin: 0; color: var(--sd-text); font-weight: 650; line-height: 1.45; }
+.skip.skip {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding-inline: clamp(14px, 3vw, 24px);
+  margin-top: 3px;
+  font: 680 clamp(0.95rem, 4vw, 1.05rem)/1.15 var(--font-inter, Inter), system-ui, sans-serif;
+}
+
 .savedLink { width: fit-content; min-height: 44px; color: var(--sd-ice); }
 .overview { grid-template-columns: minmax(0, 1fr) minmax(215px, 310px); align-items: start; }
 .overview h2 svg { flex-shrink: 0; color: var(--sd-ice); }
