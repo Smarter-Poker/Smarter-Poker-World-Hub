@@ -383,7 +383,7 @@ test('the offline chapter pack holds every card face an activity draws, in both 
 });
 
 test('the reader renders the activity on teaching pages and the component is accessible', () => {
-  const canvas = read(A + 'LessonCanvas.jsx');
+  const canvas = (read(A + 'LessonCanvas.jsx') + '\n' + read(A + 'LessonReaderTools.jsx'));
   assert.match(canvas, /import AcademyPageActivity from '\.\/AcademyPageActivity';/, 'statically imported, so it is in the offline reader bundle');
   assert.match(canvas, /lessonTeachingActivities\(pages, lesson\?\.id, lesson\?\.lang === 'es' \? 'es' : 'en', \{ entries: authoredEntries \}\)/);
   assert.match(canvas, /page\.kind === 'teaching' && pageActivities\[pageNumber - 1\] &&\s*<AcademyPageActivity key=\{pageActivities\[pageNumber - 1\]\.id\}/);
@@ -479,7 +479,9 @@ test('the activity checks an answer at once, explains it, allows a retry and res
     const right = buttons().find((button) => button.props['data-option-id'] === tap.answerId);
     await act(async () => { right.props.onClick(); });
     assert.equal(buttons().find((b) => b.props['data-option-id'] === tap.answerId).props['data-outcome'], 'correct');
-    assert.match(buttons().find((b) => b.props['data-option-id'] === tap.answerId).props['aria-label'], new RegExp(', ' + copy.correct + '$'));
+    assert.match(buttons().find((b) => b.props['data-option-id'] === tap.answerId).props['aria-label'], new RegExp(', ' + (lang === 'es' ? copy.correct : copy.correct.toLowerCase()) + '$'));
+    // 2026-12-11: card labels are natural phrases kept out of the copy policy's title case.
+    assert.equal(buttons().find((b) => b.props['data-option-id'] === tap.answerId).props['data-natural-label'], '');
     assert.ok(textOf(status()[0]).includes(copy.correctLead.trim()));
 
     await act(async () => { reset().props.onClick(); });

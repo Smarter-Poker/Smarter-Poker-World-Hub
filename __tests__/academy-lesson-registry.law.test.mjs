@@ -153,7 +153,7 @@ test('every lesson-keyed table names only registry topics', () => {
   }
   assert.doesNotMatch(read('src/content/academy/questionBank.server.js'), SLOT_LITERAL);
 
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = read('src/components/training/academy/LessonReaderTools.jsx');
   const used = new Set([...canvas.matchAll(/practiceTools\.has\('([a-z-]+)'\)/g)].map((m) => m[1]));
   assert.deepEqual([...used].sort(), [...LESSON_PRACTICE_TOOL_NAMES].sort(), 'every tool name renders and every rendered tool is named');
   for (const tools of Object.values(PRACTICE_TOOLS_BY_TOPIC)) for (const tool of tools) assert.ok(LESSON_PRACTICE_TOOL_NAMES.includes(tool), tool);

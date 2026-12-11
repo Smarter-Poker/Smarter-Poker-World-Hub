@@ -300,7 +300,7 @@ test('the reader preserves the authored curriculum one teaching topic at a time 
 
 test('the reader opens directly on teaching and keeps lesson-specific practice and graded completion', () => {
   const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
 
   assert.match(player, /<AcademyReaderHeader\b/);
@@ -574,7 +574,7 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   assert.equal(c24?.labId, 'chip-stack-speed');
 
   // 2. LessonCanvas resets state on lesson change and provides Web Speech audio narrator
-  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const lessonCanvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(lessonCanvas, /speechSynthesis/);
   assert.match(lessonCanvas, /setSelectedQuickIdx\(null\)/);
   assert.match(lessonCanvas, /ui\.listenLesson/);
@@ -779,7 +779,7 @@ test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal 
   assert.match(inlineWidgets, /InlineVarianceSimulator/);
   assert.match(inlineWidgets, /computeMatchupMathInsights/);
 
-  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const lessonCanvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(lessonCanvas, /SvgOvalPokerTable/);
   assert.match(lessonCanvas, /sp_academy_bookmarks_v1/);
   assert.match(lessonCanvas, /sp_academy_reading_comfort_v1/);
@@ -950,7 +950,7 @@ test('6-Phase Master Elevation: 10 inline sandboxes across Phases 1-5, 10/10 lab
 
   // 3. All 10 contextual inline sandboxes exist in AcademyInlineWidgets and are wired into LessonCanvas across Phases 1-5
   const widgets = read('src/components/training/academy/AcademyInlineWidgets.jsx');
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   for (const name of [
     'SvgOvalPokerTable',
     'InlineHandRankingsExplorer',
@@ -1023,7 +1023,7 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
 
   // 2. All 3 new inline sandboxes (13 total) exported & wired in LessonCanvas + audio speed + reflection notes
   const widgets = read('src/components/training/academy/AcademyInlineWidgets.jsx');
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   for (const name of [
     'InlinePositionRangeHeatStrip',
     'InlineTurnRiverDecisionTree',
@@ -1065,7 +1065,7 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
 test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline lingo, active-recall cheat sheet, side-pot splitter, spoken lingo, Felt Lab inspector, hero hook, FAQ schema, sitemaps, llms.txt & smoke CLI', async () => {
   // 1. 4 final course sandboxes exported & dynamically split inside LessonCanvas (20/20 courses covered)
   const finalWidgets = read('src/components/training/academy/AcademyPhaseFinalWidgets.jsx');
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /next\/dynamic/, 'LessonCanvas must code-split heavy inline sandboxes via next/dynamic');
   for (const name of [
     'InlineDeckAndChipsExplorer',
@@ -1196,7 +1196,7 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   assert.match(coursePlayer, /recordGuestLessonPreview/);
   assert.match(coursePlayer, /AcademyWidgetErrorBoundary/);
 
-  const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const lessonCanvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.ok(!/import\s+[^;]*from\s+['"][^'"]*content\/academy\/lingo['"]/.test(lessonCanvas), 'LessonCanvas must lazy-load lingo.js instead of static import');
   assert.match(lessonCanvas, /useAcademyPrefs/);
   assert.match(lessonCanvas, /getLessonFontScale/);
@@ -1522,7 +1522,7 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
   assert.match(cheatSheet, /e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey/, 'CheatSheetDrawer keydown must ignore modifier shortcuts');
 
   // 3. LessonCanvas course/lesson alignment, speech sequence guard & note deletion sync
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /practiceTools\.has\('tilt-reset'\) && \([\s\S]*?InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to the tilt-reset tool');
   assert.deepEqual(Object.keys(PRACTICE_TOOLS_BY_TOPIC).filter((t) => PRACTICE_TOOLS_BY_TOPIC[t].includes('tilt-reset')), ['know-when-to-pause'], 'InlineTiltResetTimer must be wired to the pause lesson (Tilt & Stop-Losses)');
   assert.match(canvas, /practiceTools\.has\('plo'\) && \([\s\S]*?variant="plo"/, 'PLO sandbox must be wired to the plo tool');
@@ -1726,7 +1726,7 @@ test('Master Elevation Suite: Tier 6 Endless Arena, Replay Scrubber, ICM/Facing/
   assert.match(read('src/components/training/academy/labs/HandMatrixTierLab.jsx'), /facing/);
   assert.match(read('src/components/training/academy/labs/PotOddsOutsLab.jsx'), /icm/);
   assert.match(read('src/components/training/academy/AcademyInlineWidgets.jsx'), /export function InlineMttPushFoldWidget/);
-  assert.match(read('src/components/training/academy/LessonCanvas.jsx'), /InlineMttPushFoldWidget/);
+  assert.match((read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx')), /InlineMttPushFoldWidget/);
   assert.match(read('src/components/training/academy/labs/LabDispatcher.jsx'), /plo-variant-trap/);
   assert.match(read('pages/api/training/academy/lab-run.js'), /plo-variant-trap/);
   assert.match(read('src/components/training/academy/AcademyLabArcadeCard.jsx'), /plo-variant-trap/);
@@ -1845,7 +1845,7 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   assert.match(read('pages/hub/training/academy/index.js'), /lastPractice\(lastVisited\)/);
 
   // 4. Hands-Free Audio Course Playlist & MediaSession in LessonCanvas + Course Player
-  const canvasSrc = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvasSrc = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvasSrc, /playlistMode/);
   assert.match(canvasSrc, /mediaSession/);
   assert.match(canvasSrc, /onRequestNextLesson/);

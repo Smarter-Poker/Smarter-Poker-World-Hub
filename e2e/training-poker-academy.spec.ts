@@ -986,6 +986,38 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(ask).toBeFocused();
   });
 
+  test('Ask About This Page arrives without moving the page at 320, 375 and 390 with every Text Size', async ({ browser }) => {
+    for (const width of [320, 375, 390]) for (const fontSize of ['sm', 'md', 'lg', 'xl']) {
+      const context = await browser.newContext({ viewport: { width, height: 812 } });
+      const page = await context.newPage();
+      await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+      // Records where the page text starts while the reserved slot is showing,
+      // before the Ask button's script arrives.
+      await page.addInitScript((size) => {
+        try { localStorage.setItem('sp_academy_prefs_v1', JSON.stringify({ fontSize: size })); } catch { /* storage blocked */ }
+        const w = window as any;
+        const record = () => {
+          const slot = document.querySelector('[data-ask-slot]');
+          const screen = document.querySelector('section[data-reader-screen]');
+          if (slot && screen && !w.__askSlot) w.__askSlot = { top: screen.getBoundingClientRect().top + scrollY, height: slot.getBoundingClientRect().height };
+        };
+        new MutationObserver(record).observe(document, { childList: true, subtree: true });
+      }, fontSize);
+      await gotoReady(page, `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1&step=1`);
+      const ask = page.getByRole('button', { name: 'Ask About This Page', exact: true });
+      await expect(ask).toBeVisible();
+      const slot = await page.evaluate(() => (window as any).__askSlot);
+      expect(slot, `${width}px ${fontSize}: the slot was rendered first`).toBeTruthy();
+      const now = await page.evaluate(() => ({
+        top: document.querySelector('section[data-reader-screen]')!.getBoundingClientRect().top + scrollY,
+        height: document.querySelector('[data-ask-about-page]')!.parentElement!.getBoundingClientRect().height,
+      }));
+      expect(now.height, `${width}px ${fontSize}: row height`).toBeCloseTo(slot.height, 1);
+      expect(now.top, `${width}px ${fontSize}: the page text did not move`).toBeCloseTo(slot.top, 1);
+      await context.close();
+    }
+  });
+
   test('a Course 1 graduate sees Take Your First Seat first, linked to the Club Arena first twenty hands', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');

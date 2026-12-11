@@ -200,7 +200,8 @@ export default function AcademyPageActivity({ activity, deckPrefs = {}, score = 
           return (
             <button key={option.id} type="button" className={styles.activityOption} data-option-id={option.id}
               data-outcome={outcome} aria-pressed={selected}
-              aria-label={option.card ? cardAccessibleName(option.card, undefined, activity.lang) + (verdict ? ', ' + verdict : '') : undefined}
+              aria-label={option.card ? cardAccessibleName(option.card, undefined, activity.lang) + (verdict ? ', ' + (activity.lang === 'es' ? verdict : verdict.toLowerCase()) : '') : undefined}
+              data-natural-label={option.card ? '' : undefined}
               disabled={(kind === 'order' && (selected || checked)) || (kind === 'multi' && checked) ? true : undefined}
               data-kind={kind === 'multi' ? 'check' : kind === 'order' ? 'step' : undefined}
               onClick={onClick}>

@@ -758,7 +758,7 @@ test('the reader, course page, exam runner and APIs are wired to the course lang
   assert.match(course, /lesson=\{lessonContent\}\s*lang=\{courseLang\}/);
   assert.match(course, /getServerSideProps\(\{ params, res, query \}\)/);
   assert.match(course, /loadSpanishLessonsForPhase\(phase\.id\)/);
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /<AcademyBeginnerPractice lessonId=\{lessonId\} lang=\{courseLang\} \/>/);
   assert.match(canvas, /utterance\.lang = /);
   const exam = read('pages/hub/training/academy/exam/[examId].js');
@@ -907,7 +907,7 @@ test('the course and exam first-load bundles do not import the Spanish navigatio
 });
 
 test('completed lesson tools and the course lab load outside the initial reading bundle', () => {
-  const canvas = fs.readFileSync(path.join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8');
+  const canvas = (fs.readFileSync(path.join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'src/components/training/academy/LessonReaderTools.jsx'), 'utf8'));
   const page = fs.readFileSync(path.join(ROOT, 'pages/hub/training/academy/[phaseId]/[courseId].js'), 'utf8');
   for (const name of ['AcademyWorkedExample', 'AcademyFirstHand']) {
     assert.ok(canvas.includes("dynamic(() => import('./" + name + "'))"), name);

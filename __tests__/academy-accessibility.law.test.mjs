@@ -63,10 +63,25 @@ test('a hand diagram is announced with every card in words, never as codes', () 
   assert.doesNotMatch(name, /\b(?:[AKQJT2-9][shdc])\b/, 'no bare card codes');
 });
 
+test('card labels read as one natural phrase, in order, and the copy policy leaves them alone', async () => {
+  const { cardAccessibleLabel } = await import('../src/components/training/academy/cardAccessibleName.mjs');
+  assert.equal(cardAccessibleLabel('Qd', undefined, { context: 'Your Hand' }), 'queen of diamonds, your hand');
+  assert.equal(cardAccessibleLabel('Q', 'd', { highlighted: true, context: 'Board' }), 'queen of diamonds, highlighted, board');
+  assert.equal(cardAccessibleLabel('Ah'), 'ace of hearts');
+  assert.equal(cardAccessibleLabel('Ah', undefined, { lang: 'es', context: 'Tu Mano' }), 'as de corazones, Tu Mano');
+  const policy = read('src/components/ui/WorldCopyPolicy.jsx');
+  assert.match(policy, /if \(naturalLabel && name === 'aria-label'\) continue;/);
+  const activity = read(A + 'AcademyPageActivity.jsx');
+  assert.match(activity, /data-natural-label=\{option\.card \? '' : undefined\}/);
+});
+
 test('every Academy surface that draws a card names it with the shared builder', () => {
   const lessonCard = read(A + 'AcademyLessonCard.jsx');
   assert.match(lessonCard, /role="img"/);
-  assert.match(lessonCard, /aria-label=\{`\$\{cardAccessibleName\(value, suit, cardLang\)\}/);
+  // 2026-12-11: the label is one natural phrase built by the shared builder
+  // ("queen of diamonds, your hand"), kept out of the World copy policy's
+  // title case by data-natural-label.
+  assert.match(lessonCard, /aria-label=\{cardAccessibleLabel\(value, suit, \{ lang: cardLang, highlighted, context \}\)\} data-natural-label=""/);
   assert.match(lessonCard, /<span aria-hidden="true" style=\{\{ display: 'contents' \}\}>\s*<TableCard/);
 
   const exam = read('pages/hub/training/academy/exam/[examId].js');
@@ -77,7 +92,7 @@ test('every Academy surface that draws a card names it with the shared builder',
   assert.match(diagram, /<div role="img" aria-label=\{label\}[\s\S]{0,120}<div aria-hidden="true">/);
 
   const canvas = read(A + 'LessonCanvas.jsx');
-  assert.match(canvas, /role="img"\s+aria-label=\{cardAccessibleName\(rank, suit\)\}/);
+  assert.match(canvas, /role="img"\s+aria-label=\{cardAccessibleName\(rank, suit\)\}\s+data-natural-label=""/);
 
   for (const file of ['CheatSheetDrawer.jsx', 'CheatSheetEquityTab.jsx']) {
     assert.match(read(A + file), /role="img"\s+aria-label=\{cardAccessibleName\(tok\)\}/, file);
@@ -259,8 +274,8 @@ const CONTRAST_PAIRS = [
   { what: 'exam visual label', fg: '#94A3B8', layers: ['rgba(6, 12, 24, 0.85)', '#182d43'], inFile: 'pages/hub/training/academy/exam/[examId].js', alsoIn: ['styles/smarterdesign.css'] },
   { what: 'review verdict, correct', fg: '#86EFAC', layers: ['#182d43'], inFile: 'pages/hub/training/academy/exam/[examId].js', alsoIn: ['styles/smarterdesign.css'] },
   { what: 'review verdict, missed', fg: '#FCA5A5', layers: ['#182d43'], inFile: 'pages/hub/training/academy/exam/[examId].js', alsoIn: ['styles/smarterdesign.css'] },
-  { what: 'myth-buster label', fg: '#60A5FA', layers: ['rgba(96, 165, 250, 0.1)', '#182d43'], inFile: A + 'LessonCanvas.jsx', alsoIn: ['styles/smarterdesign.css'] },
-  { what: 'winning-habit label', fg: '#4ADE80', layers: ['rgba(74, 222, 128, 0.1)', '#182d43'], inFile: A + 'LessonCanvas.jsx', alsoIn: ['styles/smarterdesign.css'] },
+  { what: 'myth-buster label', fg: '#60A5FA', layers: ['rgba(96, 165, 250, 0.1)', '#182d43'], inFile: A + 'LessonReaderTools.jsx', alsoIn: ['styles/smarterdesign.css'] },
+  { what: 'winning-habit label', fg: '#4ADE80', layers: ['rgba(74, 222, 128, 0.1)', '#182d43'], inFile: A + 'LessonReaderTools.jsx', alsoIn: ['styles/smarterdesign.css'] },
   { what: 'practice option', fg: '#f2f7ff', layers: ['rgba(24,116,235,.22)', '#10263a'], inFile: A + 'AcademyBeginnerPractice.jsx' },
   { what: 'practice verdict panel', fg: '#f2f7ff', layers: ['#071523'], inFile: A + 'AcademyBeginnerPractice.jsx' },
   { what: 'warm-up option, selected', fg: '#F1F5F9', layers: ['rgba(56, 189, 248, 0.14)', '#0B1220'], inFile: A + 'MistakeVaultWarmup.jsx' },

@@ -394,7 +394,7 @@ test('a blocked autoplay waits for the next tap, and hiding the tab pauses the v
 });
 
 test('the reader renders the voice bar on every page and keeps the speech narration path', () => {
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /const LessonVoiceBar = dynamic\(\(\) => import\('\.\/LessonVoiceBar'\)/);
   assert.match(canvas, /<LessonVoiceBar lessonId=\{lessonId\} lessonLang=\{lesson\.lang\} pageIndex=\{pageNumber - 1\}/);
   assert.match(canvas, /fallbackText=\{readerPageNarration\(page, courseLang\)\}/);

@@ -52,7 +52,7 @@ function practiceTable(source) {
   return literal(decl.init);
 }
 
-// Every conditional block under "Practice Tools" in LessonCanvas.jsx, as
+// Every conditional block under "Practice Tools" in LessonReaderTools.jsx (split out of LessonCanvas.jsx), as
 // [condition source, what it renders].
 function canvasConditions(source) {
   // The summaries read their words from es/readerUi.mjs since the Spanish
@@ -112,7 +112,7 @@ export async function computeLessonSlotSnapshot(root) {
   );
   const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
   const clipSlotIds = (clip) => (clip.lessons || clip.topics || []).map(slotFor);
-  const conditions = canvasConditions(read('src/components/training/academy/LessonCanvas.jsx'));
+  const conditions = canvasConditions(read('src/components/training/academy/LessonReaderTools.jsx'));
 
   // Lab -> review lesson, read from the source of masteryIntelligence.js.
   const mastery = read('src/lib/academy/masteryIntelligence.js');

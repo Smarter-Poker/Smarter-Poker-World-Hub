@@ -48,9 +48,18 @@ const PRESERVE_SELECTOR = [
 function shouldPreserve(element) {
   return Boolean(element?.closest?.(PRESERVE_SELECTOR));
 }
+
+// An element marked data-natural-label keeps its aria-label exactly as
+// written. Only the accessible name is exempt: visible text, titles and
+// placeholders on the same element are still normalized. The Poker Academy
+// card labels use it ("queen of diamonds, your hand"): a spoken phrase, which
+// a screen reader reads more naturally than "Queen Of Diamonds, Your Hand".
+const NATURAL_LABEL_ATTRIBUTE = 'data-natural-label';
 function normalizeAttributes(element) {
   if (!element?.getAttribute || shouldPreserve(element)) return;
+  const naturalLabel = element.hasAttribute?.(NATURAL_LABEL_ATTRIBUTE);
   for (const name of COPY_ATTRIBUTES) {
+    if (naturalLabel && name === 'aria-label') continue;
     const current = element.getAttribute(name);
     if (!current) continue;
     const next = normalizeWorldCopy(current);

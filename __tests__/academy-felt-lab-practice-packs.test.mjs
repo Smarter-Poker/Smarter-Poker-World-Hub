@@ -396,7 +396,7 @@ test('the lesson link list matches the lessons that have a table spot', async ()
   assert.deepEqual([...lessons.FELT_LAB_SPOT_LESSON_IDS].sort(), Object.keys(packs.LESSON_SPOT_MAP).sort());
   for (const id of lessons.FELT_LAB_SPOT_LESSON_IDS) assert.ok(packs.resolveLessonFeltSpot(id), id);
   const { readFileSync } = await import('node:fs');
-  const canvas = readFileSync(new URL('../src/components/training/academy/LessonCanvas.jsx', import.meta.url), 'utf8');
+  const canvas = (readFileSync(new URL('../src/components/training/academy/LessonCanvas.jsx', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/components/training/academy/LessonReaderTools.jsx', import.meta.url), 'utf8'));
   assert.match(canvas, /lessonHasFeltSpot\(lessonId\)/);
   assert.match(canvas, /query: \{ spot: lessonId \}/);
 });

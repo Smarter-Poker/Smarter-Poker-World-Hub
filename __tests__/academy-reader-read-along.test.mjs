@@ -186,7 +186,7 @@ test('the highlighted sentence is found in the page text, or the whole element',
 });
 
 test('the reader marks the page text the voice reads and paints it without re-rendering', () => {
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /data-narration=\{headingNarration\(page\)\}/);
   assert.match(canvas, /data-narration="copy"/);
   assert.match(canvas, /data-narration=\{'block-' \+ index\}/);
@@ -309,7 +309,7 @@ test('the voice bar prefetches only the next page and the offline worker keeps i
   const bar = read('src/components/training/academy/LessonVoiceBar.jsx');
   assert.match(bar, /pageVoiceUrl\(manifest, lessonId, pageIndex \+ 1, lang\)/);
   assert.match(bar, /return \(\) => \{ live = false; cancel\(\); \};/);
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /nextPage=\{pages\[pageNumber\] \|\| null\}/);
   // Voice files are answered from the network online; only a saved chapter answers them offline.
   const config = read('next.config.js');
@@ -401,7 +401,7 @@ test('the header settings show Text Size with Standard, Large and Extra Large', 
 });
 
 test('the reader applies the saved size through its CSS variable', () => {
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /data-text-size=\{prefs\.fontSize\}/);
   assert.match(canvas, /'--lesson-body-size': \(fontScale\.body \+ 1 \+ fontBump\) \/ 16 \+ 'rem'/);
   assert.match(canvas, /\{ id: 'xl', label: 'A\+\+', ariaLabel: 'Extra Large Lesson Text Size' \}/);
@@ -414,7 +414,10 @@ test('the reader applies the saved size through its CSS variable', () => {
 
 test('activity cards say where they sit', () => {
   const card = read('src/components/training/academy/AcademyLessonCard.jsx');
-  assert.match(card, /\$\{context \? ', ' \+ context : ''\}/);
+  // 2026-12-11: the shared builder appends the context as a natural phrase.
+  assert.match(card, /cardAccessibleLabel\(value, suit, \{ lang: cardLang, highlighted, context \}\)/);
+  const names = read('src/components/training/academy/cardAccessibleName.mjs');
+  assert.match(names, /if \(where\) parts\.push\(lang === 'es' \? where : where\.toLowerCase\(\)\);/);
   const activity = read('src/components/training/academy/AcademyPageActivity.jsx');
   assert.match(activity, /context=\{copy\.title\} \{\.\.\.deckPrefs\} \/>\)\}/);
   for (const where of ['words.hero', 'words.board', 'words.villain']) assert.ok(activity.includes('context={' + where + '}'), where);

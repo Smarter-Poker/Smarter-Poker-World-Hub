@@ -24,7 +24,11 @@ test('live Training inventory has no unresolved marker or function review', () =
 
 test('lazy lesson widgets retain runtime owners and removed duplicate drills stay removed', () => {
   const widgets = readFileSync(join(ROOT, 'src/components/training/academy/AcademyInlineWidgets.jsx'), 'utf8');
-  const lessonCanvas = readFileSync(join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8');
+  // The lesson widgets moved with the Course Menu tools into LessonReaderTools
+  // (2026-12-11), which LessonCanvas loads after the page.
+  const lessonCanvas = readFileSync(join(ROOT, 'src/components/training/academy/LessonReaderTools.jsx'), 'utf8');
+  assert.match(readFileSync(join(ROOT, 'src/components/training/academy/LessonCanvas.jsx'), 'utf8'),
+    /const LessonReaderTools = dynamic\(\(\) => import\('\.\/LessonReaderTools'\), \{ ssr: false \}\);/);
   assert.match(widgets, /export function InlineHandRankingsExplorer/);
   assert.match(lessonCanvas, /m\.InlineHandRankingsExplorer/);
   assert.match(lessonCanvas, /<InlineHandRankingsExplorer lang=\{courseLang\}\s*\/>/);

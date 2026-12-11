@@ -69,7 +69,7 @@ test('the page builds its content on the server, prints black on white and has a
 });
 
 test('the graduation lesson and the course 5.4 resources link the card', () => {
-  const canvas = read('src/components/training/academy/LessonCanvas.jsx');
+  const canvas = (read('src/components/training/academy/LessonCanvas.jsx') + '\n' + read('src/components/training/academy/LessonReaderTools.jsx'));
   assert.match(canvas, /practiceTools\.has\('first-session-card'\) && \(\s*<Link[^>]*href="\/hub\/training\/academy\/first-session-card"/);
   // The link follows the graduation lesson's topic (lessonPracticeTools.mjs).
   assert.equal(practiceToolsForLesson(lessonIdForTopic('first-real-session')).has('first-session-card'), true);

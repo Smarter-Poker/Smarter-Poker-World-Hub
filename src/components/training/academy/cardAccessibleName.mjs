@@ -62,6 +62,21 @@ export function cardAccessibleName(card, suitArg, lang = 'en') {
   return 'face-down card';
 }
 
+/**
+ * The full spoken label for one drawn card: its name, then whether the lesson
+ * highlights it, then where it sits ("queen of diamonds, your hand"). It is a
+ * natural phrase in lower case, read in that order; the element carrying it
+ * also carries data-natural-label so the World copy policy leaves it alone
+ * instead of retitling it ("Queen Of Diamonds, Your Hand").
+ */
+export function cardAccessibleLabel(card, suitArg, { lang = 'en', highlighted = false, context = '' } = {}) {
+  const parts = [cardAccessibleName(card, suitArg, lang)];
+  if (highlighted) parts.push(lang === 'es' ? 'resaltada' : 'highlighted');
+  const where = String(context || '').trim();
+  if (where) parts.push(lang === 'es' ? where : where.toLowerCase());
+  return parts.join(', ');
+}
+
 /** "ace of spades and king of hearts", for a list of cards. */
 export function cardsAccessibleName(cards) {
   const names = (Array.isArray(cards) ? cards : []).map(card => cardAccessibleName(card));

@@ -70,3 +70,17 @@ test('the reader shows Ask About This Page on teaching pages, in an accessible s
     assert.ok(Object.isFrozen(PAGE_PROMPTS));
   }
 });
+
+test('while Ask About This Page loads, its slot is the same row with the same button classes (no shift)', () => {
+  const canvas = fs.readFileSync('src/components/training/academy/LessonCanvas.jsx', 'utf8');
+  // The slot is drawn from the row and button classes the real control uses,
+  // so it is exactly as tall at every width and every Text Size. A fixed
+  // 48px box (before 2026-12-11) missed the row's 6px and 2px margins.
+  assert.match(canvas, /import askStyles from '\.\/AskAboutThisPage\.module\.css';/);
+  assert.match(canvas, /<div className=\{askStyles\.row\} aria-hidden="true" data-ask-slot="">\s*<span className=\{askStyles\.ask\} style=\{\{ display: 'inline-block', visibility: 'hidden' \}\}>Ask About This Page<\/span>/);
+  assert.match(canvas, /loading: AskAboutThisPageSlot,/);
+  assert.doesNotMatch(canvas, /minHeight: 48/);
+  const ask = fs.readFileSync('src/components/training/academy/AskAboutThisPage.jsx', 'utf8');
+  assert.match(ask, /<div className=\{styles\.row\}>\s*<button ref=\{openerRef\} type="button" className=\{styles\.ask\}/);
+});
+
