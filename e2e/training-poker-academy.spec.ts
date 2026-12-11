@@ -743,8 +743,9 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       const demo = teaching.getByRole('button', { name: 'Watch The Demonstration' });
       await demo.click();
       const video = teaching.locator('video');
-      await expect(video).toHaveAttribute('src', '/academy/foundations/' + topic.videoId + '.mp4');
-      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', '/academy/foundations/' + topic.videoId + '.vtt');
+      // A re-made card clip carries a cache revision (?v=..., videoEdition.mjs).
+      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=\\d+)?$'));
+      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=\\d+)?$'));
       if (index === 0) {
         await expect(illustration.getByRole('img', { name: 'queen of spades' })).toBeVisible();
         await expect(illustration.locator('dd')).toHaveText([/Q = queen/i, /♠ = spades/i]);

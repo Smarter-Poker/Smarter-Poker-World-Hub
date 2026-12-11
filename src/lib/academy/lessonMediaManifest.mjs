@@ -24,6 +24,7 @@ import lessonVideoClips from '../../content/academy/lessonVideos.json' with { ty
 import { withClipLessonIds } from '../../content/academy/lessonVideoLessons.mjs';
 import { buildLessonReaderPages } from '../../components/training/academy/lessonReaderPages.mjs';
 import { getClipAssetUrl } from './videoProgress.js';
+import { clipHasSpanishCaptions } from '../../content/academy/englishOnlyClips.mjs';
 import { foundationClipMedia, safeAcademyMediaUrl } from './lessonVideoPlayer.mjs';
 
 const clipsByLesson = new Map(withClipLessonIds(lessonVideoClips).flatMap((clip) => clip.lessons.map((id) => [id, clip])));
@@ -54,7 +55,9 @@ export function lessonMediaEntries(lessons) {
         kind: 'lesson-clip',
         src: getClipAssetUrl(clip.slug, 'mp4'),
         poster: getClipAssetUrl(clip.slug, 'webp'),
-        captions: { en: getClipAssetUrl(clip.slug, 'vtt'), es: getClipAssetUrl(clip.slug, 'es.vtt') },
+        captions: clipHasSpanishCaptions(clip.slug)
+          ? { en: getClipAssetUrl(clip.slug, 'vtt'), es: getClipAssetUrl(clip.slug, 'es.vtt') }
+          : { en: getClipAssetUrl(clip.slug, 'vtt') },
       });
     }
   }

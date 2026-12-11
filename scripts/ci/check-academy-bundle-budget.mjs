@@ -64,6 +64,12 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // About This Page. Ask About This Page, the read-along highlighter and the
 // next-page prefetch were moved out of the first load first (352.4 KB
 // measured after), so the ceiling rises by that 0.4 KB plus about 3 KB.
+// 2026-12-11 (PR #3900): the fourteen re-made Course 1 clips add about 2 KB to
+// the course page (352.3 KB measured on their own): their transcripts, which must equal their
+// captions, are about 1.7 KB longer than the old ones in lessonVideos.json and
+// academyBonusVideos.json, which the inline video button bundles, plus the
+// English-only caption list. Together with the change above they stay inside
+// the 356 KB ceiling.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
   { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },

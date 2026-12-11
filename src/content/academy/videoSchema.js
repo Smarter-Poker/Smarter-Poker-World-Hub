@@ -9,6 +9,7 @@
 import { academyMediaFilename, academyVideoUploadDate } from './videoEdition.mjs';
 import lessonVideoClips from './lessonVideos.json' with { type: 'json' };
 import { withClipLessonIds } from './lessonVideoLessons.mjs';
+import { clipHasSpanishCaptions } from './englishOnlyClips.mjs';
 import bonusVideos from './academyBonusVideos.json' with { type: 'json' };
 
 // Clips name their lessons by topic; `lessons` carries the resolved slot ids.
@@ -99,7 +100,8 @@ function buildVideoObject(clip, origin, options = {}) {
     embedUrl: `${pageUrl}#video-${clip.slug}`,
     duration: `PT${seconds}S`,
     uploadDate: academyVideoUploadDate(clip.slug, ACADEMY_VIDEO_UPLOAD_DATE),
-    inLanguage: ['en-US', 'es'],
+    // A re-made clip has English captions only (englishOnlyClips.mjs).
+    inLanguage: clipHasSpanishCaptions(clip.slug) ? ['en-US', 'es'] : ['en-US'],
     isAccessibleForFree: true,
     caption: [
       {
@@ -109,13 +111,13 @@ function buildVideoObject(clip, origin, options = {}) {
         inLanguage: 'en-US',
         ...(options.compactTranscript ? {} : { name: `${clip.title} (English Captions)` }),
       },
-      {
+      ...(clipHasSpanishCaptions(clip.slug) ? [{
         '@type': 'MediaObject',
         contentUrl: `${clipsBase}/${academyMediaFilename(clip.slug, 'es.vtt')}`,
         encodingFormat: 'text/vtt',
         inLanguage: 'es',
         ...(options.compactTranscript ? {} : { name: `${clip.title} (Spanish Captions)` }),
-      },
+      }] : []),
     ],
     ...(!options.compactTranscript && keyMoments ? { hasPart: keyMoments } : {}),
     ...(!options.compactTranscript && transcript ? { transcript } : {}),
@@ -168,7 +170,7 @@ export function listAllAcademyClips(origin = DEFAULT_ORIGIN) {
       thumbnailLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'webp')}`,
       contentLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'mp4')}`,
       vttEnLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'vtt')}`,
-      vttEsLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'es.vtt')}`,
+      ...(clipHasSpanishCaptions(clip.slug) ? { vttEsLoc: `${clipsBase}/${academyMediaFilename(clip.slug, 'es.vtt')}` } : {}),
     };
   });
 }

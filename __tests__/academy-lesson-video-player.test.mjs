@@ -51,6 +51,7 @@ import { NARRATION_OFFSET, buildDemoTimeline, demoVtt } from '../scripts/academy
 import { lessonMediaEntries, lessonMediaFiles, mediaTypeFor } from '../src/lib/academy/lessonMediaManifest.mjs';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { downloadReaderPack } from '../src/lib/academy/offlineReaderPack.mjs';
+import { clipHasSpanishCaptions, foundationHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
 import { academyReaderOfflineFallback } from '../src/lib/academy/offlineWorker.js';
 
 const ROOT = process.cwd();
@@ -471,7 +472,10 @@ test('a chapter download lists every lesson video, poster, caption and transcrip
       for (const file of entry.files) assert.ok(files.includes(file), `phase ${phase}: ${file}`);
       assert.ok(entry.files.some((file) => /\.mp4(?:\?|$)/.test(file)), entry.id);
       assert.ok(entry.files.some((file) => /\.vtt(?:\?|$)/.test(file) && !/\.es\.vtt/.test(file)), `${entry.id} English captions`);
-      assert.ok(entry.files.some((file) => /\.es\.vtt(?:\?|$)/.test(file)), `${entry.id} Spanish captions`);
+      // Clips re-made English-only (englishOnlyClips.mjs) list no Spanish track; every other clip does.
+      const [kind, name] = entry.id.split(':');
+      const spanish = kind === 'foundation' ? foundationHasSpanishCaptions(name) : kind === 'clip' ? clipHasSpanishCaptions(name) : true;
+      assert.equal(entry.files.some((file) => /\.es\.vtt(?:\?|$)/.test(file)), spanish, `${entry.id} Spanish captions`);
       if (entry.kind === 'lesson-clip') assert.ok(entry.files.some((file) => /\.webp(?:\?|$)/.test(file)), `${entry.id} poster`);
     }
     for (const file of files) {
@@ -481,7 +485,7 @@ test('a chapter download lists every lesson video, poster, caption and transcrip
   }
   // Phase 1 saves all fourteen narrated card clips with its pages.
   const phase1 = lessonMediaFiles(phaseLessons(1));
-  assert.equal(phase1.filter((file) => file.startsWith('/academy/foundations/') && file.endsWith('.mp4')).length, 14);
+  assert.equal(phase1.filter((file) => file.startsWith('/academy/foundations/') && /\.mp4(?:\?|$)/.test(file)).length, 14);
   // Course 2 lessons carry their demonstration with poster and transcript.
   const unitA = Object.fromEntries(Object.entries(COURSE2_LESSON_CONTENT).filter(([id]) => id.startsWith('lesson-c2-a-')));
   const c2 = lessonMediaFiles(unitA).filter((file) => file.startsWith('/academy/course2/'));

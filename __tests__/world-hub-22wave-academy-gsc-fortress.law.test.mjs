@@ -53,6 +53,7 @@ import {
   TOOLS_PAGES,
   STATIC_PAGES,
 } from '../src/lib/seo/sitemapBuilders.mjs';
+import { clipHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
 import { compareRoutes } from '../src/content/compare/pages.js';
 import { resolveConceptToolBridge } from '../src/lib/seo/conceptToolBridge.mjs';
 import {
@@ -322,7 +323,13 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 54-Film Video Sitemap, P
   assert.ok(lingoMd.includes('Escalera Real'));
 
   const clips = listAllAcademyClips('https://smarter.poker');
+  // The 12 clips re-made English-only on 2026-12-10 (englishOnlyClips.mjs) have no Spanish track; the other 42 do.
+  assert.equal(clips.filter((clip) => clipHasSpanishCaptions(clip.slug)).length, 42);
   for (const clip of clips) {
+    if (!clipHasSpanishCaptions(clip.slug)) {
+      assert.ok(!fs.existsSync(path.join(REPO, 'public', 'academy', 'clips', `${clip.slug}.es.vtt`)), `${clip.slug} serves no out-of-date Spanish track`);
+      continue;
+    }
     const esVttPath = path.join(REPO, 'public', 'academy', 'clips', `${clip.slug}.es.vtt`);
     assert.ok(fs.existsSync(esVttPath), `Missing Spanish WebVTT track: public/academy/clips/${clip.slug}.es.vtt`);
     const content = fs.readFileSync(esVttPath, 'utf8');
