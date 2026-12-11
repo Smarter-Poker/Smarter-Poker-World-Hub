@@ -327,6 +327,12 @@ export default function PokerHandRankingsPage() {
             <Link href="/learn/hands" style={styles.crossBtnOutline}>
               169 Starting Hand Encyclopedia
             </Link>
+            <Link href="/hub/poker-academy/lessons/spot-a-pair" style={styles.crossBtnOutline}>
+              Beginner Lesson: High Card To Three Of A Kind
+            </Link>
+            <Link href="/hub/poker-academy/lessons/stronger-hands" style={styles.crossBtnOutline}>
+              Beginner Lesson: Straight To Royal Flush
+            </Link>
             <Link href="/tools/poker-odds-calculator" style={styles.crossBtnOutline}>
               Multiway Poker Odds Calculator
             </Link>

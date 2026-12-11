@@ -66,6 +66,10 @@ export default function AcademySeoGeoAeoSection({ data = null }) {
           <Link href="/hub/poker-academy/lingo" style={{ color: '#38BDF8', fontWeight: 700 }}>
             {academyCounts.glossary}-Term Bilingual English And Spanish Poker Lingo Dictionary
           </Link>
+          , The{' '}
+          <Link href="/hub/poker-academy/lessons" style={{ color: '#38BDF8', fontWeight: 700 }}>
+            20 Free Beginner Lessons On How To Play Poker
+          </Link>
           , {academyCounts.official} Official Questions And {academyCounts.diagnostic} Optional Diagnostic Questions, And A Verifiable Graduate Diploma With Zero Paywalls
           And Zero Real-Money Gambling.
         </p>
