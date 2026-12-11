@@ -327,6 +327,7 @@ jobs:
           __tests__/payout-owner-notifications-and-notice-board.law.test.mjs
           __tests__/messenger-send-reliability.test.mjs
           __tests__/message-push-delivery.test.mjs
+          __tests__/push-digest-names-the-players.test.mjs
           __tests__/push-delivery-proofs.test.mjs
           __tests__/push-delivery-receipt-route.test.mjs
           __tests__/messenger-send-operation.test.mjs
