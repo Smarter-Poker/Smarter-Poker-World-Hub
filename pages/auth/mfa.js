@@ -35,6 +35,7 @@ import Head from 'next/head';
 import { supabase } from '../../src/lib/supabase';
 import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/lib/authUtils';
 import { isSafeRelativePath } from '../../src/lib/clubInvite';
+import { twoFactorEnrollmentUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 
 /* Seconds the "Resend code" button stays locked after a successful send. */
 const RESEND_COOLDOWN_SEC = 30;
@@ -370,15 +371,22 @@ export default function MfaChallengePage() {
                             <strong style={{ display: 'block', marginBottom: 4, color: '#fcd34d' }}>
                                 Two-Factor Is Not Turned On For This Account
                             </strong>
-                            There Is No Code To Send You. Head Back And Carry On - You Can Turn On
-                            Text-Message Two-Factor Any Time Under Settings → Security.
-                            <div style={{ marginTop: 10 }}>
+                            There Is No Code To Send You. Admin And Operator Actions Need It: Turn On
+                            Text-Message Two-Factor Now And You Come Straight Back Here For Your Code.
+                            <div style={{ marginTop: 10, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => router.push(twoFactorEnrollmentUrl(getNextUrl()))}
+                                    style={{ ...linkBtnStyle, color: '#fcd34d', fontWeight: 700 }}
+                                >
+                                    Turn On Two-Factor
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => router.replace(getNextUrl())}
                                     style={{ ...linkBtnStyle, color: '#fcd34d' }}
                                 >
-                                    Continue
+                                    Continue Without It
                                 </button>
                             </div>
                         </div>

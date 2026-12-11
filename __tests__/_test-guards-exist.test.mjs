@@ -1422,6 +1422,7 @@ import './internal-ssr-token-is-not-the-service-key.test.mjs';
 import './geeves-shared-cache-and-conversation-ownership.test.mjs';
 import './shared-device-account-state.test.mjs';
 import './admin-second-factor.test.mjs';
+import './platform-admin-second-factor-everywhere.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
 import './internal-routes-need-a-real-credential.test.mjs';
 // 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
