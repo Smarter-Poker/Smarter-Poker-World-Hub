@@ -1,0 +1,247 @@
+/* /admin/notification-health: the operator console language of
+   OperatorAdminSurface (steel panels, inset highlights, cyan signal) with
+   chrome day keys and a dense ledger. */
+
+.mast {
+  position: relative;
+  padding: 18px 20px;
+  overflow: hidden;
+}
+
+.mast::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #23b8ff 30%, #9ae5ff 50%, #23b8ff 70%, transparent);
+  opacity: 0.8;
+}
+
+.eyebrow {
+  margin: 0;
+  font: 700 11px/1.2 var(--font-inter), Inter, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #74dfff;
+}
+
+.title {
+  margin: 4px 0 0;
+  font: 800 26px/1.1 var(--font-inter), Inter, sans-serif;
+  letter-spacing: -0.02em;
+  color: #f1f5fc;
+}
+
+.lede {
+  margin: 6px 0 0;
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #aabcc4;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 4px;
+}
+
+.key {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgba(160, 184, 196, 0.55);
+  border-radius: 3px;
+  color: #dce5ef;
+  font: 700 13px/1 var(--font-inter), Inter, sans-serif;
+  background: linear-gradient(#1a2d3d, #07111c 70%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), inset 0 -1px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.key[aria-pressed='true'] {
+  color: #fff;
+  border-color: #6fd0ff;
+  background: linear-gradient(#1678ec, #064da9 52%, #082d60);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(35, 184, 255, 0.35), 0 6px 16px rgba(8, 77, 169, 0.45);
+}
+
+.key:focus-visible {
+  outline: 2px solid #9ae5ff;
+  outline-offset: 2px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tile {
+  padding: 12px 12px 10px;
+}
+
+.tileLabel {
+  margin: 0;
+  font: 700 11px/1.2 var(--font-inter), Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9fbacc;
+}
+
+.tileValue {
+  margin: 6px 0 0;
+  font: 800 24px/1 var(--font-inter), Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #f1f5fc;
+}
+
+.tileValue[data-tone='live'] {
+  color: #74dfff;
+}
+
+.tileValue[data-tone='danger'] {
+  color: #ff5b6e;
+}
+
+.tileNote {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #9fbacc;
+}
+
+.sectionTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 26px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #253e57;
+  font: 800 18px/1.1 var(--font-inter), Inter, sans-serif;
+  color: #f1f5fc;
+}
+
+.sectionTitle small {
+  font: 600 12px/1.3 var(--font-inter), Inter, sans-serif;
+  color: #9fbacc;
+}
+
+.ledger {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger th {
+  position: sticky;
+  top: 0;
+  padding: 10px 10px;
+  text-align: right;
+  font: 700 11px/1.2 var(--font-inter), Inter, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9fbacc;
+  background: linear-gradient(#13253a, #0a1724);
+  border-bottom: 1px solid rgba(138, 161, 172, 0.36);
+}
+
+.ledger th:first-child,
+.ledger td:first-child {
+  text-align: left;
+}
+
+.ledger td {
+  padding: 9px 10px;
+  text-align: right;
+  color: #dce5ef;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+
+.ledger tr[data-tone='attention'] td:first-child {
+  box-shadow: inset 3px 0 #ffd700;
+}
+
+.ledger tr[data-tone='danger'] td:first-child {
+  box-shadow: inset 3px 0 #f02849;
+}
+
+.ledger tr[data-focus='true'] td {
+  background: rgba(35, 184, 255, 0.07);
+}
+
+.typeName {
+  font-weight: 700;
+  color: #f1f5fc;
+}
+
+.typeKey {
+  display: block;
+  font-size: 11px;
+  color: #6f8798;
+}
+
+.zero {
+  color: #4f6577;
+}
+
+.bad {
+  color: #ff5b6e;
+  font-weight: 800;
+}
+
+.warn {
+  color: #ffe98a;
+  font-weight: 800;
+}
+
+.na {
+  color: #4f6577;
+}
+
+.receipts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.receiptRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  color: #dce5ef;
+}
+
+.receiptRow p {
+  margin: 0;
+}
+
+.receiptMeta {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: #9fbacc;
+}
+
+.allClear {
+  margin: 0;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: #c8ffd2;
+}
+
+@media (max-width: 600px) {
+  .title {
+    font-size: 22px;
+  }
+  .key {
+    flex: 1 1 calc(33% - 6px);
+    padding: 8px 6px;
+  }
+}
