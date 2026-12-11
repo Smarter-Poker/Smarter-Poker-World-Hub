@@ -170,3 +170,33 @@ test('rendered frames carry no green or yellow outside the card art (a table sce
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** Hex and rgb() colours in a source file whose hue #SmarterDesign refuses. */
+function refusedColours(src) {
+  const bad = [];
+  for (const m of src.matchAll(/#[0-9a-fA-F]{6}\b/g)) if (refusedHue(m[0])) bad.push(m[0]);
+  for (const m of src.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)) {
+    const hex = `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+    if (refusedHue(hex)) bad.push(m[0]);
+  }
+  return bad;
+}
+
+test('the Academy certificate share image and the certificate and duel cards use no green, gold or yellow', () => {
+  for (const rel of [
+    'pages/api/og/academy-certificate.js',
+    'src/components/training/academy/GraduationCertificateCard.jsx',
+    'src/components/training/academy/ChallengeFriendDuelCard.jsx',
+  ]) {
+    assert.deepEqual(refusedColours(read(rel)), [], `${rel} draws only #SmarterDesign hues`);
+  }
+});
+
+test('the certificate share image prints Title Case labels, not shouting capitals', () => {
+  const og = read('pages/api/og/academy-certificate.js');
+  // Acronyms (TDA, HMAC, PLO, SP) may stay capitals; a label of capital words may not.
+  const shouted = [...og.matchAll(/'([^'\n]*)'|^\s*([^<>{}'"`\n]+)$/gm)]
+    .map((m) => (m[1] ?? m[2] ?? '').trim())
+    .filter((t) => !t.startsWith('#') && t !== 'SP-Z2H-VERIFIED' && /\b(?!TDA\b|HMAC\b|PLO\b|SPR\b)[A-Z]{3,}\b/.test(t) && !/[a-z]/.test(t));
+  assert.deepEqual(shouted, []);
+});
