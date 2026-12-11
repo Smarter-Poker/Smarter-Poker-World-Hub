@@ -22,6 +22,7 @@ import { copyAcademyText, shareOrCopy } from '../../../lib/academy/shareUtils';
 import { buildCertificateSharePayload, publicCertificateStats } from '../../../lib/academy/certificateStats.mjs';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import { PlayLimitsFirstLink } from './AcademyPlayLimitsCard';
 import {
   buildDiamondArenaFirstTwentyHref,
   prepareClubArenaGraduationHandoff,
@@ -60,6 +61,9 @@ export default function GraduationCertificateCard({
   certificate,
   publicReadOnlyView = false,
   showStandaloneActions = true,
+  // True once the graduate has saved Play Within Your Limits (progress.playLimits).
+  // Until then the first-twenty-hands link is the limits page.
+  limitsSaved = false,
 }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -388,6 +392,8 @@ export default function GraduationCertificateCard({
             <span>Start Your Own Free Zero-To-Hero Course</span>
             <ExternalLink size={14} aria-hidden="true" />
           </Link>
+        ) : !limitsSaved ? (
+          <PlayLimitsFirstLink />
         ) : (
           <a
             href={firstTwentyHref}

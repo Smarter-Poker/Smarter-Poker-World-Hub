@@ -8,7 +8,8 @@
  *
  * GET/POST /api/training/academy/first-week
  *   The 7-day plan for a Course 1 graduate with saved limits. GET returns the
- *   plan, today's hand (no key) and session coaching. POST completes the next
+ *   plan and today's hand (no key); GET ?part=coaching returns session
+ *   coaching from the caller's own hands. POST completes the next
  *   day: the goal confirmed and the day's hand answered. The day row
  *   (public.academy_first_week_days) is the evidence; its keys make a day
  *   complete once and at most one day per Chicago date. The receipt
@@ -127,7 +128,11 @@ async function loadCoaching(db, uid, now) {
   const since = new Date(now - COACHING_WINDOW_DAYS * 86_400_000).toISOString();
   const { data, error } = await db.rpc('academy_recent_holdem_hands', { p_user_id: uid, p_since: since, p_limit: COACHING_HAND_LIMIT });
   if (error) return { status: 'unavailable', handsAnalyzed: 0 };
-  return { ...coachRecentHands(data || [], uid), windowDays: COACHING_WINDOW_DAYS };
+  try {
+    return { ...coachRecentHands(data || [], uid), windowDays: COACHING_WINDOW_DAYS };
+  } catch {
+    return { status: 'unavailable', handsAnalyzed: 0 };
+  }
 }
 
 export function createFirstWeekHandler(deps = {}) {
@@ -152,6 +157,11 @@ export function createFirstWeekHandler(deps = {}) {
       const limits = await loadPlayLimits(supabase, user.id);
       if (!limits) {
         return res.status(403).json({ success: false, code: 'ACADEMY_LIMITS_REQUIRED', error: 'Save Your Limits First: Play Within Your Limits.' });
+      }
+      // Coaching is its own read (GET ?part=coaching): the plan never waits
+      // for a long hand history, and a failed read leaves the plan working.
+      if (req.method === 'GET' && req.query?.part === 'coaching') {
+        return res.status(200).json({ success: true, coaching: await loadCoaching(supabase, user.id, now) });
       }
       const readRows = async () => {
         const { data, error } = await supabase.from('academy_first_week_days')
@@ -208,8 +218,7 @@ export function createFirstWeekHandler(deps = {}) {
 
       const state = firstWeekState({ rows, today });
       const todayHand = state.nextDay ? publicFirstWeekHand(firstWeekHandForDay(state.nextDay)) : null;
-      const coaching = await loadCoaching(supabase, user.id, now);
-      return res.status(200).json({ success: true, today, limits, ...state, todayHand, coaching, completion });
+      return res.status(200).json({ success: true, today, limits, ...state, todayHand, completion });
     } catch (error) {
       try { deps.reportError?.(error, req); } catch {}
       return res.status(500).json({ success: false, error: 'Internal server error' });

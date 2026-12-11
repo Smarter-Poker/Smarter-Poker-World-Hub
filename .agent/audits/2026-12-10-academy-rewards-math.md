@@ -134,3 +134,49 @@ package grants 500 Diamonds after phone verification (copy on
 
 No code was changed for this audit: no inconsistency had an unambiguous,
 test-covered fix.
+
+## Addendum, 2026-12-11: First Week At The Tables
+
+A twelfth Academy catalog row, `academy_first_week_day`, was installed with
+the 7-day graduate plan (migration
+`20261211160100_academy_first_week_at_the_tables.sql`).
+
+| Action key | firstWeekPlan.mjs | diamondRewards.js | production catalog | Paid per |
+|---|---|---|---|---|
+| academy_first_week_day (7 days) | 5 each | 5 | 5 | once per day of the plan |
+
+| Source | Count | Maximum | Typical |
+|---|---|---|---|
+| First Week At The Tables days | 7 x 5 | **35 Diamonds = $0.35** | 35 |
+
+`firstWeekDiamondRewardTotal()` returns `{ days: 7, perDay: 5, total: 35 }`.
+
+**Signup to Course 2 graduate with the first week completed: maximum 590
+Diamonds ($5.90), typical 505 ($5.05).** The 555 above is unchanged; the
+first week is earned after Course 1 graduation and sits outside both course
+ladders.
+
+How it is paid and bounded:
+
+- Same path as every Academy reward: the `academy_milestones` receipt
+  `academy_first_week_day:day-<n>` first, then `award_diamonds_v2` under the
+  reference `academy_first_week_day:day-<n>:<user>` (`payFirstWeekDay` in
+  `src/lib/academy/firstWeekPlan.server.mjs`). A repeated reference returns
+  `duplicate`; a refusal leaves the receipt at 0 and the reward collectible
+  through `POST /api/training/academy/rewards`. Diamonds only, never chips.
+- Only seven targets exist (`day-1` to `day-7`), so no eighth payment can be
+  keyed. The evidence row is `academy_first_week_days`, written by the service
+  role only: `PRIMARY KEY (user_id, day_number)` completes a day once and
+  `UNIQUE (user_id, completed_on)` allows one day per America/Chicago date.
+  The catalog row's `max_per_day = 1` uses the same Chicago day.
+- The server requires a Course 1 graduate with saved Play Within Your Limits,
+  the days in order, the goal ticked and the day's hand answered. The reward
+  is for doing the day, not for answering the hand correctly.
+- Caps: `counts_toward_daily_cap = false` like the other eleven rows, so the
+  110/day wallet cap does not apply; the DR7 `catalog_v2` engine cap (500/day)
+  does, with the same `daily_cap` receipt and later collection.
+- The latent multiplier in item 4 above applies here too: at a 10x
+  `profiles.diamond_multiplier` a day would pay 50. No profile had a
+  multiplier other than 1 when this was written.
+
+`__tests__/academy-first-week-and-limits.test.mjs` pins 35 and 590.

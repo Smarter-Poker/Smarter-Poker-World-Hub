@@ -1696,7 +1696,7 @@ function AcademyForReader({
           {/* Verified Graduate Certificate Banner (when graduated) */}
           {certificate && (
             <AcademyWidgetErrorBoundary label="Graduation Certificate">
-              <GraduationCertificateCard certificate={certificate} />
+              <GraduationCertificateCard certificate={certificate} limitsSaved={Boolean(progress?.playLimits)} />
             </AcademyWidgetErrorBoundary>
           )}
 
@@ -2194,6 +2194,7 @@ function AcademyForReader({
                 roadmap={progress?.days31To60Roadmap}
                 goalTrack={goalTrackId}
                 isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
+                limitsSaved={Boolean(progress?.playLimits)}
                 course2={progress?.course2 || null}
               />
             </AcademyWidgetErrorBoundary>

@@ -20,11 +20,13 @@ import { fileURLToPath } from 'node:url';
 import {
   createFirstWeekHandler, createPlayLimitsHandler, firstWeekMilestoneKey, firstWeekState,
 } from '../src/lib/academy/firstWeekPlan.server.mjs';
-import { FIRST_WEEK_PLAN, FIRST_WEEK_DAYS, FIRST_WEEK_DAY_DIAMONDS } from '../src/content/academy/firstWeekPlan.mjs';
+import { FIRST_WEEK_PLAN, FIRST_WEEK_DAYS, FIRST_WEEK_DAY_DIAMONDS, FIRST_WEEK_REWARD_ACTION_KEY, firstWeekDiamondRewardTotal } from '../src/content/academy/firstWeekPlan.mjs';
 import { FIRST_WEEK_HANDS } from '../src/content/academy/firstWeekHands.server.mjs';
 import { PLAY_LIMITS_PAGES, TILT_CHECK, validatePlayLimits, playLimitsLabel } from '../src/content/academy/playWithinLimits.mjs';
-import { coachRecentHands, readHandForPlayer, leakForHand, MIN_HANDS } from '../src/lib/academy/sessionCoaching.mjs';
-import { academyRewardSource, academyRewardReference } from '../src/lib/academy/academyRewardCatalog.mjs';
+import { chipsPutIn, coachRecentHands, readHandForPlayer, leakForHand, MIN_HANDS } from '../src/lib/academy/sessionCoaching.mjs';
+import { FIRST_WEEK_REWARD_KEY, academyRewardSource, academyRewardReference } from '../src/lib/academy/academyRewardCatalog.mjs';
+import { REWARDS } from '../src/config/diamondRewards.js';
+import { course2DiamondRewardTotal } from '../src/content/academy/course2/course2Curriculum.mjs';
 import { lessonIdForTopic } from '../src/content/academy/lessonRegistry.mjs';
 import { phraseKey } from '../src/lib/academy/narrationScript.mjs';
 import { phraseVoiceUrl } from '../src/lib/academy/phraseVoice.mjs';
@@ -234,6 +236,9 @@ test('the responsible-play page covers bankroll, time and loss limits, tilt and 
 test('the First Seat card waits for saved limits, and the plan shows only after it', () => {
   const card = read('src/components/training/academy/AcademyFirstSeatCard.jsx');
   assert.match(card, /if \(!limits\) return <AcademyPlayLimitsCard \/>;/);
+  // The funnel's "seat seen" step counts the seat card, not the limits card in front of it.
+  assert.match(card, /const offered = Boolean\(graduated && limits\);/);
+  assert.match(card, /if \(offered\) recordFirstSeatStep\(FIRST_SEAT_SEEN_EVENT/);
   const home = read('pages/hub/training/academy/index.js');
   assert.match(home, /progress\?\.enrollment\?\.graduatedAt && progress\?\.playLimits && \(/);
   assert.match(home, /<AcademyFirstWeekPlan key=\{authUser\.id\} \/>/);
@@ -294,21 +299,138 @@ test('coaching names the costliest pattern and links its lesson, or says there i
   assert.equal(quiet.status, 'no_clear_leak');
 });
 
-test('coaching reads hands through the read-only function, and an unreadable read leaves the plan working', async () => {
+test('chips put in: a raise, bet or all-in is the street total; calls and blinds add; antes and dead posts go to the pot', () => {
+  // Shapes read from production hand_history on 2026-12-11 (seat:stage:action:amount).
+  // The small blind posts 1, raises to 11, everyone folds, 9 comes back: 2 put in.
+  const sbRaise = [
+    { userId: UID, stage: 'preflop', action: 'sb', amount: 1, origin: 'forced', dead: false },
+    { userId: UID, stage: 'preflop', action: 'raise', amount: 11 },
+    { userId: UID, stage: 'preflop', action: 'return', amount: 9 },
+  ];
+  assert.equal(chipsPutIn(sbRaise), 2);
+  // The big blind posts 2 and re-raises to 41 over a raise to 7 and a call; 34 comes back: 7 put in.
+  assert.equal(chipsPutIn([
+    { userId: UID, stage: 'preflop', action: 'bb', amount: 2, origin: 'forced', dead: false },
+    { userId: UID, stage: 'preflop', action: 'raise', amount: 41 },
+    { userId: UID, stage: 'preflop', action: 'return', amount: 34 },
+  ]), 7);
+  // A returning player posts a live 2 and a dead 1, then raises to 8: 8 live plus the dead 1.
+  assert.equal(chipsPutIn([
+    { userId: UID, stage: 'preflop', action: 'post', amount: 2, origin: 'forced', dead: false },
+    { userId: UID, stage: 'preflop', action: 'post', amount: 1, origin: 'forced', dead: true },
+    { userId: UID, stage: 'preflop', action: 'raise', amount: 8 },
+  ]), 9);
+  // An ante, a call that adds, a flop bet of 10 and then all in for a street total of 40.
+  assert.equal(chipsPutIn([
+    { userId: UID, stage: 'preflop', action: 'ante', amount: 1, origin: 'forced' },
+    { userId: UID, stage: 'preflop', action: 'call', amount: 6 },
+    { userId: UID, stage: 'flop', action: 'bet', amount: 10 },
+    { userId: UID, stage: 'flop', action: 'all_in', amount: 40 },
+  ]), 47);
+  // The whole table adds up to the pot: 1:bb 2, 9:sb 1, two calls of 2, sb raises to 11, 9 back = pot 8.
+  const table = [
+    { userId: 'bb', stage: 'preflop', action: 'bb', amount: 2, origin: 'forced' },
+    { userId: UID, stage: 'preflop', action: 'sb', amount: 1, origin: 'forced' },
+    { userId: 'a', stage: 'preflop', action: 'call', amount: 2 },
+    { userId: 'b', stage: 'preflop', action: 'call', amount: 2 },
+    { userId: UID, stage: 'preflop', action: 'raise', amount: 11 },
+    { userId: 'bb', stage: 'preflop', action: 'fold', amount: 0 },
+    { userId: UID, stage: 'preflop', action: 'return', amount: 9 },
+  ];
+  const pot = ['bb', UID, 'a', 'b'].reduce((sum, id) => sum + chipsPutIn(table.filter((x) => x.userId === id)), 0);
+  assert.equal(pot, 8);
+  const read = readHandForPlayer(hand(table, [{ userId: UID, amount: 8 }]), UID);
+  assert.equal(read.netBb, 3, 'won 8, put in 2, big blind 2');
+  assert.equal(read.limped, false);
+});
+
+test('coaching has its own read of the caller\'s hands, and no hands or an unreadable read is never an error', async () => {
   const hands = [...Array.from({ length: 4 }, lateCallLoss), ...Array.from({ length: MIN_HANDS }, folded)];
-  const db = graduate({});
-  Object.assign(db, createDb({ academy_enrollments: db.state.academy_enrollments, academy_play_limits: db.state.academy_play_limits }, { handRows: hands }));
-  const ok = await call(db);
+  const state = graduate({}).state;
+  const seed = { academy_enrollments: state.academy_enrollments, academy_play_limits: state.academy_play_limits };
+  const coachingOf = async (db) => {
+    const out = res();
+    await createFirstWeekHandler({ supabase: db, getUser: async () => ({ user: { id: UID }, error: null }), now: () => dayAt(1) })(
+      // A user id in the query is ignored: identity is the token's.
+      { method: 'GET', headers: { authorization: 'Bearer t' }, query: { part: 'coaching', userId: OTHER } }, out);
+    return out;
+  };
+  const db = createDb(seed, { handRows: hands });
+  const ok = await coachingOf(db);
+  assert.equal(ok.statusCode, 200);
   assert.equal(ok.body.coaching.status, 'ready');
   assert.equal(db.calls[0].name, 'academy_recent_holdem_hands');
-  assert.equal(db.calls[0].args.p_user_id, UID);
-  const broken = createDb({ academy_enrollments: db.state.academy_enrollments, academy_play_limits: db.state.academy_play_limits },
-    { rpcError: { code: 'PGRST202' } });
-  const out = await call(broken);
-  assert.equal(out.statusCode, 200);
-  assert.equal(out.body.coaching.status, 'unavailable');
-  const sql = read('supabase/migrations/20261211160100_academy_first_week_at_the_tables.sql');
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+TO service_role;/);
-  assert.match(sql, /UNIQUE \(user_id, completed_on\)/);
-  assert.doesNotMatch(sql, /is_horse/, 'horses are players: no hand is filtered out');
+  assert.equal(db.calls[0].args.p_user_id, UID, 'the hands read are the signed-in graduate\'s own');
+  // The plan itself never waits for, or carries, the coaching read.
+  const plan = await call(createDb(seed, { handRows: hands }));
+  assert.equal(plan.statusCode, 200);
+  assert.equal('coaching' in plan.body, false);
+
+  const none = await coachingOf(createDb(seed, { handRows: [] }));
+  assert.equal(none.statusCode, 200);
+  assert.equal(none.body.coaching.status, 'not_enough_hands');
+  assert.equal(none.body.coaching.handsAnalyzed, 0);
+  const odd = await coachingOf(createDb(seed, { handRows: [{ big_blind: null, actions: 'x', winners: null }, null, {}] }));
+  assert.equal(odd.statusCode, 200);
+  assert.equal(odd.body.coaching.status, 'not_enough_hands');
+  const broken = await coachingOf(createDb(seed, { rpcError: { code: 'PGRST202' } }));
+  assert.equal(broken.statusCode, 200);
+  assert.equal(broken.body.coaching.status, 'unavailable');
+  // Not a graduate, or no saved limits: no hands are read at all.
+  const outsider = createDb({ academy_enrollments: [{ user_id: UID, graduated_at: null }] }, { handRows: hands });
+  assert.equal((await coachingOf(outsider)).statusCode, 403);
+  assert.equal(outsider.calls.length, 0);
+
+  const widget = read('src/components/training/academy/AcademyFirstWeekPlan.jsx');
+  assert.match(widget, /\/api\/training\/academy\/first-week\?part=coaching/);
+  assert.match(widget, /<Coaching coaching=\{coaching\} \/>/);
 });
+
+test('the hands function returns no cards, is service-role only, and the reward row is 5 a day, never chips', () => {
+  const sql = read('supabase/migrations/20261211160100_academy_first_week_at_the_tables.sql');
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+TO service_role;/);
+  assert.match(sql, /SECURITY INVOKER\s+SET search_path = ''/);
+  const body = sql.slice(sql.indexOf('CREATE FUNCTION public.academy_recent_holdem_hands'), sql.indexOf('REVOKE ALL ON FUNCTION'));
+  assert.doesNotMatch(body, /hole_cards|community_cards|board|showdown|cards|username/i, 'no card and no name leaves the database');
+  assert.match(body, /'dead', COALESCE\(a\.item -> 'dead'/);
+  assert.match(sql, /UNIQUE \(user_id, completed_on\)/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.academy_first_week_days FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(sql, /GRANT SELECT, INSERT ON TABLE public\.academy_first_week_days TO service_role;/);
+  assert.match(sql, /\('academy_first_week_day', 5, 1, false, false, 'training', true\);/);
+  assert.doesNotMatch(sql, /is_horse|has_human/, 'horses are players: no hand is filtered out');
+  const statements = sql.split('\n').filter((line) => !line.trimStart().startsWith('--')).join('\n');
+  assert.doesNotMatch(statements, /chip|wallet|balance/i, 'the plan pays Diamonds through the catalog, never chips');
+  const limits = read('supabase/migrations/20261211160000_academy_play_within_limits.sql');
+  assert.match(limits, /REVOKE ALL ON TABLE public\.academy_play_limits FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(limits, /GRANT SELECT, INSERT, UPDATE ON TABLE public\.academy_play_limits TO service_role;/);
+  assert.equal(FIRST_WEEK_DAYS * FIRST_WEEK_DAY_DIAMONDS, 35, 'the whole plan pays at most 35 Diamonds');
+});
+
+test('rewards math: the first week adds 35 Diamonds at most, 590 from signup through Course 2 and the first week', async () => {
+  const { academyDiamondRewardTotal } = await import('../src/content/academy/curriculum.js');
+  assert.deepEqual(firstWeekDiamondRewardTotal(), { days: 7, perDay: 5, total: 35 });
+  // Course 1 (485) + Course 2 (70) = 555 (.agent/audits/2026-12-10-academy-rewards-math.md), plus the first week.
+  assert.equal(academyDiamondRewardTotal().total + course2DiamondRewardTotal().total, 555);
+  assert.equal(academyDiamondRewardTotal().total + course2DiamondRewardTotal().total + firstWeekDiamondRewardTotal().total, 590);
+  // One amount in the plan, the reward map, the display catalog and the migration row.
+  const entry = REWARDS[FIRST_WEEK_REWARD_ACTION_KEY];
+  assert.equal(FIRST_WEEK_REWARD_KEY.actionKey, FIRST_WEEK_REWARD_ACTION_KEY);
+  assert.equal(FIRST_WEEK_REWARD_KEY.diamonds, FIRST_WEEK_DAY_DIAMONDS);
+  assert.equal(entry.diamonds, FIRST_WEEK_DAY_DIAMONDS);
+  assert.equal(entry.maxPerDay, 1);
+  assert.equal(entry.lifetime, false);
+  assert.equal(entry.serverOnly, true);
+  assert.equal(entry.countsTowardDailyCap, false, 'off the wallet cap like every Academy row; the DR7 engine cap still applies');
+  // Exactly seven paying targets, and nothing else under this key can be collected.
+  const paying = Array.from({ length: 12 }, (_, i) => `${FIRST_WEEK_REWARD_ACTION_KEY}:day-${i}`).filter((key) => academyRewardSource(key));
+  assert.deepEqual(paying, [1, 2, 3, 4, 5, 6, 7].map((n) => `${FIRST_WEEK_REWARD_ACTION_KEY}:day-${n}`));
+  for (const key of [`${FIRST_WEEK_REWARD_ACTION_KEY}`, `${FIRST_WEEK_REWARD_ACTION_KEY}:day-1b`, `${FIRST_WEEK_REWARD_ACTION_KEY}:week`]) {
+    assert.equal(academyRewardSource(key), null, key);
+  }
+  assert.equal(academyRewardReference(firstWeekMilestoneKey(3), UID), `academy_first_week_day:day-3:${UID}`);
+  const audit = read('.agent/audits/2026-12-10-academy-rewards-math.md');
+  assert.match(audit, /First Week At The Tables[\s\S]*\*\*35 Diamonds = \$0\.35\*\*/);
+  assert.match(audit, /maximum 590\s+Diamonds \(\$5\.90\)/);
+});
+

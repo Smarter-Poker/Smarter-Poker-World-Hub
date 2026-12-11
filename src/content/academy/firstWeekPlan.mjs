@@ -40,6 +40,11 @@ export const FIRST_WEEK_PLAN = Object.freeze([
     goal: 'Write down two hands from this week and grade each by the decision you made, not by whether you won.' }),
 ]);
 
+/** { days: 7, perDay: 5, total: 35 }: the most the whole plan can pay one learner. */
+export function firstWeekDiamondRewardTotal() {
+  return { days: FIRST_WEEK_DAYS, perDay: FIRST_WEEK_DAY_DIAMONDS, total: FIRST_WEEK_DAYS * FIRST_WEEK_DAY_DIAMONDS };
+}
+
 export function firstWeekDay(day) {
   return FIRST_WEEK_PLAN.find((entry) => entry.day === Number(day)) || null;
 }

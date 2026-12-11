@@ -96,7 +96,7 @@ export default function PlayWithinYourLimitsPage() {
     <>
       <SEOHead title="Play Within Your Limits | Poker Academy"
         description="Before Your First Real Session: Set A Bankroll, A Time Limit And A Loss Limit, Learn To Spot Tilt And Know When To Stop."
-        canonical="/hub/poker-academy/play-within-your-limits" />
+        canonical="/hub/poker-academy/play-within-your-limits" noindex />
       <HubPageShell className="training" maxWidth={820} header={<UniversalHeader />}>
         <main id="main" className="smarterdesign" data-academy-play-limits=""
           style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>

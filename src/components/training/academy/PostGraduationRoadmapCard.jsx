@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Compass, ExternalLink, Lock, Play, Wrench } from 'lucide-react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import { PlayLimitsFirstLink } from './AcademyPlayLimitsCard';
 import {
   buildDiamondArenaFirstTwentyHref,
   buildPhasePracticeSessionHref,
@@ -214,6 +215,8 @@ export default function PostGraduationRoadmapCard({
   isGraduated = false,
   certificate = null,
   course2 = null,
+  // True once the graduate has saved Play Within Your Limits (progress.playLimits).
+  limitsSaved = false,
 }) {
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -307,7 +310,9 @@ export default function PostGraduationRoadmapCard({
             </span>
           </span>
 
-          {isGraduated ? (
+          {isGraduated && !limitsSaved ? (
+            <PlayLimitsFirstLink />
+          ) : isGraduated ? (
             <a
               href={firstTwentyHref}
               onClick={() =>

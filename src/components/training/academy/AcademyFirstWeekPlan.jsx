@@ -73,6 +73,23 @@ export default function AcademyFirstWeekPlan() {
   }
   useEffect(load, []);
 
+  // Coaching loads on its own after the plan, so the plan never waits for it.
+  const [coaching, setCoaching] = useState(null);
+  const planReady = Boolean(plan);
+  useEffect(() => {
+    if (!planReady) return undefined;
+    let live = true;
+    const mine = owner.current;
+    authedFetch('/api/training/academy/first-week?part=coaching')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!live || (getAuthUser()?.id || null) !== mine) return;
+        setCoaching(data?.success && data.coaching ? data.coaching : { status: 'unavailable' });
+      })
+      .catch(() => { if (live) setCoaching({ status: 'unavailable' }); });
+    return () => { live = false; };
+  }, [planReady]);
+
   async function complete(event) {
     event.preventDefault();
     if (!plan?.nextDay || !choice || !goalDone || busy) return;
@@ -172,7 +189,7 @@ export default function AcademyFirstWeekPlan() {
         </form>
       )}
 
-      <Coaching coaching={plan.coaching} />
+      <Coaching coaching={coaching} />
     </section>
   );
 }

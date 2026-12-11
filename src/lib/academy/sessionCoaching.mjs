@@ -15,7 +15,8 @@
  *   3. LOOSE ENTRY   the player put chips in before the flop by choice and
  *                    lost the hand       -> Fold and Wait for a Better Spot
  * A bucket's cost is the big blinds lost in its hands (chips won minus chips
- * put in, uncalled chips returned). The coaching names the costliest bucket
+ * put in, uncalled chips returned; see chipsPutIn for how amounts are read).
+ * The coaching names the costliest bucket
  * once at least MIN_HANDS hands were read and the bucket holds at least
  * MIN_LEAK_HANDS hands and MIN_LEAK_BB big blinds. Otherwise it says there
  * is not enough to go on yet. Blinds posted (forced) are never a "choice".
@@ -59,6 +60,38 @@ function amountOf(action) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * Chips one player put into the pot, from their own actions in order. Club
+ * Arena records a call or a posted blind as the chips added by that action,
+ * and a bet, raise or all-in as the player's TOTAL for that street (a small
+ * blind of 1 who raises to 11 adds 10, not 11). Antes and dead posts go
+ * straight to the pot and never count toward the street total. An uncalled
+ * bet comes back as a 'return'. Checked against pot_size on 3,000 production
+ * hands (2026-12-11): this reading matches every one of them.
+ */
+const STREET_TOTAL = new Set(['raise', 'bet', 'all_in', 'allin']);
+export function chipsPutIn(playerActions) {
+  const onStreet = new Map();
+  let total = 0;
+  for (const a of Array.isArray(playerActions) ? playerActions : []) {
+    const kind = String(a?.action || '').toLowerCase();
+    const amount = amountOf(a);
+    const stage = String(a?.stage || '').toLowerCase();
+    const before = onStreet.get(stage) || 0;
+    if (kind === 'return') total -= amount;
+    else if (kind === 'ante' || a?.dead === true) total += amount;
+    else if (STREET_TOTAL.has(kind)) {
+      const added = Math.max(0, amount - before);
+      total += added;
+      onStreet.set(stage, before + added);
+    } else {
+      total += amount;
+      onStreet.set(stage, before + amount);
+    }
+  }
+  return total;
+}
+
 function isForced(action) {
   return action?.origin === 'forced' || FORCED.has(String(action?.action || '').toLowerCase());
 }
@@ -70,12 +103,7 @@ export function readHandForPlayer(hand, userId) {
   if (mine.length === 0) return null;
   const bigBlind = Number(hand?.big_blind ?? hand?.bigBlind);
   if (!Number.isFinite(bigBlind) || bigBlind <= 0) return null;
-  let invested = 0;
-  for (const a of mine) {
-    const kind = String(a.action || '').toLowerCase();
-    if (kind === 'return') invested -= amountOf(a);
-    else invested += amountOf(a);
-  }
+  const invested = chipsPutIn(mine);
   const won = (Array.isArray(hand?.winners) ? hand.winners : [])
     .filter((w) => w?.userId === userId).reduce((sum, w) => sum + amountOf(w), 0);
   const netBb = (won - invested) / bigBlind;

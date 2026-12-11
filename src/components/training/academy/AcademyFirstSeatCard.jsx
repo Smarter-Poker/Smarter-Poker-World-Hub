@@ -39,9 +39,11 @@ export default function AcademyFirstSeatCard({ graduated = false, limits = null,
   // The admin graduate funnel (academyGraduateFunnel.server.mjs) counts the
   // graduate browsers that saw and pressed this card (anonymous telemetry);
   // Club Arena seats and hands are read on the server from shared tables.
+  // "Seen" means the seat card itself was shown, so it waits for saved limits.
+  const offered = Boolean(graduated && limits);
   useEffect(() => {
-    if (graduated) recordFirstSeatStep(FIRST_SEAT_SEEN_EVENT, { record: recordAcademyFunnelEvent });
-  }, [graduated]);
+    if (offered) recordFirstSeatStep(FIRST_SEAT_SEEN_EVENT, { record: recordAcademyFunnelEvent });
+  }, [offered]);
   if (!graduated) return null;
   if (!limits) return <AcademyPlayLimitsCard />;
   const href = buildClubArenaFirstTwentyHref({ goalTrack, certificateCode: certificate?.code || '' });

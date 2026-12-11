@@ -23,3 +23,31 @@ export default function AcademyPlayLimitsCard() {
     </section>
   );
 }
+
+const FIRST_LINK_STYLE = Object.freeze({
+  minHeight: 44,
+  padding: '0 16px',
+  borderRadius: 8,
+  border: '1px solid rgba(74, 222, 128, 0.45)',
+  background: 'rgba(74, 222, 128, 0.14)',
+  color: '#86EFAC',
+  fontWeight: 800,
+  fontSize: 13,
+  textDecoration: 'none',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+});
+
+/**
+ * Stands where a graduate card would link straight to the first twenty hands
+ * in Club Arena, until the graduate has saved limits: the seat is offered
+ * only after Play Within Your Limits, wherever it is offered.
+ */
+export function PlayLimitsFirstLink() {
+  return (
+    <Link href={PLAY_LIMITS_PAGE_HREF} style={FIRST_LINK_STYLE} data-play-limits-first="">
+      Set Your Limits Before Your First 20 Hands
+    </Link>
+  );
+}

@@ -10,7 +10,7 @@
 --   Owner order (2026-12-11): a short responsible-play lesson (bankroll
 --   limits, a time limit and a loss limit, recognising tilt, when to stop)
 --   shown before the Academy home offers a Course 1 graduate "Take Your
---   First Seat". The page is /hub/training/academy/play-within-your-limits
+--   First Seat". The page is /hub/poker-academy/play-within-your-limits
 --   (content: src/content/academy/playWithinLimits.mjs). The graduate saves
 --   a session time limit and a stop-loss in buy-ins after answering the tilt
 --   check; the First Seat card and the First Week At The Tables plan are
@@ -50,16 +50,31 @@ CREATE POLICY academy_play_limits_read_own ON public.academy_play_limits
 
 REVOKE ALL ON TABLE public.academy_play_limits FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.academy_play_limits TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.academy_play_limits TO service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.academy_play_limits TO service_role;
 
 DO $$
 BEGIN
     IF to_regclass('public.academy_play_limits') IS NULL THEN
         RAISE EXCEPTION 'post-apply failed: public.academy_play_limits is missing';
     END IF;
+    IF NOT (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid = 'public.academy_play_limits'::regclass) THEN
+        RAISE EXCEPTION 'post-apply failed: academy_play_limits has no row level security';
+    END IF;
     IF has_table_privilege('anon', 'public.academy_play_limits', 'SELECT')
-       OR has_table_privilege('authenticated', 'public.academy_play_limits', 'INSERT') THEN
+       OR has_table_privilege('anon', 'public.academy_play_limits', 'INSERT')
+       OR has_table_privilege('authenticated', 'public.academy_play_limits', 'INSERT')
+       OR has_table_privilege('authenticated', 'public.academy_play_limits', 'UPDATE')
+       OR has_table_privilege('authenticated', 'public.academy_play_limits', 'DELETE') THEN
         RAISE EXCEPTION 'post-apply failed: academy_play_limits grants are wider than read-own';
+    END IF;
+    IF NOT has_table_privilege('service_role', 'public.academy_play_limits', 'INSERT')
+       OR NOT has_table_privilege('service_role', 'public.academy_play_limits', 'UPDATE')
+       OR has_table_privilege('service_role', 'public.academy_play_limits', 'DELETE')
+       OR has_table_privilege('service_role', 'public.academy_play_limits', 'TRUNCATE') THEN
+        RAISE EXCEPTION 'post-apply failed: service_role is not read, insert and update only on academy_play_limits';
+    END IF;
+    IF (SELECT count(*) FROM pg_catalog.pg_policy WHERE polrelid = 'public.academy_play_limits'::regclass) <> 1 THEN
+        RAISE EXCEPTION 'post-apply failed: academy_play_limits does not have exactly its read-own policy';
     END IF;
 END $$;
 
