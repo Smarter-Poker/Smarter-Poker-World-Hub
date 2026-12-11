@@ -24,6 +24,14 @@
  *     release (an answer counts only when its saved versionId equals the live
  *     question's versionId), with the review lesson and open Mistake Vault
  *     cards. Prompt text only: no options, keys or explanations leave here.
+ * Signup funnel and most confusing pages (src/lib/academy/academyFunnelReport.server.mjs):
+ *   - funnel: accounts created in the period -> started / finished Lesson 1
+ *     -> finished Chapter 1-5 -> finished Course 1 -> started / finished
+ *     Course 2, with step and overall conversion.
+ *   - confusingPages.wrongAnswers: reader pages ranked by first-answer wrong
+ *     rate (reader_answer telemetry, minimum sample per page).
+ *   - confusingPages.stops: reader pages ranked by learners who stopped there
+ *     and have not returned for 7+ days (academy_lesson_progress).
  * Counting runs in public.academy_learning_report (migration
  * 20261209220100_academy_learning_report.sql). When that function is not
  * installed the same math runs over bounded, paged reads and the response
@@ -39,6 +47,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { ACADEMY_PHASES, ALL_COURSES, ALL_LESSONS, getLessonMetaById } from '../../../src/content/academy/curriculum.js';
 import { getQuestionById } from '../../../src/content/academy/questionBank.server.js';
+import { loadAcademyFunnelReport } from '../../../src/lib/academy/academyFunnelReport.server.mjs';
 
 const ALLOWED_DAYS = new Set([7, 30, 90]);
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
@@ -674,12 +683,28 @@ export function createAcademyAnalyticsHandler(deps = {}) {
     }
     warnings.push(...learning.warnings);
 
+    // Additive like the learning report: a failure is a named warning.
+    let funnelReport = { funnel: null, confusingPages: null };
+    try {
+      const loadFunnel = deps.loadFunnelReportFn || loadAcademyFunnelReport;
+      funnelReport = await loadFunnel(supabase, { cutoffIso });
+      if (funnelReport?.sampled) warnings.push('signup funnel read a capped sample');
+    } catch (funnelErr) {
+      try {
+        reportApiError(funnelErr, req);
+      } catch (_) {}
+      console.warn('[admin/academy-analytics] Funnel report error:', funnelErr?.message || funnelErr);
+      warnings.push('signup funnel unavailable');
+    }
+
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
       warnings,
       ...report,
       learningReport: learning.learningReport,
+      funnel: funnelReport?.funnel || null,
+      confusingPages: funnelReport?.confusingPages || null,
     });
   } catch (err) {
     try {
