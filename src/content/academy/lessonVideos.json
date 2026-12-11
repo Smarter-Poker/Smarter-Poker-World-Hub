@@ -47,7 +47,7 @@
       "size-a-legal-raise",
       "defend-the-big-blind"
     ],
-    "seconds": 49,
+    "seconds": 37,
     "transcript": [
       "When It Is Your Turn, Ask: Has Anyone Bet This Round That I Have Not Matched?",
       "In The Big Blind With Two Chips Posted, Both Opponents Call Two. Nobody Has Raised.",
@@ -84,7 +84,7 @@
     "topics": [
       "choose-a-game-format"
     ],
-    "seconds": 42,
+    "seconds": 31,
     "transcript": [
       "Before You Sit Down, Check Whether The Game Is A Cash Game Or A Tournament.",
       "In A Cash Game, The Blinds Stay The Same And Your Chips Keep Their Value.",
@@ -145,7 +145,7 @@
       "play-from-the-button",
       "hands-by-position"
     ],
-    "seconds": 53,
+    "seconds": 42,
     "transcript": [
       "Your Seat Name Comes From The Dealer Button, Not The Number On Your Chair.",
       "Clockwise From The Button Sit The Small Blind, Big Blind, Under The Gun, Hijack And Cutoff.",
@@ -214,7 +214,7 @@
       "stack-and-count-chips",
       "optional-rules"
     ],
-    "seconds": 48,
+    "seconds": 40,
     "transcript": [
       "Wait Until The Action Reaches Your Seat, And Stay Quiet About Hands You Folded.",
       "Never Mention A Folded Card While Other Players Are Still In The Hand.",
@@ -334,7 +334,7 @@
       "strongest-possible-hand",
       "groups-of-hands"
     ],
-    "seconds": 45,
+    "seconds": 39,
     "transcript": [
       "Name Your Hand, Then Sort It Into One Of Four Buckets.",
       "Very Strong, Strong One Pair, Medium, Or Draws And Nothing.",
@@ -357,7 +357,7 @@
       "several-opponents",
       "bet-again"
     ],
-    "seconds": 44,
+    "seconds": 38,
     "transcript": [
       "You Raised Before The Flop. Before You Bet Again, Ask Which Hands Your Opponent Called.",
       "A Bet By The Preflop Raiser Is Called A Continuation Bet. Checking Is Allowed Too.",
@@ -378,7 +378,7 @@
       "medium-hand-control",
       "big-raise-reconsider"
     ],
-    "seconds": 53,
+    "seconds": 41,
     "transcript": [
       "Before You Bet, Ask Two Questions. Can A Worse Hand Call, So You Bet For Value?",
       "Or Can A Better Hand Fold, So Your Bet Is A Bluff? If Neither, Check.",
@@ -400,7 +400,7 @@
       "who-to-bluff",
       "decide-on-the-river"
     ],
-    "seconds": 52,
+    "seconds": 41,
     "transcript": [
       "Compare The Turn Card With The Flop. The Flop Has Two Clubs And The Turn Brings A Third.",
       "A Flush Is Now Possible, So Recheck Who Could Have It And Slow Down With One Pair.",
@@ -496,7 +496,7 @@
       "know-when-to-pause",
       "prepare-and-reflect"
     ],
-    "seconds": 45,
+    "seconds": 37,
     "transcript": [
       "Rushing, Calling Out Of Frustration And Wanting To Get Even Fast Are Early Signs Of Tilt.",
       "When You Notice One, Click Sit Out Next Big Blind And Take A Short Break.",

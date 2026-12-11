@@ -1,0 +1,183 @@
+{
+  "model": "hexgrad/Kokoro-82M@f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "voice": "af_heart",
+  "speed": 1,
+  "sampleRate": 24000,
+  "clips": {
+    "academy-welcome-zero-to-hero": {
+      "hash": "4636e4d976cde493",
+      "cues": [
+        4.999,
+        3.996,
+        5.138,
+        4.816,
+        4.79,
+        4.24
+      ]
+    },
+    "best-five": {
+      "hash": "0f6b801b81cb8d3e",
+      "cues": [
+        2.152,
+        1.569,
+        2.785,
+        2.004,
+        1.921,
+        2.257,
+        1.561,
+        2.19,
+        1.666,
+        2.813,
+        1.452,
+        1.541
+      ]
+    },
+    "continuation-betting-and-multiway": {
+      "hash": "77e5797b21d6e45a",
+      "cues": [
+        4.615,
+        4.749,
+        4.905,
+        3.179,
+        5.224,
+        3.833,
+        5.483
+      ]
+    },
+    "etiquette-and-floor-safety": {
+      "hash": "5f931da5d51bd5e6",
+      "cues": [
+        4.334,
+        3.681,
+        3.469,
+        5.484,
+        3.156,
+        4.445,
+        4.615,
+        3.81
+      ]
+    },
+    "flop-textures-and-range-advantage": {
+      "hash": "6e7a0eb901809f7c",
+      "cues": [
+        2.856,
+        3.351,
+        3.784,
+        3.48,
+        3.393,
+        3.906,
+        3.407,
+        3.27,
+        4.603
+      ]
+    },
+    "lab-demo-floor-director-ruling-quiz": {
+      "hash": "76be0e5e91bf7ef1",
+      "cues": [
+        5.193,
+        1.298,
+        5.09,
+        3.854,
+        3.756,
+        2.92
+      ]
+    },
+    "omaha-two-cards": {
+      "hash": "8adc564a2026b7cc",
+      "cues": [
+        4.76,
+        3.247,
+        4.672,
+        4.828,
+        4.126
+      ]
+    },
+    "pair": {
+      "hash": "e8792b085a94e47a",
+      "cues": [
+        1.189,
+        1.381,
+        2.247,
+        2.695,
+        2.759,
+        2.43
+      ]
+    },
+    "poker-formats-and-goals": {
+      "hash": "e88e4aa6f7970326",
+      "cues": [
+        3.722,
+        3.81,
+        3.567,
+        4.36,
+        3.86,
+        2.053,
+        4.063
+      ]
+    },
+    "semi-bluffs-blockers-and-river-reads": {
+      "hash": "bff390a6ed51b893",
+      "cues": [
+        4.97,
+        4.61,
+        4.746,
+        4.914,
+        5.031,
+        1.889,
+        3.231,
+        4.52
+      ]
+    },
+    "six-max-positions": {
+      "hash": "a65cd91722415ae5",
+      "cues": [
+        3.395,
+        5.426,
+        4.463,
+        3.962,
+        4.819,
+        3.788,
+        4.764,
+        4.72
+      ]
+    },
+    "tilt-reset-and-session-ritual": {
+      "hash": "d9386b9df849120a",
+      "cues": [
+        5.215,
+        3.775,
+        4.723,
+        4.928,
+        4.759,
+        2.847,
+        4.724
+      ]
+    },
+    "value-betting-pot-control-and-raises": {
+      "hash": "7e4ef57acf5d9e11",
+      "cues": [
+        4.408,
+        3.753,
+        4.633,
+        4.083,
+        4.448,
+        4.104,
+        4.671,
+        3.719
+      ]
+    },
+    "your-turn": {
+      "hash": "aabe59ad3852d885",
+      "cues": [
+        4.037,
+        5.032,
+        3.741,
+        3.761,
+        3.705,
+        3.909,
+        3.77,
+        2.983
+      ]
+    }
+  }
+}
