@@ -34,6 +34,7 @@ import {
   conceptAnswerProblems,
   trainingDeliveryDiagnostic,
 } from '../e2e/fixtures/trainingPushfoldLiveGuard.mjs';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 
 const SUPABASE = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 const APP = 'https://smarter.poker';
@@ -314,8 +315,8 @@ test('the workflow runs the suite signed in as the service account and pinned to
   assert.match(job, /\^\[0-9a-f\]\{40\}\$/);
   assert.match(job, /node --test __tests__\/training-pushfold-live-suite\.test\.mjs/);
   assert.match(job, /npx playwright test --config=playwright\.training-pushfold-live\.config\.ts --project=training-pushfold-live-mobile-375 --workers=1/);
-  assert.match(job, /uses: actions\/upload-artifact@v4\n\s+with:\n\s+name: training-pushfold-live-receipt\n\s+path: test-results\/training-pushfold-live\//);
-  assert.match(job, /if: always\(\)\n\s+uses: actions\/upload-artifact@v4/);
+  assert.match(job, new RegExp(`uses: ${pinnedSource('actions/upload-artifact@v4')}\\n\\s+with:\\n\\s+name: training-pushfold-live-receipt\\n\\s+path: test-results\\/training-pushfold-live\\/`));
+  assert.match(job, new RegExp(`if: always\\(\\)\\n\\s+uses: ${pinnedSource('actions/upload-artifact@v4')}`));
   assert.doesNotMatch(job, /playwright\/\.auth|SERVICE_ROLE|schedule:/);
   // Manual only: the workflow has no schedule and this job no other trigger.
   assert.doesNotMatch(wf, /^\s*schedule:/m);

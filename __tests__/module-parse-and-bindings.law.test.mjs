@@ -30,6 +30,7 @@ import {
   validateSimulatedMerge,
   validateWorkingTree,
 } from '../scripts/ci/check-module-parse-and-bindings.mjs';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -398,7 +399,7 @@ test('strict:false race closure: agent-autopilot.yml validates read-only merge-t
   assert.match(autopilotYml, /packages:\s*read/);
   assert.match(autopilotYml, /registry-url:\s*'https:\/\/npm\.pkg\.github\.com'/);
   assert.match(autopilotYml, /scope:\s*'@smarter-poker'/);
-  assert.match(autopilotYml, /uses:\s*actions\/cache\/restore@v4/);
+  assert.match(autopilotYml, new RegExp(`uses:\\s*${pinnedSource('actions/cache/restore@v4')}`));
   assert.match(autopilotYml, /NODE_AUTH_TOKEN:\s*\$\{\{\s*secrets\.NPM_AUTH_TOKEN\s*\}\}/);
   assert.match(autopilotYml, /NPM_TOKEN:\s*\$\{\{\s*secrets\.NPM_AUTH_TOKEN\s*\}\}/);
 
