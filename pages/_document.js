@@ -6,7 +6,15 @@
 import Document, { Html, Head, Main, NextScript } from 'next/document';
 import { getWorldFromPath } from '../src/components/WorldThemeProvider';
 import { getSupabaseOrigin, getStorageCdnBaseUrl } from '../src/lib/storageUrl';
-import { isMagazineCriticalCssRoute, fullCssLoaderScript } from '../src/lib/magazine/magazineCriticalCssRoutes.mjs';
+import { isMagazineCriticalCssRoute } from '../src/lib/magazine/magazineCriticalCssRoutes.mjs';
+// Every executable inline script is defined in one module, because the
+// Content-Security-Policy in next.config.js names each one by its hash.
+import {
+    SPECULATION_RULES_SCRIPT,
+    LAST_ROUTE_RESTORE_SCRIPT,
+    STALE_CHUNK_BUSTER_SCRIPT,
+    MAGAZINE_FULL_CSS_LOADER_SCRIPT,
+} from '../src/lib/security/inlineScripts';
 
 export default class MyDocument extends Document {
     // WORLD CLASS IN THE SERVER HTML (2026-10-16). WorldThemeProvider adds
@@ -130,37 +138,7 @@ export default class MyDocument extends Document {
                     <script
                         type="speculationrules"
                         dangerouslySetInnerHTML={{
-                            __html: JSON.stringify({
-                                prefetch: [
-                                    {
-                                        source: 'document',
-                                        where: {
-                                            and: [
-                                                {
-                                                    or: [
-                                                        { href_matches: '/tools/*' },
-                                                        { href_matches: '/learn/*' },
-                                                        { href_matches: '/glossary/*' },
-                                                        { href_matches: '/compare/*' },
-                                                        { href_matches: '/rules/*' },
-                                                        { href_matches: '/games/*' },
-                                                        { href_matches: '/poker-rooms/*' },
-                                                        { href_matches: '/poker-series/*' },
-                                                        { href_matches: '/research/*' },
-                                                        { href_matches: '/hub/poker-near-me/*' },
-                                                        { href_matches: '/hub/training*' },
-                                                    ],
-                                                },
-                                                { not: { href_matches: '/api/*' } },
-                                                { not: { href_matches: '/auth/*' } },
-                                                { not: { href_matches: '/admin/*' } },
-                                                { not: { href_matches: '/*\\?*' } },
-                                            ],
-                                        },
-                                        eagerness: 'moderate',
-                                    },
-                                ],
-                            }),
+                            __html: SPECULATION_RULES_SCRIPT,
                         }}
                     />
 
@@ -205,35 +183,7 @@ export default class MyDocument extends Document {
                          absent or refused, and any failure simply shows /hub.
                     ═══════════════════════════════════════════════════════════════ */}
                     <script dangerouslySetInnerHTML={{
-                        __html: `
-                            (function () {
-                                try {
-                                    var LAST_ROUTE_KEY = 'sp:last-route';
-                                    var SESSION_ALIVE_KEY = 'sp:session-alive';
-                                    var here = location.pathname.replace(/\\/+$/, '');
-                                    if (here !== '/hub' || location.search || location.hash) return;
-                                    var standalone = navigator.standalone === true ||
-                                        (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-                                    if (!standalone) return;
-                                    if (sessionStorage.getItem(SESSION_ALIVE_KEY)) return;
-                                    var ref = document.referrer || '';
-                                    if (ref && ref.indexOf(location.origin + '/') === 0) return;
-                                    var raw = localStorage.getItem(LAST_ROUTE_KEY);
-                                    if (!raw) return;
-                                    var rec = JSON.parse(raw);
-                                    if (!rec || typeof rec.path !== 'string') return;
-                                    var path = rec.path;
-                                    if (path.charAt(0) !== '/' || path.charAt(1) === '/') return;
-                                    if (path.indexOf('authError=') !== -1) return;
-                                    var pathname = path.split(/[?#]/)[0].replace(/\\/+$/, '') || '/';
-                                    if (pathname === '/' || pathname === '/hub') return;
-                                    if (/^\\/auth(\\/|$)/.test(pathname)) return;
-                                    if (/^\\/(404|500|_error)(\\/|$)/.test(pathname)) return;
-                                    sessionStorage.setItem(SESSION_ALIVE_KEY, '1');
-                                    location.replace(path);
-                                } catch (err) { /* storage unavailable or refused: show /hub */ }
-                            })();
-                        `
+                        __html: LAST_ROUTE_RESTORE_SCRIPT
                     }} />
 
                     {/* ═══ PWA STALE CACHE BUSTER ═════════════════════════════════
@@ -254,63 +204,7 @@ export default class MyDocument extends Document {
                          404 or 410 (the build really is gone) busts the cache.
                     ═══════════════════════════════════════════════════════════════ */}
                     <script dangerouslySetInnerHTML={{
-                        __html: `
-                            window.addEventListener('error', function(e) {
-                                if (e.target && e.target.tagName === 'SCRIPT') {
-                                    var src = e.target.src || '';
-                                    if (src.includes('_next/static/chunks')) {
-                                        if (navigator.onLine === false) return;
-                                        var bust = function() {
-                                        try {
-                                            if (sessionStorage.getItem('reloaded_stale_chunk')) {
-                                                console.warn('Already attempted reload. Halting to prevent infinite loop.');
-                                                return;
-                                            }
-                                            sessionStorage.setItem('reloaded_stale_chunk', '1');
-                                        } catch (err) { return; }
-                                        console.warn('Stale chunk failed. Clearing caches and reloading...');
-
-                                        // PUSH FIX (2026-08-19): this used to unregister EVERY service
-                                        // worker, which destroys the PushSubscription the PWA worker owns.
-                                        // Stale chunks are fixed by clearing CACHES, not by unregistering
-                                        // the worker, so we now delete caches and leave /sw.js alone.
-                                        // Foreign workers (legacy OneSignal, old scopes) are still removed.
-                                        var done = function() { window.location.reload(true); };
-                                        var work = [];
-                                        try {
-                                            if (window.caches && caches.keys) {
-                                                work.push(caches.keys().then(function(keys) {
-                                                    return Promise.all(keys.map(function(k) { return caches.delete(k); }));
-                                                }));
-                                            }
-                                        } catch (err) { /* caches unavailable */ }
-                                        if ('serviceWorker' in navigator) {
-                                            work.push(navigator.serviceWorker.getRegistrations().then(function(regs) {
-                                                var promises = [];
-                                                for (var i = 0; i < regs.length; i++) {
-                                                    var r = regs[i];
-                                                    var w = r.active || r.waiting || r.installing;
-                                                    var u = (w && w.scriptURL) || '';
-                                                    // Unknown state: leave it alone rather than fail open.
-                                                    if (!u || /\\/sw\\.js(\\?|$)/.test(u)) continue;
-                                                    promises.push(r.unregister());
-                                                }
-                                                return Promise.all(promises);
-                                            }));
-                                        }
-                                        Promise.all(work).then(done, done);
-                                        };
-                                        // A network failure is not a stale build: only the
-                                        // server saying the chunk is gone is.
-                                        try {
-                                            fetch(src, { method: 'HEAD', cache: 'no-store' }).then(function(res) {
-                                                if (res.status === 404 || res.status === 410) bust();
-                                            }, function() { /* no connection: keep the page and its caches */ });
-                                        } catch (err) { /* fetch unavailable: keep the page */ }
-                                    }
-                                }
-                            }, true);
-                        `
+                        __html: STALE_CHUNK_BUSTER_SCRIPT
                     }} />
                 </DocumentHead>
                 <body className={this.props.worldBodyClass}>
@@ -389,12 +283,13 @@ function magazineCriticalCssHead(magazineCss) {
                     key="magazine-critical-css"
                     id="magazine-critical-css"
                     nonce={this.props.nonce}
+                    data-full-css={JSON.stringify(hrefs)}
                     dangerouslySetInnerHTML={{ __html: plan.css }}
                 />,
                 <script
                     key="magazine-full-css"
                     nonce={this.props.nonce}
-                    dangerouslySetInnerHTML={{ __html: fullCssLoaderScript(hrefs) }}
+                    dangerouslySetInnerHTML={{ __html: MAGAZINE_FULL_CSS_LOADER_SCRIPT }}
                 />,
                 <noscript key="magazine-full-css-noscript">
                     {hrefs.map((h) => <link key={h} rel="stylesheet" href={h} />)}
