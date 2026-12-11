@@ -689,6 +689,7 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       const loadFunnel = deps.loadFunnelReportFn || loadAcademyFunnelReport;
       funnelReport = await loadFunnel(supabase, { cutoffIso });
       if (funnelReport?.sampled) warnings.push('signup funnel read a capped sample');
+      if (funnelReport?.confusingPages?.topQuestions?.unavailable) warnings.push('academy_page_questions not readable yet; Top Questions By Page is empty');
     } catch (funnelErr) {
       try {
         reportApiError(funnelErr, req);
