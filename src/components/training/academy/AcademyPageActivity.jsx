@@ -19,11 +19,15 @@ import styles from './AcademyActivities.module.css';
 // reader's component state (LessonCanvas), never stored.
 const CHECKED_KINDS = new Set(['multi', 'order']);
 
-function Cards({ codes, lang, deckPrefs, className }) {
+// Every card in the activity is named with where it sits ("queen of spades,
+// Your Hand", "queen of spades, Quick Activity"), so a screen reader never
+// hears the same card twice on one page without knowing which is which: the
+// teaching figure above often shows the very same card.
+function Cards({ codes, lang, deckPrefs, className, context }) {
   if (!codes?.length) return null;
   return (
     <span className={className || styles.activityCardRow}>
-      {codes.map(code => <AcademyLessonCard key={code} rank={code[0]} suit={code[1]} lang={lang} {...deckPrefs} />)}
+      {codes.map(code => <AcademyLessonCard key={code} rank={code[0]} suit={code[1]} lang={lang} context={context} {...deckPrefs} />)}
     </span>
   );
 }
@@ -55,17 +59,17 @@ function ScenarioPanel({ scenario, lang, deckPrefs, copy, labelId }) {
       <div className={styles.scenarioCards}>
         {scenario.heroCards?.length > 0 && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.hero}</span>
-          <Cards codes={scenario.heroCards} lang={lang} deckPrefs={deckPrefs} />
+          <Cards codes={scenario.heroCards} lang={lang} deckPrefs={deckPrefs} context={words.hero} />
         </div>}
         {(scenario.board?.length > 0 || scenario.heroCards?.length > 0) && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.board}</span>
           {scenario.board?.length
-            ? <Cards codes={scenario.board} lang={lang} deckPrefs={deckPrefs} />
+            ? <Cards codes={scenario.board} lang={lang} deckPrefs={deckPrefs} context={words.board} />
             : <span className={styles.scenarioEmpty}>{copy.noBoard}</span>}
         </div>}
         {scenario.villainCards?.length > 0 && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.villain}</span>
-          <Cards codes={scenario.villainCards} lang={lang} deckPrefs={deckPrefs} />
+          <Cards codes={scenario.villainCards} lang={lang} deckPrefs={deckPrefs} context={words.villain} />
         </div>}
       </div>
       {scenario.note && <p className={styles.scenarioNote}>{scenario.note}</p>}
@@ -154,7 +158,7 @@ export default function AcademyPageActivity({ activity, deckPrefs = {}, score = 
       {kind === 'order' && <p className={styles.activityHint}>{copy.orderHint}</p>}
       <ScenarioPanel scenario={activity.scenario} lang={activity.lang} deckPrefs={deckPrefs} copy={copy} labelId={baseId + '-spot'} />
       {shownCards.length > 0 && <div className={styles.activityCards}>
-        {shownCards.map(code => <AcademyLessonCard key={code} rank={code[0]} suit={code[1]} lang={activity.lang} {...deckPrefs} />)}
+        {shownCards.map(code => <AcademyLessonCard key={code} rank={code[0]} suit={code[1]} lang={activity.lang} context={copy.title} {...deckPrefs} />)}
       </div>}
 
       {kind === 'order' && <ol className={styles.orderSlots} aria-label={copy.yourOrder} data-activity-order="mine">
@@ -206,7 +210,7 @@ export default function AcademyPageActivity({ activity, deckPrefs = {}, score = 
                 </span>
                 : <span className={styles.activityOptionBody}>
                   <span className={styles.activityOptionText}>{option.label}</span>
-                  <Cards codes={option.cards} lang={activity.lang} deckPrefs={deckPrefs} />
+                  <Cards codes={option.cards} lang={activity.lang} deckPrefs={deckPrefs} context={copy.title} />
                 </span>}
               {verdict && <span className={styles.activityVerdict} aria-hidden={option.card ? 'true' : undefined}>{verdict}</span>}
             </button>

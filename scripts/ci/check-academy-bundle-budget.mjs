@@ -59,9 +59,14 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // language-switch guard, and the certificate page to 286 KB through the shared
 // Academy chunk. Ceilings were raised by the measured remainder plus about
 // 5 KB, as before.
+// 2026-12-11: the course reader rose to 354.3 KB with the read-along marks,
+// the Text Size setting, card names that say where each card sits and Ask
+// About This Page. Ask About This Page, the read-along highlighter and the
+// next-page prefetch were moved out of the first load first (352.4 KB
+// measured after), so the ceiling rises by that 0.4 KB plus about 3 KB.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 352 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
