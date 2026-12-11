@@ -1008,8 +1008,8 @@ const nextConfig = {
     // production". 'wasm-unsafe-eval' lets WebAssembly compile (the OCR and
     // document scanners) without allowing JavaScript eval. accounts.google.com
     // serves Google One Tap's client; us(-assets).i.posthog.com the analytics
-    // loader. Still REPORT-ONLY; the graduation checklist is above enforcedCsp.
-    // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    // loader. ENFORCED since 2026-12-10 (W3-C): see enforcedCsp below for what
+    // was checked. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const scriptSrcDirective = [
       "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
       ...inlineScriptHashes(),
@@ -1033,11 +1033,20 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
+      // script-src and script-src-attr graduated to the ENFORCED header below
+      // (2026-12-10). See enforcedCsp. script-src is STILL written here too,
+      // with the identical value, and that is not a leftover: this header
+      // carries default-src 'self', and a fetch directive a policy omits
+      // falls back to its default-src. Without this line the REPORT-ONLY
+      // policy judged every script by default-src 'self' and reported each
+      // hashed inline script and every listed host on every page load (four
+      // POSTs to /api/security/csp-report per /horses load, which failed
+      // e2e/025-horses-console-phase9.spec.ts "no automatic production
+      // mutations" on 2026-12-11). Both policies must agree on scripts, so
+      // they share one constant. script-src-attr is not repeated: here it
+      // falls back to this script-src, which already refuses inline handlers.
+      // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
       scriptSrcDirective,
-      // Inline event-handler attributes (onerror=, onclick=) are what injected
-      // markup carries. Reported here so every remaining one is named; no
-      // source file writes one (no-inline-event-handler-attributes.law).
-      "script-src-attr 'none'",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -1197,8 +1206,7 @@ const nextConfig = {
     // that never signed in reported zero. The directive goes back only when
     // the signed-in surface is guarded AND measured, not before.
     //
-    // THE CHECKLIST FOR GRADUATING script-src AND script-src-attr HERE
-    // (2026-12-10, W3-C; the move itself is its own stacked pull request).
+    // script-src AND script-src-attr GRADUATE HERE (2026-12-10, W3-C).
     //
     // They are the directives that stop injected script, which is the reason
     // a CSP exists, and they were report-only behind 'unsafe-inline'
@@ -1245,6 +1253,12 @@ const nextConfig = {
     // refusal reports itself; reverting is moving these two lines back.
     // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const enforcedCsp = [
+      scriptSrcDirective,
+      "script-src-attr 'none'",
+      // Workers. With no worker-src here, a worker falls back to the ENFORCED
+      // script-src, which has no blob:, so the OCR scanner's blob worker
+      // (tesseract) would be refused. Same value as the report-only policy.
+      "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
