@@ -34,6 +34,8 @@ import {
   getPhaseById,
 } from '../../content/academy/curriculum.js';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
+import { isPublicLessonTopic, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
+import { topicForLessonId } from '../../content/academy/lessonRegistry.mjs';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../content/academy/lingo.js';
 import {
   BILINGUAL_HAND_RANKINGS,
@@ -591,6 +593,7 @@ export function buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons = {},
       day: meta.day,
       title: meta.title,
       takeaway: firstTakeaway,
+      publicPath: isPublicLessonTopic(topicForLessonId(meta.id)) ? publicLessonPath(topicForLessonId(meta.id)) : null,
     };
   });
 
