@@ -1,6 +1,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import styles from './AskAboutThisPage.module.css';
+import { getLessonMetaById } from '../../../content/academy/curriculum.js';
 
 const JarvisBeginnerTutor = dynamic(() => import('./JarvisBeginnerTutor'), { ssr: false });
 
@@ -11,16 +12,16 @@ export const PAGE_PROMPTS = Object.freeze([
   'What is the #1 beginner mistake here?',
 ]);
 
-/** The phase a Course 1 lesson id belongs to ("lesson-3-2-1" is Phase 3); Course 2 reads as 1. */
+/** The Academy phase a lesson belongs to, from the curriculum; Course 2 reads as 1. */
 export function phaseForLesson(lessonId) {
-  const match = /^lesson-([1-5])-\d+-\d+$/.exec(String(lessonId || ''));
+  const match = /^phase-([1-5])$/.exec(String(getLessonMetaById(lessonId)?.phaseId || ''));
   return match ? Number(match[1]) : 1;
 }
 
 /**
  * "Ask About This Page": on every teaching page of the reader, opens the
- * Academy tutor about exactly this page. The server rebuilds the page from the
- * lesson itself (academyEngine.server.js readerPageContext) and explains it.
+ * Academy tutor about exactly this page. The tutor API rebuilds the page from
+ * the lesson itself on the server and explains it.
  */
 export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTitle }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +31,7 @@ export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTi
   useEffect(() => {
     if (!open) return undefined;
     closeRef.current?.focus();
-    const onKey = (event) => { if (event.key === 'Escape') setOpen(false); };
+    const onKey = (event) => { if (event.key === 'Escape') { setOpen(false); openerRef.current?.focus(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);

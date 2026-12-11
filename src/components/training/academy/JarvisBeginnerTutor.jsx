@@ -189,7 +189,9 @@ export default function JarvisBeginnerTutor({
   pageIndex = null,
   pagePrompts = null,
 }) {
-  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
+  // Asked from one reader page: a focused sheet with no lesson header or topic bar.
+  const compact = Number.isInteger(pageIndex);
+  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey || compact));
   const [showQuickTopics, setShowQuickTopics] = useState(false);
   const toggleRef = useRef(null);
   const [question, setQuestion] = useState('');
@@ -208,18 +210,29 @@ export default function JarvisBeginnerTutor({
 
   // Sync suggested prompts & clear stale messages when navigating across lessons or phases
   useEffect(() => {
-    setSuggested(Array.isArray(pagePrompts) && pagePrompts.length ? pagePrompts : (DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]));
+    setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
     const changed =
       prevContextRef.current.lessonId !== lessonId ||
-      prevContextRef.current.phaseNumber !== phaseNumber ||
-      prevContextRef.current.pageIndex !== pageIndex;
-    prevContextRef.current = { lessonId, phaseNumber, pageIndex };
+      prevContextRef.current.phaseNumber !== phaseNumber;
+    prevContextRef.current = { ...prevContextRef.current, lessonId, phaseNumber };
     if (changed && !autoSubmitKey) {
       setMessages([]);
       setQuestion('');
       setCopiedId(null);
     }
-  }, [lessonId, phaseNumber, pageIndex, pagePrompts, autoSubmitKey]);
+  }, [lessonId, phaseNumber, autoSubmitKey]);
+
+  // A page sheet starts on its own page prompts and a fresh thread when the page changes.
+  useEffect(() => {
+    if (!compact) return;
+    if (Array.isArray(pagePrompts) && pagePrompts.length) setSuggested(pagePrompts);
+    if (prevContextRef.current.pageIndex !== pageIndex) {
+      prevContextRef.current = { ...prevContextRef.current, pageIndex };
+      setMessages([]);
+      setQuestion('');
+      setCopiedId(null);
+    }
+  }, [compact, pageIndex, pagePrompts, lessonId]);
 
   useEffect(() => {
     return () => {
@@ -229,10 +242,13 @@ export default function JarvisBeginnerTutor({
 
   // Auto-scroll chat thread smoothly when new turns appear
   useEffect(() => {
-    if (threadRef.current) {
-      threadRef.current.scrollTop = threadRef.current.scrollHeight;
-    }
-  }, [messages.length, loading]);
+    const thread = threadRef.current;
+    if (!thread) return;
+    // A page answer is read from its first line; a running chat follows its end.
+    const last = compact && !loading ? thread.lastElementChild : null;
+    if (last) thread.scrollTop = Math.max(0, last.offsetTop - thread.offsetTop);
+    else thread.scrollTop = thread.scrollHeight;
+  }, [messages.length, loading, compact]);
 
   async function handleCopyAnswer(rawText, messageId) {
     const cleanText = String(rawText || '').replace(/\*\*/g, '');
@@ -393,13 +409,14 @@ export default function JarvisBeginnerTutor({
         }
       }}
       style={{
-        marginTop: 20,
+        marginTop: compact ? 4 : 20,
         borderRadius: 8,
         background: 'rgba(11, 18, 32, 0.92)',
         border: '1px solid rgba(0, 212, 255, 0.28)',
         overflow: 'hidden',
       }}
     >
+      {!compact && (
       <button
         type="button"
         ref={toggleRef}
@@ -438,9 +455,11 @@ export default function JarvisBeginnerTutor({
         </span>
         {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
       </button>
+      )}
 
       {open && (
         <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
+          {!compact && (<>
           {/* 10 Quick Topics Bar */}
           <div
             style={{
@@ -544,6 +563,7 @@ export default function JarvisBeginnerTutor({
               </div>
             )}
           </div>
+          </>)}
 
           {/* Contextual Suggested Prompts */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

@@ -949,6 +949,30 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_prefs_v1') || '{}').fontSize)).toBe('xl');
   });
 
+  test('Ask About This Page explains the page in a sheet and returns focus when closed', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
+    const course = `${BASE}/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1`;
+    await gotoReady(page, course + '&step=1');
+    await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '1');
+    const ask = page.getByRole('button', { name: 'Ask About This Page', exact: true });
+    await expect(ask).toBeVisible();
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-01-button.png' });
+    const tutorRequest = page.waitForRequest((request) => request.url().endsWith('/api/training/academy/tutor') && request.method() === 'POST');
+    await ask.click();
+    const sheet = page.getByRole('dialog', { name: /Asking About:/ });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Explain this page like I am brand new' }).first().click();
+    const sent = (await tutorRequest).postDataJSON();
+    expect(sent).toMatchObject({ lessonId: 'lesson-1-1-1', pageIndex: 0 });
+    await expect(sheet.getByText(/This Page In Plain Words/)).toBeVisible({ timeout: 20000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-02-sheet.png' });
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(ask).toBeFocused();
+  });
+
   test('Felt Lab teaches a first hand, deals only visible cards and preserves all practice levels', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
