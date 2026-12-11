@@ -203,8 +203,7 @@ test('dynamic Marketplace status and rarity labels use the shared Title Case nor
 });
 
 test('repository title-case enforcement covers Pages Router JavaScript without corrupting numeric suffixes', async () => {
-  // The word rule lives in titleCaseText.mjs, shared with the Academy clip check.
-  const gate = (await read('scripts/ci/check-title-case.mjs')) + (await read('scripts/ci/titleCaseText.mjs'));
+  const gate = await read('scripts/ci/check-title-case.mjs');
 
   assert.match(gate, /const JSX_EXTS = new Set\(\['\.js', '\.jsx', '\.tsx'\]\)/);
   assert.match(

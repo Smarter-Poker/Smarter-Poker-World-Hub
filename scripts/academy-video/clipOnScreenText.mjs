@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { titleCaseText } from '../ci/titleCaseText.mjs';
+import { titleCaseText } from '../ci/check-title-case.mjs';
 import { COURSE1_CLIP_SCRIPTS } from './course1ClipScripts.mjs';
 import { visualTexts } from './course1ClipChecks.mjs';
 

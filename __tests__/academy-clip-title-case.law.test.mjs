@@ -17,7 +17,7 @@ import {
   clipOnScreenStrings, clipTitleCase, clipTitleCaseProblems, reshootOnScreenStrings,
 } from '../scripts/academy-video/clipOnScreenText.mjs';
 import { COURSE1_CLIP_SCRIPTS } from '../scripts/academy-video/course1ClipScripts.mjs';
-import { titleCaseText } from '../scripts/ci/titleCaseText.mjs';
+import { titleCaseText } from '../scripts/ci/check-title-case.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -50,9 +50,8 @@ test('the check refuses sentence case and keeps acronyms, the sum sign and a han
 
 test('check-title-case.mjs runs the clip check beside its page scan, with one shared Title Case rule', () => {
   const gate = readFileSync(join(ROOT, 'scripts/ci/check-title-case.mjs'), 'utf8');
-  assert.match(gate, /import \{ titleCaseText \} from '\.\/titleCaseText\.mjs'/);
+  assert.match(gate, /export function titleCaseText\(/);
+  assert.match(gate, /if \(isMain\) main\(\)\.catch/, 'importing the gate for its rule does not run the page scan');
   assert.match(gate, /new URL\('\.\.\/academy-video\/clipOnScreenText\.mjs', import\.meta\.url\)/);
   assert.match(gate, /offenders\.push\(\.\.\.clipTitleCaseProblems\(\)\)/);
-  // The Vercel upload keeps the shared word rule beside the gate.
-  assert.match(readFileSync(join(ROOT, '.vercelignore'), 'utf8'), /^!\/scripts\/ci\/titleCaseText\.mjs$/m);
 });
