@@ -29,6 +29,27 @@ function serviceClient() {
     return cachedClient;
 }
 
+function formatPreflightSlotLabel(row) {
+    const rawTime = String(row?.scheduled_local_time || '').trim();
+    if (rawTime.startsWith('13:')) return '1:00 PM CT Matinee';
+    if (rawTime.startsWith('20:')) return '8:00 PM CT Nightly';
+    const startMs = Date.parse(row?.start_time || '');
+    if (Number.isFinite(startMs)) {
+        try {
+            const hourText = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                hour: 'numeric',
+                hour12: false,
+            }).format(new Date(startMs));
+            const hour = Number(hourText);
+            if (Number.isFinite(hour) && hour < 17) return '1:00 PM CT Matinee';
+        } catch {
+            // Fall through to default Nightly label.
+        }
+    }
+    return '8:00 PM CT Nightly';
+}
+
 async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET');
@@ -59,10 +80,10 @@ async function handler(req, res) {
             client.rpc('trivia_integrity_review_queue_v1', { p_limit: 50 }),
             client
                 .from('trivia_tournaments')
-                .select('id, lifecycle_state, scheduled_local_date, bracket_capacity')
+                .select('id, lifecycle_state, scheduled_local_date, scheduled_local_time, start_time, bracket_capacity')
                 .in('lifecycle_state', ['scheduled', 'registration', 'live'])
-                .order('scheduled_local_date', { ascending: true })
-                .limit(3),
+                .order('start_time', { ascending: true })
+                .limit(4),
         ]);
 
         const eligibleCount = eligibleRes.error ? null : Number(eligibleRes.count ?? 0);
@@ -72,6 +93,21 @@ async function handler(req, res) {
             flaggedSessions: integrityPayload?.flaggedSessions || integrityPayload?.flagged_sessions || [],
             userAggregates: integrityPayload?.userAggregates || integrityPayload?.user_aggregates || [],
         });
+
+        const upcomingInstances = (!upcomingTourneyRes.error && Array.isArray(upcomingTourneyRes.data))
+            ? upcomingTourneyRes.data.map((row) => ({
+                id: row.id,
+                lifecycleState: row.lifecycle_state,
+                scheduledLocalDate: row.scheduled_local_date || null,
+                scheduledLocalTime: row.scheduled_local_time || null,
+                startTime: row.start_time || null,
+                bracketCapacity: row.bracket_capacity ?? null,
+                slotLabel: formatPreflightSlotLabel(row),
+            }))
+            : [];
+        const upcomingSummary = upcomingInstances
+            .map((item) => `${item.scheduledLocalDate || 'TBD'} ${item.slotLabel} (${item.lifecycleState})`)
+            .join(', ');
 
         const checks = [
             {
@@ -114,11 +150,13 @@ async function handler(req, res) {
             },
             {
                 id: 'upcoming_nightly',
-                label: 'Active/Scheduled Nightly Instance',
-                passed: !upcomingTourneyRes.error && Array.isArray(upcomingTourneyRes.data) && upcomingTourneyRes.data.length > 0,
+                label: 'Active/Scheduled Daily Instances',
+                passed: !upcomingTourneyRes.error && upcomingInstances.length > 0,
                 detail: upcomingTourneyRes.error
                     ? 'Schedule lookup failed'
-                    : `${(upcomingTourneyRes.data || []).length} open/scheduled instance(s)`,
+                    : upcomingInstances.length > 0
+                        ? `${upcomingInstances.length} open/scheduled instance(s): ${upcomingSummary}`
+                        : '0 open/scheduled instance(s)',
             },
         ];
 
@@ -131,6 +169,7 @@ async function handler(req, res) {
             durationMs: Date.now() - startedAt,
             checkedAt: new Date().toISOString(),
             checks,
+            upcomingInstances,
             integrityAnomalies: anomalies,
         });
     } catch (error) {

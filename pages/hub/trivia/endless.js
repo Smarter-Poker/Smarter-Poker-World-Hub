@@ -43,6 +43,7 @@ import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
+import { isTriviaAutoAdvanceEnabled } from '../../../src/hooks/useTriviaPreferenceRuntime';
 import { isRetiredTriviaRunError } from '../../../src/lib/trivia/runRecoveryPolicy.mjs';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
 import { DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
@@ -242,6 +243,8 @@ export default function EndlessModePage() {
     const missesRef = useRef(0);
     const currentIndexRef = useRef(0);
     const answerTimeoutRef = useRef(null); // Cleanup on unmount
+    const shareStatusTimeoutRef = useRef(null);
+    const [shareStatus, setShareStatus] = useState('');
     const isStartingRef = useRef(false); // Prevent double-click race
     // FIX(audit #8): synchronous in-flight lock for paid lifelines. The "used"
     // state flags are set only AFTER the awaited charge, so a double-tap
@@ -477,6 +480,7 @@ export default function EndlessModePage() {
     useEffect(() => {
         return () => {
             if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
+            if (shareStatusTimeoutRef.current) clearTimeout(shareStatusTimeoutRef.current);
         };
     }, []);
 
@@ -1122,9 +1126,10 @@ export default function EndlessModePage() {
             if (v?.runMissLimitReached === true) {
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
                 answerTimeoutRef.current = setTimeout(() => {
+                    answerTimeoutRef.current = null;
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) endRun(operationScope);
                 }, 1000);
-            } else {
+            } else if (isTriviaAutoAdvanceEnabled()) {
                 scheduleAdvance(1000, operationScope);
             }
         } else {
@@ -1142,12 +1147,32 @@ export default function EndlessModePage() {
                 // Third miss: hold the reveal, then settle the run.
                 if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
                 answerTimeoutRef.current = setTimeout(() => {
+                    answerTimeoutRef.current = null;
                     if (accountOperationScopeRef.current.isCurrent(operationScope)) endRun(operationScope);
                 }, 1500);
-            } else {
-                scheduleAdvance(1500, operationScope);
             }
         }
+    }
+
+    function advanceNow(operationScope = accountOperationScopeRef.current.capture()) {
+        if (answerTimeoutRef.current) {
+            clearTimeout(answerTimeoutRef.current);
+            answerTimeoutRef.current = null;
+        }
+        if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
+        if (verdict?.runMissLimitReached === true || missesRef.current >= MAX_MISSES
+            || currentIndexRef.current + 1 >= questions.length) {
+            endRun(operationScope);
+            return;
+        }
+        triviaAudio.questionSpotlightDeal();
+        triggerTriviaHaptic('deal');
+        setCurrentIndex(prev => { const next = prev + 1; currentIndexRef.current = next; return next; });
+        setVerdict(null);
+        trivia.reset();
+        setSkipUsedThisQuestion(false);
+        answerLockRef.current = false;
+        timer.resetTimer();
     }
 
     // Advance to the next question after the reveal, or end the run when the
@@ -1155,7 +1180,11 @@ export default function EndlessModePage() {
     function scheduleAdvance(delayMs, operationScope) {
         if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current);
         answerTimeoutRef.current = setTimeout(() => {
+            answerTimeoutRef.current = null;
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+                return;
+            }
             if (currentIndexRef.current + 1 >= questions.length) {
                 endRun(operationScope);
                 return;
@@ -1169,6 +1198,25 @@ export default function EndlessModePage() {
             answerLockRef.current = false;
             timer.resetTimer();
         }, delayMs);
+    }
+
+    async function handleShareEndlessResult() {
+        const result = await shareResult({
+            mode: 'Endless',
+            score: streak,
+            diamonds: creditedDiamonds,
+        });
+        const statusText = result === 'copied'
+            ? 'Result Copied To Clipboard.'
+            : result === 'shared'
+                ? 'Result Shared.'
+                : 'Clipboard Access Was Unavailable.';
+        setShareStatus(statusText);
+        if (shareStatusTimeoutRef.current) clearTimeout(shareStatusTimeoutRef.current);
+        shareStatusTimeoutRef.current = setTimeout(() => {
+            shareStatusTimeoutRef.current = null;
+            setShareStatus('');
+        }, 3000);
     }
 
     function endRun(operationScope = accountOperationScopeRef.current.capture()) {
@@ -1408,12 +1456,19 @@ export default function EndlessModePage() {
         showSettingsPanel,
         hasBlockingModal: showOutOfDiamonds,
     });
+    const answeredCount = Math.max(sessionAnswersRef.current.length, streak + misses);
+    const endlessRunEndedAfterVerdict = Boolean(
+        verdict?.runMissLimitReached === true
+        || misses >= MAX_MISSES
+        || currentIndex + 1 >= questions.length,
+    );
     useTriviaKeyboardControls({
         enabled: sessionShell.keyboardActive && !isPaused && !showSettingsPanel,
         optionCount: currentQuestion?.options?.length || 0,
         canSelect: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.selectedAnswer === null && !trivia.showResult && !timeoutRetryRequired,
-        canAdvance: false,
+        canAdvance: sessionShell.keyboardActive && !isPaused && !showSettingsPanel && trivia.showResult && !timeoutRetryRequired,
         onSelectOption: gradeAnswer,
+        onAdvance: () => advanceNow(),
     });
 
     const accountBoundaryPending = shouldGateAccountOwnedRender({
@@ -1811,6 +1866,16 @@ export default function EndlessModePage() {
                                             </section>
                                         )}
 
+                                        {trivia.showResult && (
+                                            <button
+                                                type="button"
+                                                className="trivia-challenge-action"
+                                                onClick={() => advanceNow()}
+                                            >
+                                                {endlessRunEndedAfterVerdict ? 'View Run Summary' : 'Next Question'}
+                                            </button>
+                                        )}
+
                                         {trivia.showResult && currentQuestion?.id != null && (
                                             <div className="trivia-challenge-report">
                                                 <ReportQuestionButton
@@ -1882,23 +1947,21 @@ export default function EndlessModePage() {
                                             settlement={settlementResult}
                                             modeLabel="Endless"
                                             correctCount={streak}
-                                            totalQuestions={settlementResult?.total || questions.length}
+                                            totalQuestions={Number.isFinite(settlementResult?.total) ? settlementResult.total : answeredCount}
                                         />
 
                                         <button
                                             type="button"
                                             className="trivia-challenge-action"
-                                            onClick={async () => {
-                                                const result = await shareResult({
-                                                    mode: 'Endless',
-                                                    score: streak,
-                                                    diamonds: creditedDiamonds,
-                                                });
-                                                if (result === 'copied') alert('Result Copied To Clipboard.');
-                                            }}
+                                            onClick={() => void handleShareEndlessResult()}
                                         >
                                             Share Result
                                         </button>
+                                        {shareStatus && (
+                                            <p className="trivia-challenge-note tc-ink--green" role="status" aria-live="polite">
+                                                {shareStatus}
+                                            </p>
+                                        )}
                                     </section>
                                 )}
                             </TriviaConsole>

@@ -39,11 +39,12 @@ import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_ARCADE, TRIVIA_INTRO_ART_DAILY, TRIVIA_INTRO_ART_HISTORY, TRIVIA_INTRO_ART_PRO, TRIVIA_INTRO_ART_RULES } from '../../../src/config/triviaIntroArt.mjs';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
-import DailyTriviaBroadcast, { DailyLeaderboard, DailySettlementReceipt } from '../../../src/components/trivia/daily/DailyTriviaBroadcast';
+import DailyTriviaBroadcast, { DailyLeaderboard } from '../../../src/components/trivia/daily/DailyTriviaBroadcast';
 import NightlyInviteCard from '../../../src/components/trivia/daily/NightlyInviteCard';
 import { projectDailyResume } from '../../../src/components/trivia/daily/dailyTriviaModel.mjs';
 import KnowledgeModeBrief from '../../../src/components/trivia/phase9/KnowledgeModeBrief';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
+// Unified <TriviaResult> renders the authoritative receipt metadata directly,
+// superseding standalone DailySettlementReceipt / Phase9SettlementReceipt cards.
 import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/triviaQuestionLoader';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
@@ -1359,9 +1360,13 @@ export default function TriviaModePage() {
             questions: useServerPayout && Array.isArray(serverResult?.perQuestion)
                 ? questionSet.map(q => {
                     const verdict = serverResult.perQuestion.find(v => v?.questionId === q?.id);
+                    if (!verdict) return q;
+                    const resolvedExplanation = (typeof verdict.explanation === 'string' && verdict.explanation.trim())
+                        ? verdict.explanation
+                        : (q?.explanation ?? null);
                     return Number.isInteger(verdict?.correctDisplayIndex)
-                        ? { ...q, correct_index: verdict.correctDisplayIndex }
-                        : q;
+                        ? { ...q, correct_index: verdict.correctDisplayIndex, explanation: resolvedExplanation }
+                        : (resolvedExplanation !== q?.explanation ? { ...q, explanation: resolvedExplanation } : q);
                 })
                 : questionSet,
             answers: gameResult.answers || [],
@@ -1649,6 +1654,13 @@ export default function TriviaModePage() {
     const isPhase9KnowledgeMode = PHASE9_KNOWLEDGE_MODES.has(mode);
     const dailyCap = DAILY_DIAMOND_CAPS?.[mode];
     const needsDiamonds = typeof error === 'string' && /Diamonds/.test(error);
+    const activeAuthUser = avatarUser || getAuthUser();
+    const playerName = activeAuthUser?.username
+        || activeAuthUser?.display_name
+        || activeAuthUser?.user_metadata?.username
+        || activeAuthUser?.user_metadata?.full_name
+        || activeAuthUser?.email?.split('@')[0]
+        || 'Smarter.Poker Player';
     const backToTrivia = { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') };
     const showPlayAgain = gameState === 'results' && result && (mode === 'arcade' || mode !== 'daily');
 
@@ -2097,6 +2109,10 @@ export default function TriviaModePage() {
                                 voidedCount={result.voidedCount}
                                 verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
                                 receiptMissing={!result.receipt && (mode === 'daily' || isPhase9KnowledgeMode)}
+                                playerName={playerName}
+                                userDiamonds={userId ? userDiamonds : null}
+                                isVip={isVIP}
+                                arcadeTicketCount={arcadeInventory?.freeEntry || 0}
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}

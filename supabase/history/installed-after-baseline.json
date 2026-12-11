@@ -1333,6 +1333,12 @@
       "sha256": "c85fa1d0e973ad240ccfc2d34775d7e2d912cde1c8ed257b8262526565ae9913",
       "installedVersion": "20261211214416",
       "installedName": "academy_study_group_functions"
+    },
+    {
+      "path": "supabase/migrations/20261211232629_trivia_nightly_matinee_hardening_and_noshow_round_scope.sql",
+      "sha256": "f9fb872a514dc04b6b1adb3c135bd5d14c149baa9ee6b11d281f6003d40b0816",
+      "installedVersion": "20261211232629",
+      "installedName": "trivia_nightly_matinee_hardening_and_noshow_round_scope"
     }
   ]
 }

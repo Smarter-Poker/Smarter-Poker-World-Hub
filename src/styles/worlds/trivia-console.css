@@ -839,3 +839,179 @@ body.world-trivia :focus-visible:not(:is(header, nav, footer) *) {
         animation: none;
     }
 }
+
+/* ── Live Gameplay Accessibility: High Contrast & Larger Text ───────────── */
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-mode-page,
+    .strategy-trivia-page,
+    .strategy-trivia,
+    .trivia-challenge-page,
+    .trivia-pvp-page,
+    .trivia-tournaments-page,
+    .trivia-console-standalone,
+    .trivia-console-page
+) {
+    --tc-ink-muted: #f2f7ff;
+    --tc-ink-silver: #f2f7ff;
+    --tc-ink-white: #ffffff;
+    --tc-bevel: #86daff;
+    --tc-border: #86daff;
+    --tc-text: #ffffff;
+    --tc-rule: 2px solid #86daff;
+    --tc-rule-lit: inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+
+html[data-trivia-high-contrast='true'] body.world-trivia :focus-visible:not(:is(header, nav, footer) *) {
+    outline: 3px solid #ffffff !important;
+    outline-offset: 3px;
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-question-text,
+    .trivia-game .question-text,
+    .strategy-trivia .question-text,
+    .trivia-challenge-question,
+    .trivia-pvp-question,
+    .trivia-q-line--setup,
+    .trivia-q-line--prompt,
+    .study-card__question
+) {
+    color: var(--tc-text, #ffffff);
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .tc-copy,
+    .trivia-console-copy,
+    .trivia-explanation-text,
+    .trivia-challenge-explanation p,
+    .coaching-notes__body,
+    .review-explanation,
+    .study-explanation__body
+) {
+    color: #f2f7ff;
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-option-btn,
+    .trivia-answer-option,
+    .strategy-trivia .option,
+    .trivia-pvp-answer,
+    .study-drill__option,
+    .tc-word,
+    .trivia-challenge-action
+) {
+    border-image: none;
+    border: 2px solid var(--tc-border, #86daff);
+    background: #040d18;
+    color: var(--tc-text, #ffffff);
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-option-btn[aria-pressed='true'],
+    .trivia-answer-option.selected,
+    .trivia-answer-option[aria-pressed='true']:not(.correct):not(.wrong),
+    .trivia-pvp-answer[data-selected='true'],
+    .tc-word[aria-pressed='true'],
+    .tc-word[aria-current='true'],
+    .tc-word[aria-selected='true']
+) {
+    border-color: #ffffff;
+    background: #0c4ea9;
+    color: #ffffff;
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-answer-option.correct,
+    .trivia-answer-option[data-correct='true'],
+    .strategy-trivia .option.correct,
+    .study-drill__option--correct
+) {
+    border-color: #4ade80;
+    background: #040d18;
+    color: #ffffff;
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-answer-option.wrong,
+    .trivia-answer-option[data-wrong='true'],
+    .strategy-trivia .option.wrong,
+    .study-drill__option--wrong
+) {
+    border-color: #ff5b6e;
+    background: #040d18;
+    color: #ffffff;
+}
+
+html[data-trivia-high-contrast='true'] :is(
+    .trivia-q-line--board,
+    .trivia-play-topbar__badge,
+    .trivia-challenge-stat
+) {
+    border-image: none;
+    border: 2px solid var(--tc-border, #86daff);
+    background: #040d18;
+}
+
+html[data-trivia-larger-text='true'] :is(
+    .trivia-mode-page,
+    .strategy-trivia-page,
+    .strategy-trivia,
+    .trivia-challenge-page,
+    .trivia-pvp-page,
+    .trivia-tournaments-page,
+    .trivia-console-standalone,
+    .trivia-console-page
+) {
+    font-size: 112.5%;
+}
+
+html[data-trivia-larger-text='true'] :is(
+    .trivia-question-text,
+    .trivia-game .question-text,
+    .strategy-trivia .question-text,
+    .trivia-challenge-question,
+    .trivia-pvp-question,
+    .trivia-q-line--prompt,
+    .study-card__question
+) {
+    font-size: clamp(21px, 5.2cqw, 28px) !important;
+    line-height: 1.45;
+}
+
+html[data-trivia-larger-text='true'] .trivia-q-line--setup {
+    font-size: clamp(18px, 4.6vw, 23px);
+}
+
+html[data-trivia-larger-text='true'] :is(
+    .trivia-option-btn,
+    .trivia-answer-option,
+    .strategy-trivia .option,
+    .trivia-pvp-answer,
+    .study-drill__option
+) {
+    font-size: clamp(17px, 4.1cqw, 21px);
+    line-height: 1.45;
+}
+
+html[data-trivia-larger-text='true'] :is(
+    .tc-copy,
+    .trivia-console-copy,
+    .trivia-explanation-text,
+    .trivia-challenge-explanation p,
+    .coaching-notes__body,
+    .review-explanation,
+    .study-explanation__body,
+    .tc-row__label,
+    .tc-row__value
+) {
+    font-size: clamp(16px, 3.9cqw, 20px);
+    line-height: 1.6;
+}
+
+html[data-trivia-larger-text='true'] :is(
+    .tc-word,
+    .trivia-challenge-action
+) {
+    font-size: max(16px, 3.2cqw);
+}

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaFormulaPill from './TriviaFormulaPill';
+import ReportQuestionButton from './ReportQuestionButton';
 import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { useAvatar } from '../../contexts/AvatarContext';
-import { authedFetch } from '../../lib/authUtils';
-import { resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
+import { authedFetch, getAccessToken } from '../../lib/authUtils';
+import { isValidTriviaUuid, resolveTrainingSpotForCategory } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import {
     buildStudyMissDrillHref,
     loadStudyBookmarks,
@@ -380,6 +381,14 @@ export default function PostSettlementReviewDrawer({
                                         >
                                             {copiedSpotId === (item.questionId || String(item.position ?? '')) ? 'Spot Copied' : 'Share This Poker Spot'}
                                         </button>
+                                    ) : null}
+                                    {user?.id && isValidTriviaUuid(item.questionId) ? (
+                                        <ReportQuestionButton
+                                            questionId={item.questionId}
+                                            sessionId={isValidTriviaUuid(sessionId) ? sessionId : undefined}
+                                            accountId={user.id}
+                                            userToken={getAccessToken()}
+                                        />
                                     ) : null}
                                 </div>
                                 <Link

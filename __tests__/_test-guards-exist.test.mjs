@@ -1532,6 +1532,8 @@ import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
+// 2026-12-11: Deep-dive 100% Trivia QA audit, 1 PM Matinee parity, validator/curation gates, live a11y, Lobby discovery & Club Nights hardening laws.
+import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

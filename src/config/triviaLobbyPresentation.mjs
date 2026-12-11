@@ -18,7 +18,7 @@ export const TRIVIA_LOBBY_MODE_IDS = Object.freeze([
 
 const CAPTIONS = Object.freeze({
   pvp: 'Head-To-Head Trivia',
-  tournaments: 'Nightly Trivia Competition',
+  tournaments: '1 PM & 8 PM CT Brackets',
   gto: 'Game Theory Decisions',
   mtt: 'Tournament Decisions',
   cash: 'Deep Stack Decisions',
@@ -42,6 +42,20 @@ export const TRIVIA_LOBBY_CARDS = Object.freeze(TRIVIA_LOBBY_MODE_IDS.map((id) =
     imageWidth: id === 'history' ? 768 : 960,
     imageHeight: id === 'history' ? 512 : 640,
     fallbackImage: mode.image,
+  });
+}));
+
+// Additional playable modes exposed directly on the main lobby outside the 12-card chrome gallery.
+export const TRIVIA_LOBBY_EXTRA_MODE_IDS = Object.freeze(['arcade', 'mixed']);
+
+export const TRIVIA_LOBBY_EXTRA_MODES = Object.freeze(TRIVIA_LOBBY_EXTRA_MODE_IDS.map((id) => {
+  const mode = TRIVIA_MODE_BY_ID[id];
+  return Object.freeze({
+    ...mode,
+    displayName: mode.name,
+    caption: id === 'arcade'
+      ? '20 Questions In 3 Minutes, Cash Out After 6 Correct'
+      : 'Seven Poker Categories Rotating Every Question',
   });
 }));
 

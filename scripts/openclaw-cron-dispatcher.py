@@ -1121,9 +1121,10 @@ def active_flag_gated_crons():
 # trivia_competitive_cutover_status_v1; never mutates DB state and never blocks
 # the primary nightly tick if transient network errors occur.
 TRIVIA_NIGHTLY_PREFLIGHT_HOUR_CT = 19
+TRIVIA_NIGHTLY_PREFLIGHT_HOURS_CT = (12, 19)  # 12:00 PM CT (Matinee) and 7:00 PM CT (Nightly)
 TRIVIA_NIGHTLY_PREFLIGHT_MINUTE_MAX = 4
 TRIVIA_NIGHTLY_PREFLIGHT_TREASURY_WARN = 6000
-_trivia_preflight_state = {'consec_fail': 0, 'alert_sent': False, 'last_date': None}
+_trivia_preflight_state = {'consec_fail': 0, 'alert_sent': False, 'last_date': None, 'last_slot': None}
 
 
 def _chicago_local_now(now_utc=None):
@@ -1170,13 +1171,15 @@ def evaluate_trivia_nightly_preflight(tournament_health, ledger_health, cutover_
 
 
 def _trivia_nightly_preflight_readiness(now_utc=None):
-    """Run non-destructive 7:00 PM CT pre-flight check once per Chicago evening."""
+    """Run non-destructive pre-flight check once per Chicago slot (12:00 PM CT Matinee and 7:00 PM CT Nightly)."""
     local_dt = _chicago_local_now(now_utc)
-    if local_dt.hour != TRIVIA_NIGHTLY_PREFLIGHT_HOUR_CT or local_dt.minute > TRIVIA_NIGHTLY_PREFLIGHT_MINUTE_MAX:
+    if local_dt.hour not in TRIVIA_NIGHTLY_PREFLIGHT_HOURS_CT or local_dt.minute > TRIVIA_NIGHTLY_PREFLIGHT_MINUTE_MAX:
         return None
     local_date = local_dt.date().isoformat()
-    if _trivia_preflight_state.get('last_date') == local_date:
+    slot_key = f'{local_date}-{local_dt.hour:02d}'
+    if _trivia_preflight_state.get('last_slot') == slot_key:
         return None
+    slot_label = '12:00 PM CT Matinee' if local_dt.hour == 12 else '7:00 PM CT Nightly'
     sb_url = os.environ.get('NEXT_PUBLIC_SUPABASE_URL', '').rstrip('/')
     sb_key = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
     if not sb_url or not sb_key:
@@ -1199,14 +1202,16 @@ def _trivia_nightly_preflight_readiness(now_utc=None):
             return None
         report = evaluate_trivia_nightly_preflight(t_resp.json(), l_resp.json(), c_resp.json())
         report['local_date'] = local_date
+        report['preflight_slot'] = slot_key
         _trivia_preflight_state['last_date'] = local_date
+        _trivia_preflight_state['last_slot'] = slot_key
         log_line = '[trivia-nightly-preflight] ' + json.dumps(report, sort_keys=True, separators=(',', ':'))
         if report['status'] == 'fail':
             log.error(log_line)
             _trivia_preflight_state['consec_fail'] = int(_trivia_preflight_state.get('consec_fail', 0)) + 1
             _trivia_preflight_state['alert_sent'] = _alert(
                 _trivia_preflight_state,
-                f"Trivia 7:00 PM CT pre-flight FAILED ({local_date}): {'; '.join(report['failures'])}",
+                f"Trivia {slot_label} pre-flight FAILED ({local_date}): {'; '.join(report['failures'])}",
             )
         elif report['status'] == 'warning':
             log.warning(log_line)
@@ -1214,7 +1219,7 @@ def _trivia_nightly_preflight_readiness(now_utc=None):
         else:
             log.info(log_line)
             if _trivia_preflight_state.get('alert_sent'):
-                _alert(_trivia_preflight_state, f'Trivia 7:00 PM CT pre-flight READY ({local_date})', recovery=True)
+                _alert(_trivia_preflight_state, f'Trivia {slot_label} pre-flight READY ({local_date})', recovery=True)
             _trivia_preflight_state['consec_fail'] = 0
             _trivia_preflight_state['alert_sent'] = False
         _alert_flush(_trivia_preflight_state)
@@ -1224,24 +1229,29 @@ def _trivia_nightly_preflight_readiness(now_utc=None):
         return None
 
 
-# ─── Wave 2 Track 4 (2026-11-24): 7:45 PM CT nightly reminder dispatch ───────
-# Idempotently dispatches in-app reminders for opted-in players during the
-# 19:40-19:59 America/Chicago pre-start window (20 min before 8:00 PM CT).
+# ─── Wave 2 Track 4 (2026-11-24): Pre-start reminder dispatch (Matinee + Nightly) ───
+# Idempotently dispatches in-app & push reminders for opted-in players during
+# BOTH the 12:40-12:59 CT (20 min before 1:00 PM CT Matinee) AND 19:40-19:59 CT
+# (20 min before 8:00 PM CT Nightly) America/Chicago pre-start windows.
 # Calls trivia_dispatch_nightly_reminders_v1 (FOR UPDATE SKIP LOCKED + stamps
 # notified_at) inside a non-fatal try/except so it NEVER blocks or interferes
 # with nightly tournament lifecycle advancement.
 TRIVIA_NIGHTLY_REMINDER_HOUR_CT = 19
 TRIVIA_NIGHTLY_REMINDER_MINUTE_MIN = 40
 TRIVIA_NIGHTLY_REMINDER_MINUTE_MAX = 59
+TRIVIA_NIGHTLY_REMINDER_WINDOWS_CT = (
+    (12, 40, 59),  # 12:40-12:59 CT before 1:00 PM CT Matinee
+    (19, 40, 59),  # 19:40-19:59 CT before 8:00 PM CT Nightly
+)
 TRIVIA_NIGHTLY_REMINDER_WINDOW_MINUTES = 20
 
 
 def is_trivia_nightly_reminder_window(now_utc=None):
-    """Return True during the 19:40-19:59 America/Chicago pre-start reminder window."""
+    """Return True during the 12:40-12:59 CT (Matinee) or 19:40-19:59 CT (Nightly) pre-start reminder windows."""
     local_dt = _chicago_local_now(now_utc)
-    return (
-        local_dt.hour == TRIVIA_NIGHTLY_REMINDER_HOUR_CT
-        and TRIVIA_NIGHTLY_REMINDER_MINUTE_MIN <= local_dt.minute <= TRIVIA_NIGHTLY_REMINDER_MINUTE_MAX
+    return any(
+        local_dt.hour == hour and minute_min <= local_dt.minute <= minute_max
+        for hour, minute_min, minute_max in TRIVIA_NIGHTLY_REMINDER_WINDOWS_CT
     )
 
 
@@ -1662,6 +1672,7 @@ def _trivia_nightly_sync_and_broadcast_transitions(tick_payload=None):
                     f'{sb_url}/rest/v1/trivia_tournaments',
                     params={
                         'schedule_kind': 'eq.public_nightly',
+                        'lifecycle_state': 'in.(held,live,settling,settled)',
                         'select': 'id,lifecycle_state,current_round',
                         'order': 'start_time.desc',
                         'limit': '4',
