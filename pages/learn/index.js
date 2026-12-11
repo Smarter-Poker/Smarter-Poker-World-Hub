@@ -204,6 +204,7 @@ export default function LearnIndex({ count, groups }) {
             <h2 style={styles.h2}>Explore All Smarter.Poker Strategy &amp; Authority Hubs</h2>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
               <Link href="/hub/poker-academy" style={styles.tocLink}>Free 100-Lesson Poker Academy</Link>
+              <Link href="/hub/poker-academy/lessons" style={styles.tocLink}>How To Play Poker: 20 Free Beginner Lessons</Link>
               <Link href="/hub/training/academy/felt-lab" style={styles.tocLink}>The Felt Lab Practice Table</Link>
               <Link href="/learn/hands" style={styles.tocLink}>169 Starting Hand Encyclopedia</Link>
               <Link href="/learn/matchups" style={styles.tocLink}>25 Canonical All-In Hand Matchups</Link>

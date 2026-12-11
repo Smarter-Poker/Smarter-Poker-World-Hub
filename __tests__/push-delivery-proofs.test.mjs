@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
+import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
 
 function load(path, modules) {
@@ -169,6 +170,7 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/push-digest.mjs': pushDigest,
     });
     const run = async () => {
         state.slot = false;

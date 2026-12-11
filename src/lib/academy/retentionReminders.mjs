@@ -9,10 +9,14 @@
  * scheduled trigger).
  *
  * WHO IS REMINDED
- *   A player with an Academy enrollment who has not graduated, has not studied
- *   today, studied within the last REVIEW_RECENCY_DAYS days, and either
+ *   A player with an Academy enrollment who has not studied today, studied
+ *   within the last REVIEW_RECENCY_DAYS days, and either
  *     (a) holds a streak that ends tonight, or
  *     (b) has Mistake Vault review cards due.
+ *   A graduate is reminded only about (b): spaced review keeps running after
+ *   graduation (a missed spot comes back a day, then a week later), so a
+ *   graduate with due cards gets the review reminder, never a streak or
+ *   return nudge.
  *
  * THE ACADEMY DAY IS AMERICA/CHICAGO. academyEngine.server.js stamps
  * academy_enrollments.last_activity_date and rolls the streak on that calendar
@@ -346,19 +350,20 @@ export function selectAcademyReminders({
     if (!userId || seen.has(userId)) continue;
     seen.add(userId);
 
-    if (row.graduated_at) { skipped.graduated += 1; continue; }
+    const graduate = Boolean(row.graduated_at);
     const last = dateOnly(row.last_activity_date);
     if (last && last >= today) { skipped.studied_today += 1; continue; }
     const daysAway = last ? daysBetween(last, today) : NaN;
     const nextCourseHref = deriveCourseHrefForRow(row, userId, nextCourseHrefs);
     // Partway through (a course to return to) and away exactly 3, 7 or 14 days.
-    const resumeDay = RESUME_NUDGE_DAYS.includes(daysAway) && isValidCourseHref(nextCourseHref);
+    const resumeDay = !graduate && RESUME_NUDGE_DAYS.includes(daysAway) && isValidCourseHref(nextCourseHref);
     const recent = Boolean(last) && last >= oldestActivity;
-    if (!recent && !resumeDay) { skipped.inactive += 1; continue; }
+    if (!recent && !resumeDay) { (graduate ? (skipped.graduated += 1) : (skipped.inactive += 1)); continue; }
 
-    const streakAtRisk = recent && streakEndsTonight(row, today);
+    const streakAtRisk = !graduate && recent && streakEndsTonight(row, today);
     const dueCount = recent ? (dueCounts.get(userId) || 0) : 0;
     const resume = !streakAtRisk && dueCount === 0 && resumeDay;
+    if (graduate && dueCount === 0) { skipped.graduated += 1; continue; }
     if (!streakAtRisk && dueCount === 0 && !resume) { skipped.nothing_due += 1; continue; }
 
     if (reminded.has(userId)) { skipped.already_reminded += 1; continue; }
