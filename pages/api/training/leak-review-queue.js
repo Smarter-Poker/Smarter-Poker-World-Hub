@@ -19,6 +19,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { computeSm2LeakSchedule } from '../../../src/lib/training/sm2LeakQueue.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
     const gameIdFilter = sanitizeParam(req.query.gameId, 64) || null;
     const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
 
-    let query = supabase
+    let query = callerSupabase(req)
       .from('training_answers')
       .select('game_id, question_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, evidence_metadata, answered_at')
       .eq('user_id', userId)
@@ -74,7 +75,7 @@ export default async function handler(req, res) {
 
     const [answersRes, bridgeRes] = await Promise.all([
       query,
-      supabase
+      callerSupabase(req)
         .from('training_tool_records')
         .select('record_key, data, updated_at')
         .eq('user_id', userId)

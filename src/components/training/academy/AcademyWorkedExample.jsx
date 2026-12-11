@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import lessonVideoClips from '../../../content/academy/lessonVideos.json';
 import { withClipLessonIds } from '../../../content/academy/lessonVideoLessons.mjs';
+import { clipHasSpanishCaptions } from '../../../content/academy/englishOnlyClips.mjs';
 import {
   getClipAssetUrl,
   getWatchedVideoSlugs,
@@ -27,7 +28,10 @@ export function workedExampleMedia(clip, titleEs) {
     title: { en: clip.title, ...(titleEs ? { es: titleEs } : {}) },
     src: getClipAssetUrl(clip.slug, 'mp4'),
     poster: getClipAssetUrl(clip.slug, 'webp'),
-    captions: { en: getClipAssetUrl(clip.slug, 'vtt'), es: getClipAssetUrl(clip.slug, 'es.vtt') },
+    // A re-made clip has English captions only (englishOnlyClips.mjs); the player then shows English.
+    captions: clipHasSpanishCaptions(clip.slug)
+      ? { en: getClipAssetUrl(clip.slug, 'vtt'), es: getClipAssetUrl(clip.slug, 'es.vtt') }
+      : { en: getClipAssetUrl(clip.slug, 'vtt') },
     transcript: { en: clip.transcript },
   };
 }

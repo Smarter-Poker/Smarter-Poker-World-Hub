@@ -185,8 +185,13 @@ export default function JarvisBeginnerTutor({
   initialPrompt = '',
   autoSubmitKey = null,
   defaultOpen = false,
+  // Asked from one reader page: the server explains that page.
+  pageIndex = null,
+  pagePrompts = null,
 }) {
-  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
+  // Asked from one reader page: a focused sheet with no lesson header or topic bar.
+  const compact = Number.isInteger(pageIndex);
+  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey || compact));
   const [showQuickTopics, setShowQuickTopics] = useState(false);
   const toggleRef = useRef(null);
   const [question, setQuestion] = useState('');
@@ -200,7 +205,7 @@ export default function JarvisBeginnerTutor({
   const threadRef = useRef(null);
   const msgCounterRef = useRef(0);
   const reqSeqRef = useRef(0);
-  const prevContextRef = useRef({ lessonId, phaseNumber });
+  const prevContextRef = useRef({ lessonId, phaseNumber, pageIndex });
   const lastAutoSubmitKeyRef = useRef(null);
 
   // Sync suggested prompts & clear stale messages when navigating across lessons or phases
@@ -209,13 +214,25 @@ export default function JarvisBeginnerTutor({
     const changed =
       prevContextRef.current.lessonId !== lessonId ||
       prevContextRef.current.phaseNumber !== phaseNumber;
-    prevContextRef.current = { lessonId, phaseNumber };
+    prevContextRef.current = { ...prevContextRef.current, lessonId, phaseNumber };
     if (changed && !autoSubmitKey) {
       setMessages([]);
       setQuestion('');
       setCopiedId(null);
     }
   }, [lessonId, phaseNumber, autoSubmitKey]);
+
+  // A page sheet starts on its own page prompts and a fresh thread when the page changes.
+  useEffect(() => {
+    if (!compact) return;
+    if (Array.isArray(pagePrompts) && pagePrompts.length) setSuggested(pagePrompts);
+    if (prevContextRef.current.pageIndex !== pageIndex) {
+      prevContextRef.current = { ...prevContextRef.current, pageIndex };
+      setMessages([]);
+      setQuestion('');
+      setCopiedId(null);
+    }
+  }, [compact, pageIndex, pagePrompts, lessonId]);
 
   useEffect(() => {
     return () => {
@@ -225,10 +242,13 @@ export default function JarvisBeginnerTutor({
 
   // Auto-scroll chat thread smoothly when new turns appear
   useEffect(() => {
-    if (threadRef.current) {
-      threadRef.current.scrollTop = threadRef.current.scrollHeight;
-    }
-  }, [messages.length, loading]);
+    const thread = threadRef.current;
+    if (!thread) return;
+    // A page answer is read from its first line; a running chat follows its end.
+    const last = compact && !loading ? thread.lastElementChild : null;
+    if (last) thread.scrollTop = Math.max(0, last.offsetTop - thread.offsetTop);
+    else thread.scrollTop = thread.scrollHeight;
+  }, [messages.length, loading, compact]);
 
   async function handleCopyAnswer(rawText, messageId) {
     const cleanText = String(rawText || '').replace(/\*\*/g, '');
@@ -278,7 +298,7 @@ export default function JarvisBeginnerTutor({
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack }),
+        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack, ...(Number.isInteger(pageIndex) ? { pageIndex } : {}) }),
       });
       let data = null;
       try {
@@ -389,13 +409,14 @@ export default function JarvisBeginnerTutor({
         }
       }}
       style={{
-        marginTop: 20,
+        marginTop: compact ? 4 : 20,
         borderRadius: 8,
         background: 'rgba(11, 18, 32, 0.92)',
         border: '1px solid rgba(0, 212, 255, 0.28)',
         overflow: 'hidden',
       }}
     >
+      {!compact && (
       <button
         type="button"
         ref={toggleRef}
@@ -434,9 +455,11 @@ export default function JarvisBeginnerTutor({
         </span>
         {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
       </button>
+      )}
 
       {open && (
         <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
+          {!compact && (<>
           {/* 10 Quick Topics Bar */}
           <div
             style={{
@@ -540,6 +563,7 @@ export default function JarvisBeginnerTutor({
               </div>
             )}
           </div>
+          </>)}
 
           {/* Contextual Suggested Prompts */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

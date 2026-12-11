@@ -13,10 +13,19 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { readLeakStatsAggregate } from '../../../src/lib/personal-assistant/leakStats';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
+let _testClient = null;
 export function _setSupabaseForTesting(client) {
     _supabase = client;
+    _testClient = client;
+}
+
+// The caller's own rows (assistant stats, Sandbox sessions, Club Arena hand
+// facts) are read as the caller, so row-level security applies (2026-12-10).
+function readerDb(req) {
+    return _testClient || callerSupabase(req);
 }
 
 function getSupabase() {
@@ -188,22 +197,22 @@ export default async function handler(req, res) {
       // stored hand total only for Club Arena scans, whose unique-hand count is
       // deliberately persisted by the deterministic audit endpoint.
       const [storedRes, sandboxRes, leakStats, clubHandsRes, formatCounts, aggressionFactor] = await Promise.all([
-        getSupabase()
+        readerDb(req)
           .from('user_assistant_stats')
           .select('sandbox_sessions_count, total_sessions_reviewed, total_hands_analyzed')
           .eq('user_id', userId)
           .maybeSingle(),
-        getSupabase()
+        readerDb(req)
           .from('sandbox_sessions')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', userId),
         getLeakStats(userId),
-        getSupabase()
+        readerDb(req)
           .from('ca_hand_facts')
           .select('hand_id', { count: 'exact', head: true })
           .eq('user_id', userId),
-        readClubArenaFormatCounts(getSupabase(), userId),
-        readClubArenaAggressionFactor(getSupabase(), userId),
+        readClubArenaFormatCounts(readerDb(req), userId),
+        readClubArenaAggressionFactor(readerDb(req), userId),
       ]);
 
       const stored = storedRes?.data || null;

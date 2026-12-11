@@ -4,18 +4,16 @@
     "code": "V01",
     "lane": 1,
     "category": "Academy Intros & Graduation",
-    "title": "Welcome To Zero-To-Hero: Winning Poker In 30 Days",
+    "title": "Welcome To Zero-To-Hero: Learn Poker In 30 Days",
     "subtitle": "Smarter.Poker Academy \u00b7 Official Overview",
     "seconds": 33,
     "transcript": [
-      "Never Played A Hand Of Poker In Your Life? Welcome To The Smarter.Poker",
-      "Zero-To-Hero Academy, Built To Take Complete Beginners To Confident Winning",
-      "Players In Thirty Days.",
-      "Across Five Structured Phases, One Hundred Bite-Sized Lessons, Eight",
-      "Interactive Mini-Labs, And Our Training Wheels Practice Table, You Learn By",
-      "Actually Playing.",
-      "Pass Each Phase Boss Exam, Earn Your Verified Graduate Diploma, And Carry",
-      "Your Deck Straight Into Twenty Guided Play-Credit Hands In Kings Club!"
+      "Never Played A Hand Of Poker? Welcome To The Smarter.Poker Zero-To-Hero Academy.",
+      "It Is Built To Take Complete Beginners To Confident, Well-Prepared Players.",
+      "Five Phases And One Hundred Short Lessons Teach One Idea At A Time Over Thirty Days.",
+      "Hands-On Labs And The Felt Lab Practice Table Let You Learn By Actually Playing.",
+      "Pass Each Phase Exam, Earn Your Certificate, And Practice With Play Credits Only.",
+      "No Course Can Promise Profit, But Every Lesson Makes Your Next Decision Clearer."
     ]
   },
   {
@@ -245,14 +243,14 @@
     "lane": 4,
     "category": "Live Cardroom & Dealer Guides",
     "title": "Know Your Game: Omaha's Two-Card Rule",
-    "subtitle": "Live Cardroom Guide \u00b7 Hold\u2019em Or Omaha",
-    "seconds": 21,
+    "subtitle": "Graduate Bonus \u00b7 PLO Trap Lab",
+    "seconds": 26,
     "transcript": [
-      "In Pot-Limit Omaha, You Receive Four Hole Cards And Must Use Exactly Two",
-      "From Your Hand Plus Three From The Board. One Spade In Hand Never Makes A",
-      "Flush!",
-      "Swap The King Of Diamonds For The King Of Spades. Now Ace-King Of Spades",
-      "Pairs With Three Board Spades To Form The Unbeatable Nut Flush!"
+      "In Pot-Limit Omaha You Get Four Private Cards And Must Use Exactly Two Of Them.",
+      "Your Hand Is Two Cards From Your Hand Plus Three From The Board.",
+      "The Board Has Three Spades, But You Hold Only One. One Spade Never Makes A Flush.",
+      "Swap The King Of Diamonds For The King Of Spades. Now You Use Exactly Two Spades.",
+      "With Three Board Spades, Ace-King Of Spades Makes The Best Possible Flush."
     ]
   },
   {
@@ -352,12 +350,14 @@
     "category": "Interactive Mini-Lab Quick-Starts",
     "title": "Floor Director Quiz: Silent 100 Chip Facing A 10 Bet!",
     "subtitle": "Interactive Mini-Lab \u00b7 Live Casino Rulings",
-    "seconds": 19,
+    "seconds": 27,
     "transcript": [
-      "Facing A Ten-Chip Bet, A Player Quietly Drops A Single Black One-Hundred",
-      "Chip Across The Line Without Saying A Word. Call Or Raise?",
-      "Official Floor Ruling: Call Ten! One Oversized Chip Without A Verbal Raise",
-      "Is Always A Call. Test Ten Real Casino Rulings Free In Academy!"
+      "Facing A Ten-Chip Bet, A Player Silently Puts A Single One-Hundred Chip Across The Line.",
+      "Is That A Call Or A Raise?",
+      "In Most Rooms, One Silent Oversized Chip Is A Call, And The Dealer Returns Ninety.",
+      "When Nobody Has Bet Yet, One Silent Chip Is A Bet Of Its Full Value.",
+      "To Raise, Say Raise To And The Total Before The Chip Leaves Your Hand.",
+      "Test Ten Real Floor Rulings Free In The Academy Lab."
     ]
   },
   {

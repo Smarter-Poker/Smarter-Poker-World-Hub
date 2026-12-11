@@ -28,6 +28,7 @@ import {
     RFI, RFI_20BB, RFI_50BB, RFI_200BB,
     BB_DEFENSE, THREE_BET,
 } from '../../../src/config/solverRanges';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ── Lazy Supabase getter ─────────────────────────────────────────────────────
 let _supabase = null;
@@ -88,8 +89,8 @@ function rangeLabLevelForRfiPosition(position) {
 }
 
 // ── Weakness analysis (deterministic — analyzes real session history) ────────
-async function fetchWeakSpots(userId) {
-    const { data: sessions, error } = await getSupabase()
+async function fetchWeakSpots(userId, db) {
+    const { data: sessions, error } = await db
         .from('training_sessions')
         .select('position_stats, classification_counts, hand_history, attempt_id, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only)')
         .eq('user_id', userId)
@@ -206,7 +207,7 @@ export default async function handler(req, res) {
         try {
             const userId = _authUser.id; // Trust JWT, not body
 
-            const weakSpots = await fetchWeakSpots(userId);
+            const weakSpots = await fetchWeakSpots(userId, callerSupabase(req));
 
             if (!weakSpots || weakSpots.length === 0) {
                 return res.status(200).json({
