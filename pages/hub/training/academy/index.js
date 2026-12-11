@@ -751,7 +751,7 @@ function AcademyForReader({
     setSavingOfflinePhaseId(phaseId);
     try {
       const lessonsMap = await loadPhaseLessons(phaseId);
-      const saved = await savePhasePackOffline(phaseId, lessonsMap);
+      const saved = await savePhasePackOffline(phaseId, lessonsMap, { lang: courseLang });
       if (saved) {
         void listVerifiedOfflinePhases().then(setCachedPhases);
         const phaseVideoSlug = PHASE_KICKOFF_VIDEO_SLUGS[phaseNumber];
@@ -770,7 +770,7 @@ function AcademyForReader({
     } finally {
       setSavingOfflinePhaseId(null);
     }
-  }, [savingOfflinePhaseId]);
+  }, [savingOfflinePhaseId, courseLang]);
 
   function handleSelectDailyPace(paceId) {
     if (!DAILY_PACE_OPTIONS.some((opt) => opt.id === paceId)) return;

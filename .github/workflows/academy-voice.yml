@@ -244,3 +244,13 @@ jobs:
 
       - name: HEAD every recording
         run: node scripts/academy-voice/planNarration.mjs --verify
+
+      # Superseded recordings (unreferenced and older than the browser cache
+      # window) are removed only on main, after every referenced recording
+      # has answered. scripts/academy-voice/pruneNarration.mjs says why.
+      - name: Remove superseded recordings
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/academy-voice/pruneNarration.mjs --apply
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
