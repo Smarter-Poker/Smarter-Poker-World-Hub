@@ -32,6 +32,9 @@
  * ===========================================================================
  */
 
+import { COURSE1_LESSON_CLIP_SCRIPTS } from './course1ClipScriptsLessons.mjs';
+import { COURSE1_BONUS_CLIP_SCRIPTS, COURSE1_FOUNDATION_CLIP_SCRIPTS } from './course1ClipScriptsLibrary.mjs';
+
 const frame = (step, visuals, cues) => ({ step, visuals, cues });
 
 // Every table starts each seat with 200 chips (a table may set `start`). A
@@ -42,7 +45,8 @@ const frame = (step, visuals, cues) => ({ step, visuals, cues });
 // stack and its bet can never disagree on screen again.
 const seat = (tag, name, extra = {}) => ({ tag, name, chips: 200, ...extra });
 
-export const COURSE1_CLIP_SCRIPTS = Object.freeze({
+/** The fourteen clips re-made after the 2026-12-10 audit (R1 to R14). */
+export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
   'your-turn': {
     kind: 'lesson',
     audit: 'R1',
@@ -640,6 +644,28 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
     ],
   },
 });
+
+/**
+ * Every Course 1 clip the Academy shows, all drawn, narrated and published by
+ * this pipeline: the fourteen audit re-makes above and the fifty-four clips
+ * moved in-house on 2026-12-11 (course1ClipScriptsLessons.mjs,
+ * course1ClipScriptsLibrary.mjs).
+ */
+export const COURSE1_CLIP_SCRIPTS = Object.freeze({
+  ...COURSE1_AUDIT_CLIP_SCRIPTS,
+  ...COURSE1_LESSON_CLIP_SCRIPTS,
+  ...COURSE1_BONUS_CLIP_SCRIPTS,
+  ...COURSE1_FOUNDATION_CLIP_SCRIPTS,
+});
+
+/**
+ * The public file name of a clip. It is the script's key, except where a
+ * worked-example clip and a card clip share a name in their two folders
+ * (clips/best-five.mp4 and foundations/best-five.mp4): then `file` names it.
+ */
+export function clipFile(slug) {
+  return COURSE1_CLIP_SCRIPTS[slug]?.file || slug;
+}
 
 /** Slugs of the re-made clips by kind. */
 export const COURSE1_CLIP_SLUGS = Object.freeze(Object.keys(COURSE1_CLIP_SCRIPTS));

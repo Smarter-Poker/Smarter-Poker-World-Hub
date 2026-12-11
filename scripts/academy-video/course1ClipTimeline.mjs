@@ -107,6 +107,22 @@ export function clipVtt(timeline) {
   return `WEBVTT\n\n${body}\n`;
 }
 
+/**
+ * A published caption track moved onto a new recording: every cue keeps its
+ * words and line breaks exactly and takes the timing of the same cue in
+ * `timeline`. Used for a clip whose English words did not change when it was
+ * moved in-house, so its Spanish track still translates it cue for cue; no
+ * Spanish word is written or edited here. Throws when the cue counts differ.
+ */
+export function retimeVtt(vtt, timeline) {
+  const blocks = String(vtt).trim().split(/\r?\n\s*\r?\n/).slice(1)
+    .map((block) => block.split(/\r?\n/).filter((line) => !/-->/.test(line) && !/^\d+$/.test(line.trim())))
+    .filter((lines) => lines.join('').trim());
+  if (blocks.length !== timeline.cues.length) throw new Error(`the track has ${blocks.length} cues but the recording has ${timeline.cues.length}`);
+  const body = timeline.cues.map((cue, i) => `${stamp(cue.start)} --> ${stamp(cue.end)}\n${blocks[i].join('\n')}`).join('\n\n');
+  return `WEBVTT\n\n${body}\n`;
+}
+
 /** The words of a WebVTT file, cue by cue (wrapped lines joined with a space). */
 export function vttCueTexts(vtt) {
   return String(vtt).trim().split(/\r?\n\s*\r?\n/).slice(1)
