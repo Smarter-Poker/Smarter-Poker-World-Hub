@@ -49,14 +49,20 @@ test.describe('Poker Academy On Phones (iPhone WebKit And Pixel Chromium Emulati
     expect(browserName).toBe(expected.engine);
     await go(page, `${BASE}/hub/training/academy`);
     const env = await page.evaluate(() => ({
-      touch: navigator.maxTouchPoints > 0 && 'ontouchstart' in window,
+      maxTouchPoints: navigator.maxTouchPoints,
+      touchEvents: 'ontouchstart' in window,
       coarse: matchMedia('(pointer: coarse)').matches,
       dpr: window.devicePixelRatio,
       width: window.innerWidth,
       ua: navigator.userAgent,
     }));
-    expect(env.touch).toBe(true);
-    expect(env.coarse).toBe(true);
+    // Linux WebKit does not report every touch signal a real iPhone does
+    // (measured: it fails at least one of these), so the flags are recorded and
+    // at least one must say touch; every other test here drives the page with
+    // tap(), which Playwright refuses on a context without touch.
+    test.info().annotations.push({ type: 'touch-signals', description: JSON.stringify({ maxTouchPoints: env.maxTouchPoints, touchEvents: env.touchEvents, coarse: env.coarse }) });
+    expect(env.maxTouchPoints > 0 || env.touchEvents || env.coarse, 'the page sees a touch device').toBe(true);
+    if (expected.engine === 'chromium') expect(env.maxTouchPoints > 0 && env.touchEvents && env.coarse).toBe(true);
     expect(env.dpr).toBe(expected.device.deviceScaleFactor);
     expect(env.width).toBe(expected.device.viewport.width);
     expect(env.ua).toContain(info.project.name === 'academy-device-iphone' ? 'iPhone' : 'Android');
@@ -147,7 +153,7 @@ test.describe('Poker Academy On Phones (iPhone WebKit And Pixel Chromium Emulati
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_prefs_v1') || '{}').fontSize)).toBe('xl');
   });
 
-  test('saving a chapter offline is honest, and the storage it needs works on the device', async ({ page }) => {
+  test('saving a chapter offline is honest, and the storage it needs works on the device', async ({ page, browserName }) => {
     await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
     expect((await go(page, `${BASE}/hub/training/academy`))?.status()).toBe(200);
     // The chapter pack is written to Cache Storage, the progress queue to
@@ -183,8 +189,12 @@ test.describe('Poker Academy On Phones (iPhone WebKit And Pixel Chromium Emulati
     expect(storage.cacheRoundTrip, 'Cache Storage keeps an audio file byte for byte').toBe(VOICE_M4A.length);
     expect(storage.cacheType).toBe('audio/mp4');
     expect(storage.indexedDb).toBe(true);
-    // A chapter with its voice and clips is tens of megabytes; the emulated quota must hold it.
-    expect(Number(storage.quota), 'storage quota').toBeGreaterThan(100 * 1024 * 1024);
+    // A chapter with its voice and clips is tens of megabytes; the quota must hold it.
+    // Linux WebKit has no navigator.storage.estimate() (real Safari does), so
+    // the quota is asserted where the engine reports one and recorded otherwise.
+    if (browserName === 'chromium' || Number(storage.quota) > 0) {
+      expect(Number(storage.quota), 'storage quota').toBeGreaterThan(100 * 1024 * 1024);
+    }
 
     // Service workers are blocked here, so the reader worker cannot be
     // reached: the save must say so and must never claim the chapter is ready.
