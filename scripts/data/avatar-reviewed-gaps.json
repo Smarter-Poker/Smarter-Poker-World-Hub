@@ -846,6 +846,17 @@
       "centroids": [
         [0.317434, 0.872995]
       ]
+    },
+    {
+      "file": "table/custom_therake_60f4c9cb02ef@2x.webp",
+      "sha256": "60f4c9cb02ef44eecacbb7641cdd9eb1a12fffef6e71dc46d0a648e052d79ae9",
+      "reason": "Intentional open space between the bent right arm, torso and foreground ace cards; visually reviewed on contrasting background against the generated character",
+      "centroids": [
+        [
+          0.7152847782258065,
+          0.7662938120347395
+        ]
+      ]
     }
   ]
 }
