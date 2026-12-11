@@ -78,7 +78,7 @@ jobs:
     outputs:
       dispatcher: ${{ steps.selection.outputs.dispatcher }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
       - name: Classify source changes without a host operation
@@ -98,7 +98,7 @@ jobs:
       # advanced. Resolve protected main at worker admission, then keep that
       # exact identity through packaging, promotion and post-promotion work.
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
 
@@ -1181,14 +1181,14 @@ jobs:
     environment: Production
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Require the exact merged main revision
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin main
           test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
           node --check scripts/transcode-worker/index.js
-      - uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387
+      - uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
         with:
           ssh-private-key: ${{ secrets.OPENCLAW_SSH_PRIVATE_KEY }}
       - name: Trust the independently pinned existing host

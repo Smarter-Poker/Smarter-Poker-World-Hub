@@ -45,7 +45,7 @@ jobs:
         run: |
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_REF_PROTECTED" = true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -67,7 +67,7 @@ jobs:
             fi
           fi
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.scope.outputs.eligible == 'true'
         with:
           node-version: 24.12.0
@@ -102,11 +102,11 @@ jobs:
         run: |
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24.12.0
           cache: npm
@@ -135,7 +135,7 @@ jobs:
           node scripts/ci/training-phase6-public-certificate.mjs
       - name: Upload public evidence, never sessions
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: training-phase6-public-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.artifact_suffix }}
           path: ${{ runner.temp }}/training-${{ github.run_id }}-${{ github.run_attempt }}${{ matrix.artifact_suffix }}/training-phase6-public.json

@@ -29,6 +29,7 @@ import {
   parseSuiteManifest,
   runSuitesParallel,
 } from '../scripts/ci/run-pg17-suites-parallel.mjs';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -371,7 +372,7 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
   assert.ok(nmStep, 'vercel-build-parity must restore node_modules');
   assert.equal(
     nmStep.uses,
-    'actions/cache/restore@v4',
+    pinned('actions/cache/restore@v4'),
     'must use read-only actions/cache/restore@v4 so prune-platform-bins.sh and patch-next.js never save a mutated node_modules back to the shared cache',
   );
   assert.equal(
@@ -386,7 +387,7 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
 
   const nextCacheStep = job.steps.find((s) => s.with?.path === '.next/cache');
   assert.ok(nextCacheStep, 'vercel-build-parity must cache .next/cache across runs');
-  assert.equal(nextCacheStep.uses, 'actions/cache@v4');
+  assert.equal(nextCacheStep.uses, pinned('actions/cache@v4'));
 
   const buildStep = job.steps.find((s) => typeof s.run === 'string' && s.run.includes('npm run build:vercel'));
   assert.ok(buildStep, 'vercel-build-parity must execute exact vercel.json buildCommand (npm run build:vercel)');

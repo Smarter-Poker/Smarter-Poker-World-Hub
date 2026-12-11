@@ -32,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { pinned, pinnedSource } from '../__tests__/pinned-actions.mjs';
 
 const REPO = path.resolve(new URL('.', import.meta.url).pathname, '..');
 const WORKFLOWS = path.join(REPO, '.github/workflows');
@@ -233,7 +234,7 @@ test('the authenticated E2E gate can finish and report without masking test resu
     );
     assert.match(
         workflow,
-        /- name: Report results to PR[\s\S]*?continue-on-error:\s*true[\s\S]*?uses: actions\/github-script@v7/,
+        new RegExp(`- name: Report results to PR[\\s\\S]*?continue-on-error:\\s*true[\\s\\S]*?uses: ${pinnedSource('actions/github-script@v7')}`),
         'a PR-comment outage can mask the browser suite result by failing the reporting step'
     );
 });

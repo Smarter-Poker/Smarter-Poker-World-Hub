@@ -72,10 +72,10 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
@@ -83,7 +83,7 @@ jobs:
       # Same shared node_modules cache and skip-on-hit rule as the job below.
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -93,7 +93,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Restore Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -108,7 +108,7 @@ jobs:
       - name: Restore browser system packages
         id: pw-apt
         if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -131,7 +131,7 @@ jobs:
       # failure or timeout cannot leave the cache empty for the next run.
       - name: Save browser system packages
         if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -146,7 +146,7 @@ jobs:
       # pinned numerical runtime is needed here too.
       - name: Setup pinned Python for V31 scalar export contracts
         id: v31-numeric-python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.14.2'
           update-environment: false
@@ -256,7 +256,7 @@ jobs:
       # Keep this failed measurement and its screenshots before that happens.
       - name: Retain mobile performance budget failure evidence
         if: ${{ always() && steps.mobile_budget.outcome == 'failure' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mobile-budget-failure-results
           path: |
@@ -311,7 +311,7 @@ jobs:
 
       - name: Upload required gate results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: required-browser-gates-results
           path: |
@@ -334,10 +334,10 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
@@ -359,7 +359,7 @@ jobs:
       # before installing and would throw the restored tree away.
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -377,7 +377,7 @@ jobs:
       # disk, and that keeps the OS-dependency half of --with-deps honest
       # instead of trusting a cache to have provided it.
       - name: Restore Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -392,7 +392,7 @@ jobs:
       - name: Restore browser system packages
         id: pw-apt
         if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -415,14 +415,14 @@ jobs:
       # failure or timeout cannot leave the cache empty for the next run.
       - name: Save browser system packages
         if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Setup pinned Python for V31 scalar export contracts
         id: v31-numeric-python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.14.2'
           update-environment: false
@@ -520,7 +520,7 @@ jobs:
       # Retain the approved-gallery screenshots before the next suite starts.
       - name: Retain Trivia mobile review evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trivia-mobile-review-results
           path: |
@@ -559,7 +559,7 @@ jobs:
 
       - name: Upload Poker Near Me, Trivia and Marketplace results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pnm-trivia-marketplace-results
           path: |
@@ -592,10 +592,10 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: npm
@@ -617,7 +617,7 @@ jobs:
       # before installing and would throw the restored tree away.
       - name: Restore node_modules
         id: nm-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -635,7 +635,7 @@ jobs:
       # disk, and that keeps the OS-dependency half of --with-deps honest
       # instead of trusting a cache to have provided it.
       - name: Restore Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -650,7 +650,7 @@ jobs:
       - name: Restore browser system packages
         id: pw-apt
         if: ${{ runner.environment != 'self-hosted' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -673,7 +673,7 @@ jobs:
       # failure or timeout cannot leave the cache empty for the next run.
       - name: Save browser system packages
         if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/apt-archives
           key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -683,7 +683,7 @@ jobs:
 
       - name: Setup pinned Python for V31 scalar export contracts
         id: v31-numeric-python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.14.2'
           update-environment: false
@@ -874,7 +874,7 @@ jobs:
 
       - name: Upload footer results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: global-footer-e2e-results
           path: |
@@ -888,8 +888,8 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -914,7 +914,7 @@ jobs:
         run: node scripts/qualification/videoLibraryPhase5Live.mjs
       - name: Retain Scoped Live Verification
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: video-library-phase5-live-evidence
           path: ${{ runner.temp }}/video-channel-live-evidence
@@ -926,8 +926,8 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -953,7 +953,7 @@ jobs:
         run: node scripts/qualification/videoLibraryPhase6Live.mjs
       - name: Retain Scoped Live Verification
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: video-library-phase6-live-evidence
           path: ${{ runner.temp }}/video-personal-live-evidence
@@ -965,8 +965,8 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -990,7 +990,7 @@ jobs:
         run: node scripts/qualification/videoLibraryPhase8Live.mjs
       - name: Retain Scoped Live Verification
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: video-library-phase8-live-evidence
           path: ${{ runner.temp }}/video-owner-live-evidence
@@ -1005,8 +1005,8 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -1025,7 +1025,7 @@ jobs:
         run: node scripts/qualification/reliabilityIncidentNonOwnerLive.mjs
       - name: Retain Scoped Live Verification
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: reliability-incident-non-owner-live-evidence
           path: ${{ runner.temp }}/reliability-non-owner-evidence
@@ -1037,8 +1037,8 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -1057,7 +1057,7 @@ jobs:
         run: node scripts/qualification/triviaLive.mjs
       - name: Retain Trivia Live Evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trivia-live-${{ inputs.trivia_live }}-evidence
           path: ${{ runner.temp }}/trivia-live-evidence
@@ -1073,8 +1073,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: 100 Viewers Through Round 1
@@ -1087,7 +1087,7 @@ jobs:
         run: node scripts/qualification/triviaCrowd.mjs
       - name: Retain Crowd Evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trivia-crowd-evidence
           path: ${{ runner.temp }}/trivia-crowd-evidence

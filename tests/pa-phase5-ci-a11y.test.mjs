@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pinned, pinnedSource } from '../__tests__/pinned-actions.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
@@ -134,7 +135,7 @@ test('the shared Footer production build runs finite Personal Assistant browser 
     PERSONAL_ASSISTANT_BROWSER_WORK_ROOT: '${{ runner.temp }}',
     PERSONAL_ASSISTANT_BROWSER_EVIDENCE: '${{ github.workspace }}/test-results/personal-assistant',
   });
-  const evidence = steps.find(step => step.uses === 'actions/upload-artifact@v4'
+  const evidence = steps.find(step => step.uses === pinned('actions/upload-artifact@v4')
     && step.with?.path?.split(/\r?\n/).includes('test-results/'));
   assert.ok(evidence, 'the existing browser artifact must retain the Personal Assistant evidence directory');
   assert.equal(evidence.if, 'always()', 'failed qualification evidence must still be uploaded');
