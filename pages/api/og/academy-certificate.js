@@ -20,7 +20,7 @@
 import { ImageResponse } from '@vercel/og';
 import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
 import { DUEL_CODE_RE, normalizeDuelCode } from '../../../src/lib/academy/duelContract.mjs';
-import { fetchVerifiedCertificateStats } from '../../../src/lib/academy/certificateStats.mjs';
+import { fetchSharedCertificateView, fetchVerifiedCertificateStats } from '../../../src/lib/academy/certificateStats.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -621,17 +621,28 @@ export default async function handler(req) {
 
     const milestoneKey = String(url.searchParams.get('milestone') || '').trim().toLowerCase();
     const milestone = MILESTONE_META[milestoneKey] || null;
-    const code = sanitizeCertificateCode(url.searchParams.get('code'));
+    // A share link (?share=<token>) prints only what the graduate chose to
+    // show: their chosen name or none, the date and the public counts. No
+    // code, no profile name, and no URL parameter is trusted for any of it.
+    const shareToken = milestone ? '' : String(url.searchParams.get('share') || '').trim();
+    const shared = shareToken
+      ? await fetchSharedCertificateView(url.origin, shareToken, { fetchFn: globalThis.fetch })
+      : null;
+    const code = shared ? '' : sanitizeCertificateCode(url.searchParams.get('code'));
     const verified = milestone
       ? null
-      : await fetchVerifiedCertificateStats(url.origin, code, { fetchFn: globalThis.fetch });
-    const graduateName = cleanText(verified?.recipientName || url.searchParams.get('name'), 36, 'Academy Player');
+      : shared
+        ? { ...shared, recipientName: shared.displayName || 'Academy Graduate' }
+        : await fetchVerifiedCertificateStats(url.origin, code, { fetchFn: globalThis.fetch });
+    const graduateName = shared
+      ? cleanText(verified.recipientName, 40, 'Academy Graduate')
+      : cleanText(verified?.recipientName || url.searchParams.get('name'), 36, 'Academy Player');
     const dateLabel = cleanText(
       verified?.graduatedAt ? verified.graduatedAt.slice(0, 10) : url.searchParams.get('date'),
       24,
       'Verified Milestone'
     );
-    const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
+    const trackLabel = shared ? 'Zero-To-Hero Course 1' : cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
     const rawScoreParam = url.searchParams.get('score');
     const parsedScore =
       rawScoreParam !== null && rawScoreParam.trim() !== '' ? Number(rawScoreParam) : NaN;
@@ -862,10 +873,10 @@ export default async function handler(req) {
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                {milestone ? 'MILESTONE RESULT' : 'VERIFICATION CODE'}
+                {milestone ? 'MILESTONE RESULT' : shared ? 'ISSUED BY' : 'VERIFICATION CODE'}
               </div>
               <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
-                {milestone ? scoreLabel || 'Verified Pass' : code}
+                {milestone ? scoreLabel || 'Verified Pass' : shared ? 'Smarter.Poker' : code}
               </div>
             </div>
 

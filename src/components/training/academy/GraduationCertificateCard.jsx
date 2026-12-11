@@ -19,7 +19,8 @@ import { Award, Check, Copy, ExternalLink, Printer, Share2, ShieldCheck, Trophy 
 import { GOAL_TRACKS } from '../../../content/academy/curriculum';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { copyAcademyText, shareOrCopy } from '../../../lib/academy/shareUtils';
-import { buildCertificateSharePayload, publicCertificateStats } from '../../../lib/academy/certificateStats.mjs';
+import { buildCertificateSharePayload, buildShareLinkPayload, publicCertificateStats } from '../../../lib/academy/certificateStats.mjs';
+import { authedFetch } from '../../../lib/authUtils';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import {
@@ -64,6 +65,12 @@ export default function GraduationCertificateCard({
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState('');
   const [shareState, setShareState] = useState('');
+  // Share link chooser (2026-12-11): the graduate picks the name printed on
+  // the public share page, or none (certificateShare.server.mjs).
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareName, setShareName] = useState(certificate?.recipientName || '');
+  const [hideName, setHideName] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
 
@@ -93,9 +100,27 @@ export default function GraduationCertificateCard({
     if (result.ok) setTimeout(() => setCopied(false), 2200);
   }
 
+  async function createShareLinkPayload() {
+    try {
+      const res = await authedFetch('/api/training/academy/certificate-share', {
+        method: 'POST',
+        body: JSON.stringify({ displayName: hideName ? '' : shareName }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.success || typeof body.url !== 'string') return null;
+      return buildShareLinkPayload(body.url, body.view);
+    } catch {
+      return null;
+    }
+  }
+
   async function shareCertificate() {
     const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://smarter.poker';
-    const payload = buildCertificateSharePayload(certificate, origin);
+    setShareBusy(true);
+    // The share page shows only the chosen name; if it cannot be made, the
+    // verify link is shared instead, as before.
+    const payload = (await createShareLinkPayload()) || buildCertificateSharePayload(certificate, origin);
+    setShareBusy(false);
     if (!payload) return;
     const result = await shareOrCopy(payload);
     if (result?.cancelled) return;
@@ -187,7 +212,9 @@ export default function GraduationCertificateCard({
       <div className="sp-academy-diploma-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {showStandaloneActions && <button
           type="button"
-          onClick={shareCertificate}
+          onClick={() => setShareOpen((open) => !open)}
+          aria-expanded={shareOpen}
+          aria-controls="academy-certificate-share-chooser"
           data-one-tap-share="true"
           style={{
             minHeight: 44,
@@ -418,6 +445,79 @@ export default function GraduationCertificateCard({
           </a>
         ))}
       </div>
+
+      {showStandaloneActions && shareOpen && (
+        <section
+          id="academy-certificate-share-chooser"
+          className="sp-academy-diploma-actions"
+          aria-label="Share Your Certificate"
+          data-certificate-share-chooser=""
+          style={{
+            display: 'grid',
+            gap: 10,
+            marginTop: 12,
+            padding: 14,
+            borderRadius: 8,
+            background: 'linear-gradient(180deg, rgba(13, 20, 30, 0.96), rgba(7, 11, 18, 0.96))',
+            border: '1px solid rgba(160, 190, 220, 0.28)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+          }}
+        >
+          <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Share Your Certificate</strong>
+          <span style={{ fontSize: 13, color: '#CBD5E1' }}>
+            The Shared Page Shows Your Graduation Date, Your Scores And Only The Name You Choose Here. It Never Shows Your Account Or Certificate Code.
+          </span>
+          <label htmlFor="academy-share-name" style={{ fontSize: 12, color: '#CBD5E1', fontWeight: 700 }}>Name On The Shared Certificate</label>
+          <input
+            id="academy-share-name"
+            type="text"
+            value={shareName}
+            maxLength={40}
+            disabled={hideName}
+            autoComplete="nickname"
+            onChange={(event) => setShareName(event.target.value)}
+            style={{
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 8,
+              border: '1px solid rgba(126, 200, 255, 0.35)',
+              background: 'rgba(4, 8, 14, 0.9)',
+              color: '#F8FAFC',
+              fontSize: 15,
+              opacity: hideName ? 0.5 : 1,
+            }}
+          />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#E2E8F0', minHeight: 44 }}>
+            <input type="checkbox" checked={hideName} onChange={(event) => setHideName(event.target.checked)} style={{ width: 20, height: 20 }} />
+            Do Not Show A Name
+          </label>
+          <button
+            type="button"
+            onClick={shareCertificate}
+            disabled={shareBusy}
+            data-certificate-share-confirm=""
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 8,
+              border: 'none',
+              background: '#38BDF8',
+              color: '#06101F',
+              fontWeight: 800,
+              fontSize: 13,
+              cursor: shareBusy ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              justifySelf: 'start',
+            }}
+          >
+            {shareState ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
+            <span>{shareBusy ? 'Making Your Link' : shareState === 'shared' ? 'Certificate Shared' : shareState === 'copied' ? 'Certificate Link Copied' : 'Share My Certificate'}</span>
+          </button>
+        </section>
+      )}
     </div>
   );
 }

@@ -79,6 +79,17 @@ export const REVIEW_RECENCY_DAYS = 7;
  */
 export const RESUME_NUDGE_DAYS = Object.freeze([3, 7, 14]);
 
+/**
+ * DAY 2 (2026-12-11). A learner who started the Academy yesterday, studied
+ * only on that first day and has not come back today gets one nudge this
+ * evening: the day after the first lesson is where most new learners are
+ * lost. It fires on exactly one day per learner (the day after started_at,
+ * Academy calendar) and replaces the streak copy for that learner, because
+ * "your streak ends tonight" means little on day 2. Due review cards still
+ * win: they are the more specific reason to come back.
+ */
+export const DAY_TWO_NUDGE_DAY = 1;
+
 /** The oldest last-activity date any reminder can still act on. */
 export const REMINDER_LOOKBACK_DAYS = Math.max(REVIEW_RECENCY_DAYS, ...RESUME_NUDGE_DAYS);
 
@@ -251,6 +262,28 @@ export function daysBetween(fromIso, toIso) {
   return Math.round((to - from) / 86400000);
 }
 
+/**
+ * True when this enrollment started yesterday on the Academy calendar and
+ * its only study day so far was that first day.
+ */
+export function isDayTwoLearner(enrollment, today) {
+  const started = Date.parse(enrollment?.started_at || '');
+  const last = dateOnly(enrollment?.last_activity_date);
+  if (!Number.isFinite(started) || !last) return false;
+  const startDay = academyDateString(new Date(started));
+  return startDay === last && daysBetween(startDay, today) === DAY_TWO_NUDGE_DAY;
+}
+
+/** Title and body for the day-2 reminder. No emoji, no dashes. */
+export function buildDayTwoMessage({ streakAtRisk = false, streakDays = 0 } = {}) {
+  const streak = wholeNumber(streakDays);
+  const keep = streakAtRisk && streak > 0 ? ` It also keeps your ${streak} day streak.` : '';
+  return {
+    title: 'Day 2 Of Your Poker Academy',
+    body: `You started yesterday. Your next lesson takes about five minutes.${keep}`,
+  };
+}
+
 /** Title and body for the pick-up-where-you-left-off reminder. No emoji, no dashes. */
 export function buildResumeMessage({ chapter } = {}) {
   const n = Number(chapter);
@@ -293,7 +326,8 @@ export function buildReminderMessage({ streakAtRisk, streakDays, dueCount, recen
  *
  * @param {object} input
  *   enrollments        academy_enrollments rows (user_id, streak_days,
- *                      streak_shields, last_activity_date, graduated_at)
+ *                      streak_shields, last_activity_date, graduated_at,
+ *                      started_at for the day-2 nudge)
  *   dueRows            academy_review_queue rows (user_id, next_review_at,
  *                      mastered_at)
  *   gateContext        Map user_id -> { prefs, legacy } from loadGateContext
@@ -358,8 +392,9 @@ export function selectAcademyReminders({
 
     const streakAtRisk = recent && streakEndsTonight(row, today);
     const dueCount = recent ? (dueCounts.get(userId) || 0) : 0;
-    const resume = !streakAtRisk && dueCount === 0 && resumeDay;
-    if (!streakAtRisk && dueCount === 0 && !resume) { skipped.nothing_due += 1; continue; }
+    const dayTwo = dueCount === 0 && isDayTwoLearner(row, today);
+    const resume = !streakAtRisk && !dayTwo && dueCount === 0 && resumeDay;
+    if (!streakAtRisk && dueCount === 0 && !resume && !dayTwo) { skipped.nothing_due += 1; continue; }
 
     if (reminded.has(userId)) { skipped.already_reminded += 1; continue; }
     if (!subscribed.has(userId)) { skipped.no_push_subscription += 1; continue; }
@@ -367,7 +402,7 @@ export function selectAcademyReminders({
     if (!gate.allowed) { skipped.push_not_allowed += 1; continue; }
 
     const streakDays = wholeNumber(row.streak_days);
-    const kind = streakAtRisk ? 'streak' : resume ? 'resume' : 'review';
+    const kind = dayTwo ? 'day2' : streakAtRisk ? 'streak' : resume ? 'resume' : 'review';
     const url = resolveReminderUrl({ kind, dueCount, nextCourseHref });
     const recentDueCount = Math.min(recentCounts.get(userId) || 0, dueCount);
     const scope = recentDueCount > 0 ? scopes.get(userId) : null;
@@ -382,14 +417,17 @@ export function selectAcademyReminders({
       tag: `academy-reminder:${today}`,
       recentDueCount,
       recentCourseId: scope?.courseId || null,
-      ...(resume ? buildResumeMessage({ chapter: row.current_phase }) : buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount })),
+      ...(dayTwo
+        ? buildDayTwoMessage({ streakAtRisk, streakDays })
+        : resume ? buildResumeMessage({ chapter: row.current_phase }) : buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount })),
     });
   }
 
   // A streak that ends tonight outranks a review that can wait a day, so the
   // cap never spends its room on the less urgent reminder first.
   // A due review outranks a return nudge, which can wait for tomorrow's run.
-  const rank = (r) => (r.streakAtRisk ? 0 : r.kind === 'review' ? 1 : 2);
+  // A day-2 nudge has only today, so it ranks with a streak that ends tonight.
+  const rank = (r) => (r.streakAtRisk || r.kind === 'day2' ? 0 : r.kind === 'review' ? 1 : 2);
   eligible.sort((a, b) => {
     if (rank(a) !== rank(b)) return rank(a) - rank(b);
     return a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
