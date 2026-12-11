@@ -32,8 +32,11 @@ test('message notification data carries the sender id, and no photo copy', () =>
     assert.doesNotMatch(helper, /senderAvatarUrl \? \{ senderAvatarUrl \}/);
 });
 
-test('send-message passes the authenticated sender to notifyNewMessage', () => {
-    assert.match(sendMessage, /senderProfile\?\.avatar_url \|\| null, userId\s*\)/);
+test('send-message binds notification intent and its claim to the authenticated sender', () => {
+    assert.match(sendMessage, /p_sender_id:\s*userId,/);
+    assert.match(sendMessage, /p_notification_preview:\s*preview,/);
+    assert.match(sendMessage, /deliverCommittedMessagePushes\(getSupabase\(\), userId, requestId, outboxIds\)/);
+    assert.doesNotMatch(sendMessage, /notifyNewMessage\(/);
 });
 
 test('the generic gateway still writes actor_id from actorId', () => {
