@@ -185,6 +185,9 @@ export default function JarvisBeginnerTutor({
   initialPrompt = '',
   autoSubmitKey = null,
   defaultOpen = false,
+  // Asked from one reader page: the server explains that page.
+  pageIndex = null,
+  pagePrompts = null,
 }) {
   const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
   const [showQuickTopics, setShowQuickTopics] = useState(false);
@@ -200,22 +203,23 @@ export default function JarvisBeginnerTutor({
   const threadRef = useRef(null);
   const msgCounterRef = useRef(0);
   const reqSeqRef = useRef(0);
-  const prevContextRef = useRef({ lessonId, phaseNumber });
+  const prevContextRef = useRef({ lessonId, phaseNumber, pageIndex });
   const lastAutoSubmitKeyRef = useRef(null);
 
   // Sync suggested prompts & clear stale messages when navigating across lessons or phases
   useEffect(() => {
-    setSuggested(DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]);
+    setSuggested(Array.isArray(pagePrompts) && pagePrompts.length ? pagePrompts : (DEFAULT_PROMPTS_BY_PHASE[phaseNumber] || DEFAULT_PROMPTS_BY_PHASE[1]));
     const changed =
       prevContextRef.current.lessonId !== lessonId ||
-      prevContextRef.current.phaseNumber !== phaseNumber;
-    prevContextRef.current = { lessonId, phaseNumber };
+      prevContextRef.current.phaseNumber !== phaseNumber ||
+      prevContextRef.current.pageIndex !== pageIndex;
+    prevContextRef.current = { lessonId, phaseNumber, pageIndex };
     if (changed && !autoSubmitKey) {
       setMessages([]);
       setQuestion('');
       setCopiedId(null);
     }
-  }, [lessonId, phaseNumber, autoSubmitKey]);
+  }, [lessonId, phaseNumber, pageIndex, pagePrompts, autoSubmitKey]);
 
   useEffect(() => {
     return () => {
@@ -278,7 +282,7 @@ export default function JarvisBeginnerTutor({
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack }),
+        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack, ...(Number.isInteger(pageIndex) ? { pageIndex } : {}) }),
       });
       let data = null;
       try {
