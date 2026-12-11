@@ -1176,12 +1176,17 @@ export default function NewsletterOperations() {
 <body>
   <div class="toolbar">
     <div><strong>Smarter.Poker Magazine Box Packing Labels</strong> (${labelBatch.rows.length} Cardroom Carton(s) - ${labelBatch.netCopies} Net Copies)</div>
-    <button type="button" onclick="window.print()">Print 4x6 Box Labels</button>
+    <button type="button" data-print-labels>Print 4x6 Box Labels</button>
   </div>
   <div class="grid">${cardsHtml}</div>
 </body>
 </html>`);
                 labelWin.document.close();
+                // The window inherits this page's Content Security Policy,
+                // which refuses inline handler attributes (script-src-attr
+                // 'none'), so the print button is wired from here.
+                labelWin.document.querySelector('[data-print-labels]')
+                    ?.addEventListener('click', () => labelWin.print());
                 return;
             }
         }

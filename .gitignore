@@ -194,3 +194,6 @@ lint-errors.json
 # Generated on demand by scripts/lib/trainingInventory.mjs; committing it made every
 # Training pull request conflict with every other one.
 .agent/audits/2026-08-31-training-phase-2-inventory.json
+
+# npm cache scratch (604 files were committed by accident; removed 2026-12-10, W3-C)
+.npm-cache-temp/

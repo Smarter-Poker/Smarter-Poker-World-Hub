@@ -42,7 +42,7 @@ import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs'
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
-import { defaultSignupNext } from '../../src/lib/signupExperience.mjs';
+import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
     cleanPromoTokenShape,
@@ -549,15 +549,28 @@ export default function AuthCallback() {
                 // invite and no explicit next, continues to training. The typeof
                 // checks keep an isolated snippet on /hub when the helpers are
                 // not in scope.
+                // A brand-new account (created in the last half hour) with no
+                // referral flow starts the Poker Academy (2026-12-10); a
+                // returning player still lands on /hub.
+                const brandNewAcademyStart = typeof isBrandNewAccount === 'function'
+                    && typeof signupCameFromReferral === 'function'
+                    && isBrandNewAccount(user)
+                    && !signupCameFromReferral({
+                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                        metadata: user.user_metadata,
+                    });
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
                     || ((typeof defaultSignupNext === 'function'
                         && defaultSignupNext({
                             firstTouch: typeof firstTouchMetadata === 'function' ? firstTouchMetadata() : null,
+                            referral: true,
                         }) === '/hub/training')
                         ? '/hub/training'
-                        : '/hub');
+                        : null)
+                    || ((typeof brandNewAcademyStart !== 'undefined' && brandNewAcademyStart) ? ACADEMY_SIGNUP_NEXT : null)
+                    || '/hub';
                 const canForwardNext = destination !== '/hub' && (
                     typeof isSafeRelativePath === 'function'
                         ? isSafeRelativePath(destination)

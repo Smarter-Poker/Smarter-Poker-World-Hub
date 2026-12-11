@@ -237,3 +237,42 @@
 @media (prefers-reduced-motion: reduce) {
   .reader *, .reader *::before, .reader *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Read-along: the sentence the recorded voice is saying (readAlong.mjs,
+   readAlongDom.mjs). Painted with the CSS Custom Highlight API, so the page
+   text is never re-rendered: an ice-blue wash, a soft glow and a fine
+   underline in the #SmarterDesign palette. No transition, so it never
+   animates, with or without reduced motion. */
+.screen ::highlight(academy-read-along) {
+  color: #ffffff;
+  background-color: rgba(134, 218, 255, 0.2);
+  text-decoration: underline 2px rgba(151, 225, 255, 0.9);
+  text-underline-offset: 0.26em;
+  text-shadow: 0 0 12px rgba(134, 218, 255, 0.65);
+}
+/* Browsers without the highlight API mark the whole paragraph instead. */
+.screen [data-read-along="active"] {
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(134, 218, 255, 0.16), rgba(134, 218, 255, 0.05));
+  box-shadow: 0 0 0 4px rgba(134, 218, 255, 0.08), inset 3px 0 0 #86daff;
+  color: #ffffff;
+}
+
+/* Every reader control shows where the keyboard is. */
+.tools :is(button, summary, a):focus-visible,
+.screen :is(button, a, summary):focus-visible {
+  outline: 3px solid #97e1ff;
+  outline-offset: 2px;
+}
+
+/* Text Size (academyHeaderSettings.mjs): Extra Large also lifts the labels
+   around the figures, and lets long words break rather than push the page
+   wider than a phone. */
+.reader[data-text-size="xl"] {
+  --reader-label: clamp(1.1rem, min(4.8vw, 3svh), 1.4rem);
+}
+.reader[data-text-size="xl"] .screen h1,
+.reader[data-text-size="lg"] .screen h1 {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}

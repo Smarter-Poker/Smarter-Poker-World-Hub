@@ -26,6 +26,7 @@ import test from 'node:test';
 import QRCode from 'qrcode';
 import { renderQrCodeSvg } from '../src/lib/seo/qrCodeSvg.js';
 import { loadCertificateDetails } from '../src/lib/academy/certificateDetails.server.mjs';
+import { ENGLISH_ONLY_CLIP_SLUGS, clipHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
 
 const ROOT = process.cwd();
 const ACADEMY_UI_DIRS = [
@@ -357,7 +358,10 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   assert.equal(expectedSlugs.size, 54, 'Expected exactly 54 unique Academy video slugs');
   const clipsDir = join(ROOT, 'public/academy/clips');
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
-  assert.ok(diskFiles.length >= 216, 'Expected at least 216 clip assets on disk (54 mp4 + 54 en vtt + 54 es vtt + 54 webp)');
+  // 54 mp4 + 54 English vtt + 54 webp, plus a Spanish track for every clip not re-made English-only (englishOnlyClips.mjs).
+  const spanishTracks = 54 - ENGLISH_ONLY_CLIP_SLUGS.length;
+  assert.equal(spanishTracks, 42);
+  assert.equal(diskFiles.length, 54 * 3 + spanishTracks, 'Expected 204 clip assets on disk (54 mp4 + 54 en vtt + 54 webp + 42 es vtt)');
   const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
@@ -423,15 +427,21 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
   assert.match(readRel('src/world/PremiumHub.tsx'), /\/hub\/poker-academy/);
   assert.match(readRel('pages/hub/index.js'), /Poker Academy/);
 
-  // 2. Compact 1-file Spanish captions cover all 54 clips
+  // 2. Compact 1-file Spanish captions cover every clip that has a Spanish track
+  //    (the clips re-made English-only on 2026-12-10 have none, englishOnlyClips.mjs)
   const lv = JSON.parse(readRel('src/content/academy/lessonVideos.json'));
   const bv = JSON.parse(readRel('src/content/academy/academyBonusVideos.json'));
   const es = JSON.parse(readRel('src/content/academy/videoCaptionsEs.json'));
   const allSlugs = [...lv.map((c) => c.slug), ...bv.map((c) => c.slug)];
   assert.equal(allSlugs.length, 54);
   for (const slug of allSlugs) {
+    if (!clipHasSpanishCaptions(slug)) {
+      assert.equal(es[slug], undefined, `${slug} is English-only: no out-of-date Spanish transcript`);
+      continue;
+    }
     assert.ok(es[slug] && typeof es[slug].titleEs === 'string' && Array.isArray(es[slug].transcriptEs) && es[slug].transcriptEs.length > 0, `Missing Spanish captions for ${slug}`);
   }
+  assert.equal(Object.keys(es).length, 42);
 
   // 3. VideoObject SEO, inline video triggers, watched telemetry, and offline video cache wiring
   assert.match(readRel('pages/hub/training/academy/index.js'), /buildAcademyVideoListSchema/);

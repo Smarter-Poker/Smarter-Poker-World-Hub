@@ -1369,8 +1369,10 @@ export const ChatWindow = ({
             const isImage = file.type.startsWith('image/');
             const isVideo = file.type.startsWith('video/');
             // P12-13: Upload to Supabase Storage
-            svc.uploadMedia(file).then(publicUrl => {
-                const mediaUrl = publicUrl || URL.createObjectURL(file);
+            // 2026-12-10: uploads to the private messenger_media bucket and
+            // returns the object PATH (readers sign it); null on failure.
+            svc.uploadMedia(file, conversationId).then(objectPath => {
+                const mediaUrl = objectPath || URL.createObjectURL(file);
                 if (isImage || isVideo) {
                     onSend?.(file.name, { image: mediaUrl, file: { name: file.name, type: file.type, size: file.size } });
                     svc.sendMessage(file.name, { image: mediaUrl, file: { name: file.name, type: file.type, size: file.size } });
@@ -1538,30 +1540,19 @@ export const ChatWindow = ({
                 setIsRecording(false);
                 setRecordingTime(0);
 
-                // Use signed-URL upload to avoid auth.getSession() lock contention
                 try {
-                    let _voiceToken = null;
-                    try {
-                        const _raw = localStorage.getItem('smarter-poker-auth');
-                        if (_raw) _voiceToken = JSON.parse(_raw)?.access_token || null;
-                        if (!_voiceToken) {
-                            const _sbKey = Object.keys(localStorage).find(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-                            if (_sbKey) _voiceToken = JSON.parse(localStorage.getItem(_sbKey) || '{}')?.access_token || null;
-                        }
-                    } catch (_) {}
-
-                    const fileName = `voice-${Date.now()}.${voiceMeta.ext}`;
-                    const metaRes = await fetch('/api/social/upload-url', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', ...(_voiceToken ? { Authorization: `Bearer ${_voiceToken}` } : {}) },
-                        body: JSON.stringify({ fileName, fileSize: audioBlob.size, mimeType: voiceMeta.mimeType, folder: 'messenger', prefix: conversationId, bucket: 'social-media' }),
-                    });
-                    if (!metaRes.ok) throw new Error(`Upload auth failed (${metaRes.status})`);
-                    const metaJson = await metaRes.json();
-                    if (!metaJson.success) throw new Error(metaJson.error || 'Upload URL error');
-                    const putRes = await fetch(metaJson.signedUrl, { method: 'PUT', headers: { 'Content-Type': voiceMeta.mimeType }, body: audioBlob });
-                    if (!putRes.ok) throw new Error('Voice upload failed');
-                    onSend?.(`🎤 Voice message`, { audioUrl: metaJson.publicUrl });
+                    // 2026-12-10: a voice note is a private attachment. It used to
+                    // go through /api/social/upload-url into the PUBLIC
+                    // social-media bucket and the message carried its public URL.
+                    // It now goes to messenger_media under the conversation
+                    // (participant policy) and the message stores the PATH.
+                    const objectPath = messengerMediaObjectPath(conversationId, `voice.${voiceMeta.ext}`);
+                    if (!objectPath) throw new Error('The conversation id is not valid');
+                    const { error: voiceErr } = await supabase.storage
+                        .from(MESSENGER_MEDIA_BUCKET)
+                        .upload(objectPath, audioBlob, { contentType: voiceMeta.mimeType, cacheControl: '31536000', upsert: false });
+                    if (voiceErr) throw new Error(voiceErr.message || 'Voice upload failed');
+                    onSend?.(`🎤 Voice message`, { audioUrl: objectPath });
                     busEmit.voiceMessageSent(conversationId, recordingTime.toString());
                 } catch (err) {
                     console.warn('[ClubArenaMessenger] Voice upload failed:', err.message);

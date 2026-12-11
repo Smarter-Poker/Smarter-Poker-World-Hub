@@ -121,8 +121,13 @@ test('a ringing call notifies on every page, not only inside Messenger', () => {
 
 test('a call receipt is never announced as a message', () => {
     const send = read('pages/api/messenger/send-message.js');
-    assert.match(send, /const isCallReceipt = String\(content \|\| ''\)\.startsWith\('\[CALL_RECEIPT\]'\);/);
-    assert.match(send, /otherIds\.length > 0 && !isCallReceipt\)/);
+    // Suppression moved with original intent into the send transaction, proven
+    // by Club Arena's native messenger-notification suite. Hub's executable
+    // send-reliability test proves that a call receipt's committed empty array
+    // calls no delivery helper. Do not restore an independent API fanout here.
+    assert.match(send, /rpcResult\.notifications_committed && outboxIds\.length > 0/);
+    assert.match(send, /const outboxIds = rpcResult\?\.push_outbox_ids/);
+    assert.doesNotMatch(send, /notifyNewMessage\(/);
 });
 
 test('sending a signal never creates, borrows or removes the user\'s own listener', () => {

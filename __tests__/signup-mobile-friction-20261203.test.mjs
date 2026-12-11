@@ -48,7 +48,7 @@ test('the birth year list starts at currentYear - 18', () => {
   assert.match(src, /const years = Array\.from\(\{ length: 100 \}, \(_, i\) => String\(currentYear - 18 - i\)\);/);
 });
 
-test('defaultSignupNext sends paid traffic to training and keeps invite, redirect and lobby', () => {
+test('defaultSignupNext sends paid traffic to training and keeps invite, redirect and the referral lobby', () => {
   assert.equal(defaultSignupNext({ firstTouch: { utm_medium: 'paid' } }), '/hub/training');
   assert.equal(defaultSignupNext({ firstTouch: { acquisition_utm_medium: 'paid' } }), '/hub/training');
   assert.equal(
@@ -59,8 +59,12 @@ test('defaultSignupNext sends paid traffic to training and keeps invite, redirec
     defaultSignupNext({ firstTouch: { utm_medium: 'paid' }, redirect: '/hub/series/1' }),
     '/hub/series/1',
   );
-  assert.equal(defaultSignupNext({ firstTouch: { utm_medium: 'social' } }), '/hub/club-arena/');
-  assert.equal(defaultSignupNext({}), '/hub/club-arena/');
+  // 2026-12-10: a referral flow keeps the club lobby; every other brand-new
+  // player starts the Poker Academy (academy-signup-landing.test.mjs).
+  assert.equal(defaultSignupNext({ firstTouch: { utm_medium: 'social' }, referral: true }), '/hub/club-arena/');
+  assert.equal(defaultSignupNext({ referral: true }), '/hub/club-arena/');
+  assert.equal(defaultSignupNext({ firstTouch: { utm_medium: 'social' } }), '/hub/training/academy?welcome=signup');
+  assert.equal(defaultSignupNext({}), '/hub/training/academy?welcome=signup');
 });
 
 test('a disabled create account button explains the fields still needed', () => {

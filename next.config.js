@@ -4,6 +4,23 @@ const {
   PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+
+// The one inline script Club Arena's published HTML keeps (its prerendered
+// landing swap, which has to run before first paint). Club Arena is served on
+// this origin through the /hub/club-arena rewrite, so this policy is its
+// policy. The text is a constant in the Club Arena repo
+// (scripts/prerender-public-routes.mjs PRERENDER_LANDING_SCRIPT), and
+// tests/the-boot-check-is-a-file-not-an-inline-script.law.test.ts there pins
+// this exact hash: change both together.
+const CLUB_ARENA_INLINE_SCRIPT_HASHES = Object.freeze([
+  "'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='",
+  // Club Arena's offline page (public/offline.html): wires Try Again and
+  // reloads when the connection returns. It is served from the service
+  // worker's cache when the network is gone, so it cannot fetch a script file.
+  // Pinned by tests/the-offline-page-runs-under-the-hub-csp.law.test.ts there.
+  "'sha256-boqdFadUASOoZjk1Gyl/98XrQuorAzWmCWbriClh6pw='",
+]);
 const {
   getStorageCdnBaseUrl,
   getStorageCdnHostname,
@@ -980,6 +997,25 @@ const nextConfig = {
     const CSP_REPORT_PATH = '/api/security/csp-report';
     const reportingDirectives = `report-uri ${CSP_REPORT_PATH}`;
 
+    // NO 'unsafe-inline' AND NO 'unsafe-eval' in script-src (2026-12-10, OWASP
+    // ZAP medium). Every executable inline script this site renders is named by
+    // its sha256 instead: the ones _document renders come from
+    // src/lib/security/inlineScripts.js, which both files read, so the text and
+    // the hash cannot drift; Club Arena's one is listed at the top of this
+    // file. The production build is webpack, whose Pages Router document emits
+    // no other inline script (__NEXT_DATA__ is application/json, never run),
+    // and Next's own guide says "Neither React nor Next.js use eval in
+    // production". 'wasm-unsafe-eval' lets WebAssembly compile (the OCR and
+    // document scanners) without allowing JavaScript eval. accounts.google.com
+    // serves Google One Tap's client; us(-assets).i.posthog.com the analytics
+    // loader. ENFORCED since 2026-12-10 (W3-C): see enforcedCsp below for what
+    // was checked. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    const scriptSrcDirective = [
+      "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
+      ...inlineScriptHashes(),
+      ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
+    ].join(' ');
+
     const csp = [
       "default-src 'self'",
       // Scripts: self + OneSignal SDK + Google Maps + jsDelivr + unpkg (Leaflet/jsQR)
@@ -997,11 +1033,28 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com",
+      // script-src and script-src-attr graduated to the ENFORCED header below
+      // (2026-12-10). See enforcedCsp. script-src is STILL written here too,
+      // with the identical value, and that is not a leftover: this header
+      // carries default-src 'self', and a fetch directive a policy omits
+      // falls back to its default-src. Without this line the REPORT-ONLY
+      // policy judged every script by default-src 'self' and reported each
+      // hashed inline script and every listed host on every page load (four
+      // POSTs to /api/security/csp-report per /horses load, which failed
+      // e2e/025-horses-console-phase9.spec.ts "no automatic production
+      // mutations" on 2026-12-11). Both policies must agree on scripts, so
+      // they share one constant. script-src-attr is not repeated: here it
+      // falls back to this script-src, which already refuses inline handlers.
+      // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
+      scriptSrcDirective,
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
-      "font-src 'self' https://fonts.gstatic.com data:",
+      // Club Commander is served on this origin at /commander/* and its build
+      // pins /_next/* (fonts included) to https://commander.smarter.poker, so
+      // the proxied pages load their woff2 from that host (reported live on
+      // /commander/login, 2026-12-10). __tests__/proxied-apps-are-named-by-every-directive.test.mjs
+      "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:",
       // Images: self + Supabase + Google Storage + Maps static + QR + YouTube thumbs + Giphy + data URIs
       // Composed from src/lib/security/imageHosts.js, which the runtime guard
       // reads too, so the policy and what the components will render cannot drift.
@@ -1152,7 +1205,60 @@ const nextConfig = {
     // None of that is reachable without signing in, which is why a sweep
     // that never signed in reported zero. The directive goes back only when
     // the signed-in surface is guarded AND measured, not before.
+    //
+    // script-src AND script-src-attr GRADUATE HERE (2026-12-10, W3-C).
+    //
+    // They are the directives that stop injected script, which is the reason
+    // a CSP exists, and they were report-only behind 'unsafe-inline'
+    // 'unsafe-eval' for the whole life of this policy. What was checked before
+    // moving them, so the next agent can re-check rather than trust:
+    //
+    //   inline scripts   every executable inline <script> _document renders is
+    //                    a constant in src/lib/security/inlineScripts.js and is
+    //                    listed by hash; no page, component or public/*.html
+    //                    renders another (law test 3 of
+    //                    inline-scripts-are-hashed-not-unsafe-inline). Club
+    //                    Arena's two (prerendered landing swap, offline page)
+    //                    are listed by hash at the top of this file and pinned
+    //                    by the same hashes in that repo.
+    //   inline handlers  no onerror=/onclick=/onload= attribute is written by
+    //                    any source file, HTML string or public page (the Poker
+    //                    Near Me map markers, the offline page, the newsletter
+    //                    label print window and the dev HMR banner were the
+    //                    last; __tests__/no-inline-event-handler-attributes
+    //                    .law.test.mjs keeps it that way). Club Arena and Club
+    //                    Commander, served here through rewrites, removed
+    //                    theirs in their own repos.
+    //   third parties    'strict-dynamic' is NOT used: it needs a nonce or hash
+    //                    on every <script src> Next emits, a nonce needs every
+    //                    page rendered per request, and this site is static/ISR.
+    //                    Instead every loader's host is listed: One Tap
+    //                    (accounts.google.com/gsi/client), Meta pixel
+    //                    (connect.facebook.net, which serves its own config
+    //                    scripts), Reddit pixel (www.redditstatic.com), PostHog
+    //                    (us.i.posthog.com/static/array.js -> us-assets), OCR
+    //                    (cdn.jsdelivr.net), Leaflet (unpkg.com), YouTube.
+    //                    The Google Maps JavaScript API is not loaded by any
+    //                    page (GoogleMapPicker has no importer; every map is
+    //                    Leaflet), so its own guide's 'unsafe-eval' does not
+    //                    apply. The report-only policy carried this same host
+    //                    list's predecessor for 23h on 2026-12-10 and the only
+    //                    script-src-elem report was https://vercel.live (the
+    //                    Vercel toolbar for team members, deliberately not
+    //                    allowed).
+    //
+    // NOT MEASURED, stated: eval inside a third-party or bundled library on a
+    // signed-in surface. 'unsafe-eval' was allowed until this change, so no
+    // report could have named it. report-uri stays on this header, so a
+    // refusal reports itself; reverting is moving these two lines back.
+    // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const enforcedCsp = [
+      scriptSrcDirective,
+      "script-src-attr 'none'",
+      // Workers. With no worker-src here, a worker falls back to the ENFORCED
+      // script-src, which has no blob:, so the OCR scanner's blob worker
+      // (tesseract) would be refused. Same value as the report-only policy.
+      "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -1268,6 +1374,23 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: enforcedCsp,
           },
+        ],
+      },
+      // ─── PAGES NAME THEIR OWN ORIGIN, NOT `*` (2026-12-10) ──────────────────
+      // OWASP ZAP (medium, "Cross-Domain Misconfiguration") found pages
+      // answering `Access-Control-Allow-Origin: *`. Nothing in this repo writes
+      // that on a page: it is the platform's default for static and
+      // prerendered responses. A page is read by its own origin and never by a
+      // script elsewhere, so every non-API, non-build-asset path now states
+      // this origin instead, which replaces the default. API routes keep their
+      // own answer (src/lib/cors.js allowlists the private ones; the public
+      // data endpoints that third parties read keep `*` without credentials,
+      // pinned by __tests__/cors-wildcards-are-public-and-credential-free.law.test.mjs),
+      // and /_next/* build assets are untouched.
+      {
+        source: '/((?!api/|_next/).*)',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: 'https://smarter.poker' },
         ],
       },
       // ─── CLUB ARENA CACHE POLICY (perf pass 2026-08-22) ─────────────────────

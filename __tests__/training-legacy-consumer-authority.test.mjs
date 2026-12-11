@@ -90,6 +90,7 @@ function loadGtoRoute(relativePath, resultsByTable) {
   const sampleRange = { CO: { AA: { raise: 1 } }, BTN: { AA: { raise: 1 } } };
   const module = compile(relativePath, {
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => client },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/jarvisCache': {
       async getCachedResponse() { return null; },
@@ -117,6 +118,7 @@ function loadSessionsRoute(resultsByTable) {
       getServerUserWithFallback: async () => ({ user: { id: 'user-1' }, error: null }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => client },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => String(value),
@@ -224,6 +226,7 @@ test('the authoritative level-history fallback excludes legacy and practice rows
 test('weakness and profile derivation use canonical projections rather than legacy answer claims', () => {
   const commonDependencies = {
     '../../../src/lib/supabaseServerClient': { createClient() { return {}; } },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => ({}) },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
   };
   const { analyzeWeakSpots } = compile('pages/api/gto/get-weak-spots.js', commonDependencies);
@@ -263,6 +266,7 @@ test('secondary insight surfaces preserve missing and true-zero accuracy honestl
   const jarvisDependencies = {
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: null, error: null }) },
     '../../../src/lib/supabaseServerClient': { createClient() { return {}; } },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => ({}) },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
   };
   const { summarizeVerifiedTrainingPerformance } = compile(

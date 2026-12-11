@@ -10,6 +10,7 @@ import { orderedPracticeOptions } from '../src/components/training/academy/pract
 import { buildLessonReaderPages, readerPageNarration } from '../src/components/training/academy/lessonReaderPages.mjs';
 import { cardAccessibleName } from '../src/components/training/academy/cardAccessibleName.mjs';
 import { resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
+import { ENGLISH_ONLY_CLIP_SLUGS, foundationHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
 
 const lessons = Object.values(ALL_LESSON_CONTENT);
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -128,6 +129,12 @@ test('the opening demonstrations have real MP4 media and synchronized bilingual 
         line.trim() && start < end && (i === 0 || cues[i - 1][2] <= start)), id);
       return cues.map(cue => cue.slice(1, 3));
     };
+    timings('.vtt');
+    // A card clip re-made English-only (englishOnlyClips.mjs) has no Spanish track to fall out of sync.
+    if (!foundationHasSpanishCaptions(id)) {
+      assert.ok(!onDisk.includes(id) || !readdirSync(new URL('../public/academy/foundations/', import.meta.url)).includes(id + '.es.vtt'), `${id} has no out-of-date Spanish track`);
+      continue;
+    }
     assert.deepEqual(timings('.vtt'), timings('.es.vtt'), id);
   }
 });
@@ -151,7 +158,10 @@ test('all three players activate authored Spanish cue times and every clip has v
   assert.doesNotMatch(shared + worked, /buildSpanishVttBlobUrl/);
   const dir = new URL('../public/academy/clips/', import.meta.url);
   const tracks = readdirSync(dir).filter(name => name.endsWith('.es.vtt'));
-  assert.equal(tracks.length, 54);
+  // 54 clips, less the 12 re-made English-only on 2026-12-10 (englishOnlyClips.mjs).
+  assert.equal(tracks.length, 54 - ENGLISH_ONLY_CLIP_SLUGS.length);
+  assert.equal(tracks.length, 42);
+  for (const slug of ENGLISH_ONLY_CLIP_SLUGS) assert.ok(!tracks.includes(slug + '.es.vtt'), `${slug} has no out-of-date Spanish track`);
   const marks = source => [...source.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)].map(m => m.slice(1,3));
   const transcripts = JSON.parse(read('src/content/academy/videoCaptionsEs.json'));
   for (const name of tracks) {

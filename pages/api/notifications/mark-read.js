@@ -4,6 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateFeedCache } from './feed';
 import { invalidateUnreadCache } from './unread-count';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 
 let _supabase = null;
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
         const safeIds = ids.filter(id => typeof id === 'string' && uuidRe.test(id)).slice(0, 200);
         if (safeIds.length > 0) {
           // AUDIT-FIX: capture { error } — Supabase SDK never throws on query errors
-          const { error: batchErr } = await getSupabase()
+          const { error: batchErr } = await callerSupabase(req)
             .from('notifications')
             .update({ read: true, is_read: true })
             .in('id', safeIds)
@@ -44,7 +45,7 @@ export default async function handler(req, res) {
         }
       } else if (notificationId) {
         // AUDIT-FIX: capture { error } on single-ID update
-        const { error: singleErr } = await getSupabase()
+        const { error: singleErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('id', notificationId)
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
         if (singleErr) throw new Error('[mark-read] single update failed: ' + singleErr.message);
       } else {
         // AUDIT-FIX: capture { error } on mark-all update
-        const { error: allErr } = await getSupabase()
+        const { error: allErr } = await callerSupabase(req)
           .from('notifications')
           .update({ read: true, is_read: true })
           .eq('user_id', user.id)

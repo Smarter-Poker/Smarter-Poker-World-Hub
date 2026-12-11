@@ -16,6 +16,11 @@ on:
       - 'pages/api/cron/signup-welcome-back.js'
       - 'pages/api/og/academy-certificate.js'
       - 'pages/admin/academy-analytics.js'
+      - 'pages/auth/signup.js'
+      - 'pages/auth/callback.js'
+      - 'pages/hub/verify-phone.js'
+      - 'src/lib/signupExperience.mjs'
+      - 'public/start/lib/signupExperience.mjs'
       - 'pages/api/admin/academy-analytics.js'
       - 'src/config/diamondRewards.js'
       - 'src/content/learn/hands.js'
@@ -27,6 +32,12 @@ on:
       - 'public/academy/voice/**'
       - 'scripts/academy-video/course2*.mjs'
       - 'scripts/academy-video/renderCourse2Demos.mjs'
+      - 'scripts/academy-video/course1*.mjs'
+      - 'scripts/academy-video/course1ClipNarration.json'
+      - 'scripts/academy-video/renderCourse1Clips.mjs'
+      - 'scripts/academy-video/clipGlossary.mjs'
+      - 'public/academy/clips/**'
+      - '.github/workflows/academy-course1-clips.yml'
       - 'src/lib/academy/**'
       - 'public/academy/voice/**'
       - 'scripts/academy-voice/**'
@@ -130,6 +141,7 @@ jobs:
           __tests__/academy-accessibility.law.test.mjs
           __tests__/academy-clips-teach-before-they-use.law.test.mjs
           __tests__/academy-video-matches-page.law.test.mjs
+          __tests__/academy-course1-clips.test.mjs
           __tests__/academy-course-quiz-reward-display.test.mjs
           __tests__/academy-course-testout.test.mjs
           __tests__/academy-felt-champion-run.test.mjs
@@ -162,7 +174,11 @@ jobs:
           __tests__/academy-reward-ledger.test.mjs
           __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs
           __tests__/academy-voice-narration.test.mjs
+          __tests__/academy-reader-read-along.test.mjs
+          __tests__/academy-ask-about-this-page.test.mjs
+          __tests__/academy-signup-landing.test.mjs
           __tests__/academy-funnel-report.test.mjs
+          __tests__/academy-first-seat-card.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

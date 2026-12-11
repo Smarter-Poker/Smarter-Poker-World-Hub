@@ -177,6 +177,10 @@ const AcademyLiveReadinessCard = dynamic(
   () => import('../../../../src/components/training/academy/AcademyLiveReadinessCard'),
   { ssr: false }
 );
+const AcademyFirstSeatCard = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyFirstSeatCard'),
+  { ssr: false }
+);
 const PostGraduationRoadmapCard = dynamic(
   () => import('../../../../src/components/training/academy/PostGraduationRoadmapCard'),
   { ssr: false }
@@ -1402,7 +1406,8 @@ function AcademyForReader({
 
           {activeTab === 'home' && (
             <>
-              <AcademyCourseDesk lang={courseLang} continuation={continuation} signedIn={Boolean(authUser?.id)}
+              <AcademyFirstSeatCard graduated={Boolean(progress?.enrollment?.graduatedAt)} goalTrack={goalTrackId} certificate={certificate} />
+              <AcademyCourseDesk lang={courseLang} signupWelcome={router.query.welcome === 'signup'} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">

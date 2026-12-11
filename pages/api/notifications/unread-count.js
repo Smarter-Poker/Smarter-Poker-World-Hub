@@ -8,6 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -45,7 +46,7 @@ export default async function handler(req, res) {
             return res.status(200).json({ count: cached.count, cached: true });
         }
 
-        const { count, error } = await getSupabase()
+        const { count, error } = await callerSupabase(req)
             .from('personal_notifications')
             .select('*', { count: 'exact', head: true })
             .eq('user_id', uid)

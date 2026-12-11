@@ -14,14 +14,15 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { createRequire } from 'node:module';
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 const doc = fs.readFileSync(root + 'pages/_document.js', 'utf8');
-const marker = doc.indexOf('PWA STALE CACHE BUSTER');
-assert.ok(marker > 0, 'the stale cache buster is still in _document.js');
-const start = doc.indexOf("window.addEventListener('error'", marker);
-const end = doc.indexOf('}, true);', start) + '}, true);'.length;
-// The script lives in a template literal, so undo its backslash escaping.
-const script = doc.slice(start, end).replace(/\\\\/g, '\\');
+assert.ok(doc.includes('PWA STALE CACHE BUSTER'), 'the stale cache buster is still in _document.js');
+// Since 2026-12-10 the script's text lives in src/lib/security/inlineScripts.js
+// (the CSP names it by hash), and _document renders that exact string.
+assert.ok(doc.includes('__html: STALE_CHUNK_BUSTER_SCRIPT'), '_document renders the shared buster script');
+const { STALE_CHUNK_BUSTER_SCRIPT: script } = createRequire(import.meta.url)('../src/lib/security/inlineScripts.js');
 
 async function run({ onLine, head }) {
   const calls = { reload: 0, cacheDeletes: 0, heads: [] };
