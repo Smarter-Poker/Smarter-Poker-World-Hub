@@ -16,7 +16,7 @@ import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { supabase } from '../../src/lib/supabase';
 import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
-import { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
+import { isEmailVerificationCode, defaultSignupNext, signupCameFromReferral, suggestSignupAlias } from '../../src/lib/signupExperience.mjs';
 import {
   PENDING_PROMO_KEY,
   RESEND_COOLDOWN_SECONDS,
@@ -499,11 +499,29 @@ export default function SignUpPage() {
     }
   };
 
-  const signupContinueNext = (invitePath) => defaultSignupNext({
-    firstTouch: firstTouchMetadata(),
-    invitePath: invitePath || null,
-    redirect: getSafeRedirect(),
-  });
+  // A referral flow (a code typed or linked, an arena invite, a promo token
+  // or code, a Reddit offer) keeps the club lobby; every other brand-new
+  // player starts the Poker Academy (signupExperience.mjs defaultSignupNext).
+  const signupContinueNext = (invitePath, metadata = null) => {
+    const rawPt = Array.isArray(router.query?.pt) ? router.query.pt[0] : router.query?.pt;
+    const referral = typeof signupCameFromReferral === 'function' && signupCameFromReferral({
+      signals: [
+        referralEntry?.hasInput,
+        arenaInviteOffer,
+        redditOffer,
+        formData.promoCode && String(formData.promoCode).trim(),
+        typeof cleanPromoTokenShape === 'function' ? cleanPromoTokenShape(rawPt) : rawPt,
+        typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : null,
+      ],
+      metadata,
+    });
+    return defaultSignupNext({
+      firstTouch: firstTouchMetadata(),
+      invitePath: invitePath || null,
+      redirect: getSafeRedirect(),
+      referral,
+    });
+  };
 
   const buildCallbackUrl = () => {
     const base = `${window.location.origin}/auth/callback`;
@@ -1078,7 +1096,7 @@ export default function SignUpPage() {
           redeemCodes,
           resolveSignupClubPath(session, rawRedirect),
         ]);
-        const next = signupContinueNext(clubNext);
+        const next = signupContinueNext(clubNext, authData?.user?.user_metadata);
         setSignupClubPath(next);
         setStep('success');
         const rawAutoUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;
@@ -1209,7 +1227,7 @@ export default function SignUpPage() {
         redeemCodes,
         resolveSignupClubPath(data?.session, rawVerifyRedirect),
       ]);
-      const next = signupContinueNext(clubNext);
+      const next = signupContinueNext(clubNext, data?.user?.user_metadata);
       setSignupClubPath(next);
       setStep('success');
       const rawOtpUnlock = Array.isArray(router.query?.unlock) ? router.query.unlock[0] : router.query?.unlock;

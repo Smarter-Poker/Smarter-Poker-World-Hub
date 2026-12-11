@@ -52,7 +52,111 @@ function speechApi() {
   }
 }
 
-export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallbackText, speechLang, courseLang, title, album, rate = 1, onRateChange }) {
+// The read-along and the next-page prefetch are not needed to show a page, so
+// they load after it (keeps the lesson page inside its first-load JS budget,
+// scripts/ci/check-academy-bundle-budget.mjs). Until they arrive nothing is
+// highlighted or prefetched; nothing else waits on them.
+let readerExtras = null;
+let readerExtrasLoading = null;
+function loadReaderExtras() {
+  if (readerExtras) return Promise.resolve(readerExtras);
+  if (!readerExtrasLoading) {
+    readerExtrasLoading = Promise.all([
+      import('../../../lib/academy/readAlong.mjs'),
+      import('../../../lib/academy/readAlongDom.mjs'),
+      import('../../../lib/academy/readerPrefetch.mjs'),
+    ]).then(([along, dom, prefetch]) => {
+      readerExtras = {
+        readAlongPlan: along.readAlongPlan, sentenceAtTime: along.sentenceAtTime,
+        sentenceTimeline: along.sentenceTimeline, voiceHashFromUrl: along.voiceHashFromUrl,
+        applyReadAlong: dom.applyReadAlong, clearReadAlong: dom.clearReadAlong,
+        nextPagePrefetchPlan: prefetch.nextPagePrefetchPlan, prefetchReaderUrls: prefetch.prefetchReaderUrls,
+      };
+      return readerExtras;
+    }, (error) => {
+      readerExtrasLoading = null;
+      throw error;
+    });
+  }
+  return readerExtrasLoading;
+}
+
+// The read-along: while a recorded page plays, the sentence being said is
+// highlighted in the page text (readAlong.mjs builds the timeline from the
+// narration and the file's duration; readAlongDom.mjs paints it). It runs only
+// for the recording made from this page's exact text, and clears whenever
+// the voice pauses, ends, fails or the page changes.
+function useReadAlong(audioRef, rootRef, page, lang) {
+  const state = useRef({ url: null, plan: null, timeline: null, index: -1, frame: 0 });
+  const latestPage = useRef({ page, lang });
+  latestPage.current = { page, lang };
+
+  const clear = useCallback(() => {
+    const current = state.current;
+    if (current.frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(current.frame);
+    current.frame = 0;
+    current.index = -1;
+    readerExtras?.clearReadAlong(rootRef?.current);
+  }, [rootRef]);
+
+  const tick = useCallback(() => {
+    const current = state.current;
+    current.frame = 0;
+    const audio = audioRef.current;
+    const extras = readerExtras;
+    if (!extras || !audio || audio.paused || audio.ended) return clear();
+    const { readAlongPlan, sentenceAtTime, sentenceTimeline, voiceHashFromUrl, applyReadAlong, clearReadAlong } = extras;
+    const url = audio.getAttribute('src');
+    if (url !== current.url) {
+      current.url = url;
+      current.timeline = null;
+      let plan = null;
+      try {
+        plan = readAlongPlan(latestPage.current.page, latestPage.current.lang, voiceHashFromUrl(url));
+      } catch {}
+      current.plan = plan;
+    }
+    if (current.plan && !current.timeline && Number.isFinite(audio.duration) && audio.duration > 0) {
+      current.timeline = sentenceTimeline(current.plan.sentences, audio.duration) || false;
+    }
+    if (current.timeline) {
+      const index = sentenceAtTime(current.timeline, audio.currentTime);
+      if (index !== current.index) {
+        current.index = index;
+        const target = index >= 0 ? current.plan.sentences[index]?.target : null;
+        if (!target || !applyReadAlong(rootRef?.current, target)) clearReadAlong(rootRef?.current);
+      }
+    }
+    if (current.plan && current.timeline !== false && typeof requestAnimationFrame === 'function') {
+      current.frame = requestAnimationFrame(tick);
+    }
+    return undefined;
+  }, [audioRef, clear, rootRef]);
+
+  const start = useCallback(() => {
+    if (readerExtras) {
+      if (!state.current.frame) tick();
+      return;
+    }
+    loadReaderExtras().then(() => {
+      const audio = audioRef.current;
+      if (audio && !audio.paused && !audio.ended && !state.current.frame) tick();
+    }, () => {});
+  }, [audioRef, tick]);
+
+  // A new page or language is a new text: forget the plan and clear.
+  useEffect(() => {
+    state.current.url = null;
+    state.current.plan = null;
+    state.current.timeline = null;
+    clear();
+  }, [page, lang, clear]);
+  useEffect(() => clear, [clear]);
+  return { start, stop: clear };
+}
+
+export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallbackText, speechLang, courseLang, title, album, rate = 1, onRateChange,
+  page = null, readAlongRoot = null, nextPage = null, nextActivity = null, deckStyle = '4color' }) {
   const ui = VOICE_UI[courseLang === 'es' ? 'es' : 'en'];
   const lang = voiceLangFor(lessonId, lessonLang);
   const manifestUrl = voiceManifestUrl(lessonId);
@@ -69,6 +173,27 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
   useEffect(() => {
     if (manifestUrl) loadVoiceManifest(manifestUrl);
   }, [manifestUrl]);
+
+  const readAlong = useReadAlong(audioRef, readAlongRoot, page, lang);
+
+  // The next page only: its recorded voice and card art, at idle and low
+  // priority (readerPrefetch.mjs). A page turn cancels what has not started.
+  useEffect(() => {
+    if (!nextPage) return undefined;
+    let cancel = () => {};
+    let live = true;
+    const queue = (manifest) => {
+      if (!live) return;
+      const voiceUrl = manifest ? pageVoiceUrl(manifest, lessonId, pageIndex + 1, lang) : null;
+      loadReaderExtras().then(({ nextPagePrefetchPlan, prefetchReaderUrls }) => {
+        if (live) cancel = prefetchReaderUrls(nextPagePrefetchPlan({ voiceUrl, page: nextPage, activity: nextActivity, deckStyle }));
+      }, () => {});
+    };
+    const ready = manifestUrl ? cachedVoiceManifest(manifestUrl) : null;
+    if (ready || !manifestUrl) queue(ready || null);
+    else loadVoiceManifest(manifestUrl).then(queue, () => queue(null));
+    return () => { live = false; cancel(); };
+  }, [lessonId, pageIndex, lang, manifestUrl, nextPage, nextActivity, deckStyle]);
 
   const report = useCallback((playing) => {
     if (typeof window === 'undefined') return;
@@ -287,11 +412,13 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
   }, [rate, onRateChange]);
 
   function onAudioError() {
+    readAlong.stop();
     if (sourceRef.current !== 'voice') return;
     speak(seqRef.current);
   }
 
   function onAudioEnded() {
+    readAlong.stop();
     if (sourceRef.current !== 'voice') return;
     sourceRef.current = null;
     setProgress(1);
@@ -300,6 +427,7 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
   }
 
   function onTimeUpdate(event) {
+    if (sourceRef.current === 'voice' && !event.currentTarget.paused) readAlong.start();
     const { currentTime, duration } = event.currentTarget;
     if (duration > 0 && Number.isFinite(duration)) setProgress(Math.min(1, currentTime / duration));
   }
@@ -347,7 +475,8 @@ export default function LessonVoiceBar({ lessonId, lessonLang, pageIndex, fallba
       </div>
       <p className={styles.status} aria-live="polite">{statusText}</p>
       <audio ref={audioRef} preload="none" crossOrigin="anonymous" hidden
-        onTimeUpdate={onTimeUpdate} onEnded={onAudioEnded} onError={onAudioError} />
+        onTimeUpdate={onTimeUpdate} onEnded={onAudioEnded} onError={onAudioError}
+        onPlaying={readAlong.start} onLoadedMetadata={readAlong.start} onPause={readAlong.stop} onEmptied={readAlong.stop} />
     </div>
   );
 }

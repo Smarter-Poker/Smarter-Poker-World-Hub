@@ -13,21 +13,6 @@
       "Repite el flop: apuestas cuatro, ambos rivales se retiran y ganas sin mostrar tus cartas."
     ]
   },
-  "your-turn": {
-    "titleEs": "Tu Turno Y Tu Precio",
-    "transcriptEs": [
-      "En la ciega grande con dos fichas puestas, ambos rivales igualan dos para un bote de seis fichas.",
-      "Sin subida, pasar cuesta cero fichas adicionales.",
-      "Repite la mano frente a una subida: el botón abre a seis y la ciega pequeña se retira, dejando nueve",
-      "fichas en el centro con tus dos ya puestas.",
-      "Retirarte cuesta cero más y cede tus dos fichas. Igualar empata seis agregando cuatro fichas más,",
-      "llevando el bote a trece.",
-      "El botón subió de dos a seis, un salto de cuatro. Así que una resubida mínima agrega cuatro más",
-      "hasta diez en total, poniendo ocho fichas nuevas.",
-      "En mano a mano el orden cambia: el botón pone la ciega pequeña y actúa primero antes del flop,",
-      "y luego actúa último después del flop."
-    ]
-  },
   "best-five": {
     "titleEs": "¿Qué cinco cartas ganan?",
     "transcriptEs": [
@@ -39,17 +24,6 @@
       "Con rey, nueve, seis y dos de corazones y la dama de tréboles, un corazón en la mano completa el color.",
       "El as de corazones completa el color más alto.",
       "Aquí, la ficha sobrante va al primer jugador empatado en sentido horario desde el botón."
-    ]
-  },
-  "poker-formats-and-goals": {
-    "titleEs": "Mesas De Efectivo, Torneos Y Buenas Decisiones",
-    "transcriptEs": [
-      "Una baraja de póker tiene cincuenta y dos cartas en cuatro palos iguales: picas, corazones,",
-      "diamantes y tréboles. Ningún palo supera a otro.",
-      "En una partida de efectivo, las ciegas son fijas y puedes retirarte cuando quieras. En un",
-      "torneo, las ciegas suben hasta que un jugador gana todas las fichas.",
-      "Las apuestas de mesa significan que solo arriesgas las fichas sobre el tapete. Evalúa tu juego por",
-      "buenas decisiones, no por una carta de suerte o mala suerte en el river."
     ]
   },
   "chips-and-side-pots": {
@@ -78,17 +52,6 @@
       "Dama-rey-as-dos-tres de distintos palos solo da carta alta al as."
     ]
   },
-  "six-max-positions": {
-    "titleEs": "Seis Asientos Y El Poder De Actuar Último",
-    "transcriptEs": [
-      "En sentido horario desde el botón se sientan ciega pequeña, ciega grande, primera posición,",
-      "hijack y cutoff. En cada mano, el botón avanza un asiento en sentido horario.",
-      "La primera posición actúa primero antes del flop con cinco manos ocultas detrás, así que",
-      "juega solo tus manos iniciales más fuertes desde posiciones tempranas.",
-      "Después del flop, la ciega pequeña actúa primero y el botón actúa último en",
-      "cada calle, convirtiendo la información extra en más botes ganados."
-    ]
-  },
   "table-talk-decoded": {
     "titleEs": "Jerga De Mesa Explicada Del Reparto Al River",
     "transcriptEs": [
@@ -113,17 +76,6 @@
       "Deja que el crupier determine la jugada."
     ]
   },
-  "etiquette-and-floor-safety": {
-    "titleEs": "Buena Etiqueta, Straddles Y Llamar Al Supervisor",
-    "transcriptEs": [
-      "Espera hasta que la acción llegue a tu asiento, mantén tus fichas de mayor valor visibles al",
-      "frente de tu pila y guarda silencio en las manos que ya tiraste.",
-      "Un straddle en vivo es una subida a ciegas opcional de dos ciegas grandes desde primera posición",
-      "antes de repartir cartas. Nunca estás obligado a hacerlo.",
-      "Si un rival finge lanzar fichas o discute una acción verbal, quita tus manos",
-      "de las cartas y di supervisor, por favor, para un fallo imparcial."
-    ]
-  },
   "price-a-draw": {
     "titleEs": "Calcular El Precio De Un Proyecto En El Turn",
     "transcriptEs": [
@@ -133,15 +85,6 @@
       "Veinte dividido entre sesenta: necesitas un 33,3 % de equidad.",
       "Tu equidad ronda el 26 %, menos del 33,3 % necesario.",
       "Retirarte aquí ahorra fichas a largo plazo. El precio del proyecto importa."
-    ]
-  },
-  "omaha-two-cards": {
-    "titleEs": "La Regla De Dos Cartas En Omaha",
-    "transcriptEs": [
-      "En Omaha con límite de bote recibes cuatro cartas propias.",
-      "Usas dos de tu mano y tres de la mesa. Con una sola pica en la mano no haces color de picas.",
-      "Cambia el rey de diamantes por el rey de picas. Ahora tienes el as y el rey de picas.",
-      "Con tres picas de la mesa, formas el mejor color posible."
     ]
   },
   "starting-hand-chart-and-dominance": {
@@ -187,51 +130,6 @@
       "Con 40 fichas detrás y un bote de 20, el SPR es 2. La pareja más alta puede jugar por todo el stack.",
       "Con la misma pareja, 200 fichas detrás y un bote de 20, el SPR es 10.",
       "Cuidado con las subidas grandes: con stacks profundos, un trío o una doble pareja puede costarte más."
-    ]
-  },
-  "flop-textures-and-range-advantage": {
-    "titleEs": "La textura del flop y la ventaja de rango",
-    "transcriptEs": [
-      "Identifica tu jugada y colócala en uno de cuatro grupos.",
-      "Muy fuerte, pareja fuerte, media, o bien proyectos y manos sin ligar.",
-      "Con una mano muy fuerte, haz crecer el bote. Con pareja fuerte, apuesta por valor.",
-      "Con manos medias, controla el tamaño del bote. Con manos débiles, normalmente pasa.",
-      "Rey-siete-dos de tres palos es un flop seco que favorece a quien subió antes del flop.",
-      "Nueve-ocho-seis con dos palos ofrece proyectos y favorece las manos con que paga la ciega grande.",
-      "Imagina el conjunto de manos posibles del rival. Redúcelo con cada paso, pago o subida."
-    ]
-  },
-  "continuation-betting-and-multiway": {
-    "titleEs": "Apuesta De Continuación: Pequeña Por Rango, Grande Polarizada Y Multijugador",
-    "transcriptEs": [
-      "En As-Ocho-Tres arcoíris seco, tu rango de apertura domina el tablero. Apuesta",
-      "un tercio del bote con alta frecuencia para presionar manos débiles de forma económica.",
-      "En Jota-Diez-Seis húmedo con dos corazones, pasa manos medias y apuesta setenta",
-      "por ciento del bote con valor fuerte y proyectos de color para cobrar caro.",
-      "Cuando dos o más rivales ven el flop, reduce mucho los faroles y apuesta",
-      "sobre todo manos de valor real, porque alguien suele haber conectado."
-    ]
-  },
-  "value-betting-pot-control-and-raises": {
-    "titleEs": "Cada Apuesta Tiene Un Objetivo: Valor, Control De Bote Y Subidas",
-    "transcriptEs": [
-      "Antes de empujar fichas, haz dos preguntas: ¿puede igualar una mano peor por",
-      "valor? ¿Puede retirarse una mano mejor ante un farol? Si ninguna aplica, pasa.",
-      "Con Rey-Dama en Rey-Nueve-Cinco-Dos-Cuatro tras pasar tu rival en el",
-      "turn, apuesta cuarenta por ciento en el river para cobrar de Reyes y Nueves peores.",
-      "Cuando un rival pasivo hace check-raise grande en un turn seco, un solo par suele estar",
-      "vencido por doble par o trío. Protege tu pila y retírate con calma."
-    ]
-  },
-  "semi-bluffs-blockers-and-river-reads": {
-    "titleEs": "Semi-Faroles, Bloqueadores, Cambios En El Turn Y Lecturas De River",
-    "transcriptEs": [
-      "Apostar Dama-Jota de corazones en Diez-Cuatro-Dos con dos corazones gana de inmediato",
-      "si el rival se retira, o conecta uno de nueve corazones si iguala.",
-      "Tener el As de picas en un river con tres picas garantiza que tu rival",
-      "no tiene el color máximo, convirtiéndolo en tu mejor candidato a farol.",
-      "Nunca hagas faroles contra un jugador que iguala todo. Frente a regulares agresivos, comprueba si",
-      "su historia del flop, turn y river tiene sentido antes de pagar en el river."
     ]
   },
   "player-archetypes-and-exploits": {
@@ -282,16 +180,6 @@
       "Evalúa la decisión por lo que sabías cuando la tomaste."
     ]
   },
-  "tilt-reset-and-session-ritual": {
-    "titleEs": "Detectar El Tilt Temprano, Pausas Y Juego Responsable",
-    "transcriptEs": [
-      "Apurar los clics, igualar por frustración o querer recuperarte rápido son",
-      "alarmas tempranas de tilt. Activa ausentarte en la próxima ciega grande antes de regalar fichas.",
-      "Inhala cuatro segundos, sostén cuatro segundos, exhala cuatro segundos y sostén cuatro",
-      "segundos. Mantén el póker divertido y equilibrado, y recuerda que 1-800-GAMBLER está siempre",
-      "disponible para ayuda."
-    ]
-  },
   "four-step-hand-checklist-and-logging": {
     "titleEs": "Tu lista de decisiones y el registro de la mano",
     "transcriptEs": [
@@ -314,19 +202,6 @@
       "En el ejemplo del turn del curso, retira los reyes ante el paso y subida de un rival pasivo.",
       "En el ejemplo de pila corta, ve con todo desde el botón por diez ciegas grandes.",
       "En el ejemplo de la burbuja, retira as-jota. Las pilas y los premios cambian la decisión."
-    ]
-  },
-  "academy-welcome-zero-to-hero": {
-    "titleEs": "Bienvenido A Zero-To-Hero: Póker Ganador En 30 Días",
-    "transcriptEs": [
-      "¿Nunca jugaste una mano de póker en tu vida? Bienvenido a la Academia",
-      "Zero-To-Hero de Smarter.Poker, creada para llevar a principiantes completos a jugadores ganadores seguros",
-      "en treinta días.",
-      "Con cinco fases estructuradas, cien lecciones breves, ocho",
-      "mini-laboratorios interactivos y nuestra mesa de práctica con ruedas de entrenamiento, aprendes",
-      "jugando de verdad.",
-      "Aprueba cada examen final de fase, gana tu diploma verificado y lleva",
-      "tu juego directo a veinte manos guiadas con créditos de práctica en Kings Club."
     ]
   },
   "phase-1-intro-absolute-basics": {
@@ -512,15 +387,6 @@
       "¿Te perdiste? Vamos a descifrarlo.",
       "Aprende términos como «limp» y «cooler» con el laboratorio de jerga",
       "de Smarter.Poker."
-    ]
-  },
-  "lab-demo-floor-director-ruling-quiz": {
-    "titleEs": "Quiz Del Director De Sala: Ficha Silenciosa De 100 Ante Apuesta De 10",
-    "transcriptEs": [
-      "Ante una apuesta de diez fichas, un jugador suelta en silencio una ficha negra de cien",
-      "cruzando la línea sin decir palabra. ¿Igualar o subir?",
-      "Fallo oficial de sala: igualar diez. Una ficha grande sin subida verbal",
-      "siempre es igualar. Practica diez fallos reales de casino gratis en la Academia."
     ]
   },
   "lab-demo-hand-matrix-snap-drill": {

@@ -1407,7 +1407,7 @@ function AcademyForReader({
           {activeTab === 'home' && (
             <>
               <AcademyFirstSeatCard graduated={Boolean(progress?.enrollment?.graduatedAt)} goalTrack={goalTrackId} certificate={certificate} />
-              <AcademyCourseDesk lang={courseLang} continuation={continuation} signedIn={Boolean(authUser?.id)}
+              <AcademyCourseDesk lang={courseLang} signupWelcome={router.query.welcome === 'signup'} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">

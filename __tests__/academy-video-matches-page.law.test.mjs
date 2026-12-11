@@ -40,6 +40,7 @@ import { buildLessonReaderPages } from '../src/components/training/academy/lesso
 import { COURSE2_DEMOS, course2DemoFiles } from '../src/content/academy/course2/course2Demos.mjs';
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
 import { COURSE2_DEMO_SCRIPTS } from '../scripts/academy-video/course2DemoScripts.mjs';
+import { clipHasSpanishCaptions } from '../src/content/academy/englishOnlyClips.mjs';
 
 const ROOT = process.cwd();
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -159,25 +160,26 @@ const LESSON_CONCEPTS = Object.freeze({
   'first-real-session': /stop-loss|stop time|budget/,
 });
 
-// Lessons whose shared clip does not yet say the lesson's idea. Each needs a
-// new scene in its clip (scripted in the audit); the recorded narration is the
-// caption text, so it cannot be fixed by editing words. When a clip is
-// re-rendered and says the idea, its entry here must go: the test checks the
-// list against the real gaps.
-const AWAITING_RERENDER = Object.freeze({
-  'take-your-seat-online': 'etiquette-and-floor-safety',
-  'paired-and-single-suit-boards': 'flop-textures-and-range-advantage',
-  'read-the-turn-card': 'semi-bluffs-blockers-and-river-reads',
-  'prepare-and-reflect': 'tilt-reset-and-session-ritual',
-});
+// Lessons whose shared clip does not yet say the lesson's idea. The recorded
+// narration is the caption text, so a gap cannot be fixed by editing words:
+// the clip has to be re-made. The four gaps of the 2026-12-10 audit (2.3.5,
+// 4.1.3, 4.4.1 and 5.3.5) were closed by the clips re-made from
+// scripts/academy-video/course1ClipScripts.mjs, so none is pending. The test
+// checks this list against the real gaps, so it cannot go stale.
+const AWAITING_RERENDER = Object.freeze({});
 
 test('every worked-example clip exists and plays only in real lessons, one clip per lesson', () => {
   const owner = new Map();
   for (const clip of lessonClips) {
     assert.ok(clip.title && clip.title.trim(), `${clip.slug} has a title`);
     assert.ok(clip.lessons.length > 0, `${clip.slug} plays in at least one lesson`);
-    for (const ext of ['mp4', 'webp', 'vtt', 'es.vtt']) {
+    // A clip re-made after its Spanish track was recorded carries English captions only (englishOnlyClips.mjs).
+    const exts = clipHasSpanishCaptions(clip.slug) ? ['mp4', 'webp', 'vtt', 'es.vtt'] : ['mp4', 'webp', 'vtt'];
+    for (const ext of exts) {
       assert.ok(existsSync(join(ROOT, 'public/academy/clips', `${clip.slug}.${ext}`)), `${clip.slug}.${ext} exists`);
+    }
+    if (!clipHasSpanishCaptions(clip.slug)) {
+      assert.ok(!existsSync(join(ROOT, 'public/academy/clips', `${clip.slug}.es.vtt`)), `${clip.slug} serves no out-of-date Spanish track`);
     }
     for (const id of clip.lessons) {
       assert.ok(!owner.has(id), `${id} shows both ${owner.get(id)} and ${clip.slug}`);

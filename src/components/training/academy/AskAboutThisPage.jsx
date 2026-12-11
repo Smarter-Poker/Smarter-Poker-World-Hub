@@ -1,0 +1,64 @@
+import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
+import styles from './AskAboutThisPage.module.css';
+import { getLessonMetaById } from '../../../content/academy/curriculum.js';
+
+const JarvisBeginnerTutor = dynamic(() => import('./JarvisBeginnerTutor'), { ssr: false });
+
+/** Starter questions for a single reader page. Stable, so the tutor does not reset. */
+export const PAGE_PROMPTS = Object.freeze([
+  'Explain this page like I am brand new',
+  'Give me an example hand for this page',
+  'What is the #1 beginner mistake here?',
+]);
+
+/** The Academy phase a lesson belongs to, from the curriculum; Course 2 reads as 1. */
+export function phaseForLesson(lessonId) {
+  const match = /^phase-([1-5])$/.exec(String(getLessonMetaById(lessonId)?.phaseId || ''));
+  return match ? Number(match[1]) : 1;
+}
+
+/**
+ * "Ask About This Page": on every teaching page of the reader, opens the
+ * Academy tutor about exactly this page. The tutor API rebuilds the page from
+ * the lesson itself on the server and explains it.
+ */
+export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTitle }) {
+  const [open, setOpen] = useState(false);
+  const closeRef = useRef(null);
+  const openerRef = useRef(null);
+  useEffect(() => { setOpen(false); }, [lessonId, pageIndex]);
+  useEffect(() => {
+    if (!open) return undefined;
+    closeRef.current?.focus();
+    const onKey = (event) => { if (event.key === 'Escape') { setOpen(false); openerRef.current?.focus(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  if (!lessonId || pageKind !== 'teaching' || !Number.isInteger(pageIndex)) return null;
+  const close = () => { setOpen(false); openerRef.current?.focus(); };
+  return (
+    <>
+      <div className={styles.row}>
+        <button ref={openerRef} type="button" className={styles.ask} aria-haspopup="dialog" aria-expanded={open}
+          onClick={() => setOpen(true)} data-ask-about-page={pageIndex}>
+          Ask About This Page
+        </button>
+      </div>
+      {open && (
+        <div className={styles.backdrop} onClick={close} onKeyDown={(event) => { if (event.key === 'Escape') close(); }} role="presentation">
+          <section className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="ask-about-page-title"
+            onClick={(event) => event.stopPropagation()}>
+            <div className={styles.grab} aria-hidden="true" />
+            <div className={styles.head}>
+              <p id="ask-about-page-title" className={styles.context}>Asking About: {pageTitle || 'This Page'}</p>
+              <button ref={closeRef} type="button" className={styles.close} onClick={close}>Close</button>
+            </div>
+            <JarvisBeginnerTutor lessonId={lessonId} phaseNumber={phaseForLesson(lessonId)} lessonTitle={pageTitle || ''}
+              pageIndex={pageIndex} pagePrompts={PAGE_PROMPTS} defaultOpen />
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

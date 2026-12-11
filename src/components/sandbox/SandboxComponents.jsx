@@ -2189,12 +2189,14 @@ export function ShareHandModal({ isOpen, onClose, results, scenario, heroHand, b
     // Best-effort upload of the captured PNG so the feed post can render the
     // hand visually. Storage bucket may not exist on every env · never block
     // the post on a failure here.
-    const uploadCapture = async (dataUrl) => {
-        if (!dataUrl || typeof fetch === 'undefined') return null;
+    // The object goes under sandbox/<user id>/: the social-media upload policy
+    // only admits a path whose second folder is the uploader (2026-12-10).
+    const uploadCapture = async (dataUrl, userId) => {
+        if (!dataUrl || !userId || typeof fetch === 'undefined') return null;
         try {
             const blob = await (await fetch(dataUrl)).blob();
             if (!blob || blob.size > 4 * 1024 * 1024) return null;
-            const path = `sandbox/hand-${Date.now()}.png`;
+            const path = `sandbox/${userId}/hand-${Date.now()}.png`;
             const { error } = await supabase.storage.from('social-media').upload(path, blob, {
                 contentType: 'image/png', cacheControl: '31536000', upsert: true,
             });
@@ -2242,7 +2244,7 @@ export function ShareHandModal({ isOpen, onClose, results, scenario, heroHand, b
             const content = `Just analyzed a hand in the GTO Sandbox!\n\n**Hand:** ${hand} · ${scenario?.position || 'BTN'}\n**Board:** ${boardStr}\n**GTO Line:** ${results.optimalAction?.label} (${results.optimalAction?.frequency}%)\n\nTry this hand at smarter.poker/hub/personal-assistant/sandbox`;
 
             // Attach the rendered hand image when we can produce/host one
-            const imageUrl = await uploadCapture(capturedUrl || await captureCanvas());
+            const imageUrl = await uploadCapture(capturedUrl || await captureCanvas(), user.id);
 
             const res = await fetch('/api/sandbox/social-export', {
                 method: 'POST',

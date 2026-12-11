@@ -25,6 +25,20 @@ export const ACADEMY_COURSES = Object.freeze([
 
 const COURSE_LANGS = Object.freeze(['en', 'es']);
 
+/**
+ * Lesson text sizes, saved as `fontSize` in the Academy preferences. The
+ * reader's own A- / A / A+ / A++ buttons offer all four; the header's Text
+ * Size setting offers the three a new player needs (Standard, Large, Extra
+ * Large). 'sm' stays valid for learners who chose it in the reader.
+ */
+export const ACADEMY_FONT_SIZES = Object.freeze(['sm', 'md', 'lg', 'xl']);
+export const ACADEMY_TEXT_SIZE_CHOICES = Object.freeze(['md', 'lg', 'xl']);
+
+export function normalizeFontSize(value) {
+  const size = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return ACADEMY_FONT_SIZES.includes(size) ? size : null;
+}
+
 /** Every page that shows the Poker Academy shell. */
 const ACADEMY_ROUTE = /^\/(?:hub\/poker-academy|hub\/training\/academy|learn\/roadmaps)(?:\/|$)/;
 const COURSE_2_ROUTE = /^\/hub\/training\/academy\/course-2(?:\/|$)/;
@@ -90,6 +104,12 @@ export function courseLangQueryRewrite(query, nextLang) {
   return { ...query, lang };
 }
 
+const TEXT_SIZE_COPY = Object.freeze({
+  textSize: 'Text Size',
+  textSizeHint: 'Lesson Pages And Questions',
+  textSizes: Object.freeze({ md: 'Standard', lg: 'Large', xl: 'Extra Large' }),
+});
+
 /** Header menu copy, in the course language. */
 const COPY = Object.freeze({
   en: Object.freeze({
@@ -100,6 +120,7 @@ const COPY = Object.freeze({
     courseName: (number) => `Course ${number}`,
     english: 'English',
     spanish: 'Español',
+    ...TEXT_SIZE_COPY,
   }),
   es: Object.freeze({
     section: 'Ajustes De La Academia',
@@ -109,6 +130,9 @@ const COPY = Object.freeze({
     courseName: (number) => `Curso ${number}`,
     english: 'English',
     spanish: 'Español',
+    // The Text Size labels are not translated yet: the Spanish menu shows
+    // the English words until the Spanish edition adds them.
+    ...TEXT_SIZE_COPY,
   }),
 });
 

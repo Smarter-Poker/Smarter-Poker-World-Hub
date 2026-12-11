@@ -7,6 +7,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
           }
 
           // Get all sessions for this user
-          const { data: sessions, error: sessionsError } = await getSupabase()
+          const { data: sessions, error: sessionsError } = await callerSupabase(req)
               .from('user_sessions')
               .select('*')
               .eq('user_id', user.id)

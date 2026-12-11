@@ -11,6 +11,10 @@
  */
 
 import { getClipAssetUrl } from './videoProgress.js';
+import { clipHasSpanishCaptions } from '../../content/academy/englishOnlyClips.mjs';
+
+/** The files a clip needs offline; a re-made clip has no Spanish track (englishOnlyClips.mjs). */
+const clipAssetExts = (slug) => (clipHasSpanishCaptions(slug) ? ['mp4', 'vtt', 'es.vtt', 'webp'] : ['mp4', 'vtt', 'webp']);
 
 export const PROGRESS_CACHE_KEY = 'sp_academy_progress_cache_v1';
 export const OFFLINE_QUEUE_KEY = 'sp_academy_offline_queue_v1';
@@ -470,7 +474,7 @@ export async function cachePhaseVideos(phaseNumber, slugs = []) {
       cachedClips: 0,
       totalClips: uniqueSlugs.length,
       cachedAssets: 0,
-      attemptedAssets: uniqueSlugs.length * 4,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
       supported: hasGlobalCachesApi(),
     };
   }
@@ -482,7 +486,7 @@ export async function cachePhaseVideos(phaseNumber, slugs = []) {
 
     await Promise.allSettled(
       uniqueSlugs.map(async (slug) => {
-        const assets = ['mp4', 'vtt', 'es.vtt', 'webp'].map((ext) => ({
+        const assets = clipAssetExts(slug).map((ext) => ({
           ext,
           url: getClipAssetUrl(slug, ext),
         }));
@@ -509,7 +513,7 @@ export async function cachePhaseVideos(phaseNumber, slugs = []) {
       cachedClips,
       totalClips: uniqueSlugs.length,
       cachedAssets,
-      attemptedAssets: uniqueSlugs.length * 4,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
       supported: true,
     };
   } catch {
@@ -518,7 +522,7 @@ export async function cachePhaseVideos(phaseNumber, slugs = []) {
       cachedClips: 0,
       totalClips: uniqueSlugs.length,
       cachedAssets: 0,
-      attemptedAssets: uniqueSlugs.length * 4,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
       supported: false,
     };
   }
@@ -539,7 +543,7 @@ export async function getCachedPhaseVideosCount(phaseNumber, slugs = []) {
     const cache = await caches.open(OFFLINE_VIDEO_CACHE_API_NAME);
     const checks = await Promise.allSettled(
       uniqueSlugs.map(async (slug) => {
-        const responses = await Promise.all(['mp4','vtt','es.vtt','webp'].map(ext => cache.match(getClipAssetUrl(slug, ext))));
+        const responses = await Promise.all(clipAssetExts(slug).map(ext => cache.match(getClipAssetUrl(slug, ext))));
         return responses.every(Boolean);
       })
     );

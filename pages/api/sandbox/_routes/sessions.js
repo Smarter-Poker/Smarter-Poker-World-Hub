@@ -16,6 +16,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { availabilityFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -295,7 +296,7 @@ export default async function handler(req, res) {
               return res.status(401).json({ success: false, error: 'Authentication required' });
           }
 
-          const { data, error } = await supabase
+          const { data, error } = await callerSupabase(req)
               .from('sandbox_sessions')
               .select(SELECT_COLS)
               .eq('user_id', userId)
@@ -314,7 +315,7 @@ export default async function handler(req, res) {
 
           // Pull the coach verdicts for the same window. Null index → the
           // pre-enrichment behaviour (every verdict field null).
-          const coachIndex = await fetchCoachIndex(supabase, userId, data || []);
+          const coachIndex = await fetchCoachIndex(callerSupabase(req), userId, data || []);
 
           // Oldest-first so the journal reads chronologically, matching the
           // order the client appends live entries in.

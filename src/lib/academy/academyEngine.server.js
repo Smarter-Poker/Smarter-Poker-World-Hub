@@ -27,6 +27,8 @@ import {
 } from '../../content/academy/curriculum.js';
 import { course2LessonHref, getCourse2LessonMeta } from '../../content/academy/course2/course2Curriculum.mjs';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
+import { getCourse2LessonContent } from '../../content/academy/course2/course2Lessons.mjs';
+import { buildLessonReaderPages, readerPageNarration } from '../../components/training/academy/lessonReaderPages.mjs';
 import { ACADEMY_LINGO } from '../../content/academy/lingo.js';
 import {
   hitByRiver,
@@ -601,6 +603,58 @@ function findMatchingLingo(topicLower) {
   );
 }
 
+/**
+ * The reader page a learner is asking about, built on the server from the
+ * lesson itself (never from text the browser sends): its title and its
+ * narration, the same words the page voice reads aloud.
+ */
+export function readerPageContext(lessonId, pageIndex) {
+  const index = pageIndex;
+  if (typeof lessonId !== 'string' || !Number.isInteger(index) || index < 0 || index > 200) return null;
+  const lesson = getLessonContent(lessonId) || getCourse2LessonContent(lessonId);
+  if (!lesson) return null;
+  const page = buildLessonReaderPages(lesson)[index];
+  // Teaching pages only: a check or quiz page's text would walk toward its answer.
+  if (!page || page.kind !== 'teaching') return null;
+  const text = readerPageNarration(page, 'en').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return { pageIndex: index, title: String(page.title || lesson.headline || '').trim(), text };
+}
+
+/** Up to `limit` glossary terms the page text uses, longest first. */
+function lingoTermsIn(textLower, limit = 2) {
+  const found = [];
+  for (const entry of SORTED_LINGO_FOR_MATCH) {
+    if (GENERIC_STREET_SLUGS.has(entry.slug)) continue;
+    const baseTerm = entry.term.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    if (baseTerm.length >= 3 && matchesWholePhrase(textLower, baseTerm) && !found.some((f) => f.slug === entry.slug)) {
+      found.push(entry);
+      if (found.length >= limit) break;
+    }
+  }
+  return found;
+}
+
+/** A plain-words answer about one reader page. */
+export function buildPageAnswer(pageContext, phase = 1) {
+  const plain = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const sentences = (pageContext.text.match(/[^.!?]+[.!?]+/g) || [pageContext.text]).map((sentence) => sentence.trim())
+    .filter((sentence, i) => !(i === 0 && plain(sentence) === plain(pageContext.title)));
+  const gist = sentences.slice(0, 3).join(' ');
+  const terms = lingoTermsIn(pageContext.text.toLowerCase());
+  const glossary = terms.map((t) => `**${t.term}:** ${t.shortDef}`).join('\n');
+  return {
+    reply: `**This Page In Plain Words: ${pageContext.title}**\n${gist}` + (glossary ? `\n\n**Words On This Page:**\n${glossary}` : ''),
+    phaseGuard: `About page ${pageContext.pageIndex + 1} of this lesson · Phase ${phase} beginner level.`,
+    page: { index: pageContext.pageIndex, title: pageContext.title },
+    suggestedPrompts: [
+      'Explain this page like I am brand new',
+      'Give me an example hand for this page',
+      'What is the #1 beginner mistake here?',
+    ],
+  };
+}
+
 function classifyTopicDomain(topicLower) {
   if (/pot odd|rule of 4|outs|equity|flush draw|straight draw|call or fold/.test(topicLower)) {
     return 'pot_odds';
@@ -1092,7 +1146,7 @@ function buildOneSentenceFollowUp({ topicDisplay, domain, matchedLingo, content,
  * like "co" inside "count" or generic words like "flop" hijacking math questions)
  * and live pokerMath.js calculations.
  */
-export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase }) {
+export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase, pageIndex }) {
   const rawQuestion = String(question || '').trim();
   const phase = Math.min(5, Math.max(1, Number(phaseNumber ?? currentPhase) || 1));
   const meta = lessonId ? getLessonMetaById(lessonId) : null;
@@ -1329,6 +1383,13 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
         'How does this help me win at a real table?',
       ],
     };
+  }
+
+  // 5z. Asked from a reader page ("Ask About This Page"): anything no specific
+  // handler above answered is about that page, so explain that page.
+  const pageContext = pageIndex === undefined || pageIndex === null ? null : readerPageContext(lessonId, pageIndex);
+  if (pageContext && !/mistake|trap|avoid|myth/.test(q)) {
+    return buildPageAnswer(pageContext, phase);
   }
 
   // 6. Lesson-specific context fallback
