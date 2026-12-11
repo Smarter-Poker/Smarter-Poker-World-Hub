@@ -185,10 +185,15 @@ read of the live schema, then a rule: only listed rooms.
 `origin/main` and pass here; the 6 "legitimate" cases pass on both. The real
 handlers run against the stand-ins in `__tests__/helpers/api-route-vm.mjs`.
 
-130 existing test files that mention a touched route were run per file before and
-after: 93 pass, 37 fail, and the same 37 fail with the same counts on the untouched
-tree (this worktree has no `node_modules`; they need `typescript`, React and
-similar). ESLint and the Next build were not run locally for the same reason.
+130 existing test files that mention a touched route were run per file. Without
+`node_modules` 93 pass and 37 fail, the same 37 with the same counts before and
+after the change. With `node_modules` present the 37 were run again on this branch:
+36 pass and one fails, `tests/poker-brain-detect-bridge.test.mjs` ("hardwiredDetect
+threshold constant is 18", 62 pass, 1 fail). That case reads files under
+`src/lib/poker-brain`, which this branch does not touch; it was not run on the
+untouched tree with `node_modules`, so "already failing on main" is an inference
+from that, not a measurement. ESLint on the changed files: 0 errors. The Next build
+and `_test-guards-exist.test.mjs` itself were not run locally.
 
 ## Per-File Record
 
