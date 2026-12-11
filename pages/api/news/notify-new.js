@@ -41,6 +41,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -171,6 +172,8 @@ async function dispatchPush(userIds, payload) {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/notify-new')) return;
   // GET is accepted because scheduled cron invocations issue GET with the
   // CRON_SECRET bearer header; auth below is what gates the send.
   if (!['GET', 'POST'].includes(req.method)) {

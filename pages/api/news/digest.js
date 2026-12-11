@@ -45,6 +45,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -166,6 +167,8 @@ async function sendBatch(resend, messages, idempotencyKey = '') {
 }
 
 export default async function handler(req, res) {
+  // A planted decoy credential gets the normal 401 and is recorded (src/lib/security/decoyCredentials.mjs).
+  if (await refuseIfDecoy(req, res, '/api/news/digest')) return;
     res.setHeader('Cache-Control', 'private, no-store');
 
     if (!['GET', 'POST'].includes(req.method)) {

@@ -4,6 +4,7 @@ import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
 import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
+import { presentsDecoy, requestAddress } from './src/lib/security/decoyCredentials.mjs';
 import {
   MFA_SESSION_COOKIE,
   MFA_TRUSTED_DEVICE_COOKIE,
@@ -309,6 +310,32 @@ export async function middleware(request: NextRequest) {
     const hasAdminSecret = await constantTimeSecretEquals(adminSecret || '', envSecret || '');
 
     if (!hasAdminSecret) {
+      // A planted decoy credential (src/lib/security/decoyCredentials.mjs) is
+      // refused with this gate's normal 401 and its use recorded (one
+      // Production Alert per source per hour). Anything else carries on to
+      // the checks below unchanged. Variables are read by name for the edge.
+      const decoy = await presentsDecoy(
+        request.headers,
+        {
+          route: pathname,
+          address: requestAddress(request.headers),
+          userAgent: request.headers.get('user-agent'),
+        },
+        undefined,
+        {
+          CRON_SECRET: process.env.CRON_SECRET,
+          ADMIN_API_KEY: process.env.ADMIN_API_KEY,
+          ADMIN_ROUTE_SECRET: process.env.ADMIN_ROUTE_SECRET,
+          INTERNAL_API_KEY: process.env.INTERNAL_API_KEY,
+          WORKERS_CRON_SECRET: process.env.WORKERS_CRON_SECRET,
+          NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+        }
+      );
+      if (decoy) {
+        return NextResponse.json({ error: 'Admin routes require authentication.' }, { status: 401 });
+      }
+
       // No admin secret = must be a human session. Require both
       // Bearer auth and (for write methods) a valid MFA cookie.
       // [Phase 6.1.22] MFA gate at the edge.

@@ -1556,3 +1556,5 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+// Decoy credentials are refused with the normal 401 and alerted once per source per hour.
+import './decoy-credentials.test.mjs';
