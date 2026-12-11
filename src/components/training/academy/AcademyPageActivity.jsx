@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import AcademyLessonCard from './AcademyLessonCard';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
-import { activityAnswerIds, activityCopy, isActivityAnswer, isActivitySolution } from './teachingPageActivities.mjs';
+import { activityAnswerIds, activityCardContext, activityCopy, isActivityAnswer, isActivitySolution } from './teachingPageActivities.mjs';
 import styles from './AcademyActivities.module.css';
 
 // The interactive activity under every Poker Academy teaching page.
@@ -20,9 +20,10 @@ import styles from './AcademyActivities.module.css';
 const CHECKED_KINDS = new Set(['multi', 'order']);
 
 // Every card in the activity is named with where it sits ("queen of spades,
-// Your Hand", "queen of spades, Quick Activity"), so a screen reader never
-// hears the same card twice on one page without knowing which is which: the
-// teaching figure above often shows the very same card.
+// Your Hand", "queen of spades, Quick Activity", "queen of spades, Answer 2"),
+// so a screen reader never hears the same card twice on one page without
+// knowing which is which: the teaching figure above often shows the very same
+// card, and two answers can show the same card (activityCardContext).
 function Cards({ codes, lang, deckPrefs, className, context }) {
   if (!codes?.length) return null;
   return (
@@ -59,17 +60,17 @@ function ScenarioPanel({ scenario, lang, deckPrefs, copy, labelId }) {
       <div className={styles.scenarioCards}>
         {scenario.heroCards?.length > 0 && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.hero}</span>
-          <Cards codes={scenario.heroCards} lang={lang} deckPrefs={deckPrefs} context={words.hero} />
+          <Cards codes={scenario.heroCards} lang={lang} deckPrefs={deckPrefs} context={activityCardContext(copy, 'hero')} />
         </div>}
         {(scenario.board?.length > 0 || scenario.heroCards?.length > 0) && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.board}</span>
           {scenario.board?.length
-            ? <Cards codes={scenario.board} lang={lang} deckPrefs={deckPrefs} context={words.board} />
+            ? <Cards codes={scenario.board} lang={lang} deckPrefs={deckPrefs} context={activityCardContext(copy, 'board')} />
             : <span className={styles.scenarioEmpty}>{copy.noBoard}</span>}
         </div>}
         {scenario.villainCards?.length > 0 && <div className={styles.scenarioHand}>
           <span className={styles.scenarioLabel}>{words.villain}</span>
-          <Cards codes={scenario.villainCards} lang={lang} deckPrefs={deckPrefs} context={words.villain} />
+          <Cards codes={scenario.villainCards} lang={lang} deckPrefs={deckPrefs} context={activityCardContext(copy, 'villain')} />
         </div>}
       </div>
       {scenario.note && <p className={styles.scenarioNote}>{scenario.note}</p>}
@@ -176,7 +177,7 @@ export default function AcademyPageActivity({ activity, deckPrefs = {}, score = 
       </ol>}
 
       <div role="group" aria-labelledby={promptId} className={groupClass} data-activity-options={kind}>
-        {activity.options.map(option => {
+        {activity.options.map((option, optionIndex) => {
           let selected;
           let outcome;
           let verdict = '';
@@ -210,7 +211,7 @@ export default function AcademyPageActivity({ activity, deckPrefs = {}, score = 
                 </span>
                 : <span className={styles.activityOptionBody}>
                   <span className={styles.activityOptionText}>{option.label}</span>
-                  <Cards codes={option.cards} lang={activity.lang} deckPrefs={deckPrefs} context={copy.title} />
+                  <Cards codes={option.cards} lang={activity.lang} deckPrefs={deckPrefs} context={activityCardContext(copy, 'answer', optionIndex + 1)} />
                 </span>}
               {verdict && <span className={styles.activityVerdict} aria-hidden={option.card ? 'true' : undefined}>{verdict}</span>}
             </button>

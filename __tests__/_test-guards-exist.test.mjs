@@ -1424,6 +1424,7 @@ import './internal-ssr-token-is-not-the-service-key.test.mjs';
 import './geeves-shared-cache-and-conversation-ownership.test.mjs';
 import './shared-device-account-state.test.mjs';
 import './admin-second-factor.test.mjs';
+import './platform-admin-second-factor-everywhere.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
 import './internal-routes-need-a-real-credential.test.mjs';
 // 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
@@ -1529,6 +1530,7 @@ import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 // 2026-12-11: the 121 route files checked only by pattern were read in full; what that found is pinned here.
 import './route-readthrough-2026-12-11.test.mjs';
+import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

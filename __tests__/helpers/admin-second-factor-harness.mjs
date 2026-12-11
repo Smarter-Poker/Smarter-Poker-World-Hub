@@ -101,8 +101,8 @@ async function nativeNamespace(specifierOrPath) {
 
 /**
  * Load the real middleware.ts. Its imports are supplied as: next/server
- * (real), the geo list (the real JSON), the proof verifier (real), the
- * Supabase helper it does not call on API paths (a stub that fails loudly if
+ * (real), the geo list (the real JSON), the proof verifier (real), the paid
+ * Academy landing rule (real), the Supabase helper it does not call on API paths (a stub that fails loudly if
  * it ever is) and the /start landing helper (answers null, as it does for
  * every API path).
  */
@@ -127,6 +127,12 @@ export async function loadMiddleware() {
       return synthetic({ startResponse: () => null });
     }
     if (specifier === './src/lib/adminMfaProof.js') {
+      return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
+    }
+    if (specifier === './src/lib/academy/paidAcademyEntry.mjs') {
+      // The real paid-landing rule (zero imports). It only ever redirects a
+      // GET of /, /hub, /hub/training or /learn, so it answers null on every
+      // API path, and the real one is loaded so that stays proven, not assumed.
       return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
     }
     throw new Error(`Unexpected middleware import: ${specifier}`);
@@ -188,8 +194,9 @@ export function guardDeps({
   users = { [bearerFor(ADMIN)]: ADMIN, [bearerFor(OTHER)]: OTHER },
   factors = { [ADMIN]: { enabled: true }, [OTHER]: { enabled: true } },
   profiles = { [ADMIN]: { role: 'admin', is_admin: false }, [OTHER]: { role: 'player', is_admin: false } },
+  policies = {},
   now = () => Date.now(),
-  calls = { getUser: 0, loadFactor: 0, loadProfile: 0 },
+  calls = { getUser: 0, loadFactor: 0, loadProfile: 0, loadPolicy: 0 },
 } = {}) {
   return {
     calls,
@@ -209,6 +216,13 @@ export function guardDeps({
     async loadProfile(userId) {
       calls.loadProfile += 1;
       const row = profiles[userId];
+      if (row instanceof Error) throw row;
+      return row || null;
+    },
+    /** public.staff_second_factor_policy rows by scope; none means "not installed" (ON). */
+    async loadPolicy(scope) {
+      calls.loadPolicy = (calls.loadPolicy || 0) + 1;
+      const row = policies[scope];
       if (row instanceof Error) throw row;
       return row || null;
     },

@@ -233,7 +233,9 @@ test('PostGraduationRoadmapCard & GraduationCertificateCard gate localStorage ha
   const roadmapSrc = readRel('src/components/training/academy/PostGraduationRoadmapCard.jsx');
   const certSrc = readRel('src/components/training/academy/GraduationCertificateCard.jsx');
 
-  assert.match(roadmapSrc, /\{isGraduated\s*\?\s*\(\s*<a\s+href=\{firstTwentyHref\}/);
+  // Until Play Within Your Limits is saved, the limits page stands in front of the seat link (2026-12-11).
+  assert.match(roadmapSrc, /\{isGraduated && !limitsSaved \? \(\s*<PlayLimitsFirstLink \/>\s*\) : isGraduated\s*\?\s*\(\s*<a\s+href=\{firstTwentyHref\}/);
+  assert.match(certSrc, /\) : !limitsSaved \? \(\s*<PlayLimitsFirstLink \/>\s*\) : \(\s*<a\s+href=\{firstTwentyHref\}/);
   assert.match(roadmapSrc, /Unlock First 20 Hands At Day 30 Graduation/);
   assert.doesNotMatch(roadmapSrc, /<Link[\s\S]{0,60}href=\{firstTwentyHref\}/);
 
@@ -360,8 +362,10 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
   // 54 mp4 + 54 English vtt + 54 webp, plus a Spanish track for every clip not re-made English-only (englishOnlyClips.mjs).
   const spanishTracks = 54 - ENGLISH_ONLY_CLIP_SLUGS.length;
-  assert.equal(spanishTracks, 42);
-  assert.equal(diskFiles.length, 54 * 3 + spanishTracks, 'Expected 204 clip assets on disk (54 mp4 + 54 en vtt + 54 webp + 42 es vtt)');
+  // 13 clips kept their published English words when they were moved in-house on 2026-12-11, and with them their Spanish track;
+  // meet-the-cards was then re-worded for the four-colour deck and became English-only, leaving 12.
+  assert.equal(spanishTracks, 12);
+  assert.equal(diskFiles.length, 54 * 3 + spanishTracks, 'Expected 174 clip assets on disk (54 mp4 + 54 en vtt + 54 webp + 12 es vtt)');
   const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
@@ -441,7 +445,7 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
     }
     assert.ok(es[slug] && typeof es[slug].titleEs === 'string' && Array.isArray(es[slug].transcriptEs) && es[slug].transcriptEs.length > 0, `Missing Spanish captions for ${slug}`);
   }
-  assert.equal(Object.keys(es).length, 42);
+  assert.equal(Object.keys(es).length, 12);
 
   // 3. VideoObject SEO, inline video triggers, watched telemetry, and offline video cache wiring
   assert.match(readRel('pages/hub/training/academy/index.js'), /buildAcademyVideoListSchema/);

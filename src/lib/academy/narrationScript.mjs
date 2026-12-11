@@ -61,7 +61,8 @@ const langOf = (lang) => (LANGS.has(lang) ? lang : 'en');
  *   dealer:<id>        a dealer callout in the First Night walkthrough
  */
 export const PHRASE_GROUP = 'phrases';
-export const PHRASE_KINDS = Object.freeze(['lingo', 'lingo-term', 'lingo-es', 'dealer']);
+// 'limits': the pages of Play Within Your Limits (src/content/academy/playWithinLimits.mjs).
+export const PHRASE_KINDS = Object.freeze(['lingo', 'lingo-term', 'lingo-es', 'dealer', 'limits']);
 export function phraseKey(kind, id) {
   return PHRASE_KINDS.includes(kind) && /^[a-z0-9][a-z0-9-]*$/.test(String(id || '')) ? kind + ':' + id : null;
 }

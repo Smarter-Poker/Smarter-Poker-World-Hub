@@ -32,7 +32,17 @@ const SYSTEM_RETIRED = [
     /^expired_\d{3}$/,          // push service said the endpoint is gone (404/410)
     /^superseded/,              // rotated on the same device / replaced endpoint
     /^no_receipt_while_sibling_confirmed$/,
+    /^no_receipt_\d+_sends$/,    // accepted again and again, never displayed (receipt-gap.mjs)
 ];
+
+// The endpoint itself is dead: re-saving it must not revive it, the browser
+// must mint a fresh subscription (the subscribe route answers 410 and the
+// client rotates). A provider 404/410, or an endpoint the provider kept
+// accepting while no push was ever displayed (2026-12-11, receipt-gap.mjs).
+const DEAD_ENDPOINT = /^(expired_\d{3}|no_receipt_\d+_sends)$/;
+export function isDeadEndpointReason(reason) {
+    return typeof reason === 'string' && DEAD_ENDPOINT.test(reason);
+}
 
 export function isSystemRetirement(reason) {
     return typeof reason === 'string' && SYSTEM_RETIRED.some(re => re.test(reason));
@@ -73,5 +83,5 @@ export async function endpointIsExpired(db, userId, endpoint) {
         .eq('user_id', userId).eq('endpoint', endpoint).limit(1);
     if (error) return false; // never block an enrollment on a failed read
     const row = Array.isArray(data) ? data[0] : null;
-    return Boolean(row && row.is_active !== true && /^expired_\d{3}$/.test(row.last_failure_reason || ''));
+    return Boolean(row && row.is_active !== true && isDeadEndpointReason(row.last_failure_reason || ''));
 }
