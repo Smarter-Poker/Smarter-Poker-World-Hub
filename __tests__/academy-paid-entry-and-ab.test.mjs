@@ -149,7 +149,7 @@ test('the desk enrolls only a visitor with no progress, stacks both screens and 
   assert.match(desk, /import\('..\/..\/..\/lib\/acquisition\/firstTouch\.mjs'\)/, 'first touch loads after the page');
   const css = read('src/components/training/academy/AcademyCourseDesk.module.css');
   assert.match(css, /\.entryVariant \{\n  grid-area: 1 \/ 1;/, 'both screens share one cell: no layout shift');
-  assert.match(css, /\.entryVariant\[data-active='false'\] \{ visibility: hidden; opacity: 0; \}/);
+  assert.match(css, /\.entryVariant\[data-entry-active='false'\] \{ visibility: hidden; opacity: 0; \}/);
   for (const r of css.matchAll(/border-radius:\s*(\d+)px/g)) assert.ok(Number(r[1]) <= 8, r[0]);
   for (const f of css.matchAll(/font-size:\s*(\d+)px/g)) assert.ok(Number(f[1]) >= 12, f[0]);
   for (const file of ['src/lib/academy/academyTelemetry.js', 'pages/api/training/academy/telemetry.js']) {

@@ -51,7 +51,7 @@
   min-width: 0;
   transition: opacity 160ms ease;
 }
-.entryVariant[data-active='false'] { visibility: hidden; opacity: 0; }
+.entryVariant[data-entry-active='false'] { visibility: hidden; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .entryVariant { transition: none; } }
 .welcome { margin: 0; color: var(--sd-text); font-weight: 650; line-height: 1.45; }
 .skip.skip {

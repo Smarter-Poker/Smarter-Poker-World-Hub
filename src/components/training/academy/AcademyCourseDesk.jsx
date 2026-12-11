@@ -82,13 +82,13 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
           {!loading && !readingPlacePending && <button type="button" className={`sd-button ${styles.start}`} onClick={onRetry}>Retry Progress</button>}
         </> : <>
         {enrolled ? <div className={styles.entryStack} data-academy-entry={entry?.variant || 'pending'}>
-          <div className={styles.entryVariant} data-entry-variant="a" data-active={entry?.variant === 'a' ? 'true' : 'false'} aria-hidden={entry?.variant === 'a' ? undefined : 'true'}>
+          <div className={styles.entryVariant} data-entry-variant="a" data-entry-active={entry?.variant === 'a' ? 'true' : 'false'} aria-hidden={entry?.variant === 'a' ? undefined : 'true'}>
             <div className={styles.kicker}>Your First Lesson</div>
             <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>
             <h2 id={entry?.variant === 'b' ? undefined : 'academy-start'}>{academyNavigationTitle(lang, lesson.id, lesson.title)}</h2>
             <p className={styles.location}>Page {page} Of {ALL_LESSONS.length} · {facts.firstLessonMinutes} Min</p>
           </div>
-          <div className={styles.entryVariant} data-entry-variant="b" data-active={entry?.variant === 'b' ? 'true' : 'false'} aria-hidden={entry?.variant === 'b' ? undefined : 'true'}>
+          <div className={styles.entryVariant} data-entry-variant="b" data-entry-active={entry?.variant === 'b' ? 'true' : 'false'} aria-hidden={entry?.variant === 'b' ? undefined : 'true'}>
             <div className={styles.kicker}>Free Poker Academy</div>
             <h2 id={entry?.variant === 'b' ? 'academy-start' : undefined}>Learn Poker From Your First Hand</h2>
             <p className={styles.location}>{facts.lessonCount} Short Lessons In {facts.chapterCount} Chapters. Lesson 1 Takes About {facts.firstLessonMinutes} Minutes.</p>
