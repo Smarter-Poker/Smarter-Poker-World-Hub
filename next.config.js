@@ -1038,7 +1038,11 @@ const nextConfig = {
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
-      "font-src 'self' https://fonts.gstatic.com data:",
+      // Club Commander is served on this origin at /commander/* and its build
+      // pins /_next/* (fonts included) to https://commander.smarter.poker, so
+      // the proxied pages load their woff2 from that host (reported live on
+      // /commander/login, 2026-12-10). __tests__/proxied-apps-are-named-by-every-directive.test.mjs
+      "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:",
       // Images: self + Supabase + Google Storage + Maps static + QR + YouTube thumbs + Giphy + data URIs
       // Composed from src/lib/security/imageHosts.js, which the runtime guard
       // reads too, so the policy and what the components will render cannot drift.

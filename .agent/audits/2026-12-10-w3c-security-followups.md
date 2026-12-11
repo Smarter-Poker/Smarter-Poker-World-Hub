@@ -33,6 +33,14 @@ hash list). Checked before moving:
   used `onload=`; fixed in the Commander PR of this lane). `report-uri` stays
   on the enforced header; reverting is moving two lines back to `csp`.
 
+- Proxied apps (coordinator's live finding): `/commander/*` pages load their
+  `/_next/*` fonts and raw `/images/commander/*` from
+  `https://commander.smarter.poker` (assetPrefix). script-src, style-src and
+  connect-src already named it; font-src and img-src now do too (both stay
+  report-only). `/hub/club-arena/*` is a same-origin rewrite to ca-static, so
+  `'self'` covers it; its two inline scripts are hashed. Pinned by
+  `__tests__/proxied-apps-are-named-by-every-directive.test.mjs`.
+
 Merge order: Club Arena #13139 (boot script out of index.html) and this
 lane's Club Arena PR (offline page) and Commander PR publish first, then
 #3893, then this.
