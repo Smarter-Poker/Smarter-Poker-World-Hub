@@ -130,6 +130,20 @@ async function defaultDeps() {
       if (error) throw new Error(error.message || 'factor lookup failed');
       return data || null;
     },
+    /**
+     * One row of public.staff_second_factor_policy ({ enforce }) or null.
+     * Throws when it cannot tell (including before the table is installed);
+     * callers treat that as "enforce".
+     */
+    async loadPolicy(scope) {
+      const { data, error } = await (await serviceDb())
+        .from('staff_second_factor_policy')
+        .select('enforce')
+        .eq('scope', scope)
+        .maybeSingle();
+      if (error) throw new Error(error.message || 'policy lookup failed');
+      return data || null;
+    },
     /** The user's profile: { role, is_admin } or null. Throws when it cannot tell. */
     async loadProfile(userId) {
       const { data, error } = await (await serviceDb())
@@ -250,6 +264,38 @@ export async function verifyAdminSecondFactor(req, userId, deps) {
 /** The one switch that makes the /horses console strict. Exactly 'true'. */
 export const HORSES_STRICT_SWITCH = 'HORSES_OPERATOR_REQUIRE_SECOND_FACTOR';
 
+/** The policy row that governs platform god/admin accounts on World Hub routes. */
+export const PLATFORM_ADMIN_POLICY_SCOPE = 'wh_platform_admin';
+
+/**
+ * Must a platform god/admin present the second factor? The row in
+ * public.staff_second_factor_policy decides (Club Arena migration
+ * 20261211030036 installs it ON). Only an explicit `enforce: false` turns it
+ * off: a missing row, a missing table or an unreadable read is ON, because a
+ * platform admin's write is exactly what a copied token would be used for.
+ */
+export async function platformAdminFactorRequired(deps) {
+  try {
+    const row = await deps.loadPolicy(PLATFORM_ADMIN_POLICY_SCOPE);
+    return !(row && row.enforce === false);
+  } catch {
+    return true;
+  }
+}
+
+function enrollmentRefusal(message) {
+  return {
+    ok: false,
+    status: 403,
+    body: {
+      error: message,
+      code: 'mfa_required',
+      requiresMfa: true,
+      requiresEnrollment: true,
+    },
+  };
+}
+
 /**
  * The second-factor rule for the OPERATOR CONSOLE (/api/horses) only.
  *
@@ -289,18 +335,63 @@ export async function verifyOperatorSecondFactor(req, userId, deps) {
     return verifyAdminSecondFactor(req, userId, { ...d, loadFactor: async () => factor });
   }
   if (d.env?.[HORSES_STRICT_SWITCH] === 'true') {
+    return enrollmentRefusal('A Second Factor Is Required For Operator Actions. Turn It On In Settings');
+  }
+  // A platform god/admin is never let through unenrolled while the policy row
+  // says so (2026-12-10, lane W3-B). Operators who hold only a named console
+  // permission keep the enrolment-aware rule above.
+  let profile;
+  try {
+    profile = await d.loadProfile(userId);
+  } catch (err) {
+    console.warn('[adminSecondFactor] operator profile lookup failed - refusing:', err?.message || err);
     return {
       ok: false,
-      status: 403,
-      body: {
-        error: 'A Second Factor Is Required For Operator Actions. Turn It On At /auth/mfa',
-        code: 'mfa_required',
-        requiresMfa: true,
-        requiresEnrollment: true,
-      },
+      status: 503,
+      body: { error: 'Admin Access Could Not Be Checked. Try Again', code: 'auth_unavailable' },
     };
   }
+  if (isPlatformAdminProfile(profile) && (await platformAdminFactorRequired(d))) {
+    return enrollmentRefusal('A Second Factor Is Required For Platform Admin Actions. Turn It On In Settings');
+  }
   return { ok: true, userId, notEnrolled: true };
+}
+
+/**
+ * For routes OUTSIDE the wrapper that let a platform god/admin act on a club,
+ * union or player they do not otherwise hold authority over (bbj, union
+ * wallet, union invoice, union application, spin activation, anti-cheat):
+ * call this on the write path when the caller's authority comes from the
+ * platform role, and only then. A club owner acting on their own club is not
+ * asked here; that is the Club Arena policy row's job.
+ *
+ * Returns true when the request may continue. Otherwise it has already
+ * answered 403 { requiresMfa, requiresEnrollment? } or 503 and returns false.
+ * When the wh_platform_admin row is explicitly OFF it returns true.
+ */
+export async function requirePlatformAuthoritySecondFactor(req, res, userId, deps) {
+  const d = { ...(await defaultDeps()), ...(deps || {}) };
+  if (!(await platformAdminFactorRequired(d))) return true;
+  let factor;
+  try {
+    factor = await d.loadFactor(userId);
+  } catch (err) {
+    console.warn('[adminSecondFactor] factor lookup failed - refusing:', err?.message || err);
+    refuse(res, 503, { error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' });
+    return false;
+  }
+  if (!factor || factor.enabled !== true) {
+    const r = enrollmentRefusal('A Second Factor Is Required For Platform Admin Actions. Turn It On In Settings');
+    refuse(res, r.status, r.body);
+    return false;
+  }
+  const proof = await verifyAdminSecondFactor(req, userId, { ...d, loadFactor: async () => factor });
+  if (proof.ok) {
+    req.adminSecondFactor = { kind: 'mfa', userId, trustedDevice: proof.trustedDevice, issuedAt: proof.issuedAt };
+    return true;
+  }
+  refuse(res, proof.status, proof.body);
+  return false;
 }
 
 export function isPlatformAdminProfile(profile) {
