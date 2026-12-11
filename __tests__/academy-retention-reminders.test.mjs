@@ -559,3 +559,66 @@ test('a resume nudge never outranks a due review or a streak, and graduates are 
   assert.equal(out.deferred, 1);
   assert.equal(out.skipped.graduated, 1);
 });
+
+test('a learner who started yesterday and has not come back gets one day-2 nudge, on that day only', async () => {
+  const { DAY_TWO_NUDGE_DAY, isDayTwoLearner, buildDayTwoMessage } = await import('../src/lib/academy/retentionReminders.mjs');
+  assert.equal(DAY_TWO_NUDGE_DAY, 1);
+  // NOW is 2026-12-04 on the Academy calendar; 2026-12-03 18:00 Chicago is 2026-12-04T00:00Z.
+  const startedYesterday = '2026-12-04T00:00:00Z';
+  const out = select({
+    enrollments: [
+      enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 1, current_phase: 1 }),
+      enrollment(2, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 }),
+      // Started two days ago and studied yesterday too: a returning learner, the streak copy stays.
+      enrollment(3, { started_at: '2026-12-02T15:00:00Z', last_activity_date: YESTERDAY, streak_days: 2 }),
+      // Started two days ago, studied only that day: day 3, not day 2.
+      enrollment(4, { started_at: '2026-12-02T15:00:00Z', last_activity_date: TWO_DAYS_AGO, streak_days: 0, current_phase: 1 }),
+      // Started yesterday and already studied today.
+      enrollment(5, { started_at: startedYesterday, last_activity_date: TODAY, streak_days: 2 }),
+    ],
+    dueRows: [],
+    subscribedUserIds: subscribed(1, 2, 3, 4, 5),
+  });
+  const byUser = new Map(out.reminders.map((r) => [r.userId, r]));
+  assert.equal(byUser.get(uid(1)).kind, 'day2');
+  assert.equal(byUser.get(uid(1)).title, 'Day 2 Of Your Poker Academy');
+  assert.equal(byUser.get(uid(1)).body, 'You started yesterday. Your next lesson takes about five minutes. It also keeps your 1 day streak.');
+  assert.match(byUser.get(uid(1)).url, /^\/hub\/training\/academy\/phase-1\//, 'it opens the learner\'s own chapter');
+  assert.equal(byUser.get(uid(2)).kind, 'day2');
+  assert.equal(byUser.get(uid(2)).body, 'You started yesterday. Your next lesson takes about five minutes.', 'no streak claim without a streak at risk');
+  assert.equal(byUser.get(uid(3)).kind, 'streak');
+  assert.ok(!byUser.has(uid(4)), 'day 3 with nothing due is not nudged (the resume nudges start on day 3 away)');
+  assert.ok(!byUser.has(uid(5)));
+  assert.equal(out.skipped.studied_today, 1);
+  assert.equal(isDayTwoLearner({ started_at: 'nope', last_activity_date: YESTERDAY }, TODAY), false);
+  assert.equal(isDayTwoLearner({ started_at: startedYesterday, last_activity_date: null }, TODAY), false);
+  assert.doesNotMatch(JSON.stringify(buildDayTwoMessage({ streakAtRisk: true, streakDays: 1 })), /[–—]/, 'no dashes');
+});
+
+test('a due review still wins over the day-2 nudge, a graduate is never nudged, and day 2 ranks with tonight\'s streaks', () => {
+  const startedYesterday = '2026-12-04T00:00:00Z';
+  const out = select({
+    enrollments: [
+      enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 }),
+      enrollment(2, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1, graduated_at: '2026-12-04T01:00:00Z' }),
+      enrollment(3, { last_activity_date: YESTERDAY, streak_days: 0 }),
+    ],
+    dueRows: [dueCard(3)],
+    subscribedUserIds: subscribed(1, 2, 3),
+    cap: 1,
+  });
+  assert.equal(out.reminders[0].kind, 'day2', 'the day-2 nudge outranks a review that can wait');
+  assert.equal(out.deferred, 1);
+  assert.equal(out.skipped.graduated, 1);
+  const withDue = select({
+    enrollments: [enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 })],
+    dueRows: [dueCard(1)],
+    subscribedUserIds: subscribed(1),
+  });
+  assert.equal(withDue.reminders[0].kind, 'review');
+});
+
+test('the runner reads started_at so the day-2 rule can see it, and rides the existing hourly job', () => {
+  const runner = read('src/lib/academy/retentionReminderRunner.mjs');
+  assert.match(runner, /\.select\('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at, started_at'\)/);
+});
