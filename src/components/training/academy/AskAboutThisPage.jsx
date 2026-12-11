@@ -46,7 +46,7 @@ export default function AskAboutThisPage({ lessonId, pageIndex, pageKind, pageTi
         </button>
       </div>
       {open && (
-        <div className={styles.backdrop} onClick={close} role="presentation">
+        <div className={styles.backdrop} onClick={close} onKeyDown={(event) => { if (event.key === 'Escape') close(); }} role="presentation">
           <section className={styles.sheet} role="dialog" aria-modal="true" aria-labelledby="ask-about-page-title"
             onClick={(event) => event.stopPropagation()}>
             <div className={styles.grab} aria-hidden="true" />
