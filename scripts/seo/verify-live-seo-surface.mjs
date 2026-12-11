@@ -1324,6 +1324,28 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 54. Phase 15: Complete Best Poker Players cluster (WSOP bracelets, cash game greats, tournament greats)
+  {
+    const cluster = [
+      '/learn/most-wsop-bracelets',
+      '/learn/best-cash-game-poker-players',
+      '/learn/best-tournament-poker-players',
+    ];
+    const resList = await Promise.all(
+      cluster.map(async (p) => {
+        const r = await fetchImpl(`${origin}${p}`);
+        const h = r.status === 200 ? await r.text() : '';
+        return { p, s: r.status, ld: /"@type"\s*:\s*"ItemList"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h) };
+      }),
+    );
+    const ok = resList.every((x) => x.s === 200 && x.ld);
+    record(
+      'phase15-best-players-cluster-pages',
+      ok,
+      resList.map((x) => `${x.p}:${x.s}(ld=${x.ld})`).join(' | '),
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
