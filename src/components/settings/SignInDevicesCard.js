@@ -130,7 +130,7 @@ export default function SignInDevicesCard({ onSignedOutEverywhere, openConfirm =
 
     return (
         <div ref={cardRef} style={styles.card} id="where-you-are-signed-in" data-testid="sign-in-devices-card">
-            <h3 style={styles.cardTitle}>Where You&apos;re Signed In</h3>
+            <h3 style={styles.cardTitle}>{"Where You're Signed In"}</h3>
 
             {loading ? (
                 <div style={styles.settingDesc}>Loading Devices...</div>
