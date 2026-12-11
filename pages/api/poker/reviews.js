@@ -5,6 +5,7 @@ import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { moderateReviewText } from '../../../src/lib/ai/reviewModeration.mjs';
 import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
@@ -25,6 +26,7 @@ const CATEGORY_COLUMNS = CATEGORY_KEYS.map(k => k + '_rating');
 // The review form caps its text box at 2000 characters.
 export const REVIEW_TEXT_MAX = 2000;
 export const REVIEWER_NAME_MAX = 80;
+export const REVIEW_MODERATION_DAILY_MAX = 30;
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, PATCH, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
@@ -87,33 +89,23 @@ try {
           .trim()
           .slice(0, REVIEWER_NAME_MAX);
 
-        // Grok AI Auto-Triage Moderation
+        // Grok AI Auto-Triage Moderation (2026-12-10, W1-E: the shared helper
+        // fences the review as untrusted data and passes only a clear PASS;
+        // the durable per-account cap bounds the billed calls).
         let is_flagged = false;
         let flag_reason = null;
 
         if (cleanReviewText && process.env.XAI_API_KEY) {
-           try {
-             const grok = getGrokClient();
-             const aiResult = await grok.chat.completions.create({
-               model: 'gpt-4o',  // maps to grok-3 via grokClient
-               messages: [{
-                 role: 'system',
-                 content: 'You are an automated moderation system. Analyze this poker venue user review. If it contains hate speech, extreme profanity, discrimination, or spam, respond with ONLY the word "FLAG". If acceptable, respond with ONLY "PASS".'
-               }, {
-                 role: 'user',
-                 content: cleanReviewText
-               }],
-               temperature: 0,
-               max_tokens: 10
-             });
-             const decision = aiResult.choices?.[0]?.message?.content?.trim();
-             if (decision === 'FLAG') {
-                is_flagged = true;
-                flag_reason = 'AI auto-flagged for toxicity';
-             }
-           } catch (aiErr) {
-             console.warn("[Moderation AI] error:", aiErr);
+           const moderationAllowed = await durableRateLimitAllows(getSupabase(), {
+             key: `review-moderation-model:day:${user_id}`,
+             max: REVIEW_MODERATION_DAILY_MAX,
+             windowSeconds: 86400,
+           });
+           if (!moderationAllowed) {
+             res.setHeader('Retry-After', '86400');
+             return res.status(429).json({ success: false, error: 'Too many reviews today, please try again tomorrow' });
            }
+           ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), cleanReviewText));
         }
 
         // Check if user is a verified player — bankroll_sessions OR user_venue_checkins

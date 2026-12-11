@@ -395,6 +395,7 @@ test('restricted: the MCP event stream is closed by the server instead of held u
       mcpServer: { handleMcpRpc: async () => ({}), MCP_SERVER_INFO: {}, MCP_TOOLS: [], MCP_PROMPTS: [], MCP_RESOURCE_TEMPLATES: [], buildA2AAgentCard: () => ({}) },
       seriesSeo: { originFrom: () => 'https://smarter.poker' },
       venueStats: { getVenueStats: async () => ({}) },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
     },
     globals: {
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },

@@ -9,7 +9,7 @@
  */
 
 // Re-export the rateLimit function from the shared package but with our fixed applyRateLimit
-import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit';
+import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit.js';
 export { LIMITS };
 
 const store = new Map();

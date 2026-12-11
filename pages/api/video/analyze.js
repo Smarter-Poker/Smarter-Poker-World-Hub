@@ -9,6 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
@@ -149,6 +150,7 @@ export default async function handler(req, res) {
       const isCron = authorizedAlert(req, envCronSecret, 'x-cron-secret')
           || authorizedAlert(req, envCronSecret);
                      
+      let callerId = null;
       if (!isCron) {
           const token = req.headers.authorization?.replace('Bearer ', '');
           if (!token) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -156,6 +158,7 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
           /* removed duplicate authUser */
           if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+          callerId = authUser.id;
       }
 
       const { videoId, forceRefresh } = req.query;
@@ -213,6 +216,12 @@ export default async function handler(req, res) {
                   return res.status(404).json({ success: false, error: 'Video is not in the library' });
               }
               title = typeof libraryVideo.title === 'string' ? libraryVideo.title : '';
+              // [2026-12-10, W1-E] A signed-in caller reaching here starts a
+              // billed generation (up to two model calls). The route had no
+              // limit of any kind; this durable per-account cap bounds it. A
+              // cached analysis above is never counted.
+              if (!(await applyDurableRateLimit(getSupabase(), res, { key: `video-analysis-model:min:${callerId}`, max: 3, windowSeconds: 60 }))) return;
+              if (!(await applyDurableRateLimit(getSupabase(), res, { key: `video-analysis-model:day:${callerId}`, max: 30, windowSeconds: 86400 }))) return;
           }
           title = title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
 
