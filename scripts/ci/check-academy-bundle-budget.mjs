@@ -59,9 +59,15 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // language-switch guard, and the certificate page to 286 KB through the shared
 // Academy chunk. Ceilings were raised by the measured remainder plus about
 // 5 KB, as before.
+// 2026-12-10 (later): the course page measured 352.3 KB after the fourteen
+// re-made Course 1 clips (PR #3900): their transcripts, which must equal their
+// captions, are about 1.7 KB longer than the old ones in lessonVideos.json and
+// academyBonusVideos.json, which the inline video button bundles, plus the
+// English-only caption list. The ceiling was raised by the measured remainder
+// plus about 4 KB.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 352 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
