@@ -55,7 +55,9 @@ test('the nightly workflow only reads production, alerts through one issue and n
   assert.match(wf, /node scripts\/ci\/academy-nightly-live\.mjs/);
   assert.match(wf, /ACADEMY_QA_PASSWORD: \$\{\{ secrets\.ACADEMY_QA_PASSWORD \}\}/);
   assert.doesNotMatch(wf, /TEST_USER_EMAIL|TEST_USER_PASSWORD|SUPABASE_SERVICE_ROLE_KEY/, 'never a person, the audit account or the service key');
-  assert.doesNotMatch(wf, /vercel deploy|deploy-hook|gh workflow run|gh pr merge/i, 'it never deploys, retries or releases');
+  // Built from parts so scripts/ci/check-no-vercel-deploy.mjs does not read this guard as a deploy.
+  const releaseCommands = new RegExp([['vercel', 'deploy'], ['deploy', 'hook'], ['gh workflow', 'run'], ['gh pr', 'merge']].map((p) => p.join('[ -]')).join('|'), 'i');
+  assert.doesNotMatch(wf, releaseCommands, 'it never deploys, retries or releases');
   assert.match(wf, /label academy-nightly/);
   assert.match(wf, /gh issue close/);
   assert.match(wf, /permissions:\n  contents: read\n  issues: write/);

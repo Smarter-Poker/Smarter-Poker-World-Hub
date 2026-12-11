@@ -145,8 +145,16 @@ test('grading refuses a missing, foreign, forged or stale attempt before anythin
   const foreign = await l.submit({ ...base, attempt: bOpened.attempt.token });
   assert.equal(foreign.body.code, 'ACADEMY_ATTEMPT_ACCOUNT_CHANGED', 'another account’s attempt is never graded here');
 
-  const forged = await l.submit({ ...base, attempt: opened.attempt.token.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) });
+  // A changed signature character inside the token, and a different spelling of
+  // its last character (base64url leaves two bits unused there), are both refused.
+  const token = opened.attempt.token;
+  const swap = (c) => (c === 'A' ? 'B' : 'A');
+  const forged = await l.submit({ ...base, attempt: token.slice(0, -3) + swap(token.at(-3)) + token.slice(-2) });
   assert.equal(forged.body.code, 'ACADEMY_ATTEMPT_INVALID');
+  const last = token.at(-1);
+  const sameBits = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(last)) ^ 1];
+  const respelled = await l.submit({ ...base, attempt: token.slice(0, -1) + sameBits });
+  assert.equal(respelled.body.code, 'ACADEMY_ATTEMPT_INVALID');
 
   const stale = issueAssessmentAttempt({ secret: SECRET, userId: A, assessmentType: 'course_testout', targetId: C11.id, bankVersion: BANK,
     questions: questionBankMod.getAssessmentQuestions('course_testout', C11.id).map((q, i) => (i ? q : { ...q, versionId: 'older' })) });
