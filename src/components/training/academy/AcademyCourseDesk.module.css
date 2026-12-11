@@ -40,6 +40,19 @@
   font: 740 clamp(1.05rem, 4.8vw, 1.25rem)/1.15 var(--font-inter, Inter), system-ui, sans-serif;
 }
 
+/* Entry A/B test: both headline blocks share one grid cell, so the card is
+   the height of the taller one whichever is shown (entryExperiment.mjs). */
+.entryStack { display: grid; min-width: 0; }
+.entryVariant {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  transition: opacity 160ms ease;
+}
+.entryVariant[data-entry-active='false'] { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .entryVariant { transition: none; } }
 .welcome { margin: 0; color: var(--sd-text); font-weight: 650; line-height: 1.45; }
 .skip.skip {
   width: fit-content;

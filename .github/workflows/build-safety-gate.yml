@@ -410,6 +410,7 @@ jobs:
           __tests__/push-invoice-routing.test.mjs
           __tests__/push-subscription-ownership.test.mjs
           __tests__/push-rotation-ownership.test.mjs
+          __tests__/notice-sms-backup.test.mjs
           __tests__/push-health-snapshot.test.mjs
           __tests__/notification-health-view.test.mjs
           __tests__/push-health-alert-cooldown.test.mjs
