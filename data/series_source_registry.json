@@ -14,11 +14,11 @@
   "venue_motor-city-poker-championship_2026": {
     "series_uid": "venue_motor-city-poker-championship_2026",
     "series_name": "Motor City Poker Championship",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/the-pure-grind-series-true-triple-stack-april-26-borgata-atlantic-city-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/the-pure-grind-series-true-triple-stack-april-26-borgata-atlantic-city-2026",
-    "last_success": true,
-    "event_count": 15,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T22:57:43.953561+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -338,11 +338,11 @@
   "venue_red-rock-poker-series_2026": {
     "series_uid": "venue_red-rock-poker-series_2026",
     "series_name": "Red Rock Poker Series",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/wpt-seminole-hard-rock-poker-showdown-26-hard-rock-hollywood-ft-lauderdale-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/wpt-seminole-hard-rock-poker-showdown-26-hard-rock-hollywood-ft-lauderdale-2026",
-    "last_success": true,
-    "event_count": 307,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:09:25.181400+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1358,11 +1358,11 @@
   "venue_magic-city-poker-open_2026": {
     "series_uid": "venue_magic-city-poker-open_2026",
     "series_name": "Magic City Poker Open",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/the-pure-grind-series-true-triple-stack-april-26-borgata-atlantic-city-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/the-pure-grind-series-true-triple-stack-april-26-borgata-atlantic-city-2026",
-    "last_success": true,
-    "event_count": 15,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:49:33.209911+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1382,11 +1382,11 @@
   "venue_mgm-grand-poker-series_2026": {
     "series_uid": "venue_mgm-grand-poker-series_2026",
     "series_name": "MGM Grand Poker Series",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/2025-26-wsop-circuit-chicago-spring-grand-victoria-elgin-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/2025-26-wsop-circuit-chicago-spring-grand-victoria-elgin-2026",
-    "last_success": true,
-    "event_count": 100,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:50:18.553549+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1442,11 +1442,11 @@
   "venue_thunder-valley-poker-series_2026": {
     "series_uid": "venue_thunder-valley-poker-series_2026",
     "series_name": "Thunder Valley Poker Series",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/2026-emerald-valley-poker-classic-high-mountain-eugene-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/2026-emerald-valley-poker-classic-high-mountain-eugene-2026",
-    "last_success": true,
-    "event_count": 7,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:52:34.209111+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1538,11 +1538,11 @@
   "venue_wisconsin-state-poker-championship_2026": {
     "series_uid": "venue_wisconsin-state-poker-championship_2026",
     "series_name": "Wisconsin State Poker Championship",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/2026-sd-state-poker-championship-silverado-casino-deadwood-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/2026-sd-state-poker-championship-silverado-casino-deadwood-2026",
-    "last_success": true,
-    "event_count": 65,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:55:55.441780+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1562,11 +1562,11 @@
   "venue_wpt-voyage_2026": {
     "series_uid": "venue_wpt-voyage_2026",
     "series_name": "WPT Voyage",
-    "source_url": "https://www.pokeratlas.com/poker-tournament-series/wpt-seminole-hard-rock-poker-showdown-26-hard-rock-hollywood-ft-lauderdale-2026",
-    "source_type": "pokeratlas",
+    "source_url": "",
+    "source_type": "none",
     "source_of_truth": "https://www.pokeratlas.com/poker-tournament-series/wpt-seminole-hard-rock-poker-showdown-26-hard-rock-hollywood-ft-lauderdale-2026",
-    "last_success": true,
-    "event_count": 307,
+    "last_success": false,
+    "event_count": 0,
     "last_scraped": "2026-04-08T23:56:38.971606+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
@@ -1582,5 +1582,65 @@
     "last_scraped": "2026-04-08T23:58:07.361022+00:00",
     "batch_id": "7bc8800e-535f-495b-a021-7d99c1ea9792",
     "script": "scripts/scrape_poker_series_v5.py"
+  },
+  "venue_mgm-national-harbor-poker-series_2026": {
+    "series_uid": "venue_mgm-national-harbor-poker-series_2026",
+    "series_name": "MGM National Harbor Poker Series",
+    "venue_name": "MGM National Harbor",
+    "state": "MD",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
+  },
+  "venue_encore-boston-harbor-poker-series_2026": {
+    "series_uid": "venue_encore-boston-harbor-poker-series_2026",
+    "series_name": "Encore Boston Harbor Poker Series",
+    "venue_name": "Encore Boston Harbor",
+    "state": "MA",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
+  },
+  "venue_turning-stone-poker-series_2026": {
+    "series_uid": "venue_turning-stone-poker-series_2026",
+    "series_name": "Turning Stone Resort Casino Poker Series",
+    "venue_name": "Turning Stone Resort Casino",
+    "state": "NY",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
+  },
+  "venue_resorts-world-las-vegas-poker-series_2026": {
+    "series_uid": "venue_resorts-world-las-vegas-poker-series_2026",
+    "series_name": "Resorts World Las Vegas Poker Series",
+    "venue_name": "Resorts World Las Vegas",
+    "state": "NV",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
+  },
+  "venue_rivers-pittsburgh-poker-series_2026": {
+    "series_uid": "venue_rivers-pittsburgh-poker-series_2026",
+    "series_name": "Rivers Casino Pittsburgh Poker Series",
+    "venue_name": "Rivers Casino Pittsburgh",
+    "state": "PA",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
+  },
+  "venue_bestbet-jacksonville-poker-series_2026": {
+    "series_uid": "venue_bestbet-jacksonville-poker-series_2026",
+    "series_name": "bestbet Jacksonville Poker Series",
+    "venue_name": "bestbet Jacksonville",
+    "state": "FL",
+    "source_url": "",
+    "source_type": "none",
+    "last_success": false,
+    "event_count": 0
   }
 }

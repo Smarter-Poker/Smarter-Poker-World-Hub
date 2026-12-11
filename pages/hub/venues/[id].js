@@ -45,6 +45,8 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { busEmit } from '../../../src/engine/EventBus';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import VenueWarmupAndSessionCard from '../../../src/components/poker-near-me/VenueWarmupAndSessionCard';
+import VenueFloorRulesSheet from '../../../src/components/poker-near-me/VenueFloorRulesSheet';
+import FloorTruthMicroReport from '../../../src/components/poker-near-me/FloorTruthMicroReport';
 import CasinoFloorModeToggle from '../../../src/components/poker-near-me/CasinoFloorModeToggle';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -2865,6 +2867,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 liveUpdatedAt={bravoLiveTables?.last_updated || bravoLiveTables?.scrape_timestamp || null}
               />
               <VenueWarmupAndSessionCard venue={venue} hasTournaments={tournamentSchedule.length > 0} />
+              <VenueFloorRulesSheet venue={venue} />
+              <FloorTruthMicroReport
+                venueId={venue.id}
+                onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
+              />
               <div style={{ margin: '10px 0' }}>
                 <CasinoFloorModeToggle />
               </div>

@@ -49,7 +49,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
-import { formatDistance } from '../../src/lib/poker-near-me/constants.mjs';
+import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
@@ -258,6 +258,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
 // ═══════════════════════════════════════════════════════════════════
 
 export default function HomeGamesPage() {
+    const distanceUnit = useDistanceUnit();
     const router = useRouter();
     const { user } = useAvatar();
     useTrainingBus();
@@ -886,11 +887,11 @@ export default function HomeGamesPage() {
                                             aria-describedby={!userLocation ? 'home-games-radius-hint' : undefined}
                                             onChange={e => setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) })}
                                         >
-                                            <option value={25}>25 Mi</option>
-                                            <option value={50}>50 Mi</option>
-                                            <option value={100}>100 Mi</option>
-                                            <option value={200}>200 Mi</option>
-                                            <option value={500}>500 Mi</option>
+                                            <option value={25}>{formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
+                                            <option value={50}>{formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
+                                            <option value={100}>{formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
+                                            <option value={200}>{formatRadiusOption(200, distanceUnit) || '200 Mi'}</option>
+                                            <option value={500}>{formatRadiusOption(500, distanceUnit) || '500 Mi'}</option>
                                             <option value="Any">Any</option>
                                         </select>
                                     </div>

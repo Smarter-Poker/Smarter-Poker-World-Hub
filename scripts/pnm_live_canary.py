@@ -313,6 +313,15 @@ def evaluate_canary_checks(origin: str = DEFAULT_ORIGIN, fetch_fn=_http_get_json
         {"status": status_co, "content_type": co_ct},
     )
 
+    # 16. Phase 9: Dynamic Tonight's Plan OG PNG card
+    status_pl, hdrs_pl, _ = fetch_fn(f"{base}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200")
+    pl_ct = str((hdrs_pl or {}).get("content-type") or "").lower()
+    record(
+        "plan_og_card",
+        status_pl == 200 and "image/png" in pl_ct,
+        {"status": status_pl, "content_type": pl_ct},
+    )
+
     failed = [c for c in checks if not c["ok"]]
     return {
         "checked_at": datetime.now(timezone.utc).isoformat(),
