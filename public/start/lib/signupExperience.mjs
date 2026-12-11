@@ -15,7 +15,7 @@ export const ACADEMY_SIGNUP_SKIP = '/hub';
 // Paid traffic for a training or learn campaign starts the Poker Academy
 // (2026-12-11). Same rule as src/lib/academy/paidAcademyEntry.mjs, kept
 // inline because this file is also served import-free from public/start/lib;
-// __tests__/academy-paid-entry.test.mjs proves the two agree.
+// __tests__/academy-paid-entry-and-ab.test.mjs proves the two agree.
 const PAID_MEDIUMS = ['cpc', 'ppc', 'paid', 'paid_search', 'paid_social', 'display', 'banner', 'cpm', 'ad', 'ads', 'sponsored', 'affiliate'];
 const TRAINING_CAMPAIGN_RE = /train|learn|academy|lesson|course|beginner|school/i;
 
@@ -30,16 +30,17 @@ export function firstTouchIsPaidTraining(firstTouch) {
 
 /**
  * Where a finished signup continues after the verify-phone welcome step.
- * A club invite wins, then an explicit redirect, then paid first-touch
- * traffic (a training or learn campaign starts the Poker Academy; any other
- * paid campaign keeps the Training hub), then a referral flow (a friend,
- * arena or club referral code, a promo or Reddit offer) keeps the club lobby
- * it always had. Every other brand-new player starts the Poker Academy.
+ * A club invite wins, then an explicit redirect. A paid training or learn
+ * campaign with no referral flow starts the Poker Academy. Then, exactly as
+ * before 2026-12-11: utm_medium 'paid' keeps the Training hub, a referral
+ * flow (a friend, arena or club referral code, a promo or Reddit offer) keeps
+ * the club lobby, and every other brand-new player starts the Poker Academy.
+ * A referral flow is never moved by the paid training rule.
  */
 export function defaultSignupNext({ firstTouch, invitePath, redirect, referral } = {}) {
     if (typeof invitePath === 'string' && invitePath) return invitePath;
     if (typeof redirect === 'string' && redirect) return redirect;
-    if (firstTouchIsPaidTraining(firstTouch)) return ACADEMY_SIGNUP_NEXT;
+    if (!referral && firstTouchIsPaidTraining(firstTouch)) return ACADEMY_SIGNUP_NEXT;
     const medium = firstTouch && (firstTouch.utm_medium || firstTouch.acquisition_utm_medium);
     if (medium === 'paid') return PAID_SIGNUP_NEXT;
     if (referral) return CLUB_LOBBY_NEXT;

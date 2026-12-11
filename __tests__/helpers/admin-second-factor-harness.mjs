@@ -101,8 +101,8 @@ async function nativeNamespace(specifierOrPath) {
 
 /**
  * Load the real middleware.ts. Its imports are supplied as: next/server
- * (real), the geo list (the real JSON), the proof verifier (real), the
- * Supabase helper it does not call on API paths (a stub that fails loudly if
+ * (real), the geo list (the real JSON), the proof verifier (real), the paid
+ * Academy landing rule (real), the Supabase helper it does not call on API paths (a stub that fails loudly if
  * it ever is) and the /start landing helper (answers null, as it does for
  * every API path).
  */
@@ -127,6 +127,12 @@ export async function loadMiddleware() {
       return synthetic({ startResponse: () => null });
     }
     if (specifier === './src/lib/adminMfaProof.js') {
+      return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
+    }
+    if (specifier === './src/lib/academy/paidAcademyEntry.mjs') {
+      // The real paid-landing rule (zero imports). It only ever redirects a
+      // GET of /, /hub, /hub/training or /learn, so it answers null on every
+      // API path, and the real one is loaded so that stays proven, not assumed.
       return synthetic(await nativeNamespace(pathToFileURL(join(SOURCE_ROOT, specifier)).href));
     }
     throw new Error(`Unexpected middleware import: ${specifier}`);
