@@ -70,9 +70,17 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // academyBonusVideos.json, which the inline video button bundles, plus the
 // English-only caption list. Together with the change above they stay inside
 // the 356 KB ceiling.
+// 2026-12-11 (PR #3935): the course reader fell from 355.9 KB to 306.3 KB,
+// both measured by this check in CI that day (355.9 KB on the pull requests
+// #3912 and #3923 before this change, 306.3 KB on #3935 with it). The page
+// activities (the activity component, the generator with its hand evaluator
+// and the activity index) and the glossary highlighter now load after the page
+// instead of with it; the offline chapter manifest still lists their chunks.
+// The ceiling is lowered from 356 KB to that measurement plus about 4 KB, so
+// the saving cannot be spent without this check failing.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 310 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
   { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
