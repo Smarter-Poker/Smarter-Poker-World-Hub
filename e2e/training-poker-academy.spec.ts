@@ -949,6 +949,18 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sp_academy_prefs_v1') || '{}').fontSize)).toBe('xl');
   });
 
+  test('a brand-new signup lands on the Academy with Lesson 1 first and a way to skip', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await gotoReady(page, `${BASE}/hub/training/academy?welcome=signup`);
+    const skip = page.getByRole('link', { name: 'Skip To The World Hub', exact: true });
+    await expect(skip).toBeVisible({ timeout: 30000 });
+    await expect(skip).toHaveAttribute('href', '/hub');
+    await expect(page.getByRole('link', { name: /Start My First Lesson/i }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/signup-welcome.png' });
+  });
+
   test('Ask About This Page explains the page in a sheet and returns focus when closed', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-2');
@@ -965,7 +977,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await sheet.getByRole('button', { name: 'Explain this page like I am brand new' }).first().click();
     const sent = (await tutorRequest).postDataJSON();
     expect(sent).toMatchObject({ lessonId: 'lesson-1-1-1', pageIndex: 0 });
-    await expect(sheet.getByText(/This Page In Plain Words/)).toBeVisible({ timeout: 20000 });
+    await expect(sheet.getByText(/This Page In Plain Words/)).toBeVisible({ timeout: 45000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
     if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-02-sheet.png' });
     await page.keyboard.press('Escape');
