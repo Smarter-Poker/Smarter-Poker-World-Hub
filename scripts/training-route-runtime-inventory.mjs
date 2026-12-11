@@ -21,6 +21,14 @@ const CONCURRENCY = Math.max(1, Number(option('--concurrency', '4')) || 4);
 const NAVIGATION_TIMEOUT_MS = Math.max(5_000, Number(option('--timeout-ms', '30000')) || 30_000);
 const ALLOW_FAILURES = process.argv.includes('--allow-failures');
 const SCREENSHOTS = process.argv.includes('--screenshots');
+// A development server serves webpack's eval-based modules, which the enforced
+// Content-Security-Policy (no 'unsafe-eval', 2026-12-10) refuses, so no page
+// hydrates there. --bypass-csp lets the inspecting browser ignore the policy
+// for a run against `next dev`; the report records that it was used. A run
+// against a production build never needs it.
+const BYPASS_CSP = process.argv.includes('--bypass-csp');
+// A machine without Playwright's own browser can name an installed Chrome.
+const EXECUTABLE_PATH = option('--executable-path', '');
 
 const manifest = trainingInventory();
 const canonicalRoutes = manifest.routes.map((route) => ({
@@ -153,6 +161,7 @@ async function runWorker(browser, queue, output) {
       hasTouch: job.viewport.hasTouch,
       colorScheme: 'dark',
       reducedMotion: 'reduce',
+      bypassCSP: BYPASS_CSP,
     });
     const page = await context.newPage();
     output.push(await inspectJob(page, job));
@@ -163,7 +172,7 @@ async function runWorker(browser, queue, output) {
   }
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(EXECUTABLE_PATH ? { executablePath: EXECUTABLE_PATH } : {}) });
 const queue = [...jobs];
 const results = [];
 await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, () => runWorker(browser, queue, results)));
@@ -185,6 +194,7 @@ const report = {
     uniquePaths: routes.length,
     viewports: viewports.map((viewport) => viewport.name),
     jobs: jobs.length,
+    ...(BYPASS_CSP ? { bypassCsp: true } : {}),
   },
   summary: {
     passed: results.length - failed.length,

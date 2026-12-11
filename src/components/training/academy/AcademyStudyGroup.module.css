@@ -1,0 +1,57 @@
+.stack { display: grid; gap: 14px; min-width: 0; }
+.panel { display: grid; gap: 12px; min-width: 0; }
+.panel h2 { margin: 0; color: var(--sd-text); font: 700 clamp(1.25rem, 5.4vw, 1.6rem)/1.15 var(--sd-type); overflow-wrap: anywhere; }
+.panel p { margin: 0; color: var(--sd-silver); font-size: 15px; line-height: 1.45; }
+.kicker { color: var(--sd-ice); font-size: 14px; font-weight: 700; }
+.steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li {
+  counter-increment: step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start;
+  padding: 10px 12px; border-radius: 8px; color: var(--sd-text); font-size: 15px; line-height: 1.4;
+  background: rgba(8, 13, 20, 0.7); border: 1px solid rgba(126, 200, 255, 0.18);
+}
+.steps li::before {
+  content: counter(step); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border-radius: 8px; font-size: 13px; font-weight: 800; color: #04121f; background: linear-gradient(180deg, #bfe6ff, #3aa7f2);
+}
+.form { display: grid; gap: 10px; min-width: 0; }
+.field { display: grid; gap: 6px; min-width: 0; color: var(--sd-text); font-size: 14px; font-weight: 700; }
+.field :is(input, select) {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid var(--sd-line); background: #071420; color: var(--sd-text); font-size: 16px; font-family: inherit;
+}
+.codeInput { letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.hint { color: var(--sd-silver); font-size: 13px; font-weight: 400; line-height: 1.4; }
+.actions { display: grid; gap: 10px; }
+.actions > :is(a, button) { min-height: 48px; width: 100%; display: inline-flex; align-items: center; justify-content: center; }
+.invite {
+  display: grid; gap: 4px; justify-items: center; padding: 12px; border-radius: 8px; text-align: center;
+  background: linear-gradient(180deg, rgba(13, 20, 30, 0.96), rgba(7, 11, 18, 0.96));
+  border: 1px solid rgba(160, 190, 220, 0.28);
+}
+.inviteLabel { color: var(--sd-silver); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.inviteCode { color: var(--sd-text); font-size: 1.6rem; font-weight: 800; letter-spacing: .16em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.summary { color: var(--sd-ice); font-size: 14px; font-weight: 700; }
+.members { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.member {
+  display: grid; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 8px;
+  background: rgba(8, 13, 20, 0.7); border: 1px solid rgba(126, 200, 255, 0.18);
+}
+.member[data-you='true'] { border-color: rgba(134, 218, 255, 0.6); }
+.memberTop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; min-width: 0; }
+.memberName { min-width: 0; color: var(--sd-text); font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.tag { margin-left: 6px; color: var(--sd-ice); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.memberCount { color: var(--sd-silver); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reached { color: var(--sd-green); font-weight: 800; }
+.bar { height: 10px; border-radius: 5px; overflow: hidden; background: #071420; border: 1px solid var(--sd-line); }
+.barFill { height: 100%; border-radius: 4px; background: linear-gradient(180deg, #bfe6ff, #3aa7f2); }
+.barFill[data-reached='true'] { background: linear-gradient(180deg, #8fe59c, #37a84a); }
+.notice { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 15px; line-height: 1.4; color: var(--sd-text); background: rgba(8, 13, 20, 0.85); border: 1px solid rgba(126, 200, 255, 0.4); }
+.notice[data-tone='error'] { border-color: var(--sd-error-red, #ff5b6e); }
+.leaveRow { display: grid; gap: 8px; }
+.leaveRow > button { min-height: 44px; }
+.quiet { background: none; border: 0; padding: 0 4px; color: var(--sd-silver); font-size: 14px; text-decoration: underline; cursor: pointer; justify-self: start; }
+.homeCard { gap: 10px; }
+@media (min-width: 620px) {
+  .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .leaveRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

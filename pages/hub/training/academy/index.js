@@ -193,6 +193,10 @@ const AcademyFirstSeatCard = dynamic(
   () => import('../../../../src/components/training/academy/AcademyFirstSeatCard'),
   { ssr: false }
 );
+const AcademyStudyGroupCard = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyStudyGroupCard'),
+  { ssr: false }
+);
 const PostGraduationRoadmapCard = dynamic(
   () => import('../../../../src/components/training/academy/PostGraduationRoadmapCard'),
   { ssr: false }
@@ -1529,6 +1533,7 @@ function AcademyForReader({
             </div>
             </section>
           </div>
+          <AcademyStudyGroupCard />
           <FirstTablePath courseOrder={courseOrder} signedIn={Boolean(authUser?.id)} confirmedLessons={authUser?.id && confirmedFirstTable?.userId === authUser.id ? confirmedFirstTable.completedLessonIds : null} />
           </>}
 
