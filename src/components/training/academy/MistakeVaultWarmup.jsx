@@ -3,7 +3,9 @@ import { studyText } from '../../../content/academy/es/studyText.mjs';
  * MistakeVaultWarmup.jsx
  * ═══════════════════════════════════════════════════════════════════════════
  * Adaptive Spaced-Repetition 2-Minute Brain Warm-Up powered by
- * academy_review_queue (Leitner Boxes 1 -> 4: 1d, 3d, 7d, 14d).
+ * academy_review_queue (Leitner Boxes 1 -> 4: 1d, 7d, 21d, 60d; see
+ * src/lib/academy/reviewSchedule.mjs). `autoStart` (the home Review queue's
+ * "Review Now" link) opens the warm-up once, as soon as cards are known due.
  *
  * When the learner's most recent lesson is known (`recentStudy`: a lesson id
  * or { courseId, phaseId }), due cards whose review lesson is in that course
@@ -36,17 +38,14 @@ import {
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import AcademyChoiceMark, { ACADEMY_VISUALLY_HIDDEN } from './AcademyChoiceMark';
+import { REVIEW_INTERVAL_DAYS } from '../../../lib/academy/reviewSchedule.mjs';
 
-const LEITNER_BOX_LABELS = Object.freeze({
-  1: 'Box 1 · 1d',
-  2: 'Box 2 · 3d',
-  3: 'Box 3 · 7d',
-  4: 'Box 4 · 14d',
-});
+const LEITNER_BOX_LABELS = Object.freeze(Object.fromEntries([1, 2, 3, 4]
+  .map((box) => [box, `Box ${box} · ${REVIEW_INTERVAL_DAYS[box]}d`])));
 
 function formatLeitnerBox(boxNum, lang = 'en') {
   const safe = Math.min(4, Math.max(1, Number(boxNum) || 1));
-  if (lang === 'es') return `Caja ${safe} · ${[1, 3, 7, 14][safe - 1]} d`;
+  if (lang === 'es') return `Caja ${safe} · ${REVIEW_INTERVAL_DAYS[safe]} d`;
   return LEITNER_BOX_LABELS[safe] || LEITNER_BOX_LABELS[1];
 }
 
@@ -91,7 +90,7 @@ function WarmupVisual({ visual, lang, fourColorDeck = true, colorBlindDeck = fal
   );
 }
 
-export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], recentStudy = null, onCompleted, lang = 'en' }) {
+export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], recentStudy = null, onCompleted, lang = 'en', autoStart = false }) {
   const t = studyText(lang);
   const haptic = useHaptics();
   const [prefs] = useAcademyPrefs();
@@ -147,6 +146,15 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
     [dueReviews, recentStudy]
   );
 
+  // "Review Now" from the home Review queue starts the warm-up once.
+  const autoStarted = useRef(false);
+  const startRef = useRef(null);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current || active || !(Number(dueCount) > 0)) return;
+    autoStarted.current = true;
+    startRef.current?.();
+  }, [autoStart, dueCount, active]);
+
   if (dueCount == null && !active) return null;
   if (dueCount === 0 && !active) {
     return <p role="status">{t('No Mistake Vault Cards Are Due For Review.')}</p>;
@@ -184,6 +192,8 @@ export default function MistakeVaultWarmup({ dueCount = null, dueReviews = [], r
       setLoading(false);
     }
   }
+
+  startRef.current = startWarmup;
 
   async function submitWarmup() {
     setLoading(true);

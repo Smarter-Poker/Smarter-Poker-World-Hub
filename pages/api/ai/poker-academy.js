@@ -14,6 +14,12 @@ import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
  */
 
 import { ACADEMY_PHASES, ALL_COURSES, GOAL_TRACKS } from '../../../src/content/academy/curriculum.js';
+import {
+  LESSON_SEO,
+  PUBLIC_LESSONS_PATH,
+  PUBLIC_LESSON_TOPICS,
+  publicLessonPath,
+} from '../../../src/content/academy/lessonSeo.mjs';
 import { ACADEMY_LINGO } from '../../../src/content/academy/lingo.js';
 import { BILINGUAL_HAND_RANKINGS, BILINGUAL_LINGO_MAP } from '../../../src/content/academy/lingoBilingual.js';
 import {
@@ -108,6 +114,42 @@ export default function handler(req, res) {
     });
   }
 
+  const publicLessonPages = PUBLIC_LESSON_TOPICS.map((topic) => {
+    const meta = LESSON_SEO[topic] || {};
+    return {
+      topic,
+      title: meta.title || topic,
+      description: meta.description || '',
+      question: meta.question || '',
+      faqs: Array.isArray(meta.faqs) ? meta.faqs : [],
+      url: `${SITE_URL}${publicLessonPath(topic)}`,
+    };
+  });
+
+  if (mode === 'lessons') {
+    const matchedLessons = publicLessonPages.filter((lesson) => {
+      if (!q) return true;
+      return (
+        lesson.topic.includes(q) ||
+        lesson.title.toLowerCase().includes(q) ||
+        lesson.description.toLowerCase().includes(q) ||
+        lesson.question.toLowerCase().includes(q) ||
+        lesson.faqs.some(
+          (f) => String(f.q || '').toLowerCase().includes(q) || String(f.a || '').toLowerCase().includes(q),
+        )
+      );
+    });
+    return res.status(200).json({
+      ok: true,
+      success: true,
+      mode: 'lessons',
+      canonicalUrl: `${SITE_URL}${PUBLIC_LESSONS_PATH}`,
+      totalPublicLessons: publicLessonPages.length,
+      isAccessibleForFree: true,
+      results: matchedLessons,
+    });
+  }
+
   if (mode === 'quiz') {
     return res.status(200).json({
       ok: true,
@@ -136,6 +178,7 @@ export default function handler(req, res) {
     mode,
     name: 'Smarter.Poker Zero-To-Hero Poker Academy',
     canonicalUrl: POKER_ACADEMY_URL,
+    publicLessonsUrl: `${SITE_URL}${PUBLIC_LESSONS_PATH}`,
     markdownUrl: POKER_ACADEMY_MARKDOWN_URL,
     feltLabUrl: POKER_ACADEMY_FELT_LAB_URL,
     bilingualLingoUrl: POKER_ACADEMY_LINGO_URL,
@@ -148,6 +191,7 @@ export default function handler(req, res) {
       phases: ACADEMY_PHASES.length,
       courses: ALL_COURSES.length,
       microLessons: 100,
+      publicBeginnerLessonPages: publicLessonPages.length,
       skillLabs: 10,
       coachingVideos: 52,
       spanishCaptionTracks: 52,
@@ -164,5 +208,12 @@ export default function handler(req, res) {
     })),
     matchedCourses: filteredCourses,
     courses: filteredCourses,
+    publicLessonPages: publicLessonPages.map(({ topic, title, description, question, url }) => ({
+      topic,
+      title,
+      description,
+      question,
+      url,
+    })),
   });
 }

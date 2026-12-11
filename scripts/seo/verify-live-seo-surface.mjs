@@ -1164,6 +1164,98 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 48. Phase 12: Retired/curated YouTube watch URLs permanently 308 -> /hub/video-library (malformed IDs still 404)
+  {
+    const retiredPaths = [
+      '/hub/video-library/watch/98DLrmoYZ1g/bizarre-bluff-from-japanese-pro',
+      '/hub/video-library/watch/AJNxAdeVgHc/karl-anthony-towns-joins-elite-nba-history-with-16th-straight-double-double',
+      '/hub/video-library/watch/in3yV_w6kxM/48-000-pot-with-pocket-aces',
+    ];
+    const [retiredResults, malformedRes] = await Promise.all([
+      Promise.all(
+        retiredPaths.map(async (p) => {
+          const r = await fetchImpl(`${origin}${p}`, {
+            redirect: 'manual',
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+          });
+          const loc = r.headers.get('location') || '';
+          return { p, status: r.status, ok: (r.status === 308 || r.status === 301) && loc.includes('/hub/video-library') };
+        }),
+      ),
+      fetchImpl(`${origin}/hub/video-library/watch/not-a-valid-yt-id`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const ok = retiredResults.every((r) => r.ok) && malformedRes.status === 404;
+    record(
+      'phase12-retired-watch-308-and-malformed-404',
+      ok,
+      `${retiredResults.map((r) => r.status).join(',')}|malformed=${malformedRes.status}`,
+    );
+  }
+
+  // 49. Phase 13: 20 public Academy lessons in AI feeds + edge Cache-Control + vanity 308 redirects
+  {
+    const [rAi, rLlms, rLessons, rCoursesRedir] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?mode=lessons`),
+      fetchImpl(`${origin}/llms.txt`),
+      fetchImpl(`${origin}/hub/poker-academy/lessons`),
+      fetchImpl(`${origin}/hub/poker-academy/courses`, { redirect: 'manual' }),
+    ]);
+    const aiJson = rAi.status === 200 ? await rAi.json() : {};
+    const llmsText = rLlms.status === 200 ? await rLlms.text() : '';
+    const lessonsCc = rLessons.headers.get('cache-control') || '';
+    const redirLoc = rCoursesRedir.headers.get('location') || '';
+    const ok =
+      rAi.status === 200 &&
+      Number(aiJson.totalPublicLessons) >= 20 &&
+      llmsText.includes('/hub/poker-academy/lessons') &&
+      llmsText.includes('/poker-series/2027') &&
+      rLessons.status === 200 &&
+      lessonsCc.includes('public') &&
+      !lessonsCc.includes('no-cache') &&
+      (rCoursesRedir.status === 308 || rCoursesRedir.status === 301) &&
+      redirLoc.includes('/hub/poker-academy');
+    record(
+      'phase13-academy-lessons-ai-and-edge-cache',
+      ok,
+      `aiLessons=${aiJson.totalPublicLessons || 0} llmsLessons=${llmsText.includes('/hub/poker-academy/lessons')} lessonsCc=${lessonsCc} coursesRedir=${rCoursesRedir.status}->${redirLoc}`,
+    );
+  }
+
+  // 50. Phase 13: Zero remaining sitemap JSON-LD gaps + CTR-optimized player profile description & edge cache
+  {
+    const [rDiag, rCmp, rPa, rPlayer] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/diagnostic`),
+      fetchImpl(`${origin}/hub/poker-near-me/compare`),
+      fetchImpl(`${origin}/hub/personal-assistant`),
+      fetchImpl(`${origin}/hub/video-library/players/daniel-negreanu`),
+    ]);
+    const [hDiag, hCmp, hPa, hPlayer] = await Promise.all([
+      rDiag.text(),
+      rCmp.text(),
+      rPa.text(),
+      rPlayer.text(),
+    ]);
+    const diagLd = /application\/ld\+json/i.test(hDiag);
+    const cmpLd = /application\/ld\+json/i.test(hCmp);
+    const paLd = /application\/ld\+json/i.test(hPa);
+    const playerDesc = (hPlayer.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || hPlayer.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) || [])[1] || '';
+    const playerCc = rPlayer.headers.get('cache-control') || '';
+    const ok =
+      rDiag.status === 200 && diagLd &&
+      rCmp.status === 200 && cmpLd &&
+      rPa.status === 200 && paLd &&
+      rPlayer.status === 200 && playerDesc.length >= 120 &&
+      playerCc.includes('public') && !playerCc.includes('no-cache');
+    record(
+      'phase13-zero-schema-gaps-and-player-ctr',
+      ok,
+      `ld=${diagLd}/${cmpLd}/${paLd} playerDescLen=${playerDesc.length} playerCc=${playerCc}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

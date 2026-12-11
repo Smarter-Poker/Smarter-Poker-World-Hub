@@ -12,9 +12,12 @@
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { buildBeginnerAnswer } from '../../../../src/lib/academy/academyEngine.server';
+import { answerKindFor, buildBeginnerAnswer } from '../../../../src/lib/academy/academyEngine.server';
+import { getServiceSupabase } from '../../../../src/lib/apiSupabase';
+import { waitUntil } from '@vercel/functions';
+import { pageQuestionRow, queuePageQuestionLog } from '../../../../src/lib/academy/pageQuestionLog.server.mjs';
 
-export default async function handler(req, res) {
+export default async function handler(req, res, deps = {}) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -40,6 +43,20 @@ export default async function handler(req, res) {
       currentPhase,
       pageIndex: Number.isInteger(pageIndex) ? pageIndex : null,
     });
+
+    // Ask About This Page questions (they carry a reader page) feed the admin
+    // Top Questions By Page report. No user id, email or IP is stored, and the
+    // question text is scrubbed of emails, phone numbers and links first.
+    const row = pageQuestionRow({ question, lessonId, pageIndex, answerKind: answerKindFor(answer) });
+    // Fire and forget: the reply never waits on the log, and a failure is
+    // caught and ignored inside queuePageQuestionLog.
+    if (row) {
+      queuePageQuestionLog(
+        deps.supabase !== undefined ? deps.supabase : getServiceSupabase,
+        row,
+        { defer: deps.defer || waitUntil },
+      );
+    }
 
     return res.status(200).json({
       success: true,

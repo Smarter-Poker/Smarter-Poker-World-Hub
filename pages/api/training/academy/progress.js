@@ -22,7 +22,13 @@ import {
   ALL_COURSES,
   CAPSTONE_EXAM,
   GOAL_TRACKS,
+  getLessonMetaById,
 } from '../../../../src/content/academy/curriculum.js';
+import { lessonHrefForId } from '../../../../src/content/academy/lessonRegistry.mjs';
+import { course2LessonHref, getCourse2LessonMeta } from '../../../../src/content/academy/course2/course2Curriculum.mjs';
+import { summarizeReviewSchedule } from '../../../../src/lib/academy/reviewSchedule.mjs';
+import { placementTestStatusFromRows } from '../../../../src/lib/academy/placementTest.server.mjs';
+import { loadPlayLimits } from '../../../../src/lib/academy/firstWeekPlan.server.mjs';
 import {
   buildDays31To60Roadmap,
   computeBeginnerLeakRadar,
@@ -55,6 +61,15 @@ const VALID_TRACKS = new Set(GOAL_TRACKS.map((t) => t.id));
 function isTableMissing(err) {
   const msg = String(err?.message || '');
   return err?.code === '42P01' || /academy_enrollments|does not exist/i.test(msg);
+}
+
+/** Title and reader link of the lesson a review card points back to. */
+export function reviewLessonInfo(lessonId) {
+  const meta = getLessonMetaById(lessonId);
+  if (meta) return { title: meta.title, href: lessonHrefForId(lessonId) };
+  const course2 = getCourse2LessonMeta(lessonId);
+  if (course2) return { title: course2.title, href: course2LessonHref(lessonId) };
+  return null;
 }
 
 export async function loadAcademyProgressSnapshot(supabase, userId) {
@@ -103,7 +118,7 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
       .limit(25),
     supabase
       .from('academy_review_queue')
-      .select('concept_tag, review_lesson_id, miss_count, mastered_at, next_review_at')
+      .select('question_id, concept_tag, review_lesson_id, leitner_box, miss_count, mastered_at, next_review_at')
       .eq('user_id', userId)
       .order('miss_count', { ascending: false })
       .order('updated_at', { ascending: false })
@@ -202,11 +217,19 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
   }).length;
   const accurateDueWarmupCount = Math.max((dueReviewRes.data || []).length, fullDueVaultCount);
 
+  // The Review queue on the Academy home: what is due now, tomorrow, this
+  // week and later, one line per lesson (src/lib/academy/reviewSchedule.mjs).
+  const reviewSchedule = summarizeReviewSchedule(allVaultRows, { now: snapshotNow, lessonInfo: reviewLessonInfo });
+
   const beginnerLeakRadar = computeBeginnerLeakRadar({
     reviewQueueRows: allVaultRows,
     attempts: coreAttempts,
   });
   const days31To60Roadmap = buildDays31To60Roadmap(enrollment.goal_track);
+
+  // Play Within Your Limits: a graduate is offered the First Seat card and
+  // the First Week plan only after saving limits. A failed read hides them.
+  const playLimits = enrollment.graduated_at ? await loadPlayLimits(supabase, userId).catch(() => null) : null;
 
   const totalLessons = ALL_LESSONS.length;
   const completedCount = completedLessonIds.size;
@@ -260,6 +283,10 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     pillars,
     milestones: milestoneRows,
     dueReviews: dueReviewRes.data || [],
+    reviewSchedule,
+    playLimits,
+    // Offered on the Academy home only while eligible (not started, not taken).
+    placementTest: placementTestStatusFromRows({ completedLessonIds, attempts: coreAttemptsRes.data || [] }),
     recentStudy: recentStudyScopes(lessonRows.map((r) => ({ ...r, user_id: userId }))).get(userId) || null,
     labSummary,
     beginnerLeakRadar,

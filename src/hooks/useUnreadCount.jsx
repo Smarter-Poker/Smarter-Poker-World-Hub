@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import { isLiveInvite, liveInviteHref } from '../lib/messenger/liveInvite.mjs';
 import { supabase } from '../lib/supabase';
-import { getAuthUser } from '../lib/authUtils';
+import { getAuthUser, getAccessToken } from '../lib/authUtils';
 import { listenBroadcast, broadcastSync, BROADCAST_TAB_ID } from '../lib/broadcastSync';
 import { getHeaderStats, invalidateHeaderStats } from '../lib/headerStats';
 import toast from '../stores/toastStore';
@@ -184,6 +184,7 @@ const UnreadContext = createContext({
     total: 0,
     refreshUnread: () => { },
     refreshNotifications: () => { },
+    setNotificationCount: () => { },
 });
 
 export function UnreadProvider({ children }) {
@@ -216,6 +217,9 @@ export function UnreadProvider({ children }) {
         try {
             const { data } = supabase.auth.onAuthStateChange((event, session) => {
                 if (event === 'SIGNED_OUT') { setUserId(null); return; }
+                if (session?.access_token && typeof supabase.realtime?.setAuth === 'function') {
+                    supabase.realtime.setAuth(session.access_token);
+                }
                 const next = session?.user?.id || getAuthUser()?.id || null;
                 setUserId(prev => (prev === next ? prev : next));
             });
@@ -285,78 +289,96 @@ export function UnreadProvider({ children }) {
             };
 
             let notifChannel = null;
-            try {
-                const notifSuffix = Math.random().toString(36).slice(2, 8);
-                notifChannel = supabase
-                    .channel(`unread-notifications:${userId}:${notifSuffix}`)
-                    .on('postgres_changes', {
-                        event: 'INSERT',
-                        schema: 'public',
-                        table: 'notifications',
-                        filter: `user_id=eq.${userId}`,
-                    }, (payload) => {
-                        scheduleNotifRefresh();
-                        // A received message is the moment an alert is most
-                        // obviously useful. The shared policy decides whether
-                        // an ask may actually appear (never when push is on,
-                        // turned off, blocked, or asked within the last day).
-                        if (payload.new && payload.new.type === 'new_message') {
-                            requestPushNudge('message_received');
-                        }
-                        if (payload.new && payload.new.type === 'waitlist_seat_open') {
-                            tryNavigateToWaitlistOffer(payload.new, {
-                                seenRef: handledWaitlistOffersRef,
-                            });
-                        }
-                        if (payload.new && payload.new.type === 'live_invite') {
-                            const data = payload.new.data || {};
-                            const content = data.content || '';
-                            const senderName = data.sender_name || 'Someone';
-                            if (isLiveInvite(content)) {
-                                const joinUrl = liveInviteHref(content);
-                                toast.action(
-                                    `🎥 ${senderName} invited you to join their live stream as a guest co-host!`,
-                                    () => {
-                                        window.location.href = joinUrl;
-                                    },
-                                    'info'
-                                );
-                            }
-                        }
-                    })
-                    .on('postgres_changes', {
-                        event: 'UPDATE',
-                        schema: 'public',
-                        table: 'notifications',
-                        filter: `user_id=eq.${userId}`,
-                    }, () => {
-                        // Mark-as-read updates — recalculate the count, since UPDATE
-                        // payloads don't tell us whether `read` flipped.
-                        // PERF (header-audit #9): Supabase emits ONE event per row, so a
-                        // mark-all over 40 notifications used to fire 40 concurrent count
-                        // queries. Coalesce them.
-                        scheduleNotifRefresh();
-                    })
-                    .on('postgres_changes', {
-                        event: 'DELETE',
-                        schema: 'public',
-                        table: 'notifications',
-                        filter: `user_id=eq.${userId}`,
-                    }, () => {
-                        scheduleNotifRefresh();
-                    })
-                    .on('postgres_changes', {
-                        event: 'INSERT',
-                        schema: 'public',
-                        table: 'club_notice_board',
-                    }, (payload) => {
-                        if (payload?.new?.author_id && payload.new.author_id !== userId) {
+            let cancelled = false;
+            const openNotificationChannel = () => {
+                if (cancelled || identityRef.current !== userId) return;
+                try {
+                    const notifSuffix = Math.random().toString(36).slice(2, 8);
+                    notifChannel = supabase
+                        .channel(`unread-notifications:${userId}:${notifSuffix}`)
+                        .on('postgres_changes', {
+                            event: 'INSERT',
+                            schema: 'public',
+                            table: 'notifications',
+                            filter: `user_id=eq.${userId}`,
+                        }, (payload) => {
                             scheduleNotifRefresh();
-                        }
-                    })
-                    .subscribe();
-            } catch (realtimeErr) {
-                console.warn('[UnreadProvider] notifications realtime subscription failed - falling back to polling:', realtimeErr);
+                            // A received message is the moment an alert is most
+                            // obviously useful. The shared policy decides whether
+                            // an ask may actually appear (never when push is on,
+                            // turned off, blocked, or asked within the last day).
+                            if (payload.new && payload.new.type === 'new_message') {
+                                requestPushNudge('message_received');
+                            }
+                            if (payload.new && payload.new.type === 'waitlist_seat_open') {
+                                tryNavigateToWaitlistOffer(payload.new, {
+                                    seenRef: handledWaitlistOffersRef,
+                                });
+                            }
+                            if (payload.new && payload.new.type === 'live_invite') {
+                                const data = payload.new.data || {};
+                                const content = data.content || '';
+                                const senderName = data.sender_name || 'Someone';
+                                if (isLiveInvite(content)) {
+                                    const joinUrl = liveInviteHref(content);
+                                    toast.action(
+                                        `🎥 ${senderName} invited you to join their live stream as a guest co-host!`,
+                                        () => {
+                                            window.location.href = joinUrl;
+                                        },
+                                        'info'
+                                    );
+                                }
+                            }
+                        })
+                        .on('postgres_changes', {
+                            event: 'UPDATE',
+                            schema: 'public',
+                            table: 'notifications',
+                            filter: `user_id=eq.${userId}`,
+                        }, () => {
+                            // Mark-as-read updates — recalculate the count, since UPDATE
+                            // payloads don't tell us whether `read` flipped.
+                            // PERF (header-audit #9): Supabase emits ONE event per row, so a
+                            // mark-all over 40 notifications used to fire 40 concurrent count
+                            // queries. Coalesce them.
+                            scheduleNotifRefresh();
+                        })
+                        .on('postgres_changes', {
+                            event: 'DELETE',
+                            schema: 'public',
+                            table: 'notifications',
+                            filter: `user_id=eq.${userId}`,
+                        }, () => {
+                            scheduleNotifRefresh();
+                        })
+                        .on('postgres_changes', {
+                            event: 'INSERT',
+                            schema: 'public',
+                            table: 'club_notice_board',
+                        }, (payload) => {
+                            if (payload?.new?.author_id && payload.new.author_id !== userId) {
+                                scheduleNotifRefresh();
+                            }
+                        })
+                        .subscribe((status) => {
+                            if (status === 'SUBSCRIBED' && !cancelled) {
+                                scheduleNotifRefresh();
+                            }
+                        });
+                } catch (realtimeErr) {
+                    console.warn('[UnreadProvider] notifications realtime subscription failed - falling back to polling:', realtimeErr);
+                }
+            };
+            // Authenticate the Realtime socket before joining public.notifications:
+            // restrictive RLS drops every INSERT/UPDATE/DELETE for anon sockets.
+            const realtimeToken = typeof getAccessToken === 'function' ? getAccessToken() : null;
+            if (realtimeToken && typeof supabase.realtime?.setAuth === 'function') {
+                Promise.resolve(supabase.realtime.setAuth(realtimeToken))
+                    .catch(() => { /* fall through to subscribe */ })
+                    .then(() => openNotificationChannel());
+            } else {
+                openNotificationChannel();
             }
 
             // BroadcastChannel for cross-tab sync (instantly updates other tabs when read)
@@ -426,6 +448,7 @@ export function UnreadProvider({ children }) {
             }
 
             return () => {
+                cancelled = true;
                 if (notifChannel) { try { supabase.removeChannel(notifChannel); } catch (_) { console.warn('[App] Handled exception:', _?.message || _); } }
                 if (notifDebounceRef.current) { clearTimeout(notifDebounceRef.current); notifDebounceRef.current = null; }
                 clearInterval(interval);
@@ -453,6 +476,23 @@ export function UnreadProvider({ children }) {
     // ── Derived totals + backwards-compat alias ────────────────────────────
     const total = messageCount + notificationCount;
 
+    // Sync PWA / iOS Home Screen app-icon badge whenever unread counts change.
+    useEffect(() => {
+        if (typeof navigator === 'undefined') return;
+        try {
+            if (userId && total > 0 && typeof navigator.setAppBadge === 'function') {
+                navigator.setAppBadge(total).catch(() => {});
+            } else if (typeof navigator.clearAppBadge === 'function') {
+                navigator.clearAppBadge().catch(() => {});
+            }
+        } catch (_) { /* Badging API unsupported */ }
+    }, [total, userId]);
+
+    const syncNotificationCount = (nextCount) => {
+        if (typeof nextCount !== 'number' || !Number.isFinite(nextCount)) return;
+        setNotificationCount(Math.max(0, nextCount));
+    };
+
     return (
         <UnreadContext.Provider value={{
             // Legacy alias — `unreadCount` historically meant messages-only.
@@ -464,6 +504,7 @@ export function UnreadProvider({ children }) {
             total,
             refreshUnread,
             refreshNotifications,
+            setNotificationCount: syncNotificationCount,
             setUnreadCount: setAndBroadcastUnreadCount,
         }}>
             {children}

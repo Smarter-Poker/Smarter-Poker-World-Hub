@@ -125,12 +125,13 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
     if (outOfTime()) { summary.outOfTime = true; break; }
     if (summary.sent >= cap && !dryRun) break;
 
-    // Only players the rules could select: not graduated, studied within the
-    // lookback window, not yet today. The pure module checks all of it again.
+    // Only players the rules could select: studied within the lookback
+    // window, not yet today. Graduates are read too, because a graduate with
+    // due review cards is reminded about them (retentionReminders.mjs). The
+    // pure module checks all of it again.
     let query = supabase
       .from('academy_enrollments')
-      .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at')
-      .is('graduated_at', null)
+      .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at, started_at')
       .gte('last_activity_date', oldestEnrollment)
       .lt('last_activity_date', today)
       .order('user_id', { ascending: true })

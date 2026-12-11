@@ -9,7 +9,7 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
-- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -103,6 +103,27 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
   - Phase 3 (Preflop Ranges, Position & Pot Odds): Courses 3.1-3.4 (`/hub/training/academy/phase-3/course-3-1` through `course-3-4`)
   - Phase 4 (Postflop C-Bets, Board Textures & Bet Sizing): Courses 4.1-4.4 (`/hub/training/academy/phase-4/course-4-1` through `course-4-4`)
   - Phase 5 (Mental Game, Bankroll Discipline & Goal Tracks): Courses 5.1-5.4 (`/hub/training/academy/phase-5/course-5-1` through `course-5-4`)
+  - **How To Play Poker — 20 Standalone Free Beginner Lesson Pages**: https://smarter.poker/hub/poker-academy/lessons
+    - [Poker Cards Explained: Ranks And Suits](https://smarter.poker/hub/poker-academy/lessons/meet-the-cards)
+    - [How To Win A Hand Of Poker](https://smarter.poker/hub/poker-academy/lessons/how-a-hand-is-won)
+    - [Poker Blinds And The Dealer Button](https://smarter.poker/hub/poker-academy/lessons/find-button-and-blinds)
+    - [Texas Hold'em Rules: Flop, Turn, River](https://smarter.poker/hub/poker-academy/lessons/follow-the-deal)
+    - [Poker Actions: Check, Bet, Call, Raise, Fold](https://smarter.poker/hub/poker-academy/lessons/the-five-actions)
+    - [Poker Hand Rankings: High Card To Trips](https://smarter.poker/hub/poker-academy/lessons/spot-a-pair)
+    - [Poker Hand Rankings: Straight To Royal Flush](https://smarter.poker/hub/poker-academy/lessons/stronger-hands)
+    - [Hold'em: Pick Your Best Five Cards](https://smarter.poker/hub/poker-academy/lessons/best-five-cards)
+    - [Poker Ties And Kickers: Who Wins?](https://smarter.poker/hub/poker-academy/lessons/break-a-tie)
+    - [Ace-Low Straights And The Wheel](https://smarter.poker/hub/poker-academy/lessons/where-an-ace-fits)
+    - [Count Your Poker Stack In Big Blinds](https://smarter.poker/hub/poker-academy/lessons/count-your-chips)
+    - [How To Count Poker Chips Fast](https://smarter.poker/hub/poker-academy/lessons/read-a-stack)
+    - [Minimum Raise Rules In No-Limit Hold'em](https://smarter.poker/hub/poker-academy/lessons/size-a-legal-raise)
+    - [All-In And Side Pots Explained](https://smarter.poker/hub/poker-academy/lessons/what-all-in-means)
+    - [Poker Cash Games Vs Tournaments](https://smarter.poker/hub/poker-academy/lessons/choose-a-game-format)
+    - [Poker Positions And Seat Names](https://smarter.poker/hub/poker-academy/lessons/find-your-seat)
+    - [Who Acts First In Poker? Turn Order](https://smarter.poker/hub/poker-academy/lessons/whose-turn-is-it)
+    - [Why Position Matters In Poker](https://smarter.poker/hub/poker-academy/lessons/why-acting-last-helps)
+    - [Why The Button Is The Best Seat](https://smarter.poker/hub/poker-academy/lessons/play-from-the-button)
+    - [Which Poker Hands To Play By Position](https://smarter.poker/hub/poker-academy/lessons/hands-by-position)
 - **Training Hub**: https://smarter.poker/hub/training
   Over 100 scenario-based interactive drills across Multi-Table Tournaments (MTT), Cash Games, Spins & Sit-and-Gos (SNG), and ICM end-game simulations.
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts

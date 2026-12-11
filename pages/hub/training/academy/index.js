@@ -161,6 +161,18 @@ const AcademyDailyMissionBar = dynamic(
   { ssr: false }
 );
 const AcademyStudySessionPlans = dynamic(() => import('../../../../src/components/training/academy/AcademyStudySessionPlans'));
+const AcademyPlacementOffer = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyPlacementOffer'),
+  { ssr: false }
+);
+const AcademyFirstWeekPlan = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyFirstWeekPlan'),
+  { ssr: false }
+);
+const AcademyReviewQueue = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyReviewQueue'),
+  { ssr: false }
+);
 const MistakeVaultWarmup = dynamic(
   () => import('../../../../src/components/training/academy/MistakeVaultWarmup'),
   { ssr: false }
@@ -1406,10 +1418,21 @@ function AcademyForReader({
 
           {activeTab === 'home' && (
             <>
-              <AcademyFirstSeatCard graduated={Boolean(progress?.enrollment?.graduatedAt)} goalTrack={goalTrackId} certificate={certificate} />
+              <AcademyFirstSeatCard graduated={Boolean(progress?.enrollment?.graduatedAt)} limits={progress?.playLimits || null} goalTrack={goalTrackId} certificate={certificate} />
               <AcademyCourseDesk lang={courseLang} signupWelcome={router.query.welcome === 'signup'} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
+              {authUser?.id && progress?.placementTest?.eligible && <AcademyPlacementOffer />}
+              {authUser?.id && progress?.enrollment?.graduatedAt && progress?.playLimits && (
+                <AcademyWidgetErrorBoundary label="First Week At The Tables">
+                  <AcademyFirstWeekPlan key={authUser.id} />
+                </AcademyWidgetErrorBoundary>
+              )}
+              {authUser?.id && progress?.reviewSchedule && (
+                <AcademyWidgetErrorBoundary label="Review Queue">
+                  <AcademyReviewQueue schedule={progress.reviewSchedule} />
+                </AcademyWidgetErrorBoundary>
+              )}
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
                 <div className={desk.sampleCards}>
                   <img src="/cards/hearts_a.png" alt={cardAccessibleName('Ah')} width="50" height="70" />
@@ -1673,7 +1696,7 @@ function AcademyForReader({
           {/* Verified Graduate Certificate Banner (when graduated) */}
           {certificate && (
             <AcademyWidgetErrorBoundary label="Graduation Certificate">
-              <GraduationCertificateCard certificate={certificate} />
+              <GraduationCertificateCard certificate={certificate} limitsSaved={Boolean(progress?.playLimits)} />
             </AcademyWidgetErrorBoundary>
           )}
 
@@ -1704,6 +1727,7 @@ function AcademyForReader({
               <AcademyWidgetErrorBoundary label="Mistake Vault Warm-Up">
                 <MistakeVaultWarmup
                   key={authUser.id} lang={courseLang}
+                  autoStart={router.query.review === 'start'}
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   recentStudy={progress?.recentStudy}
@@ -2170,6 +2194,7 @@ function AcademyForReader({
                 roadmap={progress?.days31To60Roadmap}
                 goalTrack={goalTrackId}
                 isGraduated={Boolean(progress?.enrollment?.graduatedAt)}
+                limitsSaved={Boolean(progress?.playLimits)}
                 course2={progress?.course2 || null}
               />
             </AcademyWidgetErrorBoundary>

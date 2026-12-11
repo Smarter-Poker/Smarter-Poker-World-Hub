@@ -335,6 +335,29 @@ export default function DiagnosticPage() {
         title="GTO Diagnostic & Leak Index"
         description="Measure Your Exact BB/100 EV-Loss Handicap By Position And Street And Launch A Personalized 14-Day Poker Study Plan On Smarter.Poker."
         canonical="/hub/training/diagnostic"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'SoftwareApplication',
+              name: 'Smarter.Poker GTO Diagnostic & Leak Index',
+              applicationCategory: 'EducationalApplication',
+              operatingSystem: 'Web, iOS, Android',
+              url: 'https://smarter.poker/hub/training/diagnostic',
+              description: 'Measure Your Exact BB/100 EV-Loss Handicap By Position And Street And Launch A Personalized 14-Day Poker Study Plan On Smarter.Poker.',
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              publisher: { '@id': 'https://smarter.poker/#organization' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker' },
+                { '@type': 'ListItem', position: 2, name: 'GTO Training', item: 'https://smarter.poker/hub/training' },
+                { '@type': 'ListItem', position: 3, name: 'GTO Diagnostic & Leak Index', item: 'https://smarter.poker/hub/training/diagnostic' },
+              ],
+            },
+          ],
+        }}
       />
       <div className={at.shell}>
         <TrainingPageHead

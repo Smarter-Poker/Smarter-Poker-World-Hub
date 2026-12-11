@@ -26,11 +26,17 @@ const ORDER = '88888888-8888-4888-8888-888888888888';
 const SIGNING_SECRET = 'unit-test-mfa-signing-secret-0123456789';
 
 /** Install the factor record the real verifier reads. */
-function factorWorld({ factor, strict = false, unreadable = false }) {
+// `profile` is the operator's platform profile. The default is an operator
+// who holds a named console permission and is NOT a platform god/admin: since
+// 2026-12-10 (lane W3-B) an unenrolled platform god/admin is refused, which
+// the not-enrolled case below also pins.
+function factorWorld({ factor, strict = false, unreadable = false, profile = { role: 'user', is_admin: false } }) {
     _setAdminSecondFactorDepsForTests({
         env: { MFA_SESSION_SECRET: SIGNING_SECRET, ...(strict ? { HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: 'true' } : {}) },
         now: () => Date.now(),
         loadFactor: async () => { if (unreadable) throw new Error('factor table unreachable'); return factor; },
+        loadProfile: async () => profile,
+        loadPolicy: async () => null,
     });
 }
 test.afterEach(() => _setAdminSecondFactorDepsForTests(null));
@@ -154,6 +160,12 @@ test('legitimate: an operator with no enrolled factor still writes, marked not-e
     assert.equal(refused.res.statusCode, 403);
     assert.equal(refused.res.body.requiresEnrollment, true);
     assert.equal(refused.db.calls.writes.length, 0);
+    // A platform god/admin with no factor is refused even with the switch off.
+    factorWorld({ factor: null, profile: { role: 'god', is_admin: false } });
+    const admin = await promo(PROMO_WRITES[0][1]);
+    assert.equal(admin.res.statusCode, 403);
+    assert.equal(admin.res.body.requiresEnrollment, true);
+    assert.equal(admin.db.calls.writes.length, 0);
 });
 
 test('legitimate: listing promo codes needs no second factor', async () => {

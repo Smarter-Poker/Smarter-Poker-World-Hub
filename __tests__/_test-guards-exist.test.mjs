@@ -1407,6 +1407,8 @@ import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
 import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
 // 2026-12-08: Phase 11 high-contrast Google SERP favicon + 2027 Tournament Series Schedule hubs fortress.
 import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
+// 2026-12-11: Phase 12 permanent 308 redirect for retired/blocked YouTube watch URLs (eliminates GSC 404 validation failures).
+import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
@@ -1422,6 +1424,7 @@ import './internal-ssr-token-is-not-the-service-key.test.mjs';
 import './geeves-shared-cache-and-conversation-ownership.test.mjs';
 import './shared-device-account-state.test.mjs';
 import './admin-second-factor.test.mjs';
+import './platform-admin-second-factor-everywhere.test.mjs';
 import './admin-routes-verify-the-second-factor.law.test.mjs';
 import './internal-routes-need-a-real-credential.test.mjs';
 // 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
@@ -1525,6 +1528,7 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
