@@ -1,4 +1,3 @@
-import { BOTID_PATH_PREFIX } from './src/lib/security/frontDoor.mjs';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
@@ -190,6 +189,8 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
 //     That is a product decision, not a repair, and it is recorded as open in
 //     .agent/audits/2026-12-08-admin-second-factor-and-internal-routes.md.
 // Do not read the two lists below as protection for these prefixes.
+const BOTID_PATH_PREFIX = '/149e9513-01fa-4fb0-aad4-566afd725d1b/';
+
 export async function middleware(request: NextRequest) {
   const { hostname, pathname, search } = request.nextUrl;
 
@@ -207,6 +208,10 @@ export async function middleware(request: NextRequest) {
   }
 
   // ── 0b. Vercel BotID's own same-origin script and proxy (2026-12-11) ───
+  // BOTID_PATH_PREFIX is declared just above this function (equal to
+  // src/lib/security/frontDoor.mjs, pinned by
+  // __tests__/front-door-bot-and-abuse-blocking.test.mjs; written here rather
+  // than imported so the edge bundle and its test harness need no new import).
   // Rewritten to Vercel by next.config.js withBotId. Never redirected or
   // jurisdiction-gated: a person in a restricted region can still sign in
   // (AUTH_ALWAYS_ALLOW), and their browser must be able to load the check.

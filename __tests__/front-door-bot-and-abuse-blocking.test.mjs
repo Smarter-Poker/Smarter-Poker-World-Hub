@@ -232,6 +232,7 @@ test('BotID is wired in: pinned package, client protection list, config wrapper,
     assert.match(read('next.config.js'), /module\.exports = withBotId\(pwaConfig\);/);
     const mw = read('middleware.ts');
     before(mw, 'pathname.startsWith(BOTID_PATH_PREFIX)', "hostname.startsWith('www.')", 'BotID script is never redirected or geo-gated');
+    assert.ok(mw.includes(`const BOTID_PATH_PREFIX = '${frontDoor.BOTID_PATH_PREFIX}';`), 'the edge names the same prefix');
     // The prefix is BotID's own constant, not a guess.
     assert.match(read('node_modules/botid/dist/next/config/index.mjs'), new RegExp(frontDoor.BOTID_PATH_PREFIX.slice(1, -1)));
 });
