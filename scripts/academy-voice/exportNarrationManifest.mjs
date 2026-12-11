@@ -11,8 +11,8 @@
 //   node scripts/academy-voice/exportNarrationManifest.mjs --jobs FILE
 //        also write every recording as JSON lines { hash, lang, text, words }
 //
-// It also writes phrases.json: the glossary terms and the First Night dealer
-// callouts, so those buttons play the same recorded voice (narrationScript.mjs
+// It also writes phrases.json: the glossary terms, the First Night dealer
+// callouts and the Play Within Your Limits pages, so those buttons play the same recorded voice (narrationScript.mjs
 // PHRASE_KINDS).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,6 +28,7 @@ import {
 import { ACADEMY_LINGO } from '../../src/content/academy/lingo.js';
 import { BILINGUAL_LINGO_MAP } from '../../src/content/academy/lingoBilingual.js';
 import { DEALER_SHOT_CLOCK_CALLOUTS } from '../../src/content/academy/dealerCallouts.mjs';
+import { PLAY_LIMITS_PAGES, playLimitsPageNarration } from '../../src/content/academy/playWithinLimits.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const VOICE_MANIFEST_DIR = path.join(ROOT, 'public/academy/voice');
@@ -83,6 +84,7 @@ export function buildPhraseCatalog() {
     if (es) add('lingo-es', item.slug, es, 'es');
   }
   for (const callout of DEALER_SHOT_CLOCK_CALLOUTS) add('dealer', callout.id, callout.callout, 'en');
+  for (const page of PLAY_LIMITS_PAGES) add('limits', page.id, playLimitsPageNarration(page), 'en');
   return entries;
 }
 

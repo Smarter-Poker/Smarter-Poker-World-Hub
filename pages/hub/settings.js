@@ -7,7 +7,8 @@
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
 import { VipUpgradePrompt } from '../../src/components/vip/VipKit';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { enrollmentReturnUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import Switch from '../../src/components/ui/Switch';
 // useTheme removed — unused (DarkModeToggle handles theme internally)
 import { DarkModeToggle } from '../../src/components/DarkModeToggle';
@@ -562,6 +563,27 @@ export default function SettingsPage() {
         })();
         return () => { cancelled = true; };
     }, [user?.id]);
+
+    // Enrolment path (2026-12-10, lane W3-B). /auth/mfa sends an account that
+    // was asked for a factor it has not turned on here with ?enroll=2fa: open
+    // the enrolment modal, and once the factor is on and the modal is closed
+    // (the backup codes have been seen), go back to /auth/mfa for the code the
+    // refused action needs, then on to the page it came from.
+    const enrollReturnRef = useRef(null);
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const back = enrollmentReturnUrl(window.location.search);
+        if (!back) return;
+        enrollReturnRef.current = back;
+        setActiveSection('account');
+        setShow2FAModal(true);
+    }, []);
+    useEffect(() => {
+        if (!enrollReturnRef.current || !twoFactorEnabled || show2FAModal) return;
+        const back = enrollReturnRef.current;
+        enrollReturnRef.current = null;
+        window.location.assign(back);
+    }, [twoFactorEnabled, show2FAModal]);
 
     // Clear stale feedback whenever the 2FA modal opens fresh. Enrolment,
     // verification and disabling all live inside TwoFactorAuthModal now — it

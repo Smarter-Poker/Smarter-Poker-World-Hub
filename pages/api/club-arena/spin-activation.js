@@ -28,6 +28,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,7 +108,13 @@ async function authorise(token, clubId) {
       // both directions.
       return { user, ownerId: unionId, ownerKind: 'union', canManage: false };
     }
-    return { user, ownerId: unionId, ownerKind: 'union', canManage: true };
+    return {
+      user,
+      ownerId: unionId,
+      ownerKind: 'union',
+      canManage: true,
+      viaPlatformAdmin: admin?.role !== 'union_lead' && isPlatformAdmin,
+    };
   }
 
   return {
@@ -115,6 +122,7 @@ async function authorise(token, clubId) {
     ownerId: club.id,
     ownerKind: 'club',
     canManage: club.owner_id === user.id || isPlatformAdmin,
+    viaPlatformAdmin: club.owner_id !== user.id && isPlatformAdmin,
   };
 }
 
@@ -168,6 +176,10 @@ export default async function handler(req, res) {
             : 'Only the club owner can change this',
       });
     }
+
+    // A platform admin moving money in a club or union they do not own
+    // presents the second factor (2026-12-10, lane W3-B).
+    if (auth.viaPlatformAdmin && !(await requirePlatformAuthoritySecondFactor(req, res, auth.user.id))) return;
 
     if (req.body.expectedOwnerId !== undefined && req.body.expectedOwnerId !== auth.ownerId) {
       return res.status(409).json({ success: false, error: 'The Spin Wallet Owner Has Changed. The Original Request Remains Unresolved.' });
