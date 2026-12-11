@@ -1047,7 +1047,7 @@ const MULTIWAY_HANDS = [
       },
       flop: {
         facingBet: 24,
-        raiseSize: 80,
+        raiseSize: 56,
         villainActionText:
           'Mike calls too. The flop is nine of hearts, six of clubs, two of hearts. A five or a ten gives you a straight. Any heart gives you a flush. You check. Mike checks. Sam bets 24 chips. Pete folds.',
         goodActions: ['call', 'raise'],
@@ -1067,9 +1067,9 @@ const MULTIWAY_HANDS = [
         feedbackBad: 'You made your straight. It is the best possible hand right now. Do not fold.',
       },
       river: {
-        facingBet: 80,
+        facingBet: 60,
         raiseSize: 114,
-        villainActionText: 'The river is the ace of diamonds. You check. Sam bets 80 chips.',
+        villainActionText: 'The river is the ace of diamonds. You check. Sam bets 60 chips.',
         goodActions: ['raise', 'call'],
         goodIntent: 'value',
         villainResponseOnAggro: 'call',
@@ -1164,10 +1164,10 @@ const PLO_HANDS = [
         raiseSize: 7,
         villainActionText:
           'This game is Pot Limit Omaha, or PLO. You get four cards, not two. Your final hand must use exactly two of your cards and exactly three shared cards. Pot limit means the most you can bet is the size of the pot. Everyone folds to you on the button.',
-        goodActions: ['raise', 'call'],
+        goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Four high cards that work together is a good Omaha starting hand.',
-        feedbackBad: 'Ace, king, jack, ten is a good Omaha hand. All four cards work together. Stay in.',
+        feedbackBad: 'Ace, king, jack, ten is a strong Omaha hand on the button. Raise to 7 chips.',
       },
       flop: {
         facingBet: 0,
@@ -1181,7 +1181,7 @@ const PLO_HANDS = [
       },
       turn: {
         facingBet: 0,
-        betSize: 20,
+        betSize: 15,
         villainActionText: 'The turn is the four of spades. Three spades are on the board. You hold only one spade. Pete checks.',
         goodActions: ['check'],
         villainResponseOnAggro: 'call',
@@ -1189,10 +1189,10 @@ const PLO_HANDS = [
         feedbackBad: 'A flush needs two spades from your own cards. You hold one. Anyone with two spades already beats you, so check.',
       },
       river: {
-        facingBet: 24,
-        raiseSize: 80,
+        facingBet: 15,
+        raiseSize: 60,
         villainActionText:
-          'The river is the nine of spades. Four spades are on the board. You hold the ace of spades. In Hold\'em that would be the best flush. In Omaha you must use two of your own cards, and you have only one spade. Pete bets 24 chips.',
+          'The river is the nine of spades. Four spades are on the board. You hold the ace of spades. In Hold\'em that would be the best flush. In Omaha you must use two of your own cards, and you have only one spade. Pete bets 15 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. You have no flush. Pete used his queen and six of spades with three spades from the board.',
@@ -1330,10 +1330,10 @@ const PLO_HANDS = [
         facingBet: 2,
         raiseSize: 7,
         villainActionText: 'Two players fold. You hold king, ace, queen, jack. Four high cards that work together.',
-        goodActions: ['raise', 'call'],
+        goodActions: ['raise'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Four high cards is a good hand to play.',
-        feedbackBad: 'Four high cards that work together is a good Omaha hand. Stay in.',
+        feedbackBad: 'Four high cards that work together is a strong Omaha hand in the cutoff. Raise to 7 chips.',
       },
       flop: {
         facingBet: 0,
@@ -1348,7 +1348,7 @@ const PLO_HANDS = [
       },
       turn: {
         facingBet: 0,
-        betSize: 20,
+        betSize: 15,
         villainActionText: 'Tina calls. The turn is the two of clubs. You act first.',
         goodActions: ['bet', 'check'],
         goodIntent: 'value',
@@ -1357,10 +1357,10 @@ const PLO_HANDS = [
         feedbackBad: 'You still have three kings. Do not fold.',
       },
       river: {
-        facingBet: 60,
-        raiseSize: 150,
+        facingBet: 17,
+        raiseSize: 68,
         villainActionText:
-          'The river is the seven of hearts. The board shows king, king, seven, two, seven. It looks like a full house, but you would need a king and a seven in your hand. You have only the king. You check. Tina bets 60 chips.',
+          'The river is the seven of hearts. The board shows king, king, seven, two, seven. It looks like a full house, but you would need a king and a seven in your hand. You have only the king. You check. Tina bets 17 chips.',
         goodActions: ['fold'],
         villainResponseOnAggro: 'call',
         feedbackGood: 'Good fold. You must use two of your cards, so your best hand is three kings. Tina held a king and a seven for a full house.',

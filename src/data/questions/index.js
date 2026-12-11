@@ -8,9 +8,9 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { MTT_QUESTIONS_PART1 } from './MTT_QUESTIONS_PART1';
-import { CASH_QUESTIONS } from './CASH_QUESTIONS';
-import { PSYCHOLOGY_QUESTIONS } from './PSYCHOLOGY_QUESTIONS';
+import { MTT_QUESTIONS_PART1 } from './MTT_QUESTIONS_PART1.js';
+import { CASH_QUESTIONS } from './CASH_QUESTIONS.js';
+import { PSYCHOLOGY_QUESTIONS } from './PSYCHOLOGY_QUESTIONS.js';
 
 // Consolidated question database
 export const QUESTIONS_DATABASE = {
@@ -52,7 +52,7 @@ function generatePlaceholderQuestions(gameId) {
             heroCards: ['As', 'Kd'],
             board: [],
             options: [
-                { id: 'fold', text: 'FOLD', ev: -1.0 },
+                { id: 'fold', text: 'FOLD', ev: 0.0 },
                 { id: 'call', text: 'CALL', ev: 0.4 },
                 { id: '3bet', text: '3-BET', ev: 1.2, isCorrect: true },
             ],
@@ -69,7 +69,7 @@ function generatePlaceholderQuestions(gameId) {
                 { id: 'bet-33', text: 'BET 33%', ev: 0.3 },
                 { id: 'bet-75', text: 'BET 75%', ev: -0.2 },
             ],
-            explanation: 'Underpair to board prefers checking to control pot.',
+            explanation: 'Pocket pair under the top card prefers checking to control the pot.',
         },
         {
             id: 3,
@@ -99,14 +99,14 @@ function generatePlaceholderQuestions(gameId) {
         {
             id: 5,
             title: 'Pot Control',
-            situation: 'Turn: T♠9♣5♦K♥. You have T♦T♣ (top set). SPR 4.',
+            situation: 'Turn: T♠9♣5♦K♥. You have T♦T♣ (second set). SPR 4.',
             heroCards: ['Td', 'Tc'],
             board: ['Ts', '9c', '5d', 'Kh'],
             options: [
                 { id: 'check', text: 'CHECK', ev: 0.8 },
                 { id: 'bet-50', text: 'BET 50%', ev: 1.6, isCorrect: true },
             ],
-            explanation: 'Top set wants to build pot. Bet for value.',
+            explanation: 'Second set wants to build pot. Bet for value.',
         },
         {
             id: 6,
@@ -180,7 +180,7 @@ function generatePlaceholderQuestions(gameId) {
                 { id: 'check', text: 'CHECK', ev: 0.6, isCorrect: true },
                 { id: 'bet', text: 'BET 33%', ev: 0.4 },
             ],
-            explanation: 'Multi-way with second pair. Check to see turn.',
+            explanation: 'Multi-way with top pair, medium kicker. Check to control pot and see turn.',
         },
         {
             id: 12,
@@ -193,7 +193,7 @@ function generatePlaceholderQuestions(gameId) {
                 { id: 'call', text: 'CALL', ev: 0.3 },
                 { id: 'squeeze', text: 'SQUEEZE', ev: 0.7, isCorrect: true },
             ],
-            explanation: 'AJc is a good squeeze with dead money.',
+            explanation: 'AJs is a good squeeze with dead money.',
         },
         {
             id: 13,
@@ -202,7 +202,7 @@ function generatePlaceholderQuestions(gameId) {
             heroCards: ['6s', '5s'],
             board: ['8s', '7s', '4c'],
             options: [
-                { id: 'fold', text: 'FOLD', ev: -0.5 },
+                { id: 'fold', text: 'FOLD', ev: 0.0 },
                 { id: 'call', text: 'CALL', ev: 0.8 },
                 { id: 'raise', text: 'CHECK-RAISE', ev: 1.4, isCorrect: true },
             ],
@@ -230,7 +230,7 @@ function generatePlaceholderQuestions(gameId) {
                 { id: 'bet-50', text: 'BET 50%', ev: 1.2 },
                 { id: 'overbet', text: 'OVERBET 150%', ev: 2.0, isCorrect: true },
             ],
-            explanation: 'Quads! Overbet to max value from boats.',
+            explanation: 'Trip Kings with a strong kicker on a dry paired river. Overbet to extract maximum value from weaker Kx and bluff catchers.',
         },
         {
             id: 16,
@@ -247,9 +247,9 @@ function generatePlaceholderQuestions(gameId) {
         {
             id: 17,
             title: 'Float Play',
-            situation: 'CO opens, you call BTN with K♦J♠. Flop: A♠8♣4♦. CO bets 1/3.',
+            situation: 'CO opens, you call BTN with K♦J♠. Flop: T♠8♣4♦. CO bets 1/3.',
             heroCards: ['Kd', 'Js'],
-            board: ['As', '8c', '4d'],
+            board: ['Ts', '8c', '4d'],
             options: [
                 { id: 'fold', text: 'FOLD', ev: 0.0 },
                 { id: 'call', text: 'CALL', ev: 0.3, isCorrect: true },
@@ -266,7 +266,7 @@ function generatePlaceholderQuestions(gameId) {
                 { id: 'check', text: 'CHECK', ev: 1.0 },
                 { id: 'donk', text: 'DONK 33%', ev: 1.4, isCorrect: true },
             ],
-            explanation: 'Bottom set on dry board. Donk protects range.',
+            explanation: 'Top set on dry board. Donk protects range.',
         },
         {
             id: 19,
@@ -283,13 +283,14 @@ function generatePlaceholderQuestions(gameId) {
         {
             id: 20,
             title: 'Final Decision',
-            situation: 'All-in for tournament life. You have J♠J♦ vs ??? on A♠K♣2♦.',
+            situation: 'Final table bubble, 12BB effective. Folds to you on BTN with J♠J♦.',
             heroCards: ['Js', 'Jd'],
-            board: ['As', 'Kc', '2d'],
+            board: [],
             options: [
-                { id: 'hope', text: 'HOPE THEY HAVE QJ', ev: 0.0, isCorrect: true },
+                { id: 'fold', text: 'FOLD', ev: 0.0 },
+                { id: 'shove', text: 'ALL-IN', ev: 1.8, isCorrect: true },
             ],
-            explanation: 'Already committed. Pray for miracle.',
+            explanation: 'JJ at 12BB on the BTN is a clear all-in jam for value and fold equity.',
         },
     ];
 

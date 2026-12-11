@@ -16,6 +16,8 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { supabase } from '../../../src/lib/supabase';
+import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import { createBoundedTrainingFetch } from '../../../src/lib/training/boundedTrainingFetch';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
@@ -297,6 +299,8 @@ export default function CustomSolvePage() {
   const [queuedJobs, setQueuedJobs] = useState([]);
   const [queueAuthRequired, setQueueAuthRequired] = useState(false);
   const [queueListError, setQueueListError] = useState('');
+  const [realtimeReadyJob, setRealtimeReadyJob] = useState(null);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const queueAbortRef = useRef(null);
   const solveAbortRef = useRef(null);
 
@@ -332,14 +336,75 @@ export default function CustomSolvePage() {
 
   useEffect(() => {
     refreshQueueJobs();
+    if (typeof window === 'undefined' || !supabase || !getAccessToken()) {
+      return () => {
+        queueAbortRef.current?.abort();
+        solveAbortRef.current?.abort();
+      };
+    }
+    let channel = null;
+    try {
+      channel = supabase
+        .channel('training-custom-solve-queue-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'training_custom_solve_queue' },
+          (payload) => {
+            const nextRow = payload?.new;
+            if (nextRow?.status === 'completed') {
+              setRealtimeReadyJob(nextRow);
+            }
+            refreshQueueJobs();
+          },
+        )
+        .subscribe((status) => {
+          setRealtimeConnected(status === 'SUBSCRIBED');
+        });
+    } catch {
+      setRealtimeConnected(false);
+    }
     return () => {
       queueAbortRef.current?.abort();
       solveAbortRef.current?.abort();
+      if (channel && supabase) {
+        try { supabase.removeChannel(channel); } catch { /* ignore */ }
+      }
     };
   }, [refreshQueueJobs]);
+
+  const selectedBoard = useMemo(() => boardCards.filter(Boolean), [boardCards]);
+
+  const duplicateQueuedJob = useMemo(() => {
+    if (selectedBoard.length < 3 || !Array.isArray(queuedJobs) || queuedJobs.length === 0) return null;
+    const targetBoardKey = [...selectedBoard].map((c) => String(c || '').trim()).sort().join('|');
+    return queuedJobs.find((job) => {
+      const jobBoard = Array.isArray(job?.board_cards) ? job.board_cards : [];
+      if (jobBoard.length !== selectedBoard.length) return false;
+      const jobBoardKey = [...jobBoard].map((c) => String(c || '').trim()).sort().join('|');
+      return (
+        jobBoardKey === targetBoardKey
+        && String(job.hero_position || '').toUpperCase() === heroPos
+        && String(job.villain_position || '').toUpperCase() === villainPos
+        && Number(job.stack_depth) === Number(stackDepth)
+      );
+    }) || null;
+  }, [queuedJobs, selectedBoard, heroPos, villainPos, stackDepth]);
+
+  const activeQueueMeta = useMemo(() => {
+    const pending = (queuedJobs || []).filter((j) => j?.status === 'queued' || j?.status === 'running');
+    const byId = new Map();
+    const chronological = [...pending].sort(
+      (a, b) => Date.parse(a?.created_at || 0) - Date.parse(b?.created_at || 0),
+    );
+    chronological.forEach((job, idx) => {
+      const position = Number.isInteger(Number(job?.queue_position)) ? Number(job.queue_position) : idx + 1;
+      const etaMinutes = Number.isFinite(Number(job?.eta_minutes)) ? Number(job.eta_minutes) : position * 2;
+      byId.set(job.id, { position, etaMinutes });
+    });
+    return { pendingCount: pending.length, byId };
+  }, [queuedJobs]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const selectedBoard = useMemo(() => boardCards.filter(Boolean), [boardCards]);
   const selectedBoardCount = selectedBoard.length;
   const isPreflopRfi = selectedBoardCount < 3;
 
@@ -742,6 +807,39 @@ export default function CustomSolvePage() {
                 {queueStatus.text}
               </p>
             )}
+            {duplicateQueuedJob && (
+              <div
+                data-duplicate-spot-hint="true"
+                role="status"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: 'rgba(15, 23, 42, 0.84)',
+                  border: '1px solid rgba(0, 212, 255, 0.35)',
+                }}
+              >
+                <span style={{ fontSize: 12, color: '#E4E6EB' }}>
+                  <strong style={{ color: '#00D4FF' }}>Duplicate Spot Detected:</strong>{' '}
+                  {duplicateQueuedJob.status === 'completed'
+                    ? 'This Exact Board, Stack, And Matchup Already Has A Completed Solve In Your Queue.'
+                    : `This Exact Spot Is Already ${String(duplicateQueuedJob.status || 'queued').toUpperCase()} In Your Queue.`}
+                </span>
+                {duplicateQueuedJob.status === 'completed' && duplicateQueuedJob.result_artifact_id && (
+                  <button
+                    type="button"
+                    className="sd-button sd-primary"
+                    onClick={() => router.push(`/hub/training/spot-lab?artifactId=${encodeURIComponent(duplicateQueuedJob.result_artifact_id)}`)}
+                  >
+                    Open Existing Solve →
+                  </button>
+                )}
+              </div>
+            )}
 
             {heatmapCells.length > 0 && (
               <>
@@ -790,6 +888,71 @@ export default function CustomSolvePage() {
                 Refresh Queue
               </button>
             </div>
+            <div
+              data-custom-solve-realtime="true"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap',
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: realtimeReadyJob ? 'rgba(34, 197, 94, 0.14)' : 'rgba(15, 23, 42, 0.78)',
+                border: realtimeReadyJob ? '1px solid #22C55E' : '1px solid rgba(56, 189, 248, 0.28)',
+                marginBottom: 10,
+              }}
+            >
+              {realtimeReadyJob ? (
+                <>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <strong style={{ fontSize: 13, color: '#22C55E' }}>
+                      Solve Ready: Open In Spot Lab
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#E4E6EB' }}>
+                      {(realtimeReadyJob.board_cards || []).join(' ')} ({realtimeReadyJob.hero_position} Vs {realtimeReadyJob.villain_position} · {realtimeReadyJob.stack_depth}BB) Completed On M1/M2 PioSOLVER 3.8.0.
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="sd-button sd-primary"
+                      onClick={() => router.push(
+                        realtimeReadyJob.result_artifact_id
+                          ? `/hub/training/spot-lab?artifactId=${encodeURIComponent(realtimeReadyJob.result_artifact_id)}`
+                          : '/hub/training/spot-lab',
+                      )}
+                    >
+                      Solve Ready: Open In Spot Lab
+                    </button>
+                    <button
+                      type="button"
+                      className="sd-button"
+                      onClick={() => router.push(
+                        realtimeReadyJob.result_artifact_id
+                          ? `/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(realtimeReadyJob.result_artifact_id)}`
+                          : arenaLaunchHref,
+                      )}
+                    >
+                      Drill In Arena
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span style={{ fontSize: 12, color: '#E4E6EB' }}>
+                    <strong style={{ color: realtimeConnected ? '#22C55E' : '#38BDF8' }}>
+                      {realtimeConnected ? 'Realtime Queue Stream Live' : 'M1/M2 Queue Monitor'}
+                    </strong>{' '}
+                    · {countLabel(activeQueueMeta.pendingCount, 'Pending Job')}
+                    {activeQueueMeta.pendingCount > 0 ? ` · Est. Queue ETA ~${activeQueueMeta.pendingCount * 2} Min` : ' · Ready For Immediate Dispatch'}
+                  </span>
+                  <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                    Auto-Notifies When Any Solve Reaches Completed
+                  </span>
+                </>
+              )}
+            </div>
             {queueAuthRequired ? (
               <TrainingSignInPrompt
                 returnPath="/hub/training/custom-solve"
@@ -804,25 +967,40 @@ export default function CustomSolvePage() {
               <p className={at.small}>No Custom Solve Jobs Queued Yet. Pick A 3-Card Flop Above To Queue A Dedicated PioSOLVER 3.8.0 Solve.</p>
             ) : !queueAuthRequired ? (
               <div className={at.list}>
-                {queuedJobs.map((job) => (
+                {queuedJobs.map((job) => {
+                  const qMeta = activeQueueMeta.byId.get(job.id) || null;
+                  return (
                   <div key={job.id} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <div>
                       <strong>{(job.board_cards || []).join(' ')} ({job.hero_position} Vs {job.villain_position} · {job.stack_depth}BB)</strong>
-                      <div className={at.small}>Status: {String(job.status || 'queued').toUpperCase()}</div>
+                      <div className={at.small}>
+                        Status: {String(job.status || 'queued').toUpperCase()}
+                        {qMeta ? ` · Queue Position #${qMeta.position} · Est. ~${qMeta.etaMinutes} Min ETA` : ''}
+                      </div>
                     </div>
                     {job.status === 'completed' && job.result_artifact_id ? (
-                      <button
-                        type="button"
-                        className="sd-button sd-primary"
-                        onClick={() => router.push(`/hub/training/spot-lab?artifactId=${encodeURIComponent(job.result_artifact_id)}`)}
-                      >
-                        Open Solved Matrix →
-                      </button>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="sd-button sd-primary"
+                          onClick={() => router.push(`/hub/training/spot-lab?artifactId=${encodeURIComponent(job.result_artifact_id)}`)}
+                        >
+                          Open Solved Matrix →
+                        </button>
+                        <button
+                          type="button"
+                          className="sd-button"
+                          onClick={() => router.push(`/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(job.result_artifact_id)}`)}
+                        >
+                          Drill In Arena
+                        </button>
+                      </div>
                     ) : (
                       <span className={at.tag}>{String(job.status || 'queued').toUpperCase()}</span>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : null}
           </section>

@@ -1,4 +1,5 @@
 import { APPROVED_TRAINING_QUESTION_REVIEWS } from './approvedQuestionReviews.mjs';
+import { validateQuestionBeforePublicServe } from './questionContract.mjs';
 import { evaluateTrainingQuestionReview, reviewedPresentationMatches, validateReviewedRoundVariety, TRAINING_QUESTION_REVIEW_VERSION } from './questionReviewContract.mjs';
 import { selectInBatches } from '../inBatches.mjs';
 
@@ -24,10 +25,16 @@ export function trainingRoundReviewEligibility(questions) {
 }
 
 export function assertTrainingQuestionReviewed(question, servedQuestion = question, gameId = question?.gameId) {
+  if (!question || typeof question !== 'object' || !servedQuestion || typeof servedQuestion !== 'object') {
+    throw new TrainingQuestionReviewError('question_missing');
+  }
   const review = trainingQuestionReviewEligibility(question, gameId);
   if (!review.eligible) throw new TrainingQuestionReviewError(review.reason);
   if (!reviewedPresentationMatches(question, servedQuestion)) {
     throw new TrainingQuestionReviewError('final_choices_differ_from_reviewed_choices');
+  }
+  if (!validateQuestionBeforePublicServe(servedQuestion).valid) {
+    throw new TrainingQuestionReviewError('final_question_failed_public_serve_validation');
   }
 }
 

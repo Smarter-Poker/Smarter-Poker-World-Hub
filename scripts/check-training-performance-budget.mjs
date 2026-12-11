@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+
+const root = process.cwd();
+const buildManifestPath = path.join(root, '.next', 'build-manifest.json');
+if (!fs.existsSync(buildManifestPath)) {
+  console.error('Training performance budget requires a completed Next.js build.');
+  process.exit(1);
+}
+
+const manifest = JSON.parse(fs.readFileSync(buildManifestPath, 'utf8'));
+const routeBudgets = Object.freeze({
+  '/hub/training': 850_000,
+  '/hub/training/arena/[gameId]': 950_000,
+});
+
+let failed = false;
+const report = { routes: {} };
+
+for (const [route, budget] of Object.entries(routeBudgets)) {
+  const files = new Set([...(manifest.rootMainFiles || []), ...(manifest.pages?.[route] || [])]);
+  let gzipBytes = 0;
+  for (const file of files) {
+    const absolute = path.join(root, '.next', file);
+    if (!fs.existsSync(absolute)) continue;
+    gzipBytes += gzipSync(fs.readFileSync(absolute)).length;
+  }
+  report.routes[route] = {
+    gzipBytes,
+    budget,
+    remaining: budget - gzipBytes,
+    fileCount: files.size,
+  };
+  if (gzipBytes <= 0 || gzipBytes > budget) failed = true;
+}
+
+console.log('Training performance budget');
+console.log(JSON.stringify(report, null, 2));
+if (failed) {
+  console.error('Training client bundle budget exceeded.');
+  process.exit(1);
+}

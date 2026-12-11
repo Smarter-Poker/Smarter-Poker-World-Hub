@@ -32,6 +32,12 @@ export function gradeTrainingAnswer({
   difficultyMode,
   rng = null,
 }) {
+  if (!canonicalQuestion || typeof canonicalQuestion !== 'object' || Array.isArray(canonicalQuestion)) {
+    throw new TrainingAnswerContractError(
+      'A canonical question object is required for grading.',
+      'TRAINING_QUESTION_INVALID',
+    );
+  }
   const normalizedDifficulty = normalizeTrainingDifficultyMode(difficultyMode);
   const servedQuestion = applyDifficultyToQuestion(canonicalQuestion, normalizedDifficulty);
   const selectedOption = (servedQuestion?.options || []).find((option) => (
@@ -44,7 +50,47 @@ export function gradeTrainingAnswer({
     );
   }
 
+  if (servedQuestion?.gtoFrequencies && typeof servedQuestion.gtoFrequencies === 'object') {
+    for (const [key, rawVal] of Object.entries(servedQuestion.gtoFrequencies)) {
+      const numeric = typeof rawVal === 'number' ? rawVal : Number(rawVal);
+      if (rawVal === null || rawVal === '' || !Number.isFinite(numeric) || numeric < 0 || numeric > 100) {
+        throw new TrainingAnswerContractError(
+          `Canonical frequency for action "${key}" is non-finite or out of bounds.`,
+          'TRAINING_FREQUENCIES_INVALID',
+        );
+      }
+    }
+  }
+
   const canonicalGrade = gradeSolverDecision(servedQuestion, String(selectedAnswer));
+  if (
+    canonicalGrade?.evLoss !== null
+    && canonicalGrade?.evLoss !== undefined
+    && (!Number.isFinite(canonicalGrade.evLoss) || canonicalGrade.evLoss < 0)
+  ) {
+    throw new TrainingAnswerContractError(
+      'Computed EV loss must be a non-negative finite number.',
+      'TRAINING_EV_LOSS_INVALID',
+    );
+  }
+  if (
+    canonicalGrade?.evLossMeasured === true
+    && (canonicalGrade.evLoss === null || !Number.isFinite(canonicalGrade.evLoss) || canonicalGrade.evLoss < 0)
+  ) {
+    throw new TrainingAnswerContractError(
+      'Measured EV loss must be a non-negative finite number.',
+      'TRAINING_EV_LOSS_INVALID',
+    );
+  }
+  for (const field of ['selectedFrequency', 'optimalFrequency']) {
+    const val = canonicalGrade?.[field];
+    if (val !== null && val !== undefined && (!Number.isFinite(val) || val < 0 || val > 100)) {
+      throw new TrainingAnswerContractError(
+        `Computed ${field} must be within [0, 100].`,
+        'TRAINING_FREQUENCIES_INVALID',
+      );
+    }
+  }
   let effectiveGrade = canonicalGrade;
   let rngEvidence = null;
 

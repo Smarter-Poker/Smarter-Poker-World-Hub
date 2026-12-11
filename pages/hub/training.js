@@ -61,7 +61,7 @@ import useTrainingProgress from '../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import TrainingFavoritesNotice from '../../src/components/training/lobby/TrainingFavoritesNotice';
-import { authedFetch } from '../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 import { recordTrainingJourney, startTrainingJourney } from '../../src/lib/training/trainingJourney';
 import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../src/lib/training/trainingCatalogReturn.mjs';
 import {
@@ -107,7 +107,8 @@ const FirstRunPlacementModal = dynamic(
   () => import('../../src/components/training/FirstRunPlacementModal'),
   { ssr: false }
 );
-import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/wave13Engines.mjs';
+import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/curriculumLite.mjs';
+import { EXPLOIT_ARCHETYPES, normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
 
@@ -324,10 +325,63 @@ export default function TrainingPage() {
 
   const [resumableSession, setResumableSession] = useState(null);
   const [paLaunchContext, setPaLaunchContext] = useState(null);
+  const [pushAlertsOpen, setPushAlertsOpen] = useState(false);
+  const [userPrefs, setUserPrefs] = useState(() => normalizeUserPreferences());
+  const pushPrefs = userPrefs.pushPrefs;
+  const [pushPrefsBusy, setPushPrefsBusy] = useState(false);
+  const [pushPrefsNotice, setPushPrefsNotice] = useState('');
+  const [selectedExploitId, setSelectedExploitId] = useState(EXPLOIT_ARCHETYPES[0].id);
 
   useEffect(() => {
     setResumableSession(loadResumableTrainingSession(authUser?.id));
   }, [authUser?.id]);
+
+  useEffect(() => {
+    if (!authUser?.id || !getAccessToken()) return undefined;
+    const ctrl = new AbortController();
+    authedFetch('/api/training/preferences', { signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (ctrl.signal.aborted) return;
+        const normalized = normalizeUserPreferences(json?.preferences || json?.data || {});
+        setUserPrefs(normalized);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [authUser?.id]);
+
+  const handleTogglePushPref = useCallback(async (prefKey) => {
+    if (!authUser?.id || !getAccessToken()) {
+      setPushPrefsNotice('Sign In To Save Training Push Alert Preferences.');
+      return;
+    }
+    const nextPrefs = normalizeUserPreferences({
+      ...userPrefs,
+      pushPrefs: { ...userPrefs.pushPrefs, [prefKey]: !userPrefs.pushPrefs[prefKey] },
+    });
+    setUserPrefs(nextPrefs);
+    setPushPrefsBusy(true);
+    setPushPrefsNotice('');
+    try {
+      const res = await authedFetch('/api/training/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: nextPrefs }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success !== false) {
+        const normalized = normalizeUserPreferences(json?.preferences || nextPrefs);
+        setUserPrefs(normalized);
+        setPushPrefsNotice('Push Alert Preferences Saved.');
+      } else {
+        setPushPrefsNotice(json?.error || 'Could Not Save Push Alert Preferences.');
+      }
+    } catch {
+      setPushPrefsNotice('Unable To Reach Preferences Service Right Now.');
+    } finally {
+      setPushPrefsBusy(false);
+    }
+  }, [authUser?.id, userPrefs]);
 
   const playGame = useCallback((game, focus) => {
     if (!game || !requireOnline()) return;
@@ -387,6 +441,30 @@ export default function TrainingPage() {
   }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, tab, viewMode]);
 
   const heroGame = jarvisPick || TRAINING_LIBRARY[0];
+  const topWarmupGameId = biggestLeak?.recommendedGame?.id || heroGame?.id || 'cash-002';
+
+  const weeklyDigest = useMemo(() => {
+    const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
+    const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recent = sessions.filter((s) => {
+      const ts = Date.parse(s?.created_at || s?.completed_at || s?.timestamp || '');
+      return Number.isFinite(ts) && ts >= weekAgoMs;
+    });
+    const handsThisWeek = recent.reduce((sum, s) => sum + (Number(s?.hands_played ?? s?.handsPlayed ?? s?.total_questions ?? 0) || 0), 0);
+    const measuredEvSaved = typeof stats?.ev_saved_this_week_bb === 'number' && Number.isFinite(stats.ev_saved_this_week_bb)
+      ? stats.ev_saved_this_week_bb
+      : null;
+    const streakDays = Number.isFinite(Number(stats?.current_streak_days))
+      ? Math.max(0, Math.floor(Number(stats.current_streak_days)))
+      : 0;
+    return {
+      sessionCount: recent.length,
+      handsThisWeek,
+      measuredEvSaved,
+      streakDays,
+      shieldUnlocked: streakDays >= 7,
+    };
+  }, [lifetimeSessions, stats?.ev_saved_this_week_bb, stats?.current_streak_days]);
   const continueTarget = useMemo(() => {
     if (resumableSession?.game) return resumableSession;
     const latest = Array.isArray(lifetimeSessions) && lifetimeSessions[0] ? lifetimeSessions[0] : null;
@@ -708,6 +786,168 @@ export default function TrainingPage() {
                   {{ games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
                 </h1>
               </>
+            )}
+
+            {(tab === 'home' || tab === 'plan') && (
+              <section
+                data-training-daily-warmup="true"
+                aria-labelledby="daily-warmup-rituals-h"
+                className="sd-panel sp-training-section"
+                style={{ display: 'grid', gap: 12, padding: '14px 16px' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      Daily GTO Rituals
+                    </span>
+                    <h2 id="daily-warmup-rituals-h" className="sp-section-title" style={{ margin: 0 }}>
+                      Daily 5-Minute SM-2 Warmup &amp; Rituals
+                    </h2>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Link
+                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=5&ritual=warmup`}
+                      className="sd-button sd-primary"
+                      data-warmup-five-min-cta="true"
+                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      5-Minute Mistake Warmup
+                    </Link>
+                    <Link
+                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=6&ritual=warmup`}
+                      className="sd-button"
+                      data-warmup-calibration-cta="true"
+                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      2-Min A-Game Calibration
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Exploit Trainer Archetype Quick Selector */}
+                <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Exploit Trainer Archetype</strong>
+                    <Link
+                      href={`/hub/training/arena/cash-002?level=1&exploitArchetype=${encodeURIComponent(selectedExploitId)}`}
+                      className="sd-button sd-primary"
+                      data-launch-exploit-archetype="true"
+                      style={{ textDecoration: 'none', fontSize: 12 }}
+                    >
+                      Launch Exploit Drill →
+                    </Link>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Exploit Trainer Archetypes">
+                    {EXPLOIT_ARCHETYPES.map((arch) => (
+                      <button
+                        key={arch.id}
+                        type="button"
+                        className={selectedExploitId === arch.id ? 'sd-button sd-primary' : 'sd-button'}
+                        aria-pressed={selectedExploitId === arch.id}
+                        onClick={() => setSelectedExploitId(arch.id)}
+                        style={{ fontSize: 12 }}
+                      >
+                        {arch.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Weekly EV-Saved Digest & Earned Streak Shield + Collapsible Push Alerts */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>Weekly EV-Saved Digest</span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                      {weeklyDigest.sessionCount > 0
+                        ? `${countLabel(weeklyDigest.sessionCount, 'Session')} · ${countLabel(weeklyDigest.handsThisWeek, 'Hand')}`
+                        : '0 Verified Sessions This Week'}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      {weeklyDigest.sessionCount > 0 && weeklyDigest.measuredEvSaved !== null
+                        ? `Measured EV Saved: ${weeklyDigest.measuredEvSaved >= 0 ? `+${weeklyDigest.measuredEvSaved}` : weeklyDigest.measuredEvSaved} BB`
+                        : 'Finish A Verified Drill To Record Measured Weekly EV Saved.'}
+                    </span>
+                  </div>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: weeklyDigest.shieldUnlocked ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: weeklyDigest.shieldUnlocked ? '#22C55E' : '#38BDF8' }}>
+                      Earned Streak Shield
+                    </span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                      {weeklyDigest.shieldUnlocked
+                        ? 'Streak Shield Unlocked (7+ Day Run)'
+                        : `${Math.min(7, weeklyDigest.streakDays)} Of 7 Days To Unlock Shield`}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      {weeklyDigest.shieldUnlocked
+                        ? 'Protects One Missed Training Day Automatically.'
+                        : 'Maintain A Verified 7-Day Training Streak To Earn Automatic Protection.'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Collapsible Training Push Alerts */}
+                <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.18)', paddingTop: 10 }}>
+                  <button
+                    type="button"
+                    className="sd-button"
+                    aria-expanded={pushAlertsOpen}
+                    onClick={() => setPushAlertsOpen((v) => !v)}
+                    style={{ fontSize: 12 }}
+                  >
+                    {pushAlertsOpen ? 'Hide Training Push Alerts' : 'Training Push Alerts'}
+                  </button>
+                  {pushAlertsOpen && (
+                    <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                      {!authUser?.id ? (
+                        <p style={{ margin: 0, fontSize: 12, color: '#94A3B8' }}>
+                          Sign In To Customize And Sync Training Push Alert Preferences Across Your Devices.
+                        </p>
+                      ) : (
+                        <>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                            {[
+                              { key: 'streakAtRisk', label: 'Streak At Risk Alert' },
+                              { key: 'customSolveReady', label: 'Custom Solve Ready' },
+                              { key: 'pvpInvite', label: 'PvP Match Invites' },
+                              { key: 'coachHomework', label: 'Coach Homework Alerts' },
+                            ].map((item) => (
+                              <label
+                                key={item.key}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  padding: '8px 10px',
+                                  borderRadius: 6,
+                                  background: 'rgba(15, 23, 42, 0.78)',
+                                  border: '1px solid rgba(56, 189, 248, 0.24)',
+                                  fontSize: 12,
+                                  color: '#E4E6EB',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <span>{item.label}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(pushPrefs[item.key])}
+                                  disabled={pushPrefsBusy}
+                                  onChange={() => handleTogglePushPref(item.key)}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          {pushPrefsNotice && (
+                            <span role="status" style={{ fontSize: 12, color: '#22C55E' }}>
+                              {pushPrefsNotice}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </section>
             )}
 
             {tab === 'tools' && <>

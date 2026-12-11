@@ -26,6 +26,7 @@ import {
 import Card from '../../../src/components/training/Card';
 // ── Phase 5 Engines: Hand History Analysis Pipeline ──────────────────────
 import { parseHandHistory as engineParseHandHistory, detectSite } from '../../../src/engines/HandHistoryParser';
+import { parseLivePokerNaturalLanguage } from '../../../src/lib/training/wave16Core.mjs';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
 
 
@@ -257,12 +258,76 @@ function parseWPNHand(text) {
   return hands;
 }
 
+function parseIgnitionHand(text) {
+  const hands = [];
+  const handBlocks = text.split(/(?=(?:Ignition|Bovada)\s+Hand\s+#)/i);
+
+  for (const block of handBlocks) {
+    if (!block.trim() || block.length < 50) continue;
+    try {
+      const hand = {};
+      const idMatch = block.match(/Hand\s+#(\d+)/i);
+      hand.id = idMatch ? idMatch[1] : `ign-${hands.length}`;
+      hand.site = /bovada/i.test(block) ? 'Bovada' : 'Ignition';
+      hand.gameType = /tournament|sit\s*&?\s*go/i.test(block) ? 'MTT' : 'Cash';
+      const stakesMatch = block.match(/\$?([\d.]+)\s*\/\s*\$?([\d.]+)/);
+      hand.stakes = stakesMatch ? `${stakesMatch[1]}/${stakesMatch[2]}` : 'Unknown';
+      const heroMatch = block.match(/\[ME\].*?Card dealt to a spot\s*\[(.+?)\]/i)
+        || block.match(/Dealt to (?:Hero|.+?\[ME\])\s*\[(.+?)\]/i);
+      hand.hero = 'Hero [ME]';
+      hand.heroCards = heroMatch ? heroMatch[1].trim().split(/\s+/) : [];
+      const boardMatches = [];
+      const flopMatch = block.match(/\*\*\*\s*FLOP\s*\*\*\*\s*\[(.+?)\]/i);
+      if (flopMatch) boardMatches.push(...flopMatch[1].trim().split(/\s+/));
+      const turnMatch = block.match(/\*\*\*\s*TURN\s*\*\*\*.*?\[([^\]]+)\]\s*$/im);
+      if (turnMatch) boardMatches.push(...turnMatch[1].trim().split(/\s+/));
+      const riverMatch = block.match(/\*\*\*\s*RIVER\s*\*\*\*.*?\[([^\]]+)\]\s*$/im);
+      if (riverMatch) boardMatches.push(...riverMatch[1].trim().split(/\s+/));
+      hand.board = boardMatches.slice(0, 5);
+      const potMatch = block.match(/Total\s+(?:Pot|pot)\s*\(?\$?([\d.]+)/i);
+      hand.pot = potMatch ? parseFloat(potMatch[1]) : 0;
+      hand.button = 1;
+      hand.actions = [];
+      const actionLines = block.match(/^.+?:\s*(?:Folds|Calls|Raises|Bets|Checks|All-in).*$/gim) || [];
+      for (const line of actionLines) {
+        const aMatch = line.match(/^(.+?):\s*(Folds|Calls|Raises|Bets|Checks|All-in)(?:[^$\d]*\$?([\d.]+))?/i);
+        if (aMatch) {
+          const playerName = aMatch[1].trim();
+          hand.actions.push({
+            player: playerName,
+            action: aMatch[2].toLowerCase(),
+            amount: aMatch[3] ? parseFloat(aMatch[3]) : 0,
+            isHero: /\[ME\]/i.test(playerName) || playerName === 'Hero',
+          });
+        }
+      }
+      const wonMatch = block.match(/Hand result\s*\$?([\d.]+)/i) || block.match(/collected\s*\$?([\d.]+)/i);
+      hand.result = wonMatch ? parseFloat(wonMatch[1]) : 0;
+      hand.rawText = block.substring(0, 500);
+      hands.push(hand);
+    } catch {
+      continue;
+    }
+  }
+  return hands;
+}
+
 /**
  * AUTO-DETECT format and parse hands from any supported site.
- * Uses Phase 5 HandHistoryParser engine first (structured output with streets,
- * decision points, etc.), falling back to inline parsers for WPN/edge cases.
+ * Uses Phase 5 HandHistoryParser engine first (ClubGG, PokerStars, GGPoker,
+ * ACR/WPN, 888), plus Ignition/Bovada and edge-case inline fallbacks.
  */
 function parseHandHistory(text) {
+  const detectedKey = detectSite(text);
+  const SITE_DISPLAY = {
+    pokerstars: 'PokerStars',
+    ggpoker: 'GGPoker',
+    clubgg: 'ClubGG',
+    acr: 'ACR/WPN',
+    '888poker': '888poker',
+    winamax: 'Winamax',
+    partypoker: 'PartyPoker',
+  };
   // Try the engine parser first — produces richer structured output
   try {
     const engineHands = engineParseHandHistory(text);
@@ -270,7 +335,7 @@ function parseHandHistory(text) {
       // Engine hands have structured streets — adapt to the flat format this page expects
       return engineHands.map(h => ({
         id: h.id,
-        site: h.site || detectSite(text),
+        site: SITE_DISPLAY[String(h.site || detectedKey || '').toLowerCase()] || h.site || detectedKey || 'Unknown',
         gameType: h.gameType || 'Cash',
         stakes: h.stakes || 'Unknown',
         hero: h.hero?.name || 'Hero',
@@ -288,7 +353,8 @@ function parseHandHistory(text) {
     console.warn('[HH] Engine parser failed, using inline fallback:', e.message);
   }
 
-  // Fallback to inline parsers (handles WPN and edge cases)
+  // Fallback to inline parsers (handles Ignition/Bovada, WPN, and edge cases)
+  if (/ignition\s+hand\s+#|bovada\s+hand\s+#/i.test(text)) return parseIgnitionHand(text);
   if (text.includes('PokerStars')) return parsePokerStarsHand(text);
   if (text.includes('Poker Hand #') || text.includes('GGPoker') || text.includes('GG Network'))
     return parseGGPokerHand(text);
@@ -299,6 +365,8 @@ function parseHandHistory(text) {
     text.includes('Americas Cardroom')
   )
     return parseWPNHand(text);
+  const ignHands = parseIgnitionHand(text);
+  if (ignHands.length > 0) return ignHands;
   const psHands = parsePokerStarsHand(text);
   if (psHands.length > 0) return psHands;
   const ggHands = parseGGPokerHand(text);
@@ -725,16 +793,26 @@ function LeakReport({ hands }) {
                       {Number.isFinite(grade.evLoss) ? `-${Number(grade.evLoss).toFixed(2)} BB` : grade.grade}
                     </span>
                   </span>
-                  {spotLabHref && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {spotLabHref && (
+                      <a
+                        href={spotLabHref}
+                        data-open-spot-lab-audit="true"
+                        className="sd-button"
+                        style={{ textDecoration: 'none', padding: '4px 10px', fontSize: 12 }}
+                      >
+                        Inspect In Spot Lab →
+                      </a>
+                    )}
                     <a
-                      href={spotLabHref}
-                      data-open-spot-lab-audit="true"
-                      className="sd-button"
+                      href={`/hub/training/arena/cash-002?level=1&mode=adaptive&hands=10&position=${encodeURIComponent(String(grade.position || 'BTN').toUpperCase())}&street=${encodeURIComponent(String(grade.street || 'flop').toLowerCase())}&source=hh-sister-hands`}
+                      data-replay-mistake-arena="true"
+                      className="sd-button sd-primary"
                       style={{ textDecoration: 'none', padding: '4px 10px', fontSize: 12 }}
                     >
-                      Inspect In Spot Lab →
+                      Replay My Mistake + 9 Sister Hands In Arena →
                     </a>
-                  )}
+                  </div>
                 </div>
               );
             })}
@@ -915,6 +993,16 @@ function AnalyzedHandRow({ hand, index }) {
                     Inspect In Spot Lab →
                   </a>
                 )}
+                {coaching.solverVerified && ['INACCURACY', 'MISTAKE', 'BLUNDER'].includes(coaching.grade) && (
+                  <a
+                    data-replay-mistake-arena="true"
+                    href={`/hub/training/arena/cash-002?level=1&mode=adaptive&hands=10&position=${encodeURIComponent(String(coaching.position || 'BTN').toUpperCase())}&street=${encodeURIComponent(String(coaching.street || 'flop').toLowerCase())}&source=hh-sister-hands`}
+                    className="sd-button"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Replay My Mistake + 9 Sister Hands In Arena →
+                  </a>
+                )}
                 <a
                   data-train-this-hand="true"
                   data-drill-similar-spot-cta="true"
@@ -951,6 +1039,13 @@ export default function HandHistoryUploadPage() {
   const [uploadProgress, setUploadProgress] = useState(null); // { current, total, currentFile }
   const [savedSessions, setSavedSessions] = useState([]);
   const [activeView, setActiveView] = useState('upload'); // 'upload' | 'history'
+  const [nlSpotText, setNlSpotText] = useState('');
+  const [nlSpotResult, setNlSpotResult] = useState(null);
+
+  const handleParseLiveNlSpot = (e) => {
+    e.preventDefault();
+    setNlSpotResult(parseLivePokerNaturalLanguage(nlSpotText));
+  };
 
 
 
@@ -1235,7 +1330,7 @@ export default function HandHistoryUploadPage() {
                     {isAnalyzing ? 'Analyzing...' : 'Drop Hand History File Here'}
                   </span>
                   <span className={at.small}>
-                    Supports .Txt, .Log &amp; .Hh Files From PokerStars, GGPoker, ACR/WPN, Ignition, ClubGG &amp; WSOP - Select Multiple Files For Bulk Session Review
+                    Supports .Txt, .Log &amp; .Hh Files From ClubGG, PokerStars, GGPoker, ACR/WPN, Ignition/Bovada &amp; 888poker - Select Multiple Files For Bulk Session Review
                   </span>
                   <span className={`sd-button sd-primary ${hh.dropCta}`}>
                     Browse Files
@@ -1250,6 +1345,79 @@ export default function HandHistoryUploadPage() {
                   />
                 </motion.button>
               )}
+
+              {/* Live-Poker Natural-Language Spot Entry */}
+              <section
+                className={`sd-panel ${at.panel}`}
+                data-live-nl-spot-entry="true"
+                aria-labelledby="live-nl-spot-heading"
+              >
+                <h2 id="live-nl-spot-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  Live-Poker Natural-Language Spot Entry
+                </h2>
+                <p className={at.small} style={{ margin: '0 0 8px' }}>
+                  Describe Any Live Casino Hand In Plain English (Example: &quot;2/5 200bb Eff, UTG Opens, Hero BTN 3-Bets With A5s, Flop Ks 9d 4c&quot;) To Launch Instant Spot Lab Or Arena Drills.
+                </p>
+                <form onSubmit={handleParseLiveNlSpot} style={{ display: 'grid', gap: 8 }}>
+                  <textarea
+                    rows={2}
+                    value={nlSpotText}
+                    onChange={(e) => setNlSpotText(e.target.value)}
+                    aria-label="Live Poker Hand Natural Language Description"
+                    placeholder="2/5 $1000 Eff, CO Opens, Hero BTN 3-Bets With As 5s, Flop Ks 9d 4c..."
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      background: '#0f172a',
+                      color: '#E4E6EB',
+                      fontSize: 13,
+                      resize: 'vertical',
+                    }}
+                  />
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button type="submit" className="sd-button sd-primary" disabled={!nlSpotText.trim()}>
+                      Parse Live Hand Spot
+                    </button>
+                    {nlSpotResult?.ok && (
+                      <>
+                        <a href={nlSpotResult.spotLabHref} className="sd-button" style={{ textDecoration: 'none' }}>
+                          Open In Spot Lab →
+                        </a>
+                        <a href={nlSpotResult.arenaHref} className="sd-button sd-primary" style={{ textDecoration: 'none' }}>
+                          Drill In Arena →
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </form>
+                {nlSpotResult && (
+                  <div
+                    role="status"
+                    style={{
+                      marginTop: 8,
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(15, 23, 42, 0.78)',
+                      border: nlSpotResult.ok ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.4)',
+                      fontSize: 12,
+                      color: '#E4E6EB',
+                    }}
+                  >
+                    {nlSpotResult.ok ? (
+                      <div style={{ display: 'grid', gap: 4 }}>
+                        <strong style={{ color: '#22C55E' }}>{nlSpotResult.actionSummary}</strong>
+                        {nlSpotResult.warnings?.length > 0 && (
+                          <span style={{ color: '#94A3B8' }}>{nlSpotResult.warnings.join(' · ')}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span style={{ color: '#EF4444' }}>{nlSpotResult.error}</span>
+                    )}
+                  </div>
+                )}
+              </section>
 
               {/* Stats Summary */}
               {stats && (
