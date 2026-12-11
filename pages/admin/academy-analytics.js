@@ -127,6 +127,11 @@ export default function AdminAcademyAnalyticsPage() {
   const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
   const stopReport = data?.confusingPages?.stops || null;
   const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
+  const entryVariants = Array.isArray(data?.entryExperiment?.variants) ? data.entryExperiment.variants : [];
+  const topQuestions = data?.confusingPages?.topQuestions || null;
+  const topQuestionPages = Array.isArray(topQuestions?.pages) ? topQuestions.pages : [];
+  const graduateSteps = Array.isArray(data?.graduateFunnel?.steps) ? data.graduateFunnel.steps : [];
+  const course1 = data?.course1Summary || null;
   const biggestStops = lessonFunnel
     .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
     .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
@@ -322,6 +327,120 @@ export default function AdminAcademyAnalyticsPage() {
               )}
             </section>
 
+            {/* Academy Entry First-Screen A/B Test */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Academy Entry A/B Test">
+              <h2 style={S.h2}>Academy Entry A/B Test ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Visitors With No Lesson Progress See One Of Two First Screens, Kept Per Browser. Lesson Names The First Lesson;
+                Promise Describes The Free Course. Start Rate Is Visitors Who Pressed Start Over Visitors Shown That Screen, Once Each.
+                Paid Means The First Visit Came From A Paid Campaign.
+              </p>
+              {entryVariants.length === 0 ? (
+                <p style={S.emptyText}>The Entry Test Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Academy Entry A/B Test Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Screen</th>
+                        <th style={S.thRight}>Shown</th>
+                        <th style={S.thRight}>Started</th>
+                        <th style={S.thRight}>Start Rate</th>
+                        <th style={S.thRight}>Organic</th>
+                        <th style={S.thRight}>Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entryVariants.map((row) => (
+                        <tr key={row.variant} data-entry-variant={row.variant}>
+                          <td style={S.td}><div style={S.cellPrimary}>{row.name}</div><div style={S.cellSub}>Variant {row.variant.toUpperCase()}</div></td>
+                          <td style={S.tdRight}>{Number(row.exposures).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.starts).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, fontWeight: 800 }}>{row.startRatePct}%</td>
+                          <td style={S.tdRight}>{row.organic.starts}/{row.organic.exposures} ({row.organic.startRatePct}%)</td>
+                          <td style={S.tdRight}>{row.paid.starts}/{row.paid.exposures} ({row.paid.startRatePct}%)</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Graduate Funnel: Take Your First Seat */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Graduate First Seat Funnel">
+              <h2 style={S.h2}>Graduate Funnel: Take Your First Seat</h2>
+              <p style={S.sectionNote}>
+                All Course 1 Graduates To Date. Saw And Pressed Count Browsers That Showed Or Pressed The First Seat Card, Once Each,
+                From Anonymous Telemetry. Seated Counts Graduates With A Club Arena Seat Taken After Graduating, And 20 Hands Counts
+                Graduates Dealt Into 20 Hands Since Graduating, Read From The Shared Club Arena Tables.
+                {data?.graduateFunnel?.sampled ? ` Seats And Hands Follow The ${Number(data.graduateFunnel.followed).toLocaleString('en-US')} Most Recent Graduates.` : ''}
+              </p>
+              {graduateSteps.length === 0 ? (
+                <p style={S.emptyText}>The Graduate Funnel Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Graduate First Seat Funnel Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Step</th>
+                        <th style={S.thRight}>Count</th>
+                        <th style={S.thRight}>Step</th>
+                        <th style={S.thRight}>Of Graduates</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {graduateSteps.map((step) => (
+                        <tr key={step.key} data-graduate-step={step.key}>
+                          <td style={S.td}><div style={S.cellPrimary}>{step.label}</div><div style={S.cellSub}>{step.unit}</div></td>
+                          <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
+                          <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Course 1 Completion And Drop-Off */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Course 1 Completion And Drop-Off">
+              <h2 style={S.h2}>Course 1 Completion And Drop-Off</h2>
+              <p style={S.sectionNote}>
+                All Learners To Date, Across Every Course 1 Lesson. Lost Counts Learners Who Stalled Inside A Lesson Or Finished It
+                And Never Opened The Next One.
+              </p>
+              {!course1 ? (
+                <p style={S.emptyText}>The Course 1 Summary Could Not Be Loaded.</p>
+              ) : (
+                <div style={S.kpiGrid} data-course1-summary="">
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Started Lesson 1</div>
+                    <div style={S.statValue}>{Number(course1.startedFirst).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{countLabel(course1.lessons, 'Lesson')} In Course 1</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Completed The Last Lesson</div>
+                    <div style={S.statValue}>{Number(course1.completedLast).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{course1.throughPct}% Of Lesson 1 Starters</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Lesson Completion</div>
+                    <div style={S.statValue}>{course1.lessonCompletionPct}%</div>
+                    <div style={S.statSub}>Completed Over Reached, Every Lesson</div>
+                  </div>
+                  {course1.biggestLosses.map((row) => (
+                    <div key={row.lessonId} className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Lesson {row.order} Loses</div>
+                      <div style={{ ...S.statValue, color: '#F87171' }}>{countLabel(row.lost, 'Learner')}</div>
+                      <div style={S.statSub}>{row.title} · {row.lostPct}% Of Those Who Reached It</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
             {/* Most Confusing Pages: First-Answer Wrong Rate */}
             <section className={consoleStyles.panel} style={S.section} aria-label="Most Confusing Pages By Wrong Answers">
               <h2 style={S.h2}>Most Confusing Pages: Wrong Answers ({countLabel(days, 'Day')})</h2>
@@ -395,6 +514,53 @@ export default function AdminAcademyAnalyticsPage() {
                           <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
                           <td style={S.tdRight}>{Number(row.stopped).toLocaleString('en-US')}</td>
                           <td style={{ ...S.tdRight, color: '#F87171', fontWeight: 800 }}>{row.stopRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Top Questions By Page: what learners ask through Ask About This Page */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Top Questions By Page">
+              <h2 style={S.h2}>Top Questions By Page ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                What Learners Asked Through Ask About This Page, Ranked By Reader Page. No Personal Data Is Kept: No Account,
+                Email Or Address, And Emails, Phone Numbers And Links Are Removed From The Text Before It Is Stored.
+                {topQuestions ? ` ${countLabel(topQuestions.totalQuestions || 0, 'Question')} On ${countLabel(topQuestions.pageCount || 0, 'Page')}.` : ''}
+              </p>
+              {topQuestionPages.length === 0 ? (
+                <p style={S.emptyText}>No Questions Have Been Asked In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Top Questions By Page Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page And Most Asked Questions</th>
+                        <th style={S.thRight}>Asked</th>
+                        <th style={S.thRight}>Not Answered</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topQuestionPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{row.lessonTitle} · Page {row.page}{row.pageCount ? ` Of ${row.pageCount}` : ''}</div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                            <ol style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                              {(row.questions || []).map((q) => (
+                                <li key={q.text} style={S.cellSub}>
+                                  <span data-user-content="true">{q.text}</span>
+                                  {` · ${countLabel(q.count, 'Time')}`}{q.unanswered > 0 ? ` · ${q.unanswered} Not Answered` : ''}
+                                </li>
+                              ))}
+                            </ol>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.asked).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: row.unanswered > 0 ? '#FCA5A5' : undefined, fontWeight: 800 }}>
+                            {Number(row.unanswered).toLocaleString('en-US')}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -14,7 +14,12 @@
  * ===========================================================================
  */
 
+import { COURSE2_DEMO_REVISIONS } from './course2DemoRevisions.mjs';
+
 export const COURSE2_DEMO_BASE = '/academy/course2';
+
+// Before a demonstration's first recorded render it has no revision yet.
+const UNRECORDED = '20261209';
 
 const demo = (slug, lessonId, section, seconds, en, es) =>
   Object.freeze({ slug, lessonId, section, seconds, title: Object.freeze({ en, es }) });
@@ -48,14 +53,20 @@ export function course2DemoForLesson(lessonId) {
   return (typeof lessonId === 'string' && BY_LESSON.get(lessonId)) || null;
 }
 
-/** Every served file of one demonstration, same-origin paths. */
+/**
+ * Every served file of one demonstration, same-origin paths, each requested
+ * under the demonstration's render revision (course2DemoRevisions.mjs,
+ * written by renderCourse2Demos.mjs): a re-render always gets new URLs, so no
+ * browser, offline pack or CDN keeps serving the older recording.
+ */
 export function course2DemoFiles(slug) {
   const base = `${COURSE2_DEMO_BASE}/${slug}`;
+  const v = `?v=${COURSE2_DEMO_REVISIONS[slug] || UNRECORDED}`;
   return {
-    video: `${base}.mp4`,
-    poster: `${base}.webp`,
-    captions: { en: `${base}.vtt`, es: `${base}.es.vtt` },
-    transcript: `${base}.transcript.json`,
+    video: `${base}.mp4${v}`,
+    poster: `${base}.webp${v}`,
+    captions: { en: `${base}.vtt${v}`, es: `${base}.es.vtt${v}` },
+    transcript: `${base}.transcript.json${v}`,
   };
 }
 

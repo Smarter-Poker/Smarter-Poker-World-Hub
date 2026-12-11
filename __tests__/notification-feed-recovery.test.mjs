@@ -61,7 +61,9 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
     callerSupabase: () => client,
     getServerUserWithFallback: async () => ({ user: state.userId ? { id: state.userId } : null }),
     reportApiError() {},
-    enrichOperationalResolution: async (_db, rows) => rows, resolveNotificationRoute: () => '/hub/poker-near-me',
+    enrichOperationalResolution: async (_db, rows) => rows,
+    // The real join-notice enricher: with no join notice in the rows it reads nothing.
+    enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices, resolveNotificationRoute: () => '/hub/poker-near-me',
     applyRateLimit: () => true,
     LIMITS: { write: {} },
     getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }),

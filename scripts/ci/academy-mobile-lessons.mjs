@@ -215,7 +215,10 @@ export async function exerciseLesson(page, meta, record, progress = {}) {
   const correct = lesson.quickCheck.answerIndex;
   await options.nth((correct + 1) % lesson.quickCheck.options.length).tap();
   const feedback = check.getByRole('status');
-  await expect(feedback).toContainText('Let’s Look At The Answer.');
+  // A wrong pick explains why that choice is wrong (2026-12-11, choiceWhy).
+  // The earlier wording is still accepted, so the nightly live check holds
+  // while the release that changed it is being published.
+  await expect(feedback).toContainText(/Not Quite\. Here Is Why:|Let’s Look At The Answer\./);
   await expect(finish).toBeEnabled({ enabled: Boolean(complete) });
   await options.nth(correct).tap();
   await expect(feedback).toContainText('That’s Right.');

@@ -360,6 +360,29 @@ export default function PersonalAssistantPage() {
         title="Personal Assistant - Smarter.Poker"
         description="Review Your Saved Hands, Explore Scenarios In Virtual Sandbox, And Fix Leaks Inside Personal Assistant On Smarter.Poker."
         canonical="/hub/personal-assistant"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'SoftwareApplication',
+              name: 'Smarter.Poker Personal Assistant',
+              applicationCategory: 'EducationalApplication',
+              operatingSystem: 'Web, iOS, Android',
+              url: 'https://smarter.poker/hub/personal-assistant',
+              description: 'Review Your Saved Hands, Explore Scenarios In Virtual Sandbox, And Fix Leaks Inside Personal Assistant On Smarter.Poker.',
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              publisher: { '@id': 'https://smarter.poker/#organization' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker' },
+                { '@type': 'ListItem', position: 2, name: 'World Hub', item: 'https://smarter.poker/hub' },
+                { '@type': 'ListItem', position: 3, name: 'Personal Assistant', item: 'https://smarter.poker/hub/personal-assistant' },
+              ],
+            },
+          ],
+        }}
       />
 
       <PersonalAssistantCopyPolicy />

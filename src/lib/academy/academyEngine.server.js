@@ -5,7 +5,7 @@
  *   - Stripping answer keys before client delivery (blind grading boundary)
  *   - Grading placement, course quizzes, phase boss exams, capstone & warmups
  *   - Computing 5-Pillar Readiness scores, phase unlocks & current Day (1-30)
- *   - Advancing Leitner spaced-repetition review intervals (1d -> 3d -> 7d -> 14d)
+ *   - Advancing Leitner spaced-repetition review intervals (1d -> 7d -> 21d -> 60d)
  *   - Computing streaks & automatic 1-day Streak Shield protection
  *   - Generating stable, verifiable graduation certificate codes
  *
@@ -39,15 +39,13 @@ import {
 } from '../learn/pokerMath.js';
 import { DUEL_CODE_RE, normalizeDuelCode } from './duelContract.mjs';
 import { ACADEMY_TESTOUT_PASS_PCT } from './courseOrder.mjs';
+import { REVIEW_INTERVAL_DAYS } from './reviewSchedule.mjs';
 
 export { DUEL_CODE_RE, normalizeDuelCode };
 
-export const LEITNER_INTERVAL_DAYS = Object.freeze({
-  1: 1,
-  2: 3,
-  3: 7,
-  4: 14,
-});
+// Spaced review of missed questions and practice hands: a day, a week, three
+// weeks, two months (src/lib/academy/reviewSchedule.mjs, shared with the UI).
+export const LEITNER_INTERVAL_DAYS = REVIEW_INTERVAL_DAYS;
 
 export function chicagoDateString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -1146,6 +1144,19 @@ function buildOneSentenceFollowUp({ topicDisplay, domain, matchedLingo, content,
  * like "co" inside "count" or generic words like "flop" hijacking math questions)
  * and live pokerMath.js calculations.
  */
+/**
+ * What kind of reply buildBeginnerAnswer gave, for the Ask About This Page
+ * question log: 'page' (the page in plain words), 'lesson_summary' (a general
+ * summary of the lesson), 'none' (nothing matched) or 'specific' (a handler
+ * that answers the question itself: a glossary term, a topic, a trap, a myth).
+ */
+export function answerKindFor(answer) {
+  if (!answer || typeof answer !== 'object') return 'none';
+  if (answer.answerKind === 'lesson_summary' || answer.answerKind === 'none') return answer.answerKind;
+  if (answer.page && Number.isInteger(answer.page.index)) return 'page';
+  return 'specific';
+}
+
 export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase, pageIndex }) {
   const rawQuestion = String(question || '').trim();
   const phase = Math.min(5, Math.max(1, Number(phaseNumber ?? currentPhase) || 1));
@@ -1422,6 +1433,8 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
         (bullets ? `**Remember These 3 Things:**\n${bullets}\n\n` : '') +
         (content.proTip ? `**Pro Habit:** ${content.proTip}` : ''),
       phaseGuard: `Tailored to ${meta?.courseTitle || 'Academy Lesson'} · Phase ${phase}.`,
+      // A general lesson summary, not an answer to the question asked.
+      answerKind: 'lesson_summary',
       suggestedPrompts: [
         'What is the #1 beginner mistake to avoid here?',
         'Bust a common myth about this lesson',
@@ -1434,6 +1447,8 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
     reply:
       `Great question! Focus on one habit at a time: know your best 5-card hand, respect your seat position, never open-limp, bet for value or as a smart semi-bluff, and judge yourself by decision quality - never a single river card. Tap any lesson or lingo word to go deeper!`,
     phaseGuard: `Jarvis Beginner Tutor · Phase ${phase} vocabulary mode.`,
+    // Nothing matched the question: the general habits reply.
+    answerKind: 'none',
     suggestedPrompts: [
       'Why does a Flush beat a Straight?',
       'Explain the One-Chip Rule in 10 seconds',

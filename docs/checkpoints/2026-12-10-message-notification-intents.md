@@ -175,3 +175,15 @@ three diagnostics are present in protected-base PR #3877 job `149557683941`;
 they are existing diagnostics, not a clean compilation result. Those unrelated
 files remain outside this correction. Hosted safety, full provider build,
 installed database/readiness proof and final publication remain required.
+
+## Delivery result (December 11, 2026)
+
+The database dependency installed with Club Arena PR #13109 (squash
+`0e4287150`, December 10 22:10-22:23 Chicago) and
+`scripts/ops/verify-message-notification-intent.sql` read back true on every
+field. Draft #3880 was replaced by #3902 because a draft could not be marked
+ready from that session; #3902 merged as `df6a1755` after all required checks
+passed (Pre-Deploy Safety Checks now prove the seven-argument RPC through
+PostgREST), and Vercel production deployment `dpl_Cm9ZMwrrUa3AHXjYzPmfsobfVNP2`
+for that commit is READY on smarter.poker. The first player-sent message on the
+new route is the remaining live observation.

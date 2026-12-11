@@ -122,7 +122,7 @@ test('the rate limiter runs before anything else', async () => {
     assert.equal(db.calls.length, 0);
 });
 
-test('minting: only reliability_* rows to Web Push devices, hash stored, failure sends without a token', async () => {
+test('minting: only allowlisted rows to Web Push devices, hash stored, failure sends without a token', async () => {
     const calls = [];
     const ok = { rpc: async (name, args) => { calls.push({ name, args }); return { data: true, error: null }; } };
     const row = { id: OUTBOX, event: 'reliability_escalation' };
@@ -133,7 +133,7 @@ test('minting: only reliability_* rows to Web Push devices, hash stored, failure
     const second = await mintDeviceReceipt(ok, row, { id: SUB, transport: 'webpush' });
     assert.notEqual(second, token, 'every mint is a fresh random token');
 
-    assert.equal(await mintDeviceReceipt(ok, { id: OUTBOX, event: 'new_message' }, { id: SUB }), null);
+    assert.equal(await mintDeviceReceipt(ok, { id: OUTBOX, event: 'system' }, { id: SUB }), null);
     assert.equal(await mintDeviceReceipt(ok, row, { id: SUB, transport: 'fcm' }), null);
     assert.equal(calls.length, 2, 'ineligible rows never reach the database');
     assert.equal(await mintDeviceReceipt({ rpc: async () => ({ data: false, error: null }) }, row, { id: SUB }), null);
@@ -145,7 +145,13 @@ test('minting: only reliability_* rows to Web Push devices, hash stored, failure
     assert.equal(isReceiptEvent('cashout_prebreach_warning'), true);
     assert.equal(isReceiptEvent('notice_board_mention'), true);
     assert.equal(isReceiptEvent('notice_board_reply'), true);
+    for (const event of ['club_invite_joined', 'new_message', 'chip_request', 'waitlist_seat_open', 'invoice_reminder']) {
+        assert.equal(isReceiptEvent(event), true, event);
+    }
+    // Retired invite notices (Club Arena an-invite-notifies-the-inviter-only-on-join law).
+    for (const event of ['club_invite_signup', 'club_invite_verified']) assert.equal(isReceiptEvent(event), false, event);
     assert.equal(isReceiptEvent('system'), false);
+    assert.equal(isReceiptEvent('friend_request'), false);
     const overdueToken = await mintDeviceReceipt(ok, { id: OUTBOX, event: 'cashout_overdue' }, { id: SUB, transport: 'webpush' });
     assert.match(overdueToken, /^[0-9a-f]{64}$/);
     const base = { title: 't', data: { event: 'reliability_escalation', outboxId: OUTBOX } };

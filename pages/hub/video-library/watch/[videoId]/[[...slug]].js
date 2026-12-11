@@ -116,7 +116,7 @@ export async function getServerSideProps({ req, query, params, res }) {
         String(req?.url || '').includes('seek_to_second_number') ||
         String(req?.url || '').includes('%7Bseek_to_second_number%7D');
     if (!YOUTUBE_VIDEO_ID_RE.test(videoId) || BLOCKED_VIDEO_LIBRARY_IDS.includes(videoId)) {
-        if (hasTemplateSeekParam) {
+        if (hasTemplateSeekParam || BLOCKED_VIDEO_LIBRARY_IDS.includes(videoId)) {
             return { redirect: { destination: '/hub/video-library', permanent: true } };
         }
         res.setHeader('Cache-Control', 'public, s-maxage=60');
@@ -148,12 +148,12 @@ export async function getServerSideProps({ req, query, params, res }) {
         const video = row ? normaliseVideoRow(row) : null;
         // The same gate the library uses: a fresh verification, embeddable,
         // a supported type, a readable title and the mixed-content rule.
+        // Any valid 11-char YouTube ID that has been retired or curated out of
+        // the public catalog permanently redirects to /hub/video-library (308)
+        // so historical sitemap-videos.xml entries never fail GSC 404 validation.
         if (!video || !isVideoLibraryVideoAllowed(video) || !isCuratedFeedVideo(video)) {
-            if (hasTemplateSeekParam) {
-                return { redirect: { destination: '/hub/video-library', permanent: true } };
-            }
-            res.setHeader('Cache-Control', 'public, s-maxage=60');
-            return { notFound: true };
+            res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+            return { redirect: { destination: '/hub/video-library', permanent: true } };
         }
         if (hasTemplateSeekParam) {
             return { redirect: { destination: watchPath(video), permanent: true } };
@@ -717,6 +717,16 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
                                 <StudyStatus />
                                 <VideoList title={`More From ${channel.name}`} videos={channelVideos} />
                                 <VideoList title="Related Videos" videos={relatedVideos} />
+                                <section className="vl-console-frame" aria-label="Related Free Poker Tools And Lessons" style={{ marginTop: 14, padding: 14 }}>
+                                    <h3 className="vl-console-frame-title" style={{ marginTop: 0 }}>Related Free Tools &amp; Lessons</h3>
+                                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8, fontSize: 13 }}>
+                                        <li><Link href="/hub/poker-academy">Zero-To-Hero Free Poker Academy</Link></li>
+                                        <li><Link href="/hub/poker-academy/lessons">20 Free Beginner Poker Lessons</Link></li>
+                                        <li><Link href="/learn/best-poker-players-of-all-time">Best Poker Players Of All Time</Link></li>
+                                        <li><Link href="/tools/poker-odds-calculator">Free Poker Odds Calculator</Link></li>
+                                        <li><Link href="/poker-series/2027">2027 Poker Series Schedules</Link></li>
+                                    </ul>
+                                </section>
                                 <Link href="/hub/video-library" className="vl-show-more">Browse The Full Video Library</Link>
                             </aside>
                         </div>

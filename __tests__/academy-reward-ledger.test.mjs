@@ -74,8 +74,8 @@ test('each paying milestone maps to one catalog action and the reference its pay
     assert.equal(Boolean(key && academyRewardSource(key)), Boolean(key), target);
     assert.equal(Boolean(academyRewardSource(`academy_course2_unit_complete:${target}`)), COURSE2_UNIT_QUIZ_PATTERN.test(target), target);
   }
-  assert.equal(ACADEMY_REWARD_ACTION_KEYS.length, 11);
-  assert.equal(new Set(ACADEMY_REWARD_ACTION_KEYS).size, 11);
+  assert.equal(ACADEMY_REWARD_ACTION_KEYS.length, 12);
+  assert.equal(new Set(ACADEMY_REWARD_ACTION_KEYS).size, 12);
 });
 
 test('a refusal at the daily wallet cap is a cap, and leaves the reward earned and owed', () => {

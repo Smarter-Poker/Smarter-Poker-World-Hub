@@ -1297,6 +1297,30 @@
       "sha256": "02033cd2e0079af8be561c28f5c7f5bb3aaec72af946dc4c21fe24eb3b0a991d",
       "installedVersion": "20261209174204",
       "installedName": "reward_integrity_bounded_receipt_plan"
+    },
+    {
+      "path": "supabase/migrations/20261211142646_academy_page_questions.sql",
+      "sha256": "fe444a1042c42eadbd5577c756d6e31e4d28360834a64383894e8f554a1211d8",
+      "installedVersion": "20261211174225",
+      "installedName": "academy_page_questions"
+    },
+    {
+      "path": "supabase/migrations/20261211160000_academy_play_within_limits.sql",
+      "sha256": "23439f2e65eb07c056bbc9f567baff852ed7c8410a2e26735e3e9e772be9dede",
+      "installedVersion": "20261211180351",
+      "installedName": "academy_play_within_limits"
+    },
+    {
+      "path": "supabase/migrations/20261211160100_academy_first_week_at_the_tables.sql",
+      "sha256": "cdb7917cbdd26d921ea474d6a5fa57bd7114161cbdebb9ff64da3a12d30f6e70",
+      "installedVersion": "20261211180616",
+      "installedName": "academy_first_week_at_the_tables"
+    },
+    {
+      "path": "supabase/migrations/20261211160200_academy_recent_holdem_hands.sql",
+      "sha256": "f1dcb0e41e1db74bc4cc35c5e6953e11f7ca01048100addd60c8116d02ed2553",
+      "installedVersion": "20261211180642",
+      "installedName": "academy_recent_holdem_hands"
     }
   ]
 }

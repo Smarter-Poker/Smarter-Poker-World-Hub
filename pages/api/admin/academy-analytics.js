@@ -32,6 +32,14 @@
  *     rate (reader_answer telemetry, minimum sample per page).
  *   - confusingPages.stops: reader pages ranked by learners who stopped there
  *     and have not returned for 7+ days (academy_lesson_progress).
+ * Entry first-screen A/B test (src/lib/academy/entryExperiment.mjs):
+ *   - entryExperiment: per variant, exposures, starts of Lesson 1 and start
+ *     rate, all / organic / paid, from academy_entry_* telemetry in the period.
+ * Graduate funnel and Course 1 summary (src/lib/academy/academyGraduateFunnel.server.mjs):
+ *   - graduateFunnel: graduated -> saw the First Seat card -> pressed it ->
+ *     took a Club Arena seat -> finished 20 hands (academy_first_seat_funnel).
+ *   - course1Summary: started Lesson 1, completed the last lesson, and the
+ *     lessons that lose the most learners, from learningReport.lessonFunnel.
  * Counting runs in public.academy_learning_report (migration
  * 20261209220100_academy_learning_report.sql). When that function is not
  * installed the same math runs over bounded, paged reads and the response
@@ -48,6 +56,8 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { ACADEMY_PHASES, ALL_COURSES, ALL_LESSONS, getLessonMetaById } from '../../../src/content/academy/curriculum.js';
 import { getQuestionById } from '../../../src/content/academy/questionBank.server.js';
 import { loadAcademyFunnelReport } from '../../../src/lib/academy/academyFunnelReport.server.mjs';
+import { ENTRY_EVENTS, buildEntryExperimentReport } from '../../../src/lib/academy/entryExperiment.mjs';
+import { buildCourse1Summary, loadGraduateFunnel } from '../../../src/lib/academy/academyGraduateFunnel.server.mjs';
 
 const ALLOWED_DAYS = new Set([7, 30, 90]);
 const ADMIN_ROLES = new Set(['admin', 'superadmin', 'god', 'owner']);
@@ -584,6 +594,20 @@ export function lessonViewsFromEvents(events) {
   return views;
 }
 
+/** Academy entry A/B events in the period, paged (entryExperiment.mjs). */
+export const ENTRY_EXPERIMENT_READ_PAGES = 20;
+export async function loadEntryExperiment(supabase, { cutoffIso } = {}) {
+  const result = await readPaged(() => supabase
+    .from('academy_funnel_events')
+    .select('event_type, result')
+    // in-list: bounded to the two entry experiment event types.
+    .in('event_type', ENTRY_EVENTS)
+    .gte('created_at', cutoffIso)
+    .order('created_at', { ascending: false }), PAGED_READ_SIZE, ENTRY_EXPERIMENT_READ_PAGES);
+  if (result.error) throw result.error;
+  return { ...buildEntryExperimentReport(result.rows), sampled: result.capped };
+}
+
 export function createAcademyAnalyticsHandler(deps = {}) {
   return async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -689,6 +713,7 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       const loadFunnel = deps.loadFunnelReportFn || loadAcademyFunnelReport;
       funnelReport = await loadFunnel(supabase, { cutoffIso });
       if (funnelReport?.sampled) warnings.push('signup funnel read a capped sample');
+      if (funnelReport?.confusingPages?.topQuestions?.unavailable) warnings.push('academy_page_questions not readable yet; Top Questions By Page is empty');
     } catch (funnelErr) {
       try {
         reportApiError(funnelErr, req);
@@ -697,14 +722,44 @@ export function createAcademyAnalyticsHandler(deps = {}) {
       warnings.push('signup funnel unavailable');
     }
 
+    // Entry first-screen A/B test, additive like the views above.
+    let entryExperiment = null;
+    try {
+      entryExperiment = await (deps.loadEntryExperimentFn || loadEntryExperiment)(supabase, { cutoffIso });
+      if (entryExperiment?.sampled) warnings.push('entry experiment read a capped sample');
+    } catch (entryErr) {
+      try {
+        reportApiError(entryErr, req);
+      } catch (_) {}
+      console.warn('[admin/academy-analytics] Entry experiment error:', entryErr?.message || entryErr);
+      warnings.push('entry experiment unavailable');
+    }
+
+    // Graduate first-seat funnel, additive like the views above.
+    let graduateFunnel = null;
+    try {
+      const loadGraduates = deps.loadGraduateFunnelFn || loadGraduateFunnel;
+      graduateFunnel = await loadGraduates(supabase);
+      if (graduateFunnel?.sampled) warnings.push('graduate funnel followed the most recent graduates only');
+    } catch (graduateErr) {
+      try {
+        reportApiError(graduateErr, req);
+      } catch (_) {}
+      console.warn('[admin/academy-analytics] Graduate funnel error:', graduateErr?.message || graduateErr);
+      warnings.push('graduate funnel unavailable');
+    }
+
     return res.status(200).json({
       success: true,
       generatedAt: new Date().toISOString(),
       warnings,
+      entryExperiment,
       ...report,
       learningReport: learning.learningReport,
       funnel: funnelReport?.funnel || null,
       confusingPages: funnelReport?.confusingPages || null,
+      graduateFunnel,
+      course1Summary: buildCourse1Summary(learning.learningReport?.lessonFunnel),
     });
   } catch (err) {
     try {

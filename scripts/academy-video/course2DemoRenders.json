@@ -1,0 +1,24 @@
+{
+  "demos": {
+    "c2-bankroll-buy-ins": "3d7a7fa010025d21",
+    "c2-betting-patterns": "7de3537b19c1a490",
+    "c2-blockers": "44bf9493a16cbf17",
+    "c2-hand-review-routine": "02d7f18d4b5ea251",
+    "c2-icm-who-covers": "852ce9c35f637ff4",
+    "c2-isolate-recreational": "27a20d5d9586376a",
+    "c2-narrow-range": "e1cc248600cef974",
+    "c2-plo-starting-hands": "94ac915b3c2969d1",
+    "c2-pot-sized-raise": "3ec736528e7cca61",
+    "c2-process-goals": "53050f29ac3d827b",
+    "c2-rake-per-100": "a7c1722d545af294",
+    "c2-satellite-bounty": "f88df14328c2b3d5",
+    "c2-seat-selection": "e30ef5517b499ebe",
+    "c2-session-plan": "7056e6a95c952a3c",
+    "c2-shot-budget": "4edddd0d34818a60",
+    "c2-stat-sample-size": "c66c2cd0f40a8bac",
+    "c2-tilt-reset-plan": "b5cb1f5a6d02f9f0",
+    "c2-tournament-stages": "2db9cdf762addc9c",
+    "c2-weekly-study": "f3c5af7b6a073ba8",
+    "c2-win-rate-range": "9f2e0f9de2cb71ac"
+  }
+}

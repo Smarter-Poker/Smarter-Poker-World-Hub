@@ -34,6 +34,8 @@ import {
   getPhaseById,
 } from '../../content/academy/curriculum.js';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
+import { isPublicLessonTopic, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
+import { topicForLessonId } from '../../content/academy/lessonRegistry.mjs';
 import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../content/academy/lingo.js';
 import {
   BILINGUAL_HAND_RANKINGS,
@@ -237,7 +239,7 @@ export const POKER_ACADEMY_FAQS = Object.freeze([
   {
     question: 'Does Poker Academy Include Spanish Captions And A Bilingual English-Spanish Poker Dictionary?',
     answer:
-      'Yes. All 54 Narrated Coaching Films Include English (.vtt) Closed-Caption Tracks, 42 Of Them Also Include Spanish (.es.vtt) Tracks, And The Public Bilingual Lingo Vault (/hub/poker-academy/lingo) Translates Hand Rankings And Core Table Shorthand Across English, Spanish, And Portuguese.',
+      'Yes. All 54 Narrated Coaching Films Include English (.vtt) Closed-Caption Tracks, 13 Of Them Also Include Spanish (.es.vtt) Tracks, And The Public Bilingual Lingo Vault (/hub/poker-academy/lingo) Translates Hand Rankings And Core Table Shorthand Across English, Spanish, And Portuguese.',
   },
   {
     question: 'How Does Course Progress Work For Experienced Players?',
@@ -591,6 +593,7 @@ export function buildPokerAcademyCourseSeoBundle(phase, course, ssrLessons = {},
       day: meta.day,
       title: meta.title,
       takeaway: firstTakeaway,
+      publicPath: isPublicLessonTopic(topicForLessonId(meta.id)) ? publicLessonPath(topicForLessonId(meta.id)) : null,
     };
   });
 
@@ -880,7 +883,7 @@ export function buildPokerAcademyLingoJsonLd() {
     {
       question: 'Does Smarter.Poker Academy Offer Spanish Poker Video Captions And Bilingual Study Support?',
       answer:
-        'Yes. All 54 Narrated Poker Academy Coaching Videos Include English (.vtt) Closed Captions, And 42 Also Include Spanish (.es.vtt) Captions, Alongside Bilingual Hand Rankings And Table Vocabulary.',
+        'Yes. All 54 Narrated Poker Academy Coaching Videos Include English (.vtt) Closed Captions, And 13 Also Include Spanish (.es.vtt) Captions, Alongside Bilingual Hand Rankings And Table Vocabulary.',
     },
     {
       question: 'Is The Bilingual Poker Lingo Vault Completely Free To Use?',
@@ -1007,7 +1010,7 @@ export function renderPokerAcademyMarkdown() {
     '- **Legal & Currency Model**: Play-Credit Educational Platform Only (Zero Real-Money Gambling)',
     `- **Curriculum Scope**: ${ACADEMY_PHASES.length} Phases, ${ALL_COURSES.length} Courses, ${ALL_LESSONS.length} Interactive Micro-Lessons, 10 Skill Labs, And The Felt Lab 6-Max Table`,
     `- **Server-Graded Question Bank**: ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions (Placement Diagnostic, 20 Course Quizzes, 5 Phase Boss Exams, 25-Question Day 30 Capstone)`,
-    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 42 Spanish (.es.vtt) & 54 English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
+    `- **Bilingual & Accessibility Features**: ${ACADEMY_LINGO.length}-Term English/Spanish Lingo Encyclopedia, 13 Spanish (.es.vtt) & 54 English (.vtt) Video Tracks, Four-Color & Color-Blind Decks, Offline Study Sync`,
     `- **Provenance**: ${ACADEMY_PROVENANCE.notice}`,
     '',
     '## Why Smarter.Poker Academy Is One Of A Kind Online',

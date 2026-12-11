@@ -59,7 +59,6 @@
         OTP, which means the caller physically controls that handset.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import twilio from 'twilio';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -73,17 +72,7 @@ import {
 } from '../../../src/lib/phoneVerification.mjs';
 
 const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-const verifyAccountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
-const verifyAuthToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-const verifyServiceSid = (process.env.TWILIO_VERIFY_SERVICE_SID || '').trim();
-
-let _verifyTwilioClient = null;
-function getVerifyTwilioClient() {
-    if (!_verifyTwilioClient && verifyAccountSid && verifyAuthToken) {
-        _verifyTwilioClient = twilio(verifyAccountSid, verifyAuthToken);
-    }
-    return _verifyTwilioClient;
-}
+// Twilio Verify is retired (2026-12-11): a row left from it can only expire.
 import { requireRecentMfa, raiseMfaProofEpoch } from '../../../src/lib/mfaGate';
 import {
     checkSmsCode,
@@ -354,7 +343,7 @@ export default async function handler(req, res) {
               return res.status(503).json({ success: false, error: 'Unable To Verify Right Now. Please Try Again.' });
           }
 
-          // ── Compare code (Prelude Verify v2, Twilio Verify, or local sms_otp_codes) ─
+          // ── Compare code (Prelude Verify v2, or a local code still in sms_otp_codes) ─
           let codeMatched = false;
           if (storedOtp.code === PRELUDE_VERIFY_MARKER) {
               if (!preludeApiKey) {
@@ -381,19 +370,7 @@ export default async function handler(req, res) {
                   codeMatched = false;
               }
           } else if (storedOtp.code === '__TWILIO_VERIFY__') {
-              const verifyClient = getVerifyTwilioClient();
-              if (!verifyClient || !verifyServiceSid) {
-                  return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
-              }
-              try {
-                  const check = await verifyClient.verify.v2
-                      .services(verifyServiceSid)
-                      .verificationChecks.create({ to: cleanPhone, code: trimmedCode });
-                  codeMatched = check?.status === 'approved';
-              } catch (verifyErr) {
-                  console.warn('[verify-otp] Twilio Verify check failed:', verifyErr?.message || verifyErr);
-                  codeMatched = false;
-              }
+              codeMatched = false;
           } else {
               codeMatched = storedOtp.code === trimmedCode;
           }
