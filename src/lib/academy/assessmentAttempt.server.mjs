@@ -71,8 +71,12 @@ export function readAssessmentAttempt(token, secret) {
   const [payload, encodedSig, extra] = token.split('.');
   if (!payload || !encodedSig || extra !== undefined) return null;
   try {
-    const expected = sign(payload, secret);
-    const received = Buffer.from(encodedSig, 'base64url');
+    // Compared as the exact canonical text: base64url's last character carries
+    // two unused bits, so decoding first would accept four spellings of one
+    // signature (and a test that "forged" a token by changing it passed about
+    // one run in sixteen).
+    const expected = Buffer.from(sign(payload, secret).toString('base64url'), 'utf8');
+    const received = Buffer.from(encodedSig, 'utf8');
     if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (claims?.v !== 1 || !UUID_RE.test(String(claims.aid)) || typeof claims.uid !== 'string' || !claims.uid
