@@ -1,5 +1,5 @@
 import { academyNavigationTitle, academyAssessmentTitle } from '../../../content/academy/es/navigation.mjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
@@ -39,24 +39,29 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
   // blocks share one grid cell, so the card never changes height.
   const enrolled = Boolean(lesson) && isFirstLesson && !unknownProgress;
   const [entry, setEntry] = useState(null);
+  const audienceRef = useRef(null);
   useEffect(() => {
     if (!enrolled) return undefined;
     let live = true;
     const assigned = assignEntryVariant();
-    import('../../../lib/acquisition/firstTouch.mjs')
+    // The screen is shown at once; the audience (paid or organic) is read
+    // after, and only labels the exposure and start events.
+    setEntry({ variant: assigned.variant });
+    const audienceReady = import('../../../lib/acquisition/firstTouch.mjs')
       .then((mod) => (typeof mod.firstTouchMetadata === 'function' ? mod.firstTouchMetadata() : null))
       .catch(() => null)
-      .then((firstTouch) => {
-        if (!live) return;
-        const audience = entryAudience(firstTouch);
-        setEntry({ variant: assigned.variant, audience });
-        if (assigned.persisted) recordEntryStep(ENTRY_EXPOSURE_EVENT, { record: recordAcademyFunnelEvent, audience });
-      });
+      .then((firstTouch) => entryAudience(firstTouch));
+    audienceRef.current = audienceReady;
+    audienceReady.then((audience) => {
+      if (live && assigned.persisted) recordEntryStep(ENTRY_EXPOSURE_EVENT, { record: recordAcademyFunnelEvent, audience });
+    });
     return () => { live = false; };
   }, [enrolled]);
   const facts = entryFacts({ lessons: ALL_LESSONS, chapters: ACADEMY_PHASES.length, firstLessonMinutes: lesson?.durationMin });
   const startPressed = () => {
-    if (enrolled && entry) recordEntryStep(ENTRY_START_EVENT, { record: recordAcademyFunnelEvent, audience: entry.audience });
+    if (!enrolled || !entry || !audienceRef.current) return;
+    // The telemetry queue survives the client-side navigation to Lesson 1.
+    void audienceRef.current.then((audience) => recordEntryStep(ENTRY_START_EVENT, { record: recordAcademyFunnelEvent, audience }));
   };
 
   function openPage(event) {

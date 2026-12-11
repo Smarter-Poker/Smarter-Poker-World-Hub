@@ -143,7 +143,8 @@ test('the desk enrolls only a visitor with no progress, stacks both screens and 
   const desk = read('src/components/training/academy/AcademyCourseDesk.jsx');
   assert.match(desk, /const enrolled = Boolean\(lesson\) && isFirstLesson && !unknownProgress;/);
   assert.match(desk, /recordEntryStep\(ENTRY_EXPOSURE_EVENT, \{ record: recordAcademyFunnelEvent, audience \}\)/);
-  assert.match(desk, /recordEntryStep\(ENTRY_START_EVENT, \{ record: recordAcademyFunnelEvent, audience: entry\.audience \}\)/);
+  assert.match(desk, /recordEntryStep\(ENTRY_START_EVENT, \{ record: recordAcademyFunnelEvent, audience \}\)/);
+  assert.match(desk, /setEntry\(\{ variant: assigned\.variant \}\);/, 'the screen never waits on the audience read');
   assert.match(desk, /onClick=\{startPressed\}/);
   assert.match(desk, /import\('..\/..\/..\/lib\/acquisition\/firstTouch\.mjs'\)/, 'first touch loads after the page');
   const css = read('src/components/training/academy/AcademyCourseDesk.module.css');
