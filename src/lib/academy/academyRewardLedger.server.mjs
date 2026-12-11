@@ -34,6 +34,7 @@ import {
 import { COURSE2_REWARDS } from '../../content/academy/course2/course2Curriculum.mjs';
 import {
   ACADEMY_PAID_ELSEWHERE_REASONS,
+  FIRST_WEEK_REWARD_KEY,
   academyRewardReference,
   academyRewardSource,
   isUnpaidAcademyReward,
@@ -48,6 +49,7 @@ export const ACADEMY_REWARD_ACTION_KEYS = Object.freeze([
   ACADEMY_BONUS_REWARDS.feltLabChampion.actionKey,
   COURSE2_REWARDS.unitQuiz.actionKey,
   COURSE2_REWARDS.finalExam.actionKey,
+  FIRST_WEEK_REWARD_KEY.actionKey,
 ]);
 
 const LEDGER_LIMIT = 1000;
@@ -176,7 +178,7 @@ export async function loadAcademyRewardLedger(db, uid) {
   if (error) throw error;
   const { data: ledgerRows, error: ledgerErr } = await db.from('diamond_transactions')
     .select('reference_id, amount, transaction_type, created_at').eq('user_id', uid)
-    // in-list: the eleven Academy catalog action keys.
+    // in-list: the twelve Academy catalog action keys.
     .in('transaction_type', [...ACADEMY_REWARD_ACTION_KEYS])
     .order('created_at', { ascending: true }).limit(LEDGER_LIMIT);
   if (ledgerErr) throw ledgerErr;

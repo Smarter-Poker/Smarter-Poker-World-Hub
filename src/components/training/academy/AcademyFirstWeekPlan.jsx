@@ -1,0 +1,178 @@
+/**
+ * AcademyFirstWeekPlan.jsx: "First Week At The Tables" on the Academy home.
+ * ===========================================================================
+ * For a Course 1 graduate with saved limits. Seven days, one goal and one
+ * hand to review each day, 5 Diamonds per completed day (at most one day per
+ * calendar day, 35 in all), and session coaching from the graduate's recent
+ * Club Arena Hold'em hands. Everything is decided and paid on the server
+ * (GET/POST /api/training/academy/first-week); the hand's answer arrives
+ * only after the day is completed.
+ * ===========================================================================
+ */
+
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { authedFetch, getAuthUser } from '../../../lib/authUtils';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
+import { FIRST_WEEK_DAY_DIAMONDS, FIRST_WEEK_DAYS } from '../../../content/academy/firstWeekPlan.mjs';
+import ui from './AcademyLearningFeatures.module.css';
+
+const SUITS = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+const RANKS = { A: 'a', K: 'k', Q: 'q', J: 'j', T: '10' };
+const cardSrc = (code) => `/cards/${SUITS[String(code)[1]]}_${RANKS[String(code)[0]] || String(code)[0]}.png`;
+
+function Cards({ label, cards }) {
+  if (!Array.isArray(cards) || !cards.length) return null;
+  return (
+    <div className={ui.cards}>
+      <span className={ui.cardsLabel}>{label}</span>
+      {cards.map((code) => <img key={code} src={cardSrc(code)} alt={cardAccessibleName(code)} width="44" height="62" />)}
+    </div>
+  );
+}
+
+function Coaching({ coaching }) {
+  if (!coaching) return null;
+  if (coaching.status === 'ready' && coaching.leak) {
+    const { leak } = coaching;
+    return (
+      <div className={ui.coach} data-first-week-coaching="ready">
+        <h3>Your Coach: {leak.title}</h3>
+        <p>In Your Last {coaching.handsAnalyzed} Hold'em Hands At Club Arena, This Cost You About {leak.costBb} Big Blinds Across {leak.hands} Hands.</p>
+        <p>{leak.advice}</p>
+        {leak.lessonHref && <div className={ui.actions}><Link className="sd-button" href={leak.lessonHref}>Review: {leak.lessonTitle}</Link></div>}
+      </div>
+    );
+  }
+  const text = coaching.status === 'not_enough_hands'
+    ? `Play At Least ${coaching.minHands || 20} Hold'em Hands At Club Arena And Your Coach Will Point To The Lesson That Helps Most. ${coaching.handsAnalyzed || 0} So Far.`
+    : coaching.status === 'no_clear_leak'
+      ? `Your Last ${coaching.handsAnalyzed} Hold'em Hands Show No Costly Pattern. Keep Following Your Plan.`
+      : 'Your Coach Could Not Read Your Recent Hands Right Now. The Plan Works Without It.';
+  return <div className={ui.coach} data-first-week-coaching={coaching.status}><h3>Your Coach</h3><p>{text}</p></div>;
+}
+
+export default function AcademyFirstWeekPlan() {
+  const [plan, setPlan] = useState(null);
+  const [error, setError] = useState('');
+  const [choice, setChoice] = useState('');
+  const [goalDone, setGoalDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const owner = useRef(null);
+
+  function load() {
+    owner.current = getAuthUser()?.id || null;
+    authedFetch('/api/training/academy/first-week')
+      .then(async (res) => ({ res, data: await res.json().catch(() => null) }))
+      .then(({ res, data }) => {
+        if ((getAuthUser()?.id || null) !== owner.current) return;
+        if (res.ok && data?.success) { setPlan(data); setError(''); }
+        else setError(data?.error || 'The First Week Plan Could Not Load.');
+      })
+      .catch(() => setError('The First Week Plan Could Not Load.'));
+  }
+  useEffect(load, []);
+
+  async function complete(event) {
+    event.preventDefault();
+    if (!plan?.nextDay || !choice || !goalDone || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await authedFetch('/api/training/academy/first-week', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ day: plan.nextDay, selectedOptionId: choice, goalDone: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if ((getAuthUser()?.id || null) !== owner.current) return;
+      if (res.ok && data?.success) { setPlan(data); setChoice(''); setGoalDone(false); }
+      else setError(data?.error || 'The Day Could Not Be Saved. Please Try Again.');
+    } catch {
+      setError('The Day Could Not Be Saved. Please Try Again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!plan) {
+    return error ? (
+      <section className={`sd-panel ${ui.panel}`} aria-label="First Week At The Tables"><p className={ui.status} role="alert">{error}</p></section>
+    ) : null;
+  }
+  const today = plan.nextDay ? plan.days.find((d) => d.day === plan.nextDay) : null;
+  const hand = plan.todayHand;
+  const done = plan.completion;
+  return (
+    <section className={`sd-panel ${ui.panel}`} aria-labelledby="academy-first-week" data-academy-first-week="">
+      <div className={ui.kicker}>Graduate Plan · {FIRST_WEEK_DAY_DIAMONDS} Diamonds A Day</div>
+      <h2 id="academy-first-week" className={ui.title}>First Week At The Tables</h2>
+      <ol className={ui.days} aria-label="Your Seven Days">
+        {plan.days.map((d) => (
+          <li key={d.day} className={ui.day} data-state={d.completed ? 'done' : d.day === plan.nextDay ? 'today' : 'later'}
+            aria-label={`Day ${d.day}: ${d.title}${d.completed ? ', Done' : ''}`}>
+            {d.day}
+          </li>
+        ))}
+      </ol>
+      <p className={ui.note}>{plan.completedDays} Of {FIRST_WEEK_DAYS} Days Done · Your Limits Travel With You Every Day.</p>
+
+      {done && (
+        <div className={ui.question} role="status" data-first-week-completion={done.day}>
+          <p className={ui.rowTitle}>Day {done.day} Done: {done.title}</p>
+          <p className={done.handCorrect ? ui.good : ui.bad}>{done.handCorrect ? 'You Read The Hand Right.' : 'Not Quite On The Hand, And That Is How It Sticks.'}</p>
+          <p className={ui.note}>{done.explanation}</p>
+          <p className={ui.lead}>
+            {done.reward?.diamondsAwarded > 0
+              ? `+${done.reward.diamondsAwarded} Diamonds.`
+              : done.reward?.awardReason === 'already_awarded' ? 'This Day Is Already Paid.' : 'Your Diamonds For This Day Are Earned And Will Be Collected From Your Rewards Card.'}
+          </p>
+        </div>
+      )}
+
+      {plan.finished && <p className={ui.goal}>Your First Week Is Complete. Keep Your Limits, Keep Reviewing, And Keep The Review Queue Short.</p>}
+
+      {today && !plan.availableToday && !done && (
+        <p className={ui.goal}>Today Is Done. Day {today.day}, {today.title}, Opens Tomorrow.</p>
+      )}
+
+      {today && plan.availableToday && hand && (
+        <form onSubmit={complete} className={ui.panel} style={{ padding: 0 }} aria-labelledby="first-week-today">
+          <h3 id="first-week-today" className={ui.rowTitle}>Day {today.day}: {today.title}</h3>
+          <p className={ui.goal}>{today.goal}</p>
+          {today.lessonHref && <Link className={ui.note} href={today.lessonHref}>Reread The Lesson Behind Today’s Goal</Link>}
+          <fieldset className={ui.question}>
+            <legend>Today’s Hand: {hand.prompt}</legend>
+            {hand.visual && <>
+              <Cards label="You" cards={hand.visual.heroCards} />
+              <Cards label="Opponent" cards={hand.visual.villainCards} />
+              <Cards label="Board" cards={hand.visual.board} />
+            </>}
+            <ul className={ui.choiceList}>
+              {hand.options.map((option) => (
+                <li key={option.id}>
+                  <label className={ui.choice}>
+                    <input type="radio" name={`first-week-${hand.id}`} value={option.id} checked={choice === option.id} onChange={() => setChoice(option.id)} />
+                    <span>{option.label}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+          <label className={ui.check}>
+            <input type="checkbox" checked={goalDone} onChange={(event) => setGoalDone(event.target.checked)} />
+            <span>I Did Today’s Goal</span>
+          </label>
+          {error && <p className={ui.status} role="alert">{error}</p>}
+          <div className={ui.actions}>
+            <button type="submit" className="sd-button sd-primary" disabled={!choice || !goalDone || busy}>
+              {busy ? 'Saving…' : `Complete Day ${today.day}`}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <Coaching coaching={plan.coaching} />
+    </section>
+  );
+}

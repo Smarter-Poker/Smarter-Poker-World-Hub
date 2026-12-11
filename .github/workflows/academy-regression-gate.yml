@@ -134,6 +134,7 @@ jobs:
           __tests__/academy-retention-reminders.test.mjs
           __tests__/academy-spaced-review.test.mjs
           __tests__/academy-placement-test.test.mjs
+          __tests__/academy-first-week-and-limits.test.mjs
           __tests__/academy-spot-report.test.mjs
           __tests__/academy-telemetry-queue.test.mjs
           __tests__/academy-ui-and-laws-fortress.test.mjs
