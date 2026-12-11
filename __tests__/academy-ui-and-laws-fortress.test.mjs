@@ -233,7 +233,9 @@ test('PostGraduationRoadmapCard & GraduationCertificateCard gate localStorage ha
   const roadmapSrc = readRel('src/components/training/academy/PostGraduationRoadmapCard.jsx');
   const certSrc = readRel('src/components/training/academy/GraduationCertificateCard.jsx');
 
-  assert.match(roadmapSrc, /\{isGraduated\s*\?\s*\(\s*<a\s+href=\{firstTwentyHref\}/);
+  // Until Play Within Your Limits is saved, the limits page stands in front of the seat link (2026-12-11).
+  assert.match(roadmapSrc, /\{isGraduated && !limitsSaved \? \(\s*<PlayLimitsFirstLink \/>\s*\) : isGraduated\s*\?\s*\(\s*<a\s+href=\{firstTwentyHref\}/);
+  assert.match(certSrc, /\) : !limitsSaved \? \(\s*<PlayLimitsFirstLink \/>\s*\) : \(\s*<a\s+href=\{firstTwentyHref\}/);
   assert.match(roadmapSrc, /Unlock First 20 Hands At Day 30 Graduation/);
   assert.doesNotMatch(roadmapSrc, /<Link[\s\S]{0,60}href=\{firstTwentyHref\}/);
 
