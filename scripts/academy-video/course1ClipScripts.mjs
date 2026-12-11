@@ -633,6 +633,257 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
       ]),
     ],
   },
+
+  // ── Batch 2 (2026-12-11): the remaining Course 1 lesson clips and the
+  // Phase 1 intro, moved from the retired outside project into this pipeline.
+  // Audit ids B1 to B5: .agent/audits/2026-12-11-academy-clip-pipeline-batch-1.md.
+
+  'meet-the-cards': {
+    kind: 'lesson',
+    audit: 'B1',
+    title: 'Meet The Cards: Rank, Suit And Your Best Five',
+    topics: ['meet-the-cards'],
+    frames: [
+      frame('Rank And Suit', [
+        { type: 'cards', groups: [{ label: 'Rank In The Corner, Then Suit', cards: ['Qs'], hi: [0] }] },
+        { type: 'tiles', items: [
+          { label: 'Rank', value: 'Q = Queen', tone: 'cyan' },
+          { label: 'Suit', value: 'Spades', tone: 'white' },
+        ] },
+      ], [
+        'A Deck Has Fifty-Two Cards: Thirteen Ranks In Each Of Four Suits.',
+        'Read The Rank In The Corner, Then The Suit: The Queen Of Spades.',
+      ]),
+      frame('Thirteen Ranks', [
+        { type: 'cards', groups: [
+          { label: 'Number Cards: Two Up To Ten', cards: ['2c', '5d', '9s', 'Tc'] },
+          { label: 'Letter Cards: Jack, Queen, King, Ace', cards: ['Jd', 'Qs', 'Kh', 'Ac'], hi: [3] },
+        ] },
+      ], [
+        'The Ranks Run From Two Up To Ten, Then Jack, Queen, King And Ace.',
+        'The Ace Is The Highest Rank, And Ten Is Written As T.',
+      ]),
+      frame('Four Equal Suits', [
+        { type: 'cards', groups: [{ label: 'Spades, Hearts, Diamonds, Clubs', cards: ['Qs', 'Qh', 'Qd', 'Qc'] }] },
+      ], [
+        'The Four Suits Are Spades, Hearts, Diamonds And Clubs. No Suit Ranks Above Another.',
+        'Name A Suit By Its Shape: Spade, Heart, Diamond Or Club.',
+      ]),
+      frame('Two Private, Five Shared', [
+        { type: 'cards', groups: [
+          { label: 'Your Two Private Cards', cards: ['Ac', '4d'] },
+          { label: 'Five Shared Cards', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'] },
+        ] },
+      ], [
+        'You Get Two Private Cards, And Five Shared Cards Everyone Can Use.',
+        'Your Hand Is The Best Five Of These Seven Cards.',
+      ]),
+      frame('Keep The Best Five', [
+        { type: 'cards', groups: [
+          { label: 'Keep The Ace, Leave The Four', cards: ['Ac', '4d'], hi: [0], dim: [1] },
+          { label: 'Keep Ace, King, King, Seven', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'], hi: [0, 1, 2, 3], dim: [4] },
+        ] },
+      ], [
+        'Keep Both Aces, Both Kings And The Seven.',
+        'Leave Out Your Four And The Shared Two. A Hand Is Always Exactly Five Cards.',
+      ]),
+    ],
+  },
+
+  'deal-to-pot': {
+    kind: 'lesson',
+    audit: 'B2',
+    title: 'One Hand From Deal To Pot',
+    topics: ['how-a-hand-is-won', 'find-button-and-blinds', 'follow-the-deal'],
+    frames: [
+      frame('Button And Blinds', [
+        { type: 'table', pot: 'Pot: 3 Chips', note: 'Before The Cards', dealer: 'BTN', seats: [
+          seat('BTN', 'You', { hero: true, avatar: 'shark', chips: 200 }),
+          seat('SB', 'Small Blind', { avatar: 'detective', bet: 1, chips: 199 }),
+          seat('BB', 'Big Blind', { avatar: 'cowboy', bet: 2, chips: 198 }),
+        ] },
+      ], [
+        'A Round Disc Called The Dealer Button Marks The Dealer Seat.',
+        'The Small Blind Is The Next Seat Clockwise, And Posts One Chip.',
+        'The Big Blind Is The Seat After, And Posts Two. These Forced Bets Start The Pot.',
+      ]),
+      frame('Before The Shared Cards', [
+        { type: 'table', pot: 'Pot: 6 Chips', note: 'Everyone Is In For 2', dealer: 'BTN', seats: [
+          seat('BTN', 'You', { hero: true, avatar: 'shark', bet: 2, action: 'Call 2', tone: 'blue', heroCards: ['Ah', 'Kd'] }),
+          seat('SB', 'Small Blind', { avatar: 'detective', bet: 2, action: 'Call', tone: 'blue' }),
+          seat('BB', 'Big Blind', { avatar: 'cowboy', bet: 2, action: 'Check', tone: 'gray' }),
+        ] },
+      ], [
+        'You Hold Ace-King And Match The Two. The Small Blind Adds One More.',
+        'The Big Blind Adds Nothing. Six Chips Are In The Pot.',
+      ]),
+      frame('Flop, Turn And River', [
+        { type: 'table', pot: 'Pot: 6 Chips', note: 'Nobody Bets', board: ['As', '7h', '2c', '4d', '9s'], dealer: 'BTN', seats: [
+          seat('BTN', 'You', { hero: true, avatar: 'shark', heroCards: ['Ah', 'Kd'] }),
+          seat('SB', 'Small Blind', { avatar: 'detective' }),
+          seat('BB', 'Big Blind', { avatar: 'cowboy' }),
+        ] },
+      ], [
+        'The Flop Brings Three Shared Cards: Ace, Seven, Two. The Turn Adds A Four.',
+        'The River Adds A Nine. Nobody Bets, So Everyone Shows.',
+      ]),
+      frame('Showdown', [
+        { type: 'cards', groups: [
+          { label: 'You: A Pair Of Aces', cards: ['Ah', 'Kd'], hi: [0] },
+          { label: 'Big Blind: A Pair Of Sevens', cards: ['7s', '6s'], hi: [0] },
+          { label: 'Small Blind: A Pair Of Fives', cards: ['5c', '5h'], hi: [0, 1] },
+        ] },
+        { type: 'tiles', items: [{ label: 'You Win', value: 'The 6-Chip Pot', tone: 'green' }] },
+      ], [
+        'At Showdown, Your Pair Of Aces Beats Sevens And Fives. You Take The Pot.',
+      ]),
+      frame('Or Win Without Showing', [
+        { type: 'table', pot: 'Pot: 10 Chips', note: 'Both Opponents Fold', board: ['As', '7h', '2c'], dealer: 'BTN', seats: [
+          seat('BTN', 'You', { hero: true, avatar: 'shark', bet: 4, chips: 194, action: 'Bet 4', tone: 'green', heroCards: ['Ah', 'Kd'] }),
+          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true }),
+          seat('BB', 'Big Blind', { avatar: 'cowboy', action: 'Fold', tone: 'gray', folded: true }),
+        ] },
+      ], [
+        'Replay The Flop: You Bet Four, And Both Opponents Fold.',
+        'The Hand Ends, And You Take The Pot Without Showing.',
+      ]),
+    ],
+  },
+
+  'chips-and-side-pots': {
+    kind: 'lesson',
+    audit: 'B3',
+    title: 'Count Chips And Build A Side Pot',
+    topics: ['count-your-chips', 'read-a-stack', 'what-all-in-means'],
+    frames: [
+      frame('Read The Value', [
+        { type: 'tiles', items: [
+          { label: 'White', value: '1', tone: 'white' },
+          { label: 'Red', value: '5', tone: 'red' },
+          { label: 'Green', value: '25', tone: 'green' },
+        ] },
+      ], [
+        'Check The Value Printed On Each Chip, Because Colors Differ Between Rooms.',
+        'Here White Is One, Red Is Five, And Green Is Twenty-Five.',
+      ]),
+      frame('Count The Stack', [
+        { type: 'formula', lines: ['3 Reds = 15', '2 Whites = 2', 'Total: 17 Chips'] },
+        { type: 'tiles', items: [{ label: 'A Column Of 20 Reds', value: '100', tone: 'cyan' }] },
+      ], [
+        'Three Reds Plus Two Whites Make Seventeen.',
+        'A Column Of Twenty Reds Is One Hundred.',
+      ]),
+      frame('Measure It In Big Blinds', [
+        { type: 'formula', lines: ['Your Stack: 100 Chips', 'Big Blind: 2 Chips', '100 ÷ 2 = 50 Big Blinds'] },
+      ], [
+        'Divide Your Stack By The Big Blind: One Hundred Chips At Two Is Fifty Big Blinds.',
+      ]),
+      frame('Two Players All-In', [
+        { type: 'table', pot: 'In The Middle: 90 Chips', note: 'Three Players, Three Stack Sizes', seats: [
+          seat('', 'You', { hero: true, avatar: 'shark', bet: 50, chips: 150, action: 'Bet 50', tone: 'green' }),
+          seat('', 'Seat Two', { avatar: 'detective', bet: 10, chips: 0, action: 'All-In 10', tone: 'red' }),
+          seat('', 'Seat Three', { avatar: 'cowboy', bet: 30, chips: 0, action: 'All-In 30', tone: 'red' }),
+        ] },
+      ], [
+        'Going All-In Means Putting In Every Chip You Have Left.',
+        'You Bet Fifty. Seat Two Calls All-In For Ten, And Seat Three Calls All-In For Thirty.',
+      ]),
+      frame('Main Pot And Side Pot', [
+        { type: 'formula', lines: ['Main Pot: 10 x 3 = 30', 'Side Pot: 20 x 2 = 40', 'Back To You: 20'] },
+        { type: 'tiles', items: [
+          { label: 'Main Pot: All Three Can Win', value: '30', tone: 'cyan' },
+          { label: 'Side Pot: You Or Seat Three', value: '40', tone: 'green' },
+        ] },
+      ], [
+        'Ten From Each Player Builds Thirty Chips Called The Main Pot. All Three Can Win It.',
+        'The Next Twenty From You And Seat Three Is Called The Side Pot: Forty Chips.',
+        'Nobody Matched Your Last Twenty, So It Comes Back To You.',
+      ]),
+    ],
+  },
+
+  'hand-rankings-ladder': {
+    kind: 'lesson',
+    audit: 'B4',
+    title: 'The Ten Poker Hands And Where An Ace Fits',
+    topics: ['spot-a-pair', 'stronger-hands', 'where-an-ace-fits'],
+    frames: [
+      frame('The First Four Steps', [
+        { type: 'list', done: 4, items: ['High Card', 'One Pair', 'Two Pair', 'Three Of A Kind'] },
+      ], [
+        'From Weakest Up: High Card, One Pair, Two Pair, Three Of A Kind.',
+      ]),
+      frame('Straight And Flush', [
+        { type: 'cards', groups: [
+          { label: 'Straight: Five Ranks In A Row', cards: ['9s', '8d', '7c', '6h', '5s'] },
+          { label: 'Flush: Five Cards Of One Suit', cards: ['Ah', 'Jh', '9h', '5h', '2h'] },
+        ] },
+      ], [
+        'A Straight Is Five Ranks In A Row. A Flush Is Five Cards Of One Suit.',
+        'A Flush Is Harder To Make, So It Beats A Straight.',
+      ]),
+      frame('Full House And Four Of A Kind', [
+        { type: 'cards', groups: [
+          { label: 'Full House: Kings Full Of Sixes', cards: ['Ks', 'Kd', 'Kc', '6h', '6s'] },
+          { label: 'Four Of A Kind: Four Jacks', cards: ['Js', 'Jh', 'Jd', 'Jc', 'As'], hi: [0, 1, 2, 3] },
+        ] },
+      ], [
+        'A Full House Is Three Of One Rank Plus Two Of Another.',
+        'Four Of A Kind Is All Four Cards Of One Rank, And It Beats A Full House.',
+      ]),
+      frame('The Top Two', [
+        { type: 'cards', groups: [
+          { label: 'Straight Flush', cards: ['8d', '7d', '6d', '5d', '4d'] },
+          { label: 'Royal Flush', cards: ['As', 'Ks', 'Qs', 'Js', 'Ts'], hi: [0, 1, 2, 3, 4] },
+        ] },
+      ], [
+        'A Straight Flush Is A Straight In One Suit.',
+        'A Royal Flush Is The Ace-High Straight Flush. No Hand Beats It.',
+      ]),
+      frame('Where An Ace Fits', [
+        { type: 'cards', groups: [
+          { label: 'The Lowest Straight: Five-High', cards: ['5c', '4d', '3h', '2s', 'Ac'], hi: [4] },
+          { label: 'Not A Straight: Just Ace-High', cards: ['Qh', 'Kd', 'Ac', '2s', '3c'], dim: [0, 1, 3, 4] },
+        ] },
+      ], [
+        'An Ace Can Start A Straight. Five-Four-Three-Two-Ace Is Called The Wheel.',
+        'The Wheel Is Five-High, So A Six-High Straight Beats It.',
+        'A Straight Never Wraps: Queen-King-Ace-Two-Three Is Just Ace-High.',
+      ]),
+    ],
+  },
+
+  'phase-1-intro-absolute-basics': {
+    kind: 'bonus',
+    audit: 'B5',
+    title: 'Phase 1 Kickoff: Cards, Hands, Chips And Seats',
+    header: 'Phase 1 · The Absolute Basics',
+    frames: [
+      frame('Your First Five Days', [
+        { type: 'tiles', items: [
+          { label: 'Days', value: '1 To 5', tone: 'cyan' },
+          { label: 'Courses', value: '4', tone: 'green' },
+          { label: 'Short Lessons', value: '20', tone: 'white' },
+          { label: 'Practice', value: 'Every Page', tone: 'cyan' },
+        ] },
+      ], [
+        'Welcome To Phase One, The Absolute Basics. It Covers Your First Five Days.',
+        'Four Short Courses Hold Twenty Lessons, One Idea At A Time.',
+      ]),
+      frame('What You Will Learn', [
+        { type: 'list', done: 4, items: ['Read Every Card', 'Rank All Ten Hands', 'Count Chips, Raise And Go All-In', 'Name Every Seat'] },
+      ], [
+        'You Will Read Every Card, Rank All Ten Hands And Break A Tie.',
+        'Then Count Chips, Size A Legal Raise, And Name Every Seat At The Table.',
+      ]),
+      frame('Practice, Then Prove It', [
+        { type: 'list', done: 2, items: ['Practice At The Felt Lab Table', 'Pass The Phase 1 Exam'] },
+      ], [
+        'Try Check, Bet, Call, Raise And Fold At The Felt Lab Practice Table.',
+        'Then Pass The Phase One Exam To Move On To Phase Two.',
+      ]),
+    ],
+  },
 });
 
 /** Slugs of the re-made clips by kind. */

@@ -1,18 +1,4 @@
 {
-  "deal-to-pot": {
-    "titleEs": "Una mano desde el reparto hasta el bote",
-    "transcriptEs": [
-      "Un disco llamado botón del repartidor señala el asiento del repartidor.",
-      "Los dos asientos siguientes, en sentido horario, pagan apuestas obligatorias llamadas ciegas.",
-      "La ciega pequeña es el primer asiento y pone una ficha. La ciega grande es el segundo y pone dos.",
-      "Tienes as-rey en el botón. Pones dos fichas y la ciega pequeña añade una.",
-      "La ciega grande pasa. Hay seis fichas en el bote.",
-      "El flop trae tres cartas comunitarias: as, siete y dos. En el turn sale un cuatro.",
-      "En el river sale un nueve. Nadie apuesta.",
-      "Al mostrar las cartas, tu pareja de ases supera a una pareja de cincos y otra de sietes.",
-      "Repite el flop: apuestas cuatro, ambos rivales se retiran y ganas sin mostrar tus cartas."
-    ]
-  },
   "best-five": {
     "titleEs": "¿Qué cinco cartas ganan?",
     "transcriptEs": [
@@ -24,32 +10,6 @@
       "Con rey, nueve, seis y dos de corazones y la dama de tréboles, un corazón en la mano completa el color.",
       "El as de corazones completa el color más alto.",
       "Aquí, la ficha sobrante va al primer jugador empatado en sentido horario desde el botón."
-    ]
-  },
-  "chips-and-side-pots": {
-    "titleEs": "Cuenta fichas y forma un bote secundario",
-    "transcriptEs": [
-      "Mira el valor impreso en cada ficha, porque los colores cambian de una sala a otra.",
-      "Aquí la blanca vale uno, la roja cinco y la verde veinticinco.",
-      "Tres rojas y dos blancas suman diecisiete. Una pila de veinte rojas vale cien.",
-      "Ir con todo significa apostar todas las fichas que te quedan.",
-      "El asiento dos va con todo por diez. El asiento tres pone treinta y tú tienes cincuenta.",
-      "Diez de cada jugador forman un bote principal de treinta fichas que los tres pueden ganar.",
-      "Tus veinte siguientes y las veinte del asiento tres forman un bote secundario de cuarenta.",
-      "Solo tú y el asiento tres pueden ganarlo. Recuperas las veinte fichas que nadie igualó."
-    ]
-  },
-  "hand-rankings-ladder": {
-    "titleEs": "La escala de jugadas y el valor del as",
-    "transcriptEs": [
-      "Al mostrar las cartas, compara las jugadas de menor a mayor.",
-      "Carta alta, pareja, doble pareja, trío, escalera y color.",
-      "Full, póker, escalera de color y, en lo más alto, la escalera real.",
-      "La escalera real es la escalera de color más alta: del diez al as, todos del mismo palo.",
-      "El color supera a la escalera: cuesta más reunir cinco del mismo palo que cinco valores seguidos.",
-      "El as puede valer uno en as-dos-tres-cuatro-cinco, la escalera más baja.",
-      "También puede ir arriba en diez-jota-dama-rey-as. Una escalera no puede dar la vuelta.",
-      "Dama-rey-as-dos-tres de distintos palos solo da carta alta al as."
     ]
   },
   "table-talk-decoded": {
@@ -202,16 +162,6 @@
       "En el ejemplo del turn del curso, retira los reyes ante el paso y subida de un rival pasivo.",
       "En el ejemplo de pila corta, ve con todo desde el botón por diez ciegas grandes.",
       "En el ejemplo de la burbuja, retira as-jota. Las pilas y los premios cambian la decisión."
-    ]
-  },
-  "phase-1-intro-absolute-basics": {
-    "titleEs": "Inicio Fase 1: Cartas, Jerarquía De Manos, Acciones Y Asientos",
-    "transcriptEs": [
-      "Bienvenido a la Fase Uno. En los próximos cinco días dominarás la",
-      "baraja de cincuenta y dos cartas, las diez manos de póker y cómo los desempates",
-      "deciden cada empate.",
-      "Practicarás ciegas, pasar, apostar, igualar, subir y retirarte en nuestra mesa",
-      "de enseñanza de Club Arena hasta que cada turno se sienta natural."
     ]
   },
   "phase-2-intro-lingo-and-live-etiquette": {
@@ -415,20 +365,6 @@
       "duelo de cinco manos con un toque directo desde la Academia Smarter.Poker.",
       "Comparen puntajes lado a lado, pulsen revancha y empiecen juntos gratis la Academia",
       "Zero-To-Hero de Póker en Smarter.Poker."
-    ]
-  },
-  "meet-the-cards": {
-    "titleEs": "Conoce las cartas y elige tus mejores cinco",
-    "transcriptEs": [
-      "Una baraja tiene cincuenta y dos cartas.",
-      "Cada uno de los cuatro palos tiene trece valores, del dos al as.",
-      "Lee primero el valor de la esquina y después el palo.",
-      "Una Q con una pica es la dama de picas. El diez también se escribe T.",
-      "Ningún palo vale más que otro. Los corazones y los diamantes son rojos.",
-      "Recibes dos cartas privadas. El crupier descubre cinco cartas comunitarias en la mesa.",
-      "Tienes el as de tréboles y el cuatro de diamantes. En la mesa hay as, rey, rey, siete y dos.",
-      "Quédate con los dos ases, los dos reyes y el siete. Descarta tu cuatro y el dos de la mesa.",
-      "Una mano consta de cinco cartas. Dos cartas del mismo valor forman una pareja."
     ]
   },
   "first-real-session": {

@@ -29,6 +29,12 @@ export const ENGLISH_ONLY_CLIP_SLUGS = Object.freeze([
   'lab-demo-floor-director-ruling-quiz',
   'omaha-two-cards',
   'academy-welcome-zero-to-hero',
+  // Batch 2 (2026-12-11), moved into the in-repo pipeline.
+  'meet-the-cards',
+  'deal-to-pot',
+  'chips-and-side-pots',
+  'hand-rankings-ladder',
+  'phase-1-intro-absolute-basics',
 ]);
 
 /** Narrated card clips in public/academy/foundations. */

@@ -46,10 +46,13 @@ const dirOf = (script) => (script.kind === 'foundation' ? 'public/academy/founda
 const numberOf = (id) => id.replace(/^lesson-/, '').replace(/-/g, '.');
 
 test('the audit\'s fourteen re-render items each have exactly one script', () => {
-  const audits = scripts.map(([, s]) => s.audit).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const audits = scripts.map(([, s]) => s.audit).filter((a) => a.startsWith('R')).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   assert.deepEqual(audits, Array.from({ length: 14 }, (_, i) => `R${i + 1}`));
+  // Batch 2 (2026-12-11): clips moved into this pipeline from the retired outside project.
+  const batch2 = scripts.map(([, s]) => s.audit).filter((a) => a.startsWith('B')).sort();
+  assert.deepEqual(batch2, ['B1', 'B2', 'B3', 'B4', 'B5']);
   const kinds = Object.fromEntries(['lesson', 'bonus', 'foundation'].map((k) => [k, scripts.filter(([, s]) => s.kind === k).length]));
-  assert.deepEqual(kinds, { lesson: 9, bonus: 3, foundation: 2 });
+  assert.deepEqual(kinds, { lesson: 13, bonus: 4, foundation: 2 });
 });
 
 test('every script is ready to record: caption-sized cues, house casing, no dashes, at most 60 seconds', () => {
@@ -105,6 +108,11 @@ test('each lesson clip names exactly its lessons in its header, and keeps its pu
     'lab-demo-floor-director-ruling-quiz': 'Interactive Mini-Lab · Live Casino Rulings',
     'omaha-two-cards': 'Graduate Bonus · PLO Trap Lab',
     'academy-welcome-zero-to-hero': 'Smarter.Poker Academy · Official Overview',
+    'meet-the-cards': 'Phase 1 · Lesson 1.1.1',
+    'deal-to-pot': 'Phase 1 · Lessons 1.1.2 To 1.1.4',
+    'chips-and-side-pots': 'Phase 1 · Lessons 1.3.1, 1.3.2 & 1.3.4',
+    'hand-rankings-ladder': 'Phase 1 · Lessons 1.2.1, 1.2.2 & 1.2.5',
+    'phase-1-intro-absolute-basics': 'Phase 1 · The Absolute Basics',
   };
   for (const [slug, script] of scripts) {
     if (script.kind === 'foundation') continue;
@@ -142,7 +150,7 @@ test('the re-made clips are English-only: no Spanish track, no Spanish transcrip
     assert.equal(clipHasSpanishCaptions(slug), false);
     assert.ok(!existsSync(join(ROOT, 'public/academy/clips', `${slug}.es.vtt`)), `${slug}.es.vtt is gone`);
     assert.equal(es[slug], undefined, `${slug} has no Spanish transcript`);
-    assert.match(academyMediaFilename(slug, 'mp4'), /\?v=20261210$/, `${slug} has a new cache revision`);
+    assert.match(academyMediaFilename(slug, 'mp4'), /\?v=2026121[01]$/, `${slug} has a new cache revision`);
   }
   for (const id of ENGLISH_ONLY_FOUNDATION_CLIPS) {
     assert.equal(foundationHasSpanishCaptions(id), false);
@@ -151,7 +159,7 @@ test('the re-made clips are English-only: no Spanish track, no Spanish transcrip
     const media = foundationClipMedia(id, 'x');
     assert.deepEqual(Object.keys(media.captions), ['en'], `${id} offers English captions only`);
   }
-  assert.ok(clipHasSpanishCaptions('deal-to-pot') && foundationHasSpanishCaptions('deal'), 'other clips keep Spanish');
+  assert.ok(clipHasSpanishCaptions('first-live-table') && foundationHasSpanishCaptions('deal'), 'other clips keep Spanish');
   assert.deepEqual(Object.keys(foundationClipMedia('deal', 'Deal').captions), ['en', 'es']);
   // The players hide the Spanish toggle and never request a Spanish file for these clips.
   for (const rel of ['AcademyVideoLibrarySection.jsx', 'AcademyInlineVideoButton.jsx', 'AcademyWorkedExample.jsx']) {

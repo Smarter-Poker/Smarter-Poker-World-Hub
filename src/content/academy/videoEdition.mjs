@@ -34,11 +34,22 @@ const remadeClips = new Set([
   'your-turn',
 ]);
 
+// Clips moved into the in-repo pipeline on 2026-12-11 (batch 2 of
+// course1ClipScripts.mjs): their own revision, for the same reason.
+const remadeClipsBatch2 = new Set([
+  'chips-and-side-pots',
+  'deal-to-pot',
+  'hand-rankings-ladder',
+  'meet-the-cards',
+  'phase-1-intro-absolute-basics',
+]);
+
 /** Narrated card clips (public/academy/foundations) re-made on 2026-12-10. */
 const remadeFoundationClips = new Set(['best-five', 'pair']);
 
 export function academyMediaFilename(slug, extension) {
   const filename = `${slug}.${extension}`;
+  if (remadeClipsBatch2.has(slug)) return `${filename}?v=20261211`;
   if (remadeClips.has(slug)) return `${filename}?v=20261210`;
   return revisedClips.has(slug) ? `${filename}?v=20261209` : filename;
 }
@@ -50,6 +61,7 @@ export function foundationMediaFilename(videoId, extension) {
 }
 
 export function academyVideoUploadDate(slug, initialDate) {
+  if (remadeClipsBatch2.has(slug)) return '2026-12-11T00:00:00Z';
   if (remadeClips.has(slug)) return '2026-12-10T00:00:00Z';
   return revisedClips.has(slug) ? '2026-12-09T00:00:00Z' : initialDate;
 }
