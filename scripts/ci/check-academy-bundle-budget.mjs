@@ -70,12 +70,26 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // academyBonusVideos.json, which the inline video button bundles, plus the
 // English-only caption list. Together with the change above they stay inside
 // the 356 KB ceiling.
+// 2026-12-11 (PR #3937): every Course 1 clip is now rendered in-house, so each
+// of the 68 clips carries its render's cache revision (clipRevisions.mjs, about
+// 2.5 KB) and the English-only caption list names 43 clips. The course page
+// measured 358.6 KB and the exam page 322.3 KB (0.3 KB over) in CI; the
+// ceilings rise to the measurement plus about 1.5 KB.
+// 2026-12-11 (PR #3935): the course reader fell from 355.9 KB to 306.3 KB,
+// both measured by this check in CI that day (355.9 KB on the pull requests
+// #3912 and #3923 before this change, 306.3 KB on #3935 with it). The page
+// activities (the activity component, the generator with its hand evaluator
+// and the activity index) and the glossary highlighter now load after the page
+// instead of with it; the offline chapter manifest still lists their chunks.
+// #3937 (above) adds about 2.7 KB to this page, so with both the page is
+// about 309 KB. The ceiling is lowered from 360 KB to 314 KB, that size plus
+// about 4 KB, so the saving cannot be spent without this check failing.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 356 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 314 },
   { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
   { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
-  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 322 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 324 },
   { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 291 },
   { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },

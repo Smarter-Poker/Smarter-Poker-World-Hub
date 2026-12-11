@@ -40,6 +40,8 @@ import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
+import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
+import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
 import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
@@ -240,6 +242,11 @@ async function handler(req, res) {
     // settlement and phone delivery, including when web push is disabled.
     stats.satelliteMessages = await dispatchSatelliteAwardMessages(supabase);
     const messagesIncomplete = stats.satelliteMessages.unconfirmed || stats.satelliteMessages.deferred > 0;
+    // SMS backup (2026-12-11): an important notice no device displayed within
+    // its wait gets one text. Decided from earlier passes' terminal outcomes and
+    // device receipts; independent of whether web push is configured right now.
+    // See src/config/smsBackupNotices.mjs. Bounded so it never starves the sends.
+    stats.smsBackups = await dispatchNoticeSmsBackups(supabase, { deadline: Date.now() + 20_000 });
     if (!isPushConfigured()) {
         const routing = await routeQueuedOperationalPushes(supabase);
         stats.skipped = routing.routed;
@@ -583,6 +590,9 @@ async function handler(req, res) {
                     await supabase.from('push_subscriptions')
                         .update({ last_used_at: nowIso, failure_count: 0, last_failure_reason: null })
                         .eq('id', sub.id);
+                    // Accepted is not shown: a subscription that never sends a
+                    // receipt again is retired here (src/lib/push/receipt-gap.mjs).
+                    if (await notePushAccepted(supabase, sub)) stats.deactivated += 1;
                     return;
                 }
                 lastError = result.error;

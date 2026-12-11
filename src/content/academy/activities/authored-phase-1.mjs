@@ -518,7 +518,7 @@ add('spot-a-pair', 8, {
 
 add('stronger-hands', 2, {
   type: 'multi',
-  prompt: ['Tap every hand that is a flush. Check the suit shapes, not the colors.', 'Toca cada mano que sea color. Fíjate en la figura del palo, no en el color.'],
+  prompt: ['Tap every hand that is a flush. Check the suit symbol on every card.', 'Toca cada mano que sea color. Fíjate en la figura del palo, no en el color.'],
   options: [
     ['a', 'A♥ J♥ 9♥ 5♥ 2♥', 'A♥ J♥ 9♥ 5♥ 2♥'],
     ['b', 'K♦ T♦ 8♦ 6♦ 3♦', 'K♦ T♦ 8♦ 6♦ 3♦'],
@@ -528,7 +528,7 @@ add('stronger-hands', 2, {
   answer: ['a', 'b'],
   explain: ['A flush is five cards of one suit that do not run in order: all hearts in the first hand, all diamonds in the second.', 'Un color son cinco cartas del mismo palo que no van en orden: todo corazones en la primera mano, todo diamantes en la segunda.'],
   wrong: {
-    c: ['All five cards are red, but they mix hearts and diamonds. Match the shape, not the color.', 'Las cinco cartas son rojas, pero mezclan corazones y diamantes. Compara la figura, no el color.'],
+    c: ['It mixes hearts and diamonds, so the five cards are not one suit. Check the symbol on every card.', 'Las cinco cartas son rojas, pero mezclan corazones y diamantes. Compara la figura, no el color.'],
     d: ['Five ranks in a row in mixed suits is a straight, not a flush.', 'Cinco valores seguidos de palos mezclados es una escalera, no un color.'],
   },
 });

@@ -24,10 +24,10 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
-import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
+import { buildLessonReaderPages, figureRepeatsACard } from '../src/components/training/academy/lessonReaderPages.mjs';
 import { createSpanishLoader, lessonForCourseLang } from '../src/content/academy/es/loadSpanish.mjs';
 import * as activities from '../src/components/training/academy/teachingPageActivities.mjs';
-import { cardAccessibleName } from '../src/components/training/academy/cardAccessibleName.mjs';
+import { cardAccessibleName, cardImageLabel } from '../src/components/training/academy/cardAccessibleName.mjs';
 import { evaluateBestHand, evaluateFiveCards, normalizeCardCode, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
 import { chapterCardAssets } from '../src/lib/academy/offlineReaderPack.mjs';
 import { resolveArenaCardUrl } from '../src/lib/clubArenaCardUrl.js';
@@ -384,7 +384,34 @@ test('the offline chapter pack holds every card face an activity draws, in both 
 
 test('the reader renders the activity on teaching pages and the component is accessible', () => {
   const canvas = read(A + 'LessonCanvas.jsx');
-  assert.match(canvas, /import AcademyPageActivity from '\.\/AcademyPageActivity';/, 'statically imported, so it is in the offline reader bundle');
+  // The activity code loads after the page (first-load JS budget): the
+  // component, the generator and the activity index come in one deferred
+  // load, never as static imports of the reader.
+  assert.doesNotMatch(canvas, /^import [^\n]*(?:AcademyPageActivity|teachingPageActivities|authoredActivityCards)[^\n]*$/m,
+    'the reader does not statically import the activity code');
+  const load = canvas.slice(canvas.indexOf('function loadActivityRuntime()'), canvas.indexOf('function useActivityRuntime()'));
+  for (const file of ["'./AcademyPageActivity'", "'./teachingPageActivities.mjs'", "'../../../content/academy/activities/authoredActivityCards.mjs'"]) {
+    assert.ok(load.includes('import(' + file + ')'), 'deferred load of ' + file);
+  }
+  assert.match(load, /activityRuntimeLoading = null;\s*throw error;/, 'a failed load can be tried again');
+  const hook = canvas.slice(canvas.indexOf('function useActivityRuntime()'), canvas.indexOf('let glossaryHighlighter'));
+  assert.match(hook, /tries < ACTIVITY_LOAD_TRIES\) timer = setTimeout\(attempt/, 'retries a failed load');
+  assert.match(hook, /window\.addEventListener\('online', again\)/, 'and tries again when the connection returns');
+  // It still works offline once a chapter is saved: the offline manifest
+  // lists every chunk an Academy file loads this way, and the reader is one.
+  const Manifest = require(path.join(ROOT, 'src/lib/build/academyReaderManifest.js'));
+  for (const issuer of ['/repo/' + A + 'LessonCanvas.jsx', 'C:\\repo\\src\\components\\training\\academy\\LessonCanvas.jsx']) {
+    assert.equal(Manifest.isAcademyOrigin({ module: { resource: issuer } }), true, issuer);
+  }
+  assert.match(read('src/lib/build/academyReaderManifest.js'), /for \(const group of compilation\.chunkGroups\)[\s\S]{0,400}for \(const chunk of group\.chunks\) add\(chunk\.files/);
+  // Until the activity is ready the teaching page keeps room for it, hidden
+  // from screen readers, and the text-fit measurement leaves that room out.
+  assert.match(canvas, /page\.kind === 'teaching' && activityPending && !pageActivities\[pageNumber - 1\] &&\s*<div className=\{reader\.activityHold\} data-activity-hold="" aria-hidden="true" \/>/);
+  assert.match(canvas, /const activityPending = !activityToolsFailed && \(!activityTools \|\| !authoredReady\);/);
+  assert.match(read(A + 'LessonReader.module.css'), /\.activityHold \{[^}]*min-height: 24rem/);
+  assert.match(read(A + 'useReaderTextFit.js'), /filter\(child => !child\.hasAttribute\('data-activity-hold'\)\)/);
+  // The lesson's activity file is asked for at once, by the group the lesson id names.
+  assert.match(canvas, /activityTools \? activityTools\.AUTHORED_ACTIVITY_INDEX\[authoredKey\]\?\.group : authoredGroupForLesson\(lesson\?\.id\)/);
   assert.match(canvas, /lessonTeachingActivities\(pages, lesson\?\.id, lesson\?\.lang === 'es' \? 'es' : 'en', \{ entries: authoredEntries \}\)/);
   assert.match(canvas, /page\.kind === 'teaching' && pageActivities\[pageNumber - 1\] &&\s*<AcademyPageActivity key=\{pageActivities\[pageNumber - 1\]\.id\}/);
 
@@ -436,7 +463,8 @@ function loadActivityComponent() {
   const localRequire = (specifier) => {
     if (specifier.endsWith('.module.css')) return new Proxy({}, { get: (_t, key) => String(key) });
     if (specifier === './AcademyLessonCard') {
-      return { __esModule: true, default: ({ rank, suit, lang }) => React.createElement('span', { role: 'img', 'aria-label': cardAccessibleName(rank, suit, lang) }) };
+      // Named exactly as AcademyLessonCard.jsx names a card (cardImageLabel).
+      return { __esModule: true, default: ({ rank, suit, lang, highlighted, context }) => React.createElement('span', { role: 'img', 'aria-label': cardImageLabel(rank, suit, { lang, highlighted, context }) }) };
     }
     if (specifier.includes('cardAccessibleName.mjs')) return { cardAccessibleName };
     if (specifier.includes('teachingPageActivities.mjs')) return activities;
@@ -622,7 +650,10 @@ test('authored multi, order, scenario and true or false activities work in Engli
     }
     const cardNames = panel.findAll((node) => node.props.role === 'img').map((node) => node.props['aria-label']);
     assert.equal(cardNames.length, 5, 'two hole cards and three board cards');
-    assert.ok(cardNames.includes(cardAccessibleName('As', undefined, lang)));
+    // Each card says where it sits: the hand in the learner's hand, the rest on the board.
+    assert.ok(cardNames.includes(cardAccessibleName('As', undefined, lang) + ', ' + activities.activityCardContext(copy, 'hero')), cardNames.join(' | '));
+    assert.equal(cardNames.filter((name) => name.endsWith(', ' + activities.activityCardContext(copy, 'board'))).length, 3);
+    assert.equal(new Set(cardNames).size, 5, 'five different names');
     await ui.click(ui.option('a'));
     said = textOfRoot(ui.status()[0]);
     assert.ok(said.includes(AUTHORED_FIXTURES.scenario[lang].wrong.a) && said.includes(spot.explanation), 'targeted wrong feedback');
@@ -664,3 +695,183 @@ function textOfRoot(node) {
   if (!node) return '';
   return (node.children || []).map(textOfRoot).join('');
 }
+
+// ─────────────────────────────── no card name is said twice on a page
+
+// The names of the card pictures a teaching figure draws, as
+// ReaderIllustration (LessonCanvas.jsx) names them.
+function figureCardNames(page, lang = 'en') {
+  const say = (card, options) => {
+    const code = String(card).replace(/^10/, 'T');
+    return cardImageLabel(code[0], code[1], { lang, ...options });
+  };
+  const first = page.examples?.[0];
+  if (first?.annotations) return [say(first.cards[0])];
+  if (page.examples) {
+    const sayGroup = figureRepeatsACard(page.examples);
+    return page.examples.flatMap((example) => example.cards.map((card, index) => say(card, {
+      highlighted: Boolean(example.highlight?.includes(index)), context: sayGroup ? example.label : '',
+    })));
+  }
+  if (page.cards) {
+    const groups = Array.isArray(page.cards) ? [page.cards] : [page.cards.hero, page.cards.board, page.cards.villain];
+    return groups.flatMap((group) => (group || []).map((card) => say(card)));
+  }
+  return [];
+}
+
+// Every card picture a screen reader meets in a rendered tree: role="img"
+// with a name, outside anything hidden from it.
+function spokenCardNames(node, names = []) {
+  if (!node || typeof node === 'string') return names;
+  if (Array.isArray(node)) { node.forEach((child) => spokenCardNames(child, names)); return names; }
+  if (node.props?.['aria-hidden'] === 'true' || node.props?.['aria-hidden'] === true) return names;
+  if (node.props?.role === 'img' && node.props['aria-label']) names.push(node.props['aria-label']);
+  (node.children || []).forEach((child) => spokenCardNames(child, names));
+  return names;
+}
+
+const drawsCards = (activity) => Boolean(activity) && (activity.cards?.length > 0 || activity.options.some((option) => option.cards?.length)
+  || ['heroCards', 'board', 'villainCards'].some((key) => activity.scenario?.[key]?.length));
+
+test('no card name is said twice on an English teaching page: the figure and the activity say where each card sits', async () => {
+  const React = require('react');
+  const TestRenderer = require('react-test-renderer');
+  const { act } = TestRenderer;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const Activity = loadActivityComponent();
+  const named = {};
+  let pagesChecked = 0;
+  let activitiesRendered = 0;
+  // The authored activities exactly as the reader gets them: one lesson's
+  // entries from its group's public file. Then the generated fallback.
+  const { authoredGroupForLesson, authoredKeyFor } = await import('../src/content/academy/activities/authoredKey.mjs');
+  const files = {};
+  const entriesFor = (lessonId) => {
+    const group = authoredGroupForLesson(lessonId);
+    files[group] ||= JSON.parse(read('public/academy/activities/' + group + '.json')).lessons;
+    return files[group][authoredKeyFor(lessonId)] || null;
+  };
+  let authoredSeen = 0;
+  for (const options of [{}, GENERATED]) {
+    for (const lesson of [...COURSE1, ...COURSE2]) {
+      const pages = buildLessonReaderPages(lesson);
+      const list = lessonTeachingActivities(pages, lesson.id, 'en', options === GENERATED ? GENERATED : { entries: entriesFor(lesson.id) });
+      authoredSeen += list.filter((activity) => activity?.authored).length;
+      for (const [index, page] of pages.entries()) {
+        if (page.kind !== 'teaching') continue;
+        const names = figureCardNames(page);
+        if (drawsCards(list[index])) {
+          let root;
+          await act(async () => { root = TestRenderer.create(React.createElement(Activity, { activity: list[index] })); });
+          spokenCardNames(root.toJSON(), names);
+          await act(async () => { root.unmount(); });
+          activitiesRendered += 1;
+        }
+        pagesChecked += 1;
+        const twice = names.filter((name, at) => names.indexOf(name) !== at);
+        assert.deepEqual(twice, [], `${lesson.id} page ${index + 1}${options === GENERATED ? ' (generated activity)' : ''} says a card name twice`);
+        if (options !== GENERATED) named[lesson.id + ':' + (index + 1)] = names;
+      }
+    }
+  }
+  assert.ok(pagesChecked >= 2200, 'teaching pages checked: ' + pagesChecked);
+  assert.ok(authoredSeen >= 1000, 'authored activities checked: ' + authoredSeen);
+  assert.ok(activitiesRendered >= 100, 'activities with cards rendered: ' + activitiesRendered);
+
+  // The deal page draws the flop again under the turn and the river: each
+  // card is named with its group. A figure that shows every card once keeps
+  // the plain names.
+  const deal = named['lesson-1-1-1:4'];
+  assert.ok(deal.includes('ace of hearts, highlighted, The flop reveals three shared cards'), deal.join(' | '));
+  assert.ok(deal.includes('ace of hearts, The turn adds one shared card'), deal.join(' | '));
+  assert.equal(named['lesson-1-1-1:3'].filter((name) => /^queen of \w+$/.test(name)).length, 4, 'the suits figure keeps its plain names');
+  // Two answers that show the same card (queen of clubs) name it by answer;
+  // the table says the board in plain words.
+  const flush = named['lesson-4-4-1:1'];
+  assert.equal(flush.filter((name) => name.startsWith('queen of clubs, Answer ')).length, 2, flush.join(' | '));
+  assert.ok(flush.includes('ace of clubs, The Board'), flush.join(' | '));
+
+  const canvas = read(A + 'LessonCanvas.jsx');
+  assert.match(canvas, /const sayGroup = figureRepeatsACard\(page\.examples\);/);
+  assert.match(canvas, /context=\{sayGroup \? example\.label : undefined\} \/>/);
+  assert.match(canvas, /<AcademyLessonCard rank=\{normalized\[0\]\} suit=\{normalized\[1\]\} \{\.\.\.deckPrefs\} context=\{context\}/);
+
+  // Where a card sits, in words that read as a sentence after the card's name.
+  const en = activityCopy('en');
+  assert.equal(activities.activityCardContext(en, 'hero'), 'Your Hand');
+  assert.equal(activities.activityCardContext(en, 'board'), 'The Board');
+  assert.equal(activities.activityCardContext(en, 'villain'), "Your Opponent's Hand");
+  assert.equal(activities.activityCardContext(en, 'answer', 2), 'Answer 2');
+  assert.equal(activities.activityCardContext(en, 'shown'), 'Quick Activity');
+  // Spanish keeps the wording it had (no Spanish copy was added here).
+  const es = activityCopy('es');
+  assert.equal(activities.activityCardContext(es, 'hero'), es.scenario.hero);
+  assert.equal(activities.activityCardContext(es, 'answer', 2), es.title);
+});
+
+test('a saved chapter carries the lesson page\'s deferred activity and glossary chunks (real webpack build of the manifest plugin)', async (t) => {
+  // The page activities and the glossary highlighter load after the lesson
+  // page. A chunk missing from the offline chapter manifest would break
+  // offline study silently, so this compiles the reader's own deferred
+  // imports (read from LessonCanvas.jsx, so the test follows the source) with
+  // the real manifest plugin and checks every one of their chunks is listed.
+  const Manifest = require(path.join(ROOT, 'src/lib/build/academyReaderManifest.js'));
+  const { webpack: wp } = require('next/dist/compiled/webpack/webpack.js');
+  const canvas = read(A + 'LessonCanvas.jsx');
+  const deferred = ["'./AcademyPageActivity'", "'./teachingPageActivities.mjs'",
+    "'../../../content/academy/activities/authoredActivityCards.mjs'", "'./InlineLingoHighlighter'"];
+  for (const request of deferred) assert.ok(canvas.includes('import(' + request + ')'), 'LessonCanvas defers ' + request);
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'academy-lesson-deferred-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const academy = 'src/components/training/academy/';
+  const targets = {
+    [academy + 'AcademyPageActivity.jsx']: 'MARK_ACTIVITY_VIEW',
+    [academy + 'teachingPageActivities.mjs']: 'MARK_ACTIVITY_GENERATOR',
+    'src/content/academy/activities/authoredActivityCards.mjs': 'MARK_ACTIVITY_INDEX',
+    [academy + 'InlineLingoHighlighter.jsx']: 'MARK_GLOSSARY',
+  };
+  const files = {
+    'src/app.js': "import('./components/ui/UniversalHeader.js').then(m => m.default());",
+    'src/components/ui/UniversalHeader.js': "export default function Header() { return [import('./ApprovedHeaderSurface'), import('./HamburgerMenu')]; }",
+    'src/components/ui/ApprovedHeaderSurface.jsx': 'export default 1;',
+    'src/components/ui/HamburgerMenu.jsx': "export default () => import('../training/academy/AcademyHeaderSettings');",
+    [academy + 'AcademyHeaderSettings.jsx']: "export default () => 'settings';",
+    'pages/index.js': 'export default 2;',
+    'pages/lesson.js': "import Canvas from '../src/components/training/academy/LessonCanvas.jsx'; Canvas();",
+    [academy + 'LessonCanvas.jsx']: 'export default () => [' + deferred.map(r => 'import(' + r + ')').join(', ') + '];',
+    // A deferred import made outside the Academy is not part of a saved chapter.
+    'src/components/other/Elsewhere.js': "export default () => import('./NotAcademy');",
+    'src/components/other/NotAcademy.js': "export default 'MARK_NOT_ACADEMY';",
+    'pages/other.js': "import e from '../src/components/other/Elsewhere.js'; e();",
+  };
+  for (const [file, mark] of Object.entries(targets)) files[file] = "export default '" + mark + "'; export const lessonTeachingActivities = 1, AUTHORED_ACTIVITY_INDEX = {};";
+  for (const [rel, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), body);
+  }
+  const stats = await new Promise((resolve, reject) => wp({
+    mode: 'production', context: dir, devtool: false, optimization: { minimize: false },
+    resolve: { extensions: ['.js', '.jsx', '.mjs'] },
+    entry: {
+      'pages/_app': './src/app.js', 'pages/hub/training/academy': './pages/index.js',
+      'pages/hub/training/academy/[phaseId]/[courseId]': './pages/lesson.js',
+      [Manifest.COURSE2_UNIT_ENTRY]: './pages/index.js', 'pages/other': './pages/other.js',
+    },
+    output: { path: path.join(dir, 'out'), filename: 'static/chunks/[name].js', chunkFilename: 'static/chunks/[id].js' },
+    plugins: [new Manifest('fixture')],
+  }).run((error, result) => (error ? reject(error) : resolve(result))));
+  assert.equal(stats.hasErrors(), false, stats.toString());
+  const listed = JSON.parse(fs.readFileSync(path.join(dir, 'out/static/fixture/academy-reader-manifest.json'), 'utf8'));
+  const chunkDir = path.join(dir, 'out/static/chunks');
+  const chunkWith = (mark) => fs.readdirSync(chunkDir).filter(f => f.endsWith('.js') && !f.includes('/'))
+    .filter(f => fs.statSync(path.join(chunkDir, f)).isFile() && fs.readFileSync(path.join(chunkDir, f), 'utf8').includes(mark));
+  for (const [file, mark] of Object.entries(targets)) {
+    const chunks = chunkWith(mark);
+    assert.equal(chunks.length, 1, file + ' is built into its own deferred chunk');
+    assert.ok(listed.assets.includes('/_next/static/chunks/' + chunks[0]), file + ' is in the saved chapter');
+  }
+  const outside = chunkWith('MARK_NOT_ACADEMY');
+  assert.equal(outside.length, 1);
+  assert.equal(listed.assets.includes('/_next/static/chunks/' + outside[0]), false, 'a non-Academy deferred chunk is not listed');
+});
