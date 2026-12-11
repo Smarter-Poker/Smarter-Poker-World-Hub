@@ -2,6 +2,24 @@ import { foundationPages } from '../../../content/academy/cardFoundations.mjs';
 import { introIllustration } from '../../../content/academy/readerIntroIllustrations.mjs';
 import { topicForLessonId } from '../../../content/academy/lessonRegistry.mjs';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
+
+/**
+ * True when a figure's example groups show one card more than once (the deal
+ * page draws the flop again under the turn and the river). The reader then
+ * names every card in that figure with its group ("ace of hearts, The turn
+ * adds one shared card"), so no card name is said twice on the page.
+ */
+export function figureRepeatsACard(examples) {
+  const seen = new Set();
+  for (const example of Array.isArray(examples) ? examples : []) {
+    for (const card of example?.cards || []) {
+      const code = String(card).replace(/^10/, 'T');
+      if (seen.has(code)) return true;
+      seen.add(code);
+    }
+  }
+  return false;
+}
 import { overlayStrings } from '../../../content/academy/es/overlay.mjs';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import { course2DemoForLesson, course2DemoMedia } from '../../../content/academy/course2/course2Demos.mjs';

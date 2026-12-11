@@ -70,3 +70,26 @@ test('the reader shows Ask About This Page on teaching pages, in an accessible s
     assert.ok(Object.isFrozen(PAGE_PROMPTS));
   }
 });
+
+test('the room held for Ask About This Page is the loaded button row, at every screen width', () => {
+  // The reader holds the row's box while the button loads. The loaded row
+  // must be that same box on a 320px phone and on a desktop, or the page
+  // jumps when the button arrives (it was 48px held against 52px loaded: the
+  // Training shell gives every button a 44px floor, and the button asked for 40).
+  const canvas = fs.readFileSync('src/components/training/academy/LessonCanvas.jsx', 'utf8');
+  const hold = /loading: \(\) => <div aria-hidden="true" data-ask-about-page-hold="" style=\{\{ height: (\d+), margin: '([^']+)' \}\} \/>/.exec(canvas);
+  assert.ok(hold, 'the loading placeholder states its height and margin');
+  const css = fs.readFileSync('src/components/training/academy/AskAboutThisPage.module.css', 'utf8');
+  const row = /^\.row \{([^}]*)\}/m.exec(css)[1];
+  const button = /^\.ask \{([^}]*)\}/m.exec(css)[1];
+  assert.equal(/margin: ([^;]+);/.exec(row)[1], hold[2], 'same margin');
+  assert.equal(/(?:^|[\s;])height: (\d+)px;/.exec(row)[1], hold[1], 'same row height');
+  assert.match(button, /box-sizing: border-box; height: 44px; min-height: 44px; white-space: nowrap;/, 'the button is one 44px line');
+  assert.equal(hold[1], '44');
+  // No width-specific rule changes the row or the button.
+  const media = css.slice(css.search(/@media/) === -1 ? css.length : css.search(/@media/));
+  assert.doesNotMatch(media, /\.(?:row|ask)\b[^{]*\{[^}]*(?:height|margin|padding|font-size)/, 'no per-width override');
+  // The Training shell's own floor for buttons is the same 44px.
+  const shell = fs.readFileSync('src/styles/worlds/training.css', 'utf8');
+  assert.match(shell, /body\.world-training \.sp-training-page-stage :where\(button, \[role='button'\]\):not\([^)]*\) \{\s*min-height: 44px;/);
+});

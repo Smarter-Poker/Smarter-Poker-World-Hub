@@ -23,16 +23,12 @@ import {
   Volume2,
 } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
-import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 import reader from './LessonReader.module.css';
 import { orderedPracticeOptions } from './practiceOrder.mjs';
-import { buildLessonReaderPages, readerPageNarration } from './lessonReaderPages.mjs';
-import { lessonTeachingActivities } from './teachingPageActivities.mjs';
-import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
-import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
-import AcademyPageActivity from './AcademyPageActivity';
+import { buildLessonReaderPages, figureRepeatsACard, readerPageNarration } from './lessonReaderPages.mjs';
+import { authoredActivityUrl, authoredGroupForLesson, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
 import { choiceNote, loadChoiceWhy } from '../../../content/academy/choiceWhy/loadChoiceWhy.mjs';
 import useReaderTextFit from './useReaderTextFit';
@@ -95,6 +91,95 @@ const Chip = dynamic(() => import('../Chip'));
 function lessonCode(id) {
   const match = /^lesson-(\d+)-(\d+)-(\d+)$/.exec(String(id || ''));
   return match ? `${match[1]}.${match[2]}.${match[3]}` : '';
+}
+
+// The page activities (the activity component, the generator with its hand
+// evaluator and the activity index) are not needed to show a page, so they
+// load after it (lesson first-load JS budget,
+// scripts/ci/check-academy-bundle-budget.mjs). They are imported from this
+// Academy file, so the offline chapter manifest
+// (src/lib/build/academyReaderManifest.js) lists their chunks and a saved
+// chapter still has its activities. A failed load is tried again, and once
+// more when the connection returns.
+let activityRuntime = null;
+let activityRuntimeLoading = null;
+function loadActivityRuntime() {
+  if (activityRuntime) return Promise.resolve(activityRuntime);
+  if (!activityRuntimeLoading) {
+    activityRuntimeLoading = Promise.all([
+      import('./AcademyPageActivity'),
+      import('./teachingPageActivities.mjs'),
+      import('../../../content/academy/activities/authoredActivityCards.mjs'),
+    ]).then(([view, generator, index]) => {
+      activityRuntime = {
+        AcademyPageActivity: view.default,
+        lessonTeachingActivities: generator.lessonTeachingActivities,
+        AUTHORED_ACTIVITY_INDEX: index.AUTHORED_ACTIVITY_INDEX,
+      };
+      return activityRuntime;
+    }, (error) => {
+      activityRuntimeLoading = null;
+      throw error;
+    });
+  }
+  return activityRuntimeLoading;
+}
+
+const ACTIVITY_LOAD_TRIES = 3;
+function useActivityRuntime() {
+  const [state, setState] = useState(() => ({ runtime: activityRuntime, failed: false }));
+  const loaded = Boolean(state.runtime);
+  useEffect(() => {
+    if (loaded) return undefined;
+    let live = true;
+    let timer;
+    let tries = 0;
+    const attempt = () => loadActivityRuntime().then(
+      (runtime) => { if (live) setState({ runtime, failed: false }); },
+      () => {
+        if (!live) return;
+        tries += 1;
+        if (tries < ACTIVITY_LOAD_TRIES) timer = setTimeout(attempt, 1500 * tries);
+        else setState({ runtime: null, failed: true });
+      },
+    );
+    const again = () => { clearTimeout(timer); tries = 0; attempt(); };
+    attempt();
+    window.addEventListener('online', again);
+    return () => { live = false; clearTimeout(timer); window.removeEventListener('online', again); };
+  }, [loaded]);
+  return state;
+}
+
+// The glossary highlighter is used only in the full lesson text, which opens
+// after the lesson is complete, so it loads when that text is first shown.
+// Until it arrives the paragraph is drawn exactly as the highlighter draws it
+// before its word list loads (the same inline span, plain text), so nothing
+// moves when the highlights appear.
+let glossaryHighlighter = null;
+let glossaryHighlighterLoading = null;
+function loadGlossaryHighlighter() {
+  if (glossaryHighlighter) return Promise.resolve(glossaryHighlighter);
+  glossaryHighlighterLoading ||= import('./InlineLingoHighlighter').then((mod) => {
+    glossaryHighlighter = mod.default;
+    return glossaryHighlighter;
+  }, () => {
+    glossaryHighlighterLoading = null;
+    return null;
+  });
+  return glossaryHighlighterLoading;
+}
+
+function GlossaryText({ text, maxHighlights, renderText }) {
+  const [Highlighter, setHighlighter] = useState(() => glossaryHighlighter);
+  useEffect(() => {
+    if (Highlighter) return undefined;
+    let live = true;
+    loadGlossaryHighlighter().then((loaded) => { if (live && loaded) setHighlighter(() => loaded); });
+    return () => { live = false; };
+  }, [Highlighter]);
+  if (Highlighter) return <Highlighter text={text} maxHighlights={maxHighlights} renderText={renderText} />;
+  return <span style={{ display: 'inline' }}>{renderText ? renderText(text) : text}</span>;
 }
 
 // Both tools are reached only through the menu once the lesson is complete.
@@ -172,11 +257,12 @@ import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
 import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
 import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
 // Loads after the page (lesson first-load JS budget). On a teaching page it
-// holds the button's exact height (6px + 40px + 2px) meanwhile, so nothing
+// holds the button row's exact box meanwhile (AskAboutThisPage.module.css:
+// a 44px button, 6px above and 2px below, at every screen width), so nothing
 // shifts when it arrives; the tutor inside loads only when it is opened.
 const AskAboutThisPage = dynamic(() => import('./AskAboutThisPage'), {
   ssr: false,
-  loading: () => <div aria-hidden="true" style={{ minHeight: 48 }} />,
+  loading: () => <div aria-hidden="true" data-ask-about-page-hold="" style={{ height: 44, margin: '6px 0 2px' }} />,
 });
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
@@ -342,12 +428,12 @@ function writeLessonNotesSafe(items) {
   } catch {}
 }
 
-function ReaderCards({ codes, labels, highlight, deckPrefs }) {
+function ReaderCards({ codes, labels, highlight, deckPrefs, context }) {
   if (!codes?.length) return null;
   return <div className={reader.cards}>{codes.map((code, index) => {
     const normalized = code.replace(/^10/, 'T');
     return <div className={reader.card} key={code + index}>
-      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} {...deckPrefs}
+      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} {...deckPrefs} context={context}
         highlighted={highlight?.includes(index)} dimmed={highlight?.length > 0 && !highlight.includes(index)} />
       {labels?.[index] && <span>{labels[index]}</span>}
     </div>;
@@ -384,11 +470,15 @@ function ReaderIllustration({ page, deckPrefs, ui }) {
       </dl>
     </figure>
   );
+  // A figure that draws one card in several groups names each card with its
+  // group, so a screen reader never says the same card name twice.
+  const sayGroup = figureRepeatsACard(page.examples);
   if (page.examples) return (
     <figure className={reader.board} data-foundation={page.id} aria-label="Illustrated card example">
       {page.examples.map(example => <div className={reader.cardGroup} key={example.label}>
         <strong>{example.label}</strong>
-        <ReaderCards codes={example.cards} highlight={example.highlight} deckPrefs={deckPrefs} />
+        <ReaderCards codes={example.cards} highlight={example.highlight} deckPrefs={deckPrefs}
+          context={sayGroup ? example.label : undefined} />
         {example.note && <p className={reader.exampleNote}>{example.note}</p>}
       </div>)}
     </figure>
@@ -506,10 +596,17 @@ export default function LessonCanvas({
   const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
   // One interactive activity per teaching page, in the lesson's text language.
   // The hand-authored activities for this lesson load from their group's
-  // file (saved with an offline chapter); until it answers, the page shows no
-  // activity, and if it cannot load, the page's generated activity is used.
+  // file (saved with an offline chapter); until it answers, the page holds
+  // the activity's place, and if it cannot load, the page's generated
+  // activity is used. The file is asked for at once, by the group the lesson
+  // id names, while the activity code loads; the activity index, which comes
+  // with that code, then has the last word on the group.
+  const { runtime: activityTools, failed: activityToolsFailed } = useActivityRuntime();
+  const AcademyPageActivity = activityTools?.AcademyPageActivity;
   const authoredKey = authoredKeyFor(lesson?.id);
-  const authoredUrl = authoredKey ? authoredActivityUrl(AUTHORED_ACTIVITY_INDEX[authoredKey]?.group) : null;
+  const authoredGroup = !authoredKey ? null
+    : activityTools ? activityTools.AUTHORED_ACTIVITY_INDEX[authoredKey]?.group : authoredGroupForLesson(lesson?.id);
+  const authoredUrl = authoredGroup ? authoredActivityUrl(authoredGroup) : null;
   const [authored, setAuthored] = useState({ url: null, entries: null, done: false });
   useEffect(() => {
     if (!authoredUrl) return undefined;
@@ -527,9 +624,13 @@ export default function LessonCanvas({
   }, [authoredUrl, authoredKey]);
   const authoredReady = !authoredUrl || (authored.url === authoredUrl && authored.done);
   const authoredEntries = authoredReady && authoredUrl ? authored.entries : null;
-  const pageActivities = useMemo(() => (authoredReady
-    ? lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en', { entries: authoredEntries })
-    : []), [pages, lesson?.id, lesson?.lang, authoredReady, authoredEntries]);
+  const pageActivities = useMemo(() => (activityTools && authoredReady
+    ? activityTools.lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en', { entries: authoredEntries })
+    : []), [activityTools, pages, lesson?.id, lesson?.lang, authoredReady, authoredEntries]);
+  // While the activity code or the lesson's activity file is on its way, a
+  // teaching page keeps room for its activity (LessonReader.module.css
+  // .activityHold), so the page does not grow under the learner.
+  const activityPending = !activityToolsFailed && (!activityTools || !authoredReady);
   // Lesson score for the page activities: the first answer to each activity
   // counts. Kept only in this component's state for the session, never stored.
   const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
@@ -1241,6 +1342,8 @@ export default function LessonCanvas({
         {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
           <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}
             score={activityScore} onResult={recordActivityResult} />}
+        {page.kind === 'teaching' && activityPending && !pageActivities[pageNumber - 1] &&
+          <div className={reader.activityHold} data-activity-hold="" aria-hidden="true" />}
 
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
@@ -1476,7 +1579,7 @@ export default function LessonCanvas({
               <h3>{section.heading}</h3>
               {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
                 <p key={paragraphIndex} style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
-                  <InlineLingoHighlighter text={paragraph} maxHighlights={3}
+                  <GlossaryText text={paragraph} maxHighlights={3}
                     renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `full-p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
                 </p>
               ))}
