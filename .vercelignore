@@ -36,6 +36,8 @@ node_modules/
 # Read (not imported) by build:vercel tests: diamond-store-phase-22 and
 # training-poker-academy.law assert on these files' text or existence.
 !/scripts/ci/check-title-case.mjs
+# check-title-case.mjs imports its word rule from here.
+!/scripts/ci/titleCaseText.mjs
 !/scripts/ci/academy-live-smoke.mjs
 !/scripts/ci/check-academy-bundle-budget.mjs
 # Run by build-safety-gate's Vercel Build Parity job AFTER it applies this

@@ -35,12 +35,11 @@
  * Run:  node scripts/ci/check-title-case.mjs [--fix]
  */
 
-import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { titleCaseText } from './titleCaseText.mjs';
-import { clipTitleCaseProblems } from '../academy-video/clipOnScreenText.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /**
@@ -259,7 +258,14 @@ for (const file of files) {
 // The Academy clips draw their own words into each picture (titles, step
 // labels, table and stack labels, buttons, captions on the frame). Those are
 // forward-facing too, and are cased at their source: the clip scripts.
-if (!scanFile) offenders.push(...clipTitleCaseProblems());
+// The Vercel upload view (.vercelignore) leaves out scripts/academy-video, so
+// build:vercel's copy of this gate has no clip scripts to read; every CI
+// checkout (CHECK 20, the Academy gate) has them and runs the clip check.
+const CLIP_TEXT = new URL('../academy-video/clipOnScreenText.mjs', import.meta.url);
+if (!scanFile && existsSync(fileURLToPath(CLIP_TEXT))) {
+  const { clipTitleCaseProblems } = await import(CLIP_TEXT.href);
+  offenders.push(...clipTitleCaseProblems());
+}
 
 if (fix) {
   console.log(`check-title-case: fixed ${fixedNodes} text node(s) across ${fixedFiles} file(s).`);
