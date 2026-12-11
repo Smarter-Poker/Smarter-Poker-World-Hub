@@ -15,6 +15,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/best-poker-players-of-all-time';
@@ -264,6 +265,13 @@ export default function BestPokerPlayersPage() {
         </section>
 
         <AcademyPublicEntryBanner />
+        <div style={{ marginTop: 20 }}>
+          <SmarterAccountUnlockGate
+            variant="video-drill"
+            context="learn-best-poker-players"
+            redirectPath={PAGE_PATH}
+          />
+        </div>
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher
             topic="Best Poker Players Of All Time"
