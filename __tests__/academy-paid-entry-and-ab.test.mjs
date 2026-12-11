@@ -118,23 +118,8 @@ test('a provider sign-in sends only a brand-new, unreferred paid training signup
   assert.equal(run({ user: fresh, firstTouch: paidLearn, nextPath: '/hub/series/1' }), '/hub/series/1', 'a shared link wins');
 });
 
-test('the real middleware answers a paid training landing with a 307 to the Academy and the same query', async () => {
-  const { loadMiddleware } = await import('./helpers/admin-second-factor-harness.mjs');
-  const { call } = await loadMiddleware();
-  const q = '?utm_source=google&utm_medium=cpc&utm_campaign=Learn_Poker&utm_content=ad%201&gclid=AbC-123';
-  for (const path of ['/', '/hub', '/hub/training', '/learn']) {
-    const res = await call({ path: `${path}${q}` });
-    assert.equal(res.status, 307, path);
-    assert.equal(res.headers.get('location'), `https://smarter.poker${ACADEMY_ENTRY_PATH}${q}`, path);
-    assert.equal(res.headers.get('cache-control'), 'private, no-store');
-  }
-  // A restricted region is still sent on: the Academy is on the jurisdiction allow list.
-  const gated = await call({ path: `/hub/training${q}`, geo: { country: 'US', region: 'WA' } });
-  assert.equal(gated.status, 307);
-  // An API path is never redirected, whatever its query says.
-  const api = await call({ path: `/api/admin/health${q}` });
-  assert.notEqual(api.status, 307);
-});
+// The real middleware is run on these landings in __tests__/admin-second-factor.test.mjs
+// (it needs node --experimental-vm-modules, which the Academy gate does not pass).
 
 function memoryStorage() {
   const m = new Map();
