@@ -41,8 +41,36 @@ test('the write and board functions run only for service_role and enforce the ca
   assert.match(sql, /WHERE invite_code = v_code FOR UPDATE/);
 });
 
-test('the board exposes a display name and avatar, never the full name or email', () => {
-  const board = sql.slice(sql.indexOf('fn_academy_study_group_board(p_user uuid)'));
-  assert.doesNotMatch(board.slice(0, board.indexOf('$fn$;')), /full_name|email|phone/);
-  assert.match(board, /'avatar_url', p\.avatar_url/);
+test('the board exposes a display name and lesson counts, nothing else about a member', () => {
+  const start = sql.indexOf('CREATE FUNCTION public.fn_academy_study_group_board(p_user uuid)');
+  const board = sql.slice(start, sql.indexOf('$fn$;', start));
+  assert.doesNotMatch(board, /full_name|email|phone|avatar|last_activity|joined_at'|'user_id'/);
+  const keys = [...board.slice(board.indexOf("'members'")).matchAll(/^\s+'(\w+)',/gm)].map((m) => m[1]);
+  assert.deepEqual(keys, ['is_you', 'is_owner', 'name', 'lessons_done', 'course1_done']);
+  assert.match(board, /p\.display_name[\s\S]*p\.username[\s\S]*p\.alias[\s\S]*'Player #'/);
+});
+
+test('guessing an invite code is slowed down in the database, and no browser can touch the attempts', () => {
+  const start = sql.indexOf('CREATE FUNCTION public.fn_academy_study_group_join(');
+  const joinFn = sql.slice(start, sql.indexOf('$fn$;', start));
+  const lock = joinFn.indexOf('pg_advisory_xact_lock');
+  const limit = joinFn.indexOf("'slow_down'");
+  const lookup = joinFn.indexOf('WHERE invite_code = v_code FOR UPDATE');
+  assert.ok(lock > 0 && lock < limit && limit < lookup, 'lock, then the miss limit, then the lookup');
+  assert.match(joinFn, /interval '1 hour'\) >= 10 THEN/);
+  assert.match(joinFn, /INSERT INTO public\.academy_study_group_join_attempts \(user_id\) VALUES \(p_user\);\s+RETURN jsonb_build_object\('ok', false, 'error', 'not_found'\)/);
+  assert.match(sql, /ALTER TABLE public\.academy_study_group_join_attempts ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.academy_study_group_join_attempts FROM PUBLIC, anon, authenticated, service_role/);
+  assert.doesNotMatch(sql, /GRANT[^;]*academy_study_group_join_attempts[^;]*TO[^;]*(anon|authenticated|PUBLIC)/);
+  assert.doesNotMatch(sql, /CREATE POLICY[^;]*academy_study_group_join_attempts/);
+});
+
+test('every function is SECURITY DEFINER with a pinned search_path and closed to anon', () => {
+  const fns = [...sql.matchAll(/^CREATE FUNCTION public\.(\w+)\([^)]*\)[\s\S]*?AS \$fn\$/gm)];
+  assert.equal(fns.length, 5);
+  for (const m of fns) {
+    assert.match(m[0], /SECURITY DEFINER\s+SET search_path = public, pg_temp/, m[1]);
+    assert.match(sql, new RegExp(`REVOKE ALL ON FUNCTION public\\.${m[1]}\\([^)]*\\) FROM PUBLIC, anon`), m[1]);
+  }
+  assert.doesNotMatch(sql, /CREATE OR REPLACE FUNCTION/);
 });
