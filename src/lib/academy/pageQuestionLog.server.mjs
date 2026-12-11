@@ -9,7 +9,7 @@
  * QUESTION_MAX_CHARS), whether the tutor found an answer, the kind of answer,
  * and the time. Never a user id, email, name, IP address or session.
  * Table: public.academy_page_questions (service role only, RLS on, no
- * policies; migration 20261211170000_academy_page_questions.sql).
+ * policies; migration 20261211142646_academy_page_questions.sql).
  * ===========================================================================
  */
 
@@ -28,7 +28,8 @@ const PHONE = /(?:\+\d{1,3}[\s.-]?)?\b\(?\d{2,4}\)?[\s.-]\d{3,4}[\s.-]\d{4}\b|\(
 
 /** The question as it may be stored: no emails, phone numbers or links, one line, bounded. */
 export function scrubQuestionText(text) {
-  const cleaned = String(text ?? '')
+  // Bounded first, so a very long message costs nothing to scrub.
+  const cleaned = String(text ?? '').slice(0, 1000)
     .replace(EMAIL, '[email]')
     .replace(URL_LIKE, '[link]')
     .replace(PHONE, '[number]')
@@ -70,6 +71,29 @@ export async function logPageQuestion(supabase, row, { timeoutMs = LOG_TIMEOUT_M
     return false;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Fire and forget: starts the insert and returns at once, so the tutor reply
+ * never waits on the question log. `defer` (Vercel waitUntil in production)
+ * keeps the function alive until the insert settles. Nothing here can throw:
+ * a missing service key, a failed client or a refused defer is logged and
+ * ignored.
+ */
+export function queuePageQuestionLog(getSupabase, row, { defer, timeoutMs } = {}) {
+  if (!row) return false;
+  try {
+    const supabase = typeof getSupabase === 'function' ? getSupabase() : getSupabase;
+    if (!supabase) return false;
+    const pending = logPageQuestion(supabase, row, { timeoutMs }).catch(() => false);
+    if (typeof defer === 'function') {
+      try { defer(pending); } catch { /* not inside a request context: the insert still runs */ }
+    }
+    return true;
+  } catch (err) {
+    console.warn('[AcademyPageQuestions] not queued:', err?.message || err);
+    return false;
   }
 }
 

@@ -55,6 +55,7 @@ import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../.
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
 import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
+import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -86,6 +87,13 @@ export const LEARN_PAGES = [
   { path: '/hub/poker-academy', priority: '0.95', changefreq: 'weekly', lastmod: '2026-12-07' },
   { path: '/hub/poker-academy/lingo', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
   { path: '/hub/training/academy/felt-lab', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: PUBLIC_LESSONS_PATH, priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-11' },
+  ...PUBLIC_LESSON_TOPICS.map((topic) => ({
+    path: publicLessonPath(topic),
+    priority: '0.85',
+    changefreq: 'monthly',
+    lastmod: '2026-12-11',
+  })),
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,
     priority: '0.85',

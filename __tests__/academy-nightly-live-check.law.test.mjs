@@ -61,6 +61,12 @@ test('the nightly workflow only reads production, alerts through one issue and n
   assert.match(wf, /label academy-nightly/);
   assert.match(wf, /gh issue close/);
   assert.match(wf, /permissions:\n  contents: read\n  issues: write/);
+  // A missing secret no longer ends the night early: the voice is still checked
+  // and the issue is rewritten with the diagnosis (academy-nightly-diagnosis.test.mjs).
+  assert.doesNotMatch(wf, /exit 1\n\s+fi\n\n\s+- run: npx playwright/, 'the secret step only decides whether the browser is installed');
+  assert.match(wf, /gh issue edit "\$open" --title "\$title" --body-file/);
+  assert.match(wf, /NIGHTLY_REPORT_DIR:/);
+  assert.doesNotMatch(wf, /^\s+- cron:.*\n\s+- cron:/m, 'one schedule only');
   const claude = fs.readFileSync('CLAUDE.md', 'utf8');
   assert.match(claude, /`academy-nightly-live-check\.yml`/, 'on the CLAUDE.md 11.4 schedule allowlist');
   const gate = fs.readFileSync('.github/workflows/build-safety-gate.yml', 'utf8');

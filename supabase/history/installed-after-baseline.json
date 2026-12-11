@@ -1297,6 +1297,12 @@
       "sha256": "02033cd2e0079af8be561c28f5c7f5bb3aaec72af946dc4c21fe24eb3b0a991d",
       "installedVersion": "20261209174204",
       "installedName": "reward_integrity_bounded_receipt_plan"
+    },
+    {
+      "path": "supabase/migrations/20261211142646_academy_page_questions.sql",
+      "sha256": "fe444a1042c42eadbd5577c756d6e31e4d28360834a64383894e8f554a1211d8",
+      "installedVersion": "20261211174225",
+      "installedName": "academy_page_questions"
     }
   ]
 }

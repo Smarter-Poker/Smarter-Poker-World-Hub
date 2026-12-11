@@ -13,7 +13,6 @@
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
-import { isTwilioConfigured } from '../../../src/lib/commander/twilio';
 import { getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
 import { getEmailStatus } from '../../../src/lib/emailTemplates';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -111,8 +110,11 @@ async function handler(req, res) {
               serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ? '[SET]' : '[NOT SET]',
           },
           push: getOneSignalStatus(),
+          // Phone codes go through Prelude only (2026-12-11). The Twilio row
+          // stays as an env presence report for the remaining REST alert texts.
+          prelude: { configured: !!(process.env.PRELUDE_API_KEY || '').trim() },
           twilio: {
-              configured: isTwilioConfigured(),
+              configured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
               hasAccountSid: !!process.env.TWILIO_ACCOUNT_SID,
               hasAuthToken: !!process.env.TWILIO_AUTH_TOKEN,
               hasPhoneNumber: !!process.env.TWILIO_PHONE_NUMBER,

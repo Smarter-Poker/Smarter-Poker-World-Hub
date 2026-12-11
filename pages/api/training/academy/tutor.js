@@ -14,7 +14,8 @@ import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { answerKindFor, buildBeginnerAnswer } from '../../../../src/lib/academy/academyEngine.server';
 import { getServiceSupabase } from '../../../../src/lib/apiSupabase';
-import { logPageQuestion, pageQuestionRow } from '../../../../src/lib/academy/pageQuestionLog.server.mjs';
+import { waitUntil } from '@vercel/functions';
+import { pageQuestionRow, queuePageQuestionLog } from '../../../../src/lib/academy/pageQuestionLog.server.mjs';
 
 export default async function handler(req, res, deps = {}) {
   try {
@@ -47,7 +48,15 @@ export default async function handler(req, res, deps = {}) {
     // Top Questions By Page report. No user id, email or IP is stored, and the
     // question text is scrubbed of emails, phone numbers and links first.
     const row = pageQuestionRow({ question, lessonId, pageIndex, answerKind: answerKindFor(answer) });
-    if (row) await logPageQuestion(deps.supabase !== undefined ? deps.supabase : getServiceSupabase(), row);
+    // Fire and forget: the reply never waits on the log, and a failure is
+    // caught and ignored inside queuePageQuestionLog.
+    if (row) {
+      queuePageQuestionLog(
+        deps.supabase !== undefined ? deps.supabase : getServiceSupabase,
+        row,
+        { defer: deps.defer || waitUntil },
+      );
+    }
 
     return res.status(200).json({
       success: true,

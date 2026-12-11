@@ -57,7 +57,7 @@ CREATE INDEX academy_page_questions_created_at_idx
   ON public.academy_page_questions (created_at DESC);
 
 ALTER TABLE public.academy_page_questions ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.academy_page_questions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.academy_page_questions FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT ON TABLE public.academy_page_questions TO service_role;
 
 -- 3. POST-APPLY ASSERTIONS

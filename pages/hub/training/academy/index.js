@@ -161,6 +161,14 @@ const AcademyDailyMissionBar = dynamic(
   { ssr: false }
 );
 const AcademyStudySessionPlans = dynamic(() => import('../../../../src/components/training/academy/AcademyStudySessionPlans'));
+const AcademyPlacementOffer = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyPlacementOffer'),
+  { ssr: false }
+);
+const AcademyReviewQueue = dynamic(
+  () => import('../../../../src/components/training/academy/AcademyReviewQueue'),
+  { ssr: false }
+);
 const MistakeVaultWarmup = dynamic(
   () => import('../../../../src/components/training/academy/MistakeVaultWarmup'),
   { ssr: false }
@@ -1410,6 +1418,12 @@ function AcademyForReader({
               <AcademyCourseDesk lang={courseLang} signupWelcome={router.query.welcome === 'signup'} continuation={continuation} signedIn={Boolean(authUser?.id)}
                 hasProgress={Boolean(progress)} loading={loading} readingPlacePending={readingPlacePending} courseTransferPending={courseTransferPending} onRetry={() => { setLoading(true); loadProgress(authUser); }}
                 highestUnlockedPhase={highestUnlockedPhase} onChooseChapter={openChapter} courseOrder={courseOrder} />
+              {authUser?.id && progress?.placementTest?.eligible && <AcademyPlacementOffer />}
+              {authUser?.id && progress?.reviewSchedule && (
+                <AcademyWidgetErrorBoundary label="Review Queue">
+                  <AcademyReviewQueue schedule={progress.reviewSchedule} />
+                </AcademyWidgetErrorBoundary>
+              )}
               <section className={`sd-panel ${desk.sample}`} aria-labelledby="academy-home-sample">
                 <div className={desk.sampleCards}>
                   <img src="/cards/hearts_a.png" alt={cardAccessibleName('Ah')} width="50" height="70" />
@@ -1704,6 +1718,7 @@ function AcademyForReader({
               <AcademyWidgetErrorBoundary label="Mistake Vault Warm-Up">
                 <MistakeVaultWarmup
                   key={authUser.id} lang={courseLang}
+                  autoStart={router.query.review === 'start'}
                   dueCount={progress?.summary?.dueWarmupCount}
                   dueReviews={progress?.dueReviews || []}
                   recentStudy={progress?.recentStudy}

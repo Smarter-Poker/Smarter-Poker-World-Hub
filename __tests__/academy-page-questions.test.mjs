@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  QUESTION_MAX_CHARS, buildTopQuestionsByPage, logPageQuestion, pageQuestionRow, scrubQuestionText,
+  QUESTION_MAX_CHARS, buildTopQuestionsByPage, logPageQuestion, pageQuestionRow, queuePageQuestionLog, scrubQuestionText,
 } from '../src/lib/academy/pageQuestionLog.server.mjs';
 import { answerKindFor, buildBeginnerAnswer } from '../src/lib/academy/academyEngine.server.js';
 import { describeReaderPage } from '../src/lib/academy/academyFunnelReport.server.mjs';
@@ -64,6 +64,26 @@ test('logging never throws and never waits long', async () => {
   assert.equal(await logPageQuestion(null, { a: 1 }), false);
 });
 
+test('queueing the log returns at once and swallows every failure', async () => {
+  const row = { lesson_id: 'lesson-1-1-1' };
+  const deferred = [];
+  const slow = { from: () => ({ insert: () => new Promise(() => {}) }) };
+  const started = Date.now();
+  assert.equal(queuePageQuestionLog(slow, row, { defer: (p) => deferred.push(p), timeoutMs: 30 }), true);
+  assert.ok(Date.now() - started < 25, 'a slow insert does not hold the caller');
+  assert.equal(deferred.length, 1, 'the pending insert is handed to waitUntil');
+  assert.equal(await deferred[0], false);
+  assert.equal(queuePageQuestionLog(() => { throw new Error('no service key'); }, row), false);
+  assert.equal(queuePageQuestionLog(() => null, row), false);
+  assert.equal(queuePageQuestionLog(slow, null), false);
+  const throwingDefer = () => { throw new Error('no request context'); };
+  const inserted = [];
+  const ok = { from: () => ({ insert: async (r) => { inserted.push(r); return { error: null }; } }) };
+  assert.equal(queuePageQuestionLog(() => ok, row, { defer: throwingDefer }), true);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(inserted, [row]);
+});
+
 test('Top Questions By Page ranks pages and folds repeated questions', () => {
   const rows = [
     { lesson_id: 'lesson-1-1-2', page_index: 1, question: 'What is the pot?', answered: true },
@@ -90,7 +110,9 @@ test('Top Questions By Page ranks pages and folds repeated questions', () => {
 test('the tutor route logs Ask About This Page questions and the admin page shows them', () => {
   const api = fs.readFileSync('pages/api/training/academy/tutor.js', 'utf8');
   assert.match(api, /pageQuestionRow\(\{ question, lessonId, pageIndex, answerKind: answerKindFor\(answer\) \}\)/);
-  assert.match(api, /await logPageQuestion\(/);
+  assert.match(api, /queuePageQuestionLog\(/);
+  assert.doesNotMatch(api, /await (?:logPageQuestion|queuePageQuestionLog)\(/, 'the reply never waits on the log');
+  assert.match(api, /defer: deps\.defer \|\| waitUntil/);
   const code = api.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
   assert.doesNotMatch(code, /user_id|getServerUser|getUser|email|x-forwarded-for|remoteAddress/i, 'the log path reads no identity');
   const report = fs.readFileSync('src/lib/academy/academyFunnelReport.server.mjs', 'utf8');
@@ -107,7 +129,8 @@ test('the migration keeps the table private and free of personal data', () => {
   assert.ok(file, 'migration exists');
   const sql = fs.readFileSync(`${dir}/${file}`, 'utf8');
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
-  assert.match(sql, /REVOKE ALL ON TABLE public\.academy_page_questions FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.academy_page_questions FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(sql, /GRANT SELECT, INSERT ON TABLE public\.academy_page_questions TO service_role;/);
   assert.match(sql, /lock_timeout/);
   assert.doesNotMatch(sql, /REFERENCES/);
   const create = /CREATE TABLE public\.academy_page_questions \(([\s\S]*?)\n\);/.exec(sql)[1];

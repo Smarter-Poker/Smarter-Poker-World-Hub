@@ -9,10 +9,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SMS_SEND_LIMITS } from '../src/lib/smsSendGuard.mjs';
 import { loadSmsStack, loadModule, response, fakeSupabase, strictLimiter } from './helpers/api-route-vm.mjs';
 
 const USER = '11111111-1111-4111-8111-111111111111';
-const PHONE = '+15551234567';
+const PHONE = '+13125551234';
 const freshDb = (extra = {}) => fakeSupabase({ rpc: { check_rate_limit_strict: strictLimiter() }, tables: { sms_otp_codes: [] }, ...extra });
 const wrong = code => (code[0] === '1' ? '2' : '1') + code.slice(1);
 
@@ -33,17 +34,21 @@ test('a new second-factor code is 6 digits and the routes are told so', async ()
     assert.equal(sent.codeLength, 6);
 });
 
-test('restricted: the sixth code in an hour is refused even after earlier codes were used up or deleted', async () => {
+// 2026-12-11: the hourly cap per number is SMS_SEND_LIMITS.phoneHour (3),
+// set by the platform send guard (src/lib/smsSendGuard.mjs).
+const CAP = SMS_SEND_LIMITS.phoneHour;
+
+test('restricted: the code over the hourly cap is refused even after earlier codes were used up or deleted', async () => {
     const { sms, texts } = await loadSmsStack();
     const db = freshDb();
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < CAP; i += 1) {
         assert.equal((await sms.sendMfaCode(db, PHONE, { userId: USER })).ok, true, `send ${i + 1}`);
         db.tables.sms_otp_codes = []; // consumed, exhausted or expired: the row is gone
     }
     const sixth = await sms.sendMfaCode(db, PHONE, { userId: USER });
     assert.equal(sixth.ok, false);
     assert.equal(sixth.status, 429);
-    assert.equal(texts.length, 5, 'no sixth text is sent');
+    assert.equal(texts.length, CAP, 'no text over the cap is sent');
 });
 
 test('restricted: ten wrong checks lock the account across codes, even for the right code', async () => {
@@ -91,7 +96,7 @@ async function phoneRoutes(db) {
     const common = {
         ...stack.shared,
         supabaseServerClient: { createClient: () => db },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: {}, durableCallerKey: () => 'a:unit-caller' },
         apiErrorHandler: { reportApiError() {} },
         mfaSmsCode: stack.mfaSmsCode,
         mfaGate: stack.mfaGate,
@@ -116,15 +121,15 @@ const phoneDb = () => freshDb({
     tables: { sms_otp_codes: [], profiles: [{ id: USER, phone: null, phone_verified: false, created_at: '2026-12-01T00:00:00Z' }], user_mfa_factors: [] },
 });
 
-test('restricted: the phone verification route refuses a sixth code to one number after rows were deleted', async () => {
+test('restricted: the phone verification route refuses a code over the cap to one number after rows were deleted', async () => {
     const db = phoneDb();
     const { send, texts } = await phoneRoutes(db);
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < CAP; i += 1) {
         assert.equal((await send({ phone: PHONE })).statusCode, 200, `send ${i + 1}`);
         db.tables.sms_otp_codes = [];
     }
     assert.equal((await send({ phone: PHONE })).statusCode, 429);
-    assert.equal(texts.length, 5);
+    assert.equal(texts.length, CAP);
 });
 
 test('legitimate and restricted: a first verification succeeds; ten wrong checks lock the account', async () => {

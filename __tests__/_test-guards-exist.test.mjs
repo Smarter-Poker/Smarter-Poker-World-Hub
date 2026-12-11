@@ -1407,6 +1407,8 @@ import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
 import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
 // 2026-12-08: Phase 11 high-contrast Google SERP favicon + 2027 Tournament Series Schedule hubs fortress.
 import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
+// 2026-12-11: Phase 12 permanent 308 redirect for retired/blocked YouTube watch URLs (eliminates GSC 404 validation failures).
+import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
@@ -1430,6 +1432,10 @@ import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 // 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
 import './sms-code-limits-survive-code-replacement.test.mjs';
+// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Prelude only.
+import './sms-send-guard-refuses-pumping.test.mjs';
+// 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
+import './supabase-secret-key-is-per-app.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 // 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased

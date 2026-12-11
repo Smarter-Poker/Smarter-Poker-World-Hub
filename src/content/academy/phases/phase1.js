@@ -208,7 +208,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'When Does a Betting Round End?',
         paragraphs: [
-          'A betting round ends when every player still in the hand has had a turn and everyone has either checked or put in the same amount. Then the dealer moves on to the next street.',
+          'A betting round ends when every player still in the hand has had a turn, and everyone has either checked or put in the same amount. Then the dealer moves on to the next street.',
           'A hand can also end early, on any street, when every player but one folds. That player wins the pot and no more cards are dealt. Next you will learn the five actions you can choose from when it is your turn.',
         ],
       },
@@ -278,7 +278,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Checking first and then raising after someone bets is called a check-raise. It is allowed in cardrooms, tournaments and online games.',
-          'Say your whole action at once: "raise to 20". Saying "I call your 10 and raise 10" or adding chips in two separate motions is a string bet, and the dealer may hold you to just the call.',
+          'Say your whole action at once: "raise to 20". Do not say "I call your 10 and raise 10", and do not add chips in two separate motions. Either one is a string bet, and the dealer may hold you to just the call.',
         ],
       },
     ],
@@ -346,7 +346,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Set or Trips: Two Names for Three of a Kind',
         paragraphs: [
           'With a pocket pair (two private cards of the same rank) such as 8♠ 8♦, a third eight on the board gives you a set. The board shows only one eight, so other players have a hard time seeing your hand.',
-          'When the board already shows a pair, such as 8♥ 8♣, and you hold one eight, such as A♠ 8♦, you have trips. It is the same hand category, but everyone can see the pair on the board, and another player holding the last eight would have trips too. Then the kickers decide.',
+          'When the board already shows a pair, such as 8♥ 8♣, and you hold one eight, such as A♠ 8♦, you have trips. It is the same hand category, but everyone can see the pair on the board. Another player holding the last eight would have trips too. Then the kickers decide.',
         ],
         bullets: [
           'Set: a pair in your hand plus one matching card on the board.',
@@ -722,7 +722,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Stacks of Twenty',
         paragraphs: [
-          'In most cardrooms, players and dealers stack chips in columns of 20. Twenty works neatly with every common chip value, so once you know how tall a column of 20 looks, you can count a stack by counting columns instead of single chips.',
+          'In most cardrooms, players and dealers stack chips in columns of 20. Twenty works with every common chip value. Learn how tall a column of 20 looks. Then you can count a stack by its columns instead of chip by chip.',
           'Check the value of the chips in a column, multiply by 20, then add any loose chips.',
         ],
         bullets: [
@@ -739,7 +739,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Read the Other Stacks Too',
         paragraphs: [
-          'Before you bet, glance at the stacks of the other players still in the hand. Nobody can lose more in one hand than the chips they started it with, or win more than that from any one opponent, so a small stack across from you limits what is really at stake. A later lesson in this course shows how that works when a player bets every chip they have.',
+          'Before you bet, glance at the stacks of the other players still in the hand. A player can only bet the chips they started the hand with. So if your opponent has a small stack, that is the most you can win from them, or lose to them, in this hand. The lesson What All-In Means, later in this course, shows what happens when a player bets every chip they have.',
           'Smarter.Poker uses play credits, never real money, so you can practice reading stacks over hundreds of hands before you sit down in a live game.',
         ],
         bullets: [
@@ -806,7 +806,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'When a Player Goes All-In for Less',
         paragraphs: [
           'Going all-in means putting in every chip you have left, and the next lesson covers it fully. You may always go all-in, even when it is less than a full raise. Suppose a player has only 13 chips and goes all-in over the 10-chip raise. That adds just 3, not a full 8.',
-          'Under standard cardroom rules, an all-in smaller than a full raise does not reopen the betting for players who already acted. If everyone else just calls the 13, the player who raised to 10 may call the extra 3 or fold, but may not raise again.',
+          'In most cardrooms, a short all-in like this does not give players who already acted a new chance to raise. If everyone else just calls the 13, the player who raised to 10 may call the extra 3 or fold. That player may not raise again.',
         ],
         bullets: [
           'Going all-in is always allowed, for any number of chips.',
@@ -854,7 +854,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'You Can Only Bet What Is in Front of You',
         paragraphs: [
-          'Poker is played at table stakes. You can bet only the chips you had on the table when the hand began. Nobody can add money from a pocket in the middle of a hand, and nobody can push you out of a hand by betting more than you have.',
+          'Poker is played at table stakes. You can bet only the chips you had on the table when the hand began. Nobody can add money from a pocket in the middle of a hand. And nobody can push you out of a hand by betting more than you have.',
           'If a bet is bigger than your stack, you can call all-in for whatever you have left. In a hand between two players, the smaller stack sets the most either player can win or lose. This is called the effective stack. If you have 200 chips and your opponent has 60, the effective stack is 60, and your other 140 chips are not at risk.',
         ],
         bullets: [
@@ -1003,7 +1003,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Nine-Player Tables',
         paragraphs: [
-          'Many live tables seat nine players, called a full ring. You do not need a new map. The last five seats keep their names (hijack, cutoff, button, small blind and big blind), and three extra seats sit between under the gun and the hijack: UTG+1, UTG+2 and the lojack (LJ).',
+          'Many live tables seat nine players, called a full ring. You do not need a new map. The last five seats keep their names: hijack, cutoff, button, small blind and big blind. Three extra seats sit between under the gun and the hijack: UTG+1, UTG+2 and the lojack (LJ).',
         ],
         bullets: [
           'Early position: UTG, UTG+1 and UTG+2.',
@@ -1059,7 +1059,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         paragraphs: [
           'New players often ask why the big blind acts last before the flop but near the start after it.',
           'Before the flop, the two blinds already have chips in, so action starts with the next player, under the gun, and goes clockwise. The big blind acts last.',
-          'From the flop on, nobody has a forced bet in front of them. On the flop, turn and river, action starts with the first player still in the hand clockwise from the button: the small blind first, the big blind next and the button last.',
+          'From the flop on, nobody has a forced bet. On the flop, turn and river, action starts with the first player still in the hand clockwise from the button. That is usually the small blind. The button goes last.',
         ],
         bullets: [
           'Before the flop: UTG, HJ, CO, BTN, SB, BB.',
@@ -1118,7 +1118,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     summary:
       'When someone acts before you, you see whether they check or bet. That extra information can help you choose your next move.',
     workedExample:
-      'You are on the button. An opponent checks the flop to you. You now know you can see the turn without adding chips if you check behind.',
+      'You are on the button. An opponent checks the flop to you. If you check too, the betting round ends and you see the turn without adding chips. Checking after everyone else has checked is called checking behind.',
     durationMin: 4,
     sections: [
       {
@@ -1130,7 +1130,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         bullets: [
           'You see the other player’s action before choosing yours.',
           'If they check, you can check too and see the next card for free.',
-          'With a middling hand, you can keep the pot small by checking behind.',
+          'With a hand that is only fair, you can check too and keep the pot small.',
           'With a strong hand, you see whether they bet before deciding how much to put in.',
         ],
         tableHighlight: {
@@ -1142,8 +1142,8 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Same Cards, Different Seat',
         paragraphs: [
-          'Q♠ J♠ are the same two cards in every seat. They are easier to play on the button, where you act last after the flop, than in the small blind, where you act first on every street.',
-          'So the question is never only "what are my cards?" It is "what are my cards, and will I act before or after the other players?"',
+          'Q♠ J♠ are the same two cards in every seat. They are easier to play on the button, where you act last after the flop. They are harder to play in the small blind, where you act first on every street.',
+          'So do not only ask "what are my cards?" Also ask "will I act before or after the other players?"',
         ],
         bullets: [
           'In position: you act after your opponent on the flop, turn and river.',
@@ -1191,7 +1191,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Which Seats Win the Most',
         paragraphs: [
-          'Look at the results of winning players over many thousands of hands and the same pattern appears: the button wins the most, the cutoff comes next, and both blinds lose chips.',
+          'Look at winning players over many thousands of hands and you see the same pattern. The button wins the most. The cutoff comes next. Both blinds lose chips.',
           'How can good players lose in the blinds? Every big blind hand starts with 1 big blind already paid. A player who folded every big blind would lose 100 big blinds for every 100 hands in that seat. Good players still lose in the blinds, but far less than that, and they win more than it back from the button and cutoff.',
         ],
         bullets: [
@@ -1210,7 +1210,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         heading: 'Why This Takes the Pressure Off',
         paragraphs: [
           'Folding your big blind several times in a row can feel like losing. It is not a mistake: everyone pays the same blinds as the button goes around the table.',
-          'Your edge comes from playing more hands from the cutoff and button, being careful in the early seats, and not putting more chips in from the blinds just because you already paid.',
+          'Your edge comes from three habits. Play more hands from the cutoff and button. Be careful in the early seats. Do not add chips from the blinds just because you already paid.',
         ],
         bullets: [
           'Folding a weak hand like eight-three in the big blind costs nothing extra. Playing it can cost many more chips later in the hand.',
@@ -1264,7 +1264,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         bullets: [
           'Early seats: play fewer hands, and only stronger ones.',
           'Late seats, especially the cutoff and button: you can play more hands when everyone before you has folded.',
-          'Example: king-nine of different suits is usually a fold from the first seat at a six-player table, but a reasonable raise on the button when everyone folds to you.',
+          'Example: king-nine of different suits is usually a fold from the first seat at a six-player table. On the button, when everyone folds to you, it is a reasonable raise.',
         ],
         tableHighlight: {
           seats: ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'],
@@ -1275,7 +1275,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       {
         heading: 'Phase 1 Complete',
         paragraphs: [
-          'This is the last lesson of Phase 1. You can now read every card, name the best five-card hand, follow a hand from the blinds to the showdown, choose a legal action, count a stack in big blinds, size a legal raise, split main and side pots, and name every seat.',
+          'This is the last lesson of Phase 1. You can now read every card and name the best five-card hand. You can follow a hand from the blinds to the showdown and choose a legal action. You can count a stack in big blinds, size a legal raise, split main and side pots, and name every seat.',
           'Exactly which hands to play from each seat is a topic of its own, and Phase 3 teaches it with starting-hand charts. First, take the Phase 1 Boss Exam to earn your Table Ready badge. Phase 2 then teaches the words, rules and manners of a real poker table.',
         ],
         bullets: [
@@ -1291,7 +1291,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
     ],
     mythBuster: {
       myth: 'If a hand is good enough to play on the button, it is good enough to play from any seat.',
-      truth: 'Ace-nine of different suits can be a fine raise on the button with only two players behind, but from an early seat it often runs into stronger aces held by the players still to act.',
+      truth: 'King-nine of different suits can be a fine raise on the button with only two players behind. From an early seat it often runs into stronger kings held by the players still to act.',
     },
     beginnerTrap:
       'Looking at your cards first, liking any ace or any king, and raising from an early seat without noticing how many players still act behind you.',
