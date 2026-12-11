@@ -22,6 +22,18 @@ import AcademyShellHeader from '../../../../../src/components/training/academy/A
 import activity from '../../../../../src/components/training/academy/AcademyActivities.module.css';
 import styles from '../../../../../src/components/training/academy/AcademyCertificateShare.module.css';
 
+// A link that does not open (mistyped, cut short, or the certificate behind
+// it is gone) still gets a real page: the Academy shell, the Training footer
+// and a way into the Academy, with the honest HTTP status. Next's bare 404
+// page has none of those, and a shared link is often a visitor's first page.
+function unavailable(res, state) {
+  if (res) {
+    res.statusCode = state === 'missing' ? 404 : 503;
+    if (typeof res.setHeader === 'function') res.setHeader('Cache-Control', 'no-store');
+  }
+  return { props: { token: null, view: null, state } };
+}
+
 export async function getServerSideProps({ params, res }) {
   const token = typeof params?.token === 'string' ? params.token : '';
   if (res && typeof res.setHeader === 'function') {
@@ -29,17 +41,17 @@ export async function getServerSideProps({ params, res }) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   }
   const { SHARE_TOKEN_RE, loadSharedCertificate } = await import('../../../../../src/lib/academy/certificateShare.server.mjs');
-  if (!SHARE_TOKEN_RE.test(token)) return { notFound: true };
+  if (!SHARE_TOKEN_RE.test(token)) return unavailable(res, 'missing');
   try {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return { props: { token, view: null } };
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return unavailable(res, 'error');
     const { createClient } = await import('../../../../../src/lib/supabaseServerClient');
     const { loadCertificateDetails } = await import('../../../../../src/lib/academy/certificateDetails.server.mjs');
     const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
     const view = await loadSharedCertificate(supabase, token, { loadDetails: loadCertificateDetails });
-    if (!view) return { notFound: true };
-    return { props: { token, view } };
+    if (!view) return unavailable(res, 'missing');
+    return { props: { token, view, state: 'ok' } };
   } catch {
-    return { props: { token, view: null } };
+    return unavailable(res, 'error');
   }
 }
 
@@ -49,10 +61,13 @@ function dateLabel(iso) {
   return new Date(ms).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
-export default function SharedAcademyCertificate({ token, view }) {
+export default function SharedAcademyCertificate({ token = null, view = null, state = 'ok' }) {
   const name = view?.displayName || null;
   const graduated = dateLabel(view?.graduatedAt);
-  const title = name ? `${name} Graduated From The Smarter.Poker Poker Academy` : 'A Smarter.Poker Poker Academy Graduate';
+  const missing = state === 'missing';
+  const title = !view
+    ? 'Poker Academy Certificate'
+    : name ? `${name} Graduated From The Smarter.Poker Poker Academy` : 'A Smarter.Poker Poker Academy Graduate';
   const stats = view ? [
     { label: 'Capstone Score', value: view.capstoneScorePct != null ? `${view.capstoneScorePct}%` : 'Passed' },
     { label: 'Courses Passed', value: String(view.coursesPassedCount) },
@@ -64,8 +79,8 @@ export default function SharedAcademyCertificate({ token, view }) {
       <SEOHead
         title={`${title} - Smarter.Poker`}
         description="A Verified Certificate Of Completion For Course 1 Of The Free Smarter.Poker Zero-To-Hero Poker Academy."
-        canonical={`/hub/training/academy/certificate/${token}`}
-        ogImage={`/api/og/academy-certificate?share=${encodeURIComponent(token)}`}
+        canonical={view && token ? `/hub/training/academy/certificate/${token}` : '/hub/training/academy'}
+        ogImage={view && token ? `/api/og/academy-certificate?share=${encodeURIComponent(token)}` : undefined}
         noindex
       />
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
@@ -87,9 +102,11 @@ export default function SharedAcademyCertificate({ token, view }) {
               <p className={styles.issued}>Issued And Verified By Smarter.Poker.</p>
             </article>
           ) : (
-            <section className={`sd-panel ${styles.missing}`} role="status">
-              <h1 className={styles.title}>Certificate Unavailable</h1>
-              <p>The Certificate Could Not Be Checked Right Now. Please Try Again In A Moment.</p>
+            <section className={`sd-panel ${styles.missing}`} role="status" data-certificate-state={missing ? 'missing' : 'error'}>
+              <h1 className={styles.title}>{missing ? 'Certificate Not Found' : 'Certificate Unavailable'}</h1>
+              <p>{missing
+                ? 'This Certificate Link Does Not Open A Certificate. Ask The Graduate To Share It Again.'
+                : 'The Certificate Could Not Be Checked Right Now. Please Try Again In A Moment.'}</p>
             </section>
           )}
           <section className={`sd-panel ${styles.cta}`} aria-label="Start The Poker Academy">

@@ -125,7 +125,7 @@ export async function fetchVerifiedCertificateStats(origin, code, { fetchFn, tim
   }
 }
 
-const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{40,200}$/;
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{40,400}$/;
 
 /**
  * The public view behind a certificate share link, for the OpenGraph image

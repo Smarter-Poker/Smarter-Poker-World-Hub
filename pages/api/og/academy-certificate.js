@@ -904,7 +904,12 @@ export default async function handler(req) {
         width: 1200,
         height: 630,
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          // A share image whose record could not be read just now carries no
+          // name and no counts. It is kept for a minute, not a day, so one
+          // slow read does not become the link's preview until tomorrow.
+          'Cache-Control': shareToken && !shared
+            ? 'public, max-age=60, s-maxage=60'
+            : 'public, max-age=3600, s-maxage=86400',
         },
       }
     );

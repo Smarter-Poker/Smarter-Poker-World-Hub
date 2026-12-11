@@ -117,11 +117,19 @@ export default function GraduationCertificateCard({
   async function shareCertificate() {
     const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://smarter.poker';
     setShareBusy(true);
-    // The share page shows only the chosen name; if it cannot be made, the
-    // verify link is shared instead, as before.
-    const payload = (await createShareLinkPayload()) || buildCertificateSharePayload(certificate, origin);
+    // The share page shows only the chosen name. If the link cannot be made,
+    // the verify link is shared instead, but only when the graduate kept
+    // their profile name: the verify page prints the profile name and the
+    // certificate code, so it is never shared for someone who hid their name
+    // or typed a different one.
+    const keptProfileName = !hideName && shareName.trim() === String(certificate.recipientName || '').trim();
+    const payload = (await createShareLinkPayload()) || (keptProfileName ? buildCertificateSharePayload(certificate, origin) : null);
     setShareBusy(false);
-    if (!payload) return;
+    if (!payload) {
+      setShareState('');
+      setCopyError('Your Share Link Could Not Be Made. Please Try Again In A Moment.');
+      return;
+    }
     const result = await shareOrCopy(payload);
     if (result?.cancelled) return;
     if (result?.ok) {
@@ -278,7 +286,7 @@ export default function GraduationCertificateCard({
           {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
           <span>{copied ? 'Verification Link Copied' : 'Copy Verification Link'}</span>
         </button>}
-        {copyError && <span role="status">{copyError}</span>}
+        {copyError && !shareOpen && <span role="status">{copyError}</span>}
 
         {showStandaloneActions && <Link
           href={verifyPath}
@@ -516,6 +524,7 @@ export default function GraduationCertificateCard({
             {shareState ? <Check size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />}
             <span>{shareBusy ? 'Making Your Link' : shareState === 'shared' ? 'Certificate Shared' : shareState === 'copied' ? 'Certificate Link Copied' : 'Share My Certificate'}</span>
           </button>
+          {copyError && <span role="status" style={{ fontSize: 13, color: '#E2E8F0' }}>{copyError}</span>}
         </section>
       )}
     </div>

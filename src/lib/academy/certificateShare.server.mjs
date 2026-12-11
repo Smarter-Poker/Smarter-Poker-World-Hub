@@ -26,7 +26,9 @@ export { buildShareLinkPayload } from './certificateStats.mjs';
 export const SHARE_TOKEN_VERSION = 1;
 export const SHARE_NAME_MAX = 40;
 export const SHARE_PATH_PREFIX = '/hub/training/academy/certificate/';
-export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{40,200}$/;
+// 400 leaves room for the longest allowed name in any script (40 characters
+// of four bytes each seal to 302); 200 refused a 40 character Chinese name.
+export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{40,400}$/;
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/;
 const PURPOSE = 'smarter-poker:academy-certificate-share:v1';
 
@@ -45,13 +47,14 @@ function keyFrom(secret) {
  */
 export function cleanShareName(raw) {
   if (typeof raw !== 'string') return '';
-  return raw
+  const cleaned = raw
     .normalize('NFKC')
     .replace(/[^\p{L}\p{N} .'-]/gu, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, SHARE_NAME_MAX)
     .trim();
+  // Cut by whole characters, so a letter outside the basic plane is never
+  // split in half.
+  return Array.from(cleaned).slice(0, SHARE_NAME_MAX).join('').trim();
 }
 
 export function sealCertificateShare({ code, name } = {}, secret = shareSecret()) {

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import {
-  SHARE_PATH_PREFIX, SHARE_TOKEN_RE, certificateSharePath, cleanShareName, createCertificateShareHandler,
+  SHARE_NAME_MAX, SHARE_PATH_PREFIX, SHARE_TOKEN_RE, certificateSharePath, cleanShareName, createCertificateShareHandler,
   loadSharedCertificate, openCertificateShare, publicShareView, sealCertificateShare,
 } from '../src/lib/academy/certificateShare.server.mjs';
 import { buildShareLinkPayload, fetchSharedCertificateView } from '../src/lib/academy/certificateStats.mjs';
@@ -151,17 +151,36 @@ test('the Open Graph image reads the share view from the API and trusts no URL p
   const og = read('pages/api/og/academy-certificate.js');
   assert.match(og, /fetchSharedCertificateView\(url\.origin, shareToken, \{ fetchFn: globalThis\.fetch \}\)/);
   assert.match(og, /const code = shared \? '' : sanitizeCertificateCode/, 'a share image never prints a code');
+  assert.match(og, /'Cache-Control': shareToken && !shared\n\s+\? 'public, max-age=60, s-maxage=60'/, 'an unread share image is not cached for a day');
   assert.match(og, /const graduateName = shared\n\s+\? cleanText\(verified\.recipientName, 40, 'Academy Graduate'\)/, 'nor a name from the URL');
+});
+
+test('the longest allowed name in any script still makes a link that opens', () => {
+  for (const name of ['\u738b'.repeat(SHARE_NAME_MAX), '\u00e9'.repeat(SHARE_NAME_MAX), 'W'.repeat(SHARE_NAME_MAX), '\u{20000}'.repeat(SHARE_NAME_MAX + 5)]) {
+    const token = sealCertificateShare({ code: CODE, name }, SECRET);
+    assert.match(token, SHARE_TOKEN_RE, `a ${[...cleanShareName(name)].length} character name fits the link`);
+    assert.deepEqual(openCertificateShare(token, SECRET), { code: CODE, name: cleanShareName(name) });
+    assert.ok([...cleanShareName(name)].length <= SHARE_NAME_MAX);
+    assert.doesNotMatch(cleanShareName(name), /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/, 'no half character');
+  }
 });
 
 test('the share page is server-rendered, noindex, and names its image', () => {
   const page = read('pages/hub/training/academy/certificate/[token].js');
   assert.match(page, /export async function getServerSideProps/);
   assert.match(page, /loadSharedCertificate\(supabase, token, \{ loadDetails: loadCertificateDetails \}\)/);
-  assert.match(page, /ogImage=\{`\/api\/og\/academy-certificate\?share=\$\{encodeURIComponent\(token\)\}`\}/);
+  assert.match(page, /ogImage=\{view && token \? `\/api\/og\/academy-certificate\?share=\$\{encodeURIComponent\(token\)\}` : undefined\}/);
+  assert.match(page, /canonical=\{view && token \? `\/hub\/training\/academy\/certificate\/\$\{token\}` : '\/hub\/training\/academy'\}/, 'a link that does not open never echoes its path into the page');
   assert.match(page, /\n\s+noindex\n/);
   assert.match(page, /'X-Robots-Tag', 'noindex, nofollow'/);
-  assert.match(page, /if \(!SHARE_TOKEN_RE\.test\(token\)\) return \{ notFound: true \};/);
+  // A link that does not open keeps the Academy shell and the Training footer
+  // (Next's bare 404 page has neither) and still answers 404, or 503 when the
+  // record could not be read. The footer contract in
+  // e2e/global-footer-visual.spec.ts visits this route with a sample token.
+  assert.match(page, /if \(!SHARE_TOKEN_RE\.test\(token\)\) return unavailable\(res, 'missing'\);/);
+  assert.match(page, /if \(!view\) return unavailable\(res, 'missing'\);/);
+  assert.match(page, /res\.statusCode = state === 'missing' \? 404 : 503;/);
+  assert.doesNotMatch(page, /notFound: true/);
   assert.doesNotMatch(page, /certificate_code|recipientName|\.code\b/, 'the page never sees the code or profile name');
   const css = read('src/components/training/academy/AcademyCertificateShare.module.css');
   for (const r of css.matchAll(/border-radius:\s*(\d+)px/g)) assert.ok(Number(r[1]) <= 8, r[0]);
@@ -173,7 +192,11 @@ test('the certificate card asks which name to show, shares the link, and falls b
   const card = read('src/components/training/academy/GraduationCertificateCard.jsx');
   assert.match(card, /onClick=\{\(\) => setShareOpen\(\(open\) => !open\)\}/);
   assert.match(card, /authedFetch\('\/api\/training\/academy\/certificate-share', \{\n\s+method: 'POST',\n\s+body: JSON\.stringify\(\{ displayName: hideName \? '' : shareName \}\),/);
-  assert.match(card, /\(await createShareLinkPayload\(\)\) \|\| buildCertificateSharePayload\(certificate, origin\)/);
+  // The verify page prints the profile name and the code, so it is the
+  // fallback only for a graduate who kept their profile name.
+  assert.match(card, /const keptProfileName = !hideName && shareName\.trim\(\) === String\(certificate\.recipientName \|\| ''\)\.trim\(\);/);
+  assert.match(card, /\(await createShareLinkPayload\(\)\) \|\| \(keptProfileName \? buildCertificateSharePayload\(certificate, origin\) : null\)/);
+  assert.match(card, /Your Share Link Could Not Be Made\. Please Try Again In A Moment\./);
   assert.match(card, /shareOrCopy\(payload\)/, 'Web Share API first, copy-link fallback');
   assert.match(card, /Do Not Show A Name/);
   assert.match(card, /maxLength=\{40\}/);
