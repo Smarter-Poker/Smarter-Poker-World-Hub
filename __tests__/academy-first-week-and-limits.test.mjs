@@ -388,17 +388,22 @@ test('coaching has its own read of the caller\'s hands, and no hands or an unrea
 
 test('the hands function returns no cards, is service-role only, and the reward row is 5 a day, never chips', () => {
   const sql = read('supabase/migrations/20261211160100_academy_first_week_at_the_tables.sql');
-  assert.match(sql, /REVOKE ALL ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+FROM PUBLIC, anon, authenticated, service_role;/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+TO service_role;/);
-  assert.match(sql, /SECURITY INVOKER\s+SET search_path = ''/);
-  const body = sql.slice(sql.indexOf('CREATE FUNCTION public.academy_recent_holdem_hands'), sql.indexOf('REVOKE ALL ON FUNCTION'));
+  const hands = read('supabase/migrations/20261211160200_academy_recent_holdem_hands.sql');
+  // The live-table DDL guard refuses table DDL in a message that names a live table:
+  // the table file names none, and the function file holds no table statement.
+  assert.doesNotMatch(sql, /hand_history/);
+  assert.doesNotMatch(hands, /^\s*(CREATE|ALTER|DROP)\s+(TABLE|INDEX|POLICY|TRIGGER)/im);
+  assert.match(hands, /REVOKE ALL ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(hands, /GRANT EXECUTE ON FUNCTION public\.academy_recent_holdem_hands\(uuid, timestamptz, integer\)\s+TO service_role;/);
+  assert.match(hands, /SECURITY INVOKER\s+SET search_path = ''/);
+  const body = hands.slice(hands.indexOf('CREATE FUNCTION public.academy_recent_holdem_hands'), hands.indexOf('REVOKE ALL ON FUNCTION'));
   assert.doesNotMatch(body, /hole_cards|community_cards|board|showdown|cards|username/i, 'no card and no name leaves the database');
   assert.match(body, /'dead', COALESCE\(a\.item -> 'dead'/);
   assert.match(sql, /UNIQUE \(user_id, completed_on\)/);
   assert.match(sql, /REVOKE ALL ON TABLE public\.academy_first_week_days FROM PUBLIC, anon, authenticated, service_role;/);
   assert.match(sql, /GRANT SELECT, INSERT ON TABLE public\.academy_first_week_days TO service_role;/);
   assert.match(sql, /\('academy_first_week_day', 5, 1, false, false, 'training', true\);/);
-  assert.doesNotMatch(sql, /is_horse|has_human/, 'horses are players: no hand is filtered out');
+  assert.doesNotMatch(sql + hands, /is_horse|has_human/, 'horses are players: no hand is filtered out');
   const statements = sql.split('\n').filter((line) => !line.trimStart().startsWith('--')).join('\n');
   assert.doesNotMatch(statements, /chip|wallet|balance/i, 'the plan pays Diamonds through the catalog, never chips');
   const limits = read('supabase/migrations/20261211160000_academy_play_within_limits.sql');

@@ -20,7 +20,8 @@
  *   rules: src/content/academy/firstWeekPlan.mjs.
  *
  * Coaching reads the graduate's recent Club Arena Hold'em hands through the
- * read-only service-role function public.academy_recent_holdem_hands and
+ * read-only service-role function public.academy_recent_holdem_hands
+ * (migration 20261211160200) and
  * src/lib/academy/sessionCoaching.mjs. If the hands cannot be read, the plan
  * still works and says so.
  * ===========================================================================
