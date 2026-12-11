@@ -122,6 +122,11 @@ export default function AdminAcademyAnalyticsPage() {
   const lessonFunnel = Array.isArray(learningReport?.lessonFunnel) ? learningReport.lessonFunnel : [];
   const missed = learningReport?.missedQuestions || null;
   const missedQuestions = Array.isArray(missed?.questions) ? missed.questions : [];
+  const signupFunnel = Array.isArray(data?.funnel?.steps) ? data.funnel.steps : [];
+  const wrongAnswers = data?.confusingPages?.wrongAnswers || null;
+  const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
+  const stopReport = data?.confusingPages?.stops || null;
+  const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
   const biggestStops = lessonFunnel
     .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
     .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
@@ -280,6 +285,122 @@ export default function AdminAcademyAnalyticsPage() {
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* Signup To Graduate Funnel */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Signup To Graduate Funnel">
+              <h2 style={S.h2}>Signup To Graduate Funnel ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Accounts Created In This Range, Followed To Today. Chapters Count A Passed Chapter Quiz; Course 1 Counts Graduation;
+                Course 2 Counts Any Saved Course 2 Lesson And A Passed Course 2 Final. Step Is This Row Over The Row Above.
+              </p>
+              {signupFunnel.length === 0 ? (
+                <p style={S.emptyText}>The Signup Funnel Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Signup To Graduate Funnel Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Step</th>
+                        <th style={S.thRight}>Learners</th>
+                        <th style={S.thRight}>Step</th>
+                        <th style={S.thRight}>Of Signups</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {signupFunnel.map((step) => (
+                        <tr key={step.key} data-funnel-step={step.key}>
+                          <td style={S.td}><div style={S.cellPrimary}>{step.label}</div></td>
+                          <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
+                          <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Most Confusing Pages: First-Answer Wrong Rate */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most Confusing Pages By Wrong Answers">
+              <h2 style={S.h2}>Most Confusing Pages: Wrong Answers ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                The First Answer To Each Reader Page Question Or Activity, From Anonymous Reader Telemetry. A Page Needs
+                {' '}{countLabel(wrongAnswers?.minAnswers || 10, 'Answer')} Before It Is Ranked
+                {wrongAnswers?.belowSampleCount > 0 ? `; ${countLabel(wrongAnswers.belowSampleCount, 'Page')} Below That Are Left Out` : ''}.
+              </p>
+              {wrongAnswerPages.length === 0 ? (
+                <p style={S.emptyText}>No Reader Page Has Enough Answers In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most Confusing Pages By Wrong Answers Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page</th>
+                        <th style={S.thRight}>Views</th>
+                        <th style={S.thRight}>Answers</th>
+                        <th style={S.thRight}>Wrong First Try</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {wrongAnswerPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{row.lessonTitle} · Page {row.page}{row.pageCount ? ` Of ${row.pageCount}` : ''}</div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.views).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.answers).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#FCA5A5', fontWeight: 800 }}>{row.wrongRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Most Confusing Pages: Where Learners Stop And Do Not Return */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most Confusing Pages By Stops">
+              <h2 style={S.h2}>Most Confusing Pages: Last Page Before Leaving</h2>
+              <p style={S.sectionNote}>
+                All Learners To Date. A Learner Whose Latest Lesson Record Is {countLabel(stopReport?.stopAfterDays || 7, 'Day')} Old Or More
+                Has Stopped On That Page; Learners Who Finished That Course Are Not Counted. Rate Is Stops Over Learners Who Reached The Page,
+                With At Least {countLabel(stopReport?.minReached || 5, 'Learner')} Reaching It.
+                {stopReport ? ` ${countLabel(stopReport.stoppedLearners, 'Learner')} Stopped Of ${countLabel(stopReport.learnersWithProgress, 'Learner')} With Progress.` : ''}
+              </p>
+              {stopPages.length === 0 ? (
+                <p style={S.emptyText}>No Reader Page Has Enough Learners To Rank Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most Confusing Pages By Stops Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page</th>
+                        <th style={S.thRight}>Reached</th>
+                        <th style={S.thRight}>Stopped</th>
+                        <th style={S.thRight}>Stop Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stopPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>
+                              {row.lessonTitle} · {row.endOfLesson ? 'After The Last Page' : `Page ${row.page}${row.pageCount ? ` Of ${row.pageCount}` : ''}`}
+                            </div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.stopped).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#F87171', fontWeight: 800 }}>{row.stopRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
 
             {/* Owner Learning Report: Where Learners Stop */}

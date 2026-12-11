@@ -1515,6 +1515,7 @@ import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
 import './inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs';
 import './cors-wildcards-are-public-and-credential-free.law.test.mjs';
 import './no-inline-event-handler-attributes.law.test.mjs';
+import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
