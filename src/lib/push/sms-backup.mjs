@@ -79,6 +79,7 @@ export async function dispatchNoticeSmsBackups(supabase, {
         const { data: prefRows, error: prefError } = await supabase
             .from('notification_preferences')
             .select('user_id, mute_all, sms_enabled, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz')
+            // in-list: bounded by CANDIDATE_LIMIT (50) recipients per pass
             .in('user_id', ids);
         if (prefError || !Array.isArray(prefRows)) {
             summary.errors.push('preferences_unavailable');
