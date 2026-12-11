@@ -127,6 +127,7 @@ export default function AdminAcademyAnalyticsPage() {
   const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
   const stopReport = data?.confusingPages?.stops || null;
   const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
+  const entryVariants = Array.isArray(data?.entryExperiment?.variants) ? data.entryExperiment.variants : [];
   const biggestStops = lessonFunnel
     .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
     .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
@@ -314,6 +315,46 @@ export default function AdminAcademyAnalyticsPage() {
                           <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
                           <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
                           <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Academy Entry First-Screen A/B Test */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Academy Entry A/B Test">
+              <h2 style={S.h2}>Academy Entry A/B Test ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Visitors With No Lesson Progress See One Of Two First Screens, Kept Per Browser. Lesson Names The First Lesson;
+                Promise Describes The Free Course. Start Rate Is Visitors Who Pressed Start Over Visitors Shown That Screen, Once Each.
+                Paid Means The First Visit Came From A Paid Campaign.
+              </p>
+              {entryVariants.length === 0 ? (
+                <p style={S.emptyText}>The Entry Test Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Academy Entry A/B Test Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Screen</th>
+                        <th style={S.thRight}>Shown</th>
+                        <th style={S.thRight}>Started</th>
+                        <th style={S.thRight}>Start Rate</th>
+                        <th style={S.thRight}>Organic</th>
+                        <th style={S.thRight}>Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entryVariants.map((row) => (
+                        <tr key={row.variant} data-entry-variant={row.variant}>
+                          <td style={S.td}><div style={S.cellPrimary}>{row.name}</div><div style={S.cellSub}>Variant {row.variant.toUpperCase()}</div></td>
+                          <td style={S.tdRight}>{Number(row.exposures).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.starts).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, fontWeight: 800 }}>{row.startRatePct}%</td>
+                          <td style={S.tdRight}>{row.organic.starts}/{row.organic.exposures} ({row.organic.startRatePct}%)</td>
+                          <td style={S.tdRight}>{row.paid.starts}/{row.paid.exposures} ({row.paid.startRatePct}%)</td>
                         </tr>
                       ))}
                     </tbody>

@@ -43,6 +43,10 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'placement_start',
   'placement_complete',
   'video_watched',
+  // Academy entry first-screen A/B test (src/lib/academy/entryExperiment.mjs):
+  // result entry-<a|b>[-paid] only.
+  'academy_entry_exposure',
+  'academy_entry_start',
   // Reader page views and first answers (src/lib/academy/readerTelemetry.mjs):
   // result 'page-<n>' or 'page-<n>-correct|incorrect', lessonId only.
   'reader_page_view',

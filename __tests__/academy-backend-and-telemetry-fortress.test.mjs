@@ -71,6 +71,7 @@ import * as recentStudyFocusMod from '../src/lib/academy/recentStudyFocus.mjs';
 import * as assessmentAttemptMod from '../src/lib/academy/assessmentAttempt.server.mjs';
 import * as rewardLedgerMod from '../src/lib/academy/academyRewardLedger.server.mjs';
 import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
+import * as entryExperimentMod from '../src/lib/academy/entryExperiment.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -112,6 +113,7 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('assessmentAttempt.server')) return assessmentAttemptMod;
     if (specifier.includes('academyRewardLedger.server')) return rewardLedgerMod;
     if (specifier.includes('academyFunnelReport.server')) return funnelReportMod;
+    if (specifier.includes('entryExperiment')) return entryExperimentMod;
     if (specifier.includes('courseLabResult')) return courseLabResultMod;
     if (specifier === './progress' || specifier === './progress.js') {
       return loadNextApiModule('pages/api/training/academy/progress.js');

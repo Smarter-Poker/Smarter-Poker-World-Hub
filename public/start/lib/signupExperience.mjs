@@ -12,16 +12,34 @@ export const PAID_SIGNUP_NEXT = '/hub/training';
 export const ACADEMY_SIGNUP_NEXT = '/hub/training/academy?welcome=signup';
 export const ACADEMY_SIGNUP_SKIP = '/hub';
 
+// Paid traffic for a training or learn campaign starts the Poker Academy
+// (2026-12-11). Same rule as src/lib/academy/paidAcademyEntry.mjs, kept
+// inline because this file is also served import-free from public/start/lib;
+// __tests__/academy-paid-entry.test.mjs proves the two agree.
+const PAID_MEDIUMS = ['cpc', 'ppc', 'paid', 'paid_search', 'paid_social', 'display', 'banner', 'cpm', 'ad', 'ads', 'sponsored', 'affiliate'];
+const TRAINING_CAMPAIGN_RE = /train|learn|academy|lesson|course|beginner|school/i;
+
+export function firstTouchIsPaidTraining(firstTouch) {
+    if (!firstTouch || typeof firstTouch !== 'object') return false;
+    const medium = String(firstTouch.utm_medium || firstTouch.acquisition_utm_medium || '').trim().toLowerCase();
+    const campaign = String(firstTouch.utm_campaign || firstTouch.acquisition_utm_campaign || '').trim();
+    const gclid = String(firstTouch.gclid || firstTouch.acquisition_gclid || '').trim();
+    const paid = PAID_MEDIUMS.includes(medium) || gclid.length > 0;
+    return paid && campaign.length > 0 && campaign.length <= 128 && TRAINING_CAMPAIGN_RE.test(campaign);
+}
+
 /**
  * Where a finished signup continues after the verify-phone welcome step.
  * A club invite wins, then an explicit redirect, then paid first-touch
- * traffic, then a referral flow (a friend, arena or club referral code, a
- * promo or Reddit offer) keeps the club lobby it always had. Every other
- * brand-new player starts the Poker Academy.
+ * traffic (a training or learn campaign starts the Poker Academy; any other
+ * paid campaign keeps the Training hub), then a referral flow (a friend,
+ * arena or club referral code, a promo or Reddit offer) keeps the club lobby
+ * it always had. Every other brand-new player starts the Poker Academy.
  */
 export function defaultSignupNext({ firstTouch, invitePath, redirect, referral } = {}) {
     if (typeof invitePath === 'string' && invitePath) return invitePath;
     if (typeof redirect === 'string' && redirect) return redirect;
+    if (firstTouchIsPaidTraining(firstTouch)) return ACADEMY_SIGNUP_NEXT;
     const medium = firstTouch && (firstTouch.utm_medium || firstTouch.acquisition_utm_medium);
     if (medium === 'paid') return PAID_SIGNUP_NEXT;
     if (referral) return CLUB_LOBBY_NEXT;

@@ -21,6 +21,7 @@ import ts from 'typescript';
 import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as questionBankMod from '../src/content/academy/questionBank.server.js';
 import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
+import * as entryExperimentMod from '../src/lib/academy/entryExperiment.mjs';
 import {
   RECENT_LESSONS_LABEL,
   countRecentItems,
@@ -68,6 +69,7 @@ function loadAdminApi(overrides = {}) {
     if (spec.includes('curriculum')) return curriculumMod;
     if (spec.includes('questionBank.server')) return questionBankMod;
     if (spec.includes('academyFunnelReport.server')) return funnelReportMod;
+    if (spec.includes('entryExperiment')) return entryExperimentMod;
     if (spec.includes('adminSecondFactor')) return { withAdminSecondFactor: (h) => h };
     if (spec.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };

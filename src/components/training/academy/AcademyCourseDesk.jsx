@@ -1,11 +1,15 @@
 import { academyNavigationTitle, academyAssessmentTitle } from '../../../content/academy/es/navigation.mjs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
 import { ACADEMY_PHASES, ALL_LESSONS } from '../../../content/academy/curriculum';
 import { CHAPTER_NAMES } from '../../../lib/academy/courseContinuation.mjs';
 import { ACADEMY_SIGNUP_SKIP } from '../../../lib/signupExperience.mjs';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import {
+  ENTRY_EXPOSURE_EVENT, ENTRY_START_EVENT, assignEntryVariant, entryAudience, entryFacts, recordEntryStep,
+} from '../../../lib/academy/entryExperiment.mjs';
 import styles from './AcademyCourseDesk.module.css';
 
 function lessonPath(lesson) {
@@ -30,6 +34,30 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
   const unknownProgress = signedIn && (courseTransferPending || (isFirstLesson && (!hasProgress || loading || readingPlacePending)));
   const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
   const currentPhase = lesson?.phaseId || `phase-${highestUnlockedPhase}`;
+  // First-screen A/B test for a visitor with no lesson progress yet
+  // (src/lib/academy/entryExperiment.mjs). Sticky per visitor; both headline
+  // blocks share one grid cell, so the card never changes height.
+  const enrolled = Boolean(lesson) && isFirstLesson && !unknownProgress;
+  const [entry, setEntry] = useState(null);
+  useEffect(() => {
+    if (!enrolled) return undefined;
+    let live = true;
+    const assigned = assignEntryVariant();
+    import('../../../lib/acquisition/firstTouch.mjs')
+      .then((mod) => (typeof mod.firstTouchMetadata === 'function' ? mod.firstTouchMetadata() : null))
+      .catch(() => null)
+      .then((firstTouch) => {
+        if (!live) return;
+        const audience = entryAudience(firstTouch);
+        setEntry({ variant: assigned.variant, audience });
+        if (assigned.persisted) recordEntryStep(ENTRY_EXPOSURE_EVENT, { record: recordAcademyFunnelEvent, audience });
+      });
+    return () => { live = false; };
+  }, [enrolled]);
+  const facts = entryFacts({ lessons: ALL_LESSONS, chapters: ACADEMY_PHASES.length, firstLessonMinutes: lesson?.durationMin });
+  const startPressed = () => {
+    if (enrolled && entry) recordEntryStep(ENTRY_START_EVENT, { record: recordAcademyFunnelEvent, audience: entry.audience });
+  };
 
   function openPage(event) {
     event.preventDefault();
@@ -48,13 +76,27 @@ export default function AcademyCourseDesk({ lang = 'en', signupWelcome = false, 
           <h2 id="academy-start" role="status">{loading || readingPlacePending ? 'Loading Your Progress…' : 'Progress Unavailable'}</h2>
           {!loading && !readingPlacePending && <button type="button" className={`sd-button ${styles.start}`} onClick={onRetry}>Retry Progress</button>}
         </> : <>
+        {enrolled ? <div className={styles.entryStack} data-academy-entry={entry?.variant || 'pending'}>
+          <div className={styles.entryVariant} data-entry-variant="a" data-active={entry?.variant === 'a' ? 'true' : 'false'} aria-hidden={entry?.variant === 'a' ? undefined : 'true'}>
+            <div className={styles.kicker}>Your First Lesson</div>
+            <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>
+            <h2 id={entry?.variant === 'b' ? undefined : 'academy-start'}>{academyNavigationTitle(lang, lesson.id, lesson.title)}</h2>
+            <p className={styles.location}>Page {page} Of {ALL_LESSONS.length} · {facts.firstLessonMinutes} Min</p>
+          </div>
+          <div className={styles.entryVariant} data-entry-variant="b" data-active={entry?.variant === 'b' ? 'true' : 'false'} aria-hidden={entry?.variant === 'b' ? undefined : 'true'}>
+            <div className={styles.kicker}>Free Poker Academy</div>
+            <h2 id={entry?.variant === 'b' ? 'academy-start' : undefined}>Learn Poker From Your First Hand</h2>
+            <p className={styles.location}>{facts.lessonCount} Short Lessons In {facts.chapterCount} Chapters. Lesson 1 Takes About {facts.firstLessonMinutes} Minutes.</p>
+          </div>
+        </div> : <>
         <div className={styles.kicker}>{isFirstLesson ? 'Your First Lesson' : 'Your Place In The Course'}</div>
         {lesson && <div className={styles.chapterLabel}>Chapter {lesson.phaseNumber} · {academyNavigationTitle(lang, lesson.phaseId, CHAPTER_NAMES[lesson.phaseNumber - 1])}</div>}
         <h2 id="academy-start">{lesson ? academyNavigationTitle(lang, lesson.id, lesson.title) : academyAssessmentTitle(lang, courseOrder.next.kind, courseOrder.next.id, continuation.title)}</h2>
         {page > 0
           ? <p className={styles.location}>Page {page} Of {ALL_LESSONS.length}{isFirstLesson && ` · ${lesson.durationMin || 4} Min`}</p>
           : <p className={styles.location}>{continuation.copy}</p>}
-        <Link href={continuation.href} prefetch={false} className={`sd-button sd-primary ${styles.start}`}>
+        </>}
+        <Link href={continuation.href} prefetch={false} onClick={startPressed} className={`sd-button sd-primary ${styles.start}`}>
           {continuation.label} <ArrowRight size={20} aria-hidden="true" />
         </Link>
         </>}

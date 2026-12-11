@@ -18,6 +18,10 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
   'seo_micro_try',
   'placement_start',
   'placement_complete',
+  // Academy entry first-screen A/B test (entryExperiment.mjs): result
+  // entry-<a|b>[-paid], once per visitor each.
+  'academy_entry_exposure',
+  'academy_entry_start',
   // Reader page views and first answers (readerTelemetry.mjs), for the admin
   // Most Confusing Pages report. The page number rides in result.
   'reader_page_view',
@@ -41,7 +45,7 @@ const STRUCTURAL_FIELDS = {
   courseId: /^course-[1-5]-[1-4]$/,
   lessonId: /^(?:lesson-[1-5]-[1-4]-[1-5]|lesson-c2-[a-d]-[1-5])$/,
   questionId: /^(?:phase-[1-5]|course-[1-5]-[1-4]|capstone|placement)$/,
-  result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct|page-[1-9]\d?(?:-(?:correct|incorrect))?)$/,
+  result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct|page-[1-9]\d?(?:-(?:correct|incorrect))?|entry-[ab](?:-paid)?)$/,
 };
 
 function safePayload(input) {

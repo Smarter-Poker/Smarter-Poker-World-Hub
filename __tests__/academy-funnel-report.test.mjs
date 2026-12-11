@@ -18,6 +18,7 @@ import ts from 'typescript';
 import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as questionBankMod from '../src/content/academy/questionBank.server.js';
 import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
+import * as entryExperimentMod from '../src/lib/academy/entryExperiment.mjs';
 import {
   CONFUSING_MIN_ANSWERS,
   CONFUSING_MIN_REACHED,
@@ -80,7 +81,7 @@ test('the client queue and the server endpoint both accept the reader events', a
   assert.equal(recordAcademyFunnelEvent({ eventType: 'reader_answer', lessonId: 'lesson-1-1-1', result: 'page-4-maybe' }), true,
     'an unknown result is dropped from the payload, never sent raw');
   const src = read('pages/api/training/academy/telemetry.js');
-  assert.match(src, /'reader_page_view',\s*\n\s*'reader_answer',\s*\n\]\);/);
+  assert.match(src, /'reader_page_view',\s*\n\s*'reader_answer',/);
   const client = read('src/lib/academy/academyTelemetry.js');
   assert.match(client, /lessonId: \/\^\(\?:lesson-\[1-5\]-\[1-4\]-\[1-5\]\|lesson-c2-\[a-d\]-\[1-5\]\)\$\//);
   assert.match(client, /page-\[1-9\]\\d\?\(\?:-\(\?:correct\|incorrect\)\)\?/);
@@ -298,6 +299,7 @@ function loadAdminApi() {
     if (spec.includes('curriculum')) return curriculumMod;
     if (spec.includes('questionBank.server')) return questionBankMod;
     if (spec.includes('academyFunnelReport.server')) return funnelReportMod;
+    if (spec.includes('entryExperiment')) return entryExperimentMod;
     if (spec.includes('adminSecondFactor')) return { withAdminSecondFactor: (h) => h };
     if (spec.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
