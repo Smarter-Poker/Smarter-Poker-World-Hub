@@ -256,6 +256,9 @@ export default function BestPokerPlayersPage() {
         <section aria-label="Next Study Steps" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Study Like The Pros Free On Smarter.Poker</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
+            <li><Link href="/learn/most-wsop-bracelets" style={{ color: '#38bdf8' }}>Most WSOP Bracelets Of All Time (Complete Leaderboard)</Link></li>
+            <li><Link href="/learn/best-cash-game-poker-players" style={{ color: '#38bdf8' }}>Best Cash Game Poker Players Of All Time</Link></li>
+            <li><Link href="/learn/best-tournament-poker-players" style={{ color: '#38bdf8' }}>Best Tournament Poker Players Of All Time</Link></li>
             <li><Link href="/hub/video-library/players" style={{ color: '#38bdf8' }}>Browse All Pro Poker Player Video Profiles</Link></li>
             <li><Link href="/hub/poker-academy" style={{ color: '#38bdf8' }}>Zero-To-Hero Poker Academy (100% Free Interactive Course)</Link></li>
             <li><Link href="/hub/poker-academy/lessons" style={{ color: '#38bdf8' }}>How To Play Poker: 20 Free Beginner Lessons</Link></li>
