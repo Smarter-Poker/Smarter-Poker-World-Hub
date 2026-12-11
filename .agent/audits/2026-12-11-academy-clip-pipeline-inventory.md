@@ -137,4 +137,8 @@ The audit read every legacy clip against its page and judged it a match, so the 
 
 ## Render record
 
-RENDER_RECORD
+The 54 clips were recorded (Kokoro-82M, voice af_heart) and rendered on a GitHub runner by `academy-course1-clips.yml`, started by the pull request itself (the `pull_request` trigger on the script paths, as in PR #3900), run 48849908599, which committed them to PR #3937 as `bb7ac1c6`. Narration took about 8 minutes and rendering about 13.
+
+Checked on the committed files: all 54 decode, carry an AAC narration track, have captions equal to their script, end their last caption inside the clip, and state their real length (15 to 41 seconds). Stills were pulled from the committed MP4s (`ffmpeg -ss` before `-i`) for `deal-to-pot` (blinds, calls, 6-chip pot; showdown aces over fives and sevens), `chips-and-side-pots` (all-in 10 and 30 against 50; main pot 30, side pot 40, 20 back), `price-a-draw` (bet 20 into 20, pot 40, 20 / 60 = 33.3% against 24%), `best-five` (queen over jack), `stack-to-pot-ratio-commitment` (40 behind, pot 20, SPR 2) and the card clip `three-kind`, and each matches its script.
+
+An earlier run, 48845092491, rendered the same clips but committed nothing because one new test assertion was wrong (it took a Spanish track with no accented letter for English); the assertion was corrected.
