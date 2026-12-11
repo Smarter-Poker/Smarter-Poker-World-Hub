@@ -74,6 +74,8 @@ function homeGamesLocationFixture(saved = {}) {
       if (specifier.endsWith('/authUtils')) return { getAccessToken: () => null };
       if (specifier.endsWith('/hubPageSchema')) return { hubProductSchema: () => ({}) };
       if (specifier.endsWith('/locationUtils')) return { US_STATES_BY_CODE: { TX: 'Texas', IL: 'Illinois' } };
+      if (specifier.endsWith('/useDistanceUnit')) return { __esModule: true, default: () => 'mi' };
+      if (specifier.endsWith('/constants.mjs')) return { formatRadiusOption: (mi, u) => (u === 'km' ? `${Math.round(mi * 1.60934)} km` : `${mi} mi`) };
       if (specifier.endsWith('/urls')) return { homeGameUrl: () => '/home-game' };
       if (specifier.endsWith('/pokerNearMeFavorites')) return { getVenueFavorites: async () => [], addVenueFavorite() {}, removeVenueFavorite() {} };
       if (specifier.endsWith('/VenueMap')) return { MapErrorBoundary: ({ children }) => children };
