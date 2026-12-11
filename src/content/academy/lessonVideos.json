@@ -5,7 +5,7 @@
     "topics": [
       "meet-the-cards"
     ],
-    "seconds": 44,
+    "seconds": 40,
     "transcript": [
       "A Deck Has Fifty-Two Cards.",
       "There Are Thirteen Ranks, From Two Up To Ace, In Each Of Four Suits.",
@@ -26,7 +26,7 @@
       "find-button-and-blinds",
       "follow-the-deal"
     ],
-    "seconds": 46,
+    "seconds": 41,
     "transcript": [
       "A Round Disc Called The Dealer Button Marks The Dealer's Seat.",
       "The Next Two Seats Clockwise Post Forced Bets Called Blinds.",
@@ -66,7 +66,7 @@
       "best-five-cards",
       "break-a-tie"
     ],
-    "seconds": 46,
+    "seconds": 40,
     "transcript": [
       "At Showdown You Can Use Seven Cards: Your Two Private Cards And The Five On The Board.",
       "Only Your Best Five Count. On King, King, Seven, Five, Two, Ace-Queen Faces Ace-Jack.",
@@ -103,7 +103,7 @@
       "read-a-stack",
       "what-all-in-means"
     ],
-    "seconds": 40,
+    "seconds": 38,
     "transcript": [
       "Check The Value Printed On Each Chip, Because Colors Differ Between Rooms.",
       "Here White Is One, Red Is Five, And Green Is Twenty-Five.",
@@ -123,7 +123,7 @@
       "stronger-hands",
       "where-an-ace-fits"
     ],
-    "seconds": 40,
+    "seconds": 35,
     "transcript": [
       "At Showdown Compare The Hands From Weakest To Strongest.",
       "High Card, One Pair, Two Pair, Three Of A Kind, Straight, Flush.",
@@ -167,14 +167,15 @@
       "describe-the-board",
       "table-talk"
     ],
-    "seconds": 27,
+    "seconds": 31,
     "transcript": [
-      "Suited Hands End With Lowercase “s”, Offsuit With “o”. Calling The Blind Is A",
-      "Limp, Raising First Is An Open, And Re-Raising Is A Three-Bet.",
-      "King-Seven-Two Rainbow Is Dry With Few Draws. Jack-Ten-Eight With Two Hearts",
-      "Is Wet. Betting As The Preflop Raiser Is A Continuation Bet.",
-      "Mucking Means Folding Face-Down Without Showing. A Cooler Is Two Monster",
-      "Hands Colliding Where Losing Chips Was Unavoidable."
+      "Suited Hands End With A Lowercase “s”, And Offsuit Hands With A Lowercase “o”.",
+      "Calling The Blind Is A Limp. Raising First Is An Open. Re-Raising Is A Three-Bet.",
+      "King-Seven-Two Rainbow Is Dry, With Few Draws.",
+      "Jack-Ten-Eight With Two Hearts Is Wet, With Many Draws.",
+      "Betting As The Preflop Raiser Is A Continuation Bet.",
+      "Mucking Means Folding Face-Down Without Showing.",
+      "A Cooler Is Two Monster Hands Colliding, Where Losing Chips Was Unavoidable."
     ]
   },
   {
@@ -191,7 +192,7 @@
       "join-a-live-table",
       "rehearse-first-session"
     ],
-    "seconds": 43,
+    "seconds": 37,
     "transcript": [
       "Before You Go, Check The Game Is No-Limit Hold'em, Know The Buy-In, And Bring Photo ID.",
       "Give Your Name At The Desk, Buy Chips At The Cage, And Wait For The Big Blind.",
@@ -235,15 +236,15 @@
       "price-of-a-call",
       "beyond-one-result"
     ],
-    "seconds": 28,
+    "seconds": 33,
     "transcript": [
-      "You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts. Nine",
-      "Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.",
-      "Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip",
-      "Final Pot. Twenty Divided By Sixty Requires Thirty-Three Point Three Percent",
-      "Equity.",
-      "Because Twenty-Six Percent Equity Is Below The Thirty-Three Percent Price,",
-      "Folding Saves Chips Long Term. Discipline Beats Chasing Bad Prices."
+      "You Hold Ace-Five Of Hearts On King-Nine-Three-Two With Two Hearts.",
+      "Nine Remaining Hearts Plus Three Non-Heart Fours Give Twelve Clean Outs.",
+      "With One Card To Come, Twelve Outs Times Two Is About Twenty-Four Percent.",
+      "Facing A Twenty-Chip Bet Into Twenty, Calling Twenty Builds A Sixty-Chip Final Pot.",
+      "Twenty Divided By Sixty Means The Price Is Thirty-Three Point Three Percent.",
+      "Twenty-Four Percent Is Below That Price, So Folding Saves Chips In The Long Term.",
+      "Discipline Beats Chasing Bad Prices."
     ]
   },
   {
@@ -256,7 +257,7 @@
       "second-best-pair",
       "fold-and-wait"
     ],
-    "seconds": 34,
+    "seconds": 31,
     "transcript": [
       "On The Thirteen-By-Thirteen Chart, Pocket Pairs Run Down The Diagonal.",
       "Suited Hands Sit Above It, And Offsuit Hands Sit Below It.",
@@ -279,12 +280,12 @@
     ],
     "seconds": 29,
     "transcript": [
-      "When Folded To You, Open-Raise Instead Of Limping. From Under The Gun, Open",
-      "Only Your Top Fifteen Percent Because Five Players Act Behind.",
-      "When Action Folds To The Button, Only Two Blinds Remain. Expand Smoothly To",
-      "Forty-Five Percent, Stealing Blinds And Playing Postflop In Position.",
-      "Open To Two-Point-Five Big Blinds Online Or Three Big Blinds Live, Adding",
-      "One Extra Big Blind For Every Limper Already In The Pot."
+      "When Folded To You, Open-Raise Instead Of Limping.",
+      "From Under The Gun, Open Only Your Top Fifteen Percent, Because Five Players Act Behind.",
+      "When Action Folds To The Button, Only Two Blinds Remain.",
+      "Expand Smoothly To Forty-Five Percent, Stealing Blinds And Playing Postflop In Position.",
+      "Open To Two-Point-Five Big Blinds Online Or Three Big Blinds Live.",
+      "Add One Extra Big Blind For Every Limper Already In The Pot."
     ]
   },
   {
@@ -296,7 +297,7 @@
       "raise-after-raise-and-call",
       "think-before-calling"
     ],
-    "seconds": 42,
+    "seconds": 41,
     "transcript": [
       "Facing A Raise, You Need A Stronger Hand To Call Than To Open.",
       "An Early-Position Raise Deserves The Most Respect.",
@@ -314,14 +315,13 @@
     "topics": [
       "stacks-and-the-pot"
     ],
-    "seconds": 22,
+    "seconds": 26,
     "transcript": [
-      "Stack-To-Pot Ratio Divides The Smaller Active Stack By The Flop Pot. With",
-      "Forty Chips Behind Into A Twenty-Chip Pot, SPR Is Two: Top Pair Is Happily",
-      "Committed.",
-      "Hold The Same Top Pair With Two Hundred Chips Behind Into Twenty. At SPR",
-      "Ten, Slow Down Against Big Raises Because Deep Stacks Favor Sets And Two",
-      "Pair."
+      "Stack-To-Pot Ratio, Or SPR, Divides The Smaller Active Stack By The Flop Pot.",
+      "With Forty Chips Behind And A Twenty-Chip Pot, SPR Is Two.",
+      "At SPR Two, Top Pair Is Happily Committed.",
+      "Hold The Same Top Pair With Two Hundred Chips Behind And Twenty In The Pot.",
+      "At SPR Ten, Slow Down Against Big Raises, Because Deep Stacks Favor Sets And Two Pair."
     ]
   },
   {
@@ -422,7 +422,7 @@
       "frequent-raisers",
       "comfortable-table"
     ],
-    "seconds": 38,
+    "seconds": 34,
     "transcript": [
       "How Many Hands Does A Player Play? Do They Mostly Call, Or Bet And Raise?",
       "A Calling Station Calls Too Much. A Nit Folds Too Much.",
@@ -442,13 +442,13 @@
       "tournament-stack",
       "short-stack"
     ],
-    "seconds": 21,
+    "seconds": 24,
     "transcript": [
-      "In A Tournament, Fifteen Thousand Chips Is Thirty Big Blinds At Five",
-      "Hundred, Then Fifteen Big Blinds At One Thousand, Then Ten Big Blinds",
-      "Without Losing A Hand.",
-      "With Twelve Big Blinds, Raising Three And Folding Wastes A Quarter Of Your",
-      "Stack. Moving All-In Maximizes Fold Equity And Steals The Big Blind Ante."
+      "In A Tournament, Fifteen Thousand Chips Is Thirty Big Blinds At Five Hundred.",
+      "It Is Fifteen Big Blinds At One Thousand, Then Ten At Fifteen Hundred.",
+      "Your Stack Shrank Without Losing A Hand.",
+      "With Twelve Big Blinds, Raising To Three And Folding Wastes A Quarter Of Your Stack.",
+      "Moving All-In Makes Opponents Fold More Often And Can Win The Blinds Right Away."
     ]
   },
   {
@@ -458,13 +458,13 @@
       "money-bubble",
       "final-table"
     ],
-    "seconds": 37,
+    "seconds": 33,
     "transcript": [
       "With Six Players Left And Five Paid, The Next Player Out Wins Nothing.",
       "That Point Is Called The Money Bubble.",
       "Near The Prizes, Losing Your Stack Can Cost More Prize Value Than Doubling It Adds.",
       "The Independent Chip Model, Or ICM, Puts Numbers On That.",
-      "In This Example, Calling A Bigger Stack's All-In Needs About Seventy-Six Percent.",
+      "So Calling An All-In Near The Bubble Needs A Much Stronger Hand Than Usual.",
       "At A Final Table, Medium Stacks Avoid Close All-Ins While A Short Stack Is Still In.",
       "The Leader Applies Pressure, And A Very Short Stack Shoves Before It Runs Out."
     ]
@@ -477,7 +477,7 @@
       "ups-and-downs",
       "review-the-decision"
     ],
-    "seconds": 38,
+    "seconds": 36,
     "transcript": [
       "Only Play For Real Money As An Adult Where Local Law Allows It.",
       "Use Money You Can Afford To Lose. Smarter.Poker Itself Uses Play Credits Only.",
@@ -514,7 +514,7 @@
       "hand-checklist",
       "record-a-hand"
     ],
-    "seconds": 31,
+    "seconds": 28,
     "transcript": [
       "Before The Flop, Check Your Seat, The Action Before You, Your Hand, And The Stacks.",
       "On Every New Card, Ask What You Have, What Could Beat You, And What It Costs.",
@@ -532,7 +532,7 @@
       "five-common-decisions",
       "five-new-situations"
     ],
-    "seconds": 39,
+    "seconds": 35,
     "transcript": [
       "Try These Ten Course Examples. First, Price A Flush Draw Before You Call.",
       "Bet Small On A Dry Flop. Raise Three Of A Kind On A Busy Board.",
@@ -549,7 +549,7 @@
     "topics": [
       "first-real-session"
     ],
-    "seconds": 44,
+    "seconds": 41,
     "transcript": [
       "Plan A Budget You Can Afford To Lose. Choose The Smallest Stakes And One Focus.",
       "Set A Stop Time And A Stop-Loss Before You Play.",

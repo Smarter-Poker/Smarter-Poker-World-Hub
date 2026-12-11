@@ -362,8 +362,9 @@ test('Video players enforce 44px touch targets, 16px select anti-zoom, video-to-
   const diskFiles = readdirSync(clipsDir).filter((f) => /\.(mp4|vtt|webp)$/.test(f));
   // 54 mp4 + 54 English vtt + 54 webp, plus a Spanish track for every clip not re-made English-only (englishOnlyClips.mjs).
   const spanishTracks = 54 - ENGLISH_ONLY_CLIP_SLUGS.length;
-  assert.equal(spanishTracks, 42);
-  assert.equal(diskFiles.length, 54 * 3 + spanishTracks, 'Expected 204 clip assets on disk (54 mp4 + 54 en vtt + 54 webp + 42 es vtt)');
+  // 13 clips kept their published English words when they were moved in-house on 2026-12-11, and with them their Spanish track.
+  assert.equal(spanishTracks, 13);
+  assert.equal(diskFiles.length, 54 * 3 + spanishTracks, 'Expected 175 clip assets on disk (54 mp4 + 54 en vtt + 54 webp + 13 es vtt)');
   const diskSlugs = new Set(diskFiles.map((f) => f.replace(/(?:\.es)?\.(mp4|vtt|webp)$/, '')));
   assert.deepEqual([...diskSlugs].sort(), [...expectedSlugs].sort(), 'Zero orphaned or missing clips in public/academy/clips');
 });
@@ -443,7 +444,7 @@ test('Next-wave World Hub Poker Academy card, VideoObject SEO, Spanish captions,
     }
     assert.ok(es[slug] && typeof es[slug].titleEs === 'string' && Array.isArray(es[slug].transcriptEs) && es[slug].transcriptEs.length > 0, `Missing Spanish captions for ${slug}`);
   }
-  assert.equal(Object.keys(es).length, 42);
+  assert.equal(Object.keys(es).length, 13);
 
   // 3. VideoObject SEO, inline video triggers, watched telemetry, and offline video cache wiring
   assert.match(readRel('pages/hub/training/academy/index.js'), /buildAcademyVideoListSchema/);

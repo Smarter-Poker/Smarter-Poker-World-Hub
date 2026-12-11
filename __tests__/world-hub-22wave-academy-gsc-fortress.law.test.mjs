@@ -141,7 +141,8 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
 
   const sampleVideo = compactHubList.itemListElement[0].item;
   assert.equal(sampleVideo['@type'], 'VideoObject');
-  assert.equal(sampleVideo.uploadDate, '2026-12-09T00:00:00Z');
+  // Every clip was re-recorded by the in-house pipeline: 2026-12-10 (the audit re-makes) or 2026-12-11.
+  assert.equal(sampleVideo.uploadDate, '2026-12-11T00:00:00Z');
   assert.ok(sampleVideo.embedUrl.startsWith('https://smarter.poker/'));
   assert.equal(sampleVideo.caption.length, 2);
   assert.equal(sampleVideo.caption[0].inLanguage, 'en-US');
@@ -323,8 +324,8 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 54-Film Video Sitemap, P
   assert.ok(lingoMd.includes('Escalera Real'));
 
   const clips = listAllAcademyClips('https://smarter.poker');
-  // The 12 clips re-made English-only on 2026-12-10 (englishOnlyClips.mjs) have no Spanish track; the other 42 do.
-  assert.equal(clips.filter((clip) => clipHasSpanishCaptions(clip.slug)).length, 42);
+  // The 41 clips whose words changed when they were re-made (englishOnlyClips.mjs) have no Spanish track; the other 13 do.
+  assert.equal(clips.filter((clip) => clipHasSpanishCaptions(clip.slug)).length, 13);
   for (const clip of clips) {
     if (!clipHasSpanishCaptions(clip.slug)) {
       assert.ok(!fs.existsSync(path.join(REPO, 'public', 'academy', 'clips', `${clip.slug}.es.vtt`)), `${clip.slug} serves no out-of-date Spanish track`);

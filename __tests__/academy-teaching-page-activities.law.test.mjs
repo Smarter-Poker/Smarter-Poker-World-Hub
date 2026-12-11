@@ -809,3 +809,69 @@ test('no card name is said twice on an English teaching page: the figure and the
   assert.equal(activities.activityCardContext(es, 'hero'), es.scenario.hero);
   assert.equal(activities.activityCardContext(es, 'answer', 2), es.title);
 });
+
+test('a saved chapter carries the lesson page\'s deferred activity and glossary chunks (real webpack build of the manifest plugin)', async (t) => {
+  // The page activities and the glossary highlighter load after the lesson
+  // page. A chunk missing from the offline chapter manifest would break
+  // offline study silently, so this compiles the reader's own deferred
+  // imports (read from LessonCanvas.jsx, so the test follows the source) with
+  // the real manifest plugin and checks every one of their chunks is listed.
+  const Manifest = require(path.join(ROOT, 'src/lib/build/academyReaderManifest.js'));
+  const { webpack: wp } = require('next/dist/compiled/webpack/webpack.js');
+  const canvas = read(A + 'LessonCanvas.jsx');
+  const deferred = ["'./AcademyPageActivity'", "'./teachingPageActivities.mjs'",
+    "'../../../content/academy/activities/authoredActivityCards.mjs'", "'./InlineLingoHighlighter'"];
+  for (const request of deferred) assert.ok(canvas.includes('import(' + request + ')'), 'LessonCanvas defers ' + request);
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'academy-lesson-deferred-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const academy = 'src/components/training/academy/';
+  const targets = {
+    [academy + 'AcademyPageActivity.jsx']: 'MARK_ACTIVITY_VIEW',
+    [academy + 'teachingPageActivities.mjs']: 'MARK_ACTIVITY_GENERATOR',
+    'src/content/academy/activities/authoredActivityCards.mjs': 'MARK_ACTIVITY_INDEX',
+    [academy + 'InlineLingoHighlighter.jsx']: 'MARK_GLOSSARY',
+  };
+  const files = {
+    'src/app.js': "import('./components/ui/UniversalHeader.js').then(m => m.default());",
+    'src/components/ui/UniversalHeader.js': "export default function Header() { return [import('./ApprovedHeaderSurface'), import('./HamburgerMenu')]; }",
+    'src/components/ui/ApprovedHeaderSurface.jsx': 'export default 1;',
+    'src/components/ui/HamburgerMenu.jsx': "export default () => import('../training/academy/AcademyHeaderSettings');",
+    [academy + 'AcademyHeaderSettings.jsx']: "export default () => 'settings';",
+    'pages/index.js': 'export default 2;',
+    'pages/lesson.js': "import Canvas from '../src/components/training/academy/LessonCanvas.jsx'; Canvas();",
+    [academy + 'LessonCanvas.jsx']: 'export default () => [' + deferred.map(r => 'import(' + r + ')').join(', ') + '];',
+    // A deferred import made outside the Academy is not part of a saved chapter.
+    'src/components/other/Elsewhere.js': "export default () => import('./NotAcademy');",
+    'src/components/other/NotAcademy.js': "export default 'MARK_NOT_ACADEMY';",
+    'pages/other.js': "import e from '../src/components/other/Elsewhere.js'; e();",
+  };
+  for (const [file, mark] of Object.entries(targets)) files[file] = "export default '" + mark + "'; export const lessonTeachingActivities = 1, AUTHORED_ACTIVITY_INDEX = {};";
+  for (const [rel, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), body);
+  }
+  const stats = await new Promise((resolve, reject) => wp({
+    mode: 'production', context: dir, devtool: false, optimization: { minimize: false },
+    resolve: { extensions: ['.js', '.jsx', '.mjs'] },
+    entry: {
+      'pages/_app': './src/app.js', 'pages/hub/training/academy': './pages/index.js',
+      'pages/hub/training/academy/[phaseId]/[courseId]': './pages/lesson.js',
+      [Manifest.COURSE2_UNIT_ENTRY]: './pages/index.js', 'pages/other': './pages/other.js',
+    },
+    output: { path: path.join(dir, 'out'), filename: 'static/chunks/[name].js', chunkFilename: 'static/chunks/[id].js' },
+    plugins: [new Manifest('fixture')],
+  }).run((error, result) => (error ? reject(error) : resolve(result))));
+  assert.equal(stats.hasErrors(), false, stats.toString());
+  const listed = JSON.parse(fs.readFileSync(path.join(dir, 'out/static/fixture/academy-reader-manifest.json'), 'utf8'));
+  const chunkDir = path.join(dir, 'out/static/chunks');
+  const chunkWith = (mark) => fs.readdirSync(chunkDir).filter(f => f.endsWith('.js') && !f.includes('/'))
+    .filter(f => fs.statSync(path.join(chunkDir, f)).isFile() && fs.readFileSync(path.join(chunkDir, f), 'utf8').includes(mark));
+  for (const [file, mark] of Object.entries(targets)) {
+    const chunks = chunkWith(mark);
+    assert.equal(chunks.length, 1, file + ' is built into its own deferred chunk');
+    assert.ok(listed.assets.includes('/_next/static/chunks/' + chunks[0]), file + ' is in the saved chapter');
+  }
+  const outside = chunkWith('MARK_NOT_ACADEMY');
+  assert.equal(outside.length, 1);
+  assert.equal(listed.assets.includes('/_next/static/chunks/' + outside[0]), false, 'a non-Academy deferred chunk is not listed');
+});

@@ -16,6 +16,14 @@
  *         Bet Of N" label, agree with the chips in front.
  *     A small blind drawn as 197 behind with 1 in front (the 2026-12-10 bug
  *     that shipped as 197 against 199) cannot pass.
+ *     Everything else a script draws is held to the same standard
+ *     (scripts/academy-video/course1ClipChecks.mjs):
+ *       - every sum written on screen, in a tile, a list row, a formula line
+ *         or a table label, is recomputed ("20 / 60 = 33.3%");
+ *       - every showdown and named hand is judged from the cards drawn: the
+ *         hand a row says it makes, the winner marked, ties, and no card
+ *         dealt twice;
+ *       - every chart mark is a hand of the 13x13 chart, every card a card.
  *  2. Every clip in the lists (lessonVideos.json, academyBonusVideos.json) has
  *     its MP4, captions and WebP poster, and every MP4 in public/academy/clips
  *     is listed; its stated seconds are the MP4's own length.
@@ -33,6 +41,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { COURSE1_CLIP_SCRIPTS } from '../academy-video/course1ClipScripts.mjs';
 import { mp4Duration, statedSeconds } from '../academy-video/course1ClipTimeline.mjs';
+import { screenProblems } from '../academy-video/course1ClipChecks.mjs';
 
 export const DEFAULT_START_STACK = 200;
 const ROOT = process.cwd();
@@ -80,6 +89,28 @@ export function tableSceneProblems(slug, script) {
 
 export function allTableSceneProblems(scripts = COURSE1_CLIP_SCRIPTS) {
   return Object.entries(scripts).flatMap(([slug, script]) => tableSceneProblems(slug, script));
+}
+
+/**
+ * Everything else a script draws with numbers or cards (course1ClipChecks.mjs):
+ * every sum written on screen, every showdown's hands and winner, every chart
+ * mark and every card code.
+ */
+export function allScreenProblems(scripts = COURSE1_CLIP_SCRIPTS) {
+  return Object.entries(scripts).flatMap(([slug, script]) => screenProblems(slug, script));
+}
+
+/** How many sums and judged hands the scripts put on screen, so the check cannot pass on nothing. */
+export function screenCheckCount(scripts = COURSE1_CLIP_SCRIPTS) {
+  let sums = 0;
+  let hands = 0;
+  for (const script of Object.values(scripts)) for (const frame of script.frames) for (const v of frame.visuals) {
+    const texts = [v.pot, v.note, ...(v.items || []).flatMap((i) => (typeof i === 'string' ? [i] : [i.label, i.value, i.sub])), ...(v.lines || [])];
+    sums += texts.filter((t) => /\d\s+[+\-x/]\s+\d[\d,.]*\s+=\s+\d/.test(String(t || ''))).length;
+    if (v.type === 'hands') hands += v.rows.filter((r) => r.makes).length;
+    if (v.type === 'cards') hands += v.groups.filter((g) => g.makes).length + (v.makes ? 1 : 0);
+  }
+  return { sums, hands };
 }
 
 /** Count of table scenes checked, so a check that finds nothing to check cannot pass silently. */
@@ -158,7 +189,10 @@ export function decodeProblems(rel, root = ROOT, run = execFileSync) {
 }
 
 function main(argv = process.argv.slice(2)) {
-  const problems = [...allTableSceneProblems(), ...clipListProblems()];
+  const problems = [...allTableSceneProblems(), ...allScreenProblems(), ...clipListProblems()];
+  const counted = screenCheckCount();
+  console.log(`Checked ${counted.sums} sums and ${counted.hands} judged hands written on screen.`);
+  if (counted.sums === 0 || counted.hands === 0) problems.push('no sums or judged hands were found to check');
   const scenes = tableSceneCount();
   console.log(`Checked ${scenes} table scenes in ${Object.keys(COURSE1_CLIP_SCRIPTS).length} Course 1 clip scripts.`);
   if (scenes === 0) problems.push('no table scenes were found to check');
