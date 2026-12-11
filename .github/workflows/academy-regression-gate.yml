@@ -181,6 +181,7 @@ jobs:
           __tests__/academy-funnel-report.test.mjs
           __tests__/academy-first-seat-card.test.mjs
           __tests__/academy-paid-entry-and-ab.test.mjs
+          __tests__/academy-first-seat-funnel.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

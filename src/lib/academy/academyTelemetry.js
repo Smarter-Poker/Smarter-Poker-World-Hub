@@ -26,6 +26,10 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
   // Most Confusing Pages report. The page number rides in result.
   'reader_page_view',
   'reader_answer',
+  // The First Seat card for Course 1 graduates (firstSeatTracking.mjs), once
+  // per browser, for the admin graduate funnel.
+  'first_seat_seen',
+  'first_seat_pressed',
 ]);
 
 const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
