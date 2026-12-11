@@ -1346,6 +1346,43 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 55. Phase 16: Spanish & Portuguese Free Poker Academy landing pages + bidirectional hreflang
+  {
+    const [rEs, rPt, rEn] = await Promise.all([
+      fetchImpl(`${origin}/es/poker-academy`),
+      fetchImpl(`${origin}/pt/poker-academy`),
+      fetchImpl(`${origin}/hub/poker-academy`),
+    ]);
+    const [hEs, hPt, hEn] = await Promise.all([rEs.text(), rPt.text(), rEn.text()]);
+    const ok =
+      rEs.status === 200 &&
+      /"@type"\s*:\s*"Course"/.test(hEs) &&
+      (hEs.includes('hrefLang="es"') || hEs.includes('hreflang="es"')) &&
+      rPt.status === 200 &&
+      /"@type"\s*:\s*"Course"/.test(hPt) &&
+      (hPt.includes('hrefLang="pt"') || hPt.includes('hreflang="pt"')) &&
+      (hEn.includes('/es/poker-academy') && hEn.includes('/pt/poker-academy'));
+    record(
+      'phase16-es-pt-poker-academy-hreflang',
+      ok,
+      `es=${rEs.status} pt=${rPt.status} enCrossLink=${hEn.includes('/es/poker-academy') && hEn.includes('/pt/poker-academy')}`,
+    );
+  }
+
+  // 56. Phase 16: 2027 U.S. Live Poker Room & Tournament Series Index primary-source research dataset
+  {
+    const r = await fetchImpl(`${origin}/research/2027-us-live-poker-room-and-tournament-index`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasDataset = /"@type"\s*:\s*"Dataset"/.test(h);
+    const hasFaq = /"@type"\s*:\s*"FAQPage"/.test(h);
+    const ok = r.status === 200 && hasDataset && hasFaq && h.includes('/poker-series/2027');
+    record(
+      'phase16-2027-us-poker-data-study',
+      ok,
+      `status=${r.status} dataset=${hasDataset} faq=${hasFaq}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
