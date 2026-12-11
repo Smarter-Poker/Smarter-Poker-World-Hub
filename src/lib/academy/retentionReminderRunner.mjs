@@ -131,7 +131,7 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
     // pure module checks all of it again.
     let query = supabase
       .from('academy_enrollments')
-      .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at')
+      .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at, started_at')
       .gte('last_activity_date', oldestEnrollment)
       .lt('last_activity_date', today)
       .order('user_id', { ascending: true })
