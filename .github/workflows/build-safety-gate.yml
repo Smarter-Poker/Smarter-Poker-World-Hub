@@ -154,11 +154,10 @@ jobs:
 
       - name: sensitive-paths-reviewed
         if: github.event_name == 'pull_request'
+        # The script reads base, head, number and body from GITHUB_EVENT_PATH.
+        # No github.event.pull_request.* expression here: a required job may
+        # not depend on one (required-checks-run-in-the-merge-queue law).
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_BODY: ${{ github.event.pull_request.body }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/check-sensitive-paths-reviewed.mjs
 

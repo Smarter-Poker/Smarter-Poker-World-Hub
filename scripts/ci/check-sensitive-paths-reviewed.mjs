@@ -16,9 +16,14 @@
 // Exit codes (CLAUDE.md 10.86): 0 pass or not applicable, 1 review missing,
 // 2 could not tell (no CODEOWNERS, no diff, no body).
 //
-// In CI (pull_request): PR_BASE_SHA, PR_HEAD_SHA, PR_NUMBER, GITHUB_REPOSITORY,
-// GITHUB_TOKEN (to re-read the body, so editing the body and re-running the job
-// is enough) and PR_BODY (the event's copy, used if the re-read fails).
+// In CI (pull_request): the base and head SHAs, the number and the event's copy
+// of the body are read from the event file the runner writes (GITHUB_EVENT_PATH),
+// not from workflow expressions: a required job may not read
+// github.event.pull_request.* in an expression, because it is empty on a
+// merge_group event (__tests__/required-checks-run-in-the-merge-queue.law.test.mjs).
+// PR_BASE_SHA, PR_HEAD_SHA, PR_NUMBER and PR_BODY override the file when set.
+// GITHUB_REPOSITORY and GITHUB_TOKEN re-read the live body, so editing the body
+// and re-running the job is enough; the event's copy is used if that fails.
 // Locally / in tests: --files <file with one path per line> --body <file>.
 // Any event other than pull_request passes: the pull request already ran it.
 
@@ -119,8 +124,31 @@ export function evaluate({ files, body, codeowners }) {
   return r.ok ? { verdict: 'pass', hits, why: 'security review present' } : { verdict: 'fail', hits, why: r.why };
 }
 
-async function readBody() {
-  const { GITHUB_TOKEN, GITHUB_REPOSITORY, PR_NUMBER, PR_BODY } = process.env;
+/** The pull request as the runner recorded it for this event, or {} when there is none. */
+export function pullRequestFromEvent(env = process.env) {
+  try {
+    const pr = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).pull_request;
+    return pr && typeof pr === 'object' ? pr : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What the check needs to know about the pull request: explicit env first, then the event file. */
+export function pullRequestContext(env = process.env) {
+  const pr = pullRequestFromEvent(env);
+  const pick = (fromEnv, fromEvent) => (fromEnv !== undefined && fromEnv !== '' ? fromEnv : fromEvent);
+  return {
+    base: pick(env.PR_BASE_SHA, pr.base?.sha),
+    head: pick(env.PR_HEAD_SHA, pr.head?.sha),
+    number: pick(env.PR_NUMBER, pr.number === undefined ? undefined : String(pr.number)),
+    // An empty body is a real answer (no review written), so only "absent" falls through.
+    body: env.PR_BODY !== undefined ? env.PR_BODY : pr.body === null ? '' : pr.body,
+  };
+}
+
+async function readBody({ number: PR_NUMBER, body: PR_BODY }) {
+  const { GITHUB_TOKEN, GITHUB_REPOSITORY } = process.env;
   if (GITHUB_TOKEN && GITHUB_REPOSITORY && /^\d+$/.test(PR_NUMBER || '')) {
     try {
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}`, {
@@ -176,13 +204,14 @@ if (isMain) {
       files = readFileSync(opt('--files'), 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
       body = opt('--body') ? readFileSync(opt('--body'), 'utf8') : '';
     } else {
-      const { PR_BASE_SHA, PR_HEAD_SHA } = process.env;
+      const ctx = pullRequestContext();
+      const { base: PR_BASE_SHA, head: PR_HEAD_SHA } = ctx;
       if (!/^[0-9a-f]{40}$/.test(PR_BASE_SHA || '') || !/^[0-9a-f]{40}$/.test(PR_HEAD_SHA || '')) {
-        console.error('UNKNOWN: PR_BASE_SHA / PR_HEAD_SHA are not commit SHAs');
+        console.error('UNKNOWN: the pull request base / head are not commit SHAs (PR_BASE_SHA, PR_HEAD_SHA or the event file)');
         process.exit(2);
       }
       files = changedFiles(PR_BASE_SHA, PR_HEAD_SHA);
-      const b = await readBody();
+      const b = await readBody(ctx);
       if (!b) {
         console.error('UNKNOWN: could not read the pull request body');
         process.exit(2);

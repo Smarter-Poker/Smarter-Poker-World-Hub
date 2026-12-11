@@ -194,4 +194,27 @@ test(`the required job ${JOB} runs all three checks`, () => {
   const ours = job.slice(from, after === -1 ? job.length : review + 1 + after);
   assert.doesNotMatch(ours, /continue-on-error/, 'an advisory check is not a check');
   assert.match(ours, /if: github\.event_name == 'pull_request'/);
+  // A required job may not read github.event.pull_request.* in an expression (it is
+  // empty on merge_group); the review check reads the runner's event file instead.
+  assert.doesNotMatch(ours, /\$\{\{[^}]*github\.event\.pull_request\./, 'read the event file, not a pull_request expression');
+});
+
+test('the review check reads base, head, number and body from the event file, and env overrides it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spr-event-'));
+  const eventPath = join(dir, 'event.json');
+  const base = 'a'.repeat(40);
+  const head = 'b'.repeat(40);
+  writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 77, body: 'from the event', base: { sha: base }, head: { sha: head } } }));
+  assert.deepEqual(review.pullRequestContext({ GITHUB_EVENT_PATH: eventPath }), { base, head, number: '77', body: 'from the event' });
+  assert.deepEqual(
+    review.pullRequestContext({ GITHUB_EVENT_PATH: eventPath, PR_BASE_SHA: 'c'.repeat(40), PR_NUMBER: '9', PR_BODY: '' }),
+    { base: 'c'.repeat(40), head, number: '9', body: '' }
+  );
+  // A pull request with no description has a null body: that is "no review", not "could not tell".
+  writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 78, body: null, base: { sha: base }, head: { sha: head } } }));
+  assert.equal(review.pullRequestContext({ GITHUB_EVENT_PATH: eventPath }).body, '');
+  // No event file, or an event with no pull request (merge_group, push): nothing is invented.
+  assert.deepEqual(review.pullRequestContext({}), { base: undefined, head: undefined, number: undefined, body: undefined });
+  writeFileSync(eventPath, JSON.stringify({ merge_group: { head_sha: head } }));
+  assert.deepEqual(review.pullRequestContext({ GITHUB_EVENT_PATH: eventPath }), { base: undefined, head: undefined, number: undefined, body: undefined });
 });
