@@ -228,13 +228,13 @@ function normalizePhaseId(phaseId) {
 }
 
 const savesInFlight = new Map();
-export async function savePhasePackOffline(phaseId, lessonsById) {
+export async function savePhasePackOffline(phaseId, lessonsById, { lang } = {}) {
   const id = normalizePhaseId(phaseId);
   if (!id || !hasStorage() || !hasCacheApi()) throw new Error('This Browser Cannot Save An Offline Chapter');
   if (savesInFlight.has(id)) return savesInFlight.get(id);
   const job = (async () => {
     const { downloadReaderPack } = await import('./offlineReaderPack.mjs');
-    const receipt = await downloadReaderPack(id, lessonsById);
+    const receipt = await downloadReaderPack(id, lessonsById, { lang });
     const payload = { ...receipt, lessons: lessonsById };
     window.localStorage.setItem(OFFLINE_PHASE_PACK_PREFIX + id, JSON.stringify(payload));
     return payload;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { trainingInventory } from '../scripts/lib/trainingInventory.mjs';
 
 import {
   createSignedTrainingDuelToken,
@@ -985,7 +986,7 @@ test('Phase 7 Package A-J: Parallel API latency optimization, Runout What-If Exp
 
 test('Phase 8 Master 12-Point Package: Zero route-state coverage gaps, 100% Horse Brain + Club Arena page coverage, 4-entry unit toggle parity, multi-street felt continuation, villain node-locking, ICM/PKO felt pill, Study HUD, warm LRU cache, SM-2 mistake flashcards, 6-max positional seat leak heatmap, last-hand quick drill, solver provenance telemetry, and custom-solve heatmap', () => {
   // 1. Audit inventory guarantees zero gaps across all 752 route-state cells, CTAs, markers, and functions
-  const inventory = JSON.parse(read('.agent/audits/2026-08-31-training-phase-2-inventory.json'));
+  const inventory = trainingInventory();
   assert.equal(inventory.counts.routeStateCoverageGaps, 0, 'All 752 route-state cells must be covered (0 routeStateCoverageGaps)');
   assert.equal(inventory.counts.routeStateUnassignedGaps, 0);
   assert.equal(inventory.counts.ctaWiringGaps, 0);

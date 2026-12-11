@@ -228,9 +228,14 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
   assert.match(yml, /pip install -r scripts\/academy-voice\/requirements\.txt --extra-index-url https:\/\/download\.pytorch\.org\/whl\/cpu/);
   assert.match(yml, /renderNarration\.py/);
   assert.match(yml, /planNarration\.mjs --verify/);
-  // Secrets appear only on the upload step, which forks skip.
+  // Secrets appear only on the upload step, which forks skip, and on the
+  // main-only step that removes superseded recordings (pruneNarration.mjs).
   const secretLines = yml.split('\n').filter((line) => line.includes('secrets.'));
-  assert.deepEqual(secretLines.map((line) => line.trim().split(':')[0]), ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+  assert.deepEqual(secretLines.map((line) => line.trim().split(':')[0]),
+    ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+  const prune = yml.slice(yml.indexOf('- name: Remove superseded recordings'));
+  assert.match(prune, /^- name: Remove superseded recordings\n\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'\n\s+run: node scripts\/academy-voice\/pruneNarration\.mjs --apply\n/,
+    'the second use of the secrets is the main-only prune step');
   const upload = yml.slice(yml.indexOf('help the others and upload to Supabase Storage'), yml.indexOf('- name: Keep render timings'));
   assert.match(upload, /if: needs\.plan\.outputs\.can_upload == 'true'/);
   assert.match(upload, /uploadNarration\.mjs --dir academy-voice-out --concurrency 8 --watch academy-voice-out\/\.done &/);

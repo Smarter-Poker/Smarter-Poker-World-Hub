@@ -173,7 +173,16 @@ export function hasHeaderSettingsAssets(manifest) {
   return settings.every(path => typeof path === 'string' && path.startsWith('/_next/static/') && assets.has(path));
 }
 
-export async function downloadReaderPack(phaseId, lessons) {
+/**
+ * The voice languages a chapter saves: only the learner's own course language
+ * when it is known (about half the download; an English chapter's voice is
+ * about 19 MB against 42 MB for both), otherwise every language.
+ */
+export function chapterVoiceLangs(lang) {
+  return VOICE_LANGS.includes(lang) ? [lang] : [...VOICE_LANGS];
+}
+
+export async function downloadReaderPack(phaseId, lessons, { lang } = {}) {
   if (!validPackLessons(phaseId, lessons)) throw new Error('Chapter Content Is Incomplete');
   if (!await currentReaderWorker()) throw new Error('Offline Reader Is Not Available On This Device Yet');
   const buildId = window.__NEXT_DATA__?.buildId;
@@ -236,7 +245,7 @@ export async function downloadReaderPack(phaseId, lessons) {
     });
   }
   // The page voice and its manifests, so every page still reads aloud offline.
-  const voice = await saveChapterVoice(cache, lessons);
+  const voice = await saveChapterVoice(cache, lessons, chapterVoiceLangs(lang));
   for (const path of voice.manifests) urls.add(path);
   const files = [...urls];
   const cached = await cache.keys();

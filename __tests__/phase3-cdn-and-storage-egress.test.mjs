@@ -105,7 +105,7 @@ test('3. vercel.json caches static public/ media directories and /ad-creatives/*
     '/videos/(.*)',
     '/table-skins/(.*)',
     '/training-ui/(.*)',
-    '/academy/(.*)',
+    '/academy/((?!voice/).*)',
     '/rewards/(.*)',
     '/game/(.*)',
     '/start/(.*)',
@@ -121,6 +121,16 @@ test('3. vercel.json caches static public/ media directories and /ad-creatives/*
       `${source} must use 30d max-age + 7d stale-while-revalidate`
     );
   }
+
+  // The Academy voice manifests name the current recording of every page. They
+  // are re-addressed whenever the voice is re-recorded, so a 30-day browser cache
+  // kept returning learners on the old recordings for a month. They are a few KB
+  // each, so a five-minute cache costs no meaningful egress.
+  const voiceManifests = headers.find((h) => h.source === '/academy/voice/(.*)');
+  assert.ok(voiceManifests, 'vercel.json must define Cache-Control for /academy/voice/(.*)');
+  assert.equal(voiceManifests.headers.find((h) => h.key === 'Cache-Control')?.value,
+    'public, max-age=300, stale-while-revalidate=86400');
+  assert.ok(!headers.some((h) => h.source === '/academy/(.*)'), 'no 30-day rule may also match the voice manifests');
 
   const adCreatives = headers.find((h) => h.source === '/ad-creatives/(.*)');
   assert.ok(adCreatives, 'vercel.json must define Cache-Control for /ad-creatives/(.*)');

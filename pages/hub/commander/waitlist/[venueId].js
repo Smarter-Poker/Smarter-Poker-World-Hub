@@ -54,6 +54,8 @@ export default function PlayerWaitlistPage() {
   const [missing, setMissing] = useState(false);
   const [results, setResults] = useState([]);
   const joiningRef = useRef(false);
+  const pendingAction = useRef(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const requestId = useRef(0);
   const activeVenue = useRef(venueId);
   activeVenue.current = venueId;
@@ -121,7 +123,7 @@ export default function PlayerWaitlistPage() {
           setResults(old => old.map(r => r.status === 'failed' && venueEntries.some(e =>
             ['waiting', 'called'].includes(e.status) && queueKey(e.game_type, e.stakes) === queueKey(r.gameType, r.stakes))
             ? { ...r, status: 'existing', message: 'Confirmed On List' } : r));
-          setArrived(venueEntries.some(e => e.checked_in_at));
+          setArrived(venueEntries.length > 0 && venueEntries.every(e => e.checked_in_at));
         }
       } else if (sequence === requestId.current) { setMyEntries([]); setArrived(false); setResults([]); }
     } catch (err) {
@@ -137,6 +139,7 @@ export default function PlayerWaitlistPage() {
     if (venueId) {
       setLoading(true); setResults([]); setWaitlistColumns([]); setMyEntries([]); setVenue(null); setArrived(false);
       setSuccess(null); setError(null); setJoiningAll(false); joiningRef.current = false;
+      pendingAction.current = null; setActionBusy(false);
       const controller = new AbortController();
       fetchData(controller.signal);
       const interval = setInterval(() => fetchData(controller.signal), 30000); // fallback - real-time sync handles instant updates
@@ -216,53 +219,51 @@ export default function PlayerWaitlistPage() {
     }
   }
 
-  async function handleLeaveWaitlist(entryId) {
-    const token = await getAuthToken();
-    if (!token) return;
+  async function updateMyWaitlist(entry) {
+    if (pendingAction.current) return;
+    const operation = { venueId };
+    pendingAction.current = operation;
+    const current = () => activeVenue.current === venueId && pendingAction.current === operation;
+    setActionBusy(true);
+    setSuccess(null);
+    setError(null);
     try {
-      const res = await fetch(`/api/commander/waitlist/${entryId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.success) { setResults(old => old.filter(r => !myEntries.some(e => e.id === entryId && queueKey(e.game_type, e.stakes) === queueKey(r.gameType, r.stakes)))); fetchData(); }
-    } catch (err) {
-      console.warn('Failed to leave waitlist:', err);
-    }
-  }
-
-  // Signal arrival to venue - persists to Supabase
-  async function handleArrived() {
-    const token = await getAuthToken();
-    if (!token) {
-      router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/commander/waitlist/arrive', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ venue_id: parseInt(venueId) })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setArrived(true);
-        setSuccess(`Staff has been notified you have arrived! (${data.data.entries_updated} game${data.data.entries_updated !== 1 ? 's' : ''} updated)`);
-        fetchData(); // Refresh to show updated checked_in_at
-        setTimeout(() => setSuccess(null), 5000);
-      } else {
-        setError(data.error?.message || 'Could Not Signal Arrival. Please Try Again.');
-        setTimeout(() => setError(null), 3000);
+      const token = await getAuthToken();
+      if (!current()) return;
+      const signIn = () => router.push(`/auth/login?redirect=/hub/commander/waitlist/${venueId}`);
+      if (!token) { signIn(); return; }
+      const headers = { Authorization: `Bearer ${token}` };
+      const response = entry
+        ? await fetch(`/api/commander/waitlist/${encodeURIComponent(entry.id)}`, { method: 'DELETE', headers })
+        : await fetch('/api/commander/waitlist/arrive', {
+          method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ venue_id: Number(venueId) }),
+        });
+      const result = await response.json().catch(() => null);
+      const activeToken = await getAuthToken();
+      if (!current() || token !== activeToken) return;
+      if (response.status === 401) { signIn(); return; }
+      const confirmed = entry ? result?.data?.removed === true
+        : result?.data?.arrived === true && Number.isInteger(result.data.entries_updated) && result.data.entries_updated >= 0;
+      if (!response.ok || result?.success !== true || !confirmed) {
+        throw new Error(result?.error?.message || (entry ? 'Could Not Confirm Removal' : 'Could Not Confirm Arrival'));
       }
+      if (entry) {
+        setMyEntries(old => old.filter(item => item.id !== entry.id));
+        setResults(old => old.filter(item => queueKey(item.gameType, item.stakes) !== queueKey(entry.game_type, entry.stakes)));
+        setSuccess('Left The Waitlist');
+      } else {
+        setArrived(true);
+        setSuccess(result.data.entries_updated > 0 ? 'Arrival Recorded' : 'Already Checked In');
+      }
+      await fetchData();
     } catch (err) {
-      console.warn('Arrival signal failed:', err);
-      setError('Network Error. Please Try Again.');
-      setTimeout(() => setError(null), 3000);
+      if (current()) {
+        setError(err?.message || (entry ? 'Could Not Confirm Removal' : 'Could Not Confirm Arrival'));
+        await fetchData();
+      }
+    } finally {
+      if (current()) { pendingAction.current = null; setActionBusy(false); }
     }
   }
 
@@ -359,13 +360,13 @@ export default function PlayerWaitlistPage() {
         {(success || error) && (
           <div style={S.alertArea}>
             {success && (
-              <div style={S.successAlert}>
+              <div role="status" style={S.successAlert}>
                 <CheckCircle style={{ width: 16, height: 16, color: '#10B981', flexShrink: 0 }} />
                 <span style={{ color: '#10B981', fontSize: 14, fontWeight: 600 }}>{success}</span>
               </div>
             )}
             {error && (
-              <div style={S.errorAlert}>
+              <div role="alert" style={S.errorAlert}>
                 <span style={{ color: '#EF4444', fontSize: 14, fontWeight: 600 }}>{error}</span>
               </div>
             )}
@@ -401,14 +402,14 @@ export default function PlayerWaitlistPage() {
                 ))}
               </div>
               {!arrived && (
-                <button onClick={handleArrived} style={S.arrivedBtn}>
+                <button onClick={() => updateMyWaitlist(null)} disabled={actionBusy} style={S.arrivedBtn}>
                   I've Arrived
                 </button>
               )}
               {arrived && (
                 <div style={S.arrivedConfirm}>
                   <CheckCircle style={{ width: 14, height: 14 }} />
-                  Staff Has Been Notified
+                  Checked In At The Room
                 </div>
               )}
             </div>
@@ -494,7 +495,8 @@ export default function PlayerWaitlistPage() {
                     <div style={S.columnFooter}>
                       {myEntry ? (
                         <button
-                          onClick={() => handleLeaveWaitlist(myEntry.id)}
+                          onClick={() => updateMyWaitlist(myEntry)}
+                          disabled={actionBusy}
                           style={S.leaveBtn}
                         >
                           <X style={{ width: 14, height: 14 }} />
