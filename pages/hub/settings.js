@@ -942,9 +942,6 @@ export default function SettingsPage() {
                 noindex={true}
             >
                 {/* Preconnect to Google Fonts for faster load, use font-display:swap to avoid FOIT */}
-                <link rel="preconnect" href="https://fonts.googleapis.com" />
-                <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-                <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
             </SEOHead>
 
             <div className="settings-page" style={styles.container}>
@@ -1832,7 +1829,7 @@ export default function SettingsPage() {
                                         }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
                                                 <h3 style={{ fontSize: 16, fontWeight: 600, color: '#e4e6eb', margin: 0 }}>Diamond Balance</h3>
-                                                <div style={{ fontSize: 24, fontWeight: 700, color: '#2374e1', fontFamily: 'Orbitron, monospace' }}>
+                                                <div style={{ fontSize: 24, fontWeight: 700, color: '#2374e1', fontFamily: 'var(--font-orbitron), Orbitron, monospace' }}>
                                                     {billingDiamonds.toLocaleString()}
                                                 </div>
                                             </div>
@@ -2050,7 +2047,7 @@ export default function SettingsPage() {
                                                 borderRadius: 10,
                                                 color: '#fff',
                                                 fontSize: 16,
-                                                fontFamily: 'Orbitron, monospace',
+                                                fontFamily: 'var(--font-orbitron), Orbitron, monospace',
                                                 letterSpacing: '2px',
                                                 textTransform: 'uppercase',
                                                 outline: 'none',
@@ -2154,7 +2151,7 @@ export default function SettingsPage() {
                                                 >
                                                     <div>
                                                         <div style={{
-                                                            fontFamily: 'Orbitron, monospace',
+                                                            fontFamily: 'var(--font-orbitron), Orbitron, monospace',
                                                             fontSize: 14,
                                                             fontWeight: 600,
                                                             color: '#8a2be2',

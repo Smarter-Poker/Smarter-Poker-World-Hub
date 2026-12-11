@@ -743,6 +743,8 @@ import './a-venue-page-shares-its-own-card.test.mjs';
 // The Report-Only CSP can only graduate if its violations reach us, so the
 // reporting wiring and the endpoint that receives it are guarded here.
 import './csp-violations-reach-us.test.mjs';
+import './front-door-bot-and-abuse-blocking.test.mjs';
+import './third-party-scripts-are-inventoried.test.mjs';
 
 // Phase 8, discovery and the feed: topics are derived by one rule (mirrored
 // in src/lib/socialTopics.js), the feed API gains the Hands tab, the
@@ -835,6 +837,8 @@ const REQUIRED_TEST_FILES = [
     // it would silently un-protect the 2026-08-31 workers outage fix.
     '__tests__/openclaw-workers-secret.test.mjs',
     '__tests__/signup-hardening.test.mjs',
+    // Bot and fake-account blocking at the front door (BotID + durable caps + signup pass).
+    '__tests__/front-door-bot-and-abuse-blocking.test.mjs',
     '__tests__/build-2-deliverables.test.mjs',
     '__tests__/retired-error-provider.test.mjs',
     '__tests__/phase-3-deliverables.test.mjs',

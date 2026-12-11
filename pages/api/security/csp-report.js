@@ -19,12 +19,24 @@
      report-uri  ->  content-type: application/csp-report      { "csp-report": {...} }
      report-to   ->  content-type: application/reports+json    [ { type, body } ]
 
-   WHAT IT DELIBERATELY DOES NOT DO
+   WHAT IT KEEPS, AND WHAT IT NEVER KEEPS (updated 2026-12-11, front door)
 
-   - It never stores a report. These arrive unauthenticated from any browser on
-     the internet, so a table here is a free write endpoint for a stranger. The
-     violations go to the runtime log, which is already the observability
-     surface for this project and is queryable without a migration.
+   - Until 2026-12-11 it stored nothing, so a refused script was one log line
+     per serverless instance and a spike across visitors reached nobody. It now
+     keeps a COMPACT SAMPLE (src/lib/security/cspReports.mjs ->
+     public.fn_csp_report_record): per violation shape (disposition, directive,
+     blocked origin or keyword) a count, up to 10 page PATHS and a one-hour
+     window of distinct pages and distinct reporters, and raises ONE Production
+     Alerts row (CspViolationSpike) when an enforced refusal spreads to at
+     least 5 visitors on 3 pages. Never a full URL, query string, fragment,
+     cookie or network address: the reporter is an HMAC of the address under a
+     server secret, and the database refuses any field that still carries a
+     query.
+   - The table is not a free write endpoint for a stranger: each address is
+     capped durably (check_rate_limit_strict, 60 reports per 10 minutes), each
+     request stores at most 5 shapes, and each (address, shape) pair is stored
+     at most once per 5 minutes per instance. Over the cap, or with the cap
+     unreadable, nothing is stored and the answer is still 204.
    - It never echoes anything back. Every outcome is 204 with an empty body, so
      a malformed or hostile report learns nothing and gets no retry signal.
    - It never logs a full URL. `document-uri` and `blocked-uri` can carry query
@@ -60,6 +72,53 @@ const MAX_LOGGED_PER_REQUEST = 5;
 
 /** shape key -> { count, firstSeen, lastLogged } for this serverless instance. */
 const seen = new Map();
+
+/** reporter|shape -> last stored time, so one visitor's repeats cost one write. */
+const stored = new Map();
+
+/** Longest the durable write may hold the 204. The browser does not wait on it. */
+const PERSIST_BUDGET_MS = 2500;
+
+/**
+ * The durable half (src/lib/security/cspReports.mjs). Loaded lazily so this
+ * file stays importable on its own (the tests drive the handler directly);
+ * every failure here is swallowed, because the answer is 204 regardless.
+ */
+async function persist(req, reports, now) {
+    try {
+        const [{ durableCallerKey }, { recordCspReports }, alerts, admin] = await Promise.all([
+            import('../../../src/lib/apiRateLimit'),
+            import('../../../src/lib/security/cspReports.mjs'),
+            import('../../../src/lib/operationalAlerts.mjs'),
+            import('../../../lib/supabaseAdmin'),
+        ]);
+        const reporter = durableCallerKey(req);
+        if (!reporter) return;
+        const fresh = [];
+        for (const r of reports.slice(0, MAX_LOGGED_PER_REQUEST)) {
+            const key = `${reporter}|${r.disposition}|${r.directive}|${r.blocked}`;
+            const last = stored.get(key);
+            if (last && now - last < DEDUPE_WINDOW_MS) continue;
+            if (stored.size >= MAX_TRACKED_SHAPES) {
+                const oldest = stored.keys().next().value;
+                if (oldest !== undefined) stored.delete(oldest);
+            }
+            stored.set(key, now);
+            fresh.push(r);
+        }
+        if (!fresh.length) return;
+        const db = admin.getSupabaseAdmin();
+        const work = recordCspReports(fresh, {
+            db,
+            reporter,
+            recordAlerts: alerts.recordOperationalAlerts,
+            alertEventKey: alerts.alertEventKey,
+        });
+        await Promise.race([work, new Promise((resolve) => setTimeout(resolve, PERSIST_BUDGET_MS))]);
+    } catch {
+        // Stored nothing; the log line above is still written.
+    }
+}
 
 /**
  * Origin only, so a query string cannot carry a token into the log. Keeps the
@@ -184,5 +243,6 @@ export default async function handler(req, res) {
             `[csp-report] ${r.disposition} ${r.directive} blocked=${r.blocked || 'none'} doc=${r.document || 'none'} seen=${count}`,
         );
     }
+    if (reports.length) await persist(req, reports, now);
     return done();
 }

@@ -1014,7 +1014,14 @@ const nextConfig = {
     // loader. ENFORCED since 2026-12-10 (W3-C): see enforcedCsp below for what
     // was checked. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const scriptSrcDirective = [
-      "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
+      // Third-party hosts, tightened 2026-12-11 (front door) to what still
+      // loads; the inventory with each one's reason is
+      // docs/security/THIRD-PARTY-SCRIPTS.md and
+      // __tests__/third-party-scripts-are-inventoried.test.mjs keeps the two in
+      // step. maps.googleapis.com and unpkg.com went (no loader left), and
+      // jsDelivr is narrowed to the ONE pinned file Club Commander's proxied
+      // player page loads (jsQR 1.4.0).
+      "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
       ...inlineScriptHashes(),
       ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
     ].join(' ');
@@ -1051,7 +1058,10 @@ const nextConfig = {
       // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
       scriptSrcDirective,
       // Styles: self + inline + Google Fonts
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
+      // unpkg.com and cdn.jsdelivr.net left 2026-12-11: Leaflet's stylesheet
+      // is self-hosted (public/vendor/leaflet). Google Fonts stays for Club
+      // Commander's proxied pages (dashboard, tablet) and public/training-ui.
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
       // Club Commander is served on this origin at /commander/* and its build
       // pins /_next/* (fonts included) to https://commander.smarter.poker, so
@@ -1065,7 +1075,7 @@ const nextConfig = {
       `${imgSrcDirective()} https://www.facebook.com https://alb.reddit.com`,
       // Connections: API calls to Supabase, OneSignal, Google Maps (geocode), Giphy, LiveKit
       //
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com data:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.giphy.com https://*.livekit.cloud wss://*.livekit.cloud https://smarter.poker https://*.smarter.poker wss://*.smarter.poker https://us.i.posthog.com https://www.facebook.com https://connect.facebook.net https://pixel-config.reddit.com https://ads.reddit.com https://www.redditstatic.com https://alb.reddit.com data:",
       // Media: self + blob (audio/video playback). data: carries the inline
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
@@ -4359,4 +4369,8 @@ const nextConfig = {
 
 // Keep the existing service-worker and cache policy.
 const pwaConfig = withPWA(nextConfig);
-module.exports = pwaConfig;
+// Vercel BotID (front door, 2026-12-11): adds the same-origin rewrites for
+// BotID's challenge script and proxy (beforeFiles) and their frame-ancestors
+// header. Nothing else in this config changes. src/lib/security/frontDoor.mjs
+const { withBotId } = require('botid/next/config');
+module.exports = withBotId(pwaConfig);

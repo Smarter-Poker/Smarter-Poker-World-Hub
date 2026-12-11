@@ -22,8 +22,12 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import crypto from 'node:crypto';
+import { applyRateLimit, durableCallerKey } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
+import { decideFrontDoor } from '../../../src/lib/security/frontDoorGate.mjs';
 
 // [2026-07-25] .trim() is load-bearing: the prod Vercel value of
 // NEXT_PUBLIC_SUPABASE_ANON_KEY ends with a literal "\n". Untrimmed, the
@@ -66,6 +70,26 @@ export default async function handler(req, res) {
         }
 
         const safeEmail = email.trim().toLowerCase();
+
+        // The front door (2026-12-11): the same BotID verdict, durable
+        // per-address and per-device signup caps and signup pass as
+        // /api/auth/front-door. This route reaches Supabase Auth from a
+        // Vercel address, so the pass is what tells the database hook this
+        // signup came through smarter.poker.
+        let db = null;
+        try { db = getSupabaseAdmin(); } catch { db = null; }
+        const door = await decideFrontDoor({ headers: req.headers, body: { action: 'signup', email: safeEmail } }, res, {
+            db,
+            verdictFor: botVerdictFor,
+            addressKey: durableCallerKey,
+            crypto,
+            secret: process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET || '',
+        });
+        if (door.status !== 200) {
+            for (const [name, value] of Object.entries(door.headers || {})) res.setHeader(name, value);
+            return res.status(door.status).json(door.body);
+        }
+
         const fullName = `${first_name.trim()} ${last_name.trim()}`.trim();
 
         // Direct REST call to Supabase /auth/v1/signup. This is what

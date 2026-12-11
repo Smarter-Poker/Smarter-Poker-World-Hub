@@ -16,6 +16,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
+import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
 import { getAuthUser } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
@@ -286,6 +287,9 @@ export default function LoginPage() {
     const safePassword = password.trim();
 
     try {
+      // The front door (BotID + durable caps) before Supabase Auth.
+      const door = await passFrontDoor('sign-in');
+      if (!door.ok) throw new FrontDoorRefusal(door.message);
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: safeEmail,
         password: safePassword,
@@ -346,6 +350,10 @@ export default function LoginPage() {
     } catch (err) {
       cancelOpening();
       console.warn('Login error:', err);
+      if (err?.frontDoor) {
+        setError(err.message);
+        return;
+      }
       reportAuthError('login_form_submit', err);
 
       // ── [Phase 6.1.19] Account enumeration defense ──────────────────
@@ -425,6 +433,8 @@ export default function LoginPage() {
     setError(null);
 
     try {
+      const door = await passFrontDoor('magic-link');
+      if (!door.ok) throw new FrontDoorRefusal(door.message);
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: safeEmail,
         options: {

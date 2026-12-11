@@ -1,3 +1,4 @@
+import { BOTID_PATH_PREFIX } from './src/lib/security/frontDoor.mjs';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
@@ -202,6 +203,14 @@ export async function middleware(request: NextRequest) {
       return withNativeAppCors(NextResponse.next(), origin);
     }
     // Any other caller on these paths: untouched (they were never matched).
+    return NextResponse.next();
+  }
+
+  // ── 0b. Vercel BotID's own same-origin script and proxy (2026-12-11) ───
+  // Rewritten to Vercel by next.config.js withBotId. Never redirected or
+  // jurisdiction-gated: a person in a restricted region can still sign in
+  // (AUTH_ALWAYS_ALLOW), and their browser must be able to load the check.
+  if (pathname.startsWith(BOTID_PATH_PREFIX)) {
     return NextResponse.next();
   }
 
