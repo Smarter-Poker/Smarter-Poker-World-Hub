@@ -16,6 +16,9 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
 // Increase timeout for AI generation
+// [2026-12-10, W1-E] Text that reaches the image prompt is bounded: it was
+// taken at any length and pasted into the prompt whole.
+export const AVATAR_PROMPT_MAX = 500;
 export const config = {
     maxDuration: 60, // 60 second timeout for Vercel
 };
@@ -155,6 +158,9 @@ export default async function handler(req, res) {
 
           if (!prompt) {
               return res.status(400).json({ success: false, error: 'Prompt is required' });
+          }
+          if (typeof prompt !== 'string' || prompt.length > AVATAR_PROMPT_MAX) {
+              return res.status(400).json({ success: false, error: `Prompt must be text of at most ${AVATAR_PROMPT_MAX} characters` });
           }
 
 

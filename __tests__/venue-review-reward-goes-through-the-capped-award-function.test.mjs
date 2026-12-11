@@ -79,6 +79,8 @@ async function submitReview({ checkedIn = true, moderation = 'PASS', verdict = {
         notify: { notifyVenueAlert: async () => {} },
         apiErrorHandler: { reportApiError() {} },
         grokClient: { getGrokClient: () => ({ chat: { completions: { create: async () => ({ choices: [{ message: { content: moderation } }] }) } } }) },
+        // 2026-12-10 (W1-E): moderation goes through the shared helper.
+        reviewModeration: await import('../src/lib/ai/reviewModeration.mjs'),
         awardGuard: { safeAward: async (client, args) => { const { data, error } = await client.rpc('award_diamonds_v2', args); return error ? { ok: false, data: null, error } : { ok: true, data, error: null }; } },
     };
     const route = await loadModule('pages/api/venues/[...slug].js', dependencies, context);

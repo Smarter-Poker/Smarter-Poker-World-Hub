@@ -21,12 +21,21 @@ import {
 } from '../../../src/lib/mcp/mcpServer.mjs';
 import { originFrom } from '../../../src/lib/poker-near-me/seriesSeo.mjs';
 import { getVenueStats } from '../../../src/lib/server/venueStats.mjs';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 
 // [2026-12-10, WH-E2] The SSE stream carries one endpoint event and then
 // keepalives only, so it is closed after this long; an MCP client reconnects.
 // It used to stay open until the function timed out, one anonymous held
 // connection per request.
 export const MCP_SSE_MAX_MS = 55_000;
+
+// [2026-12-10, W1-E] The endpoint is public and every request used to run
+// with no limit of any kind, and a JSON-RPC batch was taken at any length and
+// run entry by entry: one POST of ten thousand `tools/call` entries ran ten
+// thousand tool calls (each search fans out to an internal fetch, each equity
+// call up to 50,000 iterations) in one function. Requests now take the public
+// read limit per caller, and a batch holds at most MCP_MAX_BATCH entries.
+export const MCP_MAX_BATCH = 20;
 
 export default async function handler(req, res) {
   // CORS Headers for AI Agent clients
@@ -37,6 +46,8 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
+
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
 
   const origin = originFrom(req);
   // The room counts this response states: one live read (snapshot fallback), as /api/ai/facts serves.
@@ -133,6 +144,13 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      if (Array.isArray(body) && (body.length === 0 || body.length > MCP_MAX_BATCH)) {
+        return res.status(400).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: `Invalid Request: a batch holds 1 to ${MCP_MAX_BATCH} entries` },
+        });
+      }
       const rpcResponse = await handleMcpRpc(body, { origin, venueStats });
       return res.status(200).json(rpcResponse);
     } catch (err) {

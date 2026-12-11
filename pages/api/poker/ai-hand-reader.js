@@ -7,7 +7,7 @@
  */
 
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { getServerUserWithFallback } = require('../../../src/lib/serverAuth');
 
@@ -75,6 +75,11 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Image required (imageBase64 or imageUrl)' });
     }
 
+    if ((imageBase64 !== undefined && imageBase64 !== null && typeof imageBase64 !== 'string')
+        || (imageUrl !== undefined && imageUrl !== null && (typeof imageUrl !== 'string' || imageUrl.length > 2048))) {
+        return res.status(400).json({ error: 'imageBase64 must be text and imageUrl a URL of at most 2048 characters' });
+    }
+
     if (imageUrl && !imageBase64) {
         let parsedImageUrl;
         try {
@@ -114,6 +119,12 @@ export default async function handler(req, res) {
     if (!isVip) {
         return res.status(403).json({ error: 'VIP subscription required for AI Hand Scanner' });
     }
+
+    // [2026-12-10, W1-E] Each scan bills a vision model. The limiter above is
+    // in-memory per instance; this durable per-account cap is what bounds the
+    // cost (same counter and numbers as the Geeves screenshot reader).
+    if (!(await applyDurableRateLimit(supabase, res, { key: `hand-reader-vision:min:${user.id}`, max: 6, windowSeconds: 60 }))) return;
+    if (!(await applyDurableRateLimit(supabase, res, { key: `hand-reader-vision:day:${user.id}`, max: 60, windowSeconds: 86400 }))) return;
 
     try {
         // Build the vision message

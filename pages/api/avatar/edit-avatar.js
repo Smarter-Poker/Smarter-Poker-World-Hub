@@ -14,6 +14,9 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
+// [2026-12-10, W1-E] Text that reaches the image prompt is bounded: it was
+// taken at any length and pasted into the prompt whole.
+export const AVATAR_PROMPT_MAX = 500;
 export const config = {
     maxDuration: 60, // 60 second timeout for Vercel
 };
@@ -141,6 +144,11 @@ export default async function handler(req, res) {
 
           // Get the original prompt to preserve the character
           const { originalPrompt } = req.body;
+          if (typeof editPrompt !== 'string' || editPrompt.length > AVATAR_PROMPT_MAX
+              || (originalPrompt !== undefined && originalPrompt !== null
+                  && (typeof originalPrompt !== 'string' || originalPrompt.length > AVATAR_PROMPT_MAX))) {
+              return res.status(400).json({ success: false, error: `Prompts must be text of at most ${AVATAR_PROMPT_MAX} characters` });
+          }
 
 
           // Download the original image and convert to base64
