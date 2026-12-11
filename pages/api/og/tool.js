@@ -19,5 +19,8 @@ export default async function handler(req, res) {
 
   // The default subtitle states one live room-count read (snapshot fallback), as /api/ai/facts does.
   const venueStats = await getVenueStats();
-  return withVenueStats(venueStats, () => renderToolOgCard(req, res));
+  const svg = withVenueStats(venueStats, () => renderToolOgCard(req, null));
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+  return res.status(200).send(svg);
 }

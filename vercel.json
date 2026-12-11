@@ -150,6 +150,14 @@
       ]
     },
     {
+      "source": "/api/og/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
       "source": "/api/og/chart/:type",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400" },
@@ -663,6 +671,191 @@
       ]
     },
     {
+      "source": "/api/datasets/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/badge",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/indexnow",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/oembed",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/outreach-generator",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/qr",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/research-chart",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/series-calendar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/seo/referral-stats",
+      "missing": [{ "type": "query", "key": "event" }],
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=60, stale-while-revalidate=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/nodelock-diff",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/preflop-multistack",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/pushfold-chart-library",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/rake-comparison",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/spot-of-the-day",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=900, stale-while-revalidate=3600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/training/texture-aggregate",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=600" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/quiz-feed.json",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/quiz-feed.xml",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/trivia/og-result-card",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/news/email-image",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=2592000" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/news/extract-article",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=30, stale-while-revalidate=60" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/calendar/freerolls.ics",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=86400, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/feeds/research",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
+      "source": "/api/search/suggest",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=3600, stale-while-revalidate=86400" },
+        { "key": "Pragma", "value": "" },
+        { "key": "Expires", "value": "" }
+      ]
+    },
+    {
       "source": "/images/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
@@ -750,6 +943,24 @@
       "source": "/ad-creatives/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/cards/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/data/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=604800" }
       ]
     },
     {
