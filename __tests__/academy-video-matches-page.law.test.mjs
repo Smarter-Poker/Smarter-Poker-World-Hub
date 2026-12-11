@@ -304,7 +304,7 @@ test('each Course 2 demonstration opens on the first page of its section and sho
     assert.match(words, concept, `${demo.slug} shows ${concept}`);
     assert.match(`${demo.title.en} ${words}`.toLowerCase(), concept);
     for (const file of Object.values(course2DemoFiles(demo.slug)).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v)))) {
-      assert.ok(existsSync(join(ROOT, 'public', file)), `${file} exists`);
+      assert.ok(existsSync(join(ROOT, 'public', file.split('?')[0])), `${file} exists`);
     }
   }
   assert.equal(lessons.size, Object.keys(COURSE2_LESSON_CONTENT).length, 'every Course 2 lesson has its demonstration');

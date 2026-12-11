@@ -33,6 +33,7 @@ export default function PublicLessonPage({ lesson }) {
       >
         <link rel="alternate" hrefLang="en" href={lesson.url} />
         <link rel="alternate" hrefLang="x-default" href={lesson.url} />
+        <link rel="alternate" type="text/markdown" href={`${lesson.url}.md`} />
       </SEOHead>
       <HubPageShell className="training" maxWidth={880} header={<UniversalHeader />}>
         <article id="main" className={styles.page} data-public-lesson={lesson.topic}>

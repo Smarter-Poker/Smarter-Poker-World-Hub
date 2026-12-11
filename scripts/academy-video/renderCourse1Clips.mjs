@@ -50,6 +50,7 @@ import { lessonIdForTopic } from '../../src/content/academy/lessonRegistry.mjs';
 import {
   BUTTON, CARD, CHIP, INK, MATRIX, SD, STEEL, TABLE, TONES, clearlyGreenOrYellow,
 } from './clipPalette.mjs';
+import { cardArtFile } from './cardArt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FFMPEG = process.env.FFMPEG || (existsSync('/usr/local/bin/ffmpeg') ? '/usr/local/bin/ffmpeg' : 'ffmpeg');
@@ -92,16 +93,9 @@ function asset(rel, width, { rotate = false } = {}) {
   }
 }
 
-const SUIT_FILE = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
-
 /** Card art is public/cards, the house four-colour deck (spades black, hearts red, diamonds blue, clubs green). */
 function cardArt(code) {
-  const rank = code.slice(0, -1).toUpperCase();
-  const suit = SUIT_FILE[code.slice(-1)];
-  if (!suit || !/^(?:[2-9]|T|10|J|Q|K|A)$/.test(rank)) throw new Error(`bad card ${code}`);
-  const name = rank === 'T' ? '10' : rank.toLowerCase();
-  const rel = `cards/${suit}_${name}.png`;
-  return asset(rel, 300);
+  return asset(cardArtFile(code), 300);
 }
 const avatar = (name) => asset(`avatars/free/${name}.webp`, 220);
 const logo = () => asset('smarter-poker-logo-nobg.png', 240);

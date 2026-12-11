@@ -120,7 +120,7 @@ test('a Course 2 unit pack holds the unit page, its reader chunks, header menu, 
   const route = '/hub/training/academy/course-2/' + unitId;
   const { mediaFiles, activityFiles } = course2UnitPackFiles(unitId, lessons);
   assert.ok(mediaFiles.length >= 15, 'the unit\'s demonstrations are listed');
-  for (const ext of ['.mp4', '.webp', '.vtt', '.es.vtt', '.transcript.json']) assert.ok(mediaFiles.some((f) => f.endsWith(ext)), ext);
+  for (const ext of ['.mp4', '.webp', '.vtt', '.es.vtt', '.transcript.json']) assert.ok(mediaFiles.some((f) => f.split('?')[0].endsWith(ext)), ext);
   assert.deepEqual(activityFiles, ['/academy/activities/course-2.json']);
   assert.deepEqual(receipt.mediaFiles, lessonMediaFiles(lessons));
   const expected = [route, '/_next/data/' + build + route + '.json', '/_next/static/c2.js', '/_next/static/menu.js',
@@ -232,7 +232,7 @@ test('the worker reopens the saved unit page cold, keeps its lesson bookmark and
   assert.equal((await props(route + '?lesson=lesson-c2-a-3')).query?.lesson, undefined, 'another unit\'s lesson is not carried');
   assert.ok(await ask('/_next/data/' + build + route + '.json'));
   assert.ok(await ask('/_next/static/c2.js'));
-  const video = receipt.mediaFiles.find((file) => file.endsWith('.mp4'));
+  const video = receipt.mediaFiles.find((file) => file.split('?')[0].endsWith('.mp4'));
   const part = await ask(video, { headers: { Range: 'bytes=1-2' } });
   assert.equal(part.status, 206);
   assert.equal(part.headers.get('content-range'), 'bytes 1-2/4');
@@ -294,6 +294,6 @@ test('every Course 2 unit is a valid pack source', () => {
   for (const unit of COURSE2_UNITS) {
     const map = course2UnitLessonMap(unit.id);
     assert.equal(validCourse2UnitAnswer(unit.id, learner, { success: true, userId: learner, locked: false, unit: { id: unit.id, lessons: map } }), true);
-    assert.equal(course2UnitPackFiles(unit.id, map).mediaFiles.filter((f) => f.endsWith('.mp4')).length, 5, unit.id);
+    assert.equal(course2UnitPackFiles(unit.id, map).mediaFiles.filter((f) => f.split('?')[0].endsWith('.mp4')).length, 5, unit.id);
   }
 });
