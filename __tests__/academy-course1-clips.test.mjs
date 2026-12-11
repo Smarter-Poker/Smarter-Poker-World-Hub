@@ -207,7 +207,8 @@ test('a clip whose words changed is English-only; a clip that kept its words kee
   assert.notEqual(academyMediaFilename('best-five', 'mp4'), foundationMediaFilename('best-five', 'mp4'), 'the two best-five clips have their own revisions');
   // A clip that kept its published English words keeps its Spanish captions.
   const spanish = scripts.filter(([, s]) => s.spanish);
-  assert.equal(spanish.length, 25);
+  // 25 kept their words on 2026-12-11; meet-the-cards, suits and flush were then re-worded for the four-colour deck.
+  assert.equal(spanish.length, 22);
   assert.ok(spanish.every(([, s]) => s.migrated), 'only clips moved in-house word for word keep a Spanish track');
   for (const [slug, script] of spanish) {
     const file = clipFile(slug);

@@ -37,7 +37,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
       myth: 'I have to use both of my private cards.',
       truth: 'Your best five can include zero, one or two private cards.',
     },
-    beginnerTrap: 'Hearts and diamonds are both red. Read the shape on the card, not its color, before you name its suit.',
+    beginnerTrap: 'On Smarter.Poker each suit has its own color: spades black, hearts red, diamonds blue, clubs green. A traditional deck makes diamonds red and clubs black, so if you switch to it in table settings, read the shape on the card, not its color.',
     proTip: 'Name the five cards you are keeping out loud, highest rank first.',
     lingoSlugs: ['rank', 'suit', 'flop', 'turn', 'river'],
     quickCheck: {
@@ -399,7 +399,7 @@ export const PHASE_1_LESSONS = withTransferExamples({
         ],
         bullets: [
           'Straight: five ranks in a row in mixed suits. 9♠ 8♦ 7♣ 6♥ 5♠ is a nine-high straight. The higher top card wins.',
-          'Flush: five cards of one suit that do not run in order. A♥ J♥ 9♥ 5♥ 2♥ is an ace-high flush. Hearts and diamonds are both red, so match the shape on each card, not the color. Compare the highest card first, then the next, down to the fifth.',
+          'Flush: five cards of one suit that do not run in order. A♥ J♥ 9♥ 5♥ 2♥ is an ace-high flush. Match the suit symbol on every card. Here a diamond is blue, but a traditional deck makes hearts and diamonds both red, so the shape is the sure check. Compare the highest card first, then the next, down to the fifth.',
           'Full house: three of one rank plus two of another. K♠ K♦ K♣ 6♥ 6♠ is kings full of sixes: say the rank of the three first, then the rank of the pair. Compare the three-of-a-kind part first.',
           'Four of a kind, also called quads: all four cards of one rank plus a kicker, as in J♠ J♥ J♦ J♣ A♠. The deck holds one jack in each suit, so quads use every one of them.',
           'Straight flush: five cards in a row, all of one suit, as in 8♦ 7♦ 6♦ 5♦ 4♦. It is a straight and a flush in the same five cards, so it beats four of a kind.',
