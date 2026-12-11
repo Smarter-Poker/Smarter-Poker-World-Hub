@@ -189,3 +189,4 @@ zap-out/
 # (refresh-yt-cookies.py, refresh-cookies-local.sh). A live account session:
 # never track it (removed from the tree 2026-12-10).
 scripts/yt-transcode-worker/cookies.txt
+lint-errors.json

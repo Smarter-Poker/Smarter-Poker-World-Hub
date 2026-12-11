@@ -24,6 +24,7 @@ import {
     mergeServerPrefs,
 } from '../../lib/messengerPrefsSync';
 import { resolveVoiceUploadMeta, selectVoiceRecordingMime } from '../../lib/messenger/messageMedia.mjs';
+import { buildLocationShareMessage } from '../../lib/messenger/locationShare.mjs';
 import {
     MESSENGER_MEDIA_BUCKET,
     messengerMediaObjectPath,
@@ -1329,8 +1330,8 @@ export const ChatWindow = ({
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 const { latitude, longitude } = pos.coords;
-                const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${latitude},${longitude}&zoom=15&size=300x200&markers=color:red|${latitude},${longitude}&key=AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8`;
-                onSend?.(`Location: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`, { image: mapUrl, location: { lat: latitude, lng: longitude } });
+                const share = buildLocationShareMessage(latitude, longitude);
+                onSend?.(share.text, share.meta);
                 setSharingLocation(false);
                 busEmit.messageSent(conversationId, otherUser?.id);
             },
