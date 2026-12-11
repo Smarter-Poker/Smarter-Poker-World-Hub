@@ -113,7 +113,7 @@ export default function VenuePersonalStatsBadge({ venue }) {
       <div className="pnm-intel-actions-row">
         {summary?.hasHistory && (
           <Link
-            href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name || '')}`}
+            href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name || '')}${venueId ? `&venue_id=${encodeURIComponent(String(venueId))}` : ''}`}
             className={`pnm-personal-roi ${isPositive ? 'pnm-personal-roi-pos' : 'pnm-personal-roi-neg'}`}
           >
             Your Record Here: {formattedNet} ({summary.sessionCount} {summary.sessionCount === 1 ? 'Session' : 'Sessions'} · {summary.winRatePct}% Win)

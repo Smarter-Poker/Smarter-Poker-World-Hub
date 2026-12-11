@@ -146,6 +146,49 @@ Run these via `mcp_execute_sql` BEFORE applying:
    `SET search_path = public, extensions;` (advisor flags otherwise —
    see PHASE 29).
 
+## Replacing a function
+
+This database is migrated from two repositories (World Hub and Club Arena), so
+the newest copy of a function in THIS repository is often not the installed
+one. `CREATE OR REPLACE FUNCTION` accepts any body and will silently undo the
+other repository's change. That is how incident `46645774` happened on
+2026-12-06: `20261206190500` replaced `fn_training_cache_run_drift_audit` from
+an old copy, dropped a row cap Club Arena had installed four days earlier, and
+turned a 2 s audit into a 36 s one behind an 8 s limit.
+
+Before you replace a function:
+
+1. Read the installed body, not a migration file:
+   ```sql
+   SELECT pg_get_functiondef('public.<fn>(<arg types>)'::regprocedure);
+   SELECT md5(pg_get_functiondef('public.<fn>(<arg types>)'::regprocedure));
+   ```
+2. Write your change on top of THAT body.
+3. Pin it in the pre-flight, so the migration aborts if anyone changed the
+   function between your read and your install:
+   ```sql
+   DO $pre$
+   BEGIN
+     IF md5(pg_get_functiondef('public.<fn>(<arg types>)'::regprocedure))
+        IS DISTINCT FROM '<the md5 you read>' THEN
+       RAISE EXCEPTION 'pre-flight failed: <fn> changed since it was read';
+     END IF;
+   END $pre$;
+   ```
+4. For a function that does not exist yet, either use plain `CREATE FUNCTION`
+   (it refuses an existing function by itself) or abort when it is already
+   there:
+   ```sql
+   IF to_regprocedure('public.<fn>(<arg types>)') IS NOT NULL THEN
+     RAISE EXCEPTION 'pre-flight failed: <fn> already exists';
+   END IF;
+   ```
+
+`__tests__/a-replaced-function-pins-its-installed-body.law.test.mjs` enforces
+this for every migration version after `20261206230000`. A post-apply check
+that only looks for your own new feature is not a pin: it passes on a body
+that lost somebody else's.
+
 ## Apply
 
 ```bash

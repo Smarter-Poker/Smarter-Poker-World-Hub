@@ -120,12 +120,14 @@ const dynamicSamples: Record<string, string> = {
 };
 
 const reachableRouteOverrides: Record<string, string> = {
-  // The route inventory stores the Pages Router template, not a public URL.
-  // Exercise the first authored course with real ids in this footer matrix.
-  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
+  // The course lab uses the Training footer. Its focused lesson reader has its own pager.
+  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1?tab=lab',
   // The quiz page resolves only authored topic slugs; the generic "sample"
   // placeholder correctly renders its not-found state without a world footer.
   '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
+  // Course 2 resolves only its authored unit and assessment ids; "sample" 404s.
+  '/hub/training/academy/course-2/[unitId]': '/hub/training/academy/course-2/unit-a',
+  '/hub/training/academy/course-2/exam/[examId]': '/hub/training/academy/course-2/exam/c2-unit-a',
   '/hub/home-games/[slug]': '/hub/home-games/the-midway-club',
   '/hub/poker-near-me/in/[state]/[city]': '/hub/poker-near-me/in/il/des-plaines',
   // "sample" is not a game, so the page 404s and the footer contract never
@@ -138,9 +140,7 @@ const reachableRouteOverrides: Record<string, string> = {
   // Las Vegas does, and it renders the Poker Near Me footer.
   '/hub/poker-near-me/in/[state]/[city]/this-weekend': '/hub/poker-near-me/in/nv/las-vegas/this-weekend',
   '/hub/venues/[id]': '/hub/venues/1868',
-  // Unknown ids 404 before the world footer is painted.
-  '/hub/training/academy/[phaseId]/[courseId]': '/hub/training/academy/phase-1/course-1-1',
-  '/hub/trivia/quiz/[topic]': '/hub/trivia/quiz/icm-bubble-basics',
+  // Unknown series IDs return 404 before the world footer is painted.
   '/hub/series/[id]': '/hub/series/468',
   '/hub/news/archive/[page]': '/hub/news/archive/2',
   '/hub/video-library/archive/[page]': '/hub/video-library/archive/2',
@@ -560,6 +560,14 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
             ).not.toContain('data-global-bottom-nav="true"');
             return;
           }
+          if (sourceRoute === '/hub/training/academy/[phaseId]/[courseId]') {
+            const reader = await request.get(reachableRoute.split('?')[0], { timeout: 30_000 });
+            expect(reader.status()).toBe(200);
+            const lesson = await reader.text();
+            expect(lesson).toContain('data-academy-reader');
+            expect(lesson).toContain('aria-label="Lesson pages"');
+            expect(lesson).not.toContain('data-global-bottom-nav="true"');
+          }
           const matches = html.match(new RegExp(`<nav[^>]+data-footer-world="${world.id}"`, 'g'));
           expect(
             matches || [],
@@ -830,7 +838,8 @@ test.describe('dynamic World Hub footer route and visual contract', () => {
           // that shell and window.scrollTo never moves, so the footer stays
           // shown. This contract forces the page tall in order to measure
           // document travel, so those shells must not keep the scroll.
-          for (const el of document.querySelectorAll('body *')) {
+          for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+            if (!(el instanceof HTMLElement)) continue;
             const style = getComputedStyle(el);
             if (style.overflowX === 'clip' || style.overflowX === 'hidden' || style.overflowY === 'auto' || style.overflowY === 'scroll') {
               el.style.overflowX = 'visible';

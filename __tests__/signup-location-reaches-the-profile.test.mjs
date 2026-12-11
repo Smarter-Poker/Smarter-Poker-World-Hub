@@ -17,11 +17,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const MIGRATIONS = path.join(ROOT, 'supabase/migrations');
 
-test('signup defaults to the US and swaps State for Select Your Country outside it', () => {
+test('signup defaults to the US and swaps State for Country outside it', () => {
     const signup = read('pages/auth/signup.js');
     assert.match(signup, /outsideUs: false/, 'everyone starts in the United States');
     assert.match(signup, /Outside The US/);
-    assert.match(signup, /Select Your Country/);
+    assert.match(signup, /htmlFor=\{fid\('country'\)\}>Country<\/label>/);
     assert.match(signup, /formData\.outsideUs \? !formData\.country : !formData\.state/, 'state for the US, country elsewhere');
     assert.match(signup, /country: formData\.outsideUs \? formData\.country : US_COUNTRY/, 'auth metadata carries the country');
     assert.match(signup, /state: formData\.outsideUs \? null : formData\.state/, 'no state outside the US');

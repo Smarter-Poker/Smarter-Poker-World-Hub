@@ -57,7 +57,7 @@ const POKER_SERIES_FAQS = [
     },
     {
         question: 'Does Each Series Include Its Full Event-By-Event Schedule?',
-        answer: 'Yes. Selecting Any Series Opens Its Dedicated Page (/hub/series/[id]) Featuring Individual Event Dates, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools.',
+        answer: 'Yes. Selecting Any Series In The Directory (/hub/poker-series) Opens Its Dedicated Schedule Page Featuring Individual Event Dates, Buy-Ins, Starting Stacks, And Guaranteed Prize Pools.',
     },
 ];
 

@@ -132,6 +132,24 @@ function toTitleCase(text) {
 }
 /* TITLE_CASE_SHARED_END */
 
+// NOTIFICATION ACTION DESTINATIONS (2026-12-11). A sender may name, per action
+// id, the page that action opens (`data.actionUrls`, e.g. a request to join's
+// Approve / Deny open the club's Applicants page for that request, which asks
+// and decides under the operator's own session). Only a same-origin path is
+// kept; a button never acts inside the worker.
+function pickActionUrls(value) {
+    if (!value || typeof value !== 'object') return null;
+    const out = {};
+    for (const key of Object.keys(value).slice(0, 2)) {
+        const path = value[key];
+        if (typeof key === 'string' && /^[a-z_]{1,24}$/.test(key) && typeof path === 'string' &&
+            path.charAt(0) === '/' && path.charAt(1) !== '/' && path.indexOf('\\') === -1 && path.length <= 300) {
+            out[key] = path;
+        }
+    }
+    return Object.keys(out).length ? out : null;
+}
+
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -177,10 +195,11 @@ self.addEventListener('push', (event) => {
         // after three minutes. sweepExpired() below reads it back.
         data: {
             url,
-            event: data.event || null,
-            outboxId: data.outboxId || null,
+            event: data.event ?? details.event ?? null,
+            outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
             expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null,
+            actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls),
         },
         vibrate: data.vibrate || [120, 60, 120],
         requireInteraction: data.requireInteraction === true,
@@ -317,9 +336,13 @@ self.addEventListener('notificationclick', (event) => {
     // Tapping Accept on a ringing call answers it as the page opens
     // (CallProvider reads ?incomingCall=<room>&answer=1). Tapping the banner
     // itself opens the ringing screen so the user can still choose.
-    const url = event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1
-        ? `${baseUrl}${baseUrl.indexOf('?') === -1 ? '?' : '&'}answer=1`
-        : baseUrl;
+    const actionUrls = event.notification.data && pickActionUrls(event.notification.data.actionUrls);
+    const actionUrl = event.action && actionUrls ? actionUrls[event.action] : null;
+    const url = actionUrl
+        ? actionUrl
+        : event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1
+            ? `${baseUrl}${baseUrl.indexOf('?') === -1 ? '?' : '&'}answer=1`
+            : baseUrl;
 
     const sameDestination = (a, b) => {
         try {

@@ -355,6 +355,12 @@ function ComparePage({ slug }) {
               <Link href="/compare/decision-matrix" style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
                 20-Scenario Poker Decision Matrix
               </Link>
+              <Link href="/compare/free-poker-academy-vs-paid-poker-courses" style={{ color: '#86efac', fontWeight: 700, textDecoration: 'none' }}>
+                Free Poker Academy Vs Paid Courses
+              </Link>
+              <Link href="/hub/poker-academy" style={{ color: '#86daff', fontWeight: 700, textDecoration: 'none' }}>
+                Always-Free 20-Course Poker Academy
+              </Link>
               <Link href="/authors" style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'none' }}>
                 All 4 Smarter.Poker Audit Desks
               </Link>

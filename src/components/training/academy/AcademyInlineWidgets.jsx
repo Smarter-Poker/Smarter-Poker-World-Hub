@@ -44,6 +44,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import Card from './AcademyLessonCard';
+import PracticeLanguage from './PracticeLanguage';
 import SandboxPokerTable from '../../sandbox/SandboxPokerTable';
 import styles from './AcademyLesson.module.css';
 import Chip from '../Chip';
@@ -61,12 +62,14 @@ import {
 } from '../../../lib/learn/pokerMath';
 import { computeMatchupMathInsights } from '../../../lib/seo/matchupMathInsights.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 
 const SIX_MAX_SEATS = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
 // Keep the public component name used by authored lessons and older offline packs.
 export function SvgOvalPokerTable({
   seats = SIX_MAX_SEATS,
+  lang,
   highlightSeats = [],
   buttonSeat = 'BTN',
   activeSeat,
@@ -74,6 +77,10 @@ export function SvgOvalPokerTable({
   label,
   showPostflopArrows = false,
 }) {
+  const [prefs] = useAcademyPrefs();
+  const spanish = (lang || prefs.courseLang) === 'es';
+  const arenaTheme = useClubArenaTableTheme();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [postflop, setPostflop] = useState(showPostflopArrows);
   const [turnIndex, setTurnIndex] = useState(0);
   const positions = seats.length > 1 ? seats : SIX_MAX_SEATS;
@@ -83,10 +90,10 @@ export function SvgOvalPokerTable({
   const turn = (firstIndex + turnIndex) % clockwise.length;
   const actor = turn === 0 ? 'hero' : 'villain_' + (turn - 1);
   return (
-    <section className={styles.content} aria-label={label || 'Action order at the table'}>
-      <strong>{label || 'Follow the Action'}</strong>
-      <div className={styles.controls} role="group" aria-label="Betting round">
-        {['Before the Flop', 'After the Flop'].map((name, idx) => (
+    <section className={styles.content} aria-label={label || (spanish ? 'Orden De Acción En La Mesa' : 'Action order at the table')}>
+      <strong>{label || (spanish ? 'Sigue La Acción' : 'Follow the Action')}</strong>
+      <div className={styles.controls} role="group" aria-label={spanish ? 'Ronda De Apuestas' : 'Betting round'}>
+        {(spanish ? ['Antes Del Flop', 'Después Del Flop'] : ['Before the Flop', 'After the Flop']).map((name, idx) => (
           <button key={name} type="button" className="sd-button" aria-pressed={Number(postflop) === idx}
             onClick={() => { setPostflop(Boolean(idx)); setTurnIndex(0); }}>
             {name}
@@ -97,15 +104,20 @@ export function SvgOvalPokerTable({
         heroCards={['As', 'Kd']} communityCards={postflop ? ['8s', '5h', '2c'] : []}
         street={postflop ? 'flop' : 'preflop'} pot={postflop ? clockwise.length : 1.5}
         villains={clockwise.slice(1).map(position => ({ position, stack: 100, archetype: { name: 'Player' } }))}
-        activeActorKey={actor} />
+        activeActorKey={actor}
+        deckStyle={resolvedDeckStyle}
+        tableSkinId={arenaTheme?.tableId}
+        roomBgId={arenaTheme?.backgroundId}
+        cardBackId={arenaTheme?.cardsId}
+        dealerButtonId={arenaTheme?.buttonId} />
       <p aria-live="polite" style={{ margin: 0 }}>
-        {turnIndex === 0 ? 'First to act' : 'Next to act'}: <strong>{clockwise[turn]}</strong>.
-        {' '}Action Moves Clockwise Around The Table.
+        {spanish ? (turnIndex === 0 ? 'Actúa Primero' : 'Actúa Después') : (turnIndex === 0 ? 'First to act' : 'Next to act')}: <strong>{clockwise[turn]}</strong>.
+        {' '}{spanish ? 'El Turno Avanza En El Sentido De Las Agujas Del Reloj.' : 'Action Moves Clockwise Around The Table.'}
       </p>
       <button type="button" className="sd-button" onClick={() => setTurnIndex((turnIndex + 1) % clockwise.length)}>
-        {turnIndex === clockwise.length - 1 ? 'Replay the Order' : 'Show the Next Seat'}
+        {turnIndex === clockwise.length - 1 ? (spanish ? 'Repetir El Orden' : 'Replay the Order') : (spanish ? 'Mostrar El Siguiente Asiento' : 'Show the Next Seat')}
       </button>
-      {(activeSeat || highlightSeats.length > 0) && <small>Seats In This Example: {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
+      {(activeSeat || highlightSeats.length > 0) && <small>{spanish ? 'Asientos En Este Ejemplo:' : 'Seats In This Example:'} {highlightSeats.length ? highlightSeats.join(', ') : activeSeat}.</small>}
       {caption && <p style={{ margin: 0 }}>{caption}</p>}
     </section>
   );
@@ -122,7 +134,7 @@ const DRAW_PRESETS = [
   { label: 'Combo (15)', outs: 15 },
 ];
 
-export function InlinePotOddsSandbox() {
+export function InlinePotOddsSandbox({ lang = 'en' } = {}) {
   const [outs, setOuts] = useState(9);
   const [potSize, setPotSize] = useState(100);
   const [facingBet, setFacingBet] = useState(50);
@@ -136,7 +148,7 @@ export function InlinePotOddsSandbox() {
   const oddsRatio = ((potSize + facingBet) / Math.max(facingBet, 1)).toFixed(2);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Pot Odds Sandbox"
       style={{
         padding: 18,
@@ -392,7 +404,7 @@ export function InlinePotOddsSandbox() {
           ? `CALL (+EV) - Your ${pct(exactEquity, 1)} Exact Equity Beats The ${pct(breakEven, 1)} Break-Even Threshold By +${edgePct.toFixed(1)}%.`
           : `FOLD (-EV) - Your ${pct(exactEquity, 1)} Exact Equity Falls Short Of The ${pct(breakEven, 1)} Break-Even Threshold By ${Math.abs(edgePct).toFixed(1)}% (Needs Implied Odds To Continue).`}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -532,7 +544,9 @@ const CLASSIC_MATCHUPS = [
   },
 ];
 
-export function InlineMatchupVisualizer() {
+export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedId, setSelectedId] = useState('ako-vs-a5o');
 
   const active = useMemo(
@@ -543,7 +557,7 @@ export function InlineMatchupVisualizer() {
   const insights = useMemo(() => computeMatchupMathInsights(active.matchup), [active]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Matchup Equity Visualizer"
       style={{
         padding: 18,
@@ -636,7 +650,16 @@ export function InlineMatchupVisualizer() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', gap: 6 }}>
               {active.cardsA.map((c, idx) => (
-                <Card key={`a-${idx}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+                <Card lang={lang}
+                  key={`a-${idx}`}
+                  rank={c.rank}
+                  suit={c.suit}
+                  size="small"
+                  animate="none"
+                  fourColorDeck={prefs.fourColorDeck}
+                  colorBlindDeck={prefs.colorBlindDeck}
+                  deckStyle={resolvedDeckStyle}
+                />
               ))}
             </div>
             <div>
@@ -671,7 +694,16 @@ export function InlineMatchupVisualizer() {
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {active.cardsB.map((c, idx) => (
-                <Card key={`b-${idx}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+                <Card lang={lang}
+                  key={`b-${idx}`}
+                  rank={c.rank}
+                  suit={c.suit}
+                  size="small"
+                  animate="none"
+                  fourColorDeck={prefs.fourColorDeck}
+                  colorBlindDeck={prefs.colorBlindDeck}
+                  deckStyle={resolvedDeckStyle}
+                />
               ))}
             </div>
           </div>
@@ -709,7 +741,7 @@ export function InlineMatchupVisualizer() {
               style={{
                 width: `${active.matchup.equityB}%`,
                 background: 'linear-gradient(90deg, #3B82F6 0%, #F87171 100%)',
-                color: '#FFFFFF',
+                color: '#06101F',
                 fontSize: 12,
                 fontWeight: 900,
                 display: 'flex',
@@ -768,7 +800,7 @@ export function InlineMatchupVisualizer() {
           </div>
         )}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -831,7 +863,7 @@ function generateVarianceCurve(winRateBb100, sampleIndex) {
   };
 }
 
-export function InlineVarianceSimulator() {
+export function InlineVarianceSimulator({ lang = 'en' } = {}) {
   const [winRate, setWinRate] = useState(6);
   const [bankrollBuyIns, setBankrollBuyIns] = useState(30);
   const [sampleIndex, setSampleIndex] = useState(1);
@@ -876,7 +908,7 @@ export function InlineVarianceSimulator() {
   const lineColor = sim.actualEnd >= 0 ? '#4ADE80' : '#F87171';
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Play-Credit Educational Math Simulation Of 100-Session Variance"
       style={{
         padding: 18,
@@ -1106,7 +1138,7 @@ export function InlineVarianceSimulator() {
           ? `Your ${countLabel(bankrollBuyIns, 'Buy-In')} cushion sits inside the educational 30+ buy-in safety zone, absorbing a -${sim.maxDownswing.toFixed(1)} buy-in swing without forcing you out of the game.`
           : `At ${countLabel(bankrollBuyIns, 'Buy-In')}, normal short-term variance (like a -${sim.maxDownswing.toFixed(1)} buy-in swing) puts severe pressure on a winning player. Aim for at least 30 buy-ins in play-credit practice simulations.`}
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1292,7 +1324,9 @@ const KICKER_PROOF_BOARD = [
   { rank: '2', suit: 'h', plays: false },
 ];
 
-export function InlineHandRankingsExplorer() {
+export function InlineHandRankingsExplorer({ lang = 'en' } = {}) {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedRank, setSelectedRank] = useState(1);
   const [showKickerProof, setShowKickerProof] = useState(false);
 
@@ -1302,7 +1336,7 @@ export function InlineHandRankingsExplorer() {
   );
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive 10-Hand Rankings Ladder"
       style={{
         padding: 18,
@@ -1427,7 +1461,16 @@ export function InlineHandRankingsExplorer() {
         {/* 5-Card Visual Example */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           {active.cards.map((c, idx) => (
-            <Card key={`${active.rank}-${c.rank}${c.suit}-${idx}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+            <Card lang={lang}
+              key={`${active.rank}-${c.rank}${c.suit}-${idx}`}
+              rank={c.rank}
+              suit={c.suit}
+              size="small"
+              animate="none"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={prefs.colorBlindDeck}
+              deckStyle={resolvedDeckStyle}
+            />
           ))}
         </div>
 
@@ -1490,7 +1533,17 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#4ADE80' }}>Hero (Ah Kd) - Wins</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {KICKER_PROOF_HERO.map((c) => (
-                  <Card key={`kp-h-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" highlighted />
+                  <Card lang={lang}
+                    key={`kp-h-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="small"
+                    animate="none"
+                    highlighted
+                    fourColorDeck={prefs.fourColorDeck}
+                    colorBlindDeck={prefs.colorBlindDeck}
+                    deckStyle={resolvedDeckStyle}
+                  />
                 ))}
               </div>
             </div>
@@ -1499,7 +1552,7 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF' }}>Community Board (Ac 8d 8s 4c 2h)</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {KICKER_PROOF_BOARD.map((c) => (
-                  <Card
+                  <Card lang={lang}
                     key={`kp-b-${c.rank}${c.suit}`}
                     rank={c.rank}
                     suit={c.suit}
@@ -1507,6 +1560,9 @@ export function InlineHandRankingsExplorer() {
                     animate="none"
                     highlighted={c.plays}
                     dimmed={!c.plays}
+                    fourColorDeck={prefs.fourColorDeck}
+                    colorBlindDeck={prefs.colorBlindDeck}
+                    deckStyle={resolvedDeckStyle}
                   />
                 ))}
               </div>
@@ -1516,7 +1572,16 @@ export function InlineHandRankingsExplorer() {
               <span style={{ fontSize: 12, fontWeight: 800, color: '#FCA5A5' }}>Opponent (As Js) - Loses</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {KICKER_PROOF_VILLAIN.map((c) => (
-                  <Card key={`kp-v-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+                  <Card lang={lang}
+                    key={`kp-v-${c.rank}${c.suit}`}
+                    rank={c.rank}
+                    suit={c.suit}
+                    size="small"
+                    animate="none"
+                    fourColorDeck={prefs.fourColorDeck}
+                    colorBlindDeck={prefs.colorBlindDeck}
+                    deckStyle={resolvedDeckStyle}
+                  />
                 ))}
               </div>
             </div>
@@ -1538,7 +1603,7 @@ export function InlineHandRankingsExplorer() {
           </div>
         </div>
       )}
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1546,18 +1611,18 @@ export function InlineHandRankingsExplorer() {
  * 6. Interactive Legal Minimum-Raise & Pot-Builder Sandbox (Phase 1, Course 1.3)
  */
 const BLIND_PRESETS = [
-  { id: '1-2', label: '$1 / $2', sb: 1, bb: 2 },
-  { id: '1-3', label: '$1 / $3', sb: 1, bb: 3 },
-  { id: '2-5', label: '$2 / $5', sb: 2, bb: 5 },
+  { id: '1-2', label: '1 / 2 Chips', sb: 1, bb: 2 },
+  { id: '1-3', label: '1 / 3 Chips', sb: 1, bb: 3 },
+  { id: '2-5', label: '2 / 5 Chips', sb: 2, bb: 5 },
 ];
 
 function breakDownChipStack(amount) {
   let remaining = Math.max(0, Math.round(amount));
   const denoms = [
-    { denomination: 100, label: '$100 Black' },
-    { denomination: 25, label: '$25 Green' },
-    { denomination: 5, label: '$5 Red' },
-    { denomination: 1, label: '$1 White' },
+    { denomination: 100, label: '100 Black Chip' },
+    { denomination: 25, label: '25 Green Chip' },
+    { denomination: 5, label: '5 Red Chip' },
+    { denomination: 1, label: '1 White Chip' },
   ];
   const result = [];
   for (const item of denoms) {
@@ -1570,7 +1635,7 @@ function breakDownChipStack(amount) {
   return result;
 }
 
-export function InlineBetSizingSimulator() {
+export function InlineBetSizingSimulator({ lang = 'en' } = {}) {
   const [blindId, setBlindId] = useState('1-2');
   const [facingBet, setFacingBet] = useState(20);
   const [yourRaise, setYourRaise] = useState(60);
@@ -1590,7 +1655,7 @@ export function InlineBetSizingSimulator() {
   const chipBreakdown = useMemo(() => breakDownChipStack(effectiveRaise), [effectiveRaise]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Legal Minimum-Raise And Pot-Builder Sandbox"
       style={{
         padding: 18,
@@ -1654,7 +1719,7 @@ export function InlineBetSizingSimulator() {
             <label htmlFor="sp-bet-sim-facing" style={{ color: '#CBD5E1', fontWeight: 700 }}>
               Facing Bet
             </label>
-            <strong style={{ color: '#38BDF8' }}>${facingBet}</strong>
+            <strong style={{ color: '#38BDF8' }}>{facingBet} Chips</strong>
           </div>
           <input
             id="sp-bet-sim-facing"
@@ -1667,7 +1732,7 @@ export function InlineBetSizingSimulator() {
             style={{ width: '100%', accentColor: '#38BDF8', cursor: 'pointer' }}
           />
           <div style={{ fontSize: 12, color: '#94A3B8' }}>
-            Minimum Legal Raise Over ${facingBet}: <strong style={{ color: '#BAE6FD' }}>${minLegalRaiseTo}</strong>
+            Minimum Legal Raise Over {facingBet} Chips: <strong style={{ color: '#BAE6FD' }}>{minLegalRaiseTo} Chips</strong>
           </div>
         </div>
 
@@ -1685,7 +1750,7 @@ export function InlineBetSizingSimulator() {
             <label htmlFor="sp-bet-sim-raise" style={{ color: '#CBD5E1', fontWeight: 700 }}>
               Your Raise (Total To)
             </label>
-            <strong style={{ color: isLegalRaise ? '#4ADE80' : '#F87171' }}>${yourRaise}</strong>
+            <strong style={{ color: isLegalRaise ? '#4ADE80' : '#F87171' }}>{yourRaise} Chips</strong>
           </div>
           <input
             id="sp-bet-sim-raise"
@@ -1699,7 +1764,7 @@ export function InlineBetSizingSimulator() {
           />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
             <span style={{ color: isLegalRaise ? '#86EFAC' : '#FCA5A5' }}>
-              {isLegalRaise ? `Legal Raise (+$${raiseIncrement} Increment)` : `Below Min Legal Raise ($${minLegalRaiseTo})`}
+              {isLegalRaise ? `Legal Raise (+${raiseIncrement} Chips Increment)` : `Below Min Legal Raise (${minLegalRaiseTo} Chips)`}
             </span>
             {!isLegalRaise && (
               <button
@@ -1717,7 +1782,7 @@ export function InlineBetSizingSimulator() {
                   cursor: 'pointer',
                 }}
               >
-                Snap To ${minLegalRaiseTo}
+                Snap To {minLegalRaiseTo} Chips
               </button>
             )}
           </div>
@@ -1728,25 +1793,25 @@ export function InlineBetSizingSimulator() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
         <div style={{ padding: 12, borderRadius: 6, background: 'rgba(0, 212, 255, 0.08)', border: '1px solid rgba(0, 212, 255, 0.28)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Raise Increment</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 4 }}>${raiseIncrement}</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#00D4FF', marginTop: 4 }}>{raiseIncrement} Chips</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            ${effectiveRaise} - ${facingBet}
+            {effectiveRaise} - {facingBet} Chips
           </div>
         </div>
 
         <div style={{ padding: 12, borderRadius: 6, background: 'rgba(74, 222, 128, 0.08)', border: '1px solid rgba(74, 222, 128, 0.28)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Minimum Legal Re-Raise</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80', marginTop: 4 }}>${minLegalReRaise}</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#4ADE80', marginTop: 4 }}>{minLegalReRaise} Chips</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            ${effectiveRaise} + ${raiseIncrement} Increment
+            {effectiveRaise} + {raiseIncrement} Chips Increment
           </div>
         </div>
 
         <div style={{ padding: 12, borderRadius: 6, background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.28)' }}>
           <div style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>New Pot Size</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC', marginTop: 4 }}>${newPotSize}</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: '#F8FAFC', marginTop: 4 }}>{newPotSize} Chips</div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
-            Blinds (${blinds.sb + blinds.bb}) + ${facingBet} + ${effectiveRaise}
+            Blinds ({blinds.sb + blinds.bb}) + {facingBet} + {effectiveRaise} Chips
           </div>
         </div>
       </div>
@@ -1763,7 +1828,7 @@ export function InlineBetSizingSimulator() {
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Chip Stack Visual For Your ${effectiveRaise} Raise
+          Chip Stack Visual For Your {effectiveRaise}-Chip Raise
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
           {chipBreakdown.map((item) => (
@@ -1793,9 +1858,9 @@ export function InlineBetSizingSimulator() {
         }}
       >
         <strong style={{ color: '#60A5FA' }}>All-In Short Raise Rule (TDA Rule 47):</strong>{' '}
-        If A Short-Stacked Opponent Goes All-In For ${shortAllInExample} (Less Than The Full ${raiseIncrement} Increment Needed To Reach ${minLegalReRaise}), Their All-In Stands Legally, But It Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For Players Who Already Acted.
+        If A Short-Stacked Opponent Goes All-In For {shortAllInExample} Chips (Less Than The Full {raiseIncrement}-Chip Increment Needed To Reach {minLegalReRaise} Chips), Their All-In Stands Legally, But It Does <strong style={{ color: '#F8FAFC' }}>Not Re-Open Betting</strong> For Players Who Already Acted.
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -1805,28 +1870,28 @@ export function InlineBetSizingSimulator() {
 const VERBAL_ACTION_SCENARIOS = [
   {
     id: 'one-chip-raise',
-    shortLabel: 'Raise To $45 With $100 Chip',
-    situation: 'Facing A $15 Bet And You Want To Raise To $45 Using One $100 Black Chip',
+    shortLabel: 'Raise To 45 With 100-Value Chip',
+    situation: 'Facing A 15-Chip Bet And You Want To Raise To 45 Chips Using One 100-Value Black Chip',
     silentTrap:
-      'Tossing A Single $100 Chip Across The Line Silently Triggers The One-Chip Rule (TDA Rule 45). The Dealer Must Rule It A $15 Call And Return $85 Change - Your Raise Is Lost.',
+      'Tossing A Single 100-Value Chip Across The Line Silently Triggers The One-Chip Rule (TDA Rule 45). The Dealer Must Rule It A 15-Chip Call And Return 85 Chips Change - Your Raise Is Lost.',
     spokenWords: '"Raise to forty-five."',
     dealerRuling:
-      'Spoken Intent Is Binding First. Say "Raise to forty-five", Then Drop The $100 Chip - The Dealer Makes $55 Change And Puts $45 Into Play.',
+      'Spoken Intent Is Binding First. Say "Raise to forty-five", Then Drop The 100-Value Chip - The Dealer Makes 55 Chips Change And Puts 45 Chips Into Play.',
   },
   {
     id: 'call-25',
-    shortLabel: 'Call $25 Bet',
-    situation: 'Facing A $25 Bet And You Want To Call Cleanly Using A Larger Chip Or Stack',
+    shortLabel: 'Call 25-Chip Bet',
+    situation: 'Facing A 25-Chip Bet And You Want To Call Cleanly Using A Larger Chip Or Stack',
     silentTrap:
-      'Saying "I see your $25 and..." Or Dropping Two $25 Chips Silently Can Trigger A String-Bet Warning Or An Unintended $50 Min-Raise.',
+      'Saying "I see your 25 and..." Or Dropping Two 25-Value Chips Silently Can Trigger A String-Bet Warning Or An Unintended 50-Chip Min-Raise.',
     spokenWords: '"Call."',
     dealerRuling:
-      'One Crisp Word Locks In The $25 Call Immediately. Place Your Chip(s) Forward And Let The Dealer Handle Any Change.',
+      'One Crisp Word Locks In The 25-Chip Call Immediately. Place Your Chip(s) Forward And Let The Dealer Handle Any Change.',
   },
   {
     id: 'all-in-140',
-    shortLabel: 'All-In For $140',
-    situation: 'Moving Your Entire $140 Stack Into The Middle Across Multiple Barrels',
+    shortLabel: 'All-In For 140 Chips',
+    situation: 'Moving Your Entire 140-Chip Stack Into The Middle Across Multiple Barrels',
     silentTrap:
       'Pushing One Stack Forward And Reaching Back For A Second Stack Without Speaking Is A String Bet - Only The First Motion Counts.',
     spokenWords: '"All-in."',
@@ -1845,17 +1910,17 @@ const VERBAL_ACTION_SCENARIOS = [
   },
   {
     id: 'iso-limpers',
-    shortLabel: 'Raise To $15 Over Limpers',
-    situation: 'Preflop At $1/$2 Over Two $2 Limpers - You Want To Isolate To $15 Total',
+    shortLabel: 'Raise To 15 Over Limpers',
+    situation: 'Preflop At 1/2 Blinds Over Two 2-Chip Limpers - You Want To Isolate To 15 Chips Total',
     silentTrap:
-      'Saying "Raise $15" Without The Word "To" Can Be Ruled As $15 MORE On Top Of $2 ($17 Total), And Pushing Chips One By One Risks A String Bet.',
+      'Saying "Raise 15" Without The Word "To" Can Be Ruled As 15 Chips MORE On Top Of 2 (17 Chips Total), And Pushing Chips One By One Risks A String Bet.',
     spokenWords: '"Raise to fifteen."',
     dealerRuling:
-      'Including The Word "To" Eliminates Ambiguity Between Total Bet And Raise Increment. Slide Three $5 Red Chips Forward In One Clean Motion.',
+      'Including The Word "To" Eliminates Ambiguity Between Total Bet And Raise Increment. Slide Three 5-Value Red Chips Forward In One Clean Motion.',
   },
 ];
 
-export function InlineVerbalActionSimulator() {
+export function InlineVerbalActionSimulator({ lang = 'en' } = {}) {
   const [selectedId, setSelectedId] = useState(VERBAL_ACTION_SCENARIOS[0].id);
 
   const active = useMemo(
@@ -1864,7 +1929,7 @@ export function InlineVerbalActionSimulator() {
   );
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Say It First Live Casino Action Builder"
       style={{
         padding: 18,
@@ -1994,7 +2059,7 @@ export function InlineVerbalActionSimulator() {
           <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>{active.dealerRuling}</p>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2007,9 +2072,9 @@ const CASINO_WALKTHROUGH_STEPS = [
     title: 'Brush Desk & Waitlist',
     subtitle: 'Check In At The Poker Room Podium First',
     summary:
-      'Walk Straight To The Front Desk (The Brush Podium), Ask For The Stake You Want (Such As $1/$2 Or $1/$3 No-Limit Holdem), And Give Your First Name Or Players Card.',
+      'Walk Straight To The Front Desk (The Brush Podium), Ask For The Stake You Want (Such As 1/2 Or 1/3 No-Limit Holdem), And Give Your First Name Or Players Card.',
     dialogue: [
-      { speaker: 'You', line: '"Hi, can I get on the $1/$2 No-Limit list under Alex?"' },
+      { speaker: 'You', line: '"Hi, can I get on the 1/2 No-Limit list under Alex?"' },
       { speaker: 'Brush Desk', line: '"You are third on the board, Alex. Have a seat nearby and listen for your name."' },
     ],
     rookieMistake:
@@ -2018,15 +2083,15 @@ const CASINO_WALKTHROUGH_STEPS = [
   {
     step: 2,
     title: 'Cage Buy-In & Chip Rack',
-    subtitle: 'Convert Cash To Table Chips Before Sitting',
+    subtitle: 'Pick Up Your Table Chip Rack Before Sitting',
     summary:
-      'Ask The Brush Whether To Buy Chips At The Main Cage Or From A Table Chip Runner. A Standard First Buy-In Is 100 Big Blinds ($200 At $1/$2) Carried In A Clear Plastic Rack.',
+      'Ask The Brush Whether To Pick Up Chips At The Main Cage Or From A Table Chip Runner. A Standard First Buy-In Is 100 Big Blinds (200 Chips At 1/2 Blinds) Carried In A Clear Plastic Rack.',
     dialogue: [
-      { speaker: 'You', line: '"$200 in red $5 chips for $1/$2 Holdem, please."' },
+      { speaker: 'You', line: '"200 Chips in red 5-value chips for 1/2 Holdem, please."' },
       { speaker: 'Cashier', line: '"Forty reds in a rack - good luck at the table."' },
     ],
     rookieMistake:
-      'Buying In For The Table Minimum (20-30 Big Blinds) Where A Single Flop Bet Commits Your Stack, Or Handing Cash To A Dealer Mid-Hand.',
+      'Buying In For The Table Minimum (20-30 Big Blinds) Where A Single Flop Bet Commits Your Stack, Or Interrupting A Dealer Mid-Hand.',
   },
   {
     step: 3,
@@ -2035,7 +2100,7 @@ const CASINO_WALKTHROUGH_STEPS = [
     summary:
       'Take Your Called Seat, Stack Your Chips Neatly In Barrels Of 20 With Big Denominations Visible In Front, And Tell The Dealer You Will Wait For The Big Blind.',
     dialogue: [
-      { speaker: 'Dealer', line: '"Welcome in! Do you want to post the $2 blind now or wait for the Big Blind?"' },
+      { speaker: 'Dealer', line: '"Welcome in! Do you want to post the 2-Chip blind now or wait for the Big Blind?"' },
       { speaker: 'You', line: '"I will wait for the Big Blind, thank you."' },
     ],
     rookieMistake:
@@ -2046,10 +2111,10 @@ const CASINO_WALKTHROUGH_STEPS = [
     title: 'Tipping Dealers & Protecting Cards',
     subtitle: 'Protect Your Hole Cards And Tip Smoothly After Winning Pots',
     summary:
-      'Keep A Single Chip Or Card Guard On Top Of Your Two Cards Whenever You Are In A Hand. Slide A $1 White Chip (Or $2-$5 On Big Pots) Toward The Dealer When You Drag A Pot.',
+      'Keep A Single Chip Or Card Guard On Top Of Your Two Cards Whenever You Are In A Hand. Slide A 1-Value White Chip (Or 2-5 Chips On Big Pots) Toward The Dealer When You Drag A Pot.',
     dialogue: [
       { speaker: 'Dealer', line: '"Two pair holds - pot pushes to Seat 4."' },
-      { speaker: 'You', line: '(Slide a $1 white chip forward) "Thank you, dealer."' },
+      { speaker: 'You', line: '(Slide a 1-value white chip forward) "Thank you, dealer."' },
     ],
     rookieMistake:
       'Leaving Unprotected Cards Near The Center Muck Line Where A Fast Dealer Can Accidentally Sweep Them Dead, Or Tossing Tips Into The Next Pot.',
@@ -2059,22 +2124,22 @@ const CASINO_WALKTHROUGH_STEPS = [
     title: 'Racking Up & Cashing Out',
     subtitle: 'Finish The Hand, Rack Up Cleanly, And Verify At The Cage',
     summary:
-      'Wait Until The Hand Is Complete, Ask The Brush Or Dealer For An Empty Rack, Fill Your 20-Chip Barrels, Thank The Table, And Walk Straight To The Casino Cage To Cash Out.',
+      'Wait Until The Hand Is Complete, Ask The Brush Or Dealer For An Empty Rack, Fill Your 20-Chip Barrels, Thank The Table, And Walk Straight To The Cage Counter To Settle Up.',
     dialogue: [
       { speaker: 'You', line: '"Could I grab a rack please? Good playing with everyone."' },
-      { speaker: 'Cashier', line: '"Total comes to $345 - three hundreds, two twenties, and a five."' },
+      { speaker: 'Cashier', line: '"Total comes to 345 Chips - three hundreds, four tens, and a five."' },
     ],
     rookieMistake:
       'Removing Chips Into Your Pocket While Still Seated (Going South Is Strictly Prohibited) Or Leaving Your Rack Unattended While Stepping Away.',
   },
 ];
 
-export function InlineFirstCasinoWalkthrough() {
+export function InlineFirstCasinoWalkthrough({ lang = 'en' } = {}) {
   const [stepIndex, setStepIndex] = useState(0);
   const active = CASINO_WALKTHROUGH_STEPS[stepIndex] || CASINO_WALKTHROUGH_STEPS[0];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="First Live Poker Room Walkthrough"
       style={{
         padding: 18,
@@ -2237,7 +2302,7 @@ export function InlineFirstCasinoWalkthrough() {
           </button>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2327,7 +2392,9 @@ const CANONICAL_FLOP_TEXTURES = [
   },
 ];
 
-export function InlineBoardTextureClassifier() {
+export function InlineBoardTextureClassifier({ lang = 'en' } = {}) {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [selectedId, setSelectedId] = useState(CANONICAL_FLOP_TEXTURES[0].id);
   const [effectiveStack, setEffectiveStack] = useState(180);
   const [flopPot, setFlopPot] = useState(30);
@@ -2367,7 +2434,7 @@ export function InlineBoardTextureClassifier() {
           };
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Flop Board-Texture And SPR Strategy Sandbox"
       style={{
         padding: 18,
@@ -2443,7 +2510,16 @@ export function InlineBoardTextureClassifier() {
       >
         <div style={{ display: 'flex', gap: 8 }}>
           {active.cards.map((c) => (
-            <Card key={`${active.id}-${c.rank}${c.suit}`} rank={c.rank} suit={c.suit} size="small" animate="none" />
+            <Card lang={lang}
+              key={`${active.id}-${c.rank}${c.suit}`}
+              rank={c.rank}
+              suit={c.suit}
+              size="small"
+              animate="none"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={prefs.colorBlindDeck}
+              deckStyle={resolvedDeckStyle}
+            />
           ))}
         </div>
         <div style={{ flex: '1 1 220px', display: 'grid', gap: 4 }}>
@@ -2559,7 +2635,7 @@ export function InlineBoardTextureClassifier() {
           <strong style={{ color: '#F8FAFC' }}>Multiway Adjustment:</strong> {active.multiway}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -2709,7 +2785,9 @@ const PLO_BOARD_CASES = [
   },
 ];
 
-export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
+export function InlineExploitAndPloWidget({ variant = 'exploit', lang = 'en' } = {}) {
+  const [prefs] = useAcademyPrefs();
+  const resolvedDeckStyle = resolveAcademyDeckStyle(prefs);
   const [archetypeId, setArchetypeId] = useState(EXPLOIT_ARCHETYPES[0].id);
   const [ploCaseId, setPloCaseId] = useState(PLO_BOARD_CASES[0].id);
 
@@ -2725,7 +2803,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
 
   if (variant === 'plo') {
     return (
-      <section
+      <PracticeLanguage lang={lang}><section
         aria-label="PLO Exact 2-From-Hand Plus 3-From-Board Checker"
         style={{
           padding: 18,
@@ -2813,7 +2891,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {activePlo.hole.map((c) => (
-                <Card
+                <Card lang={lang}
                   key={`plo-h-${activePlo.id}-${c.rank}${c.suit}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -2821,6 +2899,9 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
                   animate="none"
                   highlighted={c.used}
                   dimmed={!c.used}
+                  fourColorDeck={prefs.fourColorDeck}
+                  colorBlindDeck={prefs.colorBlindDeck}
+                  deckStyle={resolvedDeckStyle}
                 />
               ))}
             </div>
@@ -2832,7 +2913,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {activePlo.board.map((c) => (
-                <Card
+                <Card lang={lang}
                   key={`plo-b-${activePlo.id}-${c.rank}${c.suit}`}
                   rank={c.rank}
                   suit={c.suit}
@@ -2840,6 +2921,9 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
                   animate="none"
                   highlighted={c.used}
                   dimmed={!c.used}
+                  fourColorDeck={prefs.fourColorDeck}
+                  colorBlindDeck={prefs.colorBlindDeck}
+                  deckStyle={resolvedDeckStyle}
                 />
               ))}
             </div>
@@ -2867,12 +2951,12 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
           </div>
           <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{activePlo.explanation}</div>
         </div>
-      </section>
+      </section></PracticeLanguage>
     );
   }
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="4-Archetype Exploit Matrix"
       style={{
         padding: 18,
@@ -2964,7 +3048,7 @@ export function InlineExploitAndPloWidget({ variant = 'exploit' }) {
           <div style={{ fontSize: 13, color: '#F8FAFC', fontWeight: 700, lineHeight: 1.55 }}>{activeArchetype.profitLever}</div>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3046,14 +3130,14 @@ const SEAT_RANGE_PROFILES = [
   },
 ];
 
-export function InlinePositionRangeHeatStrip() {
+export function InlinePositionRangeHeatStrip({ lang = 'en' } = {}) {
   const [selectedSeat, setSelectedSeat] = useState('BTN');
 
   const activeProfile =
     SEAT_RANGE_PROFILES.find((item) => item.seat === selectedSeat) || SEAT_RANGE_PROFILES[3];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="6-Max Seat-By-Seat Opening Range Explorer"
       style={{
         padding: 18,
@@ -3239,7 +3323,7 @@ export function InlinePositionRangeHeatStrip() {
           {activeProfile.beginnerMistake}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3331,7 +3415,7 @@ const LATE_STREET_SIZINGS = [
   { id: 100, label: '100% Pot', bet: 100, pot: 100 },
 ];
 
-export function InlineTurnRiverDecisionTree() {
+export function InlineTurnRiverDecisionTree({ lang = 'en' } = {}) {
   const [handClassId, setHandClassId] = useState('bluff-catcher');
   const [sizingId, setSizingId] = useState(66);
 
@@ -3346,7 +3430,7 @@ export function InlineTurnRiverDecisionTree() {
   const activePlan = activeHand.plans[activeSizing.id];
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive Turn And River Decision Matrix"
       style={{
         padding: 18,
@@ -3509,7 +3593,7 @@ export function InlineTurnRiverDecisionTree() {
           <div style={{ fontSize: 13, color: '#F8FAFC', lineHeight: 1.55 }}>{activePlan.river}</div>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3542,7 +3626,7 @@ const TILT_RESET_STYLES = `
   }
 `;
 
-export function InlineTiltResetTimer() {
+export function InlineTiltResetTimer({ lang = 'en' } = {}) {
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [running, setRunning] = useState(false);
   const [tiltFlags, setTiltFlags] = useState({
@@ -3593,7 +3677,7 @@ export function InlineTiltResetTimer() {
   }
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       className="sp-tilt-reset-widget"
       aria-label="60-Second Box-Breathing And Honest Tilt Check"
       style={{
@@ -3860,7 +3944,7 @@ export function InlineTiltResetTimer() {
             : 'Zero Tilt Triggers Active. Stick To Your Pre-Session Ranges, Position Discipline, And Planned Stop-Loss.'}
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }
 
@@ -3939,7 +4023,7 @@ function getMttThresholdHands(pushPct) {
   };
 }
 
-export function InlineMttPushFoldWidget() {
+export function InlineMttPushFoldWidget({ lang = 'en' } = {}) {
   const arenaTheme = useClubArenaTableTheme('MTT');
   const [stackBb, setStackBb] = useState(10);
   const [seatId, setSeatId] = useState('CO');
@@ -4014,7 +4098,7 @@ export function InlineMttPushFoldWidget() {
   }, [seatObj, stageObj, stackBb]);
 
   return (
-    <section
+    <PracticeLanguage lang={lang}><section
       aria-label="Interactive MTT Push Fold And ICM Bubble Simulator"
       style={{
         padding: 18,
@@ -4326,6 +4410,6 @@ export function InlineMttPushFoldWidget() {
           <span>{computed.icmTakeaway}</span>
         </div>
       </div>
-    </section>
+    </section></PracticeLanguage>
   );
 }

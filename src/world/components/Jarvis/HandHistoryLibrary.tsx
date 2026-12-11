@@ -78,8 +78,10 @@ export function HandHistoryLibrary({ onAskJarvis, onClose }: HandHistoryLibraryP
 
                 setUserId(user.id);
 
+                // A browser reads stored hands only through the participant
+                // view (Club Arena 20261208201041), never the raw table.
                 const { data, error } = await supabase
-                    .from('hand_history' as any)
+                    .from('hand_history_for_viewer' as any)
                     .select('*')
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false })

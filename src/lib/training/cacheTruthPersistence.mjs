@@ -59,12 +59,18 @@ export function normalizeLegacyFallbackQuestion(question) {
 
 export function cacheQuestionFromRow(row) {
   if (!row?.question_data || typeof row.question_data !== 'object') return null;
+  const policyChecksum = text(row.policy_checksum, 128)?.toLowerCase();
   return withTrainingSourceClassification({
     ...row.question_data,
     ...(objectOrNull(row.canonical_policy) ? { solverPolicy: row.canonical_policy } : {}),
     ...(row.source_classification
       ? { sourceClassification: row.source_classification }
       : {}),
+    // The persisted checksum is part of the reviewed question. Hydrate it
+    // before initial admission, so cache selection, delivery and receipts
+    // all fingerprint the same form. Payload metadata cannot replace the
+    // database column; row/policy eligibility checks still apply separately.
+    ...(/^[0-9a-f]{64}$/.test(policyChecksum || '') ? { policyChecksum } : {}),
   });
 }
 

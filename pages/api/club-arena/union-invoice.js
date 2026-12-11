@@ -40,6 +40,8 @@ const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const MIDWAY_UNION_ID = 'fade0000-0000-0000-0000-000000000001';
 
@@ -61,9 +63,7 @@ const isUUID = (v) =>
 function isCronCall(req) {
     const secret = process.env.CRON_SECRET;
     if (!secret) return false;
-    const header = req.headers.authorization || '';
-    const bearer = header.startsWith('Bearer ') ? header.slice(7) : null;
-    return bearer === secret || req.headers['x-cron-secret'] === secret;
+    return authorizedAlert(req, secret) || authorizedAlert(req, secret, 'x-cron-secret');
 }
 
 /** Union owner, union admin, or platform admin. */
@@ -84,7 +84,7 @@ async function verifyUnionLead(supabase, token, unionId) {
 
     const { data: profile } = await supabase
         .from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
-    if (profile?.is_admin) return { ok: true, user };
+    if (profile?.is_admin) return { ok: true, user, viaPlatformAdmin: true };
 
     return { ok: false, status: 403, error: 'Union owner or admin only' };
 }
@@ -113,6 +113,10 @@ export default async function handler(req, res) {
             const token = (req.headers.authorization || '').replace('Bearer ', '') || null;
             const auth = await verifyUnionLead(supabase, token, unionId);
             if (!auth.ok) return res.status(auth.status).json({ success: false, error: auth.error });
+            // Issuing or sending another union's invoices on platform
+            // authority needs the second factor (2026-12-10, lane W3-B).
+            if (auth.viaPlatformAdmin && action !== 'preview' && !dryRun
+                && !(await requirePlatformAuthoritySecondFactor(req, res, auth.user.id))) return;
 
             // ZERO-DRIFT (2026-08-31): idempotency on the mutating path
             // (issue/send), interactive callers only. The Monday CRON caller

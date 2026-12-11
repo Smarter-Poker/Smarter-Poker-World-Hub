@@ -27,7 +27,13 @@ import NextStartingEventBanner from '../../src/components/poker-near-me/NextStar
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
-import { isBrowserOffline } from '../../src/lib/poker-near-me/offlineCache';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import TopPicksTonightCard from '../../src/components/poker-near-me/TopPicksTonightCard';
+import { detectHolidayScheduleWarning } from '../../src/lib/poker-near-me/scheduleIntelligence.mjs';
+import { getSavedOfflineState, isBrowserOffline, listSavedOfflineStates } from '../../src/lib/poker-near-me/offlineCache';
+import { describeLateRegWindow, gradeTournamentStructure } from '../../src/lib/poker-near-me/tournamentValue.mjs';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 
 function readDailyOfflineCache(key) {
     if (typeof window === 'undefined' || !key) return null;
@@ -230,6 +236,8 @@ export default function DailyTournaments() {
     const [selectedGameType, setSelectedGameType] = useState('all');
     const [minGuaranteed, setMinGuaranteed] = useState('');
     const [sortBy, setSortBy] = useState('start_time');
+    const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
+    const distanceUnit = useDistanceUnit();
     const [searchQuery, setSearchQuery] = useState('');
     // Calendar state
     const [calendarOpen, setCalendarOpen] = useState(false);
@@ -364,9 +372,26 @@ export default function DailyTournaments() {
         }
         if (error || isBrowserOffline()) {
             const cached = readDailyOfflineCache(offlineCacheKey);
-            if (cached?.data) setOfflineDailyFallback(cached);
+            if (cached?.data) {
+                setOfflineDailyFallback(cached);
+                return;
+            }
+            const stateCode = selectedState?.abbr || listSavedOfflineStates()[0]?.stateCode || '';
+            const statePack = stateCode ? getSavedOfflineState(stateCode) : null;
+            if (statePack?.data && Array.isArray(statePack.data.tournaments)) {
+                setOfflineDailyFallback({
+                    cachedAt: statePack.cachedAt || Date.now(),
+                    data: {
+                        tournaments: statePack.data.tournaments,
+                        stats: {
+                            total: statePack.data.tournaments.length,
+                            venueCount: Array.isArray(statePack.data.venues) ? statePack.data.venues.length : 0,
+                        },
+                    },
+                });
+            }
         }
-    }, [offlineCacheKey, liveSwrData, error]);
+    }, [offlineCacheKey, liveSwrData, error, selectedState?.abbr]);
     const swrData = liveSwrData || offlineDailyFallback?.data || null;
     const loading = !selectedDay || (scheduleLoading && !swrData);
 
@@ -506,6 +531,12 @@ export default function DailyTournaments() {
                 list = list.filter(t => Number(t.guaranteed || 0) >= minG);
             }
         }
+        if (lateRegOpenOnly) {
+            list = list.filter((t) => {
+                const win = describeLateRegWindow(t, t.timezone);
+                return win?.status === 'open';
+            });
+        }
         const distanceMap = new Map();
         if (distanceFilter !== 'all' && userLocation) {
             // Compute all distances once
@@ -522,6 +553,8 @@ export default function DailyTournaments() {
         }
         if (sortBy === 'guaranteed_desc') {
             list.sort((a, b) => (Number(b.guaranteed || 0) - Number(a.guaranteed || 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
+        } else if (sortBy === 'structure_desc') {
+            list.sort((a, b) => ((gradeTournamentStructure(b)?.score ?? 0) - (gradeTournamentStructure(a)?.score ?? 0)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (sortBy === 'buyin_asc') {
             list.sort((a, b) => (Number(a.buy_in || 999999) - Number(b.buy_in || 999999)) || (parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time)));
         } else if (sortBy === 'buyin_desc') {
@@ -532,7 +565,7 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly]);
     const scheduleSchema = useMemo(
         () => buildDailyTournamentSchema(sortedTournaments, scheduleMeta?.generatedAt || scheduleFreshness),
         [scheduleFreshness, scheduleMeta?.generatedAt, sortedTournaments]
@@ -638,6 +671,7 @@ export default function DailyTournaments() {
                 <div className="space-bg"></div>
                 <div className="space-overlay"></div>
 
+                <SkipToMainLink targetId="main-content" />
                 <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
                     router.back();
                 }} />
@@ -652,7 +686,7 @@ export default function DailyTournaments() {
                 />
 
                 {/* Page Header — Title left, Search right */}
-                <main aria-labelledby="daily-tournaments-heading">
+                <main id="main-content" aria-labelledby="daily-tournaments-heading">
                 <div className="smarterdesign pnm-sd-top">
                     <PnmImageHeader route="daily-tournaments" titleId="daily-tournaments-heading" />
                 </div>
@@ -849,7 +883,24 @@ export default function DailyTournaments() {
                             <option value="guaranteed_desc">Sort: Highest GTD</option>
                             <option value="buyin_asc">Sort: Lowest Buy-In</option>
                             <option value="buyin_desc">Sort: Highest Buy-In</option>
+                            <option value="structure_desc">Sort: Best Structure</option>
                         </select>
+
+                        <button
+                            type="button"
+                            className="pnm-filter-select"
+                            data-testid="late-reg-open-filter-btn"
+                            aria-pressed={lateRegOpenOnly ? 'true' : 'false'}
+                            onClick={() => setLateRegOpenOnly((prev) => !prev)}
+                            style={{
+                                minHeight: '44px',
+                                borderColor: lateRegOpenOnly ? '#34d399' : undefined,
+                                background: lateRegOpenOnly ? 'rgba(6, 95, 70, 0.85)' : undefined,
+                                color: lateRegOpenOnly ? '#ffffff' : undefined,
+                            }}
+                        >
+                            {lateRegOpenOnly ? 'Late Reg Open: On' : 'Late Reg Open Now'}
+                        </button>
 
                         <label htmlFor="dt-distance-filter" className="dt-sr-only">Distance</label>
                         <select
@@ -860,10 +911,10 @@ export default function DailyTournaments() {
                             title={gpsStatus === 'denied' ? 'Location access denied - enable in browser settings' : ''}
                         >
                             <option value="all">Any Distance</option>
-                            <option value="25">Within 25 Mi</option>
-                            <option value="50">Within 50 Mi</option>
-                            <option value="100">Within 100 Mi</option>
-                            <option value="250">Within 250 Mi</option>
+                            <option value="25">Within {formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
+                            <option value="50">Within {formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
+                            <option value="100">Within {formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
+                            <option value="250">Within {formatRadiusOption(250, distanceUnit) || '250 Mi'}</option>
                         </select>
 
                         <a
@@ -894,8 +945,21 @@ export default function DailyTournaments() {
                             <VenueOfflineBanner
                                 cachedAt={offlineDailyFallback.cachedAt}
                                 entityLabel="Daily Schedule"
+                                stateCode={selectedState?.abbr || null}
                                 onRetry={() => refreshTournaments()}
                             />
+                        )}
+                        {(() => {
+                            const holidayWarn = viewerNow ? detectHolidayScheduleWarning(viewerNow) : null;
+                            if (!holidayWarn) return null;
+                            return (
+                                <div data-testid="holiday-schedule-warning" role="note" style={{ marginBottom: '12px', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.35)', background: 'rgba(15, 23, 42, 0.85)', color: '#e0f2fe', fontSize: '13px' }}>
+                                    <strong>{holidayWarn.holiday}:</strong> {holidayWarn.message}
+                                </div>
+                            );
+                        })()}
+                        {!loading && Array.isArray(sortedTournaments) && sortedTournaments.length > 0 && (
+                            <TopPicksTonightCard tournaments={sortedTournaments} />
                         )}
                         {error && !loading && !offlineDailyFallback ? (
                             <div className="empty-state error-state" style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
@@ -1757,6 +1821,10 @@ function TournamentCard({ tournament }) {
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.venueType && t.venueType !== 'Unknown' && <span className="tag venue-type">{formatVenueType(t.venueType)}</span>}
+                        {(() => {
+                            const grade = gradeTournamentStructure(t);
+                            return grade ? <span className="tag" data-testid="structure-grade-pill">{grade.label}</span> : null;
+                        })()}
                         <TournamentValueBadges tournament={t} max={2} />
                     </div>
                 </div>
@@ -1780,6 +1848,21 @@ function TournamentCard({ tournament }) {
                         View Details
                     </a>
                 )}
+                <Link
+                    href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(t.venue_id || '')}&venue_name=${encodeURIComponent(t.venue_name || '')}&buy_in=${encodeURIComponent(t.buy_in || '')}&description=${encodeURIComponent(t.tournament_name || '')}`}
+                    legacyBehavior
+                >
+                    <a className="card-link" data-testid="daily-log-tournament-link">Log Tournament</a>
+                </Link>
+                <a
+                    href={`/api/og/plan-card?title=${encodeURIComponent(t.tournament_name || 'Daily Tournament')}&venue=${encodeURIComponent(t.venue_name || '')}&time=${encodeURIComponent(t.start_time || '')}&buyin=${encodeURIComponent(t.buy_in ? `$${t.buy_in}` : '')}&gtd=${encodeURIComponent(t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()}` : '')}&city=${encodeURIComponent([t.city, t.state].filter(Boolean).join(', '))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="card-link"
+                    data-testid="daily-share-plan-link"
+                >
+                    Share Plan Card
+                </a>
             </div>
         </div>
     );

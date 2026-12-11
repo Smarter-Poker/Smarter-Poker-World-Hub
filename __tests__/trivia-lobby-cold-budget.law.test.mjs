@@ -128,7 +128,7 @@ test('every banner state has the same three rows and stays truthful', async () =
     assert.match(standing.line, /8:00 PM CT/);
     const countdown = nightlyBannerContent({ ...base, state: 'registration' }, now);
     assert.equal(countdown.state, 'countdown');
-    assert.match(countdown.line, /^Starts In .+ \| 23,040 Diamond Projected Pool$/);
+    assert.match(countdown.line, /^Starts In .+ \| 23,040 Projected Pool$/);
     assert.equal(countdown.ctaHref, '/hub/trivia/tournaments?tournamentId=t%201');
     assert.equal(nightlyBannerContent({ ...base, state: 'live', prizePoolBasis: 'actual', estimatedPrizePool: 900 }, now).line, 'Single Elimination In Progress | 900 Diamond Pool');
     const free = nightlyBannerContent({ ...base, state: 'registration', viewer: { firstNightlyFree: true } }, now);

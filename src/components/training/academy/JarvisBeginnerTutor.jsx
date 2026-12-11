@@ -170,15 +170,28 @@ const QUICK_TOPIC_DOMAINS = Object.freeze([
   },
 ]);
 
+const GOAL_TRACK_TUTOR_LABELS = Object.freeze({
+  live_cash: 'Live Casino Cash',
+  online_cash: 'Club Arena Online Cash',
+  home_game: 'Home Games',
+  mtt: 'Tournament / MTT',
+});
+
 export default function JarvisBeginnerTutor({
   lessonId = null,
   phaseNumber = 1,
   lessonTitle = '',
+  goalTrack = 'live_cash',
   initialPrompt = '',
   autoSubmitKey = null,
   defaultOpen = false,
+  // Asked from one reader page: the server explains that page.
+  pageIndex = null,
+  pagePrompts = null,
 }) {
-  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey));
+  // Asked from one reader page: a focused sheet with no lesson header or topic bar.
+  const compact = Number.isInteger(pageIndex);
+  const [open, setOpen] = useState(Boolean(defaultOpen || autoSubmitKey || compact));
   const [showQuickTopics, setShowQuickTopics] = useState(false);
   const toggleRef = useRef(null);
   const [question, setQuestion] = useState('');
@@ -192,7 +205,7 @@ export default function JarvisBeginnerTutor({
   const threadRef = useRef(null);
   const msgCounterRef = useRef(0);
   const reqSeqRef = useRef(0);
-  const prevContextRef = useRef({ lessonId, phaseNumber });
+  const prevContextRef = useRef({ lessonId, phaseNumber, pageIndex });
   const lastAutoSubmitKeyRef = useRef(null);
 
   // Sync suggested prompts & clear stale messages when navigating across lessons or phases
@@ -201,13 +214,25 @@ export default function JarvisBeginnerTutor({
     const changed =
       prevContextRef.current.lessonId !== lessonId ||
       prevContextRef.current.phaseNumber !== phaseNumber;
-    prevContextRef.current = { lessonId, phaseNumber };
+    prevContextRef.current = { ...prevContextRef.current, lessonId, phaseNumber };
     if (changed && !autoSubmitKey) {
       setMessages([]);
       setQuestion('');
       setCopiedId(null);
     }
   }, [lessonId, phaseNumber, autoSubmitKey]);
+
+  // A page sheet starts on its own page prompts and a fresh thread when the page changes.
+  useEffect(() => {
+    if (!compact) return;
+    if (Array.isArray(pagePrompts) && pagePrompts.length) setSuggested(pagePrompts);
+    if (prevContextRef.current.pageIndex !== pageIndex) {
+      prevContextRef.current = { ...prevContextRef.current, pageIndex };
+      setMessages([]);
+      setQuestion('');
+      setCopiedId(null);
+    }
+  }, [compact, pageIndex, pagePrompts, lessonId]);
 
   useEffect(() => {
     return () => {
@@ -217,10 +242,13 @@ export default function JarvisBeginnerTutor({
 
   // Auto-scroll chat thread smoothly when new turns appear
   useEffect(() => {
-    if (threadRef.current) {
-      threadRef.current.scrollTop = threadRef.current.scrollHeight;
-    }
-  }, [messages.length, loading]);
+    const thread = threadRef.current;
+    if (!thread) return;
+    // A page answer is read from its first line; a running chat follows its end.
+    const last = compact && !loading ? thread.lastElementChild : null;
+    if (last) thread.scrollTop = Math.max(0, last.offsetTop - thread.offsetTop);
+    else thread.scrollTop = thread.scrollHeight;
+  }, [messages.length, loading, compact]);
 
   async function handleCopyAnswer(rawText, messageId) {
     const cleanText = String(rawText || '').replace(/\*\*/g, '');
@@ -270,7 +298,7 @@ export default function JarvisBeginnerTutor({
       const res = await authedFetch('/api/training/academy/tutor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, lessonId, phaseNumber }),
+        body: JSON.stringify({ question: text, lessonId, phaseNumber, goalTrack, ...(Number.isInteger(pageIndex) ? { pageIndex } : {}) }),
       });
       let data = null;
       try {
@@ -295,8 +323,8 @@ export default function JarvisBeginnerTutor({
       } else {
         const fallbackError =
           res.status === 429
-            ? 'Jarvis Coach is catching up on requests. Please wait a few seconds and try again.'
-            : data?.error || 'I could not load that explanation right now. Please try another question.';
+            ? 'Jarvis Coach Is Catching Up On Requests. Please Wait A Few Seconds And Try Again.'
+            : data?.error || 'I Could Not Load That Explanation Right Now. Please Try Another Question.';
         setMessages((prev) =>
           [
             ...prev,
@@ -318,7 +346,7 @@ export default function JarvisBeginnerTutor({
           {
             id: nextMsgId('jarvis'),
             role: 'jarvis',
-            text: 'Connection hiccup - try asking again in a moment.',
+            text: 'Connection Hiccup - Try Asking Again In A Moment.',
             domain: 'Jarvis Coach',
             timestamp: new Date().toISOString(),
           },
@@ -381,13 +409,14 @@ export default function JarvisBeginnerTutor({
         }
       }}
       style={{
-        marginTop: 20,
+        marginTop: compact ? 4 : 20,
         borderRadius: 8,
         background: 'rgba(11, 18, 32, 0.92)',
         border: '1px solid rgba(0, 212, 255, 0.28)',
         overflow: 'hidden',
       }}
     >
+      {!compact && (
       <button
         type="button"
         ref={toggleRef}
@@ -417,15 +446,20 @@ export default function JarvisBeginnerTutor({
             </strong>
             <span style={{ fontSize: 12, color: '#94A3B8' }}>
               Phase {phaseNumber} Poker Tutor{lessonTitle ? ` · ${lessonTitle}` : ''}
+              {phaseNumber === 5 && GOAL_TRACK_TUTOR_LABELS[goalTrack]
+                ? ` · ${GOAL_TRACK_TUTOR_LABELS[goalTrack]} Track`
+                : ''}
               {turnCount > 0 ? ` · ${turnCount}/${MAX_THREAD_TURNS} Turns` : ''}
             </span>
           </span>
         </span>
         {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
       </button>
+      )}
 
       {open && (
         <div id="jarvis-beginner-tutor-panel" style={{ padding: 16, display: 'grid', gap: 12 }}>
+          {!compact && (<>
           {/* 10 Quick Topics Bar */}
           <div
             style={{
@@ -451,9 +485,9 @@ export default function JarvisBeginnerTutor({
                 onClick={() => setShowQuickTopics((prev) => !prev)}
                 aria-expanded={showQuickTopics}
                 style={{
-                  minHeight: 30,
-                  padding: '2px 8px',
-                  borderRadius: 4,
+                  minHeight: 44,
+                  padding: '0 12px',
+                  borderRadius: 6,
                   border: '1px solid rgba(56, 189, 248, 0.3)',
                   background: 'rgba(56, 189, 248, 0.1)',
                   color: '#BAE6FD',
@@ -479,9 +513,9 @@ export default function JarvisBeginnerTutor({
                   type="button"
                   onClick={handleClearThread}
                   style={{
-                    minHeight: 30,
-                    padding: '2px 10px',
-                    borderRadius: 4,
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 6,
                     border: '1px solid rgba(248, 113, 113, 0.36)',
                     background: 'rgba(248, 113, 113, 0.12)',
                     color: '#FCA5A5',
@@ -494,7 +528,7 @@ export default function JarvisBeginnerTutor({
                   }}
                 >
                   <RotateCcw size={12} aria-hidden="true" />
-                  <span>Clear Thread</span>
+                  <span>Clear Chat</span>
                 </button>
               )}
             </div>
@@ -512,8 +546,8 @@ export default function JarvisBeginnerTutor({
                     disabled={loading}
                     onClick={() => askJarvis(topic.prompt)}
                     style={{
-                      minHeight: 34,
-                      padding: '4px 10px',
+                      minHeight: 44,
+                      padding: '4px 12px',
                       borderRadius: 6,
                       border: '1px solid rgba(56, 189, 248, 0.3)',
                       background: '#0B1220',
@@ -529,6 +563,7 @@ export default function JarvisBeginnerTutor({
               </div>
             )}
           </div>
+          </>)}
 
           {/* Contextual Suggested Prompts */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -539,7 +574,7 @@ export default function JarvisBeginnerTutor({
                 disabled={loading}
                 onClick={() => askJarvis(prompt)}
                 style={{
-                  minHeight: 38,
+                  minHeight: 44,
                   padding: '6px 12px',
                   borderRadius: 6,
                   border: '1px solid rgba(0, 212, 255, 0.3)',
@@ -653,11 +688,11 @@ export default function JarvisBeginnerTutor({
                           )}
                         </span>
                         {timeLabel && (
-                          <span style={{ color: '#64748B', fontWeight: 600 }}>{timeLabel}</span>
+                          <span style={{ color: '#94A3B8', fontWeight: 600 }}>{timeLabel}</span>
                         )}
                       </div>
 
-                      <div>{renderFormattedText(m.text)}</div>
+                      <div data-user-content={isJarvis ? undefined : true}>{renderFormattedText(m.text)}</div>
 
                       {isJarvis && (
                         <div
@@ -677,9 +712,10 @@ export default function JarvisBeginnerTutor({
                             type="button"
                             onClick={() => handleCopyAnswer(m.text, m.id)}
                             style={{
-                              minHeight: 30,
-                              padding: '2px 9px',
-                              borderRadius: 4,
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '4px 10px',
+                              borderRadius: 6,
                               border: isCopied
                                 ? '1px solid rgba(74, 222, 128, 0.44)'
                                 : '1px solid rgba(56, 189, 248, 0.32)',
@@ -725,8 +761,8 @@ export default function JarvisBeginnerTutor({
                             disabled={loading}
                             onClick={() => handleFollowUpChip(chip)}
                             style={{
-                              minHeight: 34,
-                              padding: '4px 10px',
+                              minHeight: 44,
+                              padding: '4px 12px',
                               borderRadius: 6,
                               border: '1px solid rgba(74, 222, 128, 0.4)',
                               background: 'rgba(74, 222, 128, 0.1)',
@@ -780,8 +816,8 @@ export default function JarvisBeginnerTutor({
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask any beginner question about this lesson..."
-              aria-label="Ask Jarvis a poker question"
+              placeholder="Ask Any Beginner Question About This Lesson..."
+              aria-label="Ask Jarvis A Poker Question"
               style={{
                 flex: 1,
                 minHeight: 44,
@@ -790,7 +826,7 @@ export default function JarvisBeginnerTutor({
                 border: '1px solid rgba(148, 163, 184, 0.28)',
                 background: '#06101F',
                 color: '#F8FAFC',
-                fontSize: 13,
+                fontSize: 16,
               }}
             />
             <button

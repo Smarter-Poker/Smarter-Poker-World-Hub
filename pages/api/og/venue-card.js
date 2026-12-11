@@ -7,30 +7,11 @@
  * Every JSX element MUST have display:'flex' for Satori compatibility.
  */
 import { ImageResponse } from '@vercel/og';
+import { embeddableLogo } from '../../../src/lib/og/embeddableLogo';
+import { buildPublicStorageUrl } from '../../../src/lib/storageUrl';
 
 export const config = { runtime: 'edge' };
 
-const LOGO_TYPES = /^image\/(png|jpe?g|gif|webp)\b/i;
-const LOGO_MAX_BYTES = 2_000_000;
-
-async function embeddableLogo(url) {
-  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return null;
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
-    const type = res.headers.get('content-type') || '';
-    if (!res.ok || !LOGO_TYPES.test(type)) return null;
-    const buf = await res.arrayBuffer();
-    if (!buf.byteLength || buf.byteLength > LOGO_MAX_BYTES) return null;
-    const bytes = new Uint8Array(buf);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    }
-    return `data:${type.split(';')[0].trim()};base64,${btoa(bin)}`;
-  } catch {
-    return null;
-  }
-}
 
 // The card's built-in font covers Latin text. Any other glyph (a check mark,
 // an emoji, CJK) in a venue name makes Satori fetch a fallback font at render
@@ -56,7 +37,7 @@ export default async function handler(req) {
     const state = cardText(searchParams.get('state'));
     const type = cardText(searchParams.get('type'), 'poker_room').replace(/_/g, ' ').toUpperCase();
     const tables = cardText(searchParams.get('tables'));
-    const logoParam = searchParams.get('logo') || (id ? `https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/venue-logos/${id}.png` : '');
+    const logoParam = searchParams.get('logo') || (id ? buildPublicStorageUrl('venue-logos', `${id}.png`) : '');
 
     const location = [city, state].filter(Boolean).join(', ');
     const logo = await embeddableLogo(logoParam);

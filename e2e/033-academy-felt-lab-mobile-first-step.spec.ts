@@ -7,18 +7,18 @@ test('Felt Lab keeps table play primary and guided practice discoverable on a ph
   await page.goto('/hub/training/academy/felt-lab');
 
   const academyNav = page.getByRole('navigation', { name: 'Poker Academy' });
-  await expect(academyNav.getByRole('link', { name: 'Course Home' })).toBeVisible();
-  const moreAcademy = academyNav.getByText('More Academy', { exact: true });
-  await expect(moreAcademy).toBeVisible();
-  await expect(academyNav.getByRole('link', { name: 'Training Games' })).toBeHidden();
-  await moreAcademy.click();
-  await expect(academyNav.getByRole('link', { name: 'Training Games' })).toBeVisible();
-  await expect(academyNav.getByRole('link', { name: 'Roadmaps' })).toBeVisible();
+  await expect(academyNav.getByRole('link')).toHaveText(['Home', 'Chapters', 'Videos', 'Practice', 'My Study']);
+  await expect(academyNav.getByRole('link', { name: 'Practice', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await expect(page.getByText('Your Turn', { exact: true })).toBeVisible();
   const primaryAction = page.locator('.sp-fl-action-btn').first();
   await expect(primaryAction).toBeVisible();
   await expect(primaryAction).toBeEnabled();
+  const decisionCopy = page.locator('.sp-fl-decisions p').first();
+  expect(await decisionCopy.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(18);
+  const dealtCard = page.locator('[data-arena-table] [aria-label^="Hero Card "] [data-arena-card]').first();
+  await expect(dealtCard).toBeVisible();
+  await expect.poll(async () => (await dealtCard.boundingBox())?.width || 0).toBeGreaterThanOrEqual(53);
 
   const guided = page.locator('details.guided-practice-option');
   await expect(guided.getByText('Want a guided hand?', { exact: false })).toBeVisible();

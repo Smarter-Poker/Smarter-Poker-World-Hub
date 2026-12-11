@@ -81,13 +81,6 @@ function deriveActionInputs(props) {
     ]));
     if (keys.length > 0) {
       resolvedOptions = keys.map((k) => ({ id: k, label: k }));
-    } else {
-      resolvedOptions = [
-        { id: 'bet_33', label: 'Bet 33%' },
-        { id: 'bet_75', label: 'Bet 75%' },
-        { id: 'check', label: 'Check' },
-        { id: 'fold', label: 'Fold' },
-      ];
     }
   }
 
@@ -168,8 +161,14 @@ function ArenaCounterfactualWhyPanelComponent({
     setSelectedActionId(defaultSelectedId);
   }, [defaultSelectedId]);
 
+  const hasRealCounterfactualData = resolvedOptions.length > 0 && (
+    Object.keys(resolvedFreqs || {}).length > 0
+    || Object.keys(resolvedEvs || {}).length > 0
+    || (Array.isArray(matrixPayload?.why?.actionEvSummary) && matrixPayload.why.actionEvSummary.length > 0)
+  );
+
   const counterfactual = useMemo(
-    () => buildCounterfactualWhyNot({
+    () => (hasRealCounterfactualData ? buildCounterfactualWhyNot({
       heroHand: effectiveHeroHand,
       heroCards: effectiveHeroCards,
       boardCards: effectiveBoardCards,
@@ -179,8 +178,9 @@ function ArenaCounterfactualWhyPanelComponent({
       chosenActionId: selectedActionId || defaultSelectedId,
       bestActionId: resolvedBest,
       rangeMatrix: effectiveRangeMatrix,
-    }),
+    }) : null),
     [
+      hasRealCounterfactualData,
       effectiveHeroHand,
       effectiveHeroCards,
       effectiveBoardCards,
@@ -205,7 +205,9 @@ function ArenaCounterfactualWhyPanelComponent({
     [oopRangeWeights, ipRangeWeights, effectiveBoardCards, oopEquityByHand, ipEquityByHand],
   );
 
-  const freqDeltaPct = Number((counterfactual.chosenFreqPct - counterfactual.bestFreqPct).toFixed(1));
+  const freqDeltaPct = counterfactual
+    ? Number((counterfactual.chosenFreqPct - counterfactual.bestFreqPct).toFixed(1))
+    : 0;
   const rangeTotal = Math.max(1, cdf.oopAvgEquityPct + cdf.ipAvgEquityPct);
   const oopRangeWidth = Math.round((cdf.oopAvgEquityPct / rangeTotal) * 100);
   const ipRangeWidth = Math.max(0, 100 - oopRangeWidth);
@@ -253,21 +255,40 @@ function ArenaCounterfactualWhyPanelComponent({
           <strong style={{ fontSize: 13, color: '#38bdf8' }}>
             Why Not Alternative Action Inspector
           </strong>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#e2e8f0',
-              background: 'rgba(30, 41, 59, 0.9)',
-              border: '1px solid rgba(148, 163, 184, 0.3)',
-              borderRadius: 6,
-              padding: '2px 8px',
-            }}
-          >
-            Blocker Score: {counterfactual.blockerScore}/100
-          </span>
+          {counterfactual && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#e2e8f0',
+                background: 'rgba(30, 41, 59, 0.9)',
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                borderRadius: 6,
+                padding: '2px 8px',
+              }}
+            >
+              Blocker Score: {counterfactual.blockerScore}/100
+            </span>
+          )}
         </div>
 
+        {!counterfactual ? (
+          <div
+            data-counterfactual-empty="true"
+            style={{
+              background: 'rgba(30, 41, 59, 0.72)',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              borderRadius: 8,
+              padding: 12,
+              fontSize: 12,
+              color: '#cbd5e1',
+              lineHeight: 1.5,
+            }}
+          >
+            Counterfactual EV And Frequency Breakdown Loads Automatically When Verified Solver Action Frequencies Are Available For This Spot.
+          </div>
+        ) : (
+          <>
         {/* Interactive Non-Optimal Action Pills */}
         {nonOptimalOptions.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Alternative Action Options">
@@ -385,6 +406,8 @@ function ArenaCounterfactualWhyPanelComponent({
             {counterfactual.whyNotSummary}
           </p>
         </div>
+          </>
+        )}
       </div>
 
       {/* OOP Vs. IP Range Advantage, Nut Advantage & Equity-CDF Curve */}

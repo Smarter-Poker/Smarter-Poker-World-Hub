@@ -1,9 +1,11 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, LIMITS, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
+import { isUuid } from '../../../src/lib/security/postgrestInput.mjs';
 const { applyCors } = require('../../../src/lib/cors');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { moderateReviewText } from '../../../src/lib/ai/reviewModeration.mjs';
 import { sendJsonWithEtag } from '../../../src/lib/poker-near-me/httpCache.mjs';
 
 let _supabase = null;
@@ -20,6 +22,11 @@ function getSupabase() {
 
 const CATEGORY_KEYS = ['dealers', 'atmosphere', 'food_drinks', 'waitlist_speed', 'game_selection'];
 const CATEGORY_COLUMNS = CATEGORY_KEYS.map(k => k + '_rating');
+
+// The review form caps its text box at 2000 characters.
+export const REVIEW_TEXT_MAX = 2000;
+export const REVIEWER_NAME_MAX = 80;
+export const REVIEW_MODERATION_DAILY_MAX = 30;
 
 export default async function handler(req, res) {
     if (!applyCors(req, res, { methods: 'GET, POST, PUT, PATCH, DELETE, OPTIONS', headers: 'Content-Type, x-user-id, Authorization' })) return;
@@ -64,33 +71,41 @@ try {
           return res.status(400).json({ success: false, error: 'Rating must be an integer between 1 and 5' });
         }
 
-        // Grok AI Auto-Triage Moderation
+        // The review text and the shown name are bounded before anything is
+        // done with them (2026-12-10, WH-D6). Both used to be stored at any
+        // length, and the text was sent whole to the moderation model. A
+        // non-string value threw on .trim() and answered 500.
+        if ((review_text !== undefined && review_text !== null && typeof review_text !== 'string')
+          || (reviewer_name !== undefined && reviewer_name !== null && typeof reviewer_name !== 'string')) {
+          return res.status(400).json({ success: false, error: 'review_text and reviewer_name must be text' });
+        }
+        const cleanReviewText = (review_text || '').trim();
+        if (cleanReviewText.length > REVIEW_TEXT_MAX) {
+          return res.status(400).json({ success: false, error: `Review text must be at most ${REVIEW_TEXT_MAX} characters` });
+        }
+        const cleanReviewerName = (reviewer_name || '')
+          .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, REVIEWER_NAME_MAX);
+
+        // Grok AI Auto-Triage Moderation (2026-12-10, W1-E: the shared helper
+        // fences the review as untrusted data and passes only a clear PASS;
+        // the durable per-account cap bounds the billed calls).
         let is_flagged = false;
         let flag_reason = null;
 
-        if (review_text && review_text.trim() && process.env.XAI_API_KEY) {
-           try {
-             const grok = getGrokClient();
-             const aiResult = await grok.chat.completions.create({
-               model: 'gpt-4o',  // maps to grok-3 via grokClient
-               messages: [{
-                 role: 'system',
-                 content: 'You are an automated moderation system. Analyze this poker venue user review. If it contains hate speech, extreme profanity, discrimination, or spam, respond with ONLY the word "FLAG". If acceptable, respond with ONLY "PASS".'
-               }, {
-                 role: 'user',
-                 content: review_text
-               }],
-               temperature: 0,
-               max_tokens: 10
-             });
-             const decision = aiResult.choices?.[0]?.message?.content?.trim();
-             if (decision === 'FLAG') {
-                is_flagged = true;
-                flag_reason = 'AI auto-flagged for toxicity';
-             }
-           } catch (aiErr) {
-             console.warn("[Moderation AI] error:", aiErr);
+        if (cleanReviewText && process.env.XAI_API_KEY) {
+           const moderationAllowed = await durableRateLimitAllows(getSupabase(), {
+             key: `review-moderation-model:day:${user_id}`,
+             max: REVIEW_MODERATION_DAILY_MAX,
+             windowSeconds: 86400,
+           });
+           if (!moderationAllowed) {
+             res.setHeader('Retry-After', '86400');
+             return res.status(429).json({ success: false, error: 'Too many reviews today, please try again tomorrow' });
            }
+           ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), cleanReviewText));
         }
 
         // Check if user is a verified player — bankroll_sessions OR user_venue_checkins
@@ -161,8 +176,8 @@ try {
           venue_id: venueIdStr,
           user_id,
           rating: ratingNum,
-          review_text: (review_text || '').trim() || null,
-          reviewer_name: (reviewer_name || '').trim() || 'Anonymous',
+          review_text: cleanReviewText || null,
+          reviewer_name: cleanReviewerName || 'Anonymous',
           is_verified_player,
           helpful_count: 0,
           unhelpful_count: 0,
@@ -237,7 +252,10 @@ try {
             .map(v => v.trim())
             .filter(v => /^\d+$/.test(v))
             .slice(0, 50);
-          if (ids.length === 0) return res.status(200).json({ success: true, stats: {} });
+          if (ids.length === 0) {
+            res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+            return res.status(200).json({ success: true, stats: {} });
+          }
 
           // PostgREST caps a single response at the project max (1000 rows), and
           // this query had no .limit()/.range() at all — so once a busy set of
@@ -509,16 +527,16 @@ try {
         const authUser = authData?.user;
         if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 
-        // KNOWN GAP — this blocks anonymous stuffing, not per-user repeat voting.
-        // One logged-in account can still PATCH the same review_id N times and add
-        // N to the count, because there is nowhere to record who already voted.
-        // Real dedup needs a review_votes(user_id, review_id, action) table with a
-        // UNIQUE (user_id, review_id) constraint: insert the vote row first, treat
-        // a unique-violation (23505) as "already voted" (or as a switch/undo when
-        // the action differs), and only then move the counter. That table does not
-        // exist yet, so it cannot be done here.
-        const { review_id, action } = req.body;
-        if (!review_id || !['helpful', 'unhelpful'].includes(action)) {
+        // One account, one review: one counted vote a day (2026-12-10, WH-D6).
+        // A true one-vote-ever rule needs a review_votes(user_id, review_id)
+        // table with a unique key; venue_reviews has no such table (the
+        // commander_venue_review_helpful table belongs to a different reviews
+        // table by foreign key). Until that schema exists the durable counter
+        // is the record of "this account already voted on this review today":
+        // a repeat is answered as success with the stored count and changes
+        // nothing, so the button is idempotent for the page.
+        const { review_id, action } = req.body || {};
+        if (!isUuid(review_id) || !['helpful', 'unhelpful'].includes(action)) {
           return res.status(400).json({ success: false, error: 'review_id and action ("helpful" or "unhelpful") required' });
         }
 
@@ -538,6 +556,15 @@ try {
           return res.status(403).json({ success: false, error: 'You cannot vote on your own review' });
         }
 
+        const firstVoteToday = await durableRateLimitAllows(getSupabase(), {
+          key: `venue-review-vote:${review_id}:${authUser.id}`,
+          max: 1,
+          windowSeconds: 86400,
+        });
+        if (!firstVoteToday) {
+          return res.status(200).json({ success: true, already_voted: true, [column]: reviewRow[column] || 0 });
+        }
+
         // Compare-and-set increment: the plain read-then-write lost concurrent votes.
         // Retry a few times if another vote landed between our read and write.
         let current = reviewRow[column] || 0;
@@ -552,7 +579,7 @@ try {
 
           if (updateErr) {
             console.warn(`Error updating ${action} count:`, updateErr);
-            return res.status(500).json({ success: false, error: updateErr.message });
+            return res.status(500).json({ success: false, error: 'Internal server error' });
           }
 
           if (updated && updated.length > 0) {

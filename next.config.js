@@ -1,4 +1,36 @@
+// This app's own named Supabase secret key (SUPABASE_SECRET_KEY), when set,
+// replaces the shared legacy service key for the build and every build worker.
+// The running server does the same in src/instrumentation.js.
+require('./src/lib/supabaseSecretKey').installSupabaseSecretKey(process.env);
+const { academyReaderOfflineFallback } = require('./src/lib/academy/offlineWorker');
+const {
+  isPublicApiRequest, isVenuesApiRequest, isPnmCatalogRequest, isAnyApiRequest, isAcademyCourse2UnitRequest, storeOnlyPublicAnswers,
+  PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
+} = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+
+// The one inline script Club Arena's published HTML keeps (its prerendered
+// landing swap, which has to run before first paint). Club Arena is served on
+// this origin through the /hub/club-arena rewrite, so this policy is its
+// policy. The text is a constant in the Club Arena repo
+// (scripts/prerender-public-routes.mjs PRERENDER_LANDING_SCRIPT), and
+// tests/the-boot-check-is-a-file-not-an-inline-script.law.test.ts there pins
+// this exact hash: change both together.
+const CLUB_ARENA_INLINE_SCRIPT_HASHES = Object.freeze([
+  "'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='",
+  // Club Arena's offline page (public/offline.html): wires Try Again and
+  // reloads when the connection returns. It is served from the service
+  // worker's cache when the network is gone, so it cannot fetch a script file.
+  // Pinned by tests/the-offline-page-runs-under-the-hub-csp.law.test.ts there.
+  "'sha256-boqdFadUASOoZjk1Gyl/98XrQuorAzWmCWbriClh6pw='",
+]);
+const {
+  getStorageCdnBaseUrl,
+  getStorageCdnHostname,
+  getStorageCdnOrigin,
+  buildPublicStorageUrl,
+} = require('./src/lib/storageUrl');
 
 /* ═══════════════════════════════════════════════════════════════════════════
    AUTH-CRITICAL FILES — BUILD-TIME EXISTENCE GUARD
@@ -337,6 +369,30 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       },
     ],
     runtimeCaching: [
+      {
+        urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/academy\/(?:clips|foundations|course2|activities)\//.test(url.pathname),
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
+      // The recorded page voice: the group manifests here and the audio on
+      // the Academy voice CDN. Online they come from the network; offline a
+      // saved chapter answers them, byte ranges included (offlineWorker.js).
+      {
+        urlPattern: ({ url, sameOrigin }) => (sameOrigin && /^\/academy\/voice\/(?:phase-[1-5]|course-2)\.json$/.test(url.pathname)) ||
+          (url.origin === 'https://kuklfnapbkmacvwxktbh.supabase.co' && /^\/storage\/v1\/object\/public\/academy-voice\/(?:en|es)\/[0-9a-f]+\.m4a$/.test(url.pathname)),
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
+      {
+        urlPattern: ({ url, sameOrigin, request }) => {
+          if (!sameOrigin || !request.referrer) return false;
+          const referring = new URL(request.referrer);
+          return referring.origin === url.origin && /^\/hub\/(?:poker-academy|training\/academy)(?:\/|$)/.test(referring.pathname) &&
+            /^\/(?:_next\/(?:static\/|image$)|images\/|fonts\/|cards\/)/.test(url.pathname);
+        },
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
       // ─── CRITICAL: Override next-pwa defaults that cause stale pages on mobile ───
       // next-pwa defaults use CacheFirst for /_next/static JS, which means mobile
       // browsers (especially Safari) serve old page JS from SW cache indefinitely.
@@ -353,6 +409,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'page-js-chunks',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Next.js data routes — NetworkOnly (same reasoning as page JS above)
@@ -361,6 +418,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'next-data',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Framework/vendor JS — these are content-hashed and safe to cache aggressively
@@ -370,6 +428,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'CacheFirst',
         options: {
           cacheName: 'framework-js',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
           expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
@@ -380,6 +439,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         handler: 'NetworkOnly',
         options: {
           cacheName: 'pages-html',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
         },
       },
       // Trivia art has its OWN cache, named for the exact art set that shipped
@@ -399,40 +459,60 @@ const withPWA = require('@ducanh2912/next-pwa').default({
       },
       // Cache static assets (images, fonts) - cache first (content-hashed, safe)
       {
-        urlPattern: /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i,
+        // Fonts and background art may be requested by a stylesheet with a
+        // deployment query string. Keep their normal cache-first strategy.
+        urlPattern: ({ url, sameOrigin }) =>
+          /^https:\/\/.*\.(?:png|jpg|jpeg|svg|gif|webp|avif|ico|woff|woff2|ttf|eot)$/i.test(url.href) ||
+          (sameOrigin && (url.pathname.startsWith('/_next/static/media/') || url.pathname === '/images/smarterdesign/chrome-readout.webp')),
         handler: 'CacheFirst',
         options: {
           cacheName: 'static-assets',
+          plugins: [{ handlerDidError: academyReaderOfflineFallback }],
           expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 }, // 30 days
         },
       },
-      // Cache public API data - NetworkFirst for venues (must always be fresh, stale causes 0-venue blank page)
+      // ─── API ANSWERS (security review F6.5, 2026-12-08) ───────────────────
+      // Workbox stores a response under its URL and ignores both the
+      // Authorization header and `Cache-Control: private, no-store`. The three
+      // rules that stood here matched whole path families, so answers computed
+      // for a signed-in player were kept by URL and replayed to the next
+      // account on the same device. Now an API answer is cached only for a
+      // same-origin GET with NO Authorization header whose path is on the
+      // explicit list in src/lib/pwa/apiCachePolicy.js, the response is checked
+      // again before it is stored, and every other /api/ request is
+      // NetworkOnly (the last rule below). The cache names carry -v2: the old
+      // caches are never read again and worker/index.js deletes them.
+      //
+      // Public API data: StaleWhileRevalidate, 5 minutes.
       {
-        urlPattern:
-          /\/api\/(public|poker\/daily-tournaments|training\/leaderboard|arcade\/leaderboard)/,
+        urlPattern: isPublicApiRequest,
         handler: 'StaleWhileRevalidate',
         options: {
-          cacheName: 'public-api',
+          cacheName: PUBLIC_API_CACHE,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 100, maxAgeSeconds: 60 * 5 }, // 5 min
         },
       },
       // Venues API — ALWAYS fetch from network (location-sensitive, must never serve stale 0-venue cache)
       {
-        urlPattern: /\/api\/poker\/venues/,
+        urlPattern: isVenuesApiRequest,
         handler: 'NetworkFirst',
         options: {
-          cacheName: 'venues-api',
+          cacheName: VENUES_API_CACHE,
           networkTimeoutSeconds: 8,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 50, maxAgeSeconds: 60 * 2 }, // 2 min fallback only
         },
       },
       // Offline-first casino floor cache for PNM schedules, series, tours, live-tables & directory snapshot
+      // (cache name pnm-offline-catalog-v2).
       {
-        urlPattern: /\/(?:api\/poker\/(?:series|tours|live-tables)|data\/poker-venue-directory-snapshot\.json)/,
+        urlPattern: isPnmCatalogRequest,
         handler: 'NetworkFirst',
         options: {
-          cacheName: 'pnm-offline-catalog',
+          cacheName: PNM_CATALOG_CACHE,
           networkTimeoutSeconds: 6,
+          plugins: [{ cacheWillUpdate: storeOnlyPublicAnswers }],
           expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 12 }, // 12h casino-basement fallback
         },
       },
@@ -444,6 +524,19 @@ const withPWA = require('@ducanh2912/next-pwa').default({
         options: {
           cacheName: 'no-cache-auth',
         },
+      },
+      // A Course 2 unit's lessons: the network only. Offline, the worker may
+      // answer from the copy the same signed-in learner saved for offline study.
+      {
+        urlPattern: isAcademyCourse2UnitRequest,
+        handler: 'NetworkOnly',
+        options: { plugins: [{ handlerDidError: academyReaderOfflineFallback }] },
+      },
+      // Every other same-origin API request: the network, and nothing else.
+      // This must stay the LAST api rule; the cacheable ones above match first.
+      {
+        urlPattern: isAnyApiRequest,
+        handler: 'NetworkOnly',
       },
     ],
   },
@@ -483,6 +576,13 @@ const nextConfig = {
   // Next.js 16 removed the top-level `eslint` build option; linting is run as
   // an independent CI/test concern. TypeScript handling remains below.
   compress: true, // Enable gzip compression for all responses
+  // Next writes `X-Powered-By: Next.js` on every HTML response it renders at
+  // request time unless this is false. Prerendered pages are served from the
+  // CDN and never carried it, which is why the 2026-12-08 OWASP ZAP scan saw it
+  // only on getServerSideProps routes (/compare, /features, /freerolls,
+  // /about). It discloses the framework to anyone probing for a version to
+  // attack. Pinned by __tests__/the-shipped-next-is-patched-and-unadvertised.law.test.mjs.
+  poweredByHeader: false,
 
   // ─── Serverless Bundle Slimming ──────────────────────────────────────────────
   // 'standalone' output makes Next trace actual require()s and copies ONLY
@@ -551,7 +651,6 @@ const nextConfig = {
     'pg-protocol',
     'sharp',
     'pdf-parse',
-    'twilio',
     'jspdf',
     'jspdf-autotable',
     'docx',
@@ -729,7 +828,11 @@ const nextConfig = {
   // applies to both Vercel production builds AND local dev builds.
   // It sets HMR watchOptions and resolve aliases needed for local development.
   turbopack: {},
-  webpack: (config, { dev, isServer, config: nextConfig }) => {
+  webpack: (config, { dev, isServer, buildId, config: nextConfig }) => {
+    if (!dev && !isServer) {
+      const AcademyReaderManifest = require('./src/lib/build/academyReaderManifest');
+      config.plugins.push(new AcademyReaderManifest(buildId));
+    }
     // CSS and font url()s carry ?dpl=<deployment id>; key those loaders to the
     // deployment so a restored build cache cannot ship CSS that points at an
     // earlier deployment (it made every page download its fonts twice). See
@@ -828,6 +931,21 @@ const nextConfig = {
       { protocol: 'https', hostname: 'api.qrserver.com' }, // QR code generation
       { protocol: 'https', hostname: 'img.youtube.com' }, // YouTube thumbnails
       // Club Arena images now served from public/hub/club-arena/ (native)
+      ...(() => {
+        const cdnHost = getStorageCdnHostname();
+        if (!cdnHost) return [];
+        const existingHosts = new Set([
+          'kuklfnapbkmacvwxktbh.supabase.co',
+          '*.supabase.co',
+          'images.unsplash.com',
+          'smarter.poker',
+          'auth.smarter.poker',
+          '*.smarter.poker',
+          'api.qrserver.com',
+          'img.youtube.com',
+        ]);
+        return existingHosts.has(cdnHost) ? [] : [{ protocol: 'https', hostname: cdnHost }];
+      })(),
     ],
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [375, 640, 750, 828, 1080, 1200, 1920],
@@ -882,6 +1000,25 @@ const nextConfig = {
     const CSP_REPORT_PATH = '/api/security/csp-report';
     const reportingDirectives = `report-uri ${CSP_REPORT_PATH}`;
 
+    // NO 'unsafe-inline' AND NO 'unsafe-eval' in script-src (2026-12-10, OWASP
+    // ZAP medium). Every executable inline script this site renders is named by
+    // its sha256 instead: the ones _document renders come from
+    // src/lib/security/inlineScripts.js, which both files read, so the text and
+    // the hash cannot drift; Club Arena's one is listed at the top of this
+    // file. The production build is webpack, whose Pages Router document emits
+    // no other inline script (__NEXT_DATA__ is application/json, never run),
+    // and Next's own guide says "Neither React nor Next.js use eval in
+    // production". 'wasm-unsafe-eval' lets WebAssembly compile (the OCR and
+    // document scanners) without allowing JavaScript eval. accounts.google.com
+    // serves Google One Tap's client; us(-assets).i.posthog.com the analytics
+    // loader. ENFORCED since 2026-12-10 (W3-C): see enforcedCsp below for what
+    // was checked. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    const scriptSrcDirective = [
+      "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
+      ...inlineScriptHashes(),
+      ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
+    ].join(' ');
+
     const csp = [
       "default-src 'self'",
       // Scripts: self + OneSignal SDK + Google Maps + jsDelivr + unpkg (Leaflet/jsQR)
@@ -899,11 +1036,28 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com",
+      // script-src and script-src-attr graduated to the ENFORCED header below
+      // (2026-12-10). See enforcedCsp. script-src is STILL written here too,
+      // with the identical value, and that is not a leftover: this header
+      // carries default-src 'self', and a fetch directive a policy omits
+      // falls back to its default-src. Without this line the REPORT-ONLY
+      // policy judged every script by default-src 'self' and reported each
+      // hashed inline script and every listed host on every page load (four
+      // POSTs to /api/security/csp-report per /horses load, which failed
+      // e2e/025-horses-console-phase9.spec.ts "no automatic production
+      // mutations" on 2026-12-11). Both policies must agree on scripts, so
+      // they share one constant. script-src-attr is not repeated: here it
+      // falls back to this script-src, which already refuses inline handlers.
+      // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
+      scriptSrcDirective,
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
-      "font-src 'self' https://fonts.gstatic.com data:",
+      // Club Commander is served on this origin at /commander/* and its build
+      // pins /_next/* (fonts included) to https://commander.smarter.poker, so
+      // the proxied pages load their woff2 from that host (reported live on
+      // /commander/login, 2026-12-10). __tests__/proxied-apps-are-named-by-every-directive.test.mjs
+      "font-src 'self' https://fonts.gstatic.com https://commander.smarter.poker data:",
       // Images: self + Supabase + Google Storage + Maps static + QR + YouTube thumbs + Giphy + data URIs
       // Composed from src/lib/security/imageHosts.js, which the runtime guard
       // reads too, so the policy and what the components will render cannot drift.
@@ -916,7 +1070,12 @@ const nextConfig = {
       // notification sounds Messenger plays; Club Arena fetch()es data: URIs to
       // turn them into blobs (connect-src above). Both were logged by the
       // report-only policy on 2026-10-22; neither can reach another origin.
-      "media-src 'self' blob: data: https://*.supabase.co",
+      (() => {
+        const cdnOrigin = getStorageCdnOrigin();
+        return cdnOrigin
+          ? `media-src 'self' blob: data: https://*.supabase.co ${cdnOrigin}`
+          : "media-src 'self' blob: data: https://*.supabase.co";
+      })(),
       // Workers: self + blob (service worker, workbox)
       "worker-src 'self' blob:",
       // Frames: self (needed for our own iframe modals)
@@ -1049,7 +1208,60 @@ const nextConfig = {
     // None of that is reachable without signing in, which is why a sweep
     // that never signed in reported zero. The directive goes back only when
     // the signed-in surface is guarded AND measured, not before.
+    //
+    // script-src AND script-src-attr GRADUATE HERE (2026-12-10, W3-C).
+    //
+    // They are the directives that stop injected script, which is the reason
+    // a CSP exists, and they were report-only behind 'unsafe-inline'
+    // 'unsafe-eval' for the whole life of this policy. What was checked before
+    // moving them, so the next agent can re-check rather than trust:
+    //
+    //   inline scripts   every executable inline <script> _document renders is
+    //                    a constant in src/lib/security/inlineScripts.js and is
+    //                    listed by hash; no page, component or public/*.html
+    //                    renders another (law test 3 of
+    //                    inline-scripts-are-hashed-not-unsafe-inline). Club
+    //                    Arena's two (prerendered landing swap, offline page)
+    //                    are listed by hash at the top of this file and pinned
+    //                    by the same hashes in that repo.
+    //   inline handlers  no onerror=/onclick=/onload= attribute is written by
+    //                    any source file, HTML string or public page (the Poker
+    //                    Near Me map markers, the offline page, the newsletter
+    //                    label print window and the dev HMR banner were the
+    //                    last; __tests__/no-inline-event-handler-attributes
+    //                    .law.test.mjs keeps it that way). Club Arena and Club
+    //                    Commander, served here through rewrites, removed
+    //                    theirs in their own repos.
+    //   third parties    'strict-dynamic' is NOT used: it needs a nonce or hash
+    //                    on every <script src> Next emits, a nonce needs every
+    //                    page rendered per request, and this site is static/ISR.
+    //                    Instead every loader's host is listed: One Tap
+    //                    (accounts.google.com/gsi/client), Meta pixel
+    //                    (connect.facebook.net, which serves its own config
+    //                    scripts), Reddit pixel (www.redditstatic.com), PostHog
+    //                    (us.i.posthog.com/static/array.js -> us-assets), OCR
+    //                    (cdn.jsdelivr.net), Leaflet (unpkg.com), YouTube.
+    //                    The Google Maps JavaScript API is not loaded by any
+    //                    page (GoogleMapPicker has no importer; every map is
+    //                    Leaflet), so its own guide's 'unsafe-eval' does not
+    //                    apply. The report-only policy carried this same host
+    //                    list's predecessor for 23h on 2026-12-10 and the only
+    //                    script-src-elem report was https://vercel.live (the
+    //                    Vercel toolbar for team members, deliberately not
+    //                    allowed).
+    //
+    // NOT MEASURED, stated: eval inside a third-party or bundled library on a
+    // signed-in surface. 'unsafe-eval' was allowed until this change, so no
+    // report could have named it. report-uri stays on this header, so a
+    // refusal reports itself; reverting is moving these two lines back.
+    // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const enforcedCsp = [
+      scriptSrcDirective,
+      "script-src-attr 'none'",
+      // Workers. With no worker-src here, a worker falls back to the ENFORCED
+      // script-src, which has no blob:, so the OCR scanner's blob worker
+      // (tesseract) would be refused. Same value as the report-only policy.
+      "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -1171,6 +1383,23 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: enforcedCsp,
           },
+        ],
+      },
+      // ─── PAGES NAME THEIR OWN ORIGIN, NOT `*` (2026-12-10) ──────────────────
+      // OWASP ZAP (medium, "Cross-Domain Misconfiguration") found pages
+      // answering `Access-Control-Allow-Origin: *`. Nothing in this repo writes
+      // that on a page: it is the platform's default for static and
+      // prerendered responses. A page is read by its own origin and never by a
+      // script elsewhere, so every non-API, non-build-asset path now states
+      // this origin instead, which replaces the default. API routes keep their
+      // own answer (src/lib/cors.js allowlists the private ones; the public
+      // data endpoints that third parties read keep `*` without credentials,
+      // pinned by __tests__/cors-wildcards-are-public-and-credential-free.law.test.mjs),
+      // and /_next/* build assets are untouched.
+      {
+        source: '/((?!api/|_next/).*)',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: 'https://smarter.poker' },
         ],
       },
       // ─── CLUB ARENA CACHE POLICY (perf pass 2026-08-22) ─────────────────────
@@ -1402,6 +1631,25 @@ const nextConfig = {
           },
         ],
       },
+      // Edge cache high-traffic public directory hubs for faster TTFB and Googlebot crawl efficiency
+      {
+        source: '/hub/video-library',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
+      {
+        source: '/hub/poker-near-me/lobby',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600',
+          },
+        ],
+      },
       // [Webmaster Calculator Embeds] Public poker calculators under /tools/*
       // are designed to be embedded via <iframe> on external blogs, forums,
       // cardroom websites, and educational portals (see /tools/embeds).
@@ -1470,6 +1718,18 @@ const nextConfig = {
         permanent: true,
       },
       // Short-form auth URLs → canonical auth routes
+      // Older player and crew share links pointed at the homepage. A referred
+      // visitor goes straight to account creation, keeping the original query.
+      // Ordinary campaign links still open their own landing experience.
+      ...['/', '/start', '/start/signup'].flatMap(source => [
+        { key: 'ref', value: '(?:(?!0+$)[0-9]{1,9}|[Kk][Ii][Nn][Gg][Ff][Ii][Ss][Hh]|(?![Rr][Ee][Dd][Dd][Ii][Tt]-)[A-Za-z0-9]{1,16}-[A-Za-z0-9]{1,16})' },
+        { key: 'invite', value: '[A-Za-z0-9]{7,8}' },
+      ].map(({ key, value }) => ({
+        source,
+        has: [{ type: 'query', key, value }],
+        destination: '/auth/sign' + 'up',
+        permanent: false,
+      }))),
       { source: '/login', destination: '/auth/login', permanent: true },
       { source: '/auth/sign' + 'in', destination: '/auth/login', permanent: true },
       { source: '/signup', destination: '/auth/sign' + 'up', permanent: true },
@@ -1652,6 +1912,233 @@ const nextConfig = {
         destination: '/hub/video-library',
         permanent: true,
       },
+      // Additional 61 retired YouTube video watch IDs from GSC Dec 2026 404/4xx reports
+      ...[
+        '-e0LzDNXE28', '00vZjPwyTeA', '0LsnshkCkSQ', '0b5XUAlkyuc', '1ZhDk_dOCd8',
+        '2QpUn-DqNn0', '2fNVhS5ByCQ', '2hO1J1yDiF8', '4crSFFpA8Cc', '7oxoTHzxSD8',
+        '92SifNpqI7w', 'AvuPShS-aU0', 'BEDUhsBwidQ', 'C-QUUH-s8aE', 'D-5FNo0Gr50',
+        'EOoMCT7w8i4', 'EgYBH95bzcc', 'F8eRxivgaZM', 'H9LK7WvDD9U', 'IijzOOZkxcY',
+        'JUmM8LFYiy0', 'Khrwm408MWU', 'KqNW3oglGEU', 'L-IXNyFKbbk', 'Q8WZ15AY7R8',
+        'R0boH_NBVBM', 'SCQw4LWfxxo', 'UauXWPGlufk', 'UerGpwN5ikk', 'WPidXmxIr44',
+        'WXkPMwMZjgs', 'X2ATJ0P0G6E', 'YA98wr8wxfc', 'aEptR2fifgU', 'anYr45OS5vU',
+        'b0zHiXoiVs0', 'bVAQUcttRyI', 'cbOcSP2pK0E', 'dr2uwnzRKP4', 'eRG3g5qovZA',
+        'elTqjp5_LuI', 'gMDqx0ue1JM', 'jA3UCgJMpNw', 'kRNfxbSKmf0', 'ncNzAIscuSA',
+        'ng-MTMw8uv4', 'niA7P7S_7Fg', 'pO-KXF2pxlk', 'q4QVrSpTiao', 'qKWqnM186I0',
+        'r_kNXbCLxWk', 'trLmZbqlhiE', 'uLpuN3c1cIA', 'ux9TpSubTbU', 'vUB2YRXZmNQ',
+        'vdKKGrqoyKk', 'wSeftfuN7WI', 'xUcjIQTh0uw', 'y-KtGPUFC2Q', 'yWxmnwLr4UQ',
+        'ykc8nMyGFME', 'yl1zW1gO5_Q',
+      ].flatMap((id) => [
+        { source: `/hub/video-library/watch/${id}`, destination: '/hub/video-library', permanent: true },
+        { source: `/hub/video-library/watch/${id}/:slug*`, destination: '/hub/video-library', permanent: true },
+      ]),
+      // Additional legacy /research/* study slugs crawled in Google Search Console -> canonical published studies
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study',
+        permanent: true,
+      },
+      {
+        source: '/research/tournament-blind-structure-pace-and-m-ratio-study.md',
+        destination: '/research/tournament-icm-bubble-factor-and-risk-premium-study.md',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/us-poker-tax-w2g-and-session-accounting-benchmark.md',
+        destination: '/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark.md',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark',
+        permanent: true,
+      },
+      {
+        source: '/research/texas-social-poker-club-time-rake-and-membership-study.md',
+        destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
+        permanent: true,
+      },
+      // Retired GSC 404 series ID -> canonical Poker Series directory
+      {
+        source: '/hub/series/5001340',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/5001340.md',
+        destination: '/hub/poker-series.md',
+        permanent: true,
+      },
+      // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, and Rules hubs
+      {
+        source: '/poker-academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/academy',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/free-poker-course',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn-poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/poker',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/learn/texas-holdem',
+        destination: '/rules/texas-holdem',
+        permanent: true,
+      },
+      {
+        source: '/learn/omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/learn/pot-limit-omaha',
+        destination: '/games/pot-limit-omaha',
+        permanent: true,
+      },
+      {
+        source: '/poker-lingo',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/poker-dictionary',
+        destination: '/hub/poker-academy/lingo',
+        permanent: true,
+      },
+      {
+        source: '/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/courses',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/curriculum',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'club-arena.smarter.poker' }],
+        destination: 'https://smarter.poker/hub/club-arena',
+        permanent: true,
+      },
+      // Retired GSC 404 reel deep-link query -> canonical Video Library (distinct path avoids Next.js query-preserving self-redirect loop)
+      {
+        source: '/hub/reels',
+        has: [{ type: 'query', key: 'id', value: '40b386e3-2af2-4f67-aa22-ff7791827b6d' }],
+        destination: '/hub/video-library',
+        permanent: true,
+      },
+      // Literal Next.js dynamic route placeholders crawled as URLs -> canonical parent directories
+      {
+        source: '/learn/board-textures/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/learn/board-textures',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/states/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/poker-rooms/states',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:p(\\[state\\]|%5[Bb]state%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-near-me/in/:s(\\[state\\]|%5[Bb]state%5[Dd])/:c(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/hub/poker-near-me/lobby',
+        permanent: true,
+      },
+      {
+        source: '/learn/:p(\\[topic\\]|%5[Bb]topic%5[Dd])',
+        destination: '/learn',
+        permanent: true,
+      },
+      {
+        source: '/compare/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/compare',
+        permanent: true,
+      },
+      {
+        source: '/hub/series/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
+      {
+        source: '/hub/tours/:p(\\[code\\]|%5[Bb]code%5[Dd])',
+        destination: '/hub/poker-tours',
+        permanent: true,
+      },
+      {
+        source: '/hub/venues/:p(\\[id\\]|%5[Bb]id%5[Dd])',
+        destination: '/hub/poker-near-me/venues',
+        permanent: true,
+      },
+      {
+        source: '/glossary/:p(\\[term\\]|%5[Bb]term%5[Dd])',
+        destination: '/glossary',
+        permanent: true,
+      },
+      {
+        source: '/hub/training/academy/:p(\\[phaseId\\]|%5[Bb]phaseId%5[Dd])/:c(\\[courseId\\]|%5[Bb]courseId%5[Dd])',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/rules/:p(\\[slug\\]|%5[Bb]slug%5[Dd])',
+        destination: '/rules',
+        permanent: true,
+      },
+      {
+        source: '/poker-rooms/guides/:p(\\[city\\]|%5[Bb]city%5[Dd])',
+        destination: '/poker-rooms/guides',
+        permanent: true,
+      },
+      {
+        source: '/learn/positions/:p(\\[pos\\]|%5[Bb]pos%5[Dd])',
+        destination: '/learn/positions',
+        permanent: true,
+      },
+      {
+        source: '/hub/news/archive/:p(\\[page\\]|%5[Bb]page%5[Dd])',
+        destination: '/hub/news/archive',
+        permanent: true,
+      },
       {
         source: '/research/plo4-plo5-plo6-equity-and-variance-study.md',
         destination: '/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study.md',
@@ -1827,6 +2314,46 @@ const nextConfig = {
         /* [AEO Phase 35] Universal HTTP Accept: text/markdown Content Negotiation
            Routes any AI agent sending `Accept: text/markdown` on static/ISR pages
            directly to the clean Markdown renderer without touching middleware.ts. */
+        {
+          source: '/hub/poker-academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lessons',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
+        },
+        {
+          source: '/hub/poker-academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/compare',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
@@ -2857,6 +3384,14 @@ const nextConfig = {
            host. This rewrite is where the path actually resolves. The bucket
            is public-read; writes are storage-RLS'd to the club's own staff.
            Pinned by __tests__/house-ads-hub-promotions.test.mjs. */
+        ...(getStorageCdnBaseUrl()
+          ? [
+              {
+                source: '/ad-creatives/:path*',
+                destination: buildPublicStorageUrl('ad-creatives', ':path*'),
+              },
+            ]
+          : []),
         {
           source: '/ad-creatives/:path*',
           destination:
@@ -2876,6 +3411,38 @@ const nextConfig = {
         },
         /* LLM RAW MARKDOWN INGESTION (AEO Phase 3). Allows AI agents and crawlers
            to fetch clean Markdown representations via .md URL extensions. */
+        {
+          source: '/hub/poker-academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lessons.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
+        },
+        {
+          source: '/hub/poker-academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy/lingo.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lingo',
+        },
+        {
+          source: '/hub/training/academy.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/training/academy/felt-lab.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/felt-lab',
+        },
+        {
+          source: '/hub/training/academy/:phaseId/:courseId.md',
+          destination: '/api/hub-tool-markdown?path=/hub/training/academy/:phaseId/:courseId',
+        },
         {
           source: '/hub/venues/:id.md',
           destination: '/hub/venues/:id?format=md',

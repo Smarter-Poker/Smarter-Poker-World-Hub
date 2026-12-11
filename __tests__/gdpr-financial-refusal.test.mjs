@@ -87,8 +87,17 @@ async function invoke(route, options = {}) {
   const dependencies = {
     supabaseServerClient: { createClient: () => supabase },
     serverAuth: { getServerUserWithFallback: async () => ({ user, error: authError }) },
+    'adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
     apiRateLimit: { rateLimit: () => options.rateDenied ? { ok: false, retryAfter: 60 } : { ok: true } },
     mfaGate: { requireRecentMfa: async () => options.mfaDenied ? { ok: false, status: 403, requiresStepUp: true } : { ok: true } },
+    // 2026-12-10: the self route asks for fresh proof before it erases. The
+    // rule itself is exercised with the real module in
+    // account-erasure-needs-fresh-proof.test.mjs; here it passes unless denied.
+    'accountClosureProof.mjs': {
+      requireAccountClosureProof: async () => options.mfaDenied
+        ? { ok: false, status: 403, body: { success: false, requiresMfa: true } }
+        : { ok: true },
+    },
     apiErrorHandler: { reportApiError: error => unexpected(`Unexpected handler error: ${error.message}`) },
   };
   const context = vm.createContext({

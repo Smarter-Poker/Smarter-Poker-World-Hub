@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { contributionPrivate, contributionBody, contributionSession, contributionId, contributionUuid, contributionRpc, contributionReviewReplay, contributionError, contributionInvalid, reviewPayload } from '../../../src/lib/poker-near-me/venueContributionsServer';
 import { assessVenueLocation } from '../../../src/lib/poker-near-me/venueIntegrityServer';
@@ -5,7 +6,7 @@ import { syncVenueIntegrityState } from '../../../src/lib/poker-near-me/venueInt
 
 export const config = { api: { bodyParser: { sizeLimit: '24kb' } } };
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   contributionPrivate(res);
   if (!['GET', 'POST'].includes(req.method)) { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ success: false, error: 'Method not allowed' }); }
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
@@ -76,3 +77,5 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, ...receipt });
   } catch (error) { if (operationId && !error.code && !error.status) error.operationId = operationId; return contributionError(res, error); }
 }
+
+export default withAdminSecondFactor(handler);

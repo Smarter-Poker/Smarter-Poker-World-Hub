@@ -15,6 +15,159 @@ const HEALTHY_RUN_STATUSES = new Set([
   'maintenance',
 ]);
 
+const PRIMARY_REASON_LABELS = Object.freeze({
+  all_attempted_rows_persisted: 'All Attempted Rows Persisted',
+  sweep_checkpoint_advanced_without_catalog_rows: 'Sweep Checkpoint Advanced Without Catalog Rows',
+  completed_sweep_cleanup_confirmed: 'Completed Sweep Cleanup Confirmed',
+  all_attempted_venues_modeled: 'All Attempted Venues Modeled',
+  observed_data_covers_all_modeled_venues: 'Observed Data Covers All Modeled Venues',
+});
+
+function formatReasonWords(segment) {
+  const clean = String(segment || '').trim();
+  if (!clean) return null;
+  const key = clean.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(PRIMARY_REASON_LABELS, key)) {
+    return PRIMARY_REASON_LABELS[key];
+  }
+  return clean
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase());
+}
+
+/**
+ * Parse structured semicolon-delimited collector `status_reason` strings into
+ * human-readable Title-Cased coverage/sweep badges and numeric counters.
+ */
+export function parseScraperStatusReason(statusReason) {
+  const empty = {
+    primaryReason: null,
+    quarantinedSlugs: 0,
+    refusedSlugs: 0,
+    unresolvedRooms: 0,
+    fullSweepOverdueHours: 0,
+    thirdPartyErrors: 0,
+    ownFaults: 0,
+    badges: [],
+    hasCoverageNotes: false,
+  };
+  if (typeof statusReason !== 'string' || !statusReason.trim()) {
+    return empty;
+  }
+
+  let quarantinedSlugs = 0;
+  let refusedSlugs = 0;
+  let unresolvedRooms = 0;
+  let fullSweepOverdueHours = 0;
+  let thirdPartyErrors = 0;
+  let ownFaults = 0;
+  const primaryParts = [];
+
+  const segments = statusReason
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  for (const segment of segments) {
+    const kvMatch = /^([a-z0-9_]+)\s*:\s*(-?\d+(?:\.\d+)?)$/i.exec(segment);
+    if (kvMatch) {
+      const tokenKey = kvMatch[1].toLowerCase();
+      const rawVal = Number(kvMatch[2]);
+      const count = Number.isFinite(rawVal) && rawVal > 0 ? rawVal : 0;
+      if (tokenKey === 'listed_slugs_in_identity_quarantine') {
+        quarantinedSlugs = Math.round(count);
+        continue;
+      }
+      if (tokenKey === 'listed_slugs_refused') {
+        refusedSlugs = Math.round(count);
+        continue;
+      }
+      if (tokenKey === 'listed_rooms_unresolved') {
+        unresolvedRooms = Math.round(count);
+        continue;
+      }
+      if (tokenKey === 'full_sweep_overdue_hours') {
+        fullSweepOverdueHours = Math.round(count * 10) / 10;
+        continue;
+      }
+      if (tokenKey === 'third_party_source_errors') {
+        thirdPartyErrors = Math.round(count);
+        continue;
+      }
+      if (tokenKey === 'own_faults') {
+        ownFaults = Math.round(count);
+        continue;
+      }
+    }
+    const formatted = formatReasonWords(segment);
+    if (formatted) primaryParts.push(formatted);
+  }
+
+  const badges = [];
+  if (fullSweepOverdueHours > 0) {
+    badges.push({
+      key: 'full_sweep_overdue_hours',
+      label: `Full Sweep Overdue (${fullSweepOverdueHours}h)`,
+      tone: 'warn',
+      count: fullSweepOverdueHours,
+    });
+  }
+  if (ownFaults > 0) {
+    badges.push({
+      key: 'own_faults',
+      label: `${ownFaults} Collector ${ownFaults === 1 ? 'Fault' : 'Faults'}`,
+      tone: 'danger',
+      count: ownFaults,
+    });
+  }
+  if (thirdPartyErrors > 0) {
+    badges.push({
+      key: 'third_party_source_errors',
+      label: `${thirdPartyErrors} Source HTTP ${thirdPartyErrors === 1 ? 'Error' : 'Errors'}`,
+      tone: 'warn',
+      count: thirdPartyErrors,
+    });
+  }
+  if (refusedSlugs > 0) {
+    badges.push({
+      key: 'listed_slugs_refused',
+      label: `${refusedSlugs} Refused ${refusedSlugs === 1 ? 'Slug' : 'Slugs'}`,
+      tone: 'warn',
+      count: refusedSlugs,
+    });
+  }
+  if (quarantinedSlugs > 0) {
+    badges.push({
+      key: 'listed_slugs_in_identity_quarantine',
+      label: `${quarantinedSlugs} Quarantined ${quarantinedSlugs === 1 ? 'Slug' : 'Slugs'}`,
+      tone: 'info',
+      count: quarantinedSlugs,
+    });
+  }
+  if (unresolvedRooms > 0) {
+    badges.push({
+      key: 'listed_rooms_unresolved',
+      label: `${unresolvedRooms} Unresolved ${unresolvedRooms === 1 ? 'Room' : 'Rooms'}`,
+      tone: 'info',
+      count: unresolvedRooms,
+    });
+  }
+
+  return {
+    primaryReason: primaryParts.length > 0 ? primaryParts.join(' · ') : null,
+    quarantinedSlugs,
+    refusedSlugs,
+    unresolvedRooms,
+    fullSweepOverdueHours,
+    thirdPartyErrors,
+    ownFaults,
+    badges,
+    hasCoverageNotes: badges.length > 0,
+  };
+}
+
 function nonNegativeNumber(value) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : 0;

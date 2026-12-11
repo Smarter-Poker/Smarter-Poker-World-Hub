@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Focused behavior tests for PokerAtlas retry-safe current-feed writes."""
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 
 import importlib.util
 import io
 import json
 import logging
 import os
+import subprocess
 import sys
 import types
 import unittest
@@ -616,11 +621,11 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
         self.assertEqual(recovered_fetch.call_args.args[0], requested)
         self.assertEqual(manager.tier2_failures, 0)
         recovered_session.start.assert_called_once_with()
-        # Three deadlines, each armed and each cancelled: the dead fetch, the
-        # reconnect, and the retried fetch (fetches carry their own hard-kill
-        # deadline since 2026-10-17).
-        self.assertEqual(timer.start.call_count, 3)
-        self.assertEqual(timer.cancel.call_count, 3)
+        # Four deadlines, each armed and cancelled: the dead fetch, reconnect,
+        # outgoing session teardown, and retried fetch. Teardown has its own
+        # bound because it also runs outside a reconnect.
+        self.assertEqual(timer.start.call_count, 4)
+        self.assertEqual(timer.cancel.call_count, 4)
         playwright_fallback.assert_not_called()
         urllib_fallback.assert_not_called()
 
@@ -881,6 +886,68 @@ class PokerAtlasPersistenceTests(unittest.TestCase):
             for record in (metric, heartbeat, evidence):
                 self.assertNotIn("identity_quarantine", record["status_reason"])
             self.assertEqual(heartbeat["identity_quarantine_slugs"], [])
+
+    def test_proven_quarantine_tombstone_survives_unrelated_directory_change(self):
+        venues = [
+            {
+                "slug": "ccg-poker-burr-ridge",
+                "name": "Chicago Charitable Games",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+            {
+                "slug": "next-room",
+                "name": "Next Room",
+                "discovered_from": "https://www.pokeratlas.com/poker-rooms/illinois",
+            },
+        ]
+        mismatch = daemon.RoomIdentityQuarantine(
+            "ccg-poker-burr-ridge",
+            "Chicago Charitable Games",
+            "final_room_path_mismatch",
+            "https://www.pokeratlas.com/poker-room/ccg-poker-willowbrook/cash-games",
+        )
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            qfile = base / "data" / "pokeratlas-room-identity-quarantine.json"
+            self.assertTrue(daemon._record_room_identity_quarantine(
+                qfile,
+                mismatch,
+                "https://www.pokeratlas.com/poker-room/ccg-poker-burr-ridge/cash-games",
+                "00000000-0000-0000-0000-000000000123",
+                daemon._venue_map_fingerprint(venues),
+            ))
+            # Unrelated directory addition changes map_fingerprint, but ccg-poker-burr-ridge
+            # itself still carries the same expected_slug + expected_name so its tombstone holds.
+            edited_venues = [
+                venues[0],
+                venues[1],
+                {"slug": "brand-new-room", "name": "Brand New Room"},
+            ]
+            self.assertNotEqual(
+                daemon._venue_map_fingerprint(venues),
+                daemon._venue_map_fingerprint(edited_venues),
+            )
+            proven = daemon._load_proven_room_identity_tombstones(
+                qfile, edited_venues, daemon._venue_map_fingerprint(edited_venues),
+            )
+            self.assertIn("ccg-poker-burr-ridge", proven)
+
+            # Changing the quarantined room's own expected name invalidates its tombstone.
+            renamed = [{**venues[0], "name": "Different Operator Name"}, venues[1]]
+            proven_after_rename = daemon._load_proven_room_identity_tombstones(
+                qfile, renamed, daemon._venue_map_fingerprint(renamed),
+            )
+            self.assertNotIn("ccg-poker-burr-ridge", proven_after_rename)
+
+    def test_scrapling_logger_has_no_duplicate_stream_handlers(self):
+        scrapling_log = daemon.logging.getLogger("scrapling")
+        daemon._configure_scrapling_logger()
+        stream_handlers = [
+            h for h in scrapling_log.handlers
+            if type(h) is daemon.logging.StreamHandler
+        ]
+        self.assertEqual(stream_handlers, [])
+        self.assertTrue(scrapling_log.propagate)
 
     # ── Full-sweep coverage on the cycle record ─────────────────────────────
     _GAME_PAGE = (
@@ -1746,6 +1813,96 @@ class WriterLockHandoverTests(unittest.TestCase):
                 holder.close()
 
 
+class BrowserOperationDeadlineTests(unittest.TestCase):
+    """The complete browser operation is bounded, and a retired timer is inert."""
+
+    def test_a_finished_or_failed_fetch_cannot_be_killed_by_its_old_timer(self):
+        for failure in (None, RuntimeError('fetch failed')):
+            with self.subTest(failure=failure):
+                callbacks = []
+
+                class Timer:
+                    def __init__(self, seconds, callback, args=()):
+                        callbacks.append(lambda: callback(*args))
+                        self.daemon = False
+
+                    def start(self):
+                        pass
+
+                    def cancel(self):
+                        # Timer.cancel cannot recall a callback already dispatched.
+                        pass
+
+                manager = daemon.PokerAtlasSessionManager()
+                with mock.patch.object(daemon.threading, 'Timer', Timer), mock.patch.object(
+                    daemon, '_hard_kill_on_hang'
+                ) as kill, mock.patch.object(
+                    manager, '_fetch_page_unguarded', return_value='complete', side_effect=failure
+                ):
+                    if failure:
+                        with self.assertRaises(RuntimeError):
+                            manager.fetch_page('https://example.test/room')
+                    else:
+                        self.assertEqual(manager.fetch_page('https://example.test/room'), 'complete')
+                    self.assertEqual(len(callbacks), 1)
+                    callbacks[0]()
+                    kill.assert_not_called()
+
+    def test_a_real_stall_is_bounded_on_every_fetch_and_session_lifecycle_path(self):
+        # Isolated children exercise actual timers while the fake browser/read
+        # blocks. No request, browser, credential or production writer is used.
+        for phase, reason in (
+            ('primary', 'fetch_timeout'),
+            ('playwright_fallback', 'fetch_timeout'),
+            ('urllib_fallback', 'fetch_timeout'),
+            ('connect_cleanup', 'connect_timeout'),
+            ('disconnect', 'disconnect_timeout'),
+        ):
+            with self.subTest(phase=phase):
+                script = f'''
+import os, sys, time, types
+sys.path.insert(0, {str(SCRIPTS_DIR)!r})
+from test_pokeratlas_persistence import daemon
+daemon.FETCH_TIMEOUT_SECONDS = 0.05
+daemon.CONNECT_TIMEOUT_SECONDS = 0.05
+daemon._hard_kill_on_hang = lambda message, reason: os._exit(73 if reason == {reason!r} else 74)
+def block(*args, **kwargs):
+    time.sleep(30)
+fetchers = types.ModuleType('scrapling.fetchers')
+fetchers.PlayWrightFetcher = lambda **kwargs: types.SimpleNamespace(fetch=block)
+fetchers.StealthySession = lambda **kwargs: types.SimpleNamespace(start=block)
+sys.modules['scrapling.fetchers'] = fetchers
+daemon._browser_heal = None
+daemon._network_available = lambda: True
+daemon._kill_zombie_browsers = lambda: None
+manager = daemon.PokerAtlasSessionManager()
+phase = {phase!r}
+if phase == 'primary':
+    manager._fetch_page_unguarded = block
+    manager.fetch_page('https://example.test/room')
+elif phase == 'playwright_fallback':
+    daemon.fallback_fetch_playwright('https://example.test/room')
+elif phase == 'urllib_fallback':
+    daemon.urllib.request.urlopen = lambda *args, **kwargs: types.SimpleNamespace(read=block)
+    daemon.fallback_fetch_urllib('https://example.test/room')
+elif phase == 'connect_cleanup':
+    manager.disconnect = block
+    manager.connect()
+else:
+    manager.session = types.SimpleNamespace(close=block)
+    manager.disconnect()
+raise SystemExit(75)
+'''
+                try:
+                    result = subprocess.run(
+                        [sys.executable, '-c', script], capture_output=True,
+                        text=True, timeout=4,
+                    )
+                except subprocess.TimeoutExpired:
+                    self.fail(f'{phase} has no effective operation deadline')
+                self.assertEqual(result.returncode, 73, result.stdout + result.stderr)
+
+
 class FetchDeadlineTests(unittest.TestCase):
     """2026-10-15: a fetch on a dead driver never returned for 46 hours."""
 
@@ -1765,16 +1922,22 @@ class FetchDeadlineTests(unittest.TestCase):
             def cancel(self):
                 self.cancelled = True
 
+        def stalled_fetch(*_args):
+            _seconds, callback, args = armed[0]
+            callback(*args)
+            return '<html></html>'
+
         with mock.patch.object(daemon.threading, "Timer", _Timer), mock.patch.object(
-            manager, "_fetch_page_unguarded", return_value="<html></html>"
-        ):
+            manager, "_fetch_page_unguarded", side_effect=stalled_fetch
+        ), mock.patch.object(daemon, '_hard_kill_on_hang') as kill:
             self.assertEqual(manager.fetch_page("https://www.pokeratlas.com/x"), "<html></html>")
+            kill.assert_called_once()
+            reason, exit_reason = kill.call_args.args
+            self.assertIn('fetch_page() hung', reason)
+            self.assertEqual(exit_reason, 'fetch_timeout')
         self.assertEqual(len(armed), 1)
-        seconds, fn, args = armed[0]
+        seconds, _fn, _args = armed[0]
         self.assertEqual(seconds, daemon.FETCH_TIMEOUT_SECONDS)
-        self.assertIs(fn, daemon._hard_kill_on_hang)
-        self.assertIn("fetch_page() hung", args[0])
-        self.assertEqual(args[1], 'fetch_timeout')
 
     def test_a_closed_driver_connection_marks_the_session_dead(self):
         manager = daemon.PokerAtlasSessionManager()

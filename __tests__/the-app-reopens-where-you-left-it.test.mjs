@@ -199,7 +199,15 @@ test('_document.js restores the recorded route before React, on a standalone lau
     const src = read('pages/_document.js');
     const start = src.indexOf('THE APP REOPENS WHERE YOU LEFT IT');
     assert.ok(start > 0, 'the restore block is present');
-    const script = src.slice(start, src.indexOf('PWA STALE CACHE BUSTER', start));
+    // The script text lives in src/lib/security/inlineScripts.js since
+    // 2026-12-10 (the CSP names it by hash); _document renders that string.
+    const rendered = src.indexOf('__html: LAST_ROUTE_RESTORE_SCRIPT', start);
+    assert.ok(rendered > start && rendered < src.indexOf('PWA STALE CACHE BUSTER', start), 'the restore block renders the shared script');
+    const shared = read('src/lib/security/inlineScripts.js');
+    const script = shared.slice(
+        shared.indexOf('const LAST_ROUTE_RESTORE_SCRIPT'),
+        shared.indexOf('const STALE_CHUNK_BUSTER_SCRIPT')
+    );
     for (const needle of [
         "'sp:last-route'",
         "'sp:session-alive'",
@@ -215,7 +223,7 @@ test('_document.js restores the recorded route before React, on a standalone lau
     // "ANYTIME YOU REOPEN" (Dan 2026-10-24): no age limit on the last page.
     assert.ok(!/MAX_AGE_MS|24 \* 60 \* 60 \* 1000/.test(script), 'the restore script carries no age limit');
     // It lives in <Head>, ahead of the body, so it runs before React hydrates.
-    assert.ok(start < src.indexOf('</Head>'), 'the restore script must be inside <Head>');
+    assert.ok(rendered < src.indexOf('</Head>'), 'the restore script must be inside <Head>');
 });
 
 test('tournament_resumed pushes as urgent, like blinding-off, and digests with a real label', () => {

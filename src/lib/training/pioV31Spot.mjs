@@ -16,6 +16,7 @@
  */
 
 import { resolveVerifiedPioV31IcmModel } from './pioV31IcmModels.mjs';
+import { PIO_V31_RECORDED_LINE_SCHEMA, recordedPioV31SourceIsConsistent } from './pioV31RecordedSource.mjs';
 
 export const PIO_V31_ARTIFACT_SCHEMA = 'smarter-poker.pio-artifact.v31.1';
 export const PIO_V31_NODE_SCHEMA = 'smarter-poker.pio-policy.v4';
@@ -263,7 +264,8 @@ function verifyExplicitPreflopLine(node, state) {
     };
   }
 
-  if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips) && pl.ante_chips > 0) {
+  if (pl.pot_type === 'srp' && Number.isSafeInteger(pl.ante_chips)
+    && (pl.ante_chips > 0 || (pl.ante_chips === 0 && node.line_proof.schema === PIO_V31_RECORDED_LINE_SCHEMA))) {
     const { opener, open_chips: openChips, caller, ante_chips: anteChips } = pl;
     if (typeof opener !== 'string' || typeof caller !== 'string' || opener === caller
       || !inHand.has(opener) || !inHand.has(caller)
@@ -371,6 +373,14 @@ export function readPioV31Spot(row) {
   const objective = state.utility?.objective;
   if (!OBJECTIVES.has(objective) || objective !== context.objective) return fail('objective_invalid');
   if ((objective === 'icm') !== isObject(state.utility.icm_model)) return fail('icm_model_inconsistent');
+  if (node.line_proof?.schema !== undefined
+    && !['smarter-poker.pio-line-proof.v1', PIO_V31_RECORDED_LINE_SCHEMA].includes(node.line_proof.schema)) {
+    return fail('line_proof_schema_unsupported');
+  }
+  if (node.line_proof?.schema === PIO_V31_RECORDED_LINE_SCHEMA
+    && (!recordedPioV31SourceIsConsistent(node) || node.line_proof.manifest_checksum !== row.manifest_checksum)) {
+    return fail('recorded_source_inconsistent');
+  }
 
   const { frequencies, action_evs_bb: actionEvs, action_specs: specs } = node;
   if (!isObject(frequencies) || !isObject(actionEvs) || !isObject(specs)

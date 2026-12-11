@@ -8,6 +8,7 @@
  * never enter the browser bundle.
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled, verifyMfaCookie, verifyTrustedDevice, TRUSTED_DEVICE_MAX_AGE_SEC } from '../../../src/lib/mfaGate';
@@ -277,7 +278,7 @@ async function getSnapshot(req, res, client, operator) {
     return res.status(snapshot.healthy ? 200 : 503).json(snapshot);
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     if (!['GET', 'POST'].includes(req.method)) {
         res.setHeader('Allow', 'GET, POST');
@@ -355,3 +356,7 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+// adminSession 'handler': this route authorises its own callers. requireTriviaOperator (trivia_operator_context_v1): trivia operators are not platform admins.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

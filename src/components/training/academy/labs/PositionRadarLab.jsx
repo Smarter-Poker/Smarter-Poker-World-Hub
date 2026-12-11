@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
     Compass,
@@ -21,7 +23,7 @@ import { useHaptics } from '../../../../hooks/useHaptics';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 import SandboxPokerTable from '../../../sandbox/SandboxPokerTable';
 
 /**
@@ -374,7 +376,7 @@ function generateSeatBlitzPrompt(tableMode, roundNum) {
     };
 }
 
-export function PositionRadarLab({ onComplete, soundEnabled = true }) {
+export function PositionRadarLab({ onComplete, soundEnabled = true, scoreOwner = null }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
@@ -411,7 +413,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         try {
-            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            const saved = Number(localStorage.getItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner)) || 0);
             if (Number.isFinite(saved) && saved > 0) {
                 setPersonalBestStreak(saved);
             }
@@ -579,7 +581,9 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             if (nextBest > personalBestStreak) {
                 setPersonalBestStreak(nextBest);
                 try {
-                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                    if ((getAuthUser()?.id || null) === scoreOwner) {
+                      localStorage.setItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner), String(nextBest));
+                    }
                 } catch (_) {
                     // ignore
                 }
@@ -624,6 +628,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
         haptic('light');
         if (isBlitz) {
             flushPendingBlitzRun(blitzScore, blitzAnswered, blitzBestStreak);
+            completedRef.current = false;
+            setCompletedBanner(false);
             setBlitzRound(1);
             setBlitzChoice(null);
             setBlitzScore(0);
@@ -635,6 +641,8 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
             setBlitzPrompt(generateSeatBlitzPrompt(tableMode, 0));
             return;
         }
+        completedRef.current = false;
+        setCompletedBanner(false);
         setPromptIdx(0);
         setSelectedSeat(null);
         setScore(0);
@@ -733,7 +741,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 }
                 .pr-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .pr-mode-tabs {
@@ -754,7 +762,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -787,7 +795,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: var(--sp-text-secondary, #CBD5E1);
-                    font-size: 0.82rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -807,7 +815,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #CBD5E1;
                 }
@@ -833,7 +841,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .pr-prompt-card {
@@ -848,7 +856,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     flex-wrap: wrap;
                     justify-content: space-between;
                     gap: 6px;
-                    font-size: 0.75rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #00D4FF;
                     margin-bottom: 4px;
@@ -857,7 +865,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                 }
                 .pr-prompt-text {
                     margin: 0;
-                    font-size: 0.96rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 700;
                     color: #F8FAFC;
                     line-height: 1.4;
@@ -912,12 +920,12 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     opacity: 1;
                 }
                 .pr-seat-name {
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 800;
                     line-height: 1.1;
                 }
                 .pr-seat-sub {
-                    font-size: 0.75rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #94A3B8;
                     line-height: 1.1;
@@ -928,7 +936,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     margin-top: 2px;
                 }
                 .pr-chip-tag {
-                    font-size: 0.75rem;
+                    font-size: .9375rem;
                     font-weight: 800;
                     padding: 1px 5px;
                     border-radius: 4px;
@@ -964,7 +972,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F8FAFC;
-                    font-size: 0.88rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     text-align: left;
                     cursor: pointer;
@@ -1006,12 +1014,18 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%);
                     color: #040D18;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .pr-lab *, .pr-lab *::before, .pr-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
                 }
             ` }} />
 
@@ -1040,7 +1054,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     {isBlitz && (
                         <span className="pr-stat-pill">
                             <Award size={14} color="#4ADE80" />
-                            Best {personalBestStreak}
+                            {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                         </span>
                     )}
                     <button
@@ -1138,7 +1152,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                     </span>
                     <span>
                         {isBlitz
-                            ? `Personal Best: ${countLabel(personalBestStreak, 'Hand')}`
+                            ? `${scoreOwner ? 'Personal Best' : 'Device Best'}: ${countLabel(personalBestStreak, 'Hand')}`
                             : `Goal: ${COMPLETE_MIN_ACCURACY}%+ On ${countLabel(COMPLETE_MIN_PROMPTS, 'Prompt')}`}
                     </span>
                 </div>
@@ -1149,8 +1163,11 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
               <SandboxPokerTable
                 readOnly
                 diagramOnly
-                deckStyle={prefs.fourColorDeck ? '4color' : '2color'}
+                deckStyle={resolveAcademyDeckStyle(prefs)}
                 tableSkinId={arenaTheme?.tableId}
+                roomBgId={arenaTheme?.backgroundId}
+                cardBackId={arenaTheme?.cardsId}
+                dealerButtonId={arenaTheme?.buttonId}
                 heroPosition={seats[0].role}
                 villains={seats.slice(1).map((seat) => ({ position: seat.role }))}
                 renderSeatLabel={(index) => {
@@ -1234,7 +1251,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                                     opt !== blitzPrompt.answer && (
                                         <XCircle size={17} style={{ flexShrink: 0 }} />
                                     )}
-                                <span style={{ color: '#94A3B8', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                                <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, flexShrink: 0 }}>
                                     [{idx + 1}]
                                 </span>
                                 <span>{opt}</span>
@@ -1254,7 +1271,7 @@ export function PositionRadarLab({ onComplete, soundEnabled = true }) {
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >

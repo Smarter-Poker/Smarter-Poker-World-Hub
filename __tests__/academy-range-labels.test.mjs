@@ -146,7 +146,7 @@ test('lesson-3-2-2: the UTG lists count to the printed 6-max and 9-max percentag
   assertNear(pctOf(nine), (nineLow + nineHigh) / 2, '9-max UTG');
 
   // The other places this lesson prints the same two numbers.
-  const label = lesson.sections[0].tableHighlight.label.match(/about (\d+)% 6-Max \/ about (\d+)% 9-Max/);
+  const label = lesson.sections[0].tableHighlight.label.match(/about (\d+)% (?:at )?6-Max(?:,| \/) about (\d+)% (?:at )?9-Max/);
   assert.ok(label, 'table label prints both percentages');
   assertNear(pctOf(six), Number(label[1]), '6-max UTG table label');
   assertNear(pctOf(nine), Number(label[2]), '9-max UTG table label');
@@ -155,10 +155,52 @@ test('lesson-3-2-2: the UTG lists count to the printed 6-max and 9-max percentag
   assert.ok(Math.abs(comboCount(six) - printedCombos) <= 15, `6-max UTG counts to ${comboCount(six)} combos`);
 
   // The hands the lesson says are missing from UTG are missing.
-  const missingText = bullet(lesson, 0, 'Notice what is MISSING');
+  const missingText = bullet(lesson, 0, 'Notice what is missing');
   for (const h of handsIn(missingText.slice(0, missingText.indexOf('and low offsuit')))) {
     assert.ok(!six.has(h), `${h} is described as missing from UTG`);
   }
+});
+
+test('lesson-3-2-3 & lesson-3-2-4: HJ additions are strictly new over UTG and UTG ⊂ HJ ⊂ CO ⊂ BTN monotonically', () => {
+  const utgLesson = PHASE_3_LESSONS['lesson-3-2-2'];
+  const hjLesson = PHASE_3_LESSONS['lesson-3-2-3'];
+  const lateLesson = PHASE_3_LESSONS['lesson-3-2-4'];
+
+  const utgText = bullet(utgLesson, 0, '6-Max UTG RFI Core');
+  const utg = handsIn(utgText.slice(utgText.indexOf('):') + 2));
+
+  // HJ bullets name ONLY newly added hands (excluding parenthetical notes like "(expanding down ... from 55+; add 22 in Cutoff ...)").
+  const hjAdded = new Set();
+  for (const b of hjLesson.sections[0].bullets) {
+    const withoutParens = b.replace(/\([^)]*\)/g, '');
+    const unlockedPart = withoutParens.split(/still keeping/i)[0];
+    for (const h of handsIn(unlockedPart)) {
+      assert.ok(!utg.has(h), `${h} in lesson-3-2-3 must be newly unlocked in HJ, not already in UTG`);
+      hjAdded.add(h);
+    }
+  }
+  const hj = new Set([...utg, ...hjAdded]);
+  const [hjLow, hjHigh] = printedRange(hjLesson.sections[0].tableHighlight.label);
+  const hjPct = pctOf(hj);
+  assert.ok(hjPct >= hjLow && hjPct <= hjHigh, `HJ counts to ${hjPct.toFixed(2)}%, expected within ${hjLow}%-${hjHigh}%`);
+
+  const coText = bullet(lateLesson, 0, 'Cutoff (CO) RFI');
+  const btnText = bullet(lateLesson, 0, 'Button (BTN) RFI');
+  const co = handsIn(coText.slice(coText.indexOf('):') + 2));
+  const btn = handsIn(btnText.slice(btnText.indexOf('):') + 2));
+
+  const [coLow, coHigh] = printedRange(coText);
+  const [btnLow, btnHigh] = printedRange(btnText);
+  assert.ok(pctOf(co) >= coLow && pctOf(co) <= coHigh, `CO counts to ${pctOf(co).toFixed(2)}%`);
+  assert.ok(pctOf(btn) >= btnLow && pctOf(btn) <= btnHigh, `BTN counts to ${pctOf(btn).toFixed(2)}%`);
+
+  // Strict proper subset chain: UTG ⊂ HJ ⊂ CO ⊂ BTN
+  for (const h of utg) assert.ok(hj.has(h), `UTG hand ${h} stays in HJ`);
+  assert.ok(hj.size > utg.size, 'HJ is strictly wider than UTG');
+  for (const h of hj) assert.ok(co.has(h), `HJ hand ${h} stays in CO`);
+  assert.ok(co.size > hj.size, 'CO is strictly wider than HJ');
+  for (const h of co) assert.ok(btn.has(h), `CO hand ${h} stays in BTN`);
+  assert.ok(btn.size > co.size, 'BTN is strictly wider than CO');
 });
 
 test('lesson-5-2-3: each push/fold list counts inside its printed band and to its anchor', () => {

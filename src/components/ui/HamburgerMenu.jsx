@@ -61,10 +61,16 @@ import {
 } from '../../lib/world-menu/navigationState.mjs';
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
+import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
 const GeevesMenuWidget = dynamic(() => import('./GeevesMenuWidget'), { ssr: false });
 const ReportBugWidget = dynamic(() => import('./ReportBugWidget'), { ssr: false });
+// Poker Academy course language and course settings. Loaded only on Academy
+// pages (isAcademyRoute), so no other world downloads Academy code. The
+// offline reader pack saves this chunk with every downloaded chapter
+// (src/lib/build/academyReaderManifest.js).
+const AcademyHeaderSettings = dynamic(() => import('../training/academy/AcademyHeaderSettings'), { ssr: false, loading: () => null });
 
 const FALLBACK_AVATAR = '/default-avatar.png';
 
@@ -384,6 +390,20 @@ function HamburgerMenuContent({
     // a second redirect. Latch it.
     if (signingOutRef.current) return;
     signingOutRef.current = true;
+    // Whose account state is being put away, read before the session goes.
+    // Loaded on demand: this menu is inside the app shell's module budget.
+    let accountState = null;
+    let accountOwnerBefore = null;
+    try {
+      accountState = await import('../../lib/accountState.mjs');
+      accountOwnerBefore = accountState.accountOwner() || accountState.sessionUserId();
+      // Put the account's own state away now, while its owner is known: the
+      // assistant thread, recent Diamond recipients, the request cache and the
+      // rest. This does not depend on the sign-out call below succeeding.
+      if (accountOwnerBefore) accountState.clearAccountStorage({ ownerId: accountOwnerBefore });
+    } catch (_) {
+      /* never block sign-out on a cleanup helper */
+    }
     try {
       const { supabase } = await import('../../lib/supabase');
       // A logged-out browser must not keep this user's camera and mic open.
@@ -407,6 +427,20 @@ function HamburgerMenuContent({
         'sp-cached-settings-profile', 'sp-notif-count'].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
       });
+      // Cache Storage, IndexedDB and realtime channels are cleared before the
+      // page is replaced, with a short ceiling so a slow browser cannot hold
+      // the sign-out.
+      try {
+        if (accountState) {
+          const { supabase } = await import('../../lib/supabase');
+          await Promise.race([
+            accountState.clearAccountCaches({ supabase }),
+            new Promise((resolve) => setTimeout(resolve, 1500)),
+          ]);
+        }
+      } catch (_) {
+        /* never block sign-out on a cleanup helper */
+      }
       // `/` is the public landing page (pages/index.js — no auth guard), so this
       // is a real destination, not a bounce. window.top throws a SecurityError
       // inside a cross-origin iframe.
@@ -1466,6 +1500,8 @@ function HamburgerMenuContent({
             <div role="group" aria-label="Notifications" data-menu-top="notifications">
               {renderNavigation(NOTIFICATIONS_MENU_ROW, 'notifications-top')}
             </div>
+            {/* ── POKER ACADEMY SETTINGS — Academy pages only, under Notifications ── */}
+            {isAcademyRoute(currentPath) && <AcademyHeaderSettings colors={colors} />}
             {/* ── YOUR SHORTCUTS — directly under Notifications ── */}
             {shortcutItems.length > 0 && (
               <div>

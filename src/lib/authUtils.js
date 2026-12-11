@@ -701,6 +701,12 @@ export function hasSessionBackup() {
  */
 export function clearAuth(force = false) {
     if (typeof window === 'undefined') return;
+    // Whose state this is, read before the session below is removed.
+    // src/lib/accountState.mjs publishes itself on globalThis (it is loaded on
+    // every page by the request-cache provider and is not imported here).
+    const accountState = globalThis.__spAccountState || null;
+    let accountOwnerBefore = null;
+    try { accountOwnerBefore = accountState ? (accountState.accountOwner() || accountState.sessionUserId()) : null; } catch (_) { accountOwnerBefore = null; }
 
     try {
         if (!force) {
@@ -718,6 +724,12 @@ export function clearAuth(force = false) {
         sbKeys.forEach(k => localStorage.removeItem(k));
     } catch (e) {
         console.warn('[authUtils] Error clearing auth:', e);
+    }
+    // A user-initiated sign-out also puts the account's own state away, so
+    // the next person on this device is not shown it (src/lib/accountState.mjs).
+    if (force && accountState && accountOwnerBefore) {
+        try { accountState.clearAccountStorage({ ownerId: accountOwnerBefore }); } catch (_) { /* never block sign-out */ }
+        try { void accountState.clearAccountCaches({}); } catch (_) { /* never block sign-out */ }
     }
 }
 
@@ -874,4 +886,18 @@ if (typeof window !== 'undefined') {
         // Non-fatal: if localStorage is blocked or parse fails, useRequireAuth
         // falls back to the normal async chain — no user-visible impact.
     }
+}
+
+/**
+ * Send the browser to the second-factor challenge and bring it back to the
+ * page it was on. Mirrors redirectToMfaChallenge in authUtils.ts (2026-12-08):
+ * imports of '../lib/authUtils' resolve to this file, so the /horses console's
+ * useOperatorFetch finds the redirect here. One URL, written the same way in
+ * both files. Returns true when a redirect was started.
+ */
+export function redirectToMfaChallenge() {
+    if (typeof window === 'undefined') return false;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
+    return true;
 }

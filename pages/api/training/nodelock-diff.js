@@ -49,33 +49,9 @@ function summarizeFamilies(matrix) {
   };
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 export default async function handler(req, res) {
   try {
     withTiming(res);
-    attachServerTiming(res);
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -84,6 +60,7 @@ export default async function handler(req, res) {
 
     if (_cache && Date.now() - _cacheAt < TTL_MS) {
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       return res.status(200).json(_cache);
     }
 
@@ -105,8 +82,9 @@ export default async function handler(req, res) {
         .limit(220),
     ]);
 
-    if (nlRes.error) {
-      reportApiError(nlRes.error, req);
+    if (nlRes.error || eqRes.error) {
+      reportApiError(nlRes.error || eqRes.error, req);
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(503).json({ success: false, error: 'Node-lock database temporarily unavailable' });
     }
 
@@ -249,6 +227,7 @@ export default async function handler(req, res) {
     _cache = payload;
     _cacheAt = Date.now();
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

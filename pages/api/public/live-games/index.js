@@ -10,6 +10,17 @@ import { supabase } from '../../../../src/lib/supabase';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+
+// What a live game report shows the public (2026-12-10, route audit WH-D4).
+// These reads run as the service role and selected every column, so each
+// answer to an anonymous caller carried live_games.user_id: the account id of
+// the player who reported the game, tied to a card room and a time. The
+// reporter is checked server-side where it matters (DELETE) and is never
+// published.
+const PUBLIC_LIVE_GAME_COLUMNS =
+    'id, venue_id, game_type, stakes, table_count, wait_time, game_quality, notes, confirmation_count, is_active, created_at, expires_at';
+
 
 // ─── Haversine distance (miles) ────────────────────────────────────────────────
 function haversineServerMiles(lat1, lon1, lat2, lon2) {
@@ -31,7 +42,12 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        // Service role only (2026-12-10, W3-C): never fall back to the anon key.
+        // A missing service key used to turn this route into an anon-key client
+        // that silently returned RLS-filtered (empty or partial) answers. The
+        // handler refuses with 503 instead; this throw is the second line.
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -39,6 +55,12 @@ function getSupabase() {
 
 export default async function handler(req, res) {
   try {
+      // Fail closed when the service key is missing, as the repo's other
+      // service-role routes do. Never an anon-key fallback (2026-12-10, W3-C).
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+          return res.status(503).json({ error: 'Service temporarily unavailable' });
+      }
+
     // CDN cache: fresh for 60s, serve stale up to 300s
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
@@ -102,7 +124,7 @@ async function handleGet(req, res) {
         // Otherwise, fetch all active live games
         let query = getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .eq('is_active', true)
             .gt('expires_at', new Date().toISOString())
             .order('created_at', { ascending: false })
@@ -136,10 +158,16 @@ async function handleGet(req, res) {
             if (venueIds.length > 0) {
                 const { data: venues } = await getSupabase()
                     .from('poker_venues')
-                    .select('id, name, city, state, latitude, longitude')
+                    .select('id, name, city, state, latitude, longitude, source, data_quality')
                     .in('id', venueIds);
                 const venueMap = {};
-                (venues || []).forEach(v => { venueMap[String(v.id)] = v; });
+                // An unverified self-registered listing keeps its coordinates
+                // private on every public venue surface (publicVenuePrivacy).
+                // source and data_quality are read only to decide that.
+                (venues || []).forEach(v => {
+                    const { source: _source, data_quality: _quality, ...publicVenue } = redactPublicVenue(v);
+                    venueMap[String(v.id)] = publicVenue;
+                });
                 enrichedGames = enrichedGames.map(g => ({
                     ...g,
                     reported_at: g.reported_at || g.created_at,
@@ -260,7 +288,7 @@ async function handlePost(req, res) {
         // Fetch the created/updated game
         const { data: game, error: fetchError } = await getSupabase()
             .from('live_games')
-            .select('*')
+            .select(PUBLIC_LIVE_GAME_COLUMNS)
             .eq('id', gameId)
             .maybeSingle();
 

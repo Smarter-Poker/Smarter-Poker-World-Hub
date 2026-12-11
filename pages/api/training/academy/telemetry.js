@@ -12,10 +12,10 @@
  * ===========================================================================
  */
 
-import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
-import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { createClient } from '../../../../src/lib/supabaseServerClient.js';
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
+import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 
 let _supabase = null;
 function getSupabase() {
@@ -33,13 +33,28 @@ function getSupabase() {
 
 const MAX_PAYLOAD_BYTES = 2048;
 
-const ALLOWED_EVENT_TYPES = new Set([
+export const ALLOWED_EVENT_TYPES = new Set([
   'lesson_view',
   'lesson_complete',
   'lab_complete',
   'exam_submit',
   'offline_pack_save',
   'seo_micro_try',
+  'placement_start',
+  'placement_complete',
+  'video_watched',
+  // Academy entry first-screen A/B test (src/lib/academy/entryExperiment.mjs):
+  // result entry-<a|b>[-paid] only.
+  'academy_entry_exposure',
+  'academy_entry_start',
+  // Reader page views and first answers (src/lib/academy/readerTelemetry.mjs):
+  // result 'page-<n>' or 'page-<n>-correct|incorrect', lessonId only.
+  'reader_page_view',
+  'reader_answer',
+  // First Seat card shown / pressed by a Course 1 graduate
+  // (src/lib/academy/firstSeatTracking.mjs), no other fields.
+  'first_seat_seen',
+  'first_seat_pressed',
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([
@@ -75,7 +90,8 @@ function sanitizeDuration(value) {
   return Math.min(86400, Math.round(num * 10) / 10);
 }
 
-export default async function handler(req, res) {
+export function createAcademyTelemetryHandler(deps = {}) {
+  return async function handler(req, res) {
   try {
     withTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -85,7 +101,7 @@ export default async function handler(req, res) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
 
-    if (!applyRateLimit(req, res, LIMITS.write || LIMITS.read)) return;
+    if (deps.rateLimitFn ? !deps.rateLimitFn(req, res, LIMITS.write || LIMITS.read) : !applyRateLimit(req, res, LIMITS.write || LIMITS.read)) return;
 
     const rawBody =
       typeof req.body === 'string'
@@ -141,7 +157,7 @@ export default async function handler(req, res) {
 
     let persisted = false;
     try {
-      const supabase = getSupabase();
+      const supabase = deps.supabase !== undefined ? deps.supabase : getSupabase();
       if (supabase) {
         const { error: insertErr } = await supabase.from('academy_funnel_events').insert({
           event_type: metric.eventType,
@@ -175,4 +191,7 @@ export default async function handler(req, res) {
     console.warn('[AcademyTelemetry] Error:', error?.message || error);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+  };
 }
+
+export default createAcademyTelemetryHandler();

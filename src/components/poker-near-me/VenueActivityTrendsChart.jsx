@@ -48,6 +48,31 @@ export default function VenueActivityTrendsChart({ venueId, venueName }) {
         )}
       </div>
 
+      {(peakDays[0] || data.best_time) && (
+        <div
+          data-testid="pnm-trends-forecast"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '12px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            background: 'rgba(3, 105, 161, 0.18)',
+            border: '1px solid rgba(56, 189, 248, 0.32)',
+            fontSize: '13px',
+            color: '#e0f2fe',
+          }}
+        >
+          <strong style={{ color: '#7dd3fc' }}>Best Night &amp; Best Time:</strong>
+          <span>
+            {peakDays[0] ? `${peakDays[0].label} (${peakDays[0].avg_tables} Avg Tables)` : 'Peak Volume'}
+            {data.best_time ? ` Around ${data.best_time}` : ''}
+          </span>
+        </div>
+      )}
+
       <div className="pnm-trends-bars">
         {orderedHours.map((slot) => {
           const pct = Math.max(12, Math.round(((Number(slot.avg_tables) || 0) / maxTables) * 100));

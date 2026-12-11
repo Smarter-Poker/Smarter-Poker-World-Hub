@@ -51,7 +51,7 @@ export function ReportedSpotPreview() {
   }, []);
   if (!spot) return null;
   return <aside className="sd-panel" aria-label="Reported Academy Spot">
-    <strong>Reported Spot · {spot.title}</strong>
+    <strong>Reported Spot · <span data-preserve-case="true">{spot.title}</span></strong>
     {spot.text && <p data-preserve-case="true" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{spot.text}</p>}
     <button type="button" className="sd-button" onClick={() => { window.history.replaceState(window.history.state, '', location.pathname + location.search); setSpot(null); }}>Close Reported Spot</button>
   </aside>;

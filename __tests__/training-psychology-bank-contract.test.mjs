@@ -14,7 +14,7 @@ const DEDICATED_SCENARIO_GAMES = [
 
 const AUDITED_COMPOUND_ANSWERS = {
   'psych_psy-001_6': 'Desperation tilt; restore standard ranges immediately or quit',
-  'psych_psy-003_4': 'Recency bias; recalibrate with actual frequencies',
+  'psych_psy-003_4': 'Compare The Complete Records With The Relevant Probabilities',
   'psych_psy-004_0': 'Cash-value thinking; refocus on big blinds and decision quality',
   'psych_psy-005_7': 'Fatigue is eroding standards; use written ranges or end the session',
   'psych_psy-006_0': 'Put the phone away and block distracting sites',

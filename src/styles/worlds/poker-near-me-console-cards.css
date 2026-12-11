@@ -1967,3 +1967,12 @@ body.world-poker-near-me .pnm-venue-compare__search input,
   background: #0f172a;
   color: #38bdf8;
 }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .pnm-console-card,
+  .pnm-console-card * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

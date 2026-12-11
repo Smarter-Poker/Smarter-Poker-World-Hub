@@ -300,7 +300,7 @@ export default function WelcomeBackOfferPage() {
                             <p style={{ margin: '0 0 16px 0', color: '#d6e3f0', fontSize: '14px', lineHeight: 1.55 }}>
                                 {statusInfo.message || 'This Account Is Not Eligible For The 3-Week Welcome-Back Offer.'}
                             </p>
-                            <Link
+                            <a
                                 href="/hub/club-arena/"
                                 style={{
                                     display: 'inline-block',
@@ -314,7 +314,7 @@ export default function WelcomeBackOfferPage() {
                                 }}
                             >
                                 Open Club Arena
-                            </Link>
+                            </a>
                         </div>
                     ) : (
                         <button

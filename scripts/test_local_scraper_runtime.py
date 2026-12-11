@@ -1,4 +1,8 @@
 """Native filesystem, Git, process and HTTP proofs; no production requests."""
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 import contextlib
 import hashlib
 import http.server
@@ -613,6 +617,27 @@ class RuntimeProof(unittest.TestCase):
         runtime.flush_outbox(self.root)
         self.assertEqual(self.requests[0]['p_payload']['detected_at'], '1970-01-01T00:02:03Z')
         self.assertEqual(self.requests[0]['p_payload'], json.loads(path.read_text())['p_payload'])
+
+    def test_disconnect_timeout_reaches_the_inbox_from_the_exiting_writer(self):
+        script = self.repo / runtime.FILES[0]
+        script.write_text("""import json, os
+from pathlib import Path
+path = Path('data/pokeratlas-logs/last-terminal-heartbeat.json')
+path.parent.mkdir(exist_ok=True)
+path.write_text(json.dumps({'daemon': 'pokeratlas', 'runtime_run_id': os.environ['SMARTER_RUNTIME_RUN_ID'],
+                            'status': 'hard_kill', 'exit_reason': 'disconnect_timeout', 'reason': 'private URL'}))
+raise SystemExit(1)
+""")
+        self.git('commit', '-qam', 'fixture with bounded teardown')
+        self.sha = self.git('rev-parse', 'HEAD').strip()
+        self.git('update-ref', 'refs/remotes/origin/main', self.sha)
+        self.install()
+        self.assertEqual(runtime.run(self.root), 1)
+        payload = self.requests[0]['p_payload']
+        self.assertEqual(payload['terminal_observation'], 'disconnect_timeout')
+        self.assertIn('disconnect timeout', payload['alert']['annotations']['summary'])
+        self.assertNotIn('private URL', str(payload))
+        self.assertEqual(runtime.pokeratlas_exit_evidence(self.state, 'another-run'), (None, None))
 
     def test_exit_uses_only_this_invocations_terminal_marker(self):
         script = self.repo / runtime.FILES[0]
@@ -1322,6 +1347,56 @@ class CollectorsStopWhenTheirRunnerIsGone(unittest.TestCase):
         source = (scripts / 'local_scraper_runtime.py').read_text()
         self.assertIn("'SMARTER_RUNTIME_SUPERVISOR_PID': str(os.getpid())", source)
         self.assertIn('scripts/operational_alerts.py', runtime.COMPONENTS['tours'][0])
+
+    def test_installed_runner_starts_with_python3_shebang(self):
+        source_first_line = Path(runtime.__file__).read_text().splitlines()[0]
+        self.assertEqual(source_first_line, '#!/usr/bin/env python3')
+
+    def test_run_marker_reads_coverage_heartbeats_over_4kb_and_rejects_over_64kb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            logs = state / 'pokeratlas-logs'
+            logs.mkdir()
+            large_hb = {
+                'daemon': 'pokeratlas',
+                'runtime_run_id': 'run-large',
+                'release_revision': 'a' * 40,
+                'status': 'ok',
+                'padding': 'x' * 12000,
+            }
+            payload_bytes = runtime.json_bytes(large_hb)
+            self.assertGreater(len(payload_bytes), 4096)
+            self.assertLess(len(payload_bytes), runtime.MAX_RUN_MARKER_BYTES)
+            runtime.atomic_write(logs / 'heartbeat.json', payload_bytes)
+            parsed = runtime.pokeratlas_run_marker(state, 'run-large', 'heartbeat.json')
+            self.assertIsNotNone(parsed)
+            self.assertEqual(parsed['release_revision'], 'a' * 40)
+
+            oversized = dict(large_hb, padding='y' * (runtime.MAX_RUN_MARKER_BYTES + 100))
+            runtime.atomic_write(logs / 'heartbeat.json', runtime.json_bytes(oversized))
+            self.assertIsNone(runtime.pokeratlas_run_marker(state, 'run-large', 'heartbeat.json'))
+
+    def test_collector_run_marker_reads_all_component_heartbeats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            cases = [
+                ('pokeratlas', state / 'pokeratlas-logs' / 'heartbeat.json', 'pokeratlas'),
+                ('tournaments', state / 'tournament-logs' / 'heartbeat.json', 'tournament-schedule-daemon'),
+                ('series', state / 'tournament-logs' / 'series_heartbeat.json', 'poker-series-scraper'),
+                ('tours', state / 'tour-logs' / 'heartbeat.json', 'tour-stealth-scraper'),
+            ]
+            for component, hb_path, daemon_id in cases:
+                hb_path.parent.mkdir(parents=True, exist_ok=True)
+                runtime.atomic_write(hb_path, runtime.json_bytes({
+                    'daemon': daemon_id,
+                    'runtime_run_id': f'run-{component}',
+                    'release_revision': 'f' * 40,
+                    'pid': 1234,
+                }))
+                found = runtime.collector_run_marker(component, state, f'run-{component}')
+                self.assertIsNotNone(found, component)
+                self.assertEqual(found['release_revision'], 'f' * 40)
+                self.assertIsNone(runtime.collector_run_marker(component, state, 'other-run'))
 
 
 if __name__ == '__main__':

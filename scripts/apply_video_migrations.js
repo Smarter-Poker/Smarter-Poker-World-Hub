@@ -12,6 +12,8 @@ const pool = new Pool({
     database: 'postgres',
     user: 'postgres',
     password: process.env.SUPABASE_DB_PASSWORD,
+    max: 1,
+    idleTimeoutMillis: 5000,
     ssl: { rejectUnauthorized: false },
     connectionTimeoutMillis: 15000,
     query_timeout: 30000,

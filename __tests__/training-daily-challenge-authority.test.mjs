@@ -1,3 +1,4 @@
+import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -462,7 +463,7 @@ function queryClient(mode, initialQuestion = canonicalQuestion) {
   };
 }
 
-async function loadHandler({ mode = 'new', authenticated = true, today = '2026-09-06' } = {}) {
+async function loadHandler({ mode = 'new', authenticated = true, today = '2026-09-06', reviewGate = null } = {}) {
   const database = queryClient(mode);
   const deliveries = [];
   const servedAttempts = [];
@@ -484,6 +485,13 @@ async function loadHandler({ mode = 'new', authenticated = true, today = '2026-0
     '../../../src/lib/training/questionContract.mjs': {
       enforceTrainingQuestionContract: (question) => question,
       isTrainingQuestionValid: () => true,
+    },
+    // Isolated editorial admission for this source/persistence fixture.
+    '../../../src/lib/training/questionReviewGate.mjs': reviewGate || {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingRoundReviewEligibility: () => ({ eligible: true }),
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
     },
     '../../../src/lib/training/gradingReceipt.mjs': {
       toPublicTrainingQuestion: publicQuestion,
@@ -1231,4 +1239,32 @@ test('out-of-order Daily settlement is recomputed from an immutable activity-day
     /streak migration did not repair preexisting day 3, day 1, day 2 evidence/,
     'the real verifier must cover both migration backfill and runtime settlement order',
   );
+});
+
+
+test('Daily Challenge real editorial gate blocks anonymous and signed-in delivery without an approved pool', async () => {
+  for (const authenticated of [false, true]) {
+    const loaded = await loadHandler({ authenticated, reviewGate: actualQuestionReviewGate });
+    const response = createResponse();
+    await loaded.handler({ method: 'GET', headers: authenticated ? { authorization: 'Bearer fixture' } : {} }, response);
+    assert.equal(response.statusCode, 422);
+    assert.deepEqual(response.body, actualQuestionReviewGate.trainingQuestionReviewUnavailableBody());
+    assert.deepEqual(loaded.deliveries, []);
+    assert.deepEqual(loaded.servedAttempts, []);
+    assert.equal(loaded.database.getDailySeal(), null);
+  }
+});
+
+test('Daily Challenge rechecks an old sealed pending question even when another approved pool exists', async () => {
+  const loaded = await loadHandler({
+    mode: 'pending',
+    reviewGate: { ...actualQuestionReviewGate, trainingGameHasReviewedQuestions: () => true },
+  });
+  const response = createResponse();
+  await loaded.handler({ method: 'GET', headers: { authorization: 'Bearer fixture' } }, response);
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(response.body.question, undefined);
+  assert.equal(response.body.feedback, undefined);
+  assert.deepEqual(loaded.deliveries, []);
 });

@@ -7,12 +7,24 @@ import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import {
   buildVenueNavigationLinks,
   buildWebcalFeedUrl,
+  computeEntriesToCover,
+  computeOverlayIndicator,
+  computeStartingStackBBs,
+  describeLateRegWindow,
   describeVenueVisitorRules,
+  estimateTournamentDuration,
   extractVenueAmenities,
   findNextStartingTournament,
 } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { haversineMiles } from '../../../src/components/poker-near-me/pnm-utils';
 import { readPnmOfflineCache, writePnmOfflineCache } from '../../../src/lib/poker-near-me/offlineCache';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
+import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
+import RakeCostCalculator from '../../../src/components/poker-near-me/RakeCostCalculator';
+import RoadTripCorridorPlanner from '../../../src/components/poker-near-me/RoadTripCorridorPlanner';
+import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
+import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
+import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
 
 const MAX_COMPARE_ROOMS = 4;
 const DEFAULT_COMPARE_IDS = ['1828', '2499', '1832'];
@@ -31,10 +43,13 @@ export function buildCompareSeoMeta(venues = [], isCustomComparison = false) {
     ? `${names[0]} vs ${names[1]}`
     : `${names[0]} vs ${names[1]} (+${names.length - 2} More)`;
   const headline = shortLabel.length > 44 ? `${shortLabel.slice(0, 41)}...` : shortLabel;
+  const metaList = (Array.isArray(venues) ? venues : [])
+    .slice(0, 3)
+    .map((v) => [v.city, v.state].filter(Boolean).join(', ') || 'US Poker Room');
   return {
     title: `${headline} - Compare Rooms`,
     description: `Side-by-side comparison of ${names.slice(0, 4).join(', ')}: live cash games, hours, table counts, daily tournaments, drive times, and visitor rules.`,
-    ogImage: `https://smarter.poker/api/og/tool-card?tool=pnm&title=${encodeURIComponent(names.slice(0, 3).join(' vs '))}&subtitle=${encodeURIComponent('Compare Live Cash Games, Daily Tournaments, Hours & Drive Times')}&statLabel=SIDE-BY-SIDE+COMPARE&statValue=${encodeURIComponent(`${names.length} ROOMS`)}`,
+    ogImage: `https://smarter.poker/api/og/compare-card?names=${encodeURIComponent(names.slice(0, 3).join('|'))}&meta=${encodeURIComponent(metaList.join('|'))}`,
   };
 }
 
@@ -94,6 +109,7 @@ export default function PokerRoomComparePage({
   isCustomComparison = false,
 }) {
   const router = useRouter();
+  const distanceUnit = useDistanceUnit();
   const [selectedVenues, setSelectedVenues] = useState(initialVenues);
   const [catalog, setCatalog] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -105,6 +121,7 @@ export default function PokerRoomComparePage({
   const [userCoords, setUserCoords] = useState(null);
   const [gpsStatus, setGpsStatus] = useState('idle');
   const [sortByNearest, setSortByNearest] = useState(false);
+  const [compareMode, setCompareMode] = useState('rooms');
   const shareTimerRef = useRef(null);
   const pickerRef = useRef(null);
 
@@ -373,9 +390,33 @@ export default function PokerRoomComparePage({
         description={seoMeta.description}
         canonical="/hub/poker-near-me/compare"
         ogImage={seoMeta.ogImage}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebApplication',
+              name: 'Smarter.Poker Live Poker Room Comparison Tool',
+              applicationCategory: 'UtilitiesApplication',
+              operatingSystem: 'Web, iOS, Android',
+              url: 'https://smarter.poker/hub/poker-near-me/compare',
+              description: seoMeta.description,
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              publisher: { '@id': 'https://smarter.poker/#organization' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker' },
+                { '@type': 'ListItem', position: 2, name: 'Poker Near Me', item: 'https://smarter.poker/hub/poker-near-me/lobby' },
+                { '@type': 'ListItem', position: 3, name: 'Compare Poker Rooms', item: 'https://smarter.poker/hub/poker-near-me/compare' },
+              ],
+            },
+          ],
+        }}
       />
+      <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={2} />
-      <main className="pnm-cmp-page">
+      <main id="main-content" className="pnm-cmp-page">
         <div className="pnm-cmp-container">
           <div className="pnm-cmp-topbar">
             <div>
@@ -471,6 +512,42 @@ export default function PokerRoomComparePage({
             {metricsLoading ? ' · Updating Live Metrics...' : ''}
           </div>
 
+          <div
+            role="tablist"
+            aria-label="Comparison Mode"
+            data-testid="pnm-compare-mode-tabs"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}
+          >
+            {[
+              ['rooms', 'Compare Rooms & Fee Models'],
+              ['tournaments', 'Compare Tournament Structures'],
+            ].map(([modeKey, modeLabel]) => {
+              const active = compareMode === modeKey;
+              return (
+                <button
+                  key={modeKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={active ? 'true' : 'false'}
+                  onClick={() => setCompareMode(modeKey)}
+                  style={{
+                    minHeight: '44px',
+                    padding: '0 16px',
+                    borderRadius: '10px',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
+                    background: active ? '#0369a1' : 'rgba(15, 23, 42, 0.85)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {modeLabel}
+                </button>
+              );
+            })}
+          </div>
+
           {enrichedVenues.length >= 2 && (
             <nav className="pnm-cmp-jump-bar" aria-label="Jump To Room Card">
               {enrichedVenues.map(({ v }) => (
@@ -532,7 +609,7 @@ export default function PokerRoomComparePage({
                           </h2>
                           <p className="pnm-cmp-room-loc">
                             {[v.city, v.state].filter(Boolean).join(', ')}
-                            {distMi !== null ? ` · ${distMi} Mi (~${driveMin} Min)` : ''}
+                            {distMi !== null ? ` · ${formatDistance(distMi, distanceUnit) || `${distMi} mi`} (~${driveMin} Min)` : ''}
                           </p>
                         </div>
                         <button
@@ -594,6 +671,20 @@ export default function PokerRoomComparePage({
                           </dd>
                         </div>
                         <div className="pnm-cmp-metric-row">
+                          <dt>Fee &amp; Rake Model</dt>
+                          <dd>
+                            {(() => {
+                              const st = String(v.state || '').toUpperCase();
+                              const vt = String(v.venue_type || '').toLowerCase();
+                              if (st === 'TX' && (vt === 'poker_club' || vt === 'card_room')) {
+                                return 'Time-Charge Club (Hourly Seat Fee, 0% Pot Rake)';
+                              }
+                              if (vt === 'charity') return 'Charity Room (Published Event / Seat Rules)';
+                              return 'Pot-Rake Room (Standard Table Rake; Check Floor For Cap)';
+                            })()}
+                          </dd>
+                        </div>
+                        <div className="pnm-cmp-metric-row">
                           <dt>Room Type &amp; Features</dt>
                           <dd>
                             {rules?.badge || v.venue_type || 'Poker Room'}
@@ -601,6 +692,67 @@ export default function PokerRoomComparePage({
                           </dd>
                         </div>
                       </dl>
+                      {compareMode === 'tournaments' && (
+                        <div
+                          data-testid={`compare-tournaments-${v.id}`}
+                          style={{
+                            marginTop: '12px',
+                            paddingTop: '12px',
+                            borderTop: '1px solid rgba(148, 163, 184, 0.2)',
+                          }}
+                        >
+                          <div style={{ fontSize: '12px', fontWeight: 700, color: '#7dd3fc', marginBottom: '8px' }}>
+                            Tournament Structure Breakdown
+                          </div>
+                          {tourneys.length === 0 ? (
+                            <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1' }}>
+                              No Daily Tournaments Published For This Room.
+                            </p>
+                          ) : (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              {tourneys.slice(0, 3).map((t, idx) => {
+                                const cover = computeEntriesToCover(t.guaranteed, t.buy_in);
+                                const stackInfo = computeStartingStackBBs(t.starting_stack ?? t.starting_chips);
+                                const dur = estimateTournamentDuration(t);
+                                const overlay = computeOverlayIndicator(t);
+                                const lateReg = describeLateRegWindow(t, v.timezone);
+                                return (
+                                  <div
+                                    key={t.id || idx}
+                                    style={{
+                                      padding: '10px 12px',
+                                      borderRadius: '10px',
+                                      background: 'rgba(15, 23, 42, 0.72)',
+                                      border: '1px solid rgba(56, 189, 248, 0.22)',
+                                      fontSize: '12px',
+                                      color: '#e2e8f0',
+                                    }}
+                                  >
+                                    <div style={{ fontWeight: 700, color: '#ffffff', marginBottom: '4px' }}>
+                                      {t.tournament_name || t.name || 'Daily Tournament'}
+                                    </div>
+                                    <div style={{ color: '#cbd5e1', lineHeight: 1.5 }}>
+                                      {[
+                                        t.buy_in ? `$${Number(t.buy_in).toLocaleString()} Buy-In` : null,
+                                        t.guaranteed ? `$${Number(t.guaranteed).toLocaleString()} GTD` : null,
+                                        cover ? `${cover.entries} To Cover` : null,
+                                        stackInfo ? `${stackInfo.bbs} BB Start` : null,
+                                        dur ? dur.label : null,
+                                        lateReg?.label ? `Late Reg: ${lateReg.label}` : null,
+                                      ].filter(Boolean).join(' · ')}
+                                    </div>
+                                    {overlay && (
+                                      <div style={{ marginTop: '4px', color: '#6ee7b7', fontWeight: 700 }}>
+                                        {overlay.label}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="pnm-cmp-actions">
@@ -623,15 +775,20 @@ export default function PokerRoomComparePage({
                         </a>
                       )}
                       <Link
-                        href={`/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(v.name || '')}`}
+                        href={`/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(v.id || '')}&venue_name=${encodeURIComponent(v.name || '')}`}
                         className="pnm-cmp-secondary-btn"
+                        onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'compare', venueId: v.id, target: 'cash' })}
                       >
                         Log Session
                       </Link>
                       {webcalHref && (
-                        <a href={webcalHref} className="pnm-cmp-secondary-btn">
-                          Subscribe Calendar
-                        </a>
+                        <CalendarSubscribeMenu
+                          webcalHref={webcalHref}
+                          httpsHref={`https://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(v.id))}`}
+                          venueId={v.id}
+                          surface="compare"
+                          buttonClassName="pnm-cmp-secondary-btn"
+                        />
                       )}
                     </div>
                   </article>
@@ -639,6 +796,8 @@ export default function PokerRoomComparePage({
               })}
             </section>
           )}
+          <RakeCostCalculator />
+          <RoadTripCorridorPlanner venues={catalog.length > 0 ? catalog : selectedVenues} />
         </div>
       </main>
 
@@ -993,10 +1152,27 @@ export async function getServerSideProps(context) {
   const queryStr = Array.isArray(rawQuery) ? rawQuery.join(',') : (rawQuery || '');
   const requested = queryStr ? resolveCompareVenues(queryStr, allVenues) : [];
   const hadUnknownParam = Boolean(queryStr.trim()) && requested.length === 0;
+  const finalVenues = requested.length > 0 ? requested : defaultVenues;
+  const acceptHeader = String(context.req?.headers?.accept || '');
+  const reqUrl = String(context.req?.url || '');
+  const wantsMarkdown =
+    acceptHeader.includes('text/markdown') ||
+    context.query?.format === 'md' ||
+    reqUrl.includes('format=md');
+  if (wantsMarkdown) {
+    const { renderVenueCompareMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
+    const md = renderVenueCompareMarkdown(finalVenues, { isCustomComparison: requested.length > 0 });
+    context.res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    context.res.setHeader('Vary', 'Accept');
+    context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+    context.res.write(md);
+    context.res.end();
+    return { props: {} };
+  }
   context.res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
   return {
     props: {
-      initialVenues: requested.length > 0 ? requested : defaultVenues,
+      initialVenues: finalVenues,
       defaultVenues,
       hadUnknownParam,
       isCustomComparison: requested.length > 0,

@@ -25,6 +25,7 @@ import {
     deriveTrainingSessionAccuracy,
     projectTrainingSessionEvidence,
 } from '../../../src/lib/training/sessionEvidence.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabaseAdmin = null;
 function getSupabaseAdmin() {
@@ -320,6 +321,7 @@ export default async function handler(req, res) {
         }
 
         if (req.method !== 'POST') {
+            res.setHeader('Allow', 'POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
 
@@ -347,7 +349,7 @@ export default async function handler(req, res) {
         }
 
         try {
-            const sessionResult = await getSupabaseAdmin()
+            const sessionResult = await callerSupabase(req)
                 .from('training_sessions')
                 .select('id, user_id, game_id, game_name, level, hands_played, correct_count, accuracy, best_streak, gtow_score, score_scale, total_ev_loss, classification_counts, position_stats, hand_history, attempt_id')
                 .eq('id', sessionId)
@@ -370,7 +372,7 @@ export default async function handler(req, res) {
                     code: 'TRAINING_COACHING_VERIFIED_ATTEMPT_REQUIRED',
                 });
             }
-            const attemptResult = await getSupabaseAdmin()
+            const attemptResult = await callerSupabase(req)
                 .from('training_attempts')
                 .select('id, user_id, status, practice_only')
                 .eq('id', session.attempt_id)

@@ -1,4 +1,7 @@
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
+import { searchTerm } from '../../../../src/lib/security/postgrestInput.mjs';
 
 /**
  * Public AI Agent Venues API
@@ -6,6 +9,15 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
  *
  * Clean, structured endpoint optimized for tool-calling agents, ChatGPT actions,
  * and autonomous LLM search bots without browser cookies or session overhead.
+ *
+ * [2026-12-10] This route reads with the service role and returned every
+ * venue's street address and phone, so it published what
+ * publicVenuePrivacy.mjs withholds everywhere else: the address and phone of
+ * an unverified self-registered listing. Each row now goes through
+ * redactPublicVenue (source and data_quality are selected only to decide
+ * that, and are not returned). The search text went into an or() filter as
+ * typed, which let a caller add conditions on columns this route never
+ * selects; it is reduced to a plain search term first.
  */
 let _supabase = null;
 function getSupabase() {
@@ -18,6 +30,8 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
@@ -32,30 +46,34 @@ export default async function handler(req, res) {
   try {
     let q = getSupabase()
       .from('poker_venues')
-      .select('id, name, venue_type, city, state, address, phone, poker_tables, logo_url')
+      .select('id, name, venue_type, city, state, address, phone, poker_tables, logo_url, source, data_quality')
       .order('name', { ascending: true })
       .limit(parsedLimit);
 
-    if (state) {
-      q = q.ilike('state', String(state).trim());
+    const stateTerm = searchTerm(Array.isArray(state) ? state[0] : state, 40);
+    if (stateTerm) {
+      q = q.ilike('state', stateTerm);
     }
 
-    if (city) {
-      q = q.ilike('city', `%${String(city).trim()}%`);
+    const cityTerm = searchTerm(Array.isArray(city) ? city[0] : city);
+    if (cityTerm) {
+      q = q.ilike('city', `%${cityTerm}%`);
     }
 
-    if (query) {
-      const term = `%${String(query).trim()}%`;
-      q = q.or(`name.ilike.${term},city.ilike.${term},address.ilike.${term}`);
+    const queryTerm = searchTerm(Array.isArray(query) ? query[0] : query);
+    if (queryTerm) {
+      // Name and city only: matching on address would tell a caller whether a
+      // withheld address contains their text.
+      q = q.or(`name.ilike.%${queryTerm}%,city.ilike.%${queryTerm}%`);
     }
 
     const { data, error } = await q;
 
     if (error) {
-      return res.status(500).json({ success: false, error: error.message });
+      return res.status(500).json({ success: false, error: 'Venue search is unavailable' });
     }
 
-    const venues = (data || []).map((v) => {
+    const venues = (data || []).map(redactPublicVenue).map((v) => {
       const vid = String(v.id);
       const tables = v.poker_tables != null ? v.poker_tables : null;
       const ogParams = new URLSearchParams({
@@ -86,7 +104,7 @@ export default async function handler(req, res) {
       count: venues.length,
       data: venues,
     });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch (_err) {
+    return res.status(500).json({ success: false, error: 'Venue search is unavailable' });
   }
 }

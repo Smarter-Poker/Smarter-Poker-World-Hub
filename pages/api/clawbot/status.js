@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 /**
  * ClawBot Status Dashboard API
@@ -42,7 +43,7 @@ const TASK_CATALOG = [
   { id: TASK_IDS.COMPLIANCE_AUDIT, name: 'Compliance Audit', domain: 'Security', enabled: false },
 ];
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -109,3 +110,5 @@ export default async function handler(req, res) {
     });
   }
 }
+
+export default withAdminSecondFactor(handler, { adminSession: 'always', machine: ['admin-route-secret', 'cron-secret'] });

@@ -26,9 +26,17 @@ const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 /** A pair is 6 combos, a suited hand 4, an offsuit hand 12. 1,326 in all. */
 export function combosFor(hand) {
   if (typeof hand !== 'string') return 0;
-  if (hand.length === 2) return 6;
-  if (hand.endsWith('s')) return 4;
-  if (hand.endsWith('o')) return 12;
+  if (hand.length === 2) {
+    const r = RANKS.indexOf(hand[0]);
+    return r >= 0 && hand[0] === hand[1] ? 6 : 0;
+  }
+  if (hand.length === 3) {
+    const r1 = RANKS.indexOf(hand[0]);
+    const r2 = RANKS.indexOf(hand[1]);
+    if (r1 < 0 || r2 < 0 || r1 >= r2) return 0;
+    if (hand[2] === 's') return 4;
+    if (hand[2] === 'o') return 12;
+  }
   return 0;
 }
 
@@ -57,7 +65,8 @@ export function sortHands(hands) {
 export function actionShare(freqMap, action) {
   let combos = 0;
   for (const [hand, actions] of Object.entries(freqMap || {})) {
-    const frequency = Number(actions?.[action]) || 0;
+    const raw = Number(actions?.[action]);
+    const frequency = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
     if (frequency > 0) combos += combosFor(hand) * frequency;
   }
   return Math.round((combos / TOTAL_COMBOS) * 1000) / 10;
@@ -75,7 +84,8 @@ export function actionShare(freqMap, action) {
 export function supportShare(freqMap, action) {
   let combos = 0;
   for (const [hand, actions] of Object.entries(freqMap || {})) {
-    if ((Number(actions?.[action]) || 0) > 0) combos += combosFor(hand);
+    const raw = Number(actions?.[action]);
+    if (Number.isFinite(raw) && raw > 0) combos += combosFor(hand);
   }
   return Math.round((combos / TOTAL_COMBOS) * 1000) / 10;
 }
@@ -89,7 +99,8 @@ export function describeRange(freqMap, action) {
   const always = [];
   const mixed = [];
   for (const [hand, actions] of Object.entries(freqMap || {})) {
-    const frequency = Number(actions?.[action]) || 0;
+    const raw = Number(actions?.[action]);
+    const frequency = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
     if (frequency >= 0.999) always.push(hand);
     else if (frequency > 0) mixed.push({ hand, frequency: Math.round(frequency * 100) });
   }

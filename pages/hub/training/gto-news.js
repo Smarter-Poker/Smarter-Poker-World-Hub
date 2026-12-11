@@ -201,7 +201,11 @@ const CATS = ['All', 'Preflop', 'Postflop', 'Math', 'Mental'];
 // below), so it must opt back into the article body that /api/news/articles
 // now withholds by default to keep the main feed's payload small.
 const FEED_URL = '/api/news/articles?category=strategy&limit=50&includeContent=1';
-const jsonFetch = (url) => fetch(url).then((r) => r.json());
+const jsonFetch = async (url) => {
+  const res = await authedFetch(url);
+  if (!res.ok) throw new Error(`Feed request failed (${res.status})`);
+  return res.json();
+};
 
 // The API stores ONE coarse category per row, so the four training topics that
 // power the filter bar are derived client-side from keywords in the headline and
@@ -364,6 +368,7 @@ export default function GtoNewsPage() {
   }, []);
 
   const persistNewsProgress = (bmList, readList, summaryText) => {
+    if (!getAccessToken()) return;
     authedFetch('/api/training/tool-records', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { courseHrefForTopic, lessonIdForTopic } from '../../../content/academy/lessonRegistry.mjs';
 
 const BANKROLL_FORMATS = Object.freeze([
   {
@@ -98,6 +99,7 @@ function resolveVerdictTier(scorePct, isGraduated) {
 }
 
 export default function AcademyLiveReadinessCard({
+  courseOrder,
   pillars = [],
   labSummary = null,
   summary = null,
@@ -375,7 +377,7 @@ export default function AcademyLiveReadinessCard({
                 aria-pressed={active}
                 onClick={() => setSelectedFormatId(fmt.id)}
                 style={{
-                  minHeight: 40,
+                  minHeight: 44,
                   padding: '0 12px',
                   borderRadius: 6,
                   border: active
@@ -467,7 +469,7 @@ export default function AcademyLiveReadinessCard({
             <Link
               href="/hub/poker-near-me/lobby"
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: 'none',
@@ -490,7 +492,7 @@ export default function AcademyLiveReadinessCard({
                 type="button"
                 onClick={() => onOpenWalkthrough()}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -513,7 +515,7 @@ export default function AcademyLiveReadinessCard({
               type="button"
               onClick={() => onOpenCheatSheet?.()}
               style={{
-                minHeight: 42,
+                minHeight: 44,
                 padding: '0 14px',
                 borderRadius: 6,
                 border: '1px solid rgba(0, 212, 255, 0.38)',
@@ -531,11 +533,11 @@ export default function AcademyLiveReadinessCard({
               <span>Open Live Break Companion</span>
             </button>
 
-            {isPhase2Unlocked ? (
+            {courseOrder?.canReadLesson(lessonIdForTopic('before-your-first-visit')) ? (
               <Link
-                href="/hub/training/academy/phase-2/course-2-4"
+                href={courseHrefForTopic('before-your-first-visit')}
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(74, 222, 128, 0.38)',
@@ -553,11 +555,9 @@ export default function AcademyLiveReadinessCard({
                 <span>First Session Checklist</span>
               </Link>
             ) : (
-              <Link
-                href="/hub/training/academy/exam/phase-1"
-                title="Pass Phase 1 Boss Exam To Unlock Course 2.4 First Session Checklist"
+              <span aria-disabled="true"
                 style={{
-                  minHeight: 42,
+                  minHeight: 44,
                   padding: '0 14px',
                   borderRadius: 6,
                   border: '1px solid rgba(148, 163, 184, 0.34)',
@@ -572,8 +572,8 @@ export default function AcademyLiveReadinessCard({
                 }}
               >
                 <Lock size={14} color="#94A3B8" aria-hidden="true" />
-                <span>First Session Checklist (Unlocks Phase 2)</span>
-              </Link>
+                <span>First Session Checklist · Locked</span>
+              </span>
             )}
           </div>
         </div>

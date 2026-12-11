@@ -408,7 +408,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                     <span aria-hidden="true" style={{ color: '#4fc1b3' }}>&#9679;</span>
                                     RSS Feed
                                 </a>
-                                <Link
+                                <a
                                     href="/hub/club-arena/"
                                     style={{
                                         color: '#4fc1b3',
@@ -418,7 +418,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                     }}
                                 >
                                     Enter Club Arena &rarr;
-                                </Link>
+                                </a>
                             </div>
                         </div>
 
@@ -760,7 +760,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                             >
                                 Explore All 42 Tools
                             </Link>
-                            <Link
+                            <a
                                 href="/hub/club-arena/"
                                 style={{
                                     display: 'inline-block',
@@ -774,7 +774,7 @@ export default function WeeklyWireArchivePage({ editions = [], livePreview = nul
                                 }}
                             >
                                 Play In Club Arena
-                            </Link>
+                            </a>
                         </div>
                     </section>
                     <div style={{ marginTop: 28 }}>

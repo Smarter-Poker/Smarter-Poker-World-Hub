@@ -11,8 +11,8 @@
  * the same contract but without these live probes (public endpoint must
  * stay cheap enough to scrape every 15s without loading Supabase).
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '@supabase/supabase-js';
-import { isTwilioConfigured } from '../../../src/lib/commander/twilio';
 import { getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
 import { getEmailStatus } from '../../../src/lib/emailTemplates';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -87,7 +87,7 @@ async function probeEngine() {
     }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
       if (req.method !== 'GET') {
           return res.status(405).json({ error: 'Method not allowed' });
@@ -110,8 +110,11 @@ export default async function handler(req, res) {
               serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ? '[SET]' : '[NOT SET]',
           },
           push: getOneSignalStatus(),
+          // Phone codes go through Prelude only (2026-12-11). The Twilio row
+          // stays as an env presence report for the remaining REST alert texts.
+          prelude: { configured: !!(process.env.PRELUDE_API_KEY || '').trim() },
           twilio: {
-              configured: isTwilioConfigured(),
+              configured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
               hasAccountSid: !!process.env.TWILIO_ACCOUNT_SID,
               hasAuthToken: !!process.env.TWILIO_AUTH_TOKEN,
               hasPhoneNumber: !!process.env.TWILIO_PHONE_NUMBER,
@@ -169,3 +172,5 @@ export default async function handler(req, res) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: err.message || 'Internal server error' });
   }
 }
+
+export default withAdminSecondFactor(handler, { adminSession: 'always', machine: ['admin-route-secret', 'cron-secret'] });

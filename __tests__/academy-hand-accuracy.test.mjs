@@ -5,8 +5,11 @@ import { parse } from '@babel/parser';
 import babelTraverse from '@babel/traverse';
 import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
 import { ALL_ACADEMY_QUESTIONS } from '../src/content/academy/questionBank.server.js';
+import { getLingoByTerm } from '../src/content/academy/lingo.js';
+import { introIllustration } from '../src/content/academy/readerIntroIllustrations.mjs';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { CURATED_HANDS } from '../src/components/training/academy/labs/feltLabHands.js';
+import { COURSE1_CLIP_SCRIPTS, clipCues } from '../scripts/academy-video/course1ClipScripts.mjs';
 import { evaluateBestHand, evaluateFiveCards, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
 
 const labs = new URL('../src/components/training/academy/labs/', import.meta.url);
@@ -43,6 +46,38 @@ function checkDeal(id, ...groups) {
   assert.equal(new Set(cards).size, cards.length, id + ' deals the same physical card twice');
 }
 
+test('the opening deal and starting-hand chart use the cards taught on the next pages', () => {
+  const deal = ALL_LESSON_CONTENT['lesson-1-1-2'].sections[0].cards;
+  const opening = introIllustration('lesson-1-1-2').cards;
+  assert.deepEqual(opening.hero, deal.hero);
+  assert.deepEqual(opening.board, deal.board.slice(0, 3));
+  const chart = ALL_LESSON_CONTENT['lesson-3-1-1'].sections[0].cards;
+  assert.deepEqual(introIllustration('lesson-3-1-1').cards.hero, chart.slice(0, 2));
+});
+
+test('suited and offsuit keep their lowercase hand suffix in lessons, transfers and glossary searches', () => {
+  const shorthand = ALL_LESSON_CONTENT['lesson-2-1-1'];
+  const chart = ALL_LESSON_CONTENT['lesson-3-1-1'];
+  for (const [text, hands] of [
+    [shorthand.summary, ['AKs', 'AKo']],
+    [shorthand.quickCheck.prompt, ['KQs']],
+    [shorthand.quickCheck.feedback, ['KQs', 'KQo']],
+    [chart.quickCheck.prompt, ['AKs']],
+    [chart.quickCheck.feedback, ['AKs', 'AKo']],
+    [getTransferExample(shorthand.id).explanation, ['JTo', 'JTs']],
+    [getTransferExample(chart.id).explanation, ['AQo']],
+  ]) {
+    for (const hand of hands) assert.ok(text.includes(hand), hand);
+    assert.doesNotMatch(text, /(?:^|\s)[so](?=[\s.,!?]|$)/u);
+  }
+  assert.equal(getLingoByTerm('Suited (s)').term, 'Suited (AKs)');
+  assert.equal(getLingoByTerm('Offsuit (o)').term, 'Offsuit (AKo)');
+  // The clip was re-made in-house on 2026-12-11 with new words, so it carries English captions only (englishOnlyClips.mjs).
+  const cue = readFileSync(new URL('../public/academy/clips/table-talk-decoded.vtt', import.meta.url), 'utf8');
+  assert.match(cue, /“s”[\s\S]+“o”/u);
+  assert.match(clipCues(COURSE1_CLIP_SCRIPTS['table-talk-decoded']).join(' '), /Lowercase “s”[\s\S]+Lowercase “o”/u, 'and its script keeps them lowercase');
+});
+
 test('every authored lesson and graded question leads to a fresh practice example for its review lesson', () => {
   const prompts = new Set();
   for (const lesson of Object.values(ALL_LESSON_CONTENT)) {
@@ -54,6 +89,21 @@ test('every authored lesson and graded question leads to a fresh practice exampl
     prompts.add(example.prompt);
   }
   for (const q of ALL_ACADEMY_QUESTIONS) assert.ok(getTransferExample(q.reviewLessonId), q.id);
+});
+
+test('both kicker transfer examples deal a possible shared board and award the pot at the claimed kicker', () => {
+  const example = getTransferExample('lesson-1-2-4');
+  const suits = { '♣': 'c', '♦': 'd', '♥': 'h', '♠': 's' };
+  for (const description of [example.prompt, example.retryExample]) {
+    const cards = [...description.matchAll(/(10|[2-9JQKA])([♣♦♥♠])/gu)]
+      .map(([, rank, suit]) => (rank === '10' ? 'T' : rank) + suits[suit]);
+    assert.equal(cards.length, 9, description);
+    const ruling = resolveShowdown(cards.slice(5, 7), cards.slice(7), cards.slice(0, 5));
+    assert.equal(ruling.winner, 'A', description);
+    assert.equal(ruling.playerA.categoryName, 'One Pair');
+    assert.equal(ruling.playerB.categoryName, 'One Pair');
+  }
+  assert.equal(example.options[example.answerIndex], 'You win');
 });
 
 test('all authored card visuals deal legal, unique cards within the same hand', () => {
@@ -174,7 +224,7 @@ test('chip drills and split pots conserve actual contributed chips', () => {
     if (drill.heroPosted) answer -= stackValue(drill.heroPosted);
     else if (drill.type === 'Half-Pot Bet Sizing') answer /= 2;
     else if (drill.type === 'Minimum Legal Re-Raise') answer = value + (value - 10);
-    assert.equal(drill.answer, '$' + answer, drill.id);
+    assert.equal(drill.answer, answer + ' Chips', drill.id);
   }
   for (const d of DRILLS) {
     const value = stackValue(d.stacks);
@@ -258,8 +308,11 @@ test('curated raise, pot-size and oversized-chip answers match the exercise pric
     'pot-4': (3 + 2) * 3, 'pot-5': 100 + 50 * 2, 'pot-6': 12,
   };
   for (const d of DRILLS.filter(d => d.mode === 'pot')) {
-    const amounts = d.options.find(o => o.id === d.correctId).label.match(/\$([\d,]+)/g);
-    assert.equal(Number(amounts[0].slice(1).replaceAll(',', '')), potAnswers[d.id], d.id);
-    if (d.id === 'pot-6') assert.equal(amounts[1], '$' + (25 - potAnswers[d.id]));
+    const amounts = d.options
+      .find(o => o.id === d.correctId)
+      .label.match(/([\d,]+)\s*Chips/gi)
+      .map(token => Number(token.replace(/\s*Chips/i, '').replaceAll(',', '')));
+    assert.equal(amounts[0], potAnswers[d.id], d.id);
+    if (d.id === 'pot-6') assert.equal(amounts[1], 25 - potAnswers[d.id]);
   }
 });

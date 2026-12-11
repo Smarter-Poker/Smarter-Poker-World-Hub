@@ -335,7 +335,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
         const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(off), include_live: 'true' });
         if (typeFilter !== 'all') p.set('page_type', typeFilter);
         if (search) p.set('search', search);
-        if (user?.id) p.set('user_id', user.id);
+        // No user_id: the route reads the viewer (is_following, followed_only)
+        // from the bearer token sent with the request.
         if (tab === 'following') p.set('followed_only', 'true');
         if (tab === 'managed' && user?.id) p.set('owner_id', user.id);
         return p;
@@ -345,9 +346,11 @@ export default function SocialPagesHub({ initialPages = [] }) {
         pagesRef.current = pages;
     }, [pages]);
 
+    const lastLiveSnapshotAtRef = useRef(0);
     const refreshLiveSnapshots = useCallback(async () => {
         const ids = (pagesRef.current || []).map(p => p.id).filter(Boolean).slice(0, 50);
         if (ids.length === 0) return;
+        lastLiveSnapshotAtRef.current = Date.now();
         try {
             const res = await fetch(`/api/social/live-clubs?page_ids=${encodeURIComponent(ids.join(','))}`, { cache: 'no-store' });
             if (!res.ok) return;
@@ -363,9 +366,56 @@ export default function SocialPagesHub({ initialPages = [] }) {
     }, []);
 
     useEffect(() => {
+        const REALTIME_THROTTLE_MS = 15000;
+        let dirtyWhileHidden = false;
         const schedule = () => {
-            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
-            liveDebounceRef.current = setTimeout(() => refreshLiveSnapshots(), 1200);
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                if (liveDebounceRef.current) {
+                    clearTimeout(liveDebounceRef.current);
+                    liveDebounceRef.current = null;
+                }
+                return;
+            }
+            if (liveDebounceRef.current) return;
+            const delay = Math.max(1200, REALTIME_THROTTLE_MS - (Date.now() - lastLiveSnapshotAtRef.current));
+            liveDebounceRef.current = setTimeout(() => {
+                liveDebounceRef.current = null;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                    dirtyWhileHidden = true;
+                    return;
+                }
+                refreshLiveSnapshots();
+            }, delay);
+        };
+        let hiddenAt = 0;
+        const onVisibilityChange = () => {
+            if (typeof document === 'undefined') return;
+            if (document.visibilityState === 'hidden') {
+                if (!hiddenAt) hiddenAt = Date.now();
+                return;
+            }
+            const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+            hiddenAt = 0;
+            if (dirtyWhileHidden || wasAway) {
+                dirtyWhileHidden = false;
+                if (liveDebounceRef.current) {
+                    clearTimeout(liveDebounceRef.current);
+                    liveDebounceRef.current = null;
+                }
+                refreshLiveSnapshots();
+            }
+        };
+        const onPageShow = (e) => {
+            if (e?.persisted) {
+                dirtyWhileHidden = false;
+                hiddenAt = 0;
+                if (liveDebounceRef.current) {
+                    clearTimeout(liveDebounceRef.current);
+                    liveDebounceRef.current = null;
+                }
+                refreshLiveSnapshots();
+            }
         };
         const ch = supabase
             .channel('social-pages-directory-live')
@@ -374,10 +424,31 @@ export default function SocialPagesHub({ initialPages = [] }) {
             .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_waitlist' }, schedule)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, schedule)
             .subscribe();
-        const poll = setInterval(refreshLiveSnapshots, 30000);
+        const poll = setInterval(() => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                dirtyWhileHidden = true;
+                return;
+            }
+            refreshLiveSnapshots();
+        }, 30000);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', onVisibilityChange);
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('pageshow', onPageShow);
+        }
         return () => {
             clearInterval(poll);
-            if (liveDebounceRef.current) clearTimeout(liveDebounceRef.current);
+            if (liveDebounceRef.current) {
+                clearTimeout(liveDebounceRef.current);
+                liveDebounceRef.current = null;
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', onVisibilityChange);
+            }
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('pageshow', onPageShow);
+            }
             supabase.removeChannel(ch);
         };
     }, [refreshLiveSnapshots]);
@@ -392,7 +463,9 @@ export default function SocialPagesHub({ initialPages = [] }) {
         else if (append) setLoadingMore(true);
         try {
             const params = buildParams(off);
-            const res = await fetch(`/api/social/pages?${params}`);
+            // The Managed tab is the owner view: the route grants it from the token.
+            const listToken = getAccessToken();
+            const res = await fetch(`/api/social/pages?${params}`, { headers: listToken ? { Authorization: `Bearer ${listToken}` } : {} });
             const json = await res.json();
             if (id !== fetchIdRef.current) return; // stale
             if (json.success) {
@@ -462,9 +535,10 @@ export default function SocialPagesHub({ initialPages = [] }) {
         if (tab !== 'discover' || search) return;
         const fetchTrending = async () => {
             try {
+                // is_following is reported for the verified caller (bearer token).
                 const p = new URLSearchParams({ limit: '8', sort: 'popular' });
-                if (user?.id) p.set('user_id', user.id);
-                const res = await fetch(`/api/social/pages?${p}`);
+                const trendingToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?${p}`, { headers: trendingToken ? { Authorization: `Bearer ${trendingToken}` } : {} });
                 const json = await res.json();
                 if (json.success) setTrendingPages((json.data || []).filter(pg => (pg.follower_count || 0) > 0).slice(0, 8));
             } catch (e) { console.warn('[App] Handled exception:', e); }
@@ -478,8 +552,8 @@ export default function SocialPagesHub({ initialPages = [] }) {
         const fetchSuggested = async () => {
             try {
                 const p = new URLSearchParams({ limit: '6' });
-                p.set('user_id', user.id);
-                const res = await fetch(`/api/social/pages?${p}`);
+                const suggestedToken = getAccessToken();
+                const res = await fetch(`/api/social/pages?${p}`, { headers: suggestedToken ? { Authorization: `Bearer ${suggestedToken}` } : {} });
                 const json = await res.json();
                 if (json.success) {
                     const notFollowed = (json.data || []).filter(pg => !followingIds.has(pg.id));

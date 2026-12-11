@@ -9,6 +9,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { applyDurableRateLimit } from '../../../src/lib/apiRateLimit';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -65,6 +67,8 @@ async function fetchYouTubeTranscript(videoId) {
         return null;
     }
 }
+
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 function formatTimestamp(seconds) {
     const mins = Math.floor(seconds / 60);
@@ -141,10 +145,12 @@ export default async function handler(req, res) {
       // `undefined === undefined` made isCron true for any request that sent no
       // x-cron-secret header, skipping the JWT check on this endpoint entirely.
       const envCronSecret = process.env.CRON_SECRET;
-      const isCron = Boolean(envCronSecret) && (
-                     req.headers['x-cron-secret'] === envCronSecret ||
-                     req.headers['authorization'] === `Bearer ${envCronSecret}`);
+      // [2026-12-10] Constant-time compare (authorizedAlert), which also
+      // refuses when the secret is unset. This was `===`.
+      const isCron = authorizedAlert(req, envCronSecret, 'x-cron-secret')
+          || authorizedAlert(req, envCronSecret);
                      
+      let callerId = null;
       if (!isCron) {
           const token = req.headers.authorization?.replace('Bearer ', '');
           if (!token) return res.status(401).json({ success: false, error: 'Authentication required' });
@@ -152,17 +158,33 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
           /* removed duplicate authUser */
           if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+          callerId = authUser.id;
       }
 
-      const { videoId, title, forceRefresh } = req.query;
+      const { videoId, forceRefresh } = req.query;
 
       if (!videoId) {
           return res.status(400).json({ success: false, error: 'videoId is required' });
       }
+      // videoId is written into three outbound URLs and is the key of a cache
+      // every player reads, so it must be a YouTube id and nothing else.
+      if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID_RE.test(videoId)) {
+          return res.status(400).json({ success: false, error: 'Invalid YouTube video ID' });
+      }
+
+      // video_analysis holds ONE row per video, served to everyone. Until
+      // 2026-12-10 any signed-in caller could send forceRefresh and a title of
+      // their own: the model was prompted with that title and the answer
+      // replaced the shared row (and each call was a paid generation). A
+      // signed-in caller now gets the stored analysis, or one generated for a
+      // video that is in the library, under the library's own title. Only the
+      // scheduled job may regenerate or name a title.
+      const refresh = isCron && Boolean(forceRefresh);
+      let title = isCron && typeof req.query.title === 'string' ? req.query.title : '';
 
       try {
           // Check if we already have cached analysis
-          if (!forceRefresh) {
+          if (!refresh) {
               const { data: cached } = await getSupabase()
                   .from('video_analysis')
                   .select('*')
@@ -179,6 +201,29 @@ export default async function handler(req, res) {
                   });
               }
           }
+
+          if (!isCron) {
+              const { data: libraryVideo, error: libraryError } = await getSupabase()
+                  .from('video_library_videos')
+                  .select('title')
+                  .eq('youtube_video_id', videoId)
+                  .limit(1)
+                  .maybeSingle();
+              if (libraryError) {
+                  return res.status(503).json({ success: false, error: 'Video analysis is temporarily unavailable' });
+              }
+              if (!libraryVideo) {
+                  return res.status(404).json({ success: false, error: 'Video is not in the library' });
+              }
+              title = typeof libraryVideo.title === 'string' ? libraryVideo.title : '';
+              // [2026-12-10, W1-E] A signed-in caller reaching here starts a
+              // billed generation (up to two model calls). The route had no
+              // limit of any kind; this durable per-account cap bounds it. A
+              // cached analysis above is never counted.
+              if (!(await applyDurableRateLimit(getSupabase(), res, { key: `video-analysis-model:min:${callerId}`, max: 3, windowSeconds: 60 }))) return;
+              if (!(await applyDurableRateLimit(getSupabase(), res, { key: `video-analysis-model:day:${callerId}`, max: 30, windowSeconds: 86400 }))) return;
+          }
+          title = title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
 
           // Fetch transcript
           const transcript = await fetchYouTubeTranscript(videoId);

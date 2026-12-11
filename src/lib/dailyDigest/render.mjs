@@ -404,15 +404,43 @@ export function formatFixList(fixes, max = 260) {
     return `${cleanClip(unique[0], Math.max(40, max - suffix.length))}${suffix}`;
 }
 
-const STATUS_LABEL = { fixed: 'Resolved Or Reviewed', in_progress: 'Under Investigation', not_picked_up: 'Not Yet Picked Up', tracked: 'Recorded Alert; Assignment Unconfirmed' };
+export const ATTENTION_STATUS_LABELS = Object.freeze({
+    fixed: 'Resolved Or Reviewed',
+    in_progress: 'Under Investigation',
+    recovered: 'Recovered (Fix Unverified)',
+    not_picked_up: 'Not Yet Picked Up',
+    tracked: 'Recorded Alert; Assignment Unconfirmed',
+});
 
-/** One line per alert type: verified-fixed count and the fix that closed it. */
+function recoveredUnderInvestigation(item) {
+    return item.status === 'in_progress' && Array.isArray(item.fixes) && item.fixes.length > 0
+        && item.fixes.every((group) => group.total > 0 && group.recovered === group.total);
+}
+
+function attentionStatusLabel(item) {
+    if (recoveredUnderInvestigation(item)) return 'Recovered (Under Investigation)';
+    return ATTENTION_STATUS_LABELS[item.status] || 'Not Yet Picked Up';
+}
+
+/** One line per alert type: durable repair and recovery evidence for its original records. */
 export function alertFixLines(it) {
     if (!Array.isArray(it?.fixes)) return [];
     return it.fixes.map((f) => {
         const formatted = formatFixList(f.fixes);
-        return `${f.alertname}: ${fmtInt(f.verified)} of ${fmtInt(f.total)} verified fixed${
-            formatted ? ` (Fix: ${formatted})` : f.verified < f.total ? ' (no verified fix yet)' : ''}`;
+        const synthetic = Number.isSafeInteger(f.synthetic) && f.synthetic > 0 && f.synthetic <= f.total ? f.synthetic : 0;
+        const production = f.total - synthetic;
+        const lines = [];
+        if (production || !synthetic) {
+            const recovery = f.recovered > 0 ? `. ${fmtInt(f.recovered)} of ${fmtInt(production)} recovered` : '';
+            lines.push(`${fmtInt(f.verified)} of ${fmtInt(production)}${synthetic ? ' production alert records' : ''} verified fixed${
+                formatted ? ` (Fix: ${formatted})` : f.verified < production ? ' (no verified fix yet)' : ''}${recovery}`);
+        }
+        if (synthetic) {
+            const reviews = formatFixList(f.synthetic_reviews);
+            lines.push(`${fmtInt(f.reviewed_synthetic)} of ${fmtInt(synthetic)} synthetic drills reviewed${
+                reviews ? ` (Review: ${reviews})` : ' (review pending)'}`);
+        }
+        return `${f.alertname}: ${lines.join('; ')}`;
     });
 }
 
@@ -428,11 +456,13 @@ export function attentionHtml(digest) {
     const borderColor = allFixed ? C.green : C.red;
     const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
     const titleColor = allFixed ? C.green : C.red;
+    const investigatingRecovered = items.filter(recoveredUnderInvestigation).length;
+    const investigationDetail = investigatingRecovered ? ` (including ${fmtInt(investigatingRecovered)} recovered)` : '';
     const head = `<div style="color:${titleColor};font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Needs Your Attention (${items.length})</div>`
-        + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
+        + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation${investigationDetail}, ${fmtInt(s.recovered)} recovered without an open investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
     const renderItem = (it) => {
         const color = it.status === 'fixed' ? C.green : it.severity === 'critical' ? C.red : C.amber;
-        const status = STATUS_LABEL[it.status] || 'Not Yet Picked Up';
+        const status = attentionStatusLabel(it);
         const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
         return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
             + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
@@ -1027,6 +1057,31 @@ function feltLatencyCard(digest) {
     return cardOpen('Player-Felt Latency (Last Action To Next Deal)') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
 }
 
+/**
+ * Cost Watch (fn_sp_digest_cost_watch via fn_sp_daily_digest's 'cost_watch'
+ * key, cost programme 2026-12-07): the work the platform did for nobody, in
+ * plain words. The database sends every row ready to print ({label, value,
+ * note, worse}): the day beside the day before and the same weekday last
+ * week, and a last row naming the largest change for the worse above 15%.
+ * Nothing is computed here, so the email and the database can never disagree.
+ * A figure that got worse is shown in red. Absent key (an older database):
+ * no card.
+ */
+export function costWatchRows(digest) {
+    const c = digest && digest.cost_watch;
+    if (!c || !Array.isArray(c.rows)) return [];
+    const rows = c.rows
+        .filter((r) => r && typeof r.label === 'string' && r.label)
+        .map((r) => [r.label, r.value === null || r.value === undefined || r.value === '' ? 'Unknown' : String(r.value), r.note ? String(r.note) : '', r.worse === true]);
+    if (c.unavailable) rows.push(['Cost Figures', 'Unavailable', `The nightly cost read failed: ${String(c.unavailable).slice(0, 160)}`, true]);
+    return rows;
+}
+function costWatchCard(digest) {
+    const rows = costWatchRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Cost Watch') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function freeBuyFundingCard(digest) {
     const rows = freeBuyFundingRows(digest);
     if (!rows.length) return '';
@@ -1092,7 +1147,7 @@ export function buildHtml(digest, opts = {}) {
 
     body += playerTotalsCard(digest, opts);
     body += playerPeriodCards(digest);
-    for (const [title, rows] of spinsSpendRows(digest, opts)) {
+    for (const [title, rows] of [...triviaRows(digest), ...spinsSpendRows(digest, opts)]) {
         body += opts.email ? cardOpen(title) + rows.map(([label, value, sub]) =>
             `<tr><td colspan="2" class="digest-row"><b>${esc(label)}: ${esc(value)}</b>${sub ? `<div style="color:${C.muted};font-size:11px;">${esc(sub)}</div>` : ''}</td></tr>`).join('') + cardClose : listCard(title, rows);
     }
@@ -1118,6 +1173,7 @@ export function buildHtml(digest, opts = {}) {
             const cut = engineCutoverRow(digest);
             if (cut) body += cardOpen('Engine Build And 4 AM Cutover') + rowHtml(cut[0], esc(cut[1]), cut[2], cut[3], false) + cardClose;
             body += feltLatencyCard(digest);
+            body += costWatchCard(digest);
             body += topListCard('Top Alerts', get(m, 'health.alerts_top'), (x) => [`${x.alertname} (${x.severity})`, fmtInt(x.n)])
                 + topListCard('Top Client Errors', get(m, 'health.client_errors_top'), (x) => [x.k, fmtInt(x.n)]);
         }
@@ -1557,7 +1613,7 @@ export function buildText(digest, opts = {}) {
     const fixedItems = items.filter((it) => it.status === 'fixed');
     const pushItemLines = (list) => {
         for (const it of list) {
-            lines.push(`- ${shortTitle(it.title)} [${STATUS_LABEL[it.status] || 'Not Yet Picked Up'}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
+            lines.push(`- ${shortTitle(it.title)} [${attentionStatusLabel(it)}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
             for (const line of alertFixLines(it)) lines.push(`    ${line}`);
         }
     };
@@ -1585,7 +1641,7 @@ export function buildText(digest, opts = {}) {
         for (const [label, value, sub] of ops) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     lines.push(...playerTotalsText(digest));
-    for (const [title, rows] of spinsSpendRows(digest)) {
+    for (const [title, rows] of [...triviaRows(digest), ...spinsSpendRows(digest)]) {
         lines.push('', title.toUpperCase());
         for (const [label, value, sub] of rows) lines.push(`${label}: ${value}${sub ? ` (${sub})` : ''}`);
     }
@@ -1624,6 +1680,11 @@ export function buildText(digest, opts = {}) {
             if (felt.length) {
                 lines.push('', 'PLAYER-FELT LATENCY (LAST ACTION TO NEXT DEAL)');
                 for (const [label, value, sub] of felt) lines.push(`${label}: ${value}  (${sub})`);
+            }
+            const cost = costWatchRows(digest);
+            if (cost.length) {
+                lines.push('', 'COST WATCH');
+                for (const [label, value, sub] of cost) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
             }
         }
         if (def.title === 'Growth') {
@@ -1677,6 +1738,51 @@ export function allowedNumbers(digest, extra = []) {
 }
 
 export { SECTION_DEFS, C as COLORS };
+
+/**
+ * Trivia (Dan 2026-12-06): the evening's Nightly, every real player's run,
+ * what the no-show safety net did, how reminders reached players, 1v1 and the
+ * Trivia treasury. One card; each label sits beside its number.
+ */
+export function triviaRows(digest) {
+    const r = digest.trivia;
+    if (!r) return [];
+    if (r.error) return [['Trivia', [['Report Unavailable', 'Unavailable', String(r.error)]]]];
+    const rows = [];
+    const n = r.nightly;
+    if (n) {
+        rows.push(['Nightly', `${fmtInt(n.real_players)} Real Players, ${fmtInt(n.horses)} Horses`,
+            `${n.state === 'settled' ? 'Settled' : String(n.state || 'Unknown')}; ${fmtInt(n.rounds_played)} of ${fmtInt(n.total_rounds)} rounds; ${fmtInt(n.entry_fee)} Diamond entry`]);
+        rows.push(['Diamonds Paid Out', `${fmtNum(n.diamonds_paid_out)} Diamonds`,
+            `${fmtNum(n.paid_to_real_players)} to real players; ${n.champion_kind === 'human' ? 'champion was a real player' : n.champion_kind === 'horse' ? 'champion was a horse' : 'no champion'}`]);
+        for (const p of Array.isArray(r.real_players) ? r.real_players : []) {
+            const how = p.no_show ? 'No-show' : `Out in Round ${fmtInt(p.out_in_round ?? p.rounds_played)}`;
+            rows.push([`Player: ${p.name}`, `Rank ${fmtInt(p.final_rank)}, ${fmtNum(p.payout)} Diamonds`,
+                `${how}; ${p.seat_ticket === true ? 'Daily seat ticket entry' : p.funding === 'promo_treasury' ? 'free first entry' : `${fmtInt(p.entry_fee)} Diamond entry`}`]);
+        }
+        const rem = r.reminders || {};
+        rows.push(['Reminders', `${fmtInt(rem.push_sent)} Device Pushes, ${fmtInt(rem.emails_sent)} Emails`,
+            `${fmtInt(rem.push_no_device)} entrants had no device for the push${Number(rem.emails_failed) ? `; ${fmtInt(rem.emails_failed)} emails failed` : ''}${Number(rem.emails_pending) ? `; ${fmtInt(rem.emails_pending)} emails never finished` : ''}`]);
+        for (const x of Array.isArray(r.no_shows) ? r.no_shows : []) {
+            rows.push([`No-Show: ${x.name}`, Number(x.amount) ? `${fmtNum(x.amount)} Diamonds Returned` : 'Nothing Returned',
+                x.cause === 'system' ? 'Platform-caused: they tried to open the round' : `Absent; ${String(x.action).replace(/_/g, ' ')}`]);
+        }
+    } else {
+        rows.push(['Nightly', 'None Scheduled', 'No public Nightly ran on this Central day']);
+    }
+    // The 1:00 PM Matinee (second daily start, live 2026-12-06).
+    const m = r.matinee;
+    if (m) {
+        rows.push(['Matinee (1 PM)', `${fmtInt(m.real_players)} Real Players, ${fmtInt(m.horses)} Horses`,
+            `${m.state === 'settled' ? 'Settled' : String(m.state || 'Unknown')}; ${fmtNum(m.diamonds_paid_out)} Diamonds paid out, ${fmtNum(m.paid_to_real_players)} to real players; ${m.champion_kind === 'human' ? 'champion was a real player' : m.champion_kind === 'horse' ? 'champion was a horse' : 'no champion'}`]);
+    }
+    const pvp = r.pvp || {};
+    rows.push(['1v1 Matches', `${fmtInt(pvp.matches)} Played`, `${fmtInt(pvp.completed)} completed; ${fmtNum(pvp.stakes_total)} Diamonds staked`]);
+    rows.push(['Questions Reported', `${fmtInt(r.reports_today ?? 0)} Today, ${fmtInt(r.open_reports ?? 0)} Awaiting Review`,
+        'One valid report takes a question out of play until it is reviewed']);
+    rows.push(['Trivia Treasury', `${fmtNum(r.treasury)} Diamonds`, 'Topped up by the Mint when under 60,000']);
+    return [['Trivia', rows]];
+}
 
 export function spinsSpendRows(digest, opts = {}) {
     const r = digest.spins_spend;

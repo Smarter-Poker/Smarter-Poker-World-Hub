@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
+import * as pushDigest from '../src/lib/push/push-digest.mjs';
+import * as pushActions from '../src/lib/push/push-actions.mjs';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
 import * as accountingDisplay from '../src/lib/push/accounting-display.mjs';
@@ -80,6 +82,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         './accounting-display.mjs': accountingDisplay,
     });
     const cron = load('../pages/api/cron/push-dispatch.js', {
+        '../../../src/lib/push/satellite-award-messages.mjs': { dispatchSatelliteAwardMessages: async () => ({ sent: 0, skipped: 0, deferred: 0 }) },
         '../../../src/lib/email/weeklyRakeback.mjs': { deliverWeeklyRakebackEmails: async () => ({ sent: 0, unconfirmed: 0 }) },
         '../../../src/lib/notifications/deliveryPolicy.mjs': deliveryPolicy,
         '../../../src/lib/supabaseServerClient': { createClient: () => db },
@@ -98,6 +101,10 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
+        '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
+        '../../../src/lib/push/push-digest.mjs': pushDigest,
+        '../../../src/lib/push/push-actions.mjs': pushActions,
     });
     const run = async () => {
         const res = { code: 0, body: null, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; } };

@@ -44,7 +44,7 @@ async function run() {
     for (const cfg of connConfigs) {
         let pool;
         try {
-            pool = new Pool({ ...cfg, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10000 });
+            pool = new Pool({ ...cfg, max: 1, idleTimeoutMillis: 5000, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10000 });
             client = await pool.connect();
             await client.query('SELECT 1');
             connPool = pool;

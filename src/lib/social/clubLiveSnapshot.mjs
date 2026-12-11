@@ -581,6 +581,26 @@ function buildSummaryForEntities({
  * @param {object} [options] - Optional { nowMs }
  * @returns {Promise<Map<string, object>>} Map keyed by page.id (or String(page.page_id))
  */
+/**
+ * Live means now. A seat, a waitlist name or a dealer push older than this is
+ * not shown to players as live play, whatever its status says. 2026-12-07: a
+ * real room's public page showed 96 "seated" sessions and 19 waitlist names
+ * from February 28 as games running right now, because nothing ever ended them
+ * and the public read trusted the status alone. Staff screens still show the
+ * room's own records; only the public live view applies this horizon.
+ */
+export const LIVE_FLOOR_FRESH_MS = 24 * 60 * 60 * 1000;
+
+/** Keep the cash tables that are live now: a fresh seat, or an open Commander game on them. */
+export function liveCashTables(tables, freshSessions, openGameTableIds = new Set(), openGameIds = new Set()) {
+    const seatedTables = new Set((freshSessions || []).map((s) => s && s.table_number).filter((n) => n !== null && n !== undefined));
+    return (tables || []).filter((t) => t && (
+        seatedTables.has(t.table_number)
+        || openGameTableIds.has(String(t.id))
+        || (t.current_game_id && openGameIds.has(String(t.current_game_id)))
+    ));
+}
+
 export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) {
     const result = new Map();
     if (!supabase || typeof supabase.from !== 'function' || !Array.isArray(pages) || pages.length === 0) {
@@ -591,6 +611,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
     const nowIso = new Date(nowMs).toISOString();
     const todayIso = startOfTodayIso(nowMs);
     const twentyFourHoursAgoIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const freshSinceIso = new Date(nowMs - LIVE_FLOOR_FRESH_MS).toISOString();
 
     const normalizedPages = pages
         .filter((p) => p && (p.id || p.page_id))
@@ -637,6 +658,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
                       .select('id, venue_id, table_number, seat_number, player_name, started_at, status, time_allocated_minutes, time_added_minutes')
                       .in('venue_id', venueIds.slice(0, 100))
                       .in('status', ['active', 'paused', 'meal_break'])
+                      .gte('started_at', freshSinceIso)
                       .limit(2000)
               )
             : Promise.resolve([]),
@@ -648,6 +670,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
                       .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position')
                       .in('venue_id', venueIds.slice(0, 100))
                       .in('status', ['waiting', 'called'])
+                      .gte('created_at', freshSinceIso)
                       .order('created_at', { ascending: true })
                       .limit(2000)
               )
@@ -750,6 +773,10 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
         sessionsByVenue.get(vid).push(s);
     }
 
+    for (const [vid, list] of tablesByVenue) {
+        tablesByVenue.set(vid, liveCashTables(list, sessionsByVenue.get(vid) || []));
+    }
+
     const waitlistByVenue = new Map();
     for (const w of cmdWaitlist || []) {
         const vid = Number(w.venue_id);
@@ -838,6 +865,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const nowIso = new Date(nowMs).toISOString();
     const todayIso = startOfTodayIso(nowMs);
     const twentyFourHoursAgoIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
+    const freshSinceIso = new Date(nowMs - LIVE_FLOOR_FRESH_MS).toISOString();
 
     const pageId = page?.id ? String(page.id) : null;
     const venueId = extractLinkedVenueId(page);
@@ -904,6 +932,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .select('id, table_number, seat_number, player_name, started_at, status, time_allocated_minutes, time_added_minutes')
                       .eq('venue_id', venueId)
                       .in('status', ['active', 'paused', 'meal_break'])
+                      .gte('started_at', freshSinceIso)
                       .order('seat_number', { ascending: true })
                       .limit(500)
               )
@@ -916,6 +945,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .select('table_number, dealer_name, started_at')
                       .eq('venue_id', venueId)
                       .is('ended_at', null)
+                      .gte('started_at', freshSinceIso)
                       .order('started_at', { ascending: false })
                       .limit(500)
               )
@@ -928,6 +958,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .select('id, venue_id, game_type, stakes, player_name, status, signup_method, created_at, checked_in_at, position, notes')
                       .eq('venue_id', venueId)
                       .in('status', ['waiting', 'called'])
+                      .gte('created_at', freshSinceIso)
                       .order('created_at', { ascending: true })
                       .limit(500)
               )
@@ -1070,7 +1101,12 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         }
     }
 
-    const cashTables = (cmdTables || []).filter((t) => !isTournamentTable(t));
+    const cashTables = liveCashTables(
+        (cmdTables || []).filter((t) => !isTournamentTable(t)),
+        cmdSessions,
+        new Set([...cmdGameByTableId.keys()]),
+        new Set([...cmdGameById.keys()]),
+    );
     const wlByKey = buildCommanderWaitlistGroups(cmdWaitlist, nowMs);
 
     // Map Commander cash tables

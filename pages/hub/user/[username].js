@@ -2029,7 +2029,8 @@ export default function UserProfilePage() {
 
         // 1. Pull owned pages from API (clubs, home games, charities, casinos)
         try {
-          const pagesRes = await fetch(`/api/social/pages?owner_id=${currentUser.id}`);
+          const ownToken = getAccessToken();
+          const pagesRes = await fetch(`/api/social/pages?owner_id=${currentUser.id}`, { headers: ownToken ? { Authorization: `Bearer ${ownToken}` } : {} });
           if (pagesRes.ok) {
             const pagesJson = await pagesRes.json();
             if (pagesJson.success && pagesJson.data) {

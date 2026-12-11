@@ -10,6 +10,7 @@
 // TRAIN-CSS-GRADIENT-ADOPT-42 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -19,6 +20,7 @@ import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import { normalizeScoreToPercent } from '../../../src/engines/GTOScoreEngine';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -487,8 +489,31 @@ export default function SessionDashboard() {
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [timeRange, setTimeRange] = useState('all'); // 'week' | 'month' | 'all'
+  const [opsFunnel, setOpsFunnel] = useState(null);
+  const [opsFunnelLoading, setOpsFunnelLoading] = useState(false);
+
+  const fetchOpsFunnel = useCallback(async () => {
+    const token = await getAccessToken();
+    if (!token) {
+      setOpsFunnel(null);
+      return;
+    }
+    setOpsFunnelLoading(true);
+    try {
+      const res = await authedFetch('/api/training/ops-funnel');
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setOpsFunnel(json);
+      }
+    } catch {
+      /* non-blocking ops telemetry */
+    } finally {
+      setOpsFunnelLoading(false);
+    }
+  }, []);
 
   // Shared fetch function — used by initial load, retry button, and EventBus
   const fetchSessions = useCallback(async ({ silent = false } = {}) => {
@@ -496,11 +521,19 @@ export default function SessionDashboard() {
       if (!silent) setFetchError(null);
       const token = await getAccessToken();
       if (!token) {
+        setNeedsSignIn(true);
         if (!silent) setLoading(false);
         return;
       }
+      setNeedsSignIn(false);
 
       const res = await authedFetch('/api/training/get-sessions?limit=100');
+
+      if (res.status === 401) {
+        setNeedsSignIn(true);
+        if (!silent) setLoading(false);
+        return;
+      }
 
       if (res.ok) {
         const data = await res.json();
@@ -522,7 +555,8 @@ export default function SessionDashboard() {
   // Initial fetch on mount
   useEffect(() => {
     fetchSessions();
-  }, [fetchSessions]);
+    fetchOpsFunnel();
+  }, [fetchSessions, fetchOpsFunnel]);
 
   // Listen for new sessions via EventBus — silent refetch (no loading/error UI)
   useEffect(() => {
@@ -628,24 +662,34 @@ export default function SessionDashboard() {
         <TrainingPageHead slug="training-session-dashboard" note="Track Your Training Progress, Identify Trends, And Maintain Your Streak." />
 
         <div className={sc.page}>
-          {/* Time Range Selector */}
-          <div className={sc.chips} role="group" aria-label="Time Range">
-            {[
-              { key: 'week', label: 'Last 7 Days' },
-              { key: 'month', label: 'Last 30 Days' },
-              { key: 'all', label: 'All Time' },
-            ].map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                className={`sd-button ${sc.button}`}
-                onClick={() => setTimeRange(t.key)}
-                aria-label={`Filter by ${t.label}`}
-                aria-pressed={timeRange === t.key}
-              >
-                {t.label}
-              </button>
-            ))}
+          {/* Time Range Selector + 3-Minute Post-Session Cooldown Ritual CTA */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className={sc.chips} role="group" aria-label="Time Range">
+              {[
+                { key: 'week', label: 'Last 7 Days' },
+                { key: 'month', label: 'Last 30 Days' },
+                { key: 'all', label: 'All Time' },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  className={`sd-button ${sc.button}`}
+                  onClick={() => setTimeRange(t.key)}
+                  aria-label={`Filter by ${t.label}`}
+                  aria-pressed={timeRange === t.key}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <Link
+              href="/hub/training/arena/cash-002?level=1&ritual=cooldown&hands=5"
+              className="sd-button sd-primary"
+              data-post-session-cooldown-cta="true"
+              style={{ textDecoration: 'none' }}
+            >
+              3-Minute Post-Session Cooldown Ritual →
+            </Link>
           </div>
 
           {/* Error State */}
@@ -719,7 +763,12 @@ export default function SessionDashboard() {
                 </section>
               )}
 
-              {filteredSessions.length === 0 ? (
+              {needsSignIn ? (
+                <TrainingSignInPrompt
+                  returnPath={router.asPath || '/hub/training/session-dashboard'}
+                  message="Sign In To View Your Sealed Training Sessions, Accuracy Trends, And EV-Loss History."
+                />
+              ) : filteredSessions.length === 0 ? (
                 <TrainerEmptyState
                   variant="no-data"
                   title="No Sessions Yet"
@@ -774,6 +823,89 @@ export default function SessionDashboard() {
               </section>
               </>
               )}
+              {/* Training Ops Funnel & Latency Telemetry */}
+              <section
+                className={`sd-panel ${sc.panel}`}
+                data-training-ops-funnel="true"
+                aria-labelledby="training-ops-funnel-title"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div>
+                    <h2 id="training-ops-funnel-title" className={sc.sectionTitle} style={{ marginBottom: 4 }}>
+                      Training Ops Funnel &amp; Latency Telemetry
+                    </h2>
+                    <p className={sc.copy} style={{ margin: 0 }}>
+                      Server-Verified Session Completion Funnel, P50/P95 Load Latency, And Top-Reported Training Spots.
+                    </p>
+                  </div>
+                  {!needsSignIn && (
+                    <button type="button" className="sd-button" onClick={fetchOpsFunnel}>
+                      Refresh Telemetry
+                    </button>
+                  )}
+                </div>
+                {needsSignIn ? (
+                  <p className={sc.copy} style={{ marginTop: 8 }}>
+                    Sign In To Inspect Verified Ops Funnel Telemetry And P50/P95 Load Latencies.
+                  </p>
+                ) : opsFunnelLoading && !opsFunnel ? (
+                  <p className={sc.copy} style={{ marginTop: 8 }}>Loading Training Ops Telemetry...</p>
+                ) : opsFunnel ? (() => {
+                  const lat = opsFunnel.latency || opsFunnel.latencyMs || {};
+                  const p50 = lat.p50Ms ?? lat.p50 ?? opsFunnel.p50Ms ?? null;
+                  const p95 = lat.p95Ms ?? lat.p95 ?? opsFunnel.p95Ms ?? null;
+                  const topGames = Array.isArray(opsFunnel.topGames) ? opsFunnel.topGames : [];
+                  const funnel = opsFunnel.funnel || opsFunnel.completionFunnel || {};
+                  const started = Number(
+                    funnel.started
+                    ?? funnel.attemptsStarted
+                    ?? topGames.reduce((sum, g) => sum + (Number(g.launches) || 0), 0),
+                  );
+                  const completed = Number(
+                    funnel.completed
+                    ?? funnel.attemptsCompleted
+                    ?? topGames.reduce((sum, g) => sum + (Number(g.completions) || 0), 0),
+                  );
+                  const failureCount = Number(opsFunnel.launchFailures?.total ?? 0);
+                  const completionRatePct = funnel.completionRatePct ?? (started > 0 ? Math.min(100, Math.round((completed / started) * 100)) : null);
+                  const reportedSpots = Array.isArray(opsFunnel.topReportedSpots)
+                    ? opsFunnel.topReportedSpots
+                    : Array.isArray(opsFunnel.reportedSpots)
+                      ? opsFunnel.reportedSpots
+                      : [];
+                  return (
+                    <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                      <div className={sc.metrics}>
+                        <StatTile label="P50 Load Latency" value={p50 !== null ? `${Math.round(Number(p50))}ms` : '-'} tone="ice" />
+                        <StatTile label="P95 Load Latency" value={p95 !== null ? `${Math.round(Number(p95))}ms` : '-'} tone={p95 !== null && Number(p95) > 1200 ? 'down' : 'up'} />
+                        <StatTile label="Arena Launches" value={started} />
+                        <StatTile label="Stage Completions" value={completed} tone="up" subtitle={failureCount > 0 ? `${failureCount} Launch Failures` : undefined} />
+                        <StatTile label="Completion Funnel" value={completionRatePct !== null ? `${completionRatePct}%` : '-'} tone="ice" />
+                      </div>
+                      {reportedSpots.length > 0 && (
+                        <div style={{ display: 'grid', gap: 6 }}>
+                          <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Top Reported Spots</strong>
+                          <ul className={sc.list}>
+                            {reportedSpots.slice(0, 5).map((spot, idx) => (
+                              <li key={spot.questionId || spot.id || `rep-${idx}`} className={sc.row}>
+                                <span className={sc.rowLabel}>
+                                  {spot.gameId || spot.game_id || 'Training'} · {spot.questionId || spot.spot || 'Reported Spot'}
+                                  {spot.topReason ? ` (${spot.topReason})` : ''}
+                                </span>
+                                <strong className={sc.ice}>{countLabel(spot.reportCount ?? spot.reports ?? spot.count ?? 1, 'Report')}</strong>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })() : (
+                  <p className={sc.copy} style={{ marginTop: 8 }}>
+                    Ops Funnel Telemetry Will Populate Once Authenticated Training Events Are Recorded.
+                  </p>
+                )}
+              </section>
             </>
           )}
         </div>

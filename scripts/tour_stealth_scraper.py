@@ -53,7 +53,24 @@ HEARTBEAT = LOG_DIR / "heartbeat.json"
 LOG_FILE = LOG_DIR / f"tour_stealth_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
-from scraper_data_truth import tour_stop_identity, US_STATE_NAME_TO_CODE
+from scraper_data_truth import tour_stop_identity, US_STATE_NAME_TO_CODE, classify_persisted_run
+
+
+def _runtime_identity() -> dict:
+    parent_name = Path(__file__).resolve().parent.parent.name
+    loaded_rev = parent_name if re.fullmatch(r"[0-9a-f]{40}", parent_name) else None
+    env_rev = os.environ.get("SMARTER_RUNTIME_RELEASE_REVISION") or ""
+    rev = loaded_rev or (env_rev if re.fullmatch(r"[0-9a-f]{40}", env_rev) else None)
+    sup_sha = os.environ.get("SMARTER_RUNTIME_SUPERVISOR_SHA256") or ""
+    run_id = os.environ.get("SMARTER_RUNTIME_RUN_ID") or ""
+    out = {}
+    if rev:
+        out["release_revision"] = rev
+    if re.fullmatch(r"[0-9a-f]{64}", sup_sha):
+        out["supervisor_sha256"] = sup_sha
+    if re.fullmatch(r"[0-9a-f]{32}", run_id):
+        out["runtime_run_id"] = run_id
+    return out
 
 try:
     import browser_heal as _browser_heal
@@ -1772,6 +1789,7 @@ def load_tours() -> list:
 
 def write_heartbeat(**kw):
     hb = {"daemon": "tour-stealth-scraper", "pid": os.getpid(),
+          **_runtime_identity(),
           "timestamp": datetime.now(timezone.utc).isoformat(), **kw}
     try:
         tmp = HEARTBEAT.with_suffix(f".{os.getpid()}.tmp")
@@ -2250,8 +2268,45 @@ def main():
     )
     write_heartbeat(status=final_status, tours_done=len(tours), stops_found=total_stops,
                     records_attempted=total_attempted, records_written=total_written,
+                    records_saved=total_written,
                     records_rejected=total_rejected, errors=source_errors,
                     run_status=final_run_status)
+    if SUPABASE_KEY and not args.dry_run:
+        try:
+            failed_sites_count = max(0, int(source_errors - write_errors))
+            reason_parts = []
+            if failed_sites_count > 0:
+                reason_parts.append(f"third_party_source_errors:{failed_sites_count}")
+            if write_errors > 0:
+                reason_parts.append(f"own_faults:{int(write_errors)}")
+            tour_outcome = classify_persisted_run(
+                attempted=max(0, int(total_attempted)),
+                persisted=max(0, int(total_written)),
+                rejected=max(0, int(total_rejected)),
+                errors=max(0, int(write_errors)),
+                valid_empty=(total_attempted == 0 and write_errors == 0 and tours_ok > 0),
+                status_reason=";".join(reason_parts) or (
+                    "tour_schedules_current_no_new_stops" if total_attempted == 0 and write_errors == 0 and tours_ok > 0 else None
+                ),
+            )
+            metric_payload = {
+                "source": "tour-scraper",
+                "cycle_start": datetime.now(timezone.utc).isoformat(),
+                "duration_seconds": 0,
+                "venues_scraped": len(tours),
+                "venues_with_data": tours_ok,
+                **tour_outcome,
+            }
+            mreq = urllib.request.Request(
+                f"{SUPABASE_URL}/rest/v1/scraper_metrics",
+                data=json.dumps(metric_payload).encode(),
+                method="POST",
+                headers={**SB_HDRS, "Prefer": "return=minimal"},
+            )
+            with urllib.request.urlopen(mreq, timeout=10):
+                pass
+        except Exception as metric_err:
+            log(f"  [METRICS WARN] tour-scraper metric write failed: {str(metric_err)[:120]}")
     log("=" * 70)
     log(f"DONE - {tours_ok}/{len(tours)} tours fetched, {total_stops} stops found, "
         f"{total_written}/{total_attempted} persisted rows confirmed, "

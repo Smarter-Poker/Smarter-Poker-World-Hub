@@ -181,6 +181,13 @@ test('hand-of-the-day: the anonymous handler response is blind and writes nothin
       enforceTrainingQuestionContract: (value) => value,
       isTrainingQuestionValid: () => true,
     },
+    // Isolated editorial admission for this source/persistence fixture.
+    '../../../src/lib/training/questionReviewGate.mjs': {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingRoundReviewEligibility: () => ({ eligible: true }),
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
+    },
     '../../../src/lib/training/gradingReceipt.mjs': {
       toPublicTrainingQuestion: (value) => {
         const { correctAnswer: _a, explanation: _e, gtoFrequencies: _g, ...rest } = value;
@@ -239,6 +246,14 @@ async function loadTournaments(client) {
   const limits = [];
   const handler = await loadModule(TOURNAMENTS_API, 'tournaments.js', {
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/serverAuth': {
+      getServerUserWithFallback: async (req, sb) => {
+        const token = req?.headers?.authorization?.replace(/^Bearer\s+/i, '');
+        if (!token) return { user: null, error: null, status: 401 };
+        const res = await sb.auth.getUser(token);
+        return { user: res?.data?.user || null, error: res?.error || null, status: res?.error ? 401 : 200 };
+      },
+    },
     '../../../src/utils/trainingApiUtils': { sanitizeParam: (value) => value, withTiming: () => {} },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/apiRateLimit': {

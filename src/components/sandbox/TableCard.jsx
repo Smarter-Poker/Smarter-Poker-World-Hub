@@ -28,9 +28,9 @@ const SUIT_SYMBOL = { s: '♠', h: '♥', d: '♦', c: '♣' };
 
 export const COLORBLIND_SUIT = Object.freeze({
     s: Object.freeze({ color: '#0F172A', bg: '#E2E8F0', symbol: '♠', badge: 'S' }),
-    h: Object.freeze({ color: '#DC2626', bg: '#FECACA', symbol: '♥', badge: 'H' }),
+    h: Object.freeze({ color: '#B91C1C', bg: '#FEE2E2', symbol: '♥', badge: 'H' }),
     d: Object.freeze({ color: '#1D4ED8', bg: '#BFDBFE', symbol: '♦', badge: 'D' }),
-    c: Object.freeze({ color: '#0D9488', bg: '#CCFBF1', symbol: '♣', badge: 'C' }),
+    c: Object.freeze({ color: '#0F766E', bg: '#CCFBF1', symbol: '♣', badge: 'C' }),
 });
 
 export const WinningCardsContext = React.createContext(null);

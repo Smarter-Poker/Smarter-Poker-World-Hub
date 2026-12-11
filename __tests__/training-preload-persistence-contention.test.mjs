@@ -12,8 +12,10 @@
  *     most three attempts, with jitter; everything else still fails closed.
  *
  * The route tests drive the REAL batch-preload handler through
- * tests/helpers/trainingBatchPreloadHarness.mjs; only the Supabase boundary
- * is an in-memory fake that replays the exact PostgREST error shape.
+ * tests/helpers/trainingBatchPreloadHarness.mjs. The Supabase boundary
+ * is an in-memory fake that replays the exact PostgREST error shape. The new
+ * editorial admission dependency is isolated by its explicit fixture reviewer;
+ * the production ledger and real admission tests remain closed.
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

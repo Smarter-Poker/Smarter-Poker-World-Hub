@@ -168,10 +168,251 @@ test('the unread badge is change-driven: no 30 second poll, idle and hidden tabs
     assert.deepEqual([...new Set(tablesWatched)].sort(), ['club_notice_board', 'notifications']);
 });
 
-test('the Messenger page inbox poll skips hidden tabs and one tab return reloads once', () => {
+test('the Messenger page inbox poll skips hidden and idle tabs, wakes once from hidden, and announces unread deltas', () => {
     const page = readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
-    assert.match(page, /if \(document\.visibilityState === 'hidden'\) return;\n\s*loadConversationsRef\.current\?\.\(user\.id\);\n\s*\}, 30000\);/);
+    assert.match(page, /if \(document\.visibilityState === 'hidden'\) return;\n\s*if \(Date\.now\(\) - lastInputAt > UNREAD_IDLE_AFTER_MS\) \{\n\s*missedWhileIdle = true;\n\s*return;\n\s*\}\n\s*loadConversationsRef\.current\?\.\(user\.id\);/);
+    assert.match(page, /if \(event\?\.type === 'focus' && !wasHidden\) return;/);
     assert.match(page, /if \(now - lastWakeAt < 1000\) return;/);
+    assert.match(page, /if \(convUnreadChanged \|\| countsChanged\) \{\n\s*announceMessengerActivity\(\);\n\s*\}/);
+});
+
+test('P0-A: ClubArenaWorkspace overlays live unreadCounts and noticeBoardUnread for the active club immediately', async () => {
+    const { createRequire } = await import('node:module');
+    const require = createRequire(import.meta.url);
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const ts = require('typescript');
+    const code = ts.transpileModule(
+        readFileSync(new URL('../src/components/messenger/ClubArenaWorkspace.js', import.meta.url), 'utf8'),
+        { fileName: 'ClubArenaWorkspace.jsx', compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }
+    ).outputText;
+    const mod = { exports: {} };
+    new Function('require', 'module', 'exports', code)(require, mod, mod.exports);
+    const ClubArenaWorkspace = mod.exports.default;
+    const theme = { card: '#fff', text: '#111', border: '#ccc', textSec: '#555', blue: '#007bff' };
+    const clubs = [{ id: 'a', name: 'First Club', canManage: true }, { id: 'b', name: 'Second Club', canManage: false }];
+    const noop = () => {};
+
+    // Stale global snapshot says 0 for club 'a' and 2 for club 'b', while active club 'a'
+    // just received 3 unread messages + 1 unread invoice + 2 unread notices.
+    const incomingHtml = renderToStaticMarkup(React.createElement(ClubArenaWorkspace, {
+        clubs, open: true, clubId: 'a', folder: 'messages', theme,
+        onEnter: noop, onExit: noop, onFolder: noop,
+        unreadCounts: { messages: 3, invoices: 1 },
+        noticeBoardUnread: 2,
+        clubUnread: { a: { messages: 0, invoices: 0 }, b: { messages: 2, invoices: 0 } },
+        clubNoticeUnread: { a: 0, b: 0 },
+    }));
+    assert.match(incomingHtml, /aria-label="8 Unread"/, 'Club Arena header badge must include live active club unread counts');
+    assert.match(incomingHtml, /First Club \(6 Unread\)/, 'active club option must match live unreadCounts + noticeBoardUnread');
+    assert.match(incomingHtml, /Second Club \(2 Unread\)/, 'other clubs retain global snapshot counts');
+
+    // Stale global snapshot still says 4 unread on club 'a' right after reading them all.
+    const clearedHtml = renderToStaticMarkup(React.createElement(ClubArenaWorkspace, {
+        clubs, open: true, clubId: 'a', folder: 'messages', theme,
+        onEnter: noop, onExit: noop, onFolder: noop,
+        unreadCounts: { messages: 0, invoices: 0 },
+        noticeBoardUnread: 0,
+        clubUnread: { a: { messages: 4, invoices: 0 }, b: { messages: 0, invoices: 0 } },
+        clubNoticeUnread: { a: 1, b: 0 },
+    }));
+    assert.doesNotMatch(clearedHtml, /First Club \(\d+ Unread\)/, 'active club option drops immediately when read');
+    assert.doesNotMatch(clearedHtml, /Unread/, 'zero unreads across all clubs hides all badges immediately');
+});
+
+test('P0-B: MessengerDock skips workspace=resolve when popups/notifications are off or chat is expanded, and coalesces bursts per conversationId', async (t) => {
+    const { createRequire } = await import('node:module');
+    const vm = await import('node:vm');
+    const require = createRequire(import.meta.url);
+    const React = require('react');
+    const renderer = require('react-test-renderer');
+    const esbuild = require('esbuild');
+    const dockStateMod = await import('../src/components/messenger/dock/dockState.mjs');
+    const refreshGateMod = await import('../src/lib/messenger/refreshGate.mjs');
+    const continuityOwnerMod = await import('../src/components/messenger/dock/dockContinuityOwner.mjs');
+    const previewMod = await import('../src/lib/messengerPreview.mjs');
+
+    const bundled = esbuild.transformSync(
+        readFileSync(new URL('../src/components/messenger/dock/MessengerDock.jsx', import.meta.url), 'utf8'),
+        { loader: 'jsx', format: 'cjs' }
+    ).code;
+
+    const actorId = '00000000-0000-4000-8000-000000000099';
+    const convA = '30000000-0000-4000-8000-000000000001';
+    const convB = '30000000-0000-4000-8000-000000000002';
+    let msgSeq = 0;
+    const nextMsgId = () => `40000000-0000-4000-8000-${String(++msgSeq).padStart(12, '0')}`;
+
+    async function mountDock({ popupsPref = 'true', notificationsPref = true, initialStored = [] } = {}) {
+        const resolveCalls = [];
+        let holdResolve = null;
+        let onInsert = null;
+        let activityEvents = 0;
+        const localMap = new Map([
+            [`${dockStateMod.DOCK_STORAGE_PREFIX}popups:${actorId}`, popupsPref],
+        ]);
+        const sessionMap = new Map([
+            [`${dockStateMod.DOCK_STORAGE_PREFIX}${actorId}`, JSON.stringify(initialStored)],
+        ]);
+        const makeStorage = map => ({
+            getItem: k => (map.has(k) ? map.get(k) : null),
+            setItem: (k, v) => map.set(k, String(v)),
+            removeItem: k => map.delete(k),
+        });
+        const win = {
+            innerHeight: 900,
+            innerWidth: 1440,
+            visualViewport: { height: 900, offsetTop: 0, addEventListener() {}, removeEventListener() {} },
+            addEventListener(type, fn) { if (type === refreshGateMod.MESSENGER_ACTIVITY_EVENT) win._onActivity = fn; },
+            removeEventListener() {},
+            dispatchEvent(ev) { if (ev?.type === refreshGateMod.MESSENGER_ACTIVITY_EVENT) activityEvents++; return true; },
+        };
+        const doc = {
+            visibilityState: 'visible',
+            documentElement: {
+                clientWidth: 1440,
+                style: { getPropertyValue: () => '', setProperty() {}, removeProperty() {} },
+            },
+            addEventListener() {},
+            removeEventListener() {},
+        };
+        class FakeMutationObserver { observe() {} disconnect() {} }
+        const services = {
+            supabase: {
+                auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+                channel: () => {
+                    const ch = {
+                        on(_t, _f, cb) { onInsert = cb; return ch; },
+                        subscribe(cb) { if (cb) cb('SUBSCRIBED'); return ch; },
+                    };
+                    return ch;
+                },
+                removeChannel() {},
+            },
+            getAuthUser: () => ({ id: actorId }),
+            getPreferences: async () => ({ notifications: notificationsPref }),
+            listenBroadcast: () => () => {},
+            openMessenger() {},
+            request: async (_url, opts) => {
+                const body = JSON.parse(opts.body);
+                if (body.workspace === 'resolve') {
+                    resolveCalls.push(body.conversationId);
+                    if (holdResolve) await holdResolve;
+                    return {
+                        ok: true,
+                        json: async () => ({
+                            success: true,
+                            conversations: [{ id: body.conversationId }],
+                            conversation: { id: body.conversationId, title: 'Club Thread', unreadCount: 1 },
+                        }),
+                    };
+                }
+                return { ok: true, json: async () => ({ success: true, conversations: [] }) };
+            },
+        };
+        const mod = { exports: {} };
+        const customRequire = (spec) => {
+            if (spec === 'react') return React;
+            if (spec === './DockIcons') return { MessageCircle: () => null, X: () => null, ExternalLink: () => null, Settings: () => null, Check: () => null };
+            if (spec === './dockState.mjs') return dockStateMod;
+            if (spec === './MessengerChat') return { __esModule: true, default: () => null };
+            if (spec === './dockContinuityOwner.mjs') return continuityOwnerMod;
+            if (spec.endsWith('messengerPreview.mjs')) return previewMod;
+            if (spec.endsWith('refreshGate.mjs')) return {
+                ...refreshGateMod,
+                documentIsHidden: () => doc.visibilityState === 'hidden',
+                announceMessengerActivity: () => { activityEvents++; },
+            };
+            return require(spec);
+        };
+        vm.runInNewContext(bundled, {
+            React,
+            require: customRequire, module: mod, exports: mod.exports,
+            window: win, document: doc,
+            localStorage: makeStorage(localMap), sessionStorage: makeStorage(sessionMap),
+            MutationObserver: FakeMutationObserver, CustomEvent: class { constructor(type) { this.type = type; } },
+            setTimeout, clearTimeout, Date, Math, Promise, Map, Set, Number, String, JSON, Array, Object, Error, TypeError,
+        });
+        let tree;
+        await renderer.act(async () => {
+            tree = renderer.create(React.createElement(mod.exports.default, { services }));
+            await new Promise(r => setImmediate(r));
+        });
+        t.after(() => renderer.act(() => tree.unmount()));
+        return {
+            resolveCalls,
+            get activityEvents() { return activityEvents; },
+            setHold(p) { holdResolve = p; },
+            emitIncoming(convId) {
+                onInsert({ new: { id: nextMsgId(), conversation_id: convId, sender_id: '00000000-0000-4000-8000-000000000077' } });
+            },
+        };
+    }
+
+    // 1. Popups disabled in dock -> 0 workspace=resolve calls, activity event still announced
+    const popupsOff = await mountDock({ popupsPref: 'false', notificationsPref: true });
+    await renderer.act(async () => {
+        popupsOff.emitIncoming(convA);
+        await new Promise(r => setImmediate(r));
+    });
+    assert.equal(popupsOff.resolveCalls.length, 0, 'popups off must make 0 resolve calls');
+    assert.equal(popupsOff.activityEvents, 1, 'badge activity event still fires');
+
+    // 2. Account notifications=false -> 0 workspace=resolve calls
+    const notifsOff = await mountDock({ popupsPref: 'true', notificationsPref: false });
+    await renderer.act(async () => {
+        notifsOff.emitIncoming(convA);
+        await new Promise(r => setImmediate(r));
+    });
+    assert.equal(notifsOff.resolveCalls.length, 0, 'notifications=false must make 0 resolve calls');
+
+    // 3. Conversation already expanded in dock -> 0 incoming resolve calls after initial restore
+    const expanded = await mountDock({ popupsPref: 'true', notificationsPref: true, initialStored: [{ id: convA, minimized: false }] });
+    const afterRestoreCount = expanded.resolveCalls.length;
+    assert.equal(afterRestoreCount, 1, 'restored chat resolved once on mount');
+    await renderer.act(async () => {
+        expanded.emitIncoming(convA);
+        await new Promise(r => setImmediate(r));
+    });
+    assert.equal(expanded.resolveCalls.length, afterRestoreCount, 'expanded chat skips redundant incoming resolve');
+
+    // 4. Burst of 8 incoming messages in convB coalesces into 1 in-flight + 1 trailing resolve
+    const burst = await mountDock({ popupsPref: 'true', notificationsPref: true });
+    let releaseFirst;
+    burst.setHold(new Promise(r => { releaseFirst = r; }));
+    await renderer.act(async () => {
+        for (let i = 0; i < 8; i++) burst.emitIncoming(convB);
+        await new Promise(r => setImmediate(r));
+    });
+    assert.equal(burst.resolveCalls.length, 1, 'only 1 in-flight resolve during burst');
+    burst.setHold(null);
+    await renderer.act(async () => {
+        releaseFirst();
+        await new Promise(r => setImmediate(r));
+        await new Promise(r => setImmediate(r));
+    });
+    assert.equal(burst.resolveCalls.length, 2, 'burst of 8 collapses into 1 in-flight + 1 trailing resolve');
+});
+
+test('P1-3 & P1-4: MessageRequests, NoticeBoard, BugReportInboxWidget, and CashoutRequestActions enforce hidden-tab & mount-read guards', () => {
+    const requestsPage = readFileSync(new URL('../pages/hub/messenger/requests.js', import.meta.url), 'utf8');
+    assert.match(requestsPage, /createRefreshGate\(/);
+    assert.match(requestsPage, /payload\?\.eventType === 'UPDATE' && payload\.new\?\.is_request !== true && payload\.old\?\.is_request !== true/);
+    assert.match(requestsPage, /document\.visibilityState === 'hidden'/);
+
+    const noticeBoard = readFileSync(new URL('../src/components/messenger/NoticeBoard.jsx', import.meta.url), 'utf8');
+    assert.match(noticeBoard, /const shouldRehydrate = everSubscribed \|\| sawDisconnect \|\| hadSocketEvents;/);
+    assert.match(noticeBoard, /if \(!wasHidden\) return;/);
+
+    const bugInbox = readFileSync(new URL('../src/components/messenger/BugReportInboxWidget.jsx', import.meta.url), 'utf8');
+    assert.match(bugInbox, /const channel = conversationId\s*\?\s*supabase/);
+    assert.doesNotMatch(bugInbox, /bug-reports:\$\{conversationId \|\| 'pending'\}/, 'must never subscribe unfiltered social_messages when !conversationId');
+    assert.match(bugInbox, /filter: `conversation_id=eq\.\$\{conversationId\}`/);
+    assert.match(bugInbox, /if \(!wasHidden && !dirtyWhileHidden\) return;/);
+
+    const cashout = readFileSync(new URL('../src/components/messenger/CashoutRequestActions.js', import.meta.url), 'utf8');
+    assert.match(cashout, /if \(initialCardRef\.current\) \{\s*setLoading\(false\);/);
+    assert.match(cashout, /if \(!wasHidden\) return;/);
 });
 
 test('a dock mount reads its inbox once, on subscription, with a fallback if realtime never subscribes', () => {

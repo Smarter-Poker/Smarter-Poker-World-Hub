@@ -206,7 +206,17 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
     if (!allStacks || allStacks.length === 0) {
         return { pressure: 0, riskPremium: 0, bubbleFactor: 1.0, description: "No ICM pressure" };
     }
-    const totalChips = allStacks.reduce((a, b) => a + b, 0);
+    const totalChips = allStacks.reduce((a, b) => a + (Number.isFinite(Number(b)) && Number(b) > 0 ? Number(b) : 0), 0);
+    if (!Array.isArray(allStacks) || allStacks.length === 0 || totalChips <= 0) {
+        return {
+            pressure: 0,
+            riskPremium: 0,
+            bubbleFactor: 1.0,
+            description: 'Minimal ICM - chip EV decisions are fine',
+            onBubble: false,
+            nearBubble: false,
+        };
+    }
     const avgStack = totalChips / allStacks.length;
     const heroRatio = heroStack / avgStack;
 
@@ -218,6 +228,16 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
 
     // ICM equity before and after a hypothetical all-in
     const heroIdx = allStacks.indexOf(heroStack);
+    if (heroIdx < 0) {
+        return {
+            pressure: 0,
+            riskPremium: 0,
+            bubbleFactor: 1.0,
+            description: 'Minimal ICM - chip EV decisions are fine',
+            onBubble,
+            nearBubble,
+        };
+    }
     const currentEquity = calculateICM(allStacks, payouts);
     const heroCurrentEq = heroIdx >= 0 ? currentEquity[heroIdx] : 0;
 
@@ -360,7 +380,7 @@ export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0, bbAnte
     const effectiveStack = Math.min(stackBB, villainStackBB);
     const anteBB = Number.isFinite(Number(bbAnte)) && Number(bbAnte) >= 0 ? Number(bbAnte) : 1;
     const startingPot = 1.5 + anteBB; // 0.5 SB + 1.0 BB + 1.0 BB Ante = 2.5 BB in tournaments
-    const potOdds = effectiveStack / (effectiveStack + startingPot);
+    void startingPot;
 
     // Call ranges are tighter than push ranges
     let threshold;
@@ -390,20 +410,6 @@ export function getICMCallRange(stackBB, villainStackBB, icmPressure = 0, bbAnte
     };
 }
 
-// ●● cEV vs $EV Comparison ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-/**
- * Compare chip EV vs dollar EV for a given decision.
- *
- * @param {Object} params
- * @param {number[]} currentStacks - Current stack distribution
- * @param {number[]} payouts - Payout structure
- * @param {number} heroIdx - Hero's index in stacks array
- * @param {number} potChips - Chips in the pot
- * @param {number} equity - Hero's hand equity (0-1) in the pot
- * @returns {{ cEV: number, dollarEV: number, icmTax: number, shouldCall: boolean }}
- */
-
 // ●● Standard Payout Structures ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 export const PAYOUT_STRUCTURES = {
@@ -417,14 +423,15 @@ export const PAYOUT_STRUCTURES = {
         if (players <= 9) return [pool * 0.5, pool * 0.3, pool * 0.2];
         if (players <= 18) return [pool * 0.4, pool * 0.25, pool * 0.15, pool * 0.1, pool * 0.05, pool * 0.05];
         const paid = Math.max(3, Math.floor(players * 0.15));
-        const payouts = [];
-        let remaining = pool;
+        const rawPayouts = [];
+        let remaining = 1;
         for (let i = 0; i < paid; i++) {
             const share = remaining * 0.3;
-            payouts.push(share);
+            rawPayouts.push(share);
             remaining -= share;
         }
-        return payouts;
+        const rawSum = rawPayouts.reduce((a, b) => a + b, 0) || 1;
+        return rawPayouts.map((share) => (share / rawSum) * pool);
     },
     satellite: (buyIn, players, seats) => {
         const seatValue = (buyIn * players) / seats;

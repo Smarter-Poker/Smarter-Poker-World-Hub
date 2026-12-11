@@ -474,6 +474,7 @@ test('/api/admin/trivia-pool-curate attaches qualityAudit & isThinCategory and h
 
     const { module } = loadSurface('pages/api/admin/trivia-pool-curate.js', {
         mocks: {
+            '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
             '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
             '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => authResult },

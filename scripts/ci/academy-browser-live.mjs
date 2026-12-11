@@ -2,13 +2,23 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { chromium, devices } from 'playwright';
 import { readDeploymentIdentity } from '../training-phase6-production-delivery-attestation.mjs';
+import { ACADEMY_QA_PURPOSE, assertIsolatedAcademyLearnerId } from './academy-qa-learner.mjs';
 
-export async function verifyLiveAcademy({ origin, expectedSha, state, output, auditUserId, full = false }) {
+// Every lesson, attempt, lab run and reward written here belongs to the
+// isolated qualification learner (academy-qa-learner.mjs), never a person.
+export async function verifyLiveAcademy({ origin, expectedSha, state, output, auditUserId, learner = null, full = false }) {
+  assertIsolatedAcademyLearnerId(auditUserId);
+  if (!learner || learner.fixture !== 'academy-qualification' || learner.userId !== auditUserId) {
+    throw new Error('Academy verification requires the isolated qualification learner');
+  }
   const base = 'https://smarter.poker';
   const verifyIdentity = () => readDeploymentIdentity(base, expectedSha, { expectedDeploymentOrigin: origin });
   const deployment = await verifyIdentity();
   const browser = await chromium.launch();
-  const report = { expectedSha, deployment, checks: [], browserFailures: [], status: 'incomplete' };
+  // The learner's evidence is kept apart from any person's: its id, purpose and
+  // its own reward ledger (read back at the end) are named in the receipt.
+  const report = { expectedSha, deployment, learner: { purpose: ACADEMY_QA_PURPOSE, userId: auditUserId },
+    checks: [], browserFailures: [], status: 'incomplete' };
   const saveEvidence = () => writeFile(output, JSON.stringify(report, null, 2));
   try {
     for (const width of [390, 1280]) {
@@ -29,6 +39,9 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
           if (event?.eventType === 'lesson_view') receivedLessonViews.add(event.lessonId);
         }
         if (response.status() < 400) return;
+        // The operator explicitly verifies the denial and the reachable recovery link.
+        if (full && mobile && response.status() === 409 && pathname === '/api/training/academy/assessment' &&
+            new URL(response.url()).searchParams.get('type') === 'course_testout') return;
         const type = response.request().resourceType();
         if (pathname.startsWith('/api/training/academy/') || ['script', 'stylesheet', 'image', 'document'].includes(type)) {
           report.browserFailures.push({ width, page: new URL(page.url()).pathname, path: pathname, status: response.status() });
@@ -52,6 +65,8 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         report.persistedLessonCompletions = ids.length;
       }
       const activate = locator => mobile ? locator.tap() : locator.click();
+      const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
+      await activate(page.getByRole('link', { name: 'Try A Sample Hand', exact: true }));
       const deal = page.getByRole('region', { name: 'An Illustrated Hold’em Hand' });
       for (const [action, cards] of [['Deal The Flop', 3], ['Deal The Turn', 4], ['Deal The River', 5]]) {
         await activate(deal.getByRole('button', { name: action, exact: true }));
@@ -62,14 +77,19 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       await deal.getByText(/your pair of queens beats king-high/i).waitFor();
       await activate(deal.getByRole('button', { name: 'Deal Again' }));
       await deal.getByRole('group', { name: /^0 shared cards$/i }).waitFor();
-      const academyNav = page.getByRole('navigation', { name: 'Poker Academy', exact: true });
-      await activate(academyNav.locator('summary').filter({ hasText: /^More Academy$/i }));
-      await activate(academyNav.getByRole('link', { name: 'Practice Table' }));
+      await activate(academyNav.getByRole('link', { name: 'Videos', exact: true }));
+      const videoLibrary = page.locator('section#video-library');
+      await videoLibrary.waitFor();
+      assert.ok(await videoLibrary.isVisible(), 'section#video-library must be visible on /hub/poker-academy');
+      assert.equal(await videoLibrary.getByRole('button', { name: /Watch Club Arena Guide/i }).count(), 52);
+      await activate(academyNav.getByRole('link', { name: 'Practice', exact: true }));
+      await activate(page.locator('main a[href="/hub/training/academy/felt-lab"]').first());
       await page.getByRole('heading', { name: 'Your Turn' }).waitFor();
       await page.locator('[data-arena-hero-cards]').waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
       // The study tools read the signed-in account, and a practice pack opens on the shared table.
       await page.goto(base + '/hub/training/academy', { waitUntil: 'domcontentloaded' });
+      await activate(academyNav.getByRole('link', { name: 'My Study', exact: true }));
       await activate(page.locator('summary').filter({ hasText: 'Review & Warm Up' }).first());
       await page.getByText('Mastery Freshness', { exact: false }).first().waitFor();
       await page.goto(base + '/hub/training/academy/felt-lab?pack=bubble', { waitUntil: 'domcontentloaded' });
@@ -132,6 +152,7 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         lessonCount: 100,
         flopDealt: true,
         showdownAndReplay: true,
+        videoLibrarySection: true,
         practiceTable: true,
         masteryRadar: true,
         practicePack: true,
@@ -142,13 +163,14 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
       if (full && mobile) {
         const { auditAcademyAssessments } = await import('../qa/academy-mobile-assessments.mjs');
         const { verifyAcademyFeltMobile } = await import('../verify-academy-felt-mobile.mjs');
-        const { auditAcademyLessons } = await import('./academy-mobile-lessons.mjs');
+        const { verifyLessonCoverage } = await import('./academy-mobile-lessons.mjs');
         const { auditFirstTablePath } = await import('./academy-first-table-live.mjs');
         const options = { page, baseURL: base, report, auditUserId, saveEvidence, receivedLessonViews };
-        // Completing phase exams through the learner UI unlocks the gated lesson readers.
+        // Read each course in order, qualify its quiz, then qualify the chapter exam.
         report.tasks = {};
         for (const [name, run] of Object.entries({
-          assessments: auditAcademyAssessments, lessons: auditAcademyLessons, felt: verifyAcademyFeltMobile, firstTable: auditFirstTablePath,
+          assessments: auditAcademyAssessments, lessons: () => verifyLessonCoverage(report.lessons),
+          felt: verifyAcademyFeltMobile, firstTable: auditFirstTablePath,
         })) {
           report.tasks[name] = 'running';
           await saveEvidence();
@@ -165,6 +187,18 @@ export async function verifyLiveAcademy({ origin, expectedSha, state, output, au
         const missing = lessons.filter(lesson => !receivedLessonViews.has(lesson.id)).map(lesson => lesson.id);
         report.telemetry = { acceptedLessonViews: lessons.length - missing.length, missing };
         assert.equal(report.telemetry.acceptedLessonViews, 100, 'Server must accept a view for each lesson');
+      }
+      if (mobile) {
+        // Read-only: the learner's own reward ledger, recorded as its evidence.
+        const rewards = await page.evaluate(async () => {
+          const token = JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || '';
+          const res = await fetch('/api/training/academy/rewards', { headers: { Authorization: `Bearer ${token}` } });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        });
+        assert.equal(rewards.status, 200);
+        assert.equal(rewards.body?.userId, auditUserId, 'reward evidence must belong to the isolated learner');
+        report.learner.rewards = { earnedCount: rewards.body.earnedCount, paidDiamonds: rewards.body.paidDiamonds,
+          owedDiamonds: rewards.body.owedDiamonds, ledgerComplete: rewards.body.ledgerComplete };
       }
       await context.close();
     }

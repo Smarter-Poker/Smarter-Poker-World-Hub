@@ -902,6 +902,18 @@ async function handler(req, res) {
           ? decodedSeriesData.filter((series) => seriesBelongsToVenue(series, venueRow))
           : [];
       }
+      const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
+      const stateFilter = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
+      const minGtdRaw = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
+      if (stateFilter && /^[A-Z]{2}$/.test(stateFilter)) {
+        decodedSeriesData = decodedSeriesData.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
+      }
+      if (Number.isFinite(minGtdRaw) && minGtdRaw > 0) {
+        decodedSeriesData = decodedSeriesData.filter((s) => {
+          const g = Number(s.main_event_guaranteed || s.total_guaranteed || 0);
+          return Number.isFinite(g) && g >= minGtdRaw;
+        });
+      }
       const total = decodedSeriesData.length;
       let limited = decodedSeriesData.slice(0, parsedLimit);
       if (seriesSource === 'database') {
@@ -985,18 +997,6 @@ async function handler(req, res) {
         degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
       );
       res.setHeader('Vary', 'Accept-Encoding');
-      const compactMode = String(Array.isArray(req.query?.compact) ? req.query.compact[0] : (req.query?.compact || '')) === '1';
-      const stateFilter = String(Array.isArray(req.query?.state) ? req.query.state[0] : (req.query?.state || '')).trim().toUpperCase();
-      const minGtdRaw = Number(Array.isArray(req.query?.minGuaranteed) ? req.query.minGuaranteed[0] : req.query?.minGuaranteed);
-      if (stateFilter && /^[A-Z]{2}$/.test(stateFilter)) {
-        limited = limited.filter((s) => String(s.state || '').trim().toUpperCase() === stateFilter);
-      }
-      if (Number.isFinite(minGtdRaw) && minGtdRaw > 0) {
-        limited = limited.filter((s) => {
-          const g = Number(s.main_event_guaranteed || s.total_guaranteed || 0);
-          return Number.isFinite(g) && g >= minGtdRaw;
-        });
-      }
       if (compactMode) {
         limited = limited.map((s) => ({
           id: s.id,

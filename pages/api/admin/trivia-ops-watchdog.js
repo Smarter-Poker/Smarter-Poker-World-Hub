@@ -9,6 +9,7 @@
  * 401 when unauthenticated, 503 if service-role credentials are missing).
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -64,7 +65,7 @@ async function resolveAdminAccess(req, supabase) {
     }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     try {
         if (req.method !== 'GET') {
             res.setHeader('Allow', 'GET');
@@ -291,3 +292,7 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+// adminSession 'handler': this route authorises its own callers. resolveAdminAccess: platform admin, trivia operator or the machine secret.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

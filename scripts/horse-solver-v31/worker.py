@@ -234,6 +234,15 @@ def mark_invalid(heartbeat: WorkerHeartbeat) -> None:
 
 def complete_checkpoint_matches(node: dict[str, Any], scenario: dict[str, Any], target: dict[str, Any], *, icm_model: dict[str, Any] | None = None, icm_model_checksum: str | None = None) -> bool:
     try:
+        from contract import validate_recorded_table_source, RECORDED_SCENARIO_FIELDS, RECORDED_LINE_PROOF_SCHEMA
+        recorded = validate_recorded_table_source(scenario, icm_model=icm_model, require_icm_model=True)
+        proof = node.get("line_proof")
+        if recorded is not None:
+            keys = {"schema", "manifest_checksum", "hero_solver_player", "preflop_aggressor_solver_player", "root_pot_chips", "effective_stack_chips", "chips_per_bb"} | RECORDED_SCENARIO_FIELDS
+            if not isinstance(proof, dict) or set(proof) != keys or proof.get("schema") != RECORDED_LINE_PROOF_SCHEMA or any(proof.get(key) != value for key, value in recorded.items()):
+                return False
+        elif isinstance(proof, dict) and (proof.get("schema") == RECORDED_LINE_PROOF_SCHEMA or RECORDED_SCENARIO_FIELDS.intersection(proof)):
+            return False
         if node.get("complete_public_state") != complete_node_state(scenario, target, icm_model=icm_model, icm_model_checksum=icm_model_checksum):
             return False
         ranges = node.get("solver_ranges")

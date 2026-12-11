@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
+import './vercel-build-tests-isolated-from-prod-env.law.test.mjs';
 import './reels-seo.test.mjs';
 import './messenger-reactions-shape.test.mjs';
+import './messenger-friends-hardening.test.mjs';
 import './club-arena-hud-training-games-stay-real.test.mjs';
 import './pnm-event-and-room-schema.law.test.mjs';
 import './pnm-intent-landing-pages.law.test.mjs';
@@ -64,6 +66,15 @@ import './first-touch-attribution.test.mjs';
 import './growth-reddit-referral.test.mjs';
 import './founder-linkedin-is-linked.test.mjs';
 import './public-venue-privacy.test.mjs';
+// 2026-12-10 (WH-D1 route audit): the routes the first security review did not reach.
+// Erasing your own account needs fresh proof on both erase routes, not a bearer token alone.
+import './account-erasure-needs-fresh-proof.test.mjs';
+// The AI venue routes withhold an unverified home listing's address and phone; search text cannot extend a filter.
+import './ai-venue-routes-withhold-unverified-listing-details.test.mjs';
+// Support mail carries no caller markup; "account ids" placed in a filter are account ids.
+import './support-mail-and-account-id-inputs-are-plain-values.test.mjs';
+// Twelve more routes judge their shared secret in constant time.
+import './route-secrets-are-judged-in-constant-time.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
 import './pnm-backend-hardening.law.test.mjs';
 import './pnm-frontend-wiring-hardening.law.test.mjs';
@@ -75,6 +86,11 @@ import './pnm-r6-complete-hardening.law.test.mjs';
 import './pnm-phase2-every-page-hardening.law.test.mjs';
 import './pnm-phase3-speed-search-ux-hardening.law.test.mjs';
 import './pnm-phase4-forensic-hardening-and-ui.law.test.mjs';
+import './pnm-phase5-complete-upgrades.law.test.mjs';
+import './pnm-phase6-complete-upgrades.law.test.mjs';
+import './pnm-phase7-forensic-hardening.law.test.mjs';
+import './pnm-phase8-complete-platform.law.test.mjs';
+import './pnm-phase9-complete-platform.law.test.mjs';
 import './pnm-borrowed-contact-guard.test.mjs';
 import './aeo-deep-dive-optimizations.test.mjs';
 import './aeo-phase3-features.test.mjs';
@@ -163,6 +179,7 @@ import './vercel-json-is-deployable.law.test.mjs';
 import './shared-game-links.test.mjs';
 import './vercel-build-hardening.law.test.mjs';
 import './pg17-parallel-and-build-parity.law.test.mjs';
+import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -684,6 +701,18 @@ import './push-health-alert-positive-evidence.test.mjs';
 import './push-delivery-receipt-route.test.mjs';
 import './push-worker-device-receipt.test.mjs';
 
+// 2026-12-10 (lane WH-D3): a route wrapped with withAdminSecondFactor is
+// admin-only unless it is on the pinned list of staff routes; every wrapped
+// route is run to show its legitimate callers still get in.
+import './admin-wrapper-requires-the-admin-role.law.test.mjs';
+// Unknown is refused (503) and identity comes from the verified token.
+import './unknown-is-refused-and-identity-comes-from-the-token.test.mjs';
+// 2026-12-10 (lane WH-D5): funding a club has the mint's single-operation
+// ceiling; the admin load test only targets this deployment; the one-time
+// content cleanup route is retired; no chat line is written at, or read back
+// from, an anonymous table.
+import './operator-console-bounds-and-anonymous-table-chat.test.mjs';
+
 // Four venue page actions that were wired to nothing: the review deep link, the
 // two forms that failed silently, and the hero that hotlinked a casino.
 import './venue-page-actions-reach-the-person.test.mjs';
@@ -758,6 +787,9 @@ import './hand-clip-mode-row-migration.test.mjs';
 import './hand-clip-render-lib.test.mjs';
 import './render-hand-clips-cron.test.mjs';
 import './hand-clip-config.test.mjs';
+// 2026-12-10: the route's real browser launch and one real clip (opt-in:
+// HAND_CLIP_REAL_RENDER=1; the default run only loads the driver).
+import './hand-clip-real-render.test.mjs';
 // Phase 8 video learning: approved-only semantic/full-text search, owner-only
 // study continuity, and service-owned bot-resistant organic measurement.
 import './video-learning-discovery-phase8-migration.test.mjs';
@@ -888,10 +920,19 @@ const REQUIRED_TEST_FILES = [
     '__tests__/newsletter-forensic-pass-hardening.law.test.mjs',
     '__tests__/weekly-wire-v5-ecosystem-suite.law.test.mjs',
     '__tests__/smarter-poker-magazine.law.test.mjs',
+    '__tests__/magazine-editorial-gate.law.test.mjs',
+    '__tests__/magazine-promised-items.law.test.mjs',
     '__tests__/magazine-reader-and-preview.law.test.mjs',
     '__tests__/magazine-vault-plate.law.test.mjs',
+    '__tests__/magazine-reader-accessibility.law.test.mjs',
     '__tests__/magazine-layout-pass3.law.test.mjs',
+    '__tests__/magazine-pdf-photos.law.test.mjs',
     '__tests__/magazine-layout-pass4.law.test.mjs',
+    '__tests__/magazine-benchmark-rules.law.test.mjs',
+    '__tests__/magazine-screen-images.law.test.mjs',
+    '__tests__/magazine-house-sections.law.test.mjs',
+    '__tests__/magazine-critical-css.law.test.mjs',
+    '__tests__/merge-check-names-the-pr-head.law.test.mjs',
     '__tests__/api-routes-never-trace-static-pages.law.test.mjs',
     '__tests__/module-parse-and-bindings.law.test.mjs',
     '__tests__/sitemap-indexing-hygiene-20261203.law.test.mjs',
@@ -1011,6 +1052,13 @@ import './world-hub-connection-hardening.test.mjs';
 import './twilio-status-webhook.test.mjs';
 import './sms-carrier-refused-numbers.test.mjs';
 import './digest-shows-the-fix.test.mjs';
+import './digest-commander-failed-saves.test.mjs';
+import './digest-commander-room-health.test.mjs';
+import './commander-email-relay.test.mjs';
+import './commander-billing.test.mjs';
+import './live-floor-never-shows-stale-play.test.mjs';
+import './player-hub-signed-out-no-waitlist-call.test.mjs';
+import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
@@ -1065,11 +1113,28 @@ import './trivia-wave5-resilience-haptics-laws.test.mjs';
 import './trivia-visual-polish-laws.test.mjs';
 import './newsletter-zero-broken-links-and-images.law.test.mjs';
 import './smarter-poker-magazine.law.test.mjs';
+// Magazine pass 5 (2026-12-10): editorial gate for pull quotes, captions, cover lines and contents deks.
+import './magazine-editorial-gate.law.test.mjs';
+// Magazine pass 5 (2026-12-10): a page prints every item its headline promises.
+import './magazine-promised-items.law.test.mjs';
 // Magazine pass 3 (2026-12-03): reader view and draft privacy, real photos over plates, page copyfit.
 import './magazine-reader-and-preview.law.test.mjs';
 import './magazine-vault-plate.law.test.mjs';
+// Magazine pass 5 (2026-12-10): reader accessibility (skip link, live spread label, focus ring, reduced motion).
+import './magazine-reader-accessibility.law.test.mjs';
 import './magazine-layout-pass3.law.test.mjs';
+// Magazine pass 5 (2026-12-10): the PDF prints page photos at their own shape and ends copy on whole sentences.
+import './magazine-pdf-photos.law.test.mjs';
 import './magazine-layout-pass4.law.test.mjs';
+import './magazine-benchmark-rules.law.test.mjs';
+// Magazine pass 5 (2026-12-10): photos served as resized modern files, cover first.
+import './magazine-screen-images.law.test.mjs';
+// Magazine pass 6 (2026-12-10): Feature Spotlight, Hand Of The Month and New On Smarter.Poker in every issue.
+import './magazine-house-sections.law.test.mjs';
+// Magazine phone speed (2026-12-10): magazine routes inline only the CSS they use.
+import './magazine-critical-css.law.test.mjs';
+// CI (2026-12-10): simulated-merge checks name the PR head sha, not FETCH_HEAD (main).
+import './merge-check-names-the-pr-head.law.test.mjs';
 import './newsletter-end-to-end-wiring-and-ops.law.test.mjs';
 import './weekly-wire-v4-enhancements.law.test.mjs';
 import './newsletter-forensic-pass-hardening.law.test.mjs';
@@ -1119,6 +1184,13 @@ import './trivia-question-bank-cleanup-migration.test.mjs';
 import './trivia-phase6-poker-truth-and-ux.test.mjs';
 import './trivia-phase7-master-enhancements.test.mjs';
 import './trivia-nightly-autoplay.test.mjs';
+import './trivia-nightly-noshow-safety-net.test.mjs';
+import './trivia-nightly-entered-alert-prompt.test.mjs';
+import './trivia-email-reminder-and-digest.test.mjs';
+import './trivia-nightly-fair-horse-field.test.mjs';
+import './trivia-live-player-proof.test.mjs';
+import './trivia-nightly-retention-screens.test.mjs';
+import './trivia-daily-seat-ticket.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
 import './trivia-verified-math-questions.test.mjs';
 import './trivia-verified-math-refill.test.mjs';
@@ -1249,6 +1321,7 @@ import './training-pko-bounty-charts.test.mjs';
 import './training-hardening-invariants.law.test.mjs';
 import './pio-v31-spot-reader.test.mjs';
 import './training-pio-v31-serving.test.mjs';
+import './training-pio-recorded-source.test.mjs';
 import './training-folded-cards-guard.test.mjs';
 // 2026-12-01: gto_scenarios is filled only from pure cells of solved push/fold
 // charts (source chart-solved-spot-v1), checked by an independent text-reading verifier.
@@ -1309,6 +1382,156 @@ import './forensic-seo-cls-heading-ui-20261205.law.test.mjs';
 import './international-phone-verification.test.mjs';
 // 2026-12-03: Wave G Trivia master upgrade laws (edge cache, jitter, 30 SEO quizzes, embeds, feeds, 4-color deck, ghosts, leak profile, admin reports & preflight).
 import './trivia-wave-g-master-upgrade-laws-20261203.test.mjs';
+// 2026-12-06: Scraper fleet runtime markers, pagination, API contract & UI hardening laws.
+import './poker-near-me-scraper-fleet-hardening.law.test.mjs';
+// 2026-12-06: World Hub hidden-tab polling guards, 15s live-club Realtime throttling, single-mount seat read, and social-media channel hygiene.
+import './hub-background-polling-and-channels.test.mjs';
+import './phase2-egress-pooling-resume.test.mjs';
+import './phase4-pooling-and-cdn-egress.test.mjs';
+import './phase3-cdn-and-storage-egress.test.mjs';
+// 2026-12-06: Reddit ad landing at /start. The page, quiz, and short signup stay off every other route.
+import './reddit-start-landing.test.mjs';
+// 2026-12-06: Batched git cat-file --batch vercelignore parity speed/accuracy and crash triage/symbolication/canary guards.
+import './check-vercelignore-parity-batch.test.mjs';
+import './crash-triage-enrichment.test.mjs';
+// 2026-12-07: GSC Dec 7 4xx/404 video watch & literal [param] redirects, Markdown canonical Link headers,
+// geo-block crawler/Academy allowlists, and Zero-To-Hero Poker Academy SEO/GEO/AEO publication laws.
+import './gsc-dec7-4xx-404-and-poker-academy-seo-geo-aeo.law.test.mjs';
+// 2026-12-07: 22-item 4-wave GSC zero-warning VideoObject/Dataset/Series fortress, 20-course AEO,
+// 52 .es.vtt Spanish tracks, 143-term Bilingual Lingo Hub, 1,500-page link mesh, AI tool API, compare, embed & viral bridges.
+import './world-hub-22wave-academy-gsc-fortress.law.test.mjs';
+// 2026-12-07: Phase 9 vanity 308 redirects, compare .md mirror, slim trilingual Lingo Hub with audio pronunciation,
+// Felt Lab AEO/FAQ/Speakable, 5-spot embed widget, Hub edge caching & AI feed parity fortress.
+import './world-hub-phase9-academy-cwv-ai-fortress.law.test.mjs';
+// 2026-12-07: Phase 10 Vercel Hub edge Cache-Control overrides, slim Lingo SSR, Exam noindex,
+// literal Embed Spot labels & HTTP Link Markdown alternate headers fortress.
+import './world-hub-phase10-cwv-edge-academy-fortress.law.test.mjs';
+// 2026-12-08: Phase 11 high-contrast Google SERP favicon + 2027 Tournament Series Schedule hubs fortress.
+import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
+// 2026-12-11: Phase 12 permanent 308 redirect for retired/blocked YouTube watch URLs (eliminates GSC 404 validation failures).
+import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
+// 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
+import './trivia-nightly-start-batch-fill.law.test.mjs';
+// 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
+// rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
+import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
+// 2026-12-08: the OWASP ZAP build gate keeps its three outcomes (clean, High alert, could not tell).
+import './zap-gate.test.mjs';
+import './club-arena-retired-chip-routes.test.mjs';
+import './club-arena-cashout-history-scope.test.mjs';
+import './social-pages-owner-editable-columns.test.mjs';
+import './link-preview-refuses-internal-addresses.test.mjs';
+import './internal-ssr-token-is-not-the-service-key.test.mjs';
+import './geeves-shared-cache-and-conversation-ownership.test.mjs';
+import './shared-device-account-state.test.mjs';
+import './admin-second-factor.test.mjs';
+import './platform-admin-second-factor-everywhere.test.mjs';
+import './admin-routes-verify-the-second-factor.law.test.mjs';
+import './internal-routes-need-a-real-credential.test.mjs';
+// 2026-12-08 security review, accounts lane: a staff position is linked only on a mailbox-proven email.
+import './staff-link-requires-a-mailbox-proven-email.test.mjs';
+// 2026-12-08: the text second factor is bound to its number; moving it needs the current factor.
+import './second-factor-phone-change-needs-the-current-factor.test.mjs';
+// 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
+import './sms-code-limits-survive-code-replacement.test.mjs';
+// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Prelude only.
+import './sms-send-guard-refuses-pumping.test.mjs';
+// 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
+import './supabase-secret-key-is-per-app.test.mjs';
+// 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
+import './staff-claim-codes-lock-and-redeem-once.test.mjs';
+// 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased
+// (browser reads hand_history_for_viewer; service-role routes pass rows through the viewer rule).
+import './anonymous-hands-reach-players-aliased.test.mjs';
+import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
+// 2026-12-08 security review F5.10: messenger attachments are stored as paths and shown through signed URLs.
+import './messenger-media-is-signed-not-public.test.mjs';
+import './caller-owned-routes-act-as-the-caller.test.mjs';
+import './browser-uploads-stay-in-the-uploaders-folder.test.mjs';
+// 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
+import './store-gates-need-a-mailbox-proven-email.test.mjs';
+// 2026-12-08 (W3H): a password change mails the account's own address.
+import './password-change-tells-the-account-address.test.mjs';
+import './second-factor-proof-epoch-voids-older-proofs.test.mjs';
+// 2026-12-08 (W3H): credentialed CORS only for origins we own (no registrable vercel.app pattern, no prod localhost).
+import './cors-allows-only-origins-we-own.test.mjs';
+// 2026-12-08 (W3H): shared secrets are header only and compared in constant time (cron, venue trigger, lobby images).
+import './shared-secrets-are-header-only-and-constant-time.test.mjs';
+// 2026-12-09 (W5H): GET /api/social/pages gives the owner view only to the verified owner and no owner id to anyone else.
+import './social-pages-get-hides-the-owner-from-strangers.test.mjs';
+// 2026-12-09 (W5H): the messenger link preview uses the resolved-address SSRF guard on every hop.
+import './messenger-link-preview-refuses-internal-addresses.test.mjs';
+// 2026-12-09 (W5H): admin load-test, security-audit and emergency-cleanup compare their secret in constant time.
+import './admin-route-secrets-are-constant-time.test.mjs';
+// 2026-12-09 (W5H): the second-factor cookies are signed with MFA_SESSION_SECRET only, never a fallback key.
+// 2026-12-09 (W5H): a texted code is matched on the number AND the account that asked for it.
+import './sms-codes-belong-to-the-account-that-asked.test.mjs';
+// 2026-12-09 (W5H): the selection rule of the reviewed pre-#3794 reddit-start email backfill.
+import './reddit-start-unproven-email-backfill-selection.test.mjs';
+// 2026-12-10 (WH-D2 route audit, n to z): the central reward door pays only the action it verifies itself.
+import './rewards-claim-pays-only-what-it-verifies.test.mjs';
+// 2026-12-10 (WH-D2): no signed-in account can create or close a table, or place one in a club, through the legacy engine routes.
+import './engine-table-writes-are-retired.test.mjs';
+// 2026-12-10 (WH-D2): the article proxy sandboxes every content type that can run script.
+import './proxy-sandboxes-active-content.test.mjs';
+// 2026-12-10 (WH-D2): the indexing webhook needs its secret on every deployment and submits only this site's URLs.
+import './indexing-webhook-needs-its-secret-on-every-deployment.test.mjs';
+// 2026-12-10 (WH-D2): Open Graph cards fetch a logo only from the platform's image hosts.
+import './og-cards-fetch-only-platform-image-hosts.test.mjs';
+// 2026-12-10 (WH-D2): the shared video analysis row cannot be replaced or steered by a signed-in caller.
+import './video-analysis-shared-cache-is-not-caller-writable.test.mjs';
+// 2026-12-10 (WH-D4 route audit, poker, training, promo): an operator write outside /api/admin and /api/horses needs the operator second factor.
+import './operator-writes-outside-the-console-need-the-second-factor.test.mjs';
+// 2026-12-10 (WH-D4): the five routes that pay a social reward ask for a proven mailbox, not account age alone.
+import './social-rewards-need-a-mailbox-proven-email.test.mjs';
+// 2026-12-10 (WH-D4): a promo code never pays more accounts than max_uses, and a VIP grant never shortens a membership.
+import './promo-code-cap-and-vip-date-hold-under-concurrency.test.mjs';
+// 2026-12-10 (WH-D4): three more machine secrets are compared in constant time.
+import './machine-secrets-are-compared-in-constant-time-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): public live game and referral answers carry no account id and no withheld address.
+import './public-answers-do-not-carry-account-ids-wh-d4.test.mjs';
+// 2026-12-10 (WH-D4): the venue review reward is paid by the capped award function, once per venue.
+import './venue-review-reward-goes-through-the-capped-award-function.test.mjs';
+// 2026-12-10 (WH-D4): deleting a post removes only storage objects in the author's own folder.
+import './deleting-a-post-removes-only-the-authors-own-media.test.mjs';
+// 2026-12-10 (WH-D6): signed-out telemetry writes have a durable cap; live game reports, reviews and review votes are bounded; signed-out leaderboards carry no account ids.
+import './signed-out-writes-reports-votes-and-ids-are-bounded-wh-d6.test.mjs';
+// 2026-12-10 (WH-D6): table chat staff actions are bound to the table's own club, and history follows the database read rule.
+import './table-chat-staff-actions-are-bound-to-the-tables-club-wh-d6.test.mjs';
+// 2026-12-10 (WH-D6): signed-out check-in leaderboards and venue schedules carry no account ids.
+import './public-checkin-leaderboards-and-schedules-carry-no-account-ids-wh-d6.test.mjs';
+// 2026-12-10 (WH-D7): public leaderboards and home game listings carry no account ids; venue names match literally; drill packs, custom training game ids and runout lookups are bounded; the table chat Dealer name is plain text.
+import './public-leaderboards-like-filters-and-drill-pack-creators-wh-d7.test.mjs';
+// 2026-12-10 (WH-E1): a seated player's table chat line saves, read from table_seats and written as the caller under the database insert rules.
+import './table-chat-send-saves-a-seated-players-line-wh-e1.test.mjs';
+// 2026-12-10 (WH-E1): a scored Training attempt starts no higher than the player's unlocked level, before any snapshot is written.
+import './training-attempt-level-is-the-unlocked-level-wh-e1.test.mjs';
+// 2026-12-10 (WH-E2): the Lows the 12-10 route audits left open: one shared training health probe, no development cron bypass, page post media bounded, no player 'system' messages, ensure-profile email from the token, durable model cost caps, a bounded MCP stream, no anon key on scraper health, no study group owner ids, public reads rate limited.
+import './remaining-route-lows-are-closed-wh-e2.test.mjs';
+// 2026-12-10 (W1-E): model routes bounded: no anonymous club logo images, durable per-account caps on the hand reader, GTO panel and video analysis, bounded live help and avatar prompts, review moderation fenced as untrusted data, MCP rate limited and batches capped.
+import './model-routes-are-bounded-w1e.test.mjs';
+import './satellite-award-messenger-dispatch.test.mjs';
+// 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
+import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
+import './social-pages-viewer-comes-from-the-token.test.mjs';
+import './no-credential-literals-in-the-tree.law.test.mjs';
+// 2026-12-10 secret sweep: no Google API key literal in any tracked file, and
+// the messenger location share reads its map key from the environment.
+import './no-google-api-key-literals.law.test.mjs';
+// 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
+import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
+// 2026-12-10 (W2-B, ZAP mediums): script-src names inline scripts by hash, never
+// 'unsafe-inline'/'unsafe-eval'; '*' CORS only on listed public routes, none with credentials.
+import './inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs';
+import './cors-wildcards-are-public-and-credential-free.law.test.mjs';
+import './no-inline-event-handler-attributes.law.test.mjs';
+// 2026-12-10 (W3-C): service-role routes fail closed; session stats are bounded; portal hides DB errors.
+import './session-stats-are-bounded.test.mjs';
+import './proxied-apps-are-named-by-every-directive.test.mjs';
+import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
+import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
+import './world-hub-phase15-best-players-cluster.law.test.mjs';
 // 2026-12-05: Post-Wave-G 4-agent forensic hardening & UI craft laws (hooks crash, MFA bypass, leak profile/offline study/integrity/ghost schemas, 4-color propagation, Nightly OG DTO & XFO /embed scoping).
 import './trivia-forensic-hardening-laws-20261205.test.mjs';
 

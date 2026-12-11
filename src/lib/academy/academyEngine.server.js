@@ -5,7 +5,7 @@
  *   - Stripping answer keys before client delivery (blind grading boundary)
  *   - Grading placement, course quizzes, phase boss exams, capstone & warmups
  *   - Computing 5-Pillar Readiness scores, phase unlocks & current Day (1-30)
- *   - Advancing Leitner spaced-repetition review intervals (1d -> 3d -> 7d -> 14d)
+ *   - Advancing Leitner spaced-repetition review intervals (1d -> 7d -> 21d -> 60d)
  *   - Computing streaks & automatic 1-day Streak Shield protection
  *   - Generating stable, verifiable graduation certificate codes
  *
@@ -15,15 +15,20 @@
 
 import crypto from 'node:crypto';
 import {
+  ACADEMY_BONUS_REWARDS,
   ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
   ALL_LESSONS,
   CAPSTONE_EXAM,
   FIVE_PILLARS,
+  getCourseById,
   getLessonMetaById,
   getPhaseById,
 } from '../../content/academy/curriculum.js';
+import { course2LessonHref, getCourse2LessonMeta } from '../../content/academy/course2/course2Curriculum.mjs';
 import { getLessonContent } from '../../content/academy/lessonsIndex.js';
+import { getCourse2LessonContent } from '../../content/academy/course2/course2Lessons.mjs';
+import { buildLessonReaderPages, readerPageNarration } from '../../components/training/academy/lessonReaderPages.mjs';
 import { ACADEMY_LINGO } from '../../content/academy/lingo.js';
 import {
   hitByRiver,
@@ -32,13 +37,15 @@ import {
   requiredEquity,
   stackToPot,
 } from '../learn/pokerMath.js';
+import { DUEL_CODE_RE, normalizeDuelCode } from './duelContract.mjs';
+import { ACADEMY_TESTOUT_PASS_PCT } from './courseOrder.mjs';
+import { REVIEW_INTERVAL_DAYS } from './reviewSchedule.mjs';
 
-export const LEITNER_INTERVAL_DAYS = Object.freeze({
-  1: 1,
-  2: 3,
-  3: 7,
-  4: 14,
-});
+export { DUEL_CODE_RE, normalizeDuelCode };
+
+// Spaced review of missed questions and practice hands: a day, a week, three
+// weeks, two months (src/lib/academy/reviewSchedule.mjs, shared with the UI).
+export const LEITNER_INTERVAL_DAYS = REVIEW_INTERVAL_DAYS;
 
 export function chicagoDateString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -53,7 +60,7 @@ export function chicagoDateString(date = new Date()) {
  * Strip all grading secrets from a question before shipping it to the browser.
  * Enforces the Smarter.Poker blind-grading boundary.
  */
-export function sanitizeQuestionForClient(question) {
+export function sanitizeQuestionForClient(question, learnerId) {
   if (!question || typeof question !== 'object') return null;
   const options = Array.isArray(question.options)
     ? question.options.map((opt) => ({
@@ -61,14 +68,20 @@ export function sanitizeQuestionForClient(question) {
         label: String(opt.label || opt.text || ''),
       }))
     : [];
+  // Worked diagram captions and concept tags can contain the solution. The
+  // cards, stacks and wager remain visible; coaching is returned after grading.
+  const { caption: _solutionCaption, ...diagram } = question.visual || {};
+  const hasDiagram = Object.keys(diagram).some(key => key !== 'type');
+  const optionsForLearner = typeof learnerId === 'string' && learnerId.length
+    ? fisherYates(options, makePrng(`${learnerId}:${question.id}`))
+    : options;
   return {
     id: String(question.id),
+    versionId: question.versionId,
     prompt: String(question.prompt || ''),
     category: question.category || null,
-    conceptTag: question.conceptTag || null,
-    reviewLessonId: question.reviewLessonId || null,
-    visual: question.visual || null,
-    options,
+    visual: hasDiagram ? diagram : null,
+    options: optionsForLearner,
   };
 }
 
@@ -76,9 +89,9 @@ export function sanitizeQuestionForClient(question) {
  * Return the minimum passing percentage for a given assessment type.
  */
 export function passThresholdFor(assessmentType) {
-  if (assessmentType === 'course_quiz' || assessmentType === 'course_testout') {
-    return ACADEMY_PROVENANCE.coursePassPct;
-  }
+  if (assessmentType === 'course_quiz') return ACADEMY_PROVENANCE.coursePassPct;
+  // A test-out skips the course's lessons, so it asks for more than the quiz.
+  if (assessmentType === 'course_testout') return ACADEMY_TESTOUT_PASS_PCT;
   if (assessmentType === 'phase_exam') return ACADEMY_PROVENANCE.examPassPct;
   if (assessmentType === 'capstone') return ACADEMY_PROVENANCE.capstonePassPct;
   if (assessmentType === 'warmup') return 70;
@@ -186,6 +199,7 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
     if (isCorrect) correctCount += 1;
     results.push({
       questionId: q.id,
+      versionId: q.versionId,
       prompt: q.prompt,
       selectedOptionId,
       correctOptionId: q.correctOptionId,
@@ -217,6 +231,58 @@ export function gradeAssessment({ assessmentType, targetId, questions, submitted
   };
 }
 
+// The live table already has a UUID primary key. A per-draft ID is scoped
+// to its account, target and bank and can be safely replayed after a lost response.
+export function officialSubmissionReceiptId(userId, assessmentType, targetId, bankVersion, submissionId) {
+  const bytes = crypto.createHash('sha256').update(JSON.stringify([userId, assessmentType, targetId, bankVersion, submissionId])).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString('hex');
+  return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join('-');
+}
+
+
+export function matchesRecordedSelections(original, answers) {
+  if (!Array.isArray(original) || original.length !== answers.length) return false;
+  const submitted = new Map(answers.map(answer => [answer.questionId, answer]));
+  return original.every(row => {
+    const selected = submitted.get(row.questionId);
+    return selected && row.versionId === selected.versionId && row.selectedOptionId === selected.selectedOptionId;
+  });
+}
+
+/** Rebuild feedback from the delivered revision and its saved adjudication. */
+export function restoreRecordedAssessment({ assessmentType, targetId, questions, receipt }) {
+  const catalog = new Map(questions.map(question => [question.id, question]));
+  const entries = Array.isArray(receipt.submitted_answers) ? receipt.submitted_answers : [];
+  const results = entries.filter(entry => entry?.questionId && typeof entry.isCorrect === 'boolean').map(entry => {
+    const current = catalog.get(entry.questionId);
+    const exact = entry.versionId && entry.versionId === current?.versionId ? current : null;
+    const selectedOptionId = entry.selectedOptionId ?? null;
+    const options = entry.offeredOptions || exact?.options || (selectedOptionId
+      ? [{ id: selectedOptionId, label: `Recorded Choice ${String(selectedOptionId).toUpperCase()}` }] : []);
+    return {
+      questionId: entry.questionId,
+      versionId: entry.versionId || entry.questionId,
+      prompt: entry.prompt || exact?.prompt || `Recorded Question ${entry.questionId}`,
+      selectedOptionId,
+      correctOptionId: entry.correctOptionId || exact?.correctOptionId || null,
+      isCorrect: entry.isCorrect,
+      explanation: entry.explanation || exact?.explanation || '',
+      conceptTag: entry.conceptTag || exact?.conceptTag || 'recorded-assessment',
+      reviewLessonId: entry.reviewLessonId || exact?.reviewLessonId || null,
+      visual: entry.visual || exact?.visual || null,
+      options: options.map(option => ({ id: option.id, label: option.label || option.text || '' })),
+    };
+  });
+  return {
+    assessmentType, targetId, correctCount: results.filter(row => row.isCorrect).length,
+    totalCount: receipt.total_count, scorePct: receipt.score_pct,
+    passThreshold: passThresholdFor(assessmentType), passed: true,
+    conceptBreakdown: computeConceptBreakdown(results), results,
+  };
+}
+
 /**
  * Group graded assessment results by conceptTag so learners see an instant
  * per-concept accuracy scorecard with remedial lesson jump links.
@@ -245,7 +311,7 @@ export function computeConceptBreakdown(results = []) {
         accuracyPct: item.totalCount > 0 ? Math.round((item.correctCount / item.totalCount) * 100) : 0,
         courseHref: lessonMeta
           ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
-          : null,
+          : course2LessonHref(item.reviewLessonId),
       };
     })
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
@@ -417,11 +483,17 @@ export function computeNextRecommendedLesson({ completedLessonIds = new Set(), h
   return ALL_LESSONS[ALL_LESSONS.length - 1] || null;
 }
 
+export function chicagoCalendarYear(date = new Date()) {
+  return Number(chicagoDateString(date).slice(0, 4));
+}
+
 /**
  * Generate a deterministic-format, verifiable Graduation Certificate code
- * (e.g., SP-Z2H-2026-A9F4C2) using cryptographic randomness.
+ * (e.g., SP-Z2H-2026-A9F4C2) using cryptographic randomness in America/Chicago.
  */
-export function generateCertificateCode(year = new Date().getUTCFullYear()) {
+export function generateCertificateCode(yearOrDate = chicagoCalendarYear()) {
+  const year =
+    yearOrDate instanceof Date ? chicagoCalendarYear(yearOrDate) : yearOrDate;
   const token = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `SP-Z2H-${year}-${token}`;
 }
@@ -453,6 +525,31 @@ export function milestoneForPassedAssessment(assessmentType, targetId) {
     };
   }
   return null;
+}
+
+/**
+ * Bonus Diamond rewards earned by a passed assessment, in addition to any
+ * phase or capstone milestone. Each one is keyed by its course or exam so it
+ * can be paid once per target, ever.
+ */
+export function bonusRewardsForAssessment(assessmentType, targetId, graded) {
+  const rewards = [];
+  if (!graded?.passed) return rewards;
+  // A passed test-out counts as passing the course quiz. Both share one
+  // milestone key and one ledger reference, so the course pays once, ever.
+  if ((assessmentType === 'course_quiz' || assessmentType === 'course_testout') && getCourseById(targetId)) {
+    const r = ACADEMY_BONUS_REWARDS.courseComplete;
+    rewards.push({ actionKey: r.actionKey, milestoneKey: `${r.actionKey}:${targetId}`, badgeSlug: r.badgeSlug,
+      badgeName: r.label, diamonds: r.diamonds, targetId });
+  }
+  const examTarget = assessmentType === 'capstone' ? targetId === CAPSTONE_EXAM.id :
+    assessmentType === 'phase_exam' && ACADEMY_PHASES.some(p => p.examId === targetId);
+  if (examTarget && graded.totalCount > 0 && graded.correctCount === graded.totalCount) {
+    const r = ACADEMY_BONUS_REWARDS.perfectExam;
+    rewards.push({ actionKey: r.actionKey, milestoneKey: `${r.actionKey}:${targetId}`, badgeSlug: r.badgeSlug,
+      badgeName: r.label, diamonds: r.diamonds, targetId });
+  }
+  return rewards;
 }
 
 function escapeRegex(str) {
@@ -502,6 +599,58 @@ function findMatchingLingo(topicLower) {
       );
     }) || null
   );
+}
+
+/**
+ * The reader page a learner is asking about, built on the server from the
+ * lesson itself (never from text the browser sends): its title and its
+ * narration, the same words the page voice reads aloud.
+ */
+export function readerPageContext(lessonId, pageIndex) {
+  const index = pageIndex;
+  if (typeof lessonId !== 'string' || !Number.isInteger(index) || index < 0 || index > 200) return null;
+  const lesson = getLessonContent(lessonId) || getCourse2LessonContent(lessonId);
+  if (!lesson) return null;
+  const page = buildLessonReaderPages(lesson)[index];
+  // Teaching pages only: a check or quiz page's text would walk toward its answer.
+  if (!page || page.kind !== 'teaching') return null;
+  const text = readerPageNarration(page, 'en').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return { pageIndex: index, title: String(page.title || lesson.headline || '').trim(), text };
+}
+
+/** Up to `limit` glossary terms the page text uses, longest first. */
+function lingoTermsIn(textLower, limit = 2) {
+  const found = [];
+  for (const entry of SORTED_LINGO_FOR_MATCH) {
+    if (GENERIC_STREET_SLUGS.has(entry.slug)) continue;
+    const baseTerm = entry.term.replace(/\s*\([^)]*\)\s*/g, '').trim();
+    if (baseTerm.length >= 3 && matchesWholePhrase(textLower, baseTerm) && !found.some((f) => f.slug === entry.slug)) {
+      found.push(entry);
+      if (found.length >= limit) break;
+    }
+  }
+  return found;
+}
+
+/** A plain-words answer about one reader page. */
+export function buildPageAnswer(pageContext, phase = 1) {
+  const plain = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const sentences = (pageContext.text.match(/[^.!?]+[.!?]+/g) || [pageContext.text]).map((sentence) => sentence.trim())
+    .filter((sentence, i) => !(i === 0 && plain(sentence) === plain(pageContext.title)));
+  const gist = sentences.slice(0, 3).join(' ');
+  const terms = lingoTermsIn(pageContext.text.toLowerCase());
+  const glossary = terms.map((t) => `**${t.term}:** ${t.shortDef}`).join('\n');
+  return {
+    reply: `**This Page In Plain Words: ${pageContext.title}**\n${gist}` + (glossary ? `\n\n**Words On This Page:**\n${glossary}` : ''),
+    phaseGuard: `About page ${pageContext.pageIndex + 1} of this lesson · Phase ${phase} beginner level.`,
+    page: { index: pageContext.pageIndex, title: pageContext.title },
+    suggestedPrompts: [
+      'Explain this page like I am brand new',
+      'Give me an example hand for this page',
+      'What is the #1 beginner mistake here?',
+    ],
+  };
 }
 
 function classifyTopicDomain(topicLower) {
@@ -995,7 +1144,20 @@ function buildOneSentenceFollowUp({ topicDisplay, domain, matchedLingo, content,
  * like "co" inside "count" or generic words like "flop" hijacking math questions)
  * and live pokerMath.js calculations.
  */
-export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase }) {
+/**
+ * What kind of reply buildBeginnerAnswer gave, for the Ask About This Page
+ * question log: 'page' (the page in plain words), 'lesson_summary' (a general
+ * summary of the lesson), 'none' (nothing matched) or 'specific' (a handler
+ * that answers the question itself: a glossary term, a topic, a trap, a myth).
+ */
+export function answerKindFor(answer) {
+  if (!answer || typeof answer !== 'object') return 'none';
+  if (answer.answerKind === 'lesson_summary' || answer.answerKind === 'none') return answer.answerKind;
+  if (answer.page && Number.isInteger(answer.page.index)) return 'page';
+  return 'specific';
+}
+
+export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPhase, pageIndex }) {
   const rawQuestion = String(question || '').trim();
   const phase = Math.min(5, Math.max(1, Number(phaseNumber ?? currentPhase) || 1));
   const meta = lessonId ? getLessonMetaById(lessonId) : null;
@@ -1234,6 +1396,13 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
     };
   }
 
+  // 5z. Asked from a reader page ("Ask About This Page"): anything no specific
+  // handler above answered is about that page, so explain that page.
+  const pageContext = pageIndex === undefined || pageIndex === null ? null : readerPageContext(lessonId, pageIndex);
+  if (pageContext && !/mistake|trap|avoid|myth/.test(q)) {
+    return buildPageAnswer(pageContext, phase);
+  }
+
   // 6. Lesson-specific context fallback
   if (content) {
     if (/mistake|trap|avoid/.test(q) && content.beginnerTrap) {
@@ -1264,6 +1433,8 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
         (bullets ? `**Remember These 3 Things:**\n${bullets}\n\n` : '') +
         (content.proTip ? `**Pro Habit:** ${content.proTip}` : ''),
       phaseGuard: `Tailored to ${meta?.courseTitle || 'Academy Lesson'} · Phase ${phase}.`,
+      // A general lesson summary, not an answer to the question asked.
+      answerKind: 'lesson_summary',
       suggestedPrompts: [
         'What is the #1 beginner mistake to avoid here?',
         'Bust a common myth about this lesson',
@@ -1276,6 +1447,8 @@ export function buildBeginnerAnswer({ question, lessonId, phaseNumber, currentPh
     reply:
       `Great question! Focus on one habit at a time: know your best 5-card hand, respect your seat position, never open-limp, bet for value or as a smart semi-bluff, and judge yourself by decision quality - never a single river card. Tap any lesson or lingo word to go deeper!`,
     phaseGuard: `Jarvis Beginner Tutor · Phase ${phase} vocabulary mode.`,
+    // Nothing matched the question: the general habits reply.
+    answerKind: 'none',
     suggestedPrompts: [
       'Why does a Flush beat a Straight?',
       'Explain the One-Chip Rule in 10 seconds',
@@ -1370,9 +1543,10 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
     .slice(0, 3)
     .map((entry, idx) => {
       const lessonMeta = entry.reviewLessonId ? getLessonMetaById(entry.reviewLessonId) : null;
+      const course2Lesson = lessonMeta ? null : getCourse2LessonMeta(entry.reviewLessonId);
       const courseHref = lessonMeta
         ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?lesson=${lessonMeta.id}`
-        : '/hub/training/academy/phase-1/course-1-1';
+        : course2LessonHref(entry.reviewLessonId) || '/hub/training/academy/phase-1/course-1-1';
       const labId = labIdForConceptTag(entry.conceptTag, lessonMeta?.labId);
       const labHref = lessonMeta
         ? `/hub/training/academy/${lessonMeta.phaseId}/${lessonMeta.courseId}?tab=lab`
@@ -1384,7 +1558,7 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
         missCount: entry.missCount,
         activeVaultCount: entry.activeVaultCount,
         reviewLessonId: lessonMeta?.id || entry.reviewLessonId || null,
-        reviewLessonTitle: lessonMeta?.title || 'Review Core Concept',
+        reviewLessonTitle: lessonMeta?.title || course2Lesson?.title || 'Review Core Concept',
         courseNumber: lessonMeta?.courseNumber || null,
         courseTitle: lessonMeta?.courseTitle || null,
         courseHref,
@@ -1395,12 +1569,31 @@ export function computeBeginnerLeakRadar({ reviewQueueRows = [], attempts = [] }
 }
 
 /**
- * Summarize completed Interactive Lab & Felt Lab runs into personal-best records
- * and Tier 1-5 clearance state.
+ * Summarize completed Interactive Lab & Felt Lab runs into personal-best records,
+ * Tier 1-5 clearance state, and whether any lab was played today in America/Chicago.
  */
-export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
+export function summarizeAcademyLabRuns(labRuns = [], milestonesOrNow = [], maybeNow = undefined) {
+  let milestones = [];
+  let now = maybeNow;
+  if (Array.isArray(milestonesOrNow)) {
+    milestones = milestonesOrNow;
+  } else if (milestonesOrNow !== undefined && milestonesOrNow !== null) {
+    now = milestonesOrNow;
+  }
+
+  const parsedNow =
+    now instanceof Date
+      ? now
+      : now !== undefined && now !== null
+        ? new Date(now)
+        : new Date();
+  const todayChicago = Number.isNaN(parsedNow.getTime())
+    ? chicagoDateString(new Date())
+    : chicagoDateString(parsedNow);
+
   const bestByLab = {};
   const clearedTiers = new Set();
+  let labActiveToday = false;
 
   for (const run of labRuns || []) {
     const labId = String(run.lab_id || '').trim();
@@ -1409,6 +1602,18 @@ export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
     const total = Number(run.total_count || 0);
     const streak = Number(run.best_streak || 0);
     const tier = run.tier != null ? Number(run.tier) : null;
+
+    if (!labActiveToday && run.created_at) {
+      const rawCreated = String(run.created_at).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawCreated)) {
+        if (rawCreated === todayChicago) labActiveToday = true;
+      } else {
+        const createdDate = new Date(rawCreated);
+        if (!Number.isNaN(createdDate.getTime()) && chicagoDateString(createdDate) === todayChicago) {
+          labActiveToday = true;
+        }
+      }
+    }
 
     const prev = bestByLab[labId];
     if (
@@ -1440,6 +1645,7 @@ export function summarizeAcademyLabRuns(labRuns = [], milestones = []) {
 
   return {
     totalLabRuns: Array.isArray(labRuns) ? labRuns.length : 0,
+    labActiveToday: Boolean(labActiveToday),
     bestByLab,
     feltLabTiersCleared: [...clearedTiers].sort((a, b) => a - b),
     feltLabChampion: hasChampionMilestone || clearedTiers.has(5),

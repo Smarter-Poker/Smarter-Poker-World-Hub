@@ -1,6 +1,9 @@
 /**
- * EMAIL VERIFICATION FOR THE KINGFISH SIGNUP BONUS (Dan, 2026-12-02):
- * "they have to verify there phone number and email to qualify."
+ * EMAIL VERIFICATION (Dan, 2026-12-02), and since 2026-12-08 NOT A CONDITION
+ * OF ANY SIGNUP REWARD: "they get the chips and diamonds and vip for
+ * verifying there phone, not the email." The link only confirms the address;
+ * Club Arena migration 20261208223000 removed the email gate from the
+ * 25-chip door.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,4 +58,15 @@ test('phone verification sends the email link without being able to fail the ver
     assert.ok(src.includes('await sendEmailVerification({ userId: authedUserId, email: authedEmail })'));
     assert.ok(src.includes("profile.email_verified !== true"));
     assert.ok(src.includes('emailVerificationSent,'));
+});
+
+test('the email never tells a player the chips wait for the email (2026-12-08)', async () => {
+    const calls = [];
+    const send = async (m) => { calls.push(m); return { ok: true, id: 'x' }; };
+    await sendEmailVerification({ userId: U, email: 'a@b.co', nowMs: NOW, send, secret: S });
+    const all = calls[0].subject + calls[0].text + calls[0].html;
+    assert.doesNotMatch(all, /phone number and email are both verified/i);
+    assert.match(calls[0].text, /come from verifying your phone number, not this email/);
+    assert.match(calls[0].html, /come from verifying your phone number, not this email/);
+    assert.doesNotMatch(all, /\$\s?\d/);
 });

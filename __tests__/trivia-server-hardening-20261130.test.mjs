@@ -149,6 +149,7 @@ test('2. report-question: someone else\'s session is 403, a missing session is 4
                 }),
             },
             '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'u1' } }) },
+            '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
             '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
         },
@@ -403,7 +404,7 @@ test('6. the pool guard checks the v3 Daily roster snapshot, not trivia_question
     const guard = read('pages/api/cron/trivia-pool-guard.js');
     assert.doesNotMatch(guard, /\.eq\('daily_date'|trivia-grok-seed|rosterToday|ROSTER_TAG_PER_CATEGORY/);
     assert.match(guard, /const poolHealthy = below\.length === 0 && survivalReport\.meetsGuarantee && daily\.servable;/);
-    assert.match(guard, /const healthy = poolHealthy && phase3Healthy;/);
+    assert.match(guard, /const healthy = poolHealthy && phase3Healthy && stepsHealthy;/);
     assert.match(guard, /export const CATEGORY_DAILY_DEMAND = \{/, 'generate-trivia keeps importing the demand map');
 
     const { checkV3DailyRoster, DAILY_ROSTER_PROFILE_ID } = poolGuardSurface();
@@ -477,6 +478,7 @@ test('8. trivia-tournament-tick is retired in the cron-health monitor and can ne
                     },
                 }),
             },
+            '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
             '../../../src/lib/apiRateLimit': { rateLimit: async () => null },
             '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
             '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'admin' } }) },

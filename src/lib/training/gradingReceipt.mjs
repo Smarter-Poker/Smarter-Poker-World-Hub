@@ -6,11 +6,11 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-import { isAuthoredActionDrill, trainingActionPrompt } from './decisionCoaching.mjs';
 import { applyDifficultyToQuestion, normalizeTrainingDifficultyMode } from './difficultyQuestionContract.mjs';
 import { normalizeRngMode } from './rngDecisionContract.mjs';
 import { normalizeTrainingAttemptReceiptFields } from './sessionAttemptContract.mjs';
 import { isVerifiedSolverQuestion } from './solverDecisionEvidence.js';
+import { assertTrainingQuestionReviewed, TRAINING_QUESTION_REVIEW_REQUIRED } from './questionReviewGate.mjs';
 import {
   isDedicatedTrainingGradingReceiptSecret,
   TRAINING_GRADING_RECEIPT_EXAMPLE_SENTINEL,
@@ -260,11 +260,19 @@ function stripPrivateGradingData(value) {
  */
 export function toPublicTrainingQuestion(servedQuestion) {
   const blind = stripPrivateGradingData(servedQuestion);
-  // Historical cached action drills used a concept-question stem. Correct
-  // its public wording while leaving the immutable signed snapshot intact.
-  if (isAuthoredActionDrill(servedQuestion) && !servedQuestion.scenario.isSyncedHandDrill) {
-    blind.question = trainingActionPrompt(servedQuestion.scenario);
+  const key = servedQuestion?.solverPolicy?.key;
+  if (Array.isArray(key?.stackVector)) {
+    blind.scenario = {
+      ...blind.scenario,
+      bigBlindChips: key.blinds?.bigBlind,
+      bigBlindAnteChips: key.blinds?.bigBlindAnte,
+      stackVector: key.stackVector.map(({ seat, position, stackChips, stackBb, committedChips, active, allIn }) => ({
+        seat, position, stackChips, stackBb, committedChips, active, allIn,
+      })),
+    };
   }
+  // Wording is part of the individual review. Correct source content before
+  // approval; never rewrite a question after its signed review check.
   return blind;
 }
 
@@ -279,7 +287,7 @@ export function createTrainingSessionId() {
  * invent a roll, change difficulty, replay a different answer, or move the
  * question to another account/game.
  */
-export function prepareTrainingQuestionForDelivery({
+function prepareQuestionWithReview({
   canonicalQuestion,
   userId,
   gameId,
@@ -299,7 +307,7 @@ export function prepareTrainingQuestionForDelivery({
   secret,
   receiptId,
   rngRolls,
-}) {
+}, assertQuestionReviewed) {
   const normalizedDifficulty = normalizeTrainingDifficultyMode(difficultyMode);
   const servedQuestion = applyDifficultyToQuestion(canonicalQuestion, normalizedDifficulty);
   const questionId = String(servedQuestion?.id || '');
@@ -310,6 +318,7 @@ export function prepareTrainingQuestionForDelivery({
       500,
     );
   }
+  checkQuestionReview(assertQuestionReviewed, canonicalQuestion, servedQuestion, gameId);
 
   const attemptFields = normalizeTrainingAttemptReceiptFields({
     level,
@@ -461,7 +470,7 @@ export function verifyTrainingGradingReceiptEnvelope(receipt, {
   };
 }
 
-export function verifyTrainingGradingReceipt(receipt, {
+function verifyReceiptWithReview(receipt, {
   userId,
   gameId,
   questionId,
@@ -472,7 +481,7 @@ export function verifyTrainingGradingReceipt(receipt, {
   nowMs = Date.now(),
   secret,
   allowExpired = false,
-} = {}) {
+} = {}, assertQuestionReviewed) {
   const { payload, expired } = verifyTrainingGradingReceiptEnvelope(receipt, {
     userId,
     gameId,
@@ -486,6 +495,7 @@ export function verifyTrainingGradingReceipt(receipt, {
   });
 
   const servedQuestion = applyDifficultyToQuestion(canonicalQuestion, payload.difficultyMode);
+  checkQuestionReview(assertQuestionReviewed, canonicalQuestion, servedQuestion, payload.gameId);
   if (trainingQuestionDigest(servedQuestion) !== payload.questionDigest) {
     receiptFailure(
       'The canonical question changed after it was served. Load a fresh hand.',
@@ -494,6 +504,37 @@ export function verifyTrainingGradingReceipt(receipt, {
     );
   }
   return { payload, servedQuestion, expired };
+}
+
+function checkQuestionReview(check, canonical, served, gameId) {
+  try {
+    check(canonical, served, gameId);
+  } catch (error) {
+    if (error?.code === TRAINING_QUESTION_REVIEW_REQUIRED) {
+      receiptFailure(error.message, error.code, 422);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Bind trusted dependencies once. Isolated protocol tests can supply their
+ * fixture reviewer; request data cannot select or replace the runtime gate.
+ */
+export function createTrainingGradingReceiptService({ assertQuestionReviewed }) {
+  if (typeof assertQuestionReviewed !== 'function') throw new TypeError('A trusted question reviewer is required.');
+  return Object.freeze({
+    prepareTrainingQuestionForDelivery: (input) => prepareQuestionWithReview(input, assertQuestionReviewed),
+    verifyTrainingGradingReceipt: (receipt, input) => verifyReceiptWithReview(receipt, input, assertQuestionReviewed),
+  });
+}
+
+export function prepareTrainingQuestionForDelivery(input) {
+  return prepareQuestionWithReview(input, assertTrainingQuestionReviewed);
+}
+
+export function verifyTrainingGradingReceipt(receipt, input) {
+  return verifyReceiptWithReview(receipt, input, assertTrainingQuestionReviewed);
 }
 
 /**

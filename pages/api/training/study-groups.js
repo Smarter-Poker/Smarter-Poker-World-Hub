@@ -101,10 +101,11 @@ export default async function handler(req, res) {
         // A signed-out viewer sees the directory, never an account id: the
         // owner's raw user id is dropped and the viewer-specific membership
         // flags (joined, owned) are absent rather than false.
-        if (!user) {
-          delete listed.owner_id;
-          return listed;
-        }
+        // [2026-12-10, WH-E2] Nor does a signed-in viewer get the owner's
+        // account id: `owned` already says whether it is theirs, and no page
+        // reads owner_id.
+        delete listed.owner_id;
+        if (!user) return listed;
         return {
           ...listed,
           joined: joined.has(group.id),
@@ -118,6 +119,10 @@ export default async function handler(req, res) {
     const body = req.body || {};
     const name = clean(body.name, 80);
     if (name.length < 3) return res.status(400).json({ success: false, error: 'Group name must be at least 3 characters' });
+    const rawMaxMembers = body.maxMembers === undefined || body.maxMembers === null || body.maxMembers === '' ? 8 : Number(body.maxMembers);
+    if (!Number.isInteger(rawMaxMembers) || rawMaxMembers < 2 || rawMaxMembers > 20) {
+      return res.status(400).json({ success: false, error: 'maxMembers must be an integer between 2 and 20' });
+    }
     const { data, error } = await db().rpc('create_training_study_group', {
       p_owner_id: user.id,
       p_name: name,
@@ -127,7 +132,7 @@ export default async function handler(req, res) {
       p_focus: clean(body.focus, 160, 'Hand Review'),
       p_schedule: clean(body.schedule, 80, 'Flexible'),
       p_level: clean(body.level, 40, 'Any'),
-      p_max_members: Math.max(2, Math.min(20, Number(body.maxMembers) || 8)),
+      p_max_members: rawMaxMembers,
     });
     const group = Array.isArray(data) ? data[0] : data;
     if (error || !group) return res.status(500).json({ success: false, error: 'Study group could not be created' });

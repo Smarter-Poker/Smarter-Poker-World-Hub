@@ -74,12 +74,12 @@ export default async function handler(req, res) {
 
     if (error) {
       reportApiError(error, { route: 'memory/dashboard', userId: user.id });
-      return res.status(500).json({ success: false, error: error.message });
+      return res.status(500).json({ success: false, error: 'Memory Stats Are Temporarily Unavailable' });
     }
 
     return res.status(200).json({ success: true, stats: data });
   } catch (err) {
     reportApiError(err, { route: 'memory/dashboard' });
-    return res.status(500).json({ success: false, error: err.message });
+    return res.status(500).json({ success: false, error: 'Memory Stats Are Temporarily Unavailable' });
   }
 }

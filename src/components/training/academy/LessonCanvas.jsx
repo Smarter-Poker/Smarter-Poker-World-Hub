@@ -1,26 +1,11 @@
-/**
- * LessonCanvas.jsx
- * ===========================================================================
- * Renders a complete Zero-To-Hero micro-lesson with:
- *   - Real custom deck visuals via Card.tsx
- *   - Real chip denomination visuals via Chip.tsx
- *   - Responsive 6-Max / 9-Max SVG Oval Poker Table diagrams
- *   - Contextual interactive sandboxes across all 5 Phases (13 inline widgets)
- *   - Live math boxes (computed by pokerMath.js)
- *   - Clickable inline definitions from the Academy glossary
- *   - In-lesson bookmarks ("Save To My Study Sheet") & personal 1-sentence takeaways
- *   - Hands-free Web Speech Audio Narrator with 0.85x / 1.0x / 1.25x speed toggle
- *   - Reading Comfort Toggle ("Large / High-Contrast Mode")
- *   - Myth-Buster card, Beginner Trap alert, Winning Habit box
- *   - Ungraded inline Quick Comprehension Check
- * ===========================================================================
- */
-
-import React, { useEffect, useRef, useState } from 'react';
+import AcademyCopy from './AcademyCopy';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Bookmark,
   BookmarkCheck,
@@ -28,9 +13,9 @@ import {
   CheckCircle2,
   Eye,
   Headphones,
-  HelpCircle,
   Lightbulb,
   PenLine,
+  Play,
   Save,
   Sparkles,
   Square,
@@ -38,14 +23,21 @@ import {
   Volume2,
 } from 'lucide-react';
 import AcademyLessonCard from './AcademyLessonCard';
-import AcademyWorkedExample from './AcademyWorkedExample';
-import AcademyFirstHand from './AcademyFirstHand';
-import InlineLingoHighlighter from './InlineLingoHighlighter';
 import styles from './AcademyLesson.module.css';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
+import reader from './LessonReader.module.css';
+import { orderedPracticeOptions } from './practiceOrder.mjs';
+import { buildLessonReaderPages, figureRepeatsACard, readerPageNarration } from './lessonReaderPages.mjs';
+import { authoredActivityUrl, authoredGroupForLesson, authoredKeyFor } from '../../../content/academy/activities/authoredKey.mjs';
+import { academyUi } from '../../../content/academy/es/readerUi.mjs';
+import { choiceNote, loadChoiceWhy } from '../../../content/academy/choiceWhy/loadChoiceWhy.mjs';
+import useReaderTextFit from './useReaderTextFit';
+import useLessonReaderProgress from './useLessonReaderProgress';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
 import {
   getLessonFontScale,
   getSuitPalette,
+  resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import { hydrateAcademyStudyNotes, persistAcademyStudyNotes } from '../../../lib/academy/studyNotesSync';
@@ -53,14 +45,153 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
+import { academyMediaCoordinator } from '../../../lib/academy/academyMediaCoordinator.mjs';
+// lessonVoice.mjs carries the activity index, so the page loads it lazily, in
+// the chunk the voice bar already loads when a lesson opens. The tap then
+// finds it in voiceModule and starts the audio inside the learner's gesture.
+let voiceModule = null;
+let voiceModuleLoading = null;
+function loadVoiceModule() {
+  if (voiceModule) return Promise.resolve(voiceModule);
+  voiceModuleLoading ||= import('../../../lib/academy/lessonVoice.mjs')
+    .then((module) => { voiceModule = module; return module; })
+    .catch(() => { voiceModuleLoading = null; return null; });
+  return voiceModuleLoading;
+}
 
-const AcademyTransferCheck = dynamic(() => import('./AcademyTransferCheck'));
+// One audio element for the whole-lesson voice-over, kept across lessons, so a
+// browser that unlocked it with the learner's tap lets the Course Audio
+// Playlist go on to the next lesson by itself.
+let lessonAudio = null;
+function lessonAudioElement(create) {
+  if (lessonAudio || !create) return lessonAudio;
+  if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+  try {
+    lessonAudio = new window.Audio();
+    lessonAudio.preload = 'auto';
+    lessonAudio.setAttribute?.('playsinline', '');
+  } catch {
+    lessonAudio = null;
+  }
+  return lessonAudio;
+}
+import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import { createReaderTelemetry } from '../../../lib/academy/readerTelemetry.mjs';
+
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
 // values render it. Server rendering stays on, so those lessons keep their
 // chips in the lesson HTML; every other lesson no longer downloads the
 // animation library to read text.
 const Chip = dynamic(() => import('../Chip'));
+
+// The dotted number ("3.4.3": phase 3, course 4, lesson 3) that lesson text
+// uses when it points to another lesson. Course 2 lessons have none.
+function lessonCode(id) {
+  const match = /^lesson-(\d+)-(\d+)-(\d+)$/.exec(String(id || ''));
+  return match ? `${match[1]}.${match[2]}.${match[3]}` : '';
+}
+
+// The page activities (the activity component, the generator with its hand
+// evaluator and the activity index) are not needed to show a page, so they
+// load after it (lesson first-load JS budget,
+// scripts/ci/check-academy-bundle-budget.mjs). They are imported from this
+// Academy file, so the offline chapter manifest
+// (src/lib/build/academyReaderManifest.js) lists their chunks and a saved
+// chapter still has its activities. A failed load is tried again, and once
+// more when the connection returns.
+let activityRuntime = null;
+let activityRuntimeLoading = null;
+function loadActivityRuntime() {
+  if (activityRuntime) return Promise.resolve(activityRuntime);
+  if (!activityRuntimeLoading) {
+    activityRuntimeLoading = Promise.all([
+      import('./AcademyPageActivity'),
+      import('./teachingPageActivities.mjs'),
+      import('../../../content/academy/activities/authoredActivityCards.mjs'),
+    ]).then(([view, generator, index]) => {
+      activityRuntime = {
+        AcademyPageActivity: view.default,
+        lessonTeachingActivities: generator.lessonTeachingActivities,
+        AUTHORED_ACTIVITY_INDEX: index.AUTHORED_ACTIVITY_INDEX,
+      };
+      return activityRuntime;
+    }, (error) => {
+      activityRuntimeLoading = null;
+      throw error;
+    });
+  }
+  return activityRuntimeLoading;
+}
+
+const ACTIVITY_LOAD_TRIES = 3;
+function useActivityRuntime() {
+  const [state, setState] = useState(() => ({ runtime: activityRuntime, failed: false }));
+  const loaded = Boolean(state.runtime);
+  useEffect(() => {
+    if (loaded) return undefined;
+    let live = true;
+    let timer;
+    let tries = 0;
+    const attempt = () => loadActivityRuntime().then(
+      (runtime) => { if (live) setState({ runtime, failed: false }); },
+      () => {
+        if (!live) return;
+        tries += 1;
+        if (tries < ACTIVITY_LOAD_TRIES) timer = setTimeout(attempt, 1500 * tries);
+        else setState({ runtime: null, failed: true });
+      },
+    );
+    const again = () => { clearTimeout(timer); tries = 0; attempt(); };
+    attempt();
+    window.addEventListener('online', again);
+    return () => { live = false; clearTimeout(timer); window.removeEventListener('online', again); };
+  }, [loaded]);
+  return state;
+}
+
+// The glossary highlighter is used only in the full lesson text, which opens
+// after the lesson is complete, so it loads when that text is first shown.
+// Until it arrives the paragraph is drawn exactly as the highlighter draws it
+// before its word list loads (the same inline span, plain text), so nothing
+// moves when the highlights appear.
+let glossaryHighlighter = null;
+let glossaryHighlighterLoading = null;
+function loadGlossaryHighlighter() {
+  if (glossaryHighlighter) return Promise.resolve(glossaryHighlighter);
+  glossaryHighlighterLoading ||= import('./InlineLingoHighlighter').then((mod) => {
+    glossaryHighlighter = mod.default;
+    return glossaryHighlighter;
+  }, () => {
+    glossaryHighlighterLoading = null;
+    return null;
+  });
+  return glossaryHighlighterLoading;
+}
+
+function GlossaryText({ text, maxHighlights, renderText }) {
+  const [Highlighter, setHighlighter] = useState(() => glossaryHighlighter);
+  useEffect(() => {
+    if (Highlighter) return undefined;
+    let live = true;
+    loadGlossaryHighlighter().then((loaded) => { if (live && loaded) setHighlighter(() => loaded); });
+    return () => { live = false; };
+  }, [Highlighter]);
+  if (Highlighter) return <Highlighter text={text} maxHighlights={maxHighlights} renderText={renderText} />;
+  return <span style={{ display: 'inline' }}>{renderText ? renderText(text) : text}</span>;
+}
+
+// Both tools are reached only through the menu once the lesson is complete.
+const AcademyWorkedExample = dynamic(() => import('./AcademyWorkedExample'));
+const AcademyFirstHand = dynamic(() => import('./AcademyFirstHand'));
+// The lesson video player loads only when a learner opens a page's video.
+const AcademyLessonVideoPlayer = dynamic(() => import('./AcademyLessonVideoPlayer'), { ssr: false });
+// The page voice bar loads after the page; its slot keeps the same height.
+const LessonVoiceBar = dynamic(() => import('./LessonVoiceBar'), {
+  ssr: false,
+  loading: () => <div data-academy-voice-slot="" style={{ minHeight: 70 }} />,
+});
 
 const SvgOvalPokerTable = dynamic(
   () => import('./AcademyInlineWidgets').then((m) => m.SvgOvalPokerTable),
@@ -123,6 +254,16 @@ const InlineDeckAndChipsExplorer = dynamic(
   { ssr: false }
 );
 import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
+import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
+import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
+// Loads after the page (lesson first-load JS budget). On a teaching page it
+// holds the button row's exact box meanwhile (AskAboutThisPage.module.css:
+// a 44px button, 6px above and 2px below, at every screen width), so nothing
+// shifts when it arrives; the tutor inside loads only when it is opened.
+const AskAboutThisPage = dynamic(() => import('./AskAboutThisPage'), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" data-ask-about-page-hold="" style={{ height: 44, margin: '6px 0 2px' }} />,
+});
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
@@ -141,23 +282,30 @@ const InlineFacingRaiseMatrix = dynamic(
   { ssr: false }
 );
 
+const INLINE_CARD_BASE = '#071520';
 const INLINE_CARD_REGEX = /(?<![A-Za-z0-9])(10|[AKQJT2-9])([♠♥♦♣])/g;
-const SUIT_ARIA_NAMES = Object.freeze({
-  '♠': 'Spades',
-  '♥': 'Hearts',
-  '♦': 'Diamonds',
-  '♣': 'Clubs',
-});
 const DECK_PREVIEW_SUITS = ['♠', '♥', '♦', '♣'];
+// Which narration piece the page heading shows (readAlong.mjs): the voice
+// reads the page title, or a question's prompt, and the heading is marked
+// only when it shows exactly that text.
+function headingNarration(page) {
+  const shown = page?.topicHeading || page?.title;
+  if (page?.question && (page.kind === 'practice' || page.kind === 'check')) {
+    return shown && shown === (page.question.prompt || page.title) ? 'prompt' : undefined;
+  }
+  return shown && shown === page?.title ? 'title' : undefined;
+}
+
 const FONT_SIZE_OPTIONS = [
   { id: 'sm', label: 'A-', ariaLabel: 'Small Lesson Text Size' },
   { id: 'md', label: 'A', ariaLabel: 'Default Lesson Text Size' },
   { id: 'lg', label: 'A+', ariaLabel: 'Large Lesson Text Size' },
+  { id: 'xl', label: 'A++', ariaLabel: 'Extra Large Lesson Text Size' },
 ];
 
-function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
+function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt', colorBlindDeck = false) {
   if (typeof text !== 'string' || !text) return text;
-  if (!/[♠♥♦♣]/.test(text)) return text;
+  if (!/[♠♥♦♣]/.test(text)) return <AcademyCopy text={text} />;
 
   const nodes = [];
   let lastIndex = 0;
@@ -169,27 +317,30 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
     if (match.index > lastIndex) {
       nodes.push(
         <React.Fragment key={`${keyPrefix}-t-${partIdx}`}>
-          {text.slice(lastIndex, match.index)}
+          <AcademyCopy text={text.slice(lastIndex, match.index)} />
         </React.Fragment>
       );
       partIdx += 1;
     }
     const rank = match[1];
     const suit = match[2];
-    const palette = getSuitPalette(suit, fourColorDeck, false);
-    const rankWord = rank === 'T' ? '10' : rank;
+    const isColorBlind = Boolean(colorBlindDeck);
+    const palette = getSuitPalette(suit, fourColorDeck, false, isColorBlind);
     nodes.push(
       <span
         key={`${keyPrefix}-c-${partIdx}`}
-        aria-label={`${rankWord} of ${SUIT_ARIA_NAMES[suit] || 'Suit'}`}
+        role="img"
+        aria-label={cardAccessibleName(rank, suit)}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 1,
+          gap: 2,
           padding: '0 5px',
           margin: '0 1px',
           borderRadius: 4,
-          background: palette.bg,
+          // The suit tint sits on a fixed dark base so the pill keeps AA
+          // contrast on every reader surface, answer buttons included.
+          background: `linear-gradient(${palette.bg}, ${palette.bg}), ${INLINE_CARD_BASE}`,
           border: `1px solid ${palette.border}`,
           color: palette.fg,
           fontWeight: 800,
@@ -200,8 +351,13 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
           whiteSpace: 'nowrap',
         }}
       >
-        <span>{rank}</span>
+        <span aria-hidden="true">{rank}</span>
         <span aria-hidden="true">{palette.symbol}</span>
+        {isColorBlind && palette.badge && (
+          <span aria-hidden="true" style={{ fontSize: '0.82em', opacity: 0.92 }}>
+            [{palette.badge}]
+          </span>
+        )}
       </span>
     );
     partIdx += 1;
@@ -209,11 +365,11 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
     match = INLINE_CARD_REGEX.exec(text);
   }
 
-  if (nodes.length === 0) return text;
+  if (nodes.length === 0) return <AcademyCopy text={text} />;
   if (lastIndex < text.length) {
     nodes.push(
       <React.Fragment key={`${keyPrefix}-t-end`}>
-        {text.slice(lastIndex)}
+        <AcademyCopy text={text.slice(lastIndex)} />
       </React.Fragment>
     );
   }
@@ -223,10 +379,13 @@ function renderTextWithCardPills(text, fourColorDeck, keyPrefix = 'txt') {
 const BOOKMARKS_KEY = 'sp_academy_bookmarks_v1';
 const LESSON_NOTES_KEY = 'sp_academy_lesson_notes_v1';
 const READING_COMFORT_KEY = 'sp_academy_reading_comfort_v1';
+// One speed for the recorded voice and the speech fallback. The page voice
+// bar loads the saved speed and saves every change (LessonVoiceBar.jsx).
 const SPEECH_SPEED_OPTIONS = [
-  { rate: 0.85, label: '0.85x' },
-  { rate: 1.0, label: '1.0x' },
+  { rate: 0.75, label: '0.75x' },
+  { rate: 1, label: '1.0x' },
   { rate: 1.25, label: '1.25x' },
+  { rate: 1.5, label: '1.5x' },
 ];
 
 function readBookmarksSafe() {
@@ -269,19 +428,103 @@ function writeLessonNotesSafe(items) {
   } catch {}
 }
 
-function CardRow({ codes = [], label, fourColorDeck }) {
+function ReaderCards({ codes, labels, highlight, deckPrefs, context }) {
   if (!codes?.length) return null;
-  return (
-    <div>
-      <strong>{label}</strong>
-      <div className={styles.cards}>
-        {codes.map((code, index) => {
-          const card = code.replace(/^10/, 'T');
-          return <AcademyLessonCard key={card + index} rank={card[0]} suit={card[1]} fourColorDeck={fourColorDeck} />;
+  return <div className={reader.cards}>{codes.map((code, index) => {
+    const normalized = code.replace(/^10/, 'T');
+    return <div className={reader.card} key={code + index}>
+      <AcademyLessonCard rank={normalized[0]} suit={normalized[1]} {...deckPrefs} context={context}
+        highlighted={highlight?.includes(index)} dimmed={highlight?.length > 0 && !highlight.includes(index)} />
+      {labels?.[index] && <span>{labels[index]}</span>}
+    </div>;
+  })}</div>;
+}
+
+// A reader page's video: the narrated card clips (page.videoId) and the
+// Course 2 demonstrations (page.video). The player starts muted when opened,
+// and is unmounted, which stops it, when the page turns.
+function readerPageMedia(page) {
+  if (page.video) return page.video;
+  return page.videoId ? foundationClipMedia(page.videoId, page.title) : null;
+}
+
+function ReaderVideo({ media, lang, ui }) {
+  const [open, setOpen] = useState(false);
+  return <div className={reader.foundationVideo} data-reader-video={media.kind}>
+    <button type="button" data-training-raw-control="true" aria-expanded={open}
+      onClick={() => setOpen(!open)}>
+      <Play size={19} aria-hidden="true" />{open ? ui.closeVideo : ui.watchDemo}
+    </button>
+    {open && <AcademyLessonVideoPlayer media={media} lang={lang} />}
+  </div>;
+}
+
+function ReaderIllustration({ page, deckPrefs, ui }) {
+  const firstCard = page.examples?.[0];
+  if (firstCard?.annotations) return (
+    <figure className={reader.anatomy} data-foundation={page.id} aria-label={firstCard.label}>
+      <AcademyLessonCard rank={firstCard.cards[0][0]} suit={firstCard.cards[0][1]} size="medium" {...deckPrefs} />
+      <dl>
+        <div><dt>{ui.rank}</dt><dd>{firstCard.annotations.rank}</dd></div>
+        <div><dt>{ui.suit}</dt><dd>{firstCard.annotations.suit}</dd></div>
+      </dl>
+    </figure>
+  );
+  // A figure that draws one card in several groups names each card with its
+  // group, so a screen reader never says the same card name twice.
+  const sayGroup = figureRepeatsACard(page.examples);
+  if (page.examples) return (
+    <figure className={reader.board} data-foundation={page.id} aria-label="Illustrated card example">
+      {page.examples.map(example => <div className={reader.cardGroup} key={example.label}>
+        <strong>{example.label}</strong>
+        <ReaderCards codes={example.cards} highlight={example.highlight} deckPrefs={deckPrefs}
+          context={sayGroup ? example.label : undefined} />
+        {example.note && <p className={reader.exampleNote}>{example.note}</p>}
+      </div>)}
+    </figure>
+  );
+  if (page.cards) {
+    const groups = Array.isArray(page.cards)
+      ? [{ codes: page.cards, labels: page.cardLabels }]
+      : [{ text: ui.yourCards, codes: page.cards.hero }, { text: ui.sharedCards, codes: page.cards.board },
+          { text: ui.opponentCards, codes: page.cards.villain }].filter(group => group.codes?.length);
+    return <figure className={reader.board} aria-label="Cards in this example">
+      {groups.map((group, index) => <div className={reader.cardGroup} key={index}>
+        {group.text && <strong>{group.text}</strong>}
+        <ReaderCards codes={group.codes} labels={group.labels} />
+      </div>)}
+      {page.cards.caption && <figcaption>{page.cards.caption}</figcaption>}
+    </figure>;
+  }
+  if (page.chips?.length) return <figure className={reader.chips} aria-label="Chip values in this example">
+    {page.chips.map((chip, index) => <div key={index}>
+      <Chip denomination={chip.denomination} size="medium" animate={false} />
+      <span>{chip.label}{chip.count != null && <strong> × {chip.count}</strong>}</span>
+    </div>)}
+  </figure>;
+  if (page.tableHighlight) {
+    const { seats, highlightSeats, label, caption } = buildTableHighlightProps(page.tableHighlight);
+    return <figure className={reader.table} aria-label={label || 'Table positions'}>
+      <div className={reader.seats}>
+        {seats.map((seat, index) => {
+          const angle = index * Math.PI * 2 / seats.length + Math.PI / 2;
+          return <span key={seat} className={reader.seat} data-active={highlightSeats.includes(seat)}
+            style={{ left: (50 + 41 * Math.cos(angle)) + '%', top: (50 + 40 * Math.sin(angle)) + '%' }}>{seat}</span>;
         })}
       </div>
-    </div>
-  );
+      {(caption || label) && <figcaption>{caption || label}</figcaption>}
+    </figure>;
+  }
+  if (page.mathBox) return <figure className={reader.calculation}>
+    <strong>{page.mathBox.formula}</strong>
+    {page.mathBox.inputs && <span>{page.mathBox.inputs}</span>}
+    <figcaption>{page.mathBox.result}</figcaption>
+    {page.mathBox.ruleOf4And2 && <span>{page.mathBox.ruleOf4And2}</span>}
+  </figure>;
+  if (page.situation) return <dl className={reader.situation}>
+    {page.situation.map(([label, action]) => <div key={label}><dt>{label}</dt><dd>{action}</dd></div>)}
+  </dl>;
+  return null;
 }
 
 function buildTableHighlightProps(tableHighlight) {
@@ -320,7 +563,21 @@ function buildTableHighlightProps(tableHighlight) {
 
 export default function LessonCanvas({
   lesson,
+  lang,
   course = null,
+  lessonNumber,
+  totalLessons,
+  readerToolsHost = null,
+  readerPage,
+  onReaderPageChange,
+  readerUserId = null,
+  readerAccountPending = false,
+  readerMaxPage = 1,
+  readerCompleted = false,
+  offlineStudy = false,
+  onReaderPageEarned,
+  onReaderPageVisible,
+  onGuestReaderProofInvalid,
   playlistMode = false,
   onTogglePlaylistMode,
   onLessonView,
@@ -330,15 +587,117 @@ export default function LessonCanvas({
   onRequestPrevLesson,
   hasNextLesson = false,
   hasPrevLesson = false,
+  progressEndpoint,
 }) {
   const completionAction = firstTableAction || courseAction;
   const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [lingoLookup, setLingoLookup] = useState(null);
-  const [step, setStep] = useState(0);
-  const [learnSectionIndex, setLearnSectionIndex] = useState(0);
-  const stepRef = useRef(null);
+  const pages = useMemo(() => buildLessonReaderPages(lesson), [lesson]);
+  // One interactive activity per teaching page, in the lesson's text language.
+  // The hand-authored activities for this lesson load from their group's
+  // file (saved with an offline chapter); until it answers, the page holds
+  // the activity's place, and if it cannot load, the page's generated
+  // activity is used. The file is asked for at once, by the group the lesson
+  // id names, while the activity code loads; the activity index, which comes
+  // with that code, then has the last word on the group.
+  const { runtime: activityTools, failed: activityToolsFailed } = useActivityRuntime();
+  const AcademyPageActivity = activityTools?.AcademyPageActivity;
+  const authoredKey = authoredKeyFor(lesson?.id);
+  const authoredGroup = !authoredKey ? null
+    : activityTools ? activityTools.AUTHORED_ACTIVITY_INDEX[authoredKey]?.group : authoredGroupForLesson(lesson?.id);
+  const authoredUrl = authoredGroup ? authoredActivityUrl(authoredGroup) : null;
+  const [authored, setAuthored] = useState({ url: null, entries: null, done: false });
+  useEffect(() => {
+    if (!authoredUrl) return undefined;
+    let live = true;
+    fetch(authoredUrl, { credentials: 'same-origin' })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then(data => {
+        if (!live) return;
+        const pages = data && data.lessons && typeof data.lessons === 'object' ? data.lessons[authoredKey] : null;
+        const entries = pages && typeof pages === 'object' ? pages : null;
+        setAuthored({ url: authoredUrl, entries, done: true });
+      });
+    return () => { live = false; };
+  }, [authoredUrl, authoredKey]);
+  const authoredReady = !authoredUrl || (authored.url === authoredUrl && authored.done);
+  const authoredEntries = authoredReady && authoredUrl ? authored.entries : null;
+  const pageActivities = useMemo(() => (activityTools && authoredReady
+    ? activityTools.lessonTeachingActivities(pages, lesson?.id, lesson?.lang === 'es' ? 'es' : 'en', { entries: authoredEntries })
+    : []), [activityTools, pages, lesson?.id, lesson?.lang, authoredReady, authoredEntries]);
+  // While the activity code or the lesson's activity file is on its way, a
+  // teaching page keeps room for its activity (LessonReader.module.css
+  // .activityHold), so the page does not grow under the learner.
+  const activityPending = !activityToolsFailed && (!activityTools || !authoredReady);
+  // Lesson score for the page activities: the first answer to each activity
+  // counts. Kept only in this component's state for the session, never stored.
+  const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
+  // Anonymous reader telemetry for the admin Most Confusing Pages report: each
+  // page view and each page's first answer, once per lesson (readerTelemetry.mjs).
+  const readerTelemetryRef = useRef(null);
+  if (readerTelemetryRef.current?.lessonId !== lesson?.id) {
+    readerTelemetryRef.current = { lessonId: lesson?.id, recorder: createReaderTelemetry(recordAcademyFunnelEvent) };
+  }
+  const readerPageRef = useRef(1);
+  const recordActivityResult = useCallback((activityId, correct) => {
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, readerPageRef.current, Boolean(correct));
+    setActivityResults(current => {
+      const base = current.lessonId === lesson?.id ? current : { lessonId: lesson?.id, order: [], right: {} };
+      if (base.order.includes(activityId)) return base;
+      return { lessonId: base.lessonId, order: [...base.order, activityId], right: { ...base.right, [activityId]: Boolean(correct) } };
+    });
+  }, [lesson?.id]);
+  const activityScore = useMemo(() => {
+    if (activityResults.lessonId !== lesson?.id) return { right: 0, tried: 0, streak: 0 };
+    let streak = 0;
+    for (let i = activityResults.order.length - 1; i >= 0 && activityResults.right[activityResults.order[i]]; i--) streak++;
+    return { right: Object.values(activityResults.right).filter(Boolean).length, tried: activityResults.order.length, streak };
+  }, [activityResults, lesson?.id]);
+  // Interface text follows the chosen course language; the lesson text is
+  // Spanish when the page passed a Spanish overlay (lesson.lang === 'es').
+  const courseLang = lang || lesson?.lang || 'en';
+  const ui = academyUi(courseLang);
+  const [localPage, setLocalPage] = useState(1);
+  const progress = useLessonReaderProgress({
+    lessonId: lesson?.id, lessonNumber, count: pages.length, requestedPage: readerPage ?? localPage,
+    readerUserId, readerAccountPending, readerMaxPage, readerCompleted, offlineStudy, onReaderPageEarned, onReaderPageChange, onGuestReaderProofInvalid,
+    ...(progressEndpoint ? { endpoint: progressEndpoint } : {}),
+  });
+  const { pageNumber } = progress;
+  readerPageRef.current = pageNumber;
+  const visibleLessonId = lesson?.id;
+  useEffect(() => {
+    if (progress.ready && visibleLessonId) readerTelemetryRef.current?.recorder.pageViewed(visibleLessonId, pageNumber);
+  }, [visibleLessonId, pageNumber, progress.ready]);
+  useEffect(() => {
+    if (progress.ready && visibleLessonId) onReaderPageVisible?.(visibleLessonId, pageNumber);
+  }, [visibleLessonId, pageNumber, progress.ready, onReaderPageVisible]);
+  const page = pages[pageNumber - 1];
+  const heading = useRef(null);
+  const previousPage = useRef(pageNumber);
+  const [practiceChoice, setPracticeChoice] = useState(null);
+  // Why each answer choice is right or wrong (choiceWhy/*.mjs), loaded after
+  // the page paints and only for English lessons: the notes are English only.
+  const [choiceNotes, setChoiceNotes] = useState({ lessonId: null, notes: null });
+  const englishLessonId = lesson?.lang === 'es' ? null : lesson?.id;
+  useEffect(() => {
+    if (!englishLessonId) return undefined;
+    let live = true;
+    loadChoiceWhy(englishLessonId).then((notes) => { if (live) setChoiceNotes({ lessonId: englishLessonId, notes }); });
+    return () => { live = false; };
+  }, [englishLessonId]);
+  const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
+  useEffect(() => {
+    if (pageNumber === previousPage.current) return;
+    previousPage.current = pageNumber;
+    stopSpeechRef.current?.();
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pageNumber]);
   const [selectedQuickIdx, setSelectedQuickIdx] = useState(null);
+  const completing = useRef(false);
   const [activeLingo, setActiveLingo] = useState(null);
   const [speaking, setSpeaking] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
@@ -349,13 +708,17 @@ export default function LessonCanvas({
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSavedNotice, setNoteSavedNotice] = useState(false);
   const [readingComfort, setReadingComfort] = useState(false);
+  const fitScreen = useReaderTextFit(page, prefs.fontSize, readingComfort);
   const speechSeqRef = useRef(0);
+  // True only while this component's own whole-lesson narration speaks, so
+  // stopping it never cancels the page voice's speech fallback.
+  const canvasSpeakingRef = useRef(false);
   const activeLessonIdRef = useRef(String(lesson?.id || ''));
   const hadSavedNoteRef = useRef(false);
   const prevSavedNoteTextRef = useRef('');
 
   const isPlaylistControlled = typeof onTogglePlaylistMode === 'function';
-  const activePlaylistMode = isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode;
+  const activePlaylistMode = progress.completed && (isPlaylistControlled ? Boolean(playlistMode) : localPlaylistMode);
   const playlistModeRef = useRef(activePlaylistMode);
   const hasNextLessonRef = useRef(Boolean(hasNextLesson));
   const hasPrevLessonRef = useRef(Boolean(hasPrevLesson));
@@ -367,7 +730,7 @@ export default function LessonCanvas({
   const lastAutoPlayedLessonRef = useRef('');
 
   playlistModeRef.current = activePlaylistMode;
-  hasNextLessonRef.current = Boolean(hasNextLesson);
+  hasNextLessonRef.current = progress.completed && Boolean(hasNextLesson);
   hasPrevLessonRef.current = Boolean(hasPrevLesson);
   onRequestNextLessonRef.current = onRequestNextLesson;
   onRequestPrevLessonRef.current = onRequestPrevLesson;
@@ -388,15 +751,19 @@ export default function LessonCanvas({
   useEffect(() => {
     let cancelled = false;
     try {
+      // The lesson plays its recorded voice-over through an audio element, and
+      // the browser's speech only fills a page that has no recording.
       setSpeechSupported(
         typeof window !== 'undefined' &&
-          'speechSynthesis' in window &&
-          Boolean(window.speechSynthesis) &&
-          typeof window.SpeechSynthesisUtterance !== 'undefined'
+          (typeof window.Audio === 'function' ||
+            ('speechSynthesis' in window &&
+              Boolean(window.speechSynthesis) &&
+              typeof window.SpeechSynthesisUtterance !== 'undefined'))
       );
     } catch {
       setSpeechSupported(false);
     }
+    loadVoiceModule();
     const initialNotes = readLessonNotesSafe();
     setBookmarks(readBookmarksSafe());
     setLessonNotes(initialNotes);
@@ -464,11 +831,16 @@ export default function LessonCanvas({
 
   // Reset per-lesson interactive state & stop narration cleanly whenever lesson changes
   useEffect(() => {
+    setLocalPage(1);
+    setPracticeChoice(null);
+    setPracticeToolsOpen(false);
     setSelectedQuickIdx(null);
     setActiveLingo(null);
     speechSeqRef.current += 1;
     setSpeaking(false);
     setNoteSavedNotice(false);
+    const wasSpeaking = canvasSpeakingRef.current;
+    canvasSpeakingRef.current = false;
     const currentLid = String(lesson?.id || '');
     activeLessonIdRef.current = currentLid;
     const existing = readLessonNotesSafe().find((item) => item.lessonId === currentLid);
@@ -476,23 +848,47 @@ export default function LessonCanvas({
     prevSavedNoteTextRef.current = existing?.text || '';
     setNoteDraft(existing?.text || '');
     try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+      if (wasSpeaking && typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
     } catch {}
     return () => {
       speechSeqRef.current += 1;
       try {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+        if (canvasSpeakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
           window.speechSynthesis.cancel();
         }
       } catch {}
+      canvasSpeakingRef.current = false;
     };
-  }, [lesson?.id, lesson?.headline]);
+  }, [lesson?.id, lesson?.headline, readerUserId]);
 
   useEffect(() => {
     if (lesson?.id) onLessonView?.(lesson.id);
   }, [lesson?.id, onLessonView]);
+
+  // Prevent simultaneous audio collision between Web Speech TTS and lesson <video> clips
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleMediaPlay = (e) => {
+      if (e?.detail?.source === 'video') {
+        stopSpeechRef.current?.();
+      }
+    };
+    // A muted video (a lesson video starting on its own) talks over nothing,
+    // so only a video playing with sound stops the narration.
+    const handleNativePlay = (e) => {
+      if (e?.target?.tagName === 'VIDEO' && !e.target.muted) {
+        stopSpeechRef.current?.();
+      }
+    };
+    window.addEventListener('sp-academy-media-play', handleMediaPlay);
+    document.addEventListener('play', handleNativePlay, true);
+    return () => {
+      window.removeEventListener('sp-academy-media-play', handleMediaPlay);
+      document.removeEventListener('play', handleNativePlay, true);
+    };
+  }, []);
 
   // Auto-start reading the next lesson aloud when Hands-Free Audio Course Playlist Mode is active
   useEffect(() => {
@@ -520,64 +916,54 @@ export default function LessonCanvas({
     };
   }, [lesson?.id, activePlaylistMode, speechSupported]);
 
-  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session metadata & transport controls
+  // Wire OS Lock-Screen / CarPlay / Bluetooth Media Session controls through the
+  // Academy media coordinator: narration owns navigator.mediaSession while it
+  // speaks, a lesson video owns it while that video plays, and otherwise the
+  // one used last keeps it (academyMediaCoordinator.mjs).
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
-      return undefined;
-    }
-    const ms = navigator.mediaSession;
-    try {
-      if (typeof window !== 'undefined' && typeof window.MediaMetadata === 'function') {
-        ms.metadata = new window.MediaMetadata({
-          title: lesson?.headline || 'Poker Academy Lesson',
-          artist: 'Smarter.Poker Zero-To-Hero Academy',
-          album: course?.title || 'Zero-To-Hero Poker Academy',
-        });
-      }
-      ms.playbackState = speaking ? 'playing' : 'paused';
-      ms.setActionHandler('play', () => {
-        startSpeechRef.current?.(speechRateRef.current);
-      });
-      ms.setActionHandler('pause', () => {
-        stopSpeechRef.current?.();
-      });
-      ms.setActionHandler(
-        'previoustrack',
-        hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null
-      );
-      ms.setActionHandler(
-        'nexttrack',
-        hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null
-      );
-    } catch {
-      // Ignore browser MediaSession restrictions gracefully
-    }
-    return () => {
-      try {
-        ms.setActionHandler('play', null);
-        ms.setActionHandler('pause', null);
-        ms.setActionHandler('previoustrack', null);
-        ms.setActionHandler('nexttrack', null);
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-  }, [lesson?.id, lesson?.headline, course?.title, speaking, hasNextLesson, hasPrevLesson]);
+    if (typeof window === 'undefined') return undefined;
+    const coordinator = academyMediaCoordinator();
+    return coordinator.register('narration', {
+      kind: 'narration',
+      silence: () => stopSpeechRef.current?.(),
+      metadata: {
+        title: lesson?.headline || 'Poker Academy Lesson',
+        artist: 'Smarter.Poker Zero-To-Hero Academy',
+        album: course?.title || 'Zero-To-Hero Poker Academy',
+      },
+      handlers: {
+        play: () => startSpeechRef.current?.(speechRateRef.current),
+        pause: () => stopSpeechRef.current?.(),
+        stop: () => stopSpeechRef.current?.(),
+        previoustrack: hasPrevLessonRef.current ? () => onRequestPrevLessonRef.current?.() : null,
+        nexttrack: hasNextLessonRef.current ? () => onRequestNextLessonRef.current?.() : null,
+      },
+    });
+  }, [lesson?.id, lesson?.headline, course?.title, hasNextLesson, hasPrevLesson, progress.completed]);
 
-  if (!lesson) return null;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    academyMediaCoordinator().setPlaying('narration', speaking);
+  }, [speaking]);
+
+  if (!lesson || !page) return null;
 
   const lessonId = String(lesson.id || '');
+  // Practice tools follow the lesson topic, not the slot (lessonPracticeTools.mjs).
+  const practiceTools = practiceToolsForLesson(lessonId);
+  const firstTableDrill = firstTableDrillForLesson(lessonId);
   const fourColorDeck = Boolean(prefs.fourColorDeck);
+  const colorBlindDeck = Boolean(prefs?.colorBlindDeck);
   const fontScale = getLessonFontScale(prefs.fontSize);
   const fontBump = readingComfort ? 2.5 : 0;
   const fontOffset = (fontScale.body - 15) + fontBump;
   const bodyLineHeight = readingComfort ? Math.max(1.75, fontScale.lineHeight) : fontScale.lineHeight;
   const primaryTextColor = readingComfort ? '#FFFFFF' : '#E2E8F0';
-  const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
   const cardSurfaceBg = readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.72)';
+  const secondaryTextColor = readingComfort ? '#FFFFFF' : '#CBD5E1';
 
   function handleToggleFourColorDeck() {
-    const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck });
+    const nextPrefs = updatePrefs({ fourColorDeck: !fourColorDeck, colorBlindDeck: false });
     persistAcademyStudyNotes({
       prefs: nextPrefs,
       authedFetchFn: authedFetch,
@@ -635,6 +1021,7 @@ export default function LessonCanvas({
     writeBookmarksSafe(updated);
     setBookmarks(updated);
     persistAcademyStudyNotes({
+      deletedBookmarkIds: exists ? [bookmarkId] : [],
       bookmarks: updated,
       notes: readLessonNotesSafe(),
       authedFetchFn: authedFetch,
@@ -642,60 +1029,132 @@ export default function LessonCanvas({
     }).catch(() => {});
   }
 
-  function buildLessonSpeechText() {
-    const parts = [lesson.headline, lesson.summary, lesson.workedExample].filter(Boolean);
-    for (const sec of lesson.sections || []) {
-      if (sec.heading) parts.push(sec.heading);
-      if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
-      if (Array.isArray(sec.bullets)) parts.push(...sec.bullets);
+  // The text of one page for the browser's speech, used only when that page
+  // has no recorded voice-over.
+  function buildLessonSpeechText(topic = page) {
+    return readerPageNarration(topic, courseLang);
+  }
+
+  // The whole finished lesson read aloud in the recorded voice: every teaching
+  // page's voice-over file in order (lessonVoiceQueue), with the browser's
+  // speech only for a page whose file is missing or fails. The myth, trap and
+  // habit cards stay on screen; they are not voiced, so the robotic voice never
+  // follows the recorded one.
+  function speakLessonText(seq, text, rateValue, done) {
+    let synth = null;
+    try { synth = window.speechSynthesis || null; } catch {}
+    if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined' || !text) {
+      done();
+      return;
     }
-    if (lesson.mythBuster) {
-      parts.push(`Myth Buster. Myth: ${lesson.mythBuster.myth}. Truth: ${lesson.mythBuster.truth}.`);
+    try {
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = (lesson?.lang === 'es' ? academyUi('es') : academyUi('en')).speechLang;
+      utterance.rate = rateValue;
+      utterance.onend = () => { if (seq === speechSeqRef.current) done(); };
+      utterance.onerror = () => { if (seq === speechSeqRef.current) done(); };
+      synth.speak(utterance);
+    } catch {
+      done();
     }
-    if (lesson.beginnerTrap) parts.push(`Beginner Trap: ${lesson.beginnerTrap}`);
-    if (lesson.proTip) parts.push(`Winning Habit: ${lesson.proTip}`);
-    return parts.filter(Boolean).join('. ');
   }
 
   function stopSpeech() {
     speechSeqRef.current += 1;
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis?.cancel();
+    if (canvasSpeakingRef.current) {
+      const audio = lessonAudioElement(false);
+      if (audio) {
+        audio.onended = null;
+        audio.onerror = null;
+        try { if (!audio.paused) audio.pause(); } catch {}
       }
-    } catch {}
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis?.cancel();
+      } catch {}
+    }
+    canvasSpeakingRef.current = false;
     setSpeaking(false);
   }
 
   function startSpeechWithRate(rateValue) {
     if (!speechSupported || typeof window === 'undefined') return;
+    if (canvasSpeakingRef.current) stopSpeech();
+    speechSeqRef.current += 1;
+    const seq = speechSeqRef.current;
+    // Claim the audio first, so the page voice stops before this speaks.
+    academyMediaCoordinator().setPlaying('narration', true);
     try {
-      const synth = window.speechSynthesis;
-      if (!synth) {
-        setSpeaking(false);
-        return;
+      window.dispatchEvent(new CustomEvent('sp-academy-media-play', { detail: { source: 'tts' } }));
+      document.querySelectorAll('video').forEach((v) => {
+        try {
+          if (!v.paused) v.pause();
+        } catch {}
+      });
+    } catch {}
+    canvasSpeakingRef.current = true;
+    setSpeaking(true);
+    const finish = () => {
+      if (seq !== speechSeqRef.current) return;
+      canvasSpeakingRef.current = false;
+      setSpeaking(false);
+      if (playlistModeRef.current && hasNextLessonRef.current) {
+        onRequestNextLessonRef.current?.();
       }
-      speechSeqRef.current += 1;
-      const seq = speechSeqRef.current;
-      synth.cancel();
-      const utterance = new SpeechSynthesisUtterance(buildLessonSpeechText());
-      utterance.rate = rateValue;
-      utterance.onend = () => {
-        if (seq === speechSeqRef.current) {
-          setSpeaking(false);
-          if (playlistModeRef.current && hasNextLessonRef.current) {
-            onRequestNextLessonRef.current?.();
-          }
+    };
+    const topics = progress.completed ? pages : pages.map(topic => (topic === page ? topic : null));
+    const run = (voice, manifest) => {
+      if (seq !== speechSeqRef.current) return;
+      const lessonVoiceQueue = voice ? voice.lessonVoiceQueue : (_m, _id, _lang, list, textFor) =>
+        list.filter((topic) => topic?.kind === 'teaching').map((topic) => ({ url: null, text: textFor(topic) }));
+      const queue = lessonVoiceQueue(manifest, lessonId, lesson?.lang, topics, (topic) => buildLessonSpeechText(topic));
+      const audio = lessonAudioElement(true);
+      const playItem = (index) => {
+        if (seq !== speechSeqRef.current) return;
+        if (index >= queue.length) {
+          finish();
+          return;
+        }
+        const item = queue[index];
+        let moved = false;
+        const next = () => {
+          if (moved || seq !== speechSeqRef.current) return;
+          moved = true;
+          playItem(index + 1);
+        };
+        const speakInstead = () => {
+          if (moved || seq !== speechSeqRef.current) return;
+          moved = true;
+          speakLessonText(seq, item.text, speechRateRef.current, () => playItem(index + 1));
+        };
+        if (!item.url || !audio) {
+          speakInstead();
+          return;
+        }
+        audio.onended = next;
+        audio.onerror = speakInstead;
+        audio.src = item.url;
+        audio.defaultPlaybackRate = rateValue;
+        audio.playbackRate = speechRateRef.current;
+        try {
+          const played = audio.play();
+          if (played && typeof played.catch === 'function') played.catch(speakInstead);
+        } catch {
+          speakInstead();
         }
       };
-      utterance.onerror = () => {
-        if (seq === speechSeqRef.current) setSpeaking(false);
-      };
-      setSpeaking(true);
-      synth.speak(utterance);
-    } catch {
-      setSpeaking(false);
-    }
+      playItem(0);
+    };
+    // The page voice bar loads this manifest when the lesson opens, so the
+    // tap normally starts audio at once, inside the learner's gesture.
+    const start = (voice) => {
+      const manifestUrl = voice ? voice.voiceManifestUrl(lessonId) : null;
+      const cached = manifestUrl ? voice.cachedVoiceManifest(manifestUrl) : null;
+      if (cached || !manifestUrl) run(voice, cached || null);
+      else voice.loadVoiceManifest(manifestUrl).then((manifest) => run(voice, manifest), () => run(voice, null));
+    };
+    if (voiceModule) start(voiceModule);
+    else loadVoiceModule().then(start);
   }
 
   startSpeechRef.current = startSpeechWithRate;
@@ -729,8 +1188,11 @@ export default function LessonCanvas({
 
   function handleSelectSpeechRate(nextRate) {
     setSpeechRate(nextRate);
-    if (speaking) {
-      startSpeechWithRate(nextRate);
+    speechRateRef.current = nextRate;
+    // A recorded page changes speed where it is; the next page keeps it.
+    const audio = canvasSpeakingRef.current ? lessonAudioElement(false) : null;
+    if (audio) {
+      try { audio.playbackRate = nextRate; } catch {}
     }
   }
 
@@ -775,6 +1237,7 @@ export default function LessonCanvas({
     setNoteDraft('');
     setNoteSavedNotice(false);
     persistAcademyStudyNotes({
+      deletedNoteIds: current.filter(item => item.lessonId === lessonId || item.id === noteId).map(item => item.id),
       bookmarks: readBookmarksSafe(),
       notes: updated,
       authedFetchFn: authedFetch,
@@ -785,6 +1248,7 @@ export default function LessonCanvas({
   function handleSelectQuick(idx) {
     setSelectedQuickIdx(idx);
     const isRight = idx === lesson.quickCheck?.answerIndex;
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, pageNumber, idx === page?.question?.answerIndex);
     if (isRight) {
       trainingSounds.play('correct');
       haptic('success');
@@ -803,16 +1267,121 @@ export default function LessonCanvas({
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
+  function selectPracticeChoice(index) {
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, pageNumber, index === page?.question?.answerIndex);
+    setPracticeChoice(index);
+  }
+
+  function turnPage(number) {
+    setLocalPage(number);
+    onReaderPageChange?.(number);
+  }
+
+  const isCheck = page.kind === 'check';
+  const choice = isCheck ? selectedQuickIdx : practiceChoice;
+  const answer = page.question?.answerIndex;
+  const visibleOptions = isCheck ? page.question.options.map((label, id) => ({ label, id }))
+    : orderedPracticeOptions(lesson.id, page.question);
+  const feedback = page.question?.feedback || page.question?.explanation;
+  // A wrong pick shows why THAT choice is wrong; the correct choice, and any
+  // choice whose note is not loaded (or a Spanish lesson), keeps the feedback.
+  const choiceWhy = choiceNotes.lessonId === lesson?.id && lesson?.lang !== 'es'
+    ? choiceNote(choiceNotes.notes, page.kind, page.question, choice) : null;
+  const choiceFeedback = choiceWhy || feedback;
+  const isLast = pageNumber === pages.length;
+  const deckPrefs = { fourColorDeck, colorBlindDeck };
+  const hasIllustration = Boolean(page.examples || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
+  const renderText = (text, key) => renderTextWithCardPills(text, fourColorDeck, key, colorBlindDeck);
+
+  const alreadyPassed = pageNumber < progress.frontier || progress.completed;
+  const needsAnswer = page.question && choice !== answer && !alreadyPassed;
+  const nextDisabled = !progress.ready || progress.sending || completionAction?.saving ||
+    Boolean(needsAnswer) || (isLast && offlineStudy) || (isLast && !completionAction && !hasNextLesson);
+  async function goNext() {
+    if (nextDisabled || completing.current) return;
+    if (!isLast) {
+      const accepted = await progress.earnPage(pageNumber, page.question ? choice : undefined);
+      if (accepted) turnPage(pageNumber + 1);
+      return;
+    }
+    completing.current = true;
+    try {
+      const receipt = readerUserId ? null : await progress.earnPage(pageNumber, choice, true);
+      if (!readerUserId && !receipt) return;
+      if (completionAction) await completionAction.onSave({
+        page: pageNumber, answerIndex: choice, ...(receipt ? { guestProof: receipt.guestProof } : {}),
+      });
+      else if (hasNextLesson) onRequestNextLesson?.();
+    } finally {
+      completing.current = false;
+    }
+  }
+
   return (
-    <article className={styles.reader}>
-      <header className="sd-panel">
-        <small>Lesson {lessonId.split('-').at(-1)} · {lesson.durationMin || 4} Min</small>
-        <h2>{lesson.headline}</h2>
-        <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
-          {renderTextWithCardPills(lesson.summary, fourColorDeck, 'summary')}
-        </p>
+    <article className={reader.reader} data-academy-reader="" data-reading-comfort={readingComfort || undefined}
+      lang={lesson.lang === 'es' ? 'es' : 'en'} data-course-lang={courseLang} data-text-size={prefs.fontSize}
+      style={{ '--lesson-body-size': (fontScale.body + 1 + fontBump) / 16 + 'rem',
+        '--lesson-line-height': readingComfort ? bodyLineHeight : 1.48 }}>
+      <LessonVoiceBar lessonId={lessonId} lessonLang={lesson.lang} pageIndex={pageNumber - 1}
+        fallbackText={readerPageNarration(page, courseLang)} speechLang={academyUi(lesson.lang === 'es' ? 'es' : 'en').speechLang}
+        courseLang={courseLang} title={lesson.headline} album={course?.title} rate={speechRate} onRateChange={setSpeechRate}
+        page={page} readAlongRoot={fitScreen} nextPage={pages[pageNumber] || null}
+        nextActivity={pages[pageNumber]?.kind === 'teaching' ? pageActivities[pageNumber] || null : null}
+        deckStyle={resolveAcademyDeckStyle(deckPrefs)} />
+      {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
+      <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
+        aria-labelledby="academy-topic">
+        {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
+        <h1 id="academy-topic" ref={heading} tabIndex={-1} data-narration={headingNarration(page)}>{renderText(page.topicHeading || page.title, 'topic-title')}</h1>
+        {page.copy && <p className={reader.copy} data-narration="copy">{renderText(page.copy, 'topic-copy')}</p>}
+        {page.blocks?.map((block, index) => block.type === 'bullet'
+          ? <ul className={reader.bullet} key={index}><li data-narration={'block-' + index}>{renderText(block.text, 'bullet-' + index)}</li></ul>
+          : <p className={reader.copy} key={index} data-narration={'block-' + index}>{renderText(block.text, 'paragraph-' + index)}</p>)}
+        {hasIllustration && <ReaderIllustration page={page} deckPrefs={deckPrefs} ui={ui} />}
+        {readerPageMedia(page) && <ReaderVideo key={page.id || pageNumber} media={readerPageMedia(page)} lang={courseLang} ui={ui} />}
+        {page.kind === 'teaching' && pageActivities[pageNumber - 1] &&
+          <AcademyPageActivity key={pageActivities[pageNumber - 1].id} activity={pageActivities[pageNumber - 1]} deckPrefs={deckPrefs}
+            score={activityScore} onResult={recordActivityResult} />}
+        {page.kind === 'teaching' && activityPending && !pageActivities[pageNumber - 1] &&
+          <div className={reader.activityHold} data-activity-hold="" aria-hidden="true" />}
+
+        {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
+          {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
+            data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
+            onClick={() => isCheck ? handleSelectQuick(index) : selectPracticeChoice(index)}>
+            <span className={reader.optionText} data-narration={'option-' + index}>{renderText(option, 'option-' + index)}</span>
+            {choice === index && <span className={reader.outcome} data-outcome-label="">
+              {index === answer ? ui.correct : ui.notThisOne}
+            </span>}
+          </button>)}
+        </div>}
+        {page.question && choice !== null && <p role="status" aria-live="polite" className={reader.feedback}>
+          <strong>{choice === answer ? ui.thatsRight : ui.letsLook}</strong>{renderText(choiceFeedback, 'feedback')}
+          {choice !== answer && !isCheck && <span className={reader.retryExample}><strong>{ui.anotherExample}</strong>
+            {renderText(page.question.retryExample, 'retry-example')}
+          </span>}
+        </p>}
+        {offlineStudy && <p className={reader.number}>{ui.offlineStudy}</p>}
+        {progress.error && <p role="status" aria-live="polite" className={reader.feedback}>{progress.error}</p>}
+        {isLast && completionAction?.status && <p role="status" aria-live="polite" className={reader.feedback}>{completionAction.status}</p>}
+      </section>
+      <nav aria-label={ui.lessonPages} className={reader.turns}>
+        <button type="button" data-training-raw-control="true" disabled={progress.sending || (pageNumber === 1 && !hasPrevLesson)}
+          aria-label={pageNumber > 1 ? ui.previousPage : ui.previousLesson}
+          onClick={() => pageNumber > 1 ? turnPage(pageNumber - 1) : onRequestPrevLesson?.('last')}>
+          <ArrowLeft size={18} aria-hidden="true" /> {ui.previous}
+        </button>
+        <button type="button" data-training-raw-control="true"
+          disabled={nextDisabled}
+          data-completion={isLast && completionAction?.label ? 'true' : undefined}
+          aria-label={isLast ? (completionAction?.label ? `${ui.next}, ${completionAction.label}` : ui.nextFinish) : ui.nextPage}
+          aria-busy={progress.sending || (isLast && completionAction?.saving) || undefined} onClick={goNext}>
+          {isLast && completionAction?.label ? completionAction.label : ui.next} <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </nav>
+      {readerToolsHost && createPortal(<div className={reader.tools}>
         <details className={styles.disclosure}>
-          <summary>Reading &amp; Audio Settings</summary>
+          <summary>{ui.readingSettings}</summary>
           <div
             role="toolbar"
             aria-label="Lesson Reading And Audio Controls"
@@ -841,7 +1410,7 @@ export default function LessonCanvas({
             >
               <span aria-hidden="true" style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 13 }}>
                 {DECK_PREVIEW_SUITS.map((suit) => {
-                  const pal = getSuitPalette(suit, fourColorDeck, false);
+                  const pal = getSuitPalette(suit, fourColorDeck, false, colorBlindDeck);
                   return (
                     <span key={suit} style={{ color: pal.fg, fontWeight: 900 }}>
                       {pal.symbol}
@@ -869,7 +1438,7 @@ export default function LessonCanvas({
                     aria-label={opt.ariaLabel}
                     style={{
                       minHeight: 44,
-                      minWidth: 34,
+                      minWidth: 44,
                       padding: '0 8px',
                       borderRadius: 6,
                       border: active ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.25)',
@@ -911,7 +1480,8 @@ export default function LessonCanvas({
 
             {speechSupported && (
               <>
-                <button
+                {/* Each page has its own voice bar; this reads the whole finished lesson. */}
+                {progress.completed && <button
                   type="button"
                   onClick={handleToggleSpeech}
                   aria-pressed={speaking}
@@ -931,9 +1501,9 @@ export default function LessonCanvas({
                   }}
                 >
                   {speaking ? <Square size={12} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-                  <span>{speaking ? 'Stop Audio' : 'Listen To Lesson'}</span>
-                </button>
-                <button
+                  <span>{speaking ? ui.stopAudio : progress.completed ? ui.listenLesson : ui.listenPage}</span>
+                </button>}
+                {progress.completed && <button
                   type="button"
                   onClick={handleToggleAudioPlaylist}
                   aria-pressed={activePlaylistMode}
@@ -959,7 +1529,7 @@ export default function LessonCanvas({
                 >
                   <Headphones size={14} aria-hidden="true" />
                   <span>{activePlaylistMode ? 'Course Audio Playlist: On' : 'Course Audio Playlist'}</span>
-                </button>
+                </button>}
                 <div
                   role="group"
                   aria-label="Audio Playback Speed"
@@ -995,159 +1565,29 @@ export default function LessonCanvas({
             )}
           </div>
         </details>
-      </header>
-      <div ref={stepRef} className={styles.stepBody} tabIndex={-1} aria-label="Lesson activities">
-        <div className={styles.controls} role="group" aria-label="Lesson steps">
-          {['Learn', 'Practice', 'Check'].map((name, index) => (
-            <button key={name} type="button" className="sd-button" aria-pressed={step === index} aria-current={step === index ? 'step' : undefined} aria-label={name} disabled={index > step} onClick={() => setStep(index)}>
-              <span className={styles.stepNumber} aria-hidden="true">{index + 1}</span>
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>
-        <div className={styles.stepBody} key={step}>
-      {step === 0 && <>
-      {(lesson.sections || []).length > 1 && (
-        <p aria-live="polite" style={{ margin: 0, color: '#bdd0e2', fontSize: 13 }}>
-          Idea {learnSectionIndex + 1} Of {(lesson.sections || []).length}
-        </p>
-      )}
-      {lesson.workedExample && (lesson.sections || []).length > 0 && (
-        <AcademyWorkedExample key={lessonId} lessonId={lessonId}>
-          <summary>Optional: See One More Example</summary>
-          <section className={styles.example}>
-            <p data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-              {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
-            </p>
-          </section>
-        </AcademyWorkedExample>
-      )}
-      {lesson.workedExample && (lesson.sections || []).length === 0 && (
-        <section className={styles.example}>
-          <h3>At The Table</h3>
-          <p data-preserve-case="true" style={{ fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-            {renderTextWithCardPills(lesson.workedExample, fourColorDeck, 'worked-example')}
-          </p>
-        </section>
-      )}
-      {/* Rich Lesson Sections */}
-      {(lesson.sections || []).map((section, idx) => (idx === learnSectionIndex && (section.cards || section.chips?.length || section.tableHighlight || section.mathBox || section.paragraphs?.length || section.bullets?.length)) && (
-        <section
-          key={idx}
-          style={{
-            padding: '18px 20px',
-            borderRadius: 8,
-            background: cardSurfaceBg,
-            border: readingComfort ? '1px solid rgba(56, 189, 248, 0.32)' : '1px solid rgba(148, 163, 184, 0.16)',
-            display: 'grid',
-            gap: 12,
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: fontScale.heading + 1 + fontBump, fontWeight: 700, color: '#FFFFFF' }}>{section.heading}</h3>
 
-          {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
-            <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, color: secondaryTextColor, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight }}>
-              <InlineLingoHighlighter text={paragraph} maxHighlights={2} concise
-                renderText={(value) => renderTextWithCardPills(value, fourColorDeck)} />
-            </p>
-          ))}
-
-          {lessonId === 'lesson-1-1-2' && idx === 0 ? (
-            <AcademyFirstHand fourColorDeck={fourColorDeck} />
-          ) : section.cards && (
-            <figure className={styles.figure}>
-              {Array.isArray(section.cards) ? (
-                <CardRow codes={section.cards} label="Cards in This Example" fourColorDeck={fourColorDeck} />
-              ) : (
-                <>
-                  <CardRow codes={section.cards.hero} label="Your Cards" fourColorDeck={fourColorDeck} />
-                  <CardRow codes={section.cards.board} label="Shared Cards" fourColorDeck={fourColorDeck} />
-                  <CardRow codes={section.cards.villain} label="Opponent’s Cards" fourColorDeck={fourColorDeck} />
-                  {section.cards.caption && <figcaption data-preserve-case="true">{renderTextWithCardPills(section.cards.caption, fourColorDeck, `cap-${idx}`)}</figcaption>}
-                </>
-              )}
-            </figure>
-          )}
-
-          {Array.isArray(section.chips) && section.chips.length > 0 && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(6, 16, 31, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.18)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 16,
-                alignItems: 'center',
-              }}
-            >
-              {section.chips.map((c, cIdx) => (
-                <div key={cIdx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Chip denomination={c.denomination} size="medium" animate={false} />
-                  <div style={{ fontSize: 12.5 + fontOffset }}>
-                    <strong style={{ color: '#F8FAFC', display: 'block' }}>{c.label}</strong>
-                    {c.count != null && <span style={{ color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>X {countLabel(c.count, 'Chip')}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {section.tableHighlight && (
-            <AcademyWidgetErrorBoundary label="Interactive Poker Table Diagram">
-              <SvgOvalPokerTable {...buildTableHighlightProps(section.tableHighlight)} />
-            </AcademyWidgetErrorBoundary>
-          )}
-
-          {section.mathBox && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 8,
-                background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
-                display: 'grid',
-                gap: 6,
-                fontSize: 13.5 + fontOffset,
-                lineHeight: bodyLineHeight,
-              }}
-            >
-              <strong style={{ color: '#4ADE80' }}>{section.mathBox.formula}</strong>
-              {section.mathBox.inputs && (
-                <div style={{ color: secondaryTextColor }}>
-                  {renderTextWithCardPills(section.mathBox.inputs, fourColorDeck, `math-in-${idx}`)}
-                </div>
-              )}
-              <div style={{ color: '#FFFFFF', fontWeight: 700 }}>
-                {renderTextWithCardPills(section.mathBox.result, fourColorDeck, `math-res-${idx}`)}
-              </div>
-              {section.mathBox.ruleOf4And2 && (
-                <div style={{ fontSize: 12.5 + fontOffset, color: readingComfort ? '#FFFFFF' : '#94A3B8' }}>
-                  {renderTextWithCardPills(section.mathBox.ruleOf4And2, fourColorDeck, `math-r42-${idx}`)}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      ))}
+      {progress.completed && <>
+      {lesson.workedExample && <AcademyWorkedExample key={lessonId} lessonId={lessonId} lang={courseLang}>
+        <summary>{ui.workedExampleVideo}</summary>
+        <p>{renderText(lesson.workedExample, 'worked-example')}</p>
+      </AcademyWorkedExample>}
       <details className={styles.disclosure}>
-        <summary>Optional: Read The Full Lesson</summary>
+        <summary>{ui.fullLessonText}</summary>
         <div className={styles.content}>
           {(lesson.sections || []).map((section, idx) => (
             <section key={idx} className={styles.content}>
               <h3>{section.heading}</h3>
               {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
-                <p key={paragraphIndex} data-preserve-case="true" style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
-                  <InlineLingoHighlighter text={paragraph} maxHighlights={3}
-                    renderText={(value) => renderTextWithCardPills(value, fourColorDeck)} />
+                <p key={paragraphIndex} style={{ margin: 0, fontSize: fontScale.body + fontBump, lineHeight: bodyLineHeight, color: secondaryTextColor }}>
+                  <GlossaryText text={paragraph} maxHighlights={3}
+                    renderText={(value) => renderTextWithCardPills(value, fourColorDeck, `full-p-${idx}-${paragraphIndex}`, colorBlindDeck)} />
                 </p>
               ))}
 
           {Array.isArray(section.bullets) && section.bullets.length > 0 && (
-            <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+            <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 7, fontSize: Math.max(13, fontScale.body - 0.5) + fontBump, lineHeight: bodyLineHeight, color: primaryTextColor }}>
               {section.bullets.map((b, bIdx) => (
-                <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`)}</li>
+                <li key={bIdx}>{renderTextWithCardPills(b, fourColorDeck, `bul-${idx}-${bIdx}`, colorBlindDeck)}</li>
               ))}
             </ul>
           )}
@@ -1156,237 +1596,184 @@ export default function LessonCanvas({
           ))}
         </div>
       </details>
-
-      </>}
-      {step === 1 && <>
-      {firstTableAction && (lessonId === 'lesson-1-2-3' || lessonId === 'lesson-1-3-3') && (
+      <details className={styles.disclosure} onToggle={event => {
+        if (event.currentTarget === event.target) setPracticeToolsOpen(event.currentTarget.open);
+      }}>
+        <summary>{ui.practiceTools}</summary>
+        {practiceToolsOpen && <div aria-label={courseLang === 'es' ? 'Actividades De La Lección' : 'Lesson activities'} className={styles.content}>
+          {practiceTools.has('first-hand') && <AcademyFirstHand {...deckPrefs} lang={courseLang} />}
+          {(lesson.sections || []).filter(section => section.tableHighlight).map((section, index) =>
+            <SvgOvalPokerTable key={index} lang={courseLang} {...buildTableHighlightProps(section.tableHighlight)} />)}
+      {firstTableAction && firstTableDrill && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
-          query: { drill: lessonId === 'lesson-1-2-3' ? 'showdown' : 'check', lesson: lessonId,
+          query: { drill: firstTableDrill.drill, lesson: lessonId,
             path: 'first-table' } }}>
-          {lessonId === 'lesson-1-2-3' ? 'Play Your First Showdown' : 'Practice the Big Blind Option'}
+          {courseLang === 'es' ? (firstTableDrill.drill === 'showdown' ? 'Juega Hasta Mostrar Tus Cartas' : 'Practica La Opción De La Ciega Grande') : firstTableDrill.label}
         </Link>
       )}
       {lessonHasFeltSpot(lessonId) && (
         <Link className="sd-button" style={{ minHeight: 44 }} href={{ pathname: '/hub/training/academy/felt-lab',
           query: { spot: lessonId } }}>
-          Practice This Spot At The Table
+          {courseLang === 'es' ? 'Practica Esta Decisión En La Mesa' : 'Practice This Spot At The Table'}
         </Link>
       )}
       {/* Contextual Interactive Sandboxes Across All 20 Courses (5 Phases) */}
-      {lessonId.startsWith('lesson-1-1-') ? (
+      {/* Focused beginner practice follows its lesson topic: the card, deal and
+          action lessons, the chip, stack and format lessons, and the chart,
+          opening, facing-raise and math lessons listed in beginnerPracticeLessons.mjs.
+          Every other sandbox below is chosen by lessonPracticeTools.mjs. */}
+      {lessonHasBeginnerPractice(lessonId) ? (
         <>
           <AcademyWidgetErrorBoundary label="Beginner Practice">
-            <AcademyBeginnerPractice lessonId={lessonId} />
+            <AcademyBeginnerPractice lessonId={lessonId} lang={courseLang} />
           </AcademyWidgetErrorBoundary>
-          {lessonId === 'lesson-1-1-1' && (
+          {practiceTools.has('deck-and-chips') && (
             <details className={styles.disclosure}>
-              <summary>Optional: Explore More Cards And Chip Values</summary>
+              <summary>{courseLang === 'es' ? 'Opcional: explora las cartas y los valores de las fichas' : 'Optional: Explore More Cards And Chip Values'}</summary>
               <AcademyWidgetErrorBoundary label="Optional Deck And Chip Reference">
-                <InlineDeckAndChipsExplorer />
+                <InlineDeckAndChipsExplorer lang={courseLang} />
               </AcademyWidgetErrorBoundary>
             </details>
           )}
         </>
       ) : null}
-      {lessonId.startsWith('lesson-1-2-') && (
+      {practiceTools.has('hand-rankings') && (
         <AcademyWidgetErrorBoundary label="Hand Rankings Explorer">
-          <InlineHandRankingsExplorer />
+          <InlineHandRankingsExplorer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-1-3-') && (
+      {practiceTools.has('bet-sizing') && (
         <AcademyWidgetErrorBoundary label="Bet Sizing Simulator">
-          <InlineBetSizingSimulator />
+          <InlineBetSizingSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-1-4-') || lessonId.startsWith('lesson-3-2-')) && (
+      {practiceTools.has('position-range') && (
         <AcademyWidgetErrorBoundary label="Position Range Heat Strip">
-          <InlinePositionRangeHeatStrip />
+          <InlinePositionRangeHeatStrip lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-1-') && (
+      {practiceTools.has('table-talk') && (
         <AcademyWidgetErrorBoundary label="Table Talk Translator">
-          <InlineTableTalkTranslator />
+          <InlineTableTalkTranslator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-2-') && (
+      {practiceTools.has('verbal-action') && (
         <AcademyWidgetErrorBoundary label="Verbal Action Simulator">
-          <InlineVerbalActionSimulator />
+          <InlineVerbalActionSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-3-') && (
+      {practiceTools.has('etiquette') && (
         <AcademyWidgetErrorBoundary label="Etiquette Meter">
-          <InlineEtiquetteMeter />
+          <InlineEtiquetteMeter lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-2-4-') && (
+      {practiceTools.has('first-casino') && (
         <AcademyWidgetErrorBoundary label="First Casino Walkthrough">
-          <InlineFirstCasinoWalkthrough />
+          <InlineFirstCasinoWalkthrough lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-1-') && (
+      {practiceTools.has('matchup') && (
         <AcademyWidgetErrorBoundary label="Hand Matchup Visualizer">
-          <InlineMatchupVisualizer />
+          <InlineMatchupVisualizer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-3-') && (
+      {practiceTools.has('facing-raise') && (
         <AcademyWidgetErrorBoundary label="Facing Raise Matrix">
-          <InlineFacingRaiseMatrix />
+          <InlineFacingRaiseMatrix lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-3-4-') && (
+      {practiceTools.has('pot-odds') && (
         <AcademyWidgetErrorBoundary label="Pot Odds Sandbox">
-          <InlinePotOddsSandbox />
+          <InlinePotOddsSandbox lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-4-1-') || lessonId.startsWith('lesson-4-2-')) && (
+      {practiceTools.has('board-texture') && (
         <AcademyWidgetErrorBoundary label="Board Texture Classifier">
-          <InlineBoardTextureClassifier />
+          <InlineBoardTextureClassifier lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId.startsWith('lesson-4-3-') || lessonId.startsWith('lesson-4-4-')) && (
+      {practiceTools.has('turn-river-tree') && (
         <AcademyWidgetErrorBoundary label="Turn And River Decision Tree">
-          <InlineTurnRiverDecisionTree />
+          <InlineTurnRiverDecisionTree lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-1-') && (
+      {practiceTools.has('exploit') && (
         <AcademyWidgetErrorBoundary label="Player Exploit Sandbox">
-          <InlineExploitAndPloWidget variant="exploit" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-2-1' || lessonId === 'lesson-5-2-2') && (
+      {practiceTools.has('cash-vs-tournament-variance') && (
         <AcademyWidgetErrorBoundary label="Cash Vs Tournament Variance Simulator">
-          <InlineVarianceSimulator />
+          <InlineVarianceSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-2-3' || lessonId === 'lesson-5-2-4') && (
+      {practiceTools.has('push-fold') && (
         <AcademyWidgetErrorBoundary label="Short-Stack Push/Fold And ICM Bubble Simulator">
-          <InlineMttPushFoldWidget />
+          <InlineMttPushFoldWidget lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-2-5' && (
+      {practiceTools.has('final-table-range') && (
         <AcademyWidgetErrorBoundary label="Short-Handed Final Table Range Strip">
-          <InlinePositionRangeHeatStrip />
+          <InlinePositionRangeHeatStrip lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId.startsWith('lesson-5-3-') && lessonId !== 'lesson-5-3-4' && (
+      {practiceTools.has('variance') && (
         <AcademyWidgetErrorBoundary label="Variance Simulator">
-          <InlineVarianceSimulator />
+          <InlineVarianceSimulator lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-3-4' && (
+      {practiceTools.has('tilt-reset') && (
         <AcademyWidgetErrorBoundary label="Tilt Reset Timer">
-          <InlineTiltResetTimer />
+          <InlineTiltResetTimer lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {(lessonId === 'lesson-5-4-1' || lessonId === 'lesson-5-4-2') && (
+      {practiceTools.has('playbook-tree') && (
         <AcademyWidgetErrorBoundary label="Street-By-Street Hold'Em Playbook Tree">
-          <InlineTurnRiverDecisionTree />
+          <InlineTurnRiverDecisionTree lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-3' && (
+      {practiceTools.has('capstone-pot-odds') && (
         <AcademyWidgetErrorBoundary label="Capstone Pot Odds Sandbox">
-          <InlinePotOddsSandbox />
+          <InlinePotOddsSandbox lang={courseLang} />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-4' && (
+      {practiceTools.has('capstone-exploit') && (
         <AcademyWidgetErrorBoundary label="Capstone Exploit Matrix">
-          <InlineExploitAndPloWidget variant="exploit" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="exploit" />
         </AcademyWidgetErrorBoundary>
       )}
-      {lessonId === 'lesson-5-4-5' && (
+      {practiceTools.has('first-session-card') && (
+        <Link className="sd-button" style={{ minHeight: 44 }} href="/hub/training/academy/first-session-card"
+          data-first-session-card-link="">
+          {courseLang === 'es' ? 'Imprime tu guía para la primera sesión (en inglés)' : 'Print Your First Session Card'}
+        </Link>
+      )}
+      {practiceTools.has('plo') && (
         <AcademyWidgetErrorBoundary label="Pot-Limit Omaha Sandbox">
-          <InlineExploitAndPloWidget variant="plo" />
+          <InlineExploitAndPloWidget lang={courseLang} variant="plo" />
         </AcademyWidgetErrorBoundary>
       )}
 
+
+        </div>}
+      </details>
       </>}
-      {step === 2 && <>
-      {/* Ungraded Quick Check */}
-      {lesson.quickCheck && (
-        <div style={{ padding: 16, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(15, 23, 42, 0.85)', border: '1px solid rgba(0, 212, 255, 0.24)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#00D4FF', marginBottom: 8 }}>
-            <HelpCircle size={15} aria-hidden="true" /> Try It Yourself
-          </div>
-          <p data-preserve-case="true" style={{ margin: '0 0 10px', fontSize: 14 + fontOffset, lineHeight: bodyLineHeight, fontWeight: 700, color: '#FFFFFF' }}>
-            {renderTextWithCardPills(lesson.quickCheck.prompt, fourColorDeck, 'qc-prompt')}
-          </p>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {(lesson.quickCheck.options || []).map((opt, idx) => {
-              const chosen = selectedQuickIdx === idx;
-              const isAnswer = idx === lesson.quickCheck.answerIndex;
-              const showState = selectedQuickIdx !== null;
-              let border = '1px solid rgba(148,163,184,0.22)';
-              let bg = 'rgba(255,255,255,0.03)';
-              if (showState && isAnswer) {
-                border = '1px solid #4ADE80';
-                bg = 'rgba(74, 222, 128, 0.14)';
-              } else if (showState && chosen && !isAnswer) {
-                border = '1px solid #F87171';
-                bg = 'rgba(248, 113, 113, 0.14)';
-              }
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  aria-pressed={chosen}
-                  onClick={() => handleSelectQuick(idx)}
-                  style={{
-                    minHeight: 44,
-                    padding: '10px 14px',
-                    borderRadius: 8,
-                    border,
-                    background: bg,
-                    color: '#FFFFFF',
-                    fontSize: 13.5 + fontOffset,
-                    lineHeight: bodyLineHeight,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showState && isAnswer && <strong>Correct Answer · </strong>}
-                  {renderTextWithCardPills(opt, fourColorDeck, `qc-opt-${idx}`)}
-                </button>
-              );
-            })}
-          </div>
-          {selectedQuickIdx !== null && (
-            <div role="status" data-preserve-case="true" className={styles.feedback}>
-              <strong>{selectedQuickIdx === lesson.quickCheck.answerIndex ? 'That’s right.' : 'Let’s look at the answer.'}</strong>
-              <span>{renderTextWithCardPills(lesson.quickCheck.feedback, fourColorDeck, 'qc-fb')}</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {completionAction && (
-        <div className={styles.pathSave}>
-          {selectedQuickIdx !== lesson.quickCheck?.answerIndex && <p>Choose The Correct Answer Above To Continue.</p>}
-          <button type="button" className="sd-button sd-primary" disabled={completionAction.saving || selectedQuickIdx !== lesson.quickCheck?.answerIndex} onClick={completionAction.onSave}>
-            {completionAction.saving ? 'Saving…' : completionAction.label}
-          </button>
-          {completionAction.status && <p role="status">{completionAction.status}</p>}
-        </div>
-      )}
-
-      {selectedQuickIdx !== null && selectedQuickIdx !== lesson.quickCheck?.answerIndex && (
-        <AcademyTransferCheck key={lesson.id} lessonId={lesson.id} />
-      )}
-
       <details className={styles.disclosure}>
-        <summary>Review Tips &amp; My Notes</summary>
+        <summary>{progress.completed ? ui.reviewTipsNotes : ui.myNotes}</summary>
         <div className={styles.content}>
+      {progress.completed && <>
       {/* Myth-Buster + Beginner Trap + Pro Tip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
         {lesson.mythBuster && (
           <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(96, 165, 250, 0.1)', border: '1px solid rgba(96, 165, 250, 0.35)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
-              <Sparkles size={14} aria-hidden="true" /> MYTH-BUSTER
+              <Sparkles size={14} aria-hidden="true" /> {ui.mythBuster}
             </div>
             <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight, marginBottom: 6 }}>
-              <strong>Myth:</strong> &ldquo;{renderTextWithCardPills(lesson.mythBuster.myth, fourColorDeck, 'myth')}&rdquo;
+              <strong>{ui.myth}</strong> &ldquo;{renderTextWithCardPills(lesson.mythBuster.myth, fourColorDeck, 'myth', colorBlindDeck)}&rdquo;
             </div>
             <div style={{ fontSize: 13 + fontOffset, color: secondaryTextColor, lineHeight: bodyLineHeight }}>
-              <strong>Truth:</strong> {renderTextWithCardPills(lesson.mythBuster.truth, fourColorDeck, 'truth')}
+              <strong>{ui.truth}</strong> {renderTextWithCardPills(lesson.mythBuster.truth, fourColorDeck, 'truth', colorBlindDeck)}
             </div>
           </div>
         )}
@@ -1395,10 +1782,10 @@ export default function LessonCanvas({
           <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#60A5FA', marginBottom: 6 }}>
-                <AlertTriangle size={14} aria-hidden="true" /> BEGINNER TRAP
+                <AlertTriangle size={14} aria-hidden="true" /> {ui.beginnerTrap}
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
-                {renderTextWithCardPills(lesson.beginnerTrap, fourColorDeck, 'trap')}
+                {renderTextWithCardPills(lesson.beginnerTrap, fourColorDeck, 'trap', colorBlindDeck)}
               </div>
             </div>
             <div>
@@ -1422,7 +1809,7 @@ export default function LessonCanvas({
                 }}
               >
                 {trapSaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
-                <span>{trapSaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+                <span>{trapSaved ? ui.savedStudySheet : ui.saveStudySheet}</span>
               </button>
             </div>
           </div>
@@ -1432,10 +1819,10 @@ export default function LessonCanvas({
           <div style={{ padding: 14, borderRadius: 8, background: readingComfort ? '#040D18' : 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.35)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: '#4ADE80', marginBottom: 6 }}>
-                <Lightbulb size={14} aria-hidden="true" /> WINNING HABIT
+                <Lightbulb size={14} aria-hidden="true" /> {ui.winningHabit}
               </div>
               <div style={{ fontSize: 13 + fontOffset, color: primaryTextColor, lineHeight: bodyLineHeight }}>
-                {renderTextWithCardPills(lesson.proTip, fourColorDeck, 'protip')}
+                {renderTextWithCardPills(lesson.proTip, fourColorDeck, 'protip', colorBlindDeck)}
               </div>
             </div>
             <div>
@@ -1459,7 +1846,7 @@ export default function LessonCanvas({
                 }}
               >
                 {proTipSaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
-                <span>{proTipSaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+                <span>{proTipSaved ? ui.savedStudySheet : ui.saveStudySheet}</span>
               </button>
             </div>
           </div>
@@ -1478,7 +1865,7 @@ export default function LessonCanvas({
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              Key Takeaways &amp; Lesson Summary
+              {ui.keyTakeaways}
             </div>
             <button
               type="button"
@@ -1500,12 +1887,12 @@ export default function LessonCanvas({
               }}
             >
               {takeawaySaved ? <BookmarkCheck size={14} aria-hidden="true" /> : <Bookmark size={14} aria-hidden="true" />}
-              <span>{takeawaySaved ? 'Saved To Study Sheet' : 'Save To My Study Sheet'}</span>
+              <span>{takeawaySaved ? ui.savedStudySheet : ui.saveStudySheet}</span>
             </button>
           </div>
-          <ul data-preserve-case="true" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5 + fontOffset, lineHeight: bodyLineHeight, color: primaryTextColor }}>
             {lesson.keyTakeaways.map((k, idx) => (
-              <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`)}</li>
+              <li key={idx}>{renderTextWithCardPills(k, fourColorDeck, `tk-${idx}`, colorBlindDeck)}</li>
             ))}
           </ul>
         </div>
@@ -1546,10 +1933,10 @@ export default function LessonCanvas({
           {activeLingo && (
             <div style={{ marginTop: 10, padding: 12, borderRadius: 8, background: '#040D18', border: '1px solid rgba(56, 189, 248, 0.25)', fontSize: 13 + fontOffset, lineHeight: bodyLineHeight }}>
               <strong style={{ color: '#38BDF8' }}>{activeLingo.term}</strong> ({activeLingo.category}):{' '}
-              <span style={{ color: primaryTextColor }}>{activeLingo.shortDef}</span>
+              <span style={{ color: primaryTextColor }}><AcademyCopy text={activeLingo.shortDef} /></span>
               {activeLingo.example && (
                 <div style={{ marginTop: 4, color: readingComfort ? '#E2E8F0' : '#94A3B8' }}>
-                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`)}
+                  <em>Example:</em> {renderTextWithCardPills(activeLingo.example, fourColorDeck, `chip-${activeLingo.slug}`, colorBlindDeck)}
                 </div>
               )}
             </div>
@@ -1557,6 +1944,7 @@ export default function LessonCanvas({
         </div>
       )}
 
+      </>}
       {/* Personal 1-Sentence Lesson Takeaway Scratchpad */}
       <section
         aria-label="My 1-Sentence Lesson Takeaway"
@@ -1619,7 +2007,7 @@ export default function LessonCanvas({
             background: '#040D18',
             border: '1px solid rgba(56, 189, 248, 0.32)',
             color: '#F8FAFC',
-            fontSize: 13.5 + fontOffset,
+            fontSize: Math.max(16, 13.5 + fontOffset),
             lineHeight: 1.5,
             fontFamily: 'inherit',
             resize: 'vertical',
@@ -1683,25 +2071,7 @@ export default function LessonCanvas({
       </section>
         </div>
       </details>
-      </>}
-      {step < 2 && (
-        <button className={`sd-button sd-primary ${styles.next}`} type="button" onClick={() => {
-          const sectionCount = (lesson.sections || []).length;
-          if (step === 0 && learnSectionIndex + 1 < sectionCount) {
-            setLearnSectionIndex((index) => index + 1);
-          } else {
-            setStep(step + 1);
-          }
-          stepRef.current?.focus();
-          stepRef.current?.scrollIntoView({ block: 'start' });
-        }}>
-          {step === 0 && learnSectionIndex + 1 < (lesson.sections || []).length
-            ? 'Next Idea'
-            : step === 0 ? 'Try the Practice' : 'Check My Understanding'} <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      )}
-        </div>
-      </div>
+      </div>, readerToolsHost)}
     </article>
   );
 }

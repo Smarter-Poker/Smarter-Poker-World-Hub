@@ -11,6 +11,7 @@
 import {
   gradeCanonicalPolicyDecision,
   isSolverEvidenceClassification,
+  roundHalfAwayFromZero,
   roundMeasuredEvLoss,
   sourceClassificationForQuestion,
 } from './cacheTruthContract.mjs';
@@ -185,13 +186,17 @@ export function classifyFrequencyDecision(frequencies = {}, selectedAnswer, decl
 
   const optimalAction = Object.entries(frequencies).reduce((best, [id, value]) => {
     const n = finiteNumber(value) ?? 0;
-    return !best || n > best.frequency ? { id, frequency: n } : best;
+    return !best
+      || n > best.frequency
+      || (n === best.frequency && String(id).toLowerCase() < String(best.id).toLowerCase())
+      ? { id, frequency: n }
+      : best;
   }, null);
 
   return {
     classification,
-    selectedFrequency: +selectedFrequency.toFixed(2),
-    optimalFrequency: +optimalFrequency.toFixed(2),
+    selectedFrequency: roundHalfAwayFromZero(selectedFrequency, 2),
+    optimalFrequency: roundHalfAwayFromZero(optimalFrequency, 2),
     optimalAction: optimalAction?.id || null,
     hasDistribution: true,
   };
@@ -375,7 +380,7 @@ export function resolveSolverRecommendedDrill(group = {}) {
       if (/(?:squeeze)/.test(spot)) return 'mtt-010';
       if (/(?:3bet|three_bet|vs3bet|resteal)/.test(spot)) return 'mtt-009';
       if (/(?:bb_defense|blind|facing_steal|sb_push)/.test(spot)) return 'mtt-017';
-      if (pos === 'btn') return 'mtt-018';
+      if (pos === 'btn') return 'mtt-011';
       return 'mtt-001';
     }
     if (/(?:4bet|four_bet)/.test(spot)) return 'cash-008';

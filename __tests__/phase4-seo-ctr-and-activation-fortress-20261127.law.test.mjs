@@ -89,12 +89,13 @@ test('Phase 4.3 — Post-signup unlock activation banner is mounted in _app.js w
   assert.match(signupSrc, /promotePendingSeoUnlock/);
 });
 
-test('Phase 4.4 — Signup page renders real-time Account Progress Indicator without em dashes', () => {
-  const signupSrc = read('pages/auth/signup.js');
-  assert.match(signupSrc, /data-testid="signup-progress-bar"/);
-  assert.match(signupSrc, /role="progressbar"/);
-  assert.match(signupSrc, /Account Progress: \{signupProgressPct\}%/);
-  assert.match(signupSrc, /100% Free \(Takes Under 30 Seconds\)/);
+test('Phase 4.4 — Both signup screens expose their current step', () => {
+  const signup = read('pages/auth/signup.js');
+  const shell = read('src/components/landing/BridgeAuthShell.js');
+  assert.match(signup, /<BridgeAuthShell[^>]*step=\{formStep\}/);
+  assert.match(shell, /role="progressbar"/);
+  assert.match(shell, /aria-valuenow=\{step\}/);
+  assert.match(shell, /Step \{step\} Of 2/);
 });
 
 test('Phase 4.5 — SmarterSeoKit.module.css defines hardware styles for calcSaveBar, unlockedBanner & every referenced styles.* class', () => {

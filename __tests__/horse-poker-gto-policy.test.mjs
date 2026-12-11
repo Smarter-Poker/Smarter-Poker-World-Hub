@@ -185,5 +185,9 @@ test('Training StrategyExplainer, FeedbackCard, Replay, and UDT integrate HorseP
   assert.doesNotMatch(feedbackCard, /case 'All-In': return '<img /);
 
   assert.match(replay, /solverPolicy: handData\.solverPolicy \|\| null/);
-  assert.match(udt, /HORSE BRAIN GTO:/);
+  assert.match(udt, /const rawCoachingCandidate = fq\?\.explanation \|\| explanation \|\| ''/);
+  assert.match(udt, /explanationMatchesScenario\(rawCoachingCandidate, fScenario\)/);
+  assert.match(udt, /<QuestionCardText text=\{coachingText\}/);
+  assert.doesNotMatch(udt, /HORSE BRAIN GTO:|data-whatif-recommended-action|data-training-ask-jarvis-btn/,
+    'reviewed result explanations must not contain locally generated strategic recommendations');
 });

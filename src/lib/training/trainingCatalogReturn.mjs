@@ -1,6 +1,6 @@
 const CATEGORY_PATH = /^\/hub\/training(?:\/category\/(cash|mtt|spins|psychology|advanced))?$/;
 const CATEGORIES = new Set(['ALL', 'CASH', 'MTT', 'SPINS', 'PSYCHOLOGY', 'ADVANCED']);
-const VARIANTS = new Set(['ALL', 'NLH', 'PLO4', 'PLO5', 'PLO6', 'PLO8']);
+const VARIANTS = new Set(['ALL', 'NLH', 'PLO4', 'PLO5', 'PLO6', 'PLO8', 'nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
 
 function catalogSnapshot({ query, category, variant, viewMode }) {
   return {

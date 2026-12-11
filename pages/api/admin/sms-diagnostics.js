@@ -24,23 +24,24 @@
  *   21608 — trial account: recipient not on the verified-caller-ID list
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const SID = (process.env.TWILIO_ACCOUNT_SID || '').trim();
 const TOKEN = (process.env.TWILIO_AUTH_TOKEN || '').trim();
 const FROM = (process.env.TWILIO_PHONE_NUMBER || '').trim();
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     try {
         if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-        const auth = req.headers.authorization || '';
-        const secret = (process.env.CRON_SECRET || '').trim();
-        const adminSecret = process.env.ADMIN_ROUTE_SECRET;
+        // [2026-12-10] Constant-time compares (authorizedAlert); an unset
+        // secret matches nothing. Both were `===`.
         const ok =
-            (secret && auth === `Bearer ${secret}`) ||
-            (adminSecret && req.headers['x-admin-secret'] === adminSecret);
+            authorizedAlert(req, process.env.CRON_SECRET) ||
+            authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
         if (!ok) return res.status(401).json({ error: 'Unauthorized' });
 
         if (!SID || !TOKEN) {
@@ -95,3 +96,7 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: err?.message || 'unknown' });
     }
 }
+
+// The handler admits the cron secret or the admin route secret and nothing else,
+// so the wrapper is told about both machine credentials.
+export default withAdminSecondFactor(handler, { machine: ['admin-route-secret', 'cron-secret'] });

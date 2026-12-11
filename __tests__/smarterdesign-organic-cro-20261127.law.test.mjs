@@ -78,7 +78,7 @@ test('CRO Law 3: all top clicked organic page families render SmarterConversionC
   }
 });
 
-test('CRO Law 4: training/play renders non-empty SSR H1, starting hands include interactive GTO Spot Check, homepage has mobile sticky CTA, and signup has 1-tap Google card', () => {
+test('CRO Law 4: training/play renders non-empty SSR H1, starting hands include interactive GTO Spot Check, homepage offers a visible signup link, and signup has 1-tap Google card', () => {
   const playSrc = read('pages/hub/training/play/[gameId].js');
   assert.match(playSrc, /<h1[\s>]/, 'pages/hub/training/play/[gameId].js must render an SSR-visible <h1>');
 
@@ -86,10 +86,21 @@ test('CRO Law 4: training/play renders non-empty SSR H1, starting hands include 
   assert.match(handSrc, /GTO Preflop Spot Check|Quick GTO Spot Check/i, 'starting hand pages must include the interactive GTO Spot Check');
 
   const homeSrc = read('pages/index.js');
-  // The room count comes from the one source of truth (the-room-count-is-real.law.test.mjs).
-  assert.match(homeSrc, /\{VENUE_COUNT_LABEL\} Poker Rooms/, 'homepage must include the #SMARTERDESIGN sticky mobile CTA with the shared room count');
+  const headings = [...homeSrc.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)];
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0][1].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), 'Your Poker World, Connected');
+  assert.match(homeSrc, /<BridgeHeader\s+home\b/, 'returning players can sign in from the homepage masthead');
+  const masthead = read('src/components/landing/BridgeAuthShell.js');
+  assert.match(masthead, /className="bridge-header-inner"/, 'the masthead applies its safe-area padding to the navigation');
+  assert.match(masthead, /<Link\b[^>]*href="\/auth\/login"[^>]*>\s*Sign In\s*<\/Link>/);
+  const signupLink = homeSrc.match(/<Link\b[^>]*\bhref=\{signupHref\}[^>]*>([\s\S]*?)<\/Link>/);
+  assert.ok(signupLink, 'the homepage signup CTA is a real link that retains the referral');
+  assert.match(signupLink[1], /Create Free Account/, 'players can read the action before the artwork loads');
+  assert.doesNotMatch(homeSrc, /landing-mobile-cro-bar|OVERLAY_HOTSPOTS|ArtworkSlice/,
+    'the signup link does not require a second sticky action or image hotspots');
 
   const signupSrc = read('pages/auth/signup.js');
   assert.match(signupSrc, /Continue With Google/, 'signup.js must display prominent 1-tap Continue With Google CTA');
-  assert.match(signupSrc, /Have A Promo Or Referral Code\?/, 'signup.js must collapse optional promo terms behind an expandable toggle');
+  assert.doesNotMatch(signupSrc, /Have A Promo Code\?|name="promoCode"/, 'profile details only shows an offer delivered by a campaign link');
+  assert.match(signupSrc, /rememberPromoSignupToken/, 'campaign-linked signup tokens remain supported');
 });

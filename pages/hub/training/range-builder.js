@@ -15,6 +15,7 @@
 // TRAIN-CSS-GRADIENT-ADOPT-38 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 // TRAIN-CSS-TOKENS-BATCH6-14 — hex sweep batch 6: extended palette literals routed
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
@@ -22,7 +23,7 @@ import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { savePracticeSession } from '../../../src/lib/training/practiceSession';
 import { parseSolverRangeString, formatSolverRangeString } from '../../../src/lib/training/wave13Engines.mjs';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -100,8 +101,8 @@ function getCombos(hand) {
 const DIFF_COLORS = {
   match: 'var(--sp-accent-green)',
   extra: 'var(--sp-accent-red)',
-  omitted: 'var(--sp-accent-amber)',
-  partial: 'var(--sp-accent-orange)',
+  omitted: '#00D4FF',
+  partial: '#38BDF8',
   neutral: 'var(--sp-bg-elev2)',
 };
 
@@ -127,7 +128,7 @@ const GRADE_COLORS = {
 // RANGE BUILDER GRID CELL
 // ═══════════════════════════════════════════════════════════════════════════
 
-function BuilderCell({ hand, isSelected, isDiffMode, diffResult, onToggle }) {
+function BuilderCell({ hand, isSelected, isDiffMode, diffResult, onToggle, onPointerDownCell, onPointerEnterCell, onPointerUpCell }) {
   const [hovered, setHovered] = useState(false);
 
   const bgColor = isDiffMode
@@ -147,15 +148,23 @@ function BuilderCell({ hand, isSelected, isDiffMode, diffResult, onToggle }) {
       role={isDiffMode ? undefined : 'button'}
       tabIndex={isDiffMode ? -1 : 0}
       aria-pressed={isDiffMode ? undefined : isSelected}
-      onClick={() => !isDiffMode && onToggle(hand)}
+      onPointerDown={(event) => {
+        if (isDiffMode) return;
+        event.preventDefault();
+        onPointerDownCell?.(hand);
+      }}
+      onPointerEnter={() => {
+        setHovered(true);
+        if (!isDiffMode) onPointerEnterCell?.(hand);
+      }}
+      onPointerUp={() => onPointerUpCell?.()}
       onKeyDown={(event) => { if (!isDiffMode && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onToggle(hand); } }}
-      onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={at.gridCell}
       data-lit={lit ? 'true' : undefined}
       data-hover={hovered && !isDiffMode ? 'true' : undefined}
       data-diff={isDiffMode ? 'true' : undefined}
-      style={{ backgroundColor: bgColor, opacity }}
+      style={{ backgroundColor: bgColor, opacity, touchAction: 'none', userSelect: 'none' }}
     >
       {hand}
       {/* Hand type indicator */}
@@ -203,6 +212,142 @@ export default function RangeBuilder() {
   const [rangeFormat, setRangeFormat] = useState('flopzilla');
   const [rangeIoText, setRangeIoText] = useState('');
   const [rangeIoNotice, setRangeIoNotice] = useState('');
+
+  // Personal Named Range Library state
+  const [savedRanges, setSavedRanges] = useState([]);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [librarySaving, setLibrarySaving] = useState(false);
+  const [librarySignedOut, setLibrarySignedOut] = useState(false);
+  const [libraryNotice, setLibraryNotice] = useState('');
+  const [rangeName, setRangeName] = useState('');
+  const [rangeTag, setRangeTag] = useState('Live 2/5');
+
+  const loadRangeLibrary = useCallback(async () => {
+    if (!getAccessToken()) {
+      setLibrarySignedOut(true);
+      setSavedRanges([]);
+      return;
+    }
+    setLibrarySignedOut(false);
+    setLibraryLoading(true);
+    try {
+      const res = await authedFetch('/api/training/range-library');
+      const json = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setLibrarySignedOut(true);
+        setSavedRanges([]);
+      } else if (res.ok && json?.success) {
+        const list = Array.isArray(json.ranges)
+          ? json.ranges
+          : Array.isArray(json.records)
+            ? json.records
+            : Array.isArray(json.items)
+              ? json.items
+              : [];
+        setSavedRanges(list);
+      }
+    } catch {
+      /* non-blocking library fetch */
+    } finally {
+      setLibraryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRangeLibrary();
+  }, [loadRangeLibrary]);
+
+  const handleSaveToRangeLibrary = useCallback(async (e) => {
+    e.preventDefault();
+    if (!getAccessToken()) {
+      setLibrarySignedOut(true);
+      setLibraryNotice('Sign In Required To Save Named Ranges To Your Personal Library.');
+      return;
+    }
+    if (selectedHands.size === 0) {
+      setLibraryNotice('Select At Least One Hand On The 13x13 Matrix Before Saving.');
+      return;
+    }
+    const cleanName = rangeName.trim() || `${position} ${rangeTag} Range`;
+    setLibrarySaving(true);
+    setLibraryNotice('');
+    try {
+      const handsArr = Array.from(selectedHands);
+      const grid = {};
+      handsArr.forEach((h) => { grid[h] = 100; });
+      const res = await authedFetch('/api/training/range-library', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          tag: rangeTag,
+          position,
+          stackDepth: 100,
+          grid,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setRangeName('');
+        setLibraryNotice(`Saved "${cleanName}" (${rangeTag}) To Your Range Library.`);
+        await loadRangeLibrary();
+      } else {
+        setLibraryNotice(json?.error || 'Could Not Save Range Right Now.');
+      }
+    } catch {
+      setLibraryNotice('Unable To Reach Range Library Service Right Now.');
+    } finally {
+      setLibrarySaving(false);
+    }
+  }, [selectedHands, rangeName, rangeTag, position, loadRangeLibrary]);
+
+  const handleLoadSavedRange = useCallback((entry) => {
+    const payload = entry?.data || entry || {};
+    let hands = [];
+    if (payload.grid && typeof payload.grid === 'object' && !Array.isArray(payload.grid)) {
+      hands = Object.keys(payload.grid).filter((k) => {
+        const v = payload.grid[k];
+        if (typeof v === 'number') return v > 0;
+        return Boolean(v && typeof v === 'object' && Object.values(v).some((n) => Number(n) > 0));
+      });
+    } else if (Array.isArray(payload.hands) && payload.hands.length > 0) {
+      hands = payload.hands;
+    } else if (payload.weights && typeof payload.weights === 'object') {
+      hands = Object.keys(payload.weights).filter((k) => Number(payload.weights[k]) > 0);
+    } else if (typeof payload.rangeString === 'string' && payload.rangeString.trim()) {
+      hands = Object.keys(parseSolverRangeString(payload.rangeString).weights);
+    }
+    if (payload.position && POSITIONS.includes(String(payload.position).toUpperCase())) {
+      setPosition(String(payload.position).toUpperCase());
+    }
+    setResult(null);
+    setError('');
+    setSelectedHands(new Set(hands));
+    setLibraryNotice(`Loaded "${payload.name || 'Saved Range'}" (${countLabel(hands.length, 'Hand')}).`);
+  }, []);
+
+  const handleDeleteSavedRange = useCallback(async (entry) => {
+    if (!getAccessToken()) return;
+    const key = entry?.record_key || entry?.recordKey || entry?.key || entry?.id;
+    if (!key) return;
+    setLibraryNotice('');
+    try {
+      const res = await authedFetch(`/api/training/range-library?key=${encodeURIComponent(key)}&id=${encodeURIComponent(key)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, id: key, recordKey: key }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success !== false) {
+        setSavedRanges((prev) => prev.filter((item) => (item?.record_key || item?.recordKey || item?.key || item?.id) !== key));
+        setLibraryNotice('Deleted Saved Range From Library.');
+      } else {
+        setLibraryNotice(json?.error || 'Could Not Delete Saved Range.');
+      }
+    } catch {
+      setLibraryNotice('Unable To Delete Saved Range Right Now.');
+    }
+  }, []);
 
   const liveRangeWeightMap = useMemo(() => {
     const map = {};
@@ -260,7 +405,7 @@ export default function RangeBuilder() {
     setError('');
   }, [position]);
 
-  // Toggle hand
+  // Toggle hand (keyboard / single toggle)
   const toggleHand = useCallback((hand) => {
     setSelectedHands((prev) => {
       const next = new Set(prev);
@@ -269,6 +414,45 @@ export default function RangeBuilder() {
       return next;
     });
   }, []);
+
+  const applyHandMode = useCallback((hand, mode) => {
+    setSelectedHands((prev) => {
+      const hasHand = prev.has(hand);
+      if (mode === 'add' && hasHand) return prev;
+      if (mode === 'remove' && !hasHand) return prev;
+      const next = new Set(prev);
+      if (mode === 'add') next.add(hand);
+      else next.delete(hand);
+      return next;
+    });
+  }, []);
+
+  const handleCellPointerDown = useCallback((hand) => {
+    const mode = selectedHands.has(hand) ? 'remove' : 'add';
+    setIsDragging(true);
+    setDragMode(mode);
+    applyHandMode(hand, mode);
+  }, [selectedHands, applyHandMode]);
+
+  const handleCellPointerEnter = useCallback((hand) => {
+    if (!isDragging || !dragMode) return;
+    applyHandMode(hand, dragMode);
+  }, [isDragging, dragMode, applyHandMode]);
+
+  const handlePointerEnd = useCallback(() => {
+    setIsDragging(false);
+    setDragMode(null);
+  }, []);
+
+  useEffect(() => {
+    if (!isDragging || typeof window === 'undefined') return undefined;
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
+    return () => {
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
+    };
+  }, [isDragging, handlePointerEnd]);
 
   // Clear all
   const clearAll = useCallback(() => {
@@ -422,10 +606,25 @@ export default function RangeBuilder() {
             {/* Grid */}
             <div className="sp-range-builder-matrix">
             <section className={`sd-panel ${at.panel}`} aria-labelledby="rb-grid-title">
-              <h2 id="rb-grid-title" className={at.subTitle}>
-                {isDiffMode ? 'Results: Authored Reference Diff' : 'Select Hands To Include In Your Range'}
-              </h2>
-              <div className={at.grid} data-allow-small="true">
+              <div className={at.panelHead} style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                <h2 id="rb-grid-title" className={at.subTitle} style={{ margin: 0 }}>
+                  {isDiffMode ? 'Results: Authored Reference Diff' : 'Click Or Drag Across Grid To Paint Your Range'}
+                </h2>
+                <span
+                  data-range-combo-readout="true"
+                  className={at.tag}
+                  style={{ color: '#00D4FF', borderColor: 'rgba(0, 212, 255, 0.4)' }}
+                >
+                  {selectionStats.totalCombos.toLocaleString()} / 1,326 Combos ({selectionStats.pct}%)
+                </span>
+              </div>
+              <div
+                className={at.grid}
+                data-allow-small="true"
+                data-dragging={isDragging ? 'true' : undefined}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                onPointerUp={handlePointerEnd}
+              >
                 {gridRows.flat().map((hand) => (
                   <BuilderCell
                     key={hand}
@@ -434,6 +633,9 @@ export default function RangeBuilder() {
                     isDiffMode={isDiffMode}
                     diffResult={gridDiff[hand]}
                     onToggle={toggleHand}
+                    onPointerDownCell={handleCellPointerDown}
+                    onPointerEnterCell={handleCellPointerEnter}
+                    onPointerUpCell={handlePointerEnd}
                   />
                 ))}
               </div>
@@ -528,6 +730,156 @@ export default function RangeBuilder() {
                     </span>
                   )}
                 </div>
+              </div>
+
+              {/* Personal Named Range Library */}
+              <div
+                data-personal-range-library="true"
+                style={{
+                  display: 'grid',
+                  gap: 10,
+                  marginTop: 12,
+                  padding: '12px',
+                  borderRadius: 8,
+                  background: 'rgba(15, 23, 42, 0.82)',
+                  border: '1px solid rgba(0, 212, 255, 0.3)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                    Personal Named Range Library
+                  </strong>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <Link
+                      href={`/hub/training/arena/cash-001?level=1&position=${encodeURIComponent(position)}&source=range-builder`}
+                      className="sd-button"
+                      style={{ textDecoration: 'none', fontSize: 12 }}
+                    >
+                      Drill My Range In Arena
+                    </Link>
+                  </div>
+                </div>
+                {librarySignedOut ? (
+                  <p className={at.small} style={{ margin: 0, color: '#94A3B8' }}>
+                    Sign In To Save Named Custom Ranges, Tag By Stake Format, And Compare Against PioSOLVER GTO In Spot Lab.
+                  </p>
+                ) : (
+                  <>
+                    <form onSubmit={handleSaveToRangeLibrary} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        value={rangeName}
+                        onChange={(e) => setRangeName(e.target.value)}
+                        aria-label="Custom Range Name"
+                        placeholder={`${position} Opening Range Name...`}
+                        style={{
+                          flex: '1 1 180px',
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.3)',
+                          background: '#0f172a',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      />
+                      <select
+                        value={rangeTag}
+                        onChange={(e) => setRangeTag(e.target.value)}
+                        aria-label="Range Format Tag"
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.3)',
+                          background: '#0f172a',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      >
+                        <option value="Live 2/5">Live 2/5</option>
+                        <option value="Online 50NL">Online 50NL</option>
+                        <option value="MTT">MTT</option>
+                        <option value="Custom">Custom</option>
+                      </select>
+                      <button
+                        type="submit"
+                        className="sd-button sd-primary"
+                        disabled={librarySaving || selectedHands.size === 0}
+                      >
+                        {librarySaving ? 'Saving...' : 'Save To Library'}
+                      </button>
+                    </form>
+                    {libraryNotice && (
+                      <span role="status" className={at.small} style={{ color: '#22C55E' }}>
+                        {libraryNotice}
+                      </span>
+                    )}
+                    {libraryLoading ? (
+                      <span className={at.small}>Loading Saved Ranges...</span>
+                    ) : savedRanges.length === 0 ? (
+                      <span className={at.small}>No Saved Custom Ranges Yet. Paint Hands Above And Save Your First Named Range.</span>
+                    ) : (
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        {savedRanges.map((entry, idx) => {
+                          const payload = entry?.data || entry || {};
+                          const key = entry?.record_key || entry?.recordKey || entry?.key || entry?.id || `range-${idx}`;
+                          const handTotal = payload.grid && typeof payload.grid === 'object'
+                            ? Object.keys(payload.grid).length
+                            : Array.isArray(payload.hands)
+                              ? payload.hands.length
+                              : (payload.weights ? Object.keys(payload.weights).length : 0);
+                          return (
+                            <div
+                              key={key}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                                flexWrap: 'wrap',
+                                padding: '8px 10px',
+                                borderRadius: 6,
+                                background: 'rgba(15, 23, 42, 0.72)',
+                                border: '1px solid rgba(148, 163, 184, 0.22)',
+                              }}
+                            >
+                              <div style={{ display: 'grid', gap: 2 }}>
+                                <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                                  {payload.name || 'Saved Range'}
+                                </strong>
+                                <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                                  {payload.tag || 'Custom'} · {payload.position || position} · {countLabel(handTotal, 'Hand')}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="sd-button"
+                                  onClick={() => handleLoadSavedRange(entry)}
+                                >
+                                  Load
+                                </button>
+                                <Link
+                                  href={`/hub/training/spot-lab?savedRange=${encodeURIComponent(key)}`}
+                                  className="sd-button sd-primary"
+                                  style={{ textDecoration: 'none', fontSize: 12 }}
+                                >
+                                  Compare Vs GTO In Spot Lab
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="sd-button"
+                                  onClick={() => handleDeleteSavedRange(entry)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </section>
             </div>

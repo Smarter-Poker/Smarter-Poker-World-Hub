@@ -6,6 +6,8 @@ const connectionString = `postgres://postgres:${process.env.SUPABASE_DB_PASSWORD
 
 const pool = new Pool({
     connectionString,
+    max: 1,
+    idleTimeoutMillis: 5000,
 });
 
 async function inspectConstraints() {

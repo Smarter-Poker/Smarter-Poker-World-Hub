@@ -20,7 +20,7 @@ export async function sendEmailVerification({ userId, email, nowMs = Date.now(),
     const text = [
         'Welcome to Smarter.Poker.',
         '',
-        'Verify your email address to finish setting up your account. Any free signup chips you qualify for are added to your club wallet automatically once your phone number and email are both verified.',
+        'Verify your email address to finish setting up your account. Your free signup chips, VIP card and Diamonds come from verifying your phone number, not this email.',
         '',
         `Verify your email: ${url}`,
         '',
@@ -29,7 +29,7 @@ export async function sendEmailVerification({ userId, email, nowMs = Date.now(),
     const html = `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#0b0f17;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e8eef7;">
 <div style="max-width:520px;margin:0 auto;background:#121a26;border:1px solid #223047;border-radius:12px;padding:28px;">
 <h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;">Verify Your Email</h1>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Verify your email address to finish setting up your Smarter.Poker account. Any free signup chips you qualify for are added to your club wallet automatically once your phone number and email are both verified.</p>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5;">Verify your email address to finish setting up your Smarter.Poker account. Your free signup chips, VIP card and Diamonds come from verifying your phone number, not this email.</p>
 <p style="margin:0 0 20px;"><a href="${url}" style="display:inline-block;background:#2f7df6;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px;">Verify My Email</a></p>
 <p style="margin:0;font-size:12px;line-height:1.5;color:#8fa3bf;">This link works for 72 hours. If you did not create a Smarter.Poker account, you can ignore this email.</p>
 </div></body></html>`;

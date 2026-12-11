@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
@@ -66,6 +66,27 @@ export default function ArenaRangeMatrixOverlay({
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedClass, setSelectedClass] = useState(null);
   const [activeView, setActiveView] = useState('matrix');
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return undefined;
+    previousFocusRef.current = document.activeElement;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && typeof onClose === 'function') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     setActiveCategory('all');
@@ -115,6 +136,11 @@ export default function ArenaRangeMatrixOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="13x13 Solver Range Matrix"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && typeof onClose === 'function') {
+          onClose();
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,

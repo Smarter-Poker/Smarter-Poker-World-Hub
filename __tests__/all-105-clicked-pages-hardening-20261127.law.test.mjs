@@ -110,11 +110,21 @@ test('venues and series detail pages contain zero banned purple, pink, or gold a
   assert.ok(!/#d4a853/i.test(series), 'series/[id].js must not contain banned gold #d4a853');
 });
 
-test('desktop homepage hero hydrates immediately when img is already complete (no blank opacity:0 box)', () => {
-  const idx = read('pages/index.js');
-  assert.ok(idx.includes('heroImgRef.current?.complete'), 'pages/index.js must check heroImgRef.current?.complete on mount');
-  assert.ok(idx.includes('overlayImgRef.current?.complete'), 'pages/index.js must check overlayImgRef.current?.complete');
-  assert.ok(idx.includes('onError={() => setHeroLoaded(true)}'), 'pages/index.js must fail open on hero image error');
+test('homepage copy and signup remain available before the scene loads or when it fails', () => {
+  const homepage = read('pages/index.js');
+  const hero = homepage.match(/<section\b[^>]*className="bridge-hero"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(hero, 'the public homepage must render its introduction');
+  const copyWithoutArtwork = hero.replace(/<picture\b[^>]*>[\s\S]*?<\/picture>/g, '');
+  assert.match(copyWithoutArtwork, /<h1\b[^>]*>\s*Your Poker World,/);
+  assert.match(copyWithoutArtwork, /<p>Find Games\. Study Hands\. Meet Players\.<\/p>/);
+  assert.match(copyWithoutArtwork, /<Link\b[^>]*href=\{signupHref\}[^>]*>\s*Create Free Account\s*<\/Link>/);
+  assert.doesNotMatch(hero, /\bon(?:Load|Error)\s*=|\b(?:hero|image)Loaded\b/i, 'the introduction must not wait for an image event to appear');
+
+  const css = read('styles/glass-bridge.css');
+  for (const [, declarations] of css.matchAll(/[^{}]*\.bridge-(?:home|hero|intro|join)\b[^{}]*\{([^{}]*)\}/g)) {
+    assert.doesNotMatch(declarations, /(?:opacity:\s*0(?![.\d])|visibility:\s*hidden|display:\s*none)\s*[;!}]/i,
+      'the homepage introduction and account link must be visible at every breakpoint');
+  }
 });
 
 test('swarm live QA hardening: /compare/[slug] no blank top strip, PeakHoursHeatmap zero gold, valid venue trophy SVG, zero qre purple tint, VIP plan CTA', () => {

@@ -979,7 +979,14 @@ export async function harvestMonthlyMagazineVault(
                 .lt('created_at', bounds.endIso);
             if (typeof hq.is === 'function') hq = hq.is('revoked_at', null);
             if (typeof hq.order === 'function') hq = hq.order('created_at', { ascending: true });
-            const { data: chunk } = typeof hq.range === 'function' ? await hq.range(from, from + 999) : await hq;
+            const { data: chunk, error: chunkErr } =
+                typeof hq.range === 'function' ? await hq.range(from, from + 999) : await hq;
+            if (chunkErr) {
+                // Optional section: the issue still builds, but a refused read is
+                // not "nobody shared a hand this month".
+                console.warn('[magazine-vault] shared hands read failed:', chunkErr.message);
+                break;
+            }
             const rowsChunk = Array.isArray(chunk) ? chunk : [];
             sharedRows.push(...rowsChunk);
             if (rowsChunk.length < 1000 || typeof hq.range !== 'function') break;

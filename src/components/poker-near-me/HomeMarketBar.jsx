@@ -6,6 +6,14 @@ import {
   saveHomeMarket,
   clearSavedHomeMarket,
 } from '../../lib/poker-near-me/homeMarket.mjs';
+import {
+  PNM_DISTANCE_UNIT_EVENT,
+  PNM_DISTANCE_UNIT_STORAGE_KEY,
+  readDistanceUnit,
+  writeDistanceUnit,
+} from '../../lib/poker-near-me/constants.mjs';
+import { PNM_HOME_MARKET_EVENT } from '../../lib/poker-near-me/personalRanker.mjs';
+import CasinoFloorModeToggle from './CasinoFloorModeToggle';
 
 /**
  * Saved Home Market & One-Tap Travel Mode Bar for the Poker Near Me lobby.
@@ -15,10 +23,38 @@ import {
 export default function HomeMarketBar({ currentLocation, currentCity, currentState, onSelectMarket }) {
   const [savedHome, setSavedHome] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [distanceUnit, setDistanceUnit] = useState('mi');
 
   useEffect(() => {
     setSavedHome(readSavedHomeMarket());
+    setDistanceUnit(readDistanceUnit());
+    const onUnitChanged = (e) => {
+      if (e?.detail?.unit) setDistanceUnit(e.detail.unit === 'km' ? 'km' : 'mi');
+      else setDistanceUnit(readDistanceUnit());
+    };
+    const onMarketChanged = () => setSavedHome(readSavedHomeMarket());
+    const onStorage = (e) => {
+      if (!e || e.key === null || e.key === PNM_DISTANCE_UNIT_STORAGE_KEY) {
+        setDistanceUnit(readDistanceUnit());
+      }
+      if (!e || e.key === null || e.key === 'sp_pnm_home_market_v1') {
+        setSavedHome(readSavedHomeMarket());
+      }
+    };
+    window.addEventListener(PNM_DISTANCE_UNIT_EVENT, onUnitChanged);
+    window.addEventListener(PNM_HOME_MARKET_EVENT, onMarketChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(PNM_DISTANCE_UNIT_EVENT, onUnitChanged);
+      window.removeEventListener(PNM_HOME_MARKET_EVENT, onMarketChanged);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
+
+  const handleUnitChange = (unit) => {
+    const next = writeDistanceUnit(unit);
+    setDistanceUnit(next);
+  };
 
   // Keep the active highlight synchronized with the actual active market when GPS/manual search changes
   useEffect(() => {
@@ -45,6 +81,9 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
 
   const handleSelectPreset = (preset) => {
     setActiveId(preset.id);
+    if (preset.defaultUnit === 'km' || preset.defaultUnit === 'mi') {
+      handleUnitChange(preset.defaultUnit);
+    }
     if (typeof onSelectMarket === 'function') {
       onSelectMarket(preset);
     }
@@ -113,6 +152,25 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
             Clear Home
           </button>
         )}
+        <div className="pnm-hm-unit-group" role="group" aria-label="Distance Unit">
+          <button
+            type="button"
+            className={`pnm-hm-unit-btn ${distanceUnit === 'mi' ? 'pnm-hm-unit-active' : ''}`}
+            aria-pressed={distanceUnit === 'mi' ? 'true' : 'false'}
+            onClick={() => handleUnitChange('mi')}
+          >
+            Mi
+          </button>
+          <button
+            type="button"
+            className={`pnm-hm-unit-btn ${distanceUnit === 'km' ? 'pnm-hm-unit-active' : ''}`}
+            aria-pressed={distanceUnit === 'km' ? 'true' : 'false'}
+            onClick={() => handleUnitChange('km')}
+          >
+            Km
+          </button>
+        </div>
+        <CasinoFloorModeToggle />
         <Link href="/hub/poker-near-me/compare" className="pnm-hm-compare">
           Compare Rooms
         </Link>
@@ -169,11 +227,33 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
           border: 1px dashed rgba(148, 163, 184, 0.4);
           color: #cbd5e1;
         }
+        .pnm-hm-unit-group {
+          display: inline-flex;
+          align-items: center;
+          border-radius: 999px;
+          border: 1px solid rgba(148, 163, 184, 0.3);
+          overflow: hidden;
+          margin-left: auto;
+        }
+        .pnm-hm-unit-btn {
+          min-height: 44px;
+          min-width: 44px;
+          padding: 0 12px;
+          border: 0;
+          background: transparent;
+          color: #cbd5e1;
+          font-size: 13px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .pnm-hm-unit-active {
+          background: #0369a1;
+          color: #ffffff;
+        }
         .pnm-hm-compare {
           background: rgba(2, 132, 199, 0.2);
           border: 1px solid rgba(56, 189, 248, 0.4);
           color: #7dd3fc;
-          margin-left: auto;
         }
       `}</style>
     </div>

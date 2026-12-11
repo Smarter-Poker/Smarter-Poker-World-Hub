@@ -2544,6 +2544,20 @@ export default function PokerNearMeLobby() {
     (showPanel && !!panelContent) || showLoginPrompt || showEnablePopup ||
     showManualLocation || showGlobalSearch || !!selectedVenueForReview || menuOpen;
 
+  // Global "/" shortcut opens search from anywhere on the Lobby when no sheet or field is active
+  useEffect(() => {
+    if (typeof document === 'undefined' || anySheetOpen) return undefined;
+    const onSlash = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const tag = String(e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      setShowGlobalSearch(true);
+    };
+    document.addEventListener('keydown', onSlash);
+    return () => document.removeEventListener('keydown', onSlash);
+  }, [anySheetOpen]);
+
   return (
     <>
       <SEOHead

@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 /**
  * API: /api/poker/venue-dedup
  * Provides merged venue data by resolving aliases across multiple data sources.
@@ -93,6 +94,8 @@ export function mergeVenueData(tables) {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
@@ -115,6 +118,7 @@ export default async function handler(req, res) {
     // Find duplicates that were resolved
     const resolvedDups = Object.values(merged || {}).filter(v => v.original_names.length > 1);
     
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     res.status(200).json({
       total_venues_raw: new Set((data || []).map(t => t.venue_name)).size,
       total_venues_after_dedup: Object.keys(merged || {}).length,

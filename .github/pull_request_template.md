@@ -31,5 +31,14 @@ The Sentinel Tripwire workflow will auto-comment if you touched any of these.
 - [ ] I read `docs/SIGNUP_RUNBOOK.md` and understand the historical failure modes
 - [ ] Auth-Owner has been requested as a reviewer
 
+## Security review:
+
+<!-- REQUIRED when this pull request touches a path listed in .github/CODEOWNERS
+(migrations, auth and sessions, money, workflows, headers, engine settlement,
+lockfiles). The sensitive-paths-reviewed check fails without it. Name what you
+checked: who can call the changed code, what it can move or expose, which
+grants, policies or guards apply, and which test proves the refusal. Leave the
+section out (or write "not applicable") only when no listed path is touched. -->
+
 ## Screenshots
 <!-- If UI changes, paste screenshots here -->

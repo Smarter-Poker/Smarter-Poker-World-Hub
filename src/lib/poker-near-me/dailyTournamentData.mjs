@@ -1,4 +1,9 @@
-import { classifyScraperMetricOutcome } from './scraperMetrics.js';
+import {
+  classifyScraperMetricOutcome,
+  parseScraperStatusReason,
+} from './scraperMetrics.js';
+
+export { parseScraperStatusReason };
 
 export const DAILY_TOURNAMENT_PAGE_SIZE = 1000;
 export const DAILY_TOURNAMENT_MAX_ROWS = 50000;
@@ -208,7 +213,7 @@ export function hasVerifiedMorningScheduleEvidence(row, nowMs = Date.now()) {
   }
 
   const buyIn = Number(row?.buy_in);
-  return Number.isInteger(buyIn) && buyIn >= 20 && buyIn <= 100000;
+  return Number.isInteger(buyIn) && buyIn >= 5 && buyIn <= 100000;
 }
 
 /**
@@ -604,6 +609,14 @@ export function classifyScraperHealth({
     if (dataStaleMinutes > dataHealthyMinutes) {
       return { status: 'warning', reason: `Latest persisted source row is ${dataStaleMinutes} minutes old.` };
     }
+  }
+
+  const parsedReason = parseScraperStatusReason(heartbeat.status_reason);
+  if (parsedReason.fullSweepOverdueHours > 0) {
+    return {
+      status: 'warning',
+      reason: `Full National Sweep Overdue (${parsedReason.fullSweepOverdueHours}h Since Last Complete Pass)`,
+    };
   }
 
   return {

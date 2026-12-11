@@ -1,6 +1,11 @@
+import os
 import re
+import sys
 
-token = "vca_1y5vQsYRTu7TpJSIWd6GY2IlHXfuPt4MyVG1SRBBLq9W3Hydw92zZpWK"
+# The token is read from the environment and is never printed.
+token = os.environ.get("VERCEL_TOKEN", "").strip()
+if not token:
+    sys.exit("Missing required environment variable VERCEL_TOKEN.")
 
 files = [
     "/Users/smarter.poker/Documents/Smarter-Poker-World-Hub/.env.local",

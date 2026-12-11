@@ -30,6 +30,7 @@ import { buildQuestionConfusion } from '../../../src/lib/training/questionAnalyt
 import {
     runTrainingPersistenceQuery,
 } from '../../../src/lib/training/trainingPersistence.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -374,6 +375,7 @@ export default async function handler(req, res) {
         if (!applyRateLimit(req, res, LIMITS.read)) return;
 
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
 
@@ -403,7 +405,7 @@ export default async function handler(req, res) {
         try {
             // ●●● Fetch sessions ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
             const buildSessionQuery = () => {
-                let query = getSupabase()
+                let query = callerSupabase(req)
                     .from('training_sessions')
                     .select('id, attempt_id, game_id, gtow_score, score_scale, hands_played, total_ev_loss, mistake_count, accuracy, correct_count, best_streak, level_passed, level, classification_counts, created_at, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only, completed_at)')
                     .eq('user_id', user.id)
@@ -435,7 +437,7 @@ export default async function handler(req, res) {
 
             // ●●● Fetch individual answers ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
             const buildAnswerQuery = () => {
-                let query = getSupabase()
+                let query = callerSupabase(req)
                     .from('training_answers')
                     .select('attempt_id, game_id, question_id, answer_id, is_correct, level, hero_position, villain_position, street, classification, ev_loss, ev_loss_measured, spot_type, answered_at, solver_verified, evidence_metadata, training_attempts!training_answers_attempt_fk!inner(id, user_id, status, practice_only, completed_at)')
                     .eq('user_id', user.id)

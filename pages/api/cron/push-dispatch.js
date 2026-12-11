@@ -31,6 +31,7 @@ import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryP
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { dispatchSatelliteAwardMessages } from '../../../src/lib/push/satellite-award-messages.mjs';
 import { isPushConfigured } from '../../../src/lib/push/web-push';
 import { sendPush, SUBSCRIPTION_COLUMNS } from '../../../src/lib/push/send-push';
 import { recordSendFailure } from '../../../src/lib/push/push-deliver';
@@ -39,6 +40,10 @@ import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
+import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
+import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
+import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
+import { joinRequestPushActions } from '../../../src/lib/push/push-actions.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -69,9 +74,9 @@ const STUCK_AFTER_MINUTES = 15;
 const SLOT_MINUTES = 1;
 
 // How many same-type notifications for one person before they collapse into a
-// single "N new messages" push. Two is a stack worth reading; three starts to
-// be a pile the user swipes away without looking.
-const DIGEST_THRESHOLD = 3;
+// single "N new messages" push lives in src/lib/push/push-digest.mjs
+// (DIGEST_THRESHOLD = 3): two is a stack worth reading; three starts to be a
+// pile the user swipes away without looking.
 
 // Plural nouns for the digest line. Anything not listed falls back to
 // "notifications", which is accurate if bland.
@@ -108,6 +113,7 @@ const DIGEST_LABEL = {
     // nothing and buries the one thing they would have got out of bed for.
     waitlist_seat_open: 'seats open',
     diamond_received: 'diamond gifts',
+    club_invite_joined: 'players from your invite',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -233,13 +239,22 @@ async function handler(req, res) {
     // Preserve other pushes even when the email provider is unavailable.
     stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
     const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
+    // The DB retains every undelivered award. This RPC is separate from both
+    // settlement and phone delivery, including when web push is disabled.
+    stats.satelliteMessages = await dispatchSatelliteAwardMessages(supabase);
+    const messagesIncomplete = stats.satelliteMessages.unconfirmed || stats.satelliteMessages.deferred > 0;
+    // SMS backup (2026-12-11): an important notice no device displayed within
+    // its wait gets one text. Decided from earlier passes' terminal outcomes and
+    // device receipts; independent of whether web push is configured right now.
+    // See src/config/smsBackupNotices.mjs. Bounded so it never starves the sends.
+    stats.smsBackups = await dispatchNoticeSmsBackups(supabase, { deadline: Date.now() + 20_000 });
     if (!isPushConfigured()) {
         const routing = await routeQueuedOperationalPushes(supabase);
         stats.skipped = routing.routed;
         stats.failed = routing.pending;
         const reason = routing.error ? 'operational_inbox_pending' : 'vapid_not_configured';
         await finish(reason);
-        return res.status(routing.error || emailIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
+        return res.status(routing.error || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
     }
 
     try {
@@ -282,8 +297,8 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : 'nothing_pending');
-            return res.status(routing.pending || emailIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete, ...stats, slot });
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : 'nothing_pending');
+            return res.status(routing.pending || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete, ...stats, slot });
         }
 
         // Daily-cap counts for the whole batch in one query, but ONLY for the
@@ -348,9 +363,18 @@ async function handler(req, res) {
             const gate = gateDecision(entry, row.event, gateOpts);
             if (!gate.allowed && row.event === 'weekly_rakeback_credit'
                 && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
+                // NO next_attempt_at HERE (2026-12-11). push_outbox's CHECK
+                // accounting_push_deferral_requires_typed_receipt allows a due
+                // time only on a typed accounting receipt, and a weekly
+                // rakeback row never has one, so this update was refused, the
+                // throw below failed the WHOLE run, and every row of the batch
+                // stayed 'processing', burning an attempt per requeue until
+                // all of them were stranded at the attempt ceiling. The
+                // released row is simply re-gated by the next run (one minute
+                // later) until quiet hours or the daily cap allow it; the
+                // attempt is given back each time, so waiting never exhausts it.
                 const deferred = await supabase.from('push_outbox').update({
                     status: 'pending', claimed_at: null, attempts: Math.max(0, row.attempts - 1),
-                    next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(),
                     failure_reason: gate.reason,
                 }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
                 if (deferred.error || deferred.data?.length !== 1) throw new Error('Weekly rakeback push deferral unconfirmed');
@@ -396,7 +420,9 @@ async function handler(req, res) {
         for (const row of deliverable) {
             if (!row.event || isTournamentReminder(row)) continue;
             if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
-            const key = `${row.recipient_user_id}|${row.event}`;
+            // Same person, same type. Invite joins also split joined from
+            // requested to join (push-digest.mjs).
+            const key = digestGroupKey(row);
             if (!digestGroups.has(key)) digestGroups.set(key, []);
             digestGroups.get(key).push(row);
         }
@@ -410,12 +436,10 @@ async function handler(req, res) {
             const carrier = group[0];
             const rest = group.slice(1);
 
+            // Invite joins name the players ("dudewhasup, Kurt678 And 10 More
+            // Joined KINGS CLUB."); every other type keeps the counted copy.
             const label = DIGEST_LABEL[carrier.event] || 'notifications';
-            const digestTitle = `${group.length} new ${label}`;
-            const digestBody = carrier.body
-                ? `Latest: ${String(carrier.body).slice(0, 140)}`
-                : `You have ${group.length} unread ${label}.`;
-            const digestTag = `digest:${carrier.event}:${carrier.recipient_user_id}`;
+            const { title: digestTitle, body: digestBody, tag: digestTag } = composeDigest(group, label);
 
             try {
                 await supabase.from('push_outbox')
@@ -541,6 +565,14 @@ async function handler(req, res) {
                 // Replaces the banner it shares a tag with, without a second buzz.
                 payload.renotify = false;
             }
+            // A single request to join carries Approve / Deny. Each button only
+            // opens the club's Applicants page for that request; the page asks
+            // and decides under the operator's own session (push-actions.mjs).
+            const joinActions = joinRequestPushActions(row);
+            if (joinActions) {
+                payload.actions = joinActions.actions;
+                payload.data.actionUrls = joinActions.actionUrls;
+            }
 
             let accepted = 0;
             let lastError = null;
@@ -567,6 +599,9 @@ async function handler(req, res) {
                     await supabase.from('push_subscriptions')
                         .update({ last_used_at: nowIso, failure_count: 0, last_failure_reason: null })
                         .eq('id', sub.id);
+                    // Accepted is not shown: a subscription that never sends a
+                    // receipt again is retired here (src/lib/push/receipt-gap.mjs).
+                    if (await notePushAccepted(supabase, sub)) stats.deactivated += 1;
                     return;
                 }
                 lastError = result.error;
@@ -612,13 +647,13 @@ async function handler(req, res) {
             }
         }
 
-        const note = [ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
+        const note = [messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
             accountingFailures > 0 && `accounting_delivery_incomplete:${accountingFailures}`,
             stats.deferred > 0 && `accounting_deferred:${stats.deferred}`].filter(Boolean).join(' ');
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);

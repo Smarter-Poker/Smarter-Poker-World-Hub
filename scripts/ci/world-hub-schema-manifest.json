@@ -86,6 +86,7 @@
         "lab_completed",
         "lesson_id",
         "phase_id",
+        "reader_page",
         "status",
         "updated_at",
         "user_id"

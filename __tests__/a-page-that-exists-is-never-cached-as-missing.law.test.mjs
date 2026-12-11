@@ -46,14 +46,18 @@ const PAGES = [
   'pages/hub/commander/venues/[id].js',
 ];
 
-function withStubbedFetch(status, body, run) {
+// The stub stays in place until the call it serves has FINISHED. Returning
+// run() unawaited restored the real fetch as soon as fetchSeries reached its
+// first await, so any await before the request (2026-12-08: the internal SSR
+// token is now computed first) sent the test to the real network.
+async function withStubbedFetch(status, body, run) {
   const original = globalThis.fetch;
   globalThis.fetch = async () => ({
     status,
     json: async () => body,
   });
   try {
-    return run();
+    return await run();
   } finally {
     globalThis.fetch = original;
   }

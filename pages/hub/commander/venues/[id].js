@@ -181,7 +181,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
       if (spRes.ok) {
         const spJson = await spRes.json();
         const sp = spJson.data?.pages?.[0] || spJson.data?.[0];
-        if (sp) setSocialPageSlug(sp.slug || sp.id);
+        if (sp && !sp.restricted) setSocialPageSlug(sp.slug || sp.id);
       }
     } catch (_) { /* non-critical */ }
   }, [id, seoVenue]);

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Offline regression checks for the daily tournament generic fallback."""
-
 from __future__ import annotations
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 
 import importlib.util
 import io
@@ -1181,6 +1184,83 @@ class SessionTruthTests(unittest.TestCase):
             self.status = status
             self.html_content = html
             self.body = body
+
+    def _assert_finished_connect_cannot_be_killed(self, failed):
+        """cancel() cannot recall a callback the timer has already dispatched."""
+        import sys, types
+        fetchers = types.ModuleType("scrapling.fetchers")
+        fetchers.AsyncStealthySession = mock.Mock()
+        timers = []
+
+        class _DispatchedTimer:
+            def __init__(self, interval, function, args=()):
+                self.function, self.args = function, args
+                self.cancelled = False
+                timers.append(self)
+            def start(self):
+                pass
+            def cancel(self):
+                self.cancelled = True
+
+        manager = DAEMON.DaemonSessionManager()
+        def finish_start(coro, timeout=120):
+            coro.close()
+            if failed:
+                raise TimeoutError()
+            return mock.Mock()
+
+        with (
+            mock.patch.dict(sys.modules, {"scrapling": types.ModuleType("scrapling"),
+                                          "scrapling.fetchers": fetchers}),
+            mock.patch.object(DAEMON, "_browser_heal", None),
+            mock.patch.object(DAEMON, "_kill_zombie_browsers"),
+            mock.patch.object(DAEMON, "_network_available", return_value=True),
+            mock.patch.object(DAEMON.threading, "Timer", _DispatchedTimer),
+            mock.patch.object(DAEMON, "_hard_kill_on_hang") as hard_kill,
+            mock.patch.object(manager, "_await", side_effect=finish_start),
+        ):
+            self.assertEqual(manager.connect(), not failed)
+            self.assertEqual(len(timers), 1)
+            self.assertTrue(timers[0].cancelled)
+            # The callback was dispatched before cancel and resumes afterwards.
+            timers[0].function(*timers[0].args)
+            hard_kill.assert_not_called()
+
+    def test_completed_connect_retires_an_already_dispatched_deadline(self):
+        self._assert_finished_connect_cannot_be_killed(failed=False)
+
+    def test_failed_connect_retires_an_already_dispatched_deadline(self):
+        self._assert_finished_connect_cannot_be_killed(failed=True)
+
+    def test_a_stalled_connect_still_exits_at_its_real_hard_deadline(self):
+        import subprocess, sys, textwrap
+        child = textwrap.dedent("""
+            import sys, threading, types
+            from unittest import mock
+            from test_tournament_schedule_daemon import DAEMON
+            fetchers = types.ModuleType("scrapling.fetchers")
+            fetchers.AsyncStealthySession = mock.Mock()
+            sys.modules["scrapling"] = types.ModuleType("scrapling")
+            sys.modules["scrapling.fetchers"] = fetchers
+            DAEMON._browser_heal = None
+            DAEMON._kill_zombie_browsers = lambda: None
+            DAEMON._network_available = lambda: True
+            DAEMON.CONNECT_TIMEOUT_SECONDS = 0.05
+            DAEMON.CONNECT_HARD_KILL_GRACE_SECONDS = 0
+            manager = DAEMON.DaemonSessionManager()
+            def never_returns(coro, timeout=120):
+                coro.close()
+                threading.Event().wait(30)
+            manager._await = never_returns
+            manager.connect()
+            raise AssertionError("a stalled connect returned")
+        """)
+        result = subprocess.run(
+            [sys.executable, "-c", child], cwd=MODULE_PATH.parent,
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("HARD KILL: connect() did not return", result.stdout)
 
     def test_slow_browser_start_is_a_logged_retry_not_a_silent_hard_kill(self):
         """2026-11-13: the 90s hard-kill timer raced the 90s start timeout and

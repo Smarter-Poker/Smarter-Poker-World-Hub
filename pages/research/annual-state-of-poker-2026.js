@@ -230,6 +230,12 @@ function AnnualStateOfPoker2026WhitepaperPage() {
       isAccessibleForFree: true,
       creator: { '@id': 'https://smarter.poker/#organization' },
       publisher: { '@id': 'https://smarter.poker/#organization' },
+      includedInDataCatalog: {
+        '@type': 'DataCatalog',
+        '@id': 'https://smarter.poker/research#datacatalog',
+        name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
+        url: 'https://smarter.poker/research',
+      },
       identifier: [
         { '@type': 'PropertyValue', propertyID: 'DOI', value: '10.5281/zenodo.24115647' },
       ],

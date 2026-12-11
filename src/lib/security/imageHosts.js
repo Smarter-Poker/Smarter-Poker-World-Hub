@@ -16,6 +16,8 @@
    CommonJS on purpose: next.config.js is CommonJS and requires this at build
    time to compose the directive. */
 
+const { getStorageCdnOrigin } = require('../storageUrl');
+
 /** Hosts the policy allows, as CSP source expressions. */
 const IMAGE_SOURCES = [
     "'self'",
@@ -42,7 +44,16 @@ const IMAGE_SOURCES = [
     // profiles.avatar_url and session metadata; the report-only policy logged
     // them blocked on /hub and /commander/login (2026-10-22).
     'https://lh3.googleusercontent.com',
+    // Club Commander, our own app, served on this origin at /commander/*: its
+    // build references raw /images/commander/* assets on its own host
+    // (next.config assetPrefix), so the proxied pages load them from there.
+    'https://commander.smarter.poker',
 ];
+
+const storageCdnOrigin = getStorageCdnOrigin();
+if (storageCdnOrigin && !IMAGE_SOURCES.includes(storageCdnOrigin)) {
+    IMAGE_SOURCES.push(storageCdnOrigin);
+}
 
 /** The img-src directive, so the policy cannot drift from the guard. */
 const imgSrcDirective = () => `img-src ${IMAGE_SOURCES.join(' ')}`;

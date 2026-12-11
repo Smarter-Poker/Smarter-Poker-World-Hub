@@ -84,6 +84,12 @@ export function createLobbyJsonLd(websiteSchema, siteUrl = 'https://smarter.poke
         publisher: {
           '@id': `${siteUrl}/#organization`,
         },
+        includedInDataCatalog: {
+          '@type': 'DataCatalog',
+          '@id': `${siteUrl}/research#datacatalog`,
+          name: 'Smarter.Poker Open Quantitative Poker & Live Cardroom Data Catalog',
+          url: `${siteUrl}/research`,
+        },
       },
       breadcrumbSchema([['Hub', '/hub'], ['Poker Near Me', '/hub/poker-near-me/lobby']], siteUrl),
     ],

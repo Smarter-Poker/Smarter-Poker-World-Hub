@@ -108,7 +108,7 @@ export function buildMagazineRssXml(issues = [], siteUrl = MAGAZINE_SITE_URL) {
                 row.coverSubheadline ||
                 row.cover_headline ||
                 row.coverHeadline ||
-                `${MAGAZINE_MASTHEAD} Issue #${issueNum} (${periodLabel}) - 44-page monthly strategy, POY standings, tournament results, and live poker room guide.`;
+                `${MAGAZINE_MASTHEAD} Issue #${issueNum} (${periodLabel}) - 48-page monthly strategy, POY standings, tournament results, and live poker room guide.`;
             const description = stripMagazineDashes(rawDesc);
 
             const pubDate = toRfc2822Date(row.published_at || row.publishedAt || row.updated_at || row.created_at);

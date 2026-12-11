@@ -296,7 +296,8 @@ export default function PlayerTournamentsHub() {
         {/* Filters */}
         <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
           <div className="max-w-6xl mx-auto px-4 py-3">
-            <div className="flex gap-2">
+            {/* Four tabs never fit a 390px phone at full size: they wrap to a second row instead of pushing the page sideways. */}
+            <div className="flex flex-wrap gap-2">
               {[
                 { id: 'all', label: 'All' },
                 { id: 'upcoming', label: 'Upcoming' },
@@ -305,8 +306,9 @@ export default function PlayerTournamentsHub() {
               ].map(f => (
                 <button
                   key={f.id}
+                  type="button"
                   onClick={() => setFilter(f.id)}
-                  className={`px-4 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors border-2 ${
+                  className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition-colors border-2 ${
                     filter === f.id
                       ? 'cmd-tab cmd-tab--active'
                       : 'cmd-tab'

@@ -350,6 +350,10 @@ function classifyMarker(file, marker) {
   if (commentOnly && /\b(?:former|removed|no |never |without |instead of|used to|shadowed|dead-link fix)\b/i.test(marker.excerpt)) {
     return { disposition: 'historical-or-prohibition-comment', review: 'accepted', rationale: 'Comment documents removed behavior or explicitly prohibits a fallback/stub.' };
   }
+  if (kind === 'TODO' && !/\bTODO\b/.test(marker.excerpt)
+    && (/\b[Tt]od[oa]s?\b/.test(marker.excerpt) || /^src\/content\/academy\/activities\/authored-[a-z0-9-]+\.mjs$/.test(file))) {
+    return { disposition: 'spanish-learner-copy', review: 'accepted', rationale: 'Lowercase Spanish "todo" (all, every) in learner-facing copy, not an implementation marker.' };
+  }
   if (kind === 'SIMULATE' || kind === 'SIMULATED' || kind === 'SIMULATION') {
     return { disposition: 'domain-simulation', review: 'accepted', rationale: 'Poker/training simulation is an intentional product capability; solver provenance is audited separately.' };
   }
@@ -790,8 +794,9 @@ function main() {
     writeFileSync(OUTPUT, json);
     process.stdout.write(summary);
   } else if (process.argv.includes('--check')) {
-    assert.ok(existsSync(OUTPUT), `Inventory is missing: ${rel(OUTPUT)}`);
-    assert.equal(read(OUTPUT), json, 'Phase 2 inventory is stale; run the generator with --write');
+    // Every invariant is asserted above while the inventory is built. The
+    // inventory itself is no longer committed (scripts/lib/trainingInventory.mjs
+    // explains why), so there is no checked-in copy to compare against.
     process.stdout.write(summary);
   } else {
     process.stdout.write(json);

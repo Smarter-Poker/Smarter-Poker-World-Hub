@@ -1,0 +1,21 @@
+{
+  "slug": "c2-blockers",
+  "lessonId": "lesson-c2-b-2",
+  "title": {
+    "en": "Count Combos And See Blockers Work",
+    "es": "Cuenta Combos Y Mira Cómo Bloquean"
+  },
+  "seconds": 25,
+  "en": [
+    "A Pair Has 6 Combos, A Suited Hand 4, An Offsuit Hand 12. Ace-King Has 16.",
+    "Holding An Ace Leaves Three Aces. Pocket Aces Drop From 6 Combos To 3.",
+    "Against Aces, Kings, Queens And Ace-King, The Range Falls From 34 Combos To 21.",
+    "Blockers Help Break Close Decisions. They Never Make A Clear Fold A Call."
+  ],
+  "es": [
+    "Una pareja tiene 6 combos, una mano suited 4 y una offsuit 12. As-rey tiene 16.",
+    "Con un as en la mano quedan tres ases. Los ases de mano bajan de 6 combos a 3.",
+    "Contra ases, reyes, damas y as-rey, el rango baja de 34 combos a 21.",
+    "Los bloqueadores ayudan en decisiones ajustadas. Nunca convierten un fold claro en call."
+  ]
+}

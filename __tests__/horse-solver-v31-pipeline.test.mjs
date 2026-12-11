@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import yaml from 'js-yaml';
+import './training-pio-recorded-source.test.mjs';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8');
@@ -154,7 +156,7 @@ test('required TypeScript setup keeps cache failures outside dependency and comp
   assert.equal(job.if, "github.event_name == 'pull_request' || github.event_name == 'merge_group'");
   const steps = job.steps;
   const node = steps.find(step => step.name === 'Setup Node.js');
-  assert.equal(node.uses, 'actions/setup-node@v4');
+  assert.equal(node.uses, pinned('actions/setup-node@v4'));
   assert.equal(node.with['node-version'], '20.x');
   assert.equal(node.with.cache, undefined);
   assert.equal(node.with['registry-url'], 'https://npm.pkg.github.com');
@@ -173,7 +175,7 @@ test('required TypeScript setup keeps cache failures outside dependency and comp
     assert.equal(step['continue-on-error'], true);
     assert.equal(step.env.SEGMENT_DOWNLOAD_TIMEOUT_MINS, 1);
   }
-  assert.equal(npmCache.uses, 'actions/cache/restore@v4');
+  assert.equal(npmCache.uses, pinned('actions/cache/restore@v4'));
   assert.equal(npmCache.with.path, '${{ steps.npm-cache-location.outputs.path }}');
   assert.equal(npmCache.with.key, "node-cache-${{ runner.os }}-${{ steps.npm-cache-location.outputs.arch }}-npm-${{ hashFiles('package-lock.json') }}");
   assert.equal(modules.with.key, "nm-wh-typecheck-${{ runner.os }}-node20-${{ hashFiles('package-lock.json') }}");

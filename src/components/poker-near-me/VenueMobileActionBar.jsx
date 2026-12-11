@@ -1,11 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { buildVenueNavigationLinks } from '../../lib/poker-near-me/tournamentValue.mjs';
+import { trackPnmAttribution } from '../../lib/poker-near-me/attribution';
 
 /**
  * Sticky thumb-friendly mobile action bar for venue detail pages.
  * Keeps Save Venue in the single hero deck action while surfacing Directions,
- * Call, Log Session, and Report Issue at the bottom of mobile viewports.
+ * Ride Share, Call Floor For Waitlist, Log Session, and Report Issue at the bottom of mobile viewports.
  */
 export default function VenueMobileActionBar({
   venue,
@@ -15,8 +16,9 @@ export default function VenueMobileActionBar({
   if (!venue) return null;
   const navLinks = !locationConflict ? buildVenueNavigationLinks(venue) : null;
   const phoneDigits = venue.phone ? String(venue.phone).replace(/[^0-9+]/g, '') : '';
+  const hasValidPhone = phoneDigits.replace(/\D/g, '').length >= 7;
   const bankrollHref = venue.name
-    ? `/hub/bankroll-manager?view=log-session&category=cash&venue_name=${encodeURIComponent(venue.name)}`
+    ? `/hub/bankroll-manager?view=log-session&category=cash&venue_id=${encodeURIComponent(venue.id || '')}&venue_name=${encodeURIComponent(venue.name)}`
     : null;
 
   return (
@@ -31,6 +33,7 @@ export default function VenueMobileActionBar({
           target="_blank"
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn venue-mobile-sticky-btn--primary"
+          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'google_maps' })}
         >
           Directions
         </a>
@@ -42,17 +45,24 @@ export default function VenueMobileActionBar({
           rel="noopener noreferrer"
           className="venue-mobile-sticky-btn"
           aria-label="Request Ride To Room"
+          onClick={() => trackPnmAttribution('directions_click', { surface: 'venue_mobile_bar', venueId: venue.id, target: navLinks.uber ? 'uber' : 'lyft' })}
         >
           {navLinks.uber ? 'Uber' : 'Lyft'}
         </a>
       )}
-      {phoneDigits && (
-        <a href={`tel:${phoneDigits}`} className="venue-mobile-sticky-btn">
-          Call Room
+      {hasValidPhone && (
+        <a
+          href={`tel:${phoneDigits}`}
+          className="venue-mobile-sticky-btn"
+          title="Call Poker Floor For Live Waitlist Call-In"
+          data-testid="call-waitlist-btn"
+          onClick={() => trackPnmAttribution('call_waitlist', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'call_waitlist' })}
+        >
+          Call Waitlist
         </a>
       )}
       {bankrollHref && (
-        <Link href={bankrollHref} className="venue-mobile-sticky-btn">
+        <Link href={bankrollHref} className="venue-mobile-sticky-btn" onClick={() => trackPnmAttribution('bankroll_prefill', { surface: 'venue_mobile_bar', venueId: venue.id, target: 'cash' })}>
           Log Session
         </Link>
       )}

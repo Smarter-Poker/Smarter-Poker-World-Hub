@@ -26,6 +26,7 @@ import {
 import { summarizeLiveSpotAudit } from '../src/lib/personal-assistant/liveSpotHandHistory.mjs';
 import { normalizeUserLeakRow } from '../src/lib/personal-assistant/leakRecord.js';
 import { sealDrillBatch, openDrillBatch } from '../src/lib/personal-assistant/drillTelemetry.js';
+import * as handHistoryForViewer from '../src/lib/club-arena/handHistoryForViewer.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -47,6 +48,9 @@ function compileRoute(relPath, deps = {}) {
     for (const [key, val] of Object.entries(deps)) {
       if (name === key || name.endsWith(key) || key.endsWith(name)) return val;
     }
+    // The anonymous-hand viewer rule is pure and always runs for real: a
+    // route under test must not be able to skip it through a mock.
+    if (name.endsWith('club-arena/handHistoryForViewer.mjs')) return handHistoryForViewer;
     throw new Error(`Unmocked dependency in compileRoute(${relPath}): ${name}`);
   }, module, module.exports);
   return module.exports;
@@ -1281,6 +1285,8 @@ test('[P2-1 & P2-14] stats.js wires computeAggressionFactor into stats.aggressio
       getServerUserWithFallback: async () => ({ user: { id: 'u-stats-p7' }, error: null, status: 200 }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+    // Caller-owned reads go through callerSupabase; _setSupabaseForTesting covers both.
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => { throw new Error('the test seam serves caller reads'); } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
     '../../../src/lib/personal-assistant/leakStats': {

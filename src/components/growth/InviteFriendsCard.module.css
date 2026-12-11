@@ -1,0 +1,40 @@
+.card {
+    overflow: hidden;
+    width: 100%;
+    max-width: 540px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: linear-gradient(142deg, #102734, #08171e 55%, #07141a) padding-box,
+        linear-gradient(145deg, #7b939a, #edfbff 12%, #366f81 29%, #b3d9e4 47%, #4c626b 74%, #a0b5bc) border-box;
+    color: #f5fbff;
+    box-shadow: inset 0 0 0 1px #071016, 0 8px 20px #0008;
+}
+.portal {
+    height: clamp(78px, 26vw, 132px);
+    background: #0c2430 url('/images/bridge/profile-portal-masthead.webp') center 48% / cover;
+    border-bottom: 1px solid #88becd;
+}
+.content { padding: clamp(18px, 4.8vw, 28px); }
+.content h2 { margin: 0 0 12px; font-size: clamp(32px, 6.5vw, 42px); line-height: 1; letter-spacing: -.045em; }
+.description { margin: 0 0 20px; line-height: 1.5; font-size: 1rem; color: #d7e5ec; }
+.label { display: block; font-size: .9rem; font-weight: 650; margin-bottom: 6px; }
+.link {
+    box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 12px;
+    border: 1px solid #7d99a6; border-radius: 6px; background: #081923; color: #a4edff;
+    font: inherit; font-size: .95rem;
+}
+.copy {
+    width: 100%; margin: 12px 0 0; min-height: 53px; padding: .6em 1.1em .8em; border: 0;
+    background: transparent url('/images/bridge/electric-blue-cta-skin.webp') center / 100% 100% no-repeat;
+    color: white; font: inherit; font-size: 1.1rem; font-weight: 750; cursor: pointer; text-shadow: 0 2px 3px #031019;
+}
+.copy:disabled { opacity: .65; cursor: default; }
+.copy:hover:not(:disabled) { filter: brightness(1.12); }
+.card :is(a, input, button):focus-visible { outline: 3px solid #82f1ff; outline-offset: 3px; }
+.signIn { display: inline-flex; min-height: 44px; align-items: center; color: #79eaff; }
+.counts { display: grid; grid-template-columns: 1fr 1fr; margin: 20px 0 0; padding: 13px 0 0; border-top: 1px solid #6c949f7a; }
+.counts > div { display: grid; grid-template-rows: auto 1fr; align-content: start; gap: 3px; }
+.counts > div + div { padding-left: 16px; border-left: 1px solid #6c949f7a; }
+.counts dt { grid-row: 2; color: #c5d8e4; font-size: .84rem; line-height: 1.32; }
+.counts dd { grid-row: 1; margin: 0; font-size: 1.6rem; font-weight: 750; color: #f3fbff; }
+@media (forced-colors: active) { .copy { border: 1px solid ButtonText; } }

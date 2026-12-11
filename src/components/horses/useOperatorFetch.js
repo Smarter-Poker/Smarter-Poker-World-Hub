@@ -19,7 +19,7 @@
  * so it is a drop-in for the old authFetch.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { getFreshAccessToken } from '../../lib/authUtils';
+import { getFreshAccessToken, redirectToMfaChallenge } from '../../lib/authUtils';
 import { useStableAdminStore } from '../../stores/stableAdminStore';
 
 /** Read a JSON body without exploding on an HTML error page. */
@@ -34,6 +34,7 @@ export function operatorError(body, status) {
   );
   if (body && body.code) err.code = body.code;
   if (body && body.requestId) err.requestId = body.requestId;
+  if (body && body.requiresMfa === true) err.requiresMfa = true;
   if (status) err.status = status;
   return err;
 }
@@ -213,6 +214,14 @@ export default function useOperatorFetch() {
         }
         const body = await readJsonBody(res);
         checkScope();
+        // A write refused for a missing second factor sends the operator to
+        // the text-code challenge and back, exactly as the admin pages do. The
+        // error is still thrown, carrying requiresMfa, so the panel that asked
+        // stops instead of showing a result that never happened.
+        if (res.status === 403 && body && body.requiresMfa === true) {
+          redirectToMfaChallenge();
+          throw operatorError(body, res.status);
+        }
         if (!res.ok) throw operatorError(body, res.status);
         if (body.success === false) throw operatorError(body, res.status);
         return body;

@@ -9,7 +9,7 @@
 
    WHAT CHANGED
    The `speakeasy.totp.verify` path is gone. There is no authenticator app,
-   no shared secret, no QR. The code is a 4-digit text message checked
+   no shared secret, no QR. The code is a 6-digit text message (4 before 2026-12-08) checked
    through src/lib/mfaSmsCode.js against the same `sms_otp_codes` table the
    rest of the site already uses.
 
@@ -38,8 +38,10 @@ import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
+import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { checkSmsCode, resolveFactorPhone } from '../../../../src/lib/mfaSmsCode';
+import { checkSmsCode, resolveFactorPhone, factorSecretFor } from '../../../../src/lib/mfaSmsCode';
+import { signMfaProofToken } from '../../../../src/lib/mfaGate';
 
 let _supabase = null;
 function getSupabase() {
@@ -55,11 +57,6 @@ function getSupabase() {
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;              // 12 hours
 const TRUSTED_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;    // 30 days
 
-function signMfaToken(userId, issuedAt, secret) {
-    const payload = `${userId}.${issuedAt}`;
-    const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return `${payload}.${hmac}`;
-}
 
 /** A backup code is 8 hex chars. Anything else is treated as a text code. */
 function looksLikeBackupCode(code) {
@@ -93,7 +90,7 @@ export default async function handler(req, res) {
     // ── Must be enrolled. ───────────────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled, backup_codes')
+        .select('enabled, backup_codes, proof_epoch')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -108,10 +105,10 @@ export default async function handler(req, res) {
         });
     }
 
-    // ── Verify: backup code, or the texted 4-digit code. ────────────────
+    // ── Verify: backup code, or the texted code. ────────────────
     // `isBackupCode` is a hint from the UI, not the authority — the shape of
     // the code decides, so a mislabelled request still lands in the right
-    // branch instead of failing with a confusing "must be 4 digits".
+    // branch instead of failing with a confusing "must be 6 digits".
     const useBackup = isBackupCode === true || looksLikeBackupCode(code);
 
     if (useBackup) {
@@ -142,29 +139,40 @@ export default async function handler(req, res) {
             const { ok, status, ...rest } = resolved;
             return res.status(status).json(rest);
         }
-        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId);
+        const check = await checkSmsCode(supabase, resolved.phone, code, challengeId, { userId: user.id });
         if (!check.ok) {
             const { ok, status, ...rest } = check;
             return res.status(status).json(rest);
         }
+        // A factor enrolled before 2026-12-08 has no number of its own. This
+        // code proved the handset, so bind the factor to it now (F2.3). The
+        // write only lands on a row still carrying the bare 'sms' marker.
+        if (resolved.bound === false) {
+            const { error: bindErr } = await supabase
+                .from('user_mfa_factors')
+                .update({ secret: factorSecretFor(resolved.phone) })
+                .eq('user_id', user.id)
+                .eq('secret', 'sms');
+            if (bindErr) console.warn('[mfa/challenge] Factor bind failed:', bindErr.message);
+        }
     }
 
     // ── Mint the cookies. ───────────────────────────────────────────────
-    const secret =
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const secret = resolveMfaSigningSecret(process.env)?.secret || null;
 
     if (!secret) {
         console.warn('[mfa/challenge] MFA_SESSION_SECRET not configured');
         return res.status(500).json({ error: 'MFA service not configured' });
     }
 
+    // [2026-12-10, F2.12] The factor's proof epoch (NULL read as 0) is signed
+    // into both cookies; raising it later voids them.
+    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
     const issuedAt = Date.now();
     const cookieFlags = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
     const cookies = [
-        `mfa_session=${signMfaToken(user.id, issuedAt, secret)}; ${cookieFlags}; Max-Age=${MFA_TOKEN_TTL_MS / 1000}`,
+        `mfa_session=${signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; ${cookieFlags}; Max-Age=${MFA_TOKEN_TTL_MS / 1000}`,
     ];
 
     // Opt-OUT, not opt-in. Only an explicit `false` declines the 30 days.
@@ -176,7 +184,7 @@ export default async function handler(req, res) {
         // 12-hour session token, or vice versa.
         const trustedIssuedAt = issuedAt + 1;
         cookies.push(
-            `mfa_trusted_device=${signMfaToken(user.id, trustedIssuedAt, secret)}; ${cookieFlags}; Max-Age=${TRUSTED_DEVICE_TTL_MS / 1000}`,
+            `mfa_trusted_device=${signMfaProofToken(user.id, trustedIssuedAt, secret, proofEpoch)}; ${cookieFlags}; Max-Age=${TRUSTED_DEVICE_TTL_MS / 1000}`,
         );
         trustedUntil = new Date(trustedIssuedAt + TRUSTED_DEVICE_TTL_MS).toISOString();
     } else {

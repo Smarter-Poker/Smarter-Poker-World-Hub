@@ -120,7 +120,8 @@ export async function evaluateBatchSpots(rawSpots = []) {
       const mcpRes = await executeMcpTool(mcpToolName, params, { origin: SITE });
       mcpData = JSON.parse(mcpRes?.content?.[0]?.text || '{}');
     } catch (err) {
-      mcpData = { error: err.message };
+      // A fixed sentence: the engine's own error text is not published.
+      mcpData = { error: 'This spot could not be calculated from the values sent.' };
     }
 
     const canonicalSlug = solved?.tool && solved.tool !== 'tool' ? solved.tool : rawTool;
@@ -174,7 +175,17 @@ export default async function handler(req, res) {
 
   let requestedSpots = null;
   if (req.method === 'POST') {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    // A body that is a string and not JSON used to throw here, outside any
+    // try, and answer 500 from the framework (2026-12-10, WH-D6).
+    let body = req.body || {};
+    if (typeof req.body === 'string') {
+      try {
+        body = JSON.parse(req.body || '{}') || {};
+      } catch {
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(400).json({ ok: false, error: 'The request body must be JSON.' });
+      }
+    }
     if (Array.isArray(body.spots)) {
       requestedSpots = body.spots;
     } else if (Array.isArray(body)) {

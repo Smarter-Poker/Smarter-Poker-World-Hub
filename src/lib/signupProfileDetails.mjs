@@ -1,0 +1,95 @@
+import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN } from './signupAlias.mjs';
+import { NON_US_COUNTRIES, US_COUNTRY } from './countries.js';
+
+// US States for dropdown
+export const US_STATES = [
+  'AL',
+  'AK',
+  'AZ',
+  'AR',
+  'CA',
+  'CO',
+  'CT',
+  'DE',
+  'FL',
+  'GA',
+  'HI',
+  'ID',
+  'IL',
+  'IN',
+  'IA',
+  'KS',
+  'KY',
+  'LA',
+  'ME',
+  'MD',
+  'MA',
+  'MI',
+  'MN',
+  'MS',
+  'MO',
+  'MT',
+  'NE',
+  'NV',
+  'NH',
+  'NJ',
+  'NM',
+  'NY',
+  'NC',
+  'ND',
+  'OH',
+  'OK',
+  'OR',
+  'PA',
+  'RI',
+  'SC',
+  'SD',
+  'TN',
+  'TX',
+  'UT',
+  'VT',
+  'VA',
+  'WA',
+  'WV',
+  'WI',
+  'WY',
+];
+
+/** At month precision, a birthday in the cutoff month requires the player's 18+ declaration. */
+export function signupBirthMonthError(month, year, confirmed, today = new Date()) {
+    if (!/^(0[1-9]|1[0-2])$/.test(month) || !/^\d{4}$/.test(year)) {
+        return 'Please Select Your Birth Month And Year';
+    }
+    const ageYear = today.getFullYear() - Number(year);
+    if (ageYear > 117) return 'Please Select A Valid Birth Year';
+    if (ageYear < 18 || (ageYear === 18 && Number(month) > today.getMonth() + 1)) {
+        return 'You Must Be 18 Or Older To Create An Account';
+    }
+    if (!confirmed) return 'Please Confirm You Are 18 Or Older And Agree To The Terms Of Service';
+    return '';
+}
+
+/** Match the creating OAuth sign-in, even when Supabase stamps the two instants slightly apart. */
+export function isNewSocialSignup(user, now = Date.now(), maxAgeMs = 10 * 60 * 1000) {
+    if (!['google', 'facebook'].includes(user?.app_metadata?.provider)) return false;
+    const created = Date.parse(user.created_at);
+    const signedIn = Date.parse(user.last_sign_in_at);
+    return Number.isFinite(created) && Number.isFinite(signedIn)
+        && Math.abs(signedIn - created) <= 60_000 && now - created >= -60_000 && now - created <= maxAgeMs;
+}
+
+/** Whitelist the Social Signup values before either persistent write. */
+export function socialProfileValues(data, today = new Date()) {
+    const ageError = signupBirthMonthError(data?.birthMonth, data?.birthYear, data?.ageConfirmed === true, today);
+    if (ageError) return { error: ageError };
+    const city = typeof data?.city === 'string' ? data.city.trim() : '';
+    if (!city || city.length > 100) return { error: 'Enter A City Of Up To 100 Characters' };
+    const outsideUs = data.outsideUs === true;
+    if (outsideUs ? !NON_US_COUNTRIES.includes(data.country) : !US_STATES.includes(data.state)) {
+        return { error: outsideUs ? 'Select Your Country' : 'Select Your State' };
+    }
+    const alias = data.pokerAlias;
+    if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return { error: SIGNUP_ALIAS_HINT };
+    const profile = { username: alias.toLowerCase(), city, state: outsideUs ? null : data.state, country: outsideUs ? data.country : US_COUNTRY, birth_year: Number(data.birthYear) };
+    return { profile, metadata: { ...profile, poker_alias: alias, birth_month: Number(data.birthMonth), age_18_confirmed: true } };
+}

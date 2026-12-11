@@ -7,6 +7,7 @@
  * ===========================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -21,7 +22,7 @@ import {
   ALL_COURSES,
   ALL_LESSONS,
 } from '../../../content/academy/curriculum';
-import { ACADEMY_LINGO } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, rankLingoResults } from '../../../content/academy/lingo';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const QUICK_CHIPS = Object.freeze([
@@ -34,7 +35,12 @@ const QUICK_CHIPS = Object.freeze([
 
 const GROUP_CAP = 6;
 
-export default function AcademyCurriculumSearch() {
+function SearchResultLink({ href, style, children }) {
+  return href ? <Link href={href} style={style}>{children}<ArrowRight size={14} color="#00D4FF" aria-hidden="true" /></Link>
+    : <div style={style} aria-disabled="true">{children}<span style={{ fontSize: 12, color: '#acc2cf' }}>Locked</span></div>;
+}
+
+export default function AcademyCurriculumSearch({ onOpenLingoTerm = null, courseOrder }) {
   const [query, setQuery] = useState('');
   const trimmed = query.trim();
   const normalized = trimmed.toLowerCase();
@@ -62,10 +68,7 @@ export default function AcademyCurriculumSearch() {
       return hay.includes(normalized);
     });
 
-    const matchedLingo = ACADEMY_LINGO.filter((t) => {
-      const hay = `${t.term} ${t.shortDef} ${t.category} ${t.example || ''} ${t.slug}`.toLowerCase();
-      return hay.includes(normalized);
-    });
+    const matchedLingo = rankLingoResults(ACADEMY_LINGO, normalized);
 
     return {
       lessons: matchedLessons.slice(0, GROUP_CAP),
@@ -142,13 +145,13 @@ export default function AcademyCurriculumSearch() {
             placeholder="Search 100 Lessons, 20 Courses & 120 Lingo Terms (e.g. Pot Odds, Button, String Bet, Flush)..."
             style={{
               width: '100%',
-              minHeight: 42,
+              minHeight: 44,
               padding: '0 12px 0 36px',
               borderRadius: 6,
               background: '#040D18',
               border: '1px solid rgba(0, 212, 255, 0.35)',
               color: '#F8FAFC',
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: 600,
               outline: 'none',
               boxSizing: 'border-box',
@@ -162,7 +165,7 @@ export default function AcademyCurriculumSearch() {
             onClick={() => setQuery('')}
             aria-label="Clear Search Query"
             style={{
-              minHeight: 42,
+              minHeight: 44,
               padding: '0 12px',
               borderRadius: 6,
               border: '1px solid rgba(148, 163, 184, 0.3)',
@@ -195,8 +198,8 @@ export default function AcademyCurriculumSearch() {
               onClick={() => setQuery(active ? '' : chip)}
               aria-pressed={active}
               style={{
-                minHeight: 32,
-                padding: '4px 10px',
+                minHeight: 44,
+                padding: '4px 12px',
                 borderRadius: 6,
                 border: active
                   ? '1px solid #00D4FF'
@@ -279,10 +282,11 @@ export default function AcademyCurriculumSearch() {
                     }}
                   >
                     {results.lessons.map((lesson) => (
-                      <Link
+                      <SearchResultLink
                         key={lesson.id}
-                        href={`/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`}
+                        href={courseOrder?.canReadLesson(lesson.id) ? `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}` : null}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
@@ -302,8 +306,7 @@ export default function AcademyCurriculumSearch() {
                             {lesson.title}
                           </strong>
                         </div>
-                        <ArrowRight size={14} color="#00D4FF" aria-hidden="true" style={{ flexShrink: 0 }} />
-                      </Link>
+                      </SearchResultLink>
                     ))}
                   </div>
                 </div>
@@ -337,10 +340,11 @@ export default function AcademyCurriculumSearch() {
                     }}
                   >
                     {results.courses.map((course) => (
-                      <Link
+                      <SearchResultLink
                         key={course.id}
-                        href={`/hub/training/academy/${course.phaseId}/${course.id}`}
+                        href={courseOrder?.canReadLesson(course.lessons[0].id) ? `/hub/training/academy/${course.phaseId}/${course.id}` : null}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
@@ -363,8 +367,7 @@ export default function AcademyCurriculumSearch() {
                             Lab: {course.labTitle}
                           </span>
                         </div>
-                        <ArrowRight size={14} color="#4ADE80" aria-hidden="true" style={{ flexShrink: 0 }} />
-                      </Link>
+                      </SearchResultLink>
                     ))}
                   </div>
                 </div>
@@ -398,15 +401,21 @@ export default function AcademyCurriculumSearch() {
                     }}
                   >
                     {results.lingo.map((item) => (
-                      <div
+                      <button
                         key={item.slug}
+                        type="button"
+                        onClick={() => onOpenLingoTerm?.(item)}
                         style={{
+                          minHeight: 44,
                           padding: '10px 12px',
                           borderRadius: 6,
                           background: '#06101F',
-                          border: '1px solid rgba(96, 165, 250, 0.28)',
+                          border: '1px solid rgba(96, 165, 250, 0.34)',
                           display: 'grid',
                           gap: 4,
+                          textAlign: 'left',
+                          cursor: typeof onOpenLingoTerm === 'function' ? 'pointer' : 'default',
+                          color: '#F8FAFC',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
@@ -425,9 +434,15 @@ export default function AcademyCurriculumSearch() {
                           </span>
                         </div>
                         <p style={{ margin: 0, fontSize: 12.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                          {item.shortDef}
+                          <AcademyCopy text={item.shortDef} />
                         </p>
-                      </div>
+                        {typeof onOpenLingoTerm === 'function' && (
+                          <span style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <span>Open In Poker Glossary</span>
+                            <ArrowRight size={12} aria-hidden="true" />
+                          </span>
+                        )}
+                      </button>
                     ))}
                   </div>
                 </div>

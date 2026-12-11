@@ -11,6 +11,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
+import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -21,29 +22,6 @@ function getSupabase() {
     _supabase = createClient(url, key);
   }
   return _supabase;
-}
-
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res?.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res?.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
 }
 
 function hashString(input) {
@@ -170,8 +148,7 @@ function buildFallbackPayload(dateCST) {
 
 export default async function handler(req, res) {
   try {
-    if (typeof res?.end === 'function') withTiming(res);
-    attachServerTiming(res);
+    withTiming(res);
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
@@ -182,37 +159,54 @@ export default async function handler(req, res) {
 
     const dateCST = getTodayCST();
     let payload = null;
+    let usedFallback = false;
 
     try {
       const supabase = getSupabase();
       const { data, error } = await supabase
         .from('solved_spots_gold')
-        .select('id, game_type, stack_depth, street, scenario_hash, strategy_matrix_v2')
+        .select('id, game_type, stack_depth, street, scenario_hash, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
         .eq('quality_status', 'validated')
         .like('scenario_hash', 'v31:%')
         .order('scenario_hash', { ascending: true })
         .limit(200);
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const usable = data.filter(
-          (row) => row && row.id && row.strategy_matrix_v2?.nodes?.[0]?.complete_public_state?.board,
-        );
-        const pool = usable.length > 0 ? usable : data;
-        const chosen = pool[hashString(dateCST) % pool.length];
-        if (chosen) {
-          payload = formatSpotPayload(dateCST, chosen);
+      if (error) {
+        reportApiError(error, req);
+        console.warn('[SpotOfTheDay] Solver store query failed:', error?.message || error);
+      } else if (Array.isArray(data) && data.length > 0) {
+        const validatedPool = data.filter((row) => {
+          if (!row?.id) return false;
+          const read = readPioV31Spot(row);
+          return Boolean(
+            read.ok
+            && Array.isArray(read.spot?.servingBlockers)
+            && read.spot.servingBlockers.length === 0,
+          );
+        });
+        if (validatedPool.length > 0) {
+          const chosen = validatedPool[hashString(dateCST) % validatedPool.length];
+          if (chosen) {
+            payload = formatSpotPayload(dateCST, chosen);
+          }
         }
       }
     } catch (dbErr) {
-      payload = buildFallbackPayload(dateCST);
+      reportApiError(dbErr, req);
       console.warn('[SpotOfTheDay] Falling back to deterministic catalog summary:', dbErr?.message || dbErr);
     }
 
     if (!payload) {
+      usedFallback = true;
       payload = buildFallbackPayload(dateCST);
     }
 
-    res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+    res.setHeader(
+      'Cache-Control',
+      usedFallback
+        ? 'public, s-maxage=30, stale-while-revalidate=60'
+        : 'public, s-maxage=900, stale-while-revalidate=3600',
+    );
     if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {

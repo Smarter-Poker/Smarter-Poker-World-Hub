@@ -2611,6 +2611,23 @@ function WebmasterEmbedPortal() {
               >
                 Tournament ICM Calculator
               </Link>
+              <Link
+                href="/embed/poker-academy-spot"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '8px 14px',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  borderRadius: '0px',
+                  color: '#bae6fd',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                Free Poker Academy 3-Spot Widget
+              </Link>
             </div>
           </section>
 

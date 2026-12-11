@@ -66,11 +66,11 @@ export class PIOQueryService {
             // river rows -- more than the 20 a session asks for, so the
             // cache-first path stays primary and every question is a river.
             'cash-012': { id: 'cash-012', sourceOfTruth: 'PioSOLVER', pioGameType: 'postflop_complete', pioStackDepth: 100, pioStreet: 'river' }, // River Decisions
-            'cash-013': { id: 'cash-013', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Check-Raise
+            'cash-013': { id: 'cash-013', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Probe Betting
             'cash-014': { id: 'cash-014', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Check-Raise Art (comment previously said Squeeze Play -- wrong game; the title is postflop check-raise work and the postflop route is correct for it)
             'cash-015': { id: 'cash-015', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Overbetting
             'cash-016': { id: 'cash-016', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Multi-way Pots
-            'cash-017': { id: 'cash-017', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Probe Bets
+            'cash-017': { id: 'cash-017', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Rake Awareness
             'cash-018': { id: 'cash-018', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Blind vs Blind
             'cash-019': { id: 'cash-019', sourceOfTruth: 'PioSOLVER', pioGameType: 'hu_cash', pioStackDepth: 100 }, // Thin Value
             'cash-020': { id: 'cash-020', sourceOfTruth: 'SCENARIO' }, // Table Selection (Mental)

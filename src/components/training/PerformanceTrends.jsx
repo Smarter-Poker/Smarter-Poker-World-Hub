@@ -10,7 +10,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { authedFetch } from '../../lib/authUtils';
+import { authedFetch, getAccessToken } from '../../lib/authUtils';
 
 // ●●● Phase GTO-CLONE: LeakDetector + HandAnalyzer engines ●●●
 import { detectLeaks, analyzeFrequencies, generateDrillRecommendations } from '../../engines/LeakDetector';
@@ -252,7 +252,7 @@ export default function PerformanceTrends({ gameId, userId, days = 30, compact =
     const [selectedRange, setSelectedRange] = useState(days);
 
     const fetchAnalytics = useCallback(async () => {
-        if (!userId) { setLoading(false); return; }
+        if (!userId || !getAccessToken()) { setLoading(false); return; }
         setLoading(true);
         setError(null);
         try {
@@ -528,6 +528,10 @@ export function useTrainingAnalytics(gameId, days = 30) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (!getAccessToken()) {
+            setLoading(false);
+            return undefined;
+        }
         let cancelled = false;
         async function load() {
             try {

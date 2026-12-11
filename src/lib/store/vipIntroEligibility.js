@@ -28,7 +28,8 @@ export async function readVipIntroEligibility(supabase, userId) {
 
 /**
  * Does this account have a contact the platform has verified? For the $1
- * first month that is a CONFIRMED EMAIL ADDRESS (auth `email_confirmed_at`),
+ * first month that is a PROVEN EMAIL ADDRESS (auth `email_confirmed_at`, plus
+ * `profiles.email_verified` for an account marked unproven),
  * the same fact Card checkout already requires of every purchase
  * (emailVerifiedGate). A verified phone (`profiles.phone_verified`) does not
  * stand in for it: checkout would refuse that account at its email gate, and
@@ -38,15 +39,32 @@ export async function readVipIntroEligibility(supabase, userId) {
  */
 export async function readVipIntroContactVerified(supabase, user) {
   if (!supabase || typeof user?.id !== 'string' || !user.id) return null;
-  if (user.email_confirmed_at) return true;
-  /* A user object that carries the field, empty, is unconfirmed. A token
-     decoded by the JWT fallback carries no such field at all: that is "not
-     told", so ask the auth record. */
-  if (typeof user.email_confirmed_at !== 'undefined') return false;
+  /* The same mailbox proof checkout's email gate requires (2026-12-08, F2.1):
+     an account confirmed without mail (app_metadata.email_ownership =
+     'unproven', /api/reddit/start-signup) counts only once
+     profiles.email_verified was set by the mailed link. A token decoded by
+     the JWT fallback carries no email_confirmed_at: "not told", so the auth
+     record is read. Unreadable is null. */
+  let authUser = user;
+  if (typeof user.email_confirmed_at === 'undefined') {
+    try {
+      const { data, error } = await supabase.auth.admin.getUserById(user.id);
+      if (error || !data?.user) return null;
+      authUser = data.user;
+    } catch (_error) {
+      return null;
+    }
+  }
+  if (!authUser.email_confirmed_at) return false;
+  if (authUser.app_metadata?.email_ownership !== 'unproven') return true;
   try {
-    const { data, error } = await supabase.auth.admin.getUserById(user.id);
-    if (error || !data?.user) return null;
-    return Boolean(data.user.email_confirmed_at);
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('email_verified')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (error) return null;
+    return data?.email_verified === true;
   } catch (_error) {
     return null;
   }

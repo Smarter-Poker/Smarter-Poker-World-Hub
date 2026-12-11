@@ -457,7 +457,14 @@ function authoredQuestionViolations() {
           const beginnerPractice = path.relative(repoRoot, file)
             === 'src/components/training/academy/AcademyBeginnerPractice.jsx';
           const beginnerCountValid = beginnerPractice && answers.length >= 2 && answers.length <= 4;
-          if (!beginnerCountValid && answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
+          // Reader page activities are generated, ungraded practice whose
+          // choices follow the page: a showdown has three outcomes, a
+          // two-part situation two, a card row as many cards as it shows.
+          // academy-teaching-page-activities.law.test.mjs requires at least
+          // two distinct options with the answer among them.
+          const pageActivity = path.relative(repoRoot, file)
+            === 'src/components/training/academy/teachingPageActivities.mjs' && answers.length >= 1;
+          if (!beginnerCountValid && !pageActivity && answers.length !== 4 && !yesNo && !pushFold && !transitionOnly) {
             violations.push(`${path.relative(repoRoot, file)}:${node.loc?.start.line} has ${answers.length} choices`);
           }
           if (authoredText.some((text) => /\b(?:Button|BTN|Small Blind|SB|Big Blind|BB|Cutoff|CO|Hijack|HJ|Under The Gun|UTG|Middle Position|MP)\s+opens\b/i.test(text))) {
@@ -500,7 +507,9 @@ test('feedback remains until an explicit Next click', () => {
   assert.match(setup, /feedbackRule:\s*['"]every['"]/);
   assert.match(setup, /autoAdvanceUI:\s*['"]off['"]/);
   assert.match(table, /data-training-next-decision[\s\S]*?onClick=\{onNextHand\}[\s\S]*?'See Results' : 'Next Question'/);
-  assert.match(table, /Select Next When You Are Ready/);
+  assert.match(table, /data-result-details-toggle=\"true\" aria-expanded=\{showResultDetails\}/);
+  assert.doesNotMatch(table, /data-next-hotkey-badge/,
+    'the manual Next control must remain clear without an Enter-key badge');
 
   const manualDrills = [
     ['src/games/PatternRecognitionGame.js', /setTimeout\([^)]*nextRound/, /Next Question →/],

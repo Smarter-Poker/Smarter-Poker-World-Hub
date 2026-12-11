@@ -98,6 +98,13 @@ async function loadAuthorityHelpers({
     '../../../src/lib/training/cacheTruthContract.mjs': { sourceClassificationForQuestion },
     '../../../src/lib/training/solverPolicyContract.js': { normalizeBoard, normalizeHolding },
     '../../../src/utils/v2Matrix.js': { isExactPioRake },
+    // Editorial gating is exercised by training-question-review.test.mjs;
+    // this fixture isolates the existing source/persistence protocol.
+    '../../../src/lib/training/questionReviewGate.mjs': {
+      assertTrainingQuestionReviewed() {},
+      trainingGameHasReviewedQuestions: () => true,
+      trainingQuestionReviewUnavailableBody: () => ({ success: false, code: 'TRAINING_QUESTION_REVIEW_REQUIRED' }),
+    },
     '../../../src/lib/training/gradingReceipt.mjs': {
       prepareTrainingQuestionForDelivery: (value) => {
         onPreparedQuestion?.(value);

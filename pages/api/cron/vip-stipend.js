@@ -59,8 +59,8 @@
  *  also works if you prefer a single billing event.
  *
  *  Auth: the repo's standard cron guard (validateCronAuth) —
- *        `x-cron-secret: <CRON_SECRET>`, `Authorization: Bearer <CRON_SECRET>`
- *        or `?secret=<CRON_SECRET>`.
+ *        `x-cron-secret: <CRON_SECRET>` or `Authorization: Bearer <CRON_SECRET>`
+ *        (header only; a secret in the query string is refused).
  *
  *  Query params:
  *    ?dry=1    resolve the eligible set and report it, award nothing.

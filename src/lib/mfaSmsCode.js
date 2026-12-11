@@ -47,34 +47,62 @@
    row, 10-minute expiry, 5 attempts max, attempts incremented BEFORE the
    comparison (a crash mid-check must never hand out a free try), row deleted
    on success, 5 codes per hour per number.
+
+   ═══ LIMITS THAT SURVIVE A NEW CODE (2026-12-08, review F2.5) ══════════
+   The hourly cap used to count rows in sms_otp_codes, and a row was deleted
+   once its five attempts were used, it expired or it was consumed. Burn five
+   guesses, ask again, and the count had dropped: the cap never held, and
+   every round texted the victim. A lookup that failed was treated as "under
+   the cap". Now:
+     • sends and checks are counted by check_rate_limit_strict (durable,
+       service-role only, never decremented): 5 codes an hour per number and
+       per account, 10 checks per 15 minutes per account across every code;
+     • a counter that cannot be read is a refusal (503), never a pass;
+     • an exhausted row is left to expire instead of being deleted;
+     • new MFA codes are 6 digits. A 4-digit code already in flight still
+       verifies, by exact match with what was stored.
+
+   ═══ THE FACTOR IS BOUND TO ITS NUMBER (2026-12-08, review F2.3) ═══════
+   Codes used to go to whatever profiles.phone said at that moment, and a
+   password-only session could change that column. The enrolled number is now
+   written on the factor row (user_mfa_factors.secret = 'sms:+1...') when
+   enrolment finishes, and codes go only there. A factor enrolled before this
+   change still reads profiles.phone until its first successful text-code
+   challenge binds it.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import crypto from 'crypto';
-import twilio from 'twilio';
-import { smsNumberSuppressed, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
+import { smsNumberSuppressed, sendSms } from './dailyDigest/delivery.mjs';
+import { guardSmsSend, preludeSignalsFor } from './smsSendGuard.mjs';
+import { durableCallerKey } from './apiRateLimit';
+import {
+    sendPreludeVerification,
+    checkPreludeVerification,
+    PRELUDE_VERIFY_MARKER,
+} from './phoneVerification.mjs';
+import { sendTransactionalEmail, isDeliverableAddress } from './email/transactionalEmail.mjs';
 
 export const MAX_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const MFA_KEY_PREFIX = 'mfa:';
+export const MFA_CODE_LENGTH = 6;
+export const MAX_CHECKS_PER_WINDOW = 10;
+export const CHECK_WINDOW_SECONDS = 15 * 60;
+export const FACTOR_SECRET_PREFIX = 'sms:';
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/* ── Twilio creds. The .trim() is load-bearing: the prod Vercel values end
-      with a literal trailing newline. See pages/api/sms/send-otp.js. ────── */
-const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
-const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
+/* ── Prelude is the only code provider (2026-12-11, security lane X1). The
+      Twilio fallback is retired: the account is suspended, and a direct
+      Twilio text skipped Prelude's fraud screening. The .trim() is
+      load-bearing: production env values have carried a trailing newline. */
+const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
 
-let _twilioClient = null;
-function getTwilioClient() {
-    if (!_twilioClient) _twilioClient = twilio(accountSid, authToken);
-    return _twilioClient;
+export function smsProviderConfigured() {
+    return Boolean(preludeApiKey);
 }
-
-export function twilioConfigured() {
-    return !!(accountSid && authToken && twilioPhone);
-}
+/** @deprecated name kept for existing imports; Prelude only. */
+export const twilioConfigured = smsProviderConfigured;
 
 /** Normalise any phone input to E.164. Identical to send-otp.js. */
 export function normalizePhone(raw) {
@@ -100,13 +128,50 @@ export function mfaPhoneKey(e164) {
     return MFA_KEY_PREFIX + String(e164 || '');
 }
 
+/** `user_mfa_factors.secret` value that binds an SMS factor to one number. */
+export function factorSecretFor(e164) {
+    return FACTOR_SECRET_PREFIX + String(e164 || '');
+}
+
+/** The number an SMS factor is bound to, or null for a factor not yet bound. */
+export function boundFactorPhone(secret) {
+    const value = String(secret || '');
+    if (!value.startsWith(FACTOR_SECRET_PREFIX)) return null;
+    const phone = value.slice(FACTOR_SECRET_PREFIX.length);
+    return isSendablePhone(phone) ? phone : null;
+}
+
+/**
+ * One durable, never-decremented counter step (check_rate_limit_strict).
+ * Three outcomes, never two: 'ok', 'limited', or 'unavailable' when the
+ * counter could not be read. Callers refuse on anything but 'ok'.
+ */
+export async function durableAllow(supabase, key, limit, windowSeconds) {
+    try {
+        const { data, error } = await supabase.rpc('check_rate_limit_strict', {
+            p_key: String(key).slice(0, 240),
+            p_limit: limit,
+            p_window_seconds: windowSeconds,
+        });
+        if (error) {
+            console.warn('[mfaSmsCode] Durable limit unavailable:', error.message);
+            return 'unavailable';
+        }
+        return data === true ? 'ok' : 'limited';
+    } catch (err) {
+        console.warn('[mfaSmsCode] Durable limit threw:', err?.message || err);
+        return 'unavailable';
+    }
+}
+
 /**
  * Send an MFA code through the shared sms_otp_codes pipeline.
+ * `userId` adds the per-account hourly cap; every route passes it.
  * @returns {ok:true, challengeId, phoneHint} | {ok:false, status, error, ...hints}
  */
-export async function sendMfaCode(supabase, phone) {
-    if (!twilioConfigured()) {
-        console.warn('[mfaSmsCode] Twilio credentials not configured');
+export async function sendMfaCode(supabase, phone, { userId = null, req = null } = {}) {
+    if (!smsProviderConfigured()) {
+        console.warn('[mfaSmsCode] PRELUDE_API_KEY not configured');
         return {
             ok: false,
             status: 503,
@@ -144,18 +209,51 @@ export async function sendMfaCode(supabase, phone) {
         .eq('phone', key)
         .gte('created_at', oneHourAgo);
 
+    const tooMany = {
+        ok: false,
+        status: 429,
+        error: 'Too many codes requested. Try again in an hour, or use a backup code.',
+        useBackupCode: true,
+    };
+    const cannotTell = {
+        ok: false,
+        status: 503,
+        error: 'Unable to send a code right now. Please try again, or use a backup code.',
+        useBackupCode: true,
+    };
+
     if (countError) {
         console.warn('[mfaSmsCode] Rate limit check error:', countError.message);
-    } else if (count >= MAX_CODES_PER_HOUR) {
-        return {
-            ok: false,
-            status: 429,
-            error: 'Too many codes requested. Try again in an hour, or use a backup code.',
-            useBackupCode: true,
-        };
+        return cannotTell;
+    }
+    if (count >= MAX_CODES_PER_HOUR) return tooMany;
+
+    // The durable cap. Rows above are deleted on use and on expiry, so they
+    // cannot hold an hourly limit on their own.
+    const sendKeys = [`sms-code-send:mfa:${phone}`];
+    if (userId) sendKeys.push(`sms-code-send:mfa-user:${userId}`);
+    for (const sendKey of sendKeys) {
+        const verdict = await durableAllow(supabase, sendKey, MAX_CODES_PER_HOUR, 3600);
+        if (verdict === 'unavailable') return cannotTell;
+        if (verdict !== 'ok') return tooMany;
     }
 
-    const otpCode = crypto.randomInt(1000, 10000).toString();
+    // Platform guard (src/lib/smsSendGuard.mjs): allowed country and line
+    // type, then durable per-number, per-account, per-address and
+    // platform-wide counters. Anything but a pass refuses the send.
+    const guard = await guardSmsSend(supabase, {
+        phone,
+        purpose: 'mfa',
+        userId,
+        callerKey: req ? durableCallerKey(req) : null,
+    });
+    if (!guard.ok) {
+        if (guard.status === 429) return tooMany;
+        if (guard.status === 400) return { ok: false, status: 400, error: guard.error, useBackupCode: true };
+        return cannotTell;
+    }
+
+    const otpCode = PRELUDE_VERIFY_MARKER;
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
     // Namespaced insert, falling back to the bare number if the column
@@ -165,7 +263,7 @@ export async function sendMfaCode(supabase, phone) {
     let usedKey = key;
     let { data, error: insertError } = await supabase
         .from('sms_otp_codes')
-        .insert({ phone: key, code: otpCode, expires_at: expiresAt, attempts: 0 })
+        .insert({ phone: key, code: otpCode, expires_at: expiresAt, attempts: 0, user_id: userId })
         .select('id')
         .maybeSingle();
 
@@ -174,7 +272,7 @@ export async function sendMfaCode(supabase, phone) {
         usedKey = phone;
         ({ data, error: insertError } = await supabase
             .from('sms_otp_codes')
-            .insert({ phone, code: otpCode, expires_at: expiresAt, attempts: 0 })
+            .insert({ phone, code: otpCode, expires_at: expiresAt, attempts: 0, user_id: userId })
             .select('id')
             .maybeSingle());
         if (insertError) {
@@ -185,11 +283,14 @@ export async function sendMfaCode(supabase, phone) {
     row = data;
 
     try {
-        await getTwilioClient().messages.create({
-            body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
-            from: twilioPhone,
-            to: phone,                      // always the REAL number
-            statusCallback: smsStatusCallbackUrl(),
+        const signals = preludeSignalsFor(req);
+        await sendPreludeVerification({
+            apiKey: preludeApiKey,
+            phone,                              // always the REAL number
+            channel: 'sms',
+            codeSize: MFA_CODE_LENGTH,
+            ip: signals.ip,
+            userAgent: signals.userAgent,
         });
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
@@ -197,10 +298,14 @@ export async function sendMfaCode(supabase, phone) {
             const { error: delErr } = await supabase.from('sms_otp_codes').delete().eq('id', row.id);
             if (delErr) console.warn('[mfaSmsCode] Failed to clean up unsent OTP:', delErr.message);
         }
-        console.warn('[mfaSmsCode] Twilio send error:', err?.message || err);
-        if (err?.code === 21211) return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
+        console.warn('[mfaSmsCode] SMS send error:', err?.message || err);
+        if (err?.code === 21211 || err?.code === 'invalid_phone_number') return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
         if (err?.code === 21614) return { ok: false, status: 400, error: 'That number is not a valid mobile number', useBackupCode: true };
-        if (err?.code === 21608) return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 21608 || err?.code === 'blocked') return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 'too_many_requests') return { ok: false, status: 429, error: 'Too many codes requested. Try again in a few minutes, or use a backup code.', useBackupCode: true };
+        if (err?.code === 20003 || err?.code === 20005 || err?.code === 'unauthorized' || err?.code === 'insufficient_balance') {
+            return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
+        }
         return { ok: false, status: 502, error: 'Failed to send your code. Try again, or use a backup code.', useBackupCode: true };
     }
 
@@ -208,15 +313,18 @@ export async function sendMfaCode(supabase, phone) {
         ok: true,
         challengeId: row?.id || null,
         phoneHint: maskPhone(phone),
-        codeLength: 4,
+        codeLength: MFA_CODE_LENGTH,
         expiresInSec: Math.floor(OTP_TTL_MS / 1000),
         storageKey: usedKey,
     };
 }
 
 /** One pass of the check against a single storage key. */
-async function checkAgainstKey(supabase, key, code, challengeId) {
-    let query = supabase.from('sms_otp_codes').select('*').eq('phone', key);
+async function checkAgainstKey(supabase, key, code, challengeId, userId) {
+    // Matched on the number AND the account that asked for the code
+    // (sms_otp_codes.user_id): a code another account requested for the same
+    // number is not this account's code.
+    let query = supabase.from('sms_otp_codes').select('*').eq('phone', key).eq('user_id', userId);
     // Only trust a well-formed uuid — a malformed one would make Postgres
     // throw 22P02 instead of simply not matching.
     if (challengeId && UUID_RE.test(String(challengeId))) {
@@ -240,20 +348,50 @@ async function checkAgainstKey(supabase, key, code, challengeId) {
         return { ok: false, status: 400, error: 'That code has expired. Please request a new one.', expired: true };
     }
     if (stored.attempts >= MAX_ATTEMPTS) {
-        const { error: e } = await supabase.from('sms_otp_codes').delete().eq('id', stored.id);
-        if (e) console.warn('[mfaSmsCode] Attempt-cap cleanup failed:', e.message);
+        // The exhausted row stays until it expires. Deleting it here is what
+        // let a caller reset the hourly cap by burning five guesses.
         return { ok: false, status: 429, error: 'Too many attempts. Please request a new code.', tooManyAttempts: true };
     }
 
     // Increment BEFORE comparing so a crash can never hand out a free guess.
+    // An increment that did not land is a refusal: an uncounted try is a free one.
     const newAttempts = stored.attempts + 1;
     const { error: bumpErr } = await supabase
         .from('sms_otp_codes')
         .update({ attempts: newAttempts })
         .eq('id', stored.id);
-    if (bumpErr) console.warn('[mfaSmsCode] Attempt increment failed:', bumpErr.message);
+    if (bumpErr) {
+        console.warn('[mfaSmsCode] Attempt increment failed:', bumpErr.message);
+        return { ok: false, status: 503, error: 'Unable to verify right now. Please try again.' };
+    }
 
-    if (stored.code !== code) {
+    let codeMatched = false;
+    if (stored.code === PRELUDE_VERIFY_MARKER) {
+        if (!preludeApiKey) {
+            return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
+        }
+        try {
+            const rawPhone = key.startsWith(MFA_KEY_PREFIX) ? key.slice(MFA_KEY_PREFIX.length) : key;
+            const check = await checkPreludeVerification({
+                apiKey: preludeApiKey,
+                phone: rawPhone,
+                code,
+            });
+            if (check.expired) {
+                const { error: e } = await supabase.from('sms_otp_codes').delete().eq('id', stored.id);
+                if (e) console.warn('[mfaSmsCode] Expired-row cleanup failed:', e.message);
+                return { ok: false, status: 400, error: 'That code has expired. Please request a new one.', expired: true };
+            }
+            codeMatched = check.approved === true;
+        } catch (preludeErr) {
+            console.warn('[mfaSmsCode] Prelude check failed:', preludeErr?.message || preludeErr);
+            codeMatched = false;
+        }
+    } else {
+        codeMatched = stored.code === code;
+    }
+
+    if (!codeMatched) {
         const remaining = MAX_ATTEMPTS - newAttempts;
         return {
             ok: false,
@@ -270,15 +408,42 @@ async function checkAgainstKey(supabase, key, code, challengeId) {
 }
 
 /**
- * Check a 4-digit MFA code. Tries the namespaced key first, then the bare
- * number, so codes written by the insert fallback still verify.
+ * Check a texted MFA code (6 digits; a 4-digit code issued before 2026-12-08
+ * still verifies). Tries the namespaced key first, then the bare number, so
+ * codes written by the insert fallback still verify.
+ *
+ * `userId` keys the cross-code lock: 10 checks per 15 minutes per account,
+ * whatever code they are aimed at. Every route passes it.
  *
  * @returns {ok:true} | {ok:false, status, error, ...hints}
  */
-export async function checkSmsCode(supabase, phone, rawCode, challengeId) {
+export async function checkSmsCode(supabase, phone, rawCode, challengeId, { userId = null } = {}) {
     const code = String(rawCode || '').trim();
-    if (!/^\d{4}$/.test(code)) {
-        return { ok: false, status: 400, error: 'Verification code must be 4 digits' };
+    // A code belongs to an account. Without one there is nothing to match it
+    // against, and "could not tell" is never a pass.
+    if (!userId) {
+        return { ok: false, status: 401, error: 'Sign in to verify a code' };
+    }
+    if (!/^\d{4,6}$/.test(code)) {
+        return { ok: false, status: 400, error: `Verification code must be ${MFA_CODE_LENGTH} digits` };
+    }
+
+    const lock = await durableAllow(
+        supabase, `sms-code-check:mfa:${userId}`, MAX_CHECKS_PER_WINDOW, CHECK_WINDOW_SECONDS,
+    );
+    if (lock === 'unavailable') {
+        return { ok: false, status: 503, error: 'Unable to verify right now. Please try again.' };
+    }
+    if (lock !== 'ok') {
+        return {
+            ok: false,
+            status: 429,
+            error: 'Too many attempts. Try again in 15 minutes, or use a backup code.',
+            tooManyAttempts: true,
+            locked: true,
+            useBackupCode: true,
+            retryAfter: CHECK_WINDOW_SECONDS,
+        };
     }
 
     const { error: purgeErr } = await supabase
@@ -287,10 +452,10 @@ export async function checkSmsCode(supabase, phone, rawCode, challengeId) {
         .lt('expires_at', new Date().toISOString());
     if (purgeErr) console.warn('[mfaSmsCode] OTP purge failed:', purgeErr.message);
 
-    const primary = await checkAgainstKey(supabase, mfaPhoneKey(phone), code, challengeId);
+    const primary = await checkAgainstKey(supabase, mfaPhoneKey(phone), code, challengeId, userId);
     if (!primary.notFound) return primary;
 
-    const fallback = await checkAgainstKey(supabase, phone, code, challengeId);
+    const fallback = await checkAgainstKey(supabase, phone, code, challengeId, userId);
     if (!fallback.notFound) return fallback;
 
     return {
@@ -303,9 +468,26 @@ export async function checkSmsCode(supabase, phone, rawCode, challengeId) {
 
 /**
  * Resolve the phone that backs a user's SMS factor.
- * @returns {ok:true, phone} | {ok:false, status, error, ...hints}
+ *
+ * A bound factor answers with the number written on the factor row at
+ * enrolment, whatever profiles.phone says now. Only a factor enrolled before
+ * binding existed falls back to the profile's verified number.
+ *
+ * @returns {ok:true, phone, bound} | {ok:false, status, error, ...hints}
  */
 export async function resolveFactorPhone(supabase, userId) {
+    const { data: factor, error: factorError } = await supabase
+        .from('user_mfa_factors')
+        .select('secret')
+        .eq('user_id', userId)
+        .maybeSingle();
+    if (factorError) {
+        console.warn('[mfaSmsCode] Factor lookup failed:', factorError.message);
+        return { ok: false, status: 503, error: 'Unable to verify right now. Please try again.' };
+    }
+    const bound = boundFactorPhone(factor?.secret);
+    if (bound) return { ok: true, phone: bound, bound: true };
+
     const { data: profile, error } = await supabase
         .from('profiles')
         .select('phone, phone_verified')
@@ -328,7 +510,80 @@ export async function resolveFactorPhone(supabase, userId) {
         };
     }
 
-    return { ok: true, phone };
+    return { ok: true, phone, bound: false };
+}
+
+/**
+ * What stands on the account before a phone number is written: the verified
+ * number (if any), whether two-factor is on, and the number the factor texts.
+ * Used by /api/sms/verify-otp to decide whether a write is a first
+ * verification or a change of someone's sign-in factor. The caller's own row
+ * only; nothing here is returned to a browser. Unreadable is `ok:false`.
+ *
+ * @returns {ok:true, verifiedPhone, mfaOn, factorPhone} | {ok:false}
+ */
+export async function readStandingPhoneFactor(supabase, userId) {
+    const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('phone, phone_verified')
+        .eq('id', userId)
+        .maybeSingle();
+    const { data: factor, error: factorError } = await supabase
+        .from('user_mfa_factors')
+        .select('enabled, secret')
+        .eq('user_id', userId)
+        .maybeSingle();
+    if (profileError || factorError) {
+        console.warn('[mfaSmsCode] Standing factor read failed:', profileError?.message || factorError?.message);
+        return { ok: false };
+    }
+    const raw = profile?.phone_verified === true && profile.phone ? String(profile.phone).trim() : '';
+    // Stored numbers are E.164 already; a bare 10 or 11 digit US number is tolerated.
+    const verifiedPhone = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : (raw ? normalizePhone(raw) : '');
+    const mfaOn = factor?.enabled === true;
+    const factorPhone = mfaOn ? (boundFactorPhone(factor.secret) || verifiedPhone) : '';
+    return { ok: true, verifiedPhone, mfaOn, factorPhone };
+}
+
+/**
+ * Tell the account holder that a sign-in setting changed: one email to the
+ * account's address and, when a number is given and direct texting is
+ * configured, one text to that number (the OLD number on a phone change).
+ * Best effort by design: the change it reports has already been authorized
+ * and saved, so a notice that cannot be sent never undoes or blocks it.
+ *
+ * @returns {email:boolean, sms:boolean}
+ */
+export async function sendAccountSecurityNotice({
+    userId, email = '', phone = '', what, sendEmail = sendTransactionalEmail, sendSmsImpl = sendSms, nowMs = Date.now(),
+} = {}) {
+    const result = { email: false, sms: false };
+    const line = `${what} If this was not you, change your password now and contact support@smarter.poker.`;
+    try {
+        if (email && isDeliverableAddress(email)) {
+            const sent = await sendEmail({
+                to: email,
+                subject: 'A Sign-In Setting On Your Smarter.Poker Account Changed',
+                text: line,
+                html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;">${line}</p>`,
+                idempotencyKey: `security-notice:${String(userId).toLowerCase()}:${Math.floor(nowMs / 60000)}`,
+            });
+            result.email = sent?.ok === true;
+        }
+    } catch (err) {
+        console.warn('[mfaSmsCode] Security notice email failed:', err?.message || err);
+    }
+    try {
+        // The text leg uses the shared REST sender (no SDK); it does nothing
+        // when no direct texting provider is configured.
+        if (phone && isSendablePhone(phone)) {
+            const sent = await sendSmsImpl(`Smarter.Poker: ${line}`, { to: phone });
+            result.sms = sent?.ok === true;
+        }
+    } catch (err) {
+        console.warn('[mfaSmsCode] Security notice text failed:', err?.message || err);
+    }
+    return result;
 }
 
 export default {
@@ -337,6 +592,7 @@ export default {
     OTP_TTL_MS,
     MFA_KEY_PREFIX,
     twilioConfigured,
+    smsProviderConfigured,
     normalizePhone,
     maskPhone,
     isSendablePhone,
@@ -344,4 +600,9 @@ export default {
     sendMfaCode,
     checkSmsCode,
     resolveFactorPhone,
+    factorSecretFor,
+    boundFactorPhone,
+    durableAllow,
+    readStandingPhoneFactor,
+    sendAccountSecurityNotice,
 };

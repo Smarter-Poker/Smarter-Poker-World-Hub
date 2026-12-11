@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { trainingInventory } from '../scripts/lib/trainingInventory.mjs';
 
-const manifestUrl = new URL('../.agent/audits/2026-08-31-training-phase-2-inventory.json', import.meta.url);
 const runtimeUrl = new URL('../.agent/audits/2026-08-31-training-phase-2-runtime.json', import.meta.url);
 
 test('Phase 2 runtime evidence covers every route and canonical game entry at both viewports', async () => {
-  const manifest = JSON.parse(await readFile(manifestUrl, 'utf8'));
+  const manifest = trainingInventory();
   const runtime = JSON.parse(await readFile(runtimeUrl, 'utf8'));
   const expectedPaths = new Set([
     ...manifest.routes.map((route) => route.sample.path),
@@ -15,9 +15,9 @@ test('Phase 2 runtime evidence covers every route and canonical game entry at bo
   const resultKeys = new Set(runtime.results.map((result) => `${result.viewport}:${result.path}`));
 
   assert.equal(manifest.counts.canonicalGames, 107);
-  assert.equal(manifest.counts.trainingRouteTemplates, 102);
+  assert.equal(manifest.counts.trainingRouteTemplates, 108); // 108 with /hub/training/academy/study-group (2026-12-11)
   assert.equal(manifest.counts.routeStateUnassignedGaps, 0);
-  assert.equal(expectedPaths.size, 314);
+  assert.equal(expectedPaths.size, 320);
   assert.deepEqual(runtime.scope.viewports, ['desktop', 'mobile']);
   assert.equal(runtime.scope.uniquePaths, expectedPaths.size);
   assert.equal(runtime.scope.jobs, expectedPaths.size * 2);
@@ -30,7 +30,7 @@ test('Phase 2 runtime evidence covers every route and canonical game entry at bo
   }
 
   assert.deepEqual(runtime.summary, {
-    passed: 628,
+    passed: 640,
     failed: 0,
     scanlineElements: 0,
     overflowFailures: 0,

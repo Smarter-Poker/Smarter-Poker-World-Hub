@@ -107,6 +107,7 @@ export function MessageInput({
         return () => {
             clearInterval(recordingTimerRef.current);
             if (recordingMaxTimerRef.current) clearTimeout(recordingMaxTimerRef.current);
+            if (gifSearchTimer.current) clearTimeout(gifSearchTimer.current);
             if (uploadAbortRef.current) {
                 try { uploadAbortRef.current.abort(); } catch { /* unmounting */ }
             }
@@ -271,15 +272,15 @@ export function MessageInput({
             const resp = await authedFetch('/api/messenger/gif-search?limit=20', {
                 headers: gifToken ? { Authorization: `Bearer ${gifToken}` } : {},
             });
-            const data = await resp.json();
-            if (data.success) {
-                setGifs(data.gifs);
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.success) {
+                setGifs(Array.isArray(data.gifs) ? data.gifs : []);
             } else {
-                setGifError(data.error || 'Failed to load GIFs');
+                setGifError('GIFs Are Temporarily Unavailable');
             }
         } catch (e) {
             console.warn('GIF load error:', e);
-            setGifError('Unable to connect to GIF service');
+            setGifError('Unable To Connect To GIF Service');
         }
         setLoadingGifs(false);
     };
@@ -299,15 +300,15 @@ export function MessageInput({
                 const resp = await authedFetch(`/api/messenger/gif-search?q=${encodeURIComponent(query)}&limit=20`, {
                     headers: gifToken ? { Authorization: `Bearer ${gifToken}` } : {},
                 });
-                const data = await resp.json();
-                if (data.success) {
-                    setGifs(data.gifs);
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok && data.success) {
+                    setGifs(Array.isArray(data.gifs) ? data.gifs : []);
                 } else {
-                    setGifError(data.error || 'Search failed');
+                    setGifError('GIF Search Is Temporarily Unavailable');
                 }
             } catch (e) {
                 console.warn('GIF search error:', e);
-                setGifError('Unable to search GIFs');
+                setGifError('Unable To Search GIFs');
             }
             setLoadingGifs(false);
         }, 300);
@@ -369,6 +370,7 @@ export function MessageInput({
             }, 60000);
         } catch (err) {
             console.warn('Microphone access denied:', err);
+            setMediaError('Microphone Access Was Denied. Check Browser Permissions.');
         }
     };
 
@@ -669,9 +671,23 @@ export function MessageInput({
                             <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 20, color: C.textSec }}>Loading...</div>
                         ) : gifError ? (
                             <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 20, color: C.textSec }}>
-                                <div style={{ fontSize: 24, marginBottom: 8 }}>🎞️</div>
-                                <div style={{ fontSize: 13 }}>{gifError}</div>
-                                <div style={{ fontSize: 11, marginTop: 4, opacity: 0.7 }}>Set GIPHY_API_KEY In Vercel To Enable</div>
+                                <div style={{ fontSize: 13, marginBottom: 10 }}>{gifError}</div>
+                                <button
+                                    type="button"
+                                    onClick={() => (gifSearchQuery && gifSearchQuery.length >= 2 ? searchGifs(gifSearchQuery) : loadTrendingGifs())}
+                                    style={{
+                                        padding: '6px 14px',
+                                        borderRadius: 16,
+                                        border: `1px solid ${C.border}`,
+                                        background: C.bg,
+                                        color: C.text,
+                                        fontSize: 12,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Retry
+                                </button>
                             </div>
                         ) : gifs.length === 0 ? (
                             <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 20, color: C.textSec }}>No GIFs Found</div>

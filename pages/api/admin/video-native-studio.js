@@ -1,3 +1,4 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -41,7 +42,7 @@ async function authorize(req, res, c) {
   return data.user;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
   res.setHeader('Cache-Control', 'no-store');
   const c = clients();
@@ -230,3 +231,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: error?.message || 'Native studio request failed' });
   }
 }
+
+export default withAdminSecondFactor(handler);

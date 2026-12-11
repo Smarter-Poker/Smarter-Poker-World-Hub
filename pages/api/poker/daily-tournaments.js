@@ -134,7 +134,7 @@ async function handler(req, res) {
               starts_before_min: _starts_before_min,
               include_groups: _include_groups,
               compact: _compact,
-              limit: _limit = 999
+              limit: _limit
           } = req.query;
 
           // [B1 FIX] Guard against array injection — Next.js parses ?day[]=A&day[]=B as an array.
@@ -156,7 +156,7 @@ async function handler(req, res) {
           const sort = safeStr(_sort) || 'time';
           const venue_id = safeStr(_venue_id);
           const venue_ids = safeStr(_venue_ids);
-          const limit = safeStr(_limit) || 999;
+          const rawLimitParam = safeStr(_limit);
           const sourceWarnings = [];
           const safeStateParam = state ? state.replace(/[()'",.;%_\\]/g, '').trim().slice(0, 50) : null;
           const now = new Date();
@@ -235,8 +235,9 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          const rawLimit = parseInt(limit, 10);
-          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 999, 1), 5000);
+          const defaultLimit = anchor.kind === 'all' ? 5000 : 999;
+          const rawLimit = rawLimitParam !== undefined && rawLimitParam !== '' ? parseInt(rawLimitParam, 10) : defaultLimit;
+          const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : defaultLimit, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
           const parsedVenueId = requestedVenueId && /^\d+$/.test(requestedVenueId)
               ? Number.parseInt(requestedVenueId, 10)
@@ -333,9 +334,18 @@ async function handler(req, res) {
               }
               if (safeVenue) query = query.ilike('venue_name', `%${safeVenue}%`);
               if (safeGameType) query = query.ilike('game_type', `%${safeGameType}%`);
-              if (minGuaranteed) query = query.gte('guaranteed', parseInt(minGuaranteed, 10) || 0);
-              if (minBuyin) query = query.gte('buy_in', parseInt(minBuyin, 10) || 0);
-              if (maxBuyin) query = query.lte('buy_in', parseInt(maxBuyin, 10) || 100000);
+              if (minGuaranteed) {
+                  const parsedMinGtd = parseInt(minGuaranteed, 10);
+                  if (Number.isFinite(parsedMinGtd) && parsedMinGtd >= 0) query = query.gte('guaranteed', parsedMinGtd);
+              }
+              if (minBuyin !== undefined && minBuyin !== '') {
+                  const parsedMinBuyin = parseInt(minBuyin, 10);
+                  if (Number.isFinite(parsedMinBuyin) && parsedMinBuyin >= 0) query = query.gte('buy_in', parsedMinBuyin);
+              }
+              if (maxBuyin !== undefined && maxBuyin !== '') {
+                  const parsedMaxBuyin = parseInt(maxBuyin, 10);
+                  if (Number.isFinite(parsedMaxBuyin) && parsedMaxBuyin >= 0) query = query.lte('buy_in', parsedMaxBuyin);
+              }
               return query.order('buy_in', { ascending: true }).order('id', { ascending: true });
           };
 
@@ -934,6 +944,8 @@ async function handler(req, res) {
           // stats were built over the full untruncated set — the same objects
           // appeared up to three times in one (CDN-cached) body and stats.total
           // reported a number the paginating client could never reach.
+          const untruncatedTotal = tournaments.length;
+          const hasMore = untruncatedTotal > parsedLimit;
           tournaments = tournaments.slice(0, parsedLimit);
 
           // Coverage stats derived from the data actually being served, rather
@@ -1026,6 +1038,8 @@ async function handler(req, res) {
               byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
+                  untruncatedTotal,
+                  hasMore,
                   venueCount: new Set(publicTournaments.map(t => t.venue_name)).size,
                   avgBuyin: publicTournaments.length > 0
                       ? Math.round(publicTournaments.reduce((sum, t) => sum + (t.buy_in || 0), 0) / publicTournaments.length)
@@ -1058,6 +1072,7 @@ async function handler(req, res) {
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
                       compact: compactMode,
+                      includeGroups,
                       tournaments: publicTournaments,
                   }))
                   .digest('hex')

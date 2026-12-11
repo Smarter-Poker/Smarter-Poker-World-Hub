@@ -1,5 +1,5 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sendRedditSignUp } from '../../../src/lib/reddit/conversionsApi.mjs';
+import { describeSignUpProbe, isQaSignupEmail, sendRedditSignUp } from '../../../src/lib/reddit/conversionsApi.mjs';
 
 function headerIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
@@ -29,6 +29,19 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   if (!applyRateLimit(req, res, LIMITS.write)) return;
   const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const probeInput = {
+    conversionId: body.conversionId,
+    email: body.email,
+    clickId: body.clickId,
+    eventSourceUrl: body.eventSourceUrl,
+    clientIp: headerIp(req),
+    userAgent: req.headers['user-agent'],
+    rdtUuid: cookieValue(req, '_rdt_uuid'),
+  };
+  // A dry run, or a QA address, builds the same body and does not call Reddit.
+  if (body.dryRun === true || isQaSignupEmail(body.email)) {
+    return res.status(200).json(describeSignUpProbe(probeInput));
+  }
   const result = await sendRedditSignUp({
     conversionId: body.conversionId,
     email: body.email,

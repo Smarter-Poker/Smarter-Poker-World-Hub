@@ -13,7 +13,7 @@
 //   2. no file in src/, pages/ or scripts/ types its own total room count, or any of
 //      the retired figures, outside that module;
 //   3. the static public files a crawler reads say exactly VENUE_COUNT_LABEL;
-//   4. the homepage sticky CTA renders the shared label, not a number.
+//   4. conversion CTAs that publish room counts read the shared label.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -117,10 +117,7 @@ test('the AI facts endpoints serve the shared constant, not a literal', () => {
   }
 });
 
-test('the homepage sticky CTA renders the shared label', () => {
-  const home = fs.readFileSync(path.join(ROOT, 'pages/index.js'), 'utf8');
-  assert.match(home, /import \{ VENUE_COUNT_LABEL \} from '\.\.\/src\/lib\/venueCount\.mjs';/);
-  assert.match(home, /\{VENUE_COUNT_LABEL\} Poker Rooms &amp; 107 Free GTO Games/);
+test('conversion CTA highlights render the shared room label', () => {
   const cta = fs.readFileSync(path.join(ROOT, 'src/components/seo/SmarterConversionCta.jsx'), 'utf8');
   // The default highlights state the page's read (venueStatsContext), which is
   // the shared snapshot label on any page that does not pass a live one.

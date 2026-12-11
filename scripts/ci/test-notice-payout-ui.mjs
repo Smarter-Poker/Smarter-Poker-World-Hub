@@ -67,15 +67,15 @@ try {
  await page.evaluate(({clubId,cashoutId})=>window.emitNotice('club_notice_board',{club_id:clubId,cashout_id:cashoutId}),{clubId,cashoutId});assert(!await page.evaluate(()=>document.body.textContent.includes('Fixture Player')));
  // An older authorized response must never restore details after a newer denial.
  allowed=true;await page.evaluate(()=>window.showFixture('private',3));await page.waitForFunction(()=>document.body.textContent.includes('Fixture Player'));
- deferRead=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ deferRead=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
  await page.waitForFunction(()=>true);assert(releaseRead,'Deferred authorized read started');
- allowed=false;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.body.textContent.includes('This Payout Is Unavailable'));
+ allowed=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(()=>document.body.textContent.includes('This Payout Is Unavailable'));
  releaseRead();await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,100)));
  assert(!await page.evaluate(()=>document.body.textContent.includes('Fixture Player')),'Older authorized read cannot restore denied payout details');
  // The same ordering rule keeps a newer terminal status from regressing.
  allowed=true;status='pending';await page.evaluate(()=>window.showFixture('private',4));await page.waitForFunction(()=>document.body.textContent.includes('Awaiting Owner'));
- deferRead=true;releaseRead=null;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>true);assert(releaseRead);
- status='approved';await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.waitForFunction(()=>document.body.textContent.includes('Accepted · Chips Sent To The Club Chip Bank'));
+ deferRead=true;releaseRead=null;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(()=>true);assert(releaseRead);
+ status='approved';await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.waitForFunction(()=>document.body.textContent.includes('Accepted · Chips Sent To The Club Chip Bank'));
  releaseRead();await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,100)));
   assert(!await page.evaluate(()=>document.body.textContent.includes('Awaiting Owner')),'Older pending read cannot restore a terminal request');
 

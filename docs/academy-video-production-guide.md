@@ -6,36 +6,89 @@ A first-time player needs to see who acts, what the action costs, which cards co
 
 The published 100-lesson curriculum uses written explanations, worked examples, interactive diagrams, practice and quizzes. This is a production list. The separate Video Library contains footage of poker hands, including bluffs. A highlight reel gives a beginner little help unless the setup, legal options, price and result are explained.
 
-### Worked-example video clips (12 demonstrations · 100% Phase 1 & Phase 2 coverage)
+### Worked-example video clips (28 clips covering all 100 lessons)
 
-Twelve optional narrated demonstrations are embedded inside the worked examples across 47 lessons — including all 40 lessons in Phase 1 and Phase 2 (100% beginner and live-table foundation coverage) plus 7 Phase 3 and Phase 5 decision lessons. Each clip runs 60 seconds or less (`660×864` streamable H.264/AAC MP4 with WebP poster), synchronized English WebVTT captions, a character-exact text transcript and playback-speed control (`0.75×`–`1.5×`). The shot list below also describes scenes for a future on-location shoot.
+Every lesson plays exactly one optional narrated worked-example clip, and 26 bonus clips (intros, live-table guides and lab quick-starts) live in the video library. Each clip runs 60 seconds or less as a streamable H.264/AAC MP4 (1080x1414, moov before mdat) with a WebP poster, English WebVTT captions whose words equal the transcript exactly, Spanish captions with the same cue times, and speed control. Most legacy videos were rendered with Remotion. The December 9 edition adds two original worked examples and replaces thirteen recordings. Lesson mappings and spoken text are in `src/content/academy/lessonVideos.json`. The alignment audit is in `docs/academy-video-alignment-2026-12-09.md`.
 
-| Shoot in this order | What to show | Where it goes |
+| Clip | Title | Lessons |
 | --- | --- | --- |
-| 1. One hand, from deal to pot (`deal-to-pot`) | Film a complete hand on the Arena layout. Move the button, post the blinds, deal two private cards, then reveal the flop, turn and river. Repeat the ending with everyone folding. | Course home, five-skill path, lessons 1.1.2 and 1.3.1–2, Table Flow |
-| 2. Your turn and your price (`your-turn`) | Freeze on the acting seat. Show a free check in the big blind, a call, a fold and a raise. Keep the amount already posted, additional chips required and resulting pot on screen. Include the change of order heads-up. | Lessons 1.3.3, 1.3.5, 1.4.2 and 3.3.3, Felt Lab |
-| 3. Which five cards win? (`best-five`) | Turn over both hands, lift the best five, remove the unused cards and compare kickers. Replay with the board playing, then split the pot. | Lessons 1.2.3–4, Showdown Judge, guided showdown and split-pot hands |
-| 4. Count chips, go all-in and return unmatched chips (`chips-and-side-pots`) | Start with a real overhead chip count. At the practice table build a main pot and side pot with unequal stacks. Separately show a river fold returning the unmatched bet. | Lessons 1.1.3 and 1.3.4, Chip Stack Speed, uncalled-bet practice |
-| 5. A good fold and a draw you can price (`price-a-draw`) | Hide the opponent and river. Count outs and price a call in chips. Pause for a choice. Show the fold as a complete decision. Label an optional river as a replay. | Lessons 3.1.5 and 3.4.1–4, Pot Odds and Outs, guided fold |
-| 6. Your first live table (`first-live-table`) | Follow a beginner through check-in, the list, buying chips and sitting down. Use overhead close-ups for an oversized chip, a declaration, a string bet, protecting cards, a clear fold and tabling a hand. State the room rule where it can vary. | Lessons 2.2.1–5, 2.3.2, 2.4.1–2 and 2.4.5, Floor Ruling and first-session rehearsal |
-| 7. Omaha’s two-card rule (`omaha-two-cards`) | With the same board, build the best legal Omaha hand using exactly two private and three shared cards. Show why a visually tempting one-card flush fails. | Lesson 5.4.5 and the Omaha practice lab |
-| 8. Cash tables, tournaments, and good decisions (`poker-formats-and-goals`) | Introduce the 52-card four-suit deck and 20-chip stacks, contrast fixed-blind cash play-stack units you can leave anytime against rising tournament blinds played down to one winner, demonstrate the table-stakes rule, and focus on calm repeatable decisions over single-hand luck. | Lessons 1.1.1, 1.1.4 and 1.1.5 |
-| 9. The ten poker hands and counterfeit boards (`hand-rankings-ladder`) | Walk the 10-category hand ladder, show why a flush beats a straight, show A-2-3-4-5 without wraparound straights, verify suits never break ties, and demonstrate how a double-paired `K-K-7-7-A` board counterfeits pocket `5-5` while `A-2` pairs the ace. | Lessons 1.2.1, 1.2.2 and 1.2.5 |
-| 10. Six seats and the power of acting last (`six-max-positions`) | Map the 6-Max orbit clockwise (`BTN`, `SB`, `BB`, `UTG`, `HJ`, `CO`), contrast early-seat discipline under the gun with late-position information on the cutoff and button acting last across flop, turn and river. | Lessons 1.4.1, 1.4.3, 1.4.4 and 1.4.5 |
-| 11. Plain-English table talk from deal to river (`table-talk-decoded`) | Translate one live hand's table shorthand in real time: suited vs offsuit (`KQs` vs `KQo`), `limp` vs `UTG open` vs `3-bet`, `rainbow` vs `wet` flops, `continuation bet` (`c-bet`), `pot-committed` short stacks, `into the muck`, and `coolers`. | Lessons 2.1.1–2.1.5 |
-| 12. Clean etiquette, straddles, and calling the floor (`etiquette-and-floor-safety`) | Show acting strictly in turn with visible big chips and a card protector, one-player-to-a-hand silence in multiway pots, never slowrolling at showdown, verifying online action amounts before tapping, optional `UTG straddles`, and freezing chips to ask `"Floor, please"` when action is unclear. | Lessons 2.3.1, 2.3.3, 2.3.4, 2.3.5, 2.4.3 and 2.4.4 |
+| `meet-the-cards` | Meet The Cards: Rank, Suit And Your Best Five | 1.1.1 |
+| `deal-to-pot` | One Hand From Deal To Pot | 1.1.2, 1.1.3, 1.1.4 |
+| `your-turn` | Your Turn And Your Price | 1.1.5, 1.3.3, 1.4.2, 3.3.3 |
+| `best-five` | Which Five Cards Win? | 1.2.3, 1.2.4 |
+| `poker-formats-and-goals` | Cash Tables, Tournaments, And Good Decisions | 1.3.5 |
+| `chips-and-side-pots` | Count Chips And Build A Side Pot | 1.3.1, 1.3.2, 1.3.4 |
+| `hand-rankings-ladder` | The Ten Poker Hands And Where An Ace Fits | 1.2.1, 1.2.2, 1.2.5 |
+| `six-max-positions` | Six Seats And The Power Of Acting Last | 1.4.1, 1.4.3, 1.4.4, 1.4.5 |
+| `table-talk-decoded` | Plain-English Table Talk From Deal To River | 2.1.1, 2.1.2, 2.1.3, 2.1.4, 2.1.5 |
+| `first-live-table` | Your First Live Table | 2.2.1, 2.2.2, 2.2.3, 2.2.4, 2.2.5, 2.3.2, 2.4.1, 2.4.2, 2.4.5 |
+| `etiquette-and-floor-safety` | Clean Etiquette, Straddles, And Calling The Floor | 2.3.1, 2.3.3, 2.3.4, 2.3.5, 2.4.3, 2.4.4 |
+| `price-a-draw` | Price A Draw On The Turn | 3.4.1, 3.4.2, 3.4.3, 3.4.4 |
+| `starting-hand-chart-and-dominance` | Reading The 13x13 Chart And Avoiding Dominated Hands | 3.1.1, 3.1.2, 3.1.3, 3.1.4, 3.1.5 |
+| `open-raising-by-position` | First In: Expanding Ranges From UTG To Button | 3.2.1, 3.2.2, 3.2.3, 3.2.4, 3.2.5 |
+| `facing-raises-3bets-and-squeezes` | Facing An Open: Fold, Call In Position, 3-Bet Or Squeeze | 3.3.1, 3.3.2, 3.3.4, 3.3.5 |
+| `stack-to-pot-ratio-commitment` | Stack-To-Pot Ratio (SPR): When One Pair Is Committed | 3.4.5 |
+| `flop-textures-and-range-advantage` | Dry Vs Wet Flops, Range Advantage And Hand Buckets | 4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5 |
+| `continuation-betting-and-multiway` | Continuation Betting: Small Bets, Big Bets And Several Opponents | 4.2.2, 4.2.3, 4.2.4, 4.2.5, 4.3.1 |
+| `value-betting-pot-control-and-raises` | Every Bet Needs A Job: Value, Pot Control & Facing Raises | 4.2.1, 4.3.2, 4.3.3, 4.3.4, 4.3.5 |
+| `semi-bluffs-blockers-and-river-reads` | Semi-Bluffs, Blockers, Turn Shifts & River Verdicts | 4.4.1, 4.4.2, 4.4.3, 4.4.4, 4.4.5 |
+| `player-archetypes-and-exploits` | Spotting Player Types And Adjusting Cleanly | 5.1.1, 5.1.2, 5.1.3, 5.1.4, 5.1.5 |
+| `tournament-stacks-and-push-fold` | Tournament Stacks In Big Blinds And Short-Stack Push/Fold | 5.2.1, 5.2.2, 5.2.3 |
+| `icm-money-bubble-and-final-tables` | ICM Survival: The Money Bubble And Final Tables | 5.2.4, 5.2.5 |
+| `play-budget-variance-and-ev-review` | Play Budget, Variance And Decision-First Review | 5.3.1, 5.3.2, 5.3.3 |
+| `tilt-reset-and-session-ritual` | Spotting Tilt Early, Pause Controls & Responsible Play | 5.3.4, 5.3.5 |
+| `four-step-hand-checklist-and-logging` | Your Hand Checklist And Fifteen-Second Hand Notes | 5.4.1, 5.4.2 |
+| `ten-graduation-spot-rehearsals` | Final Rehearsal: Five Common Decisions And Five New Situations | 5.4.3, 5.4.4 |
+| `first-real-session` | Play Your First Real Session | 5.4.5 |
+
+### Course 2 Demonstration Videos (20 Clips, One Per Lesson)
+
+Each Course 2 lesson has one short, narrated demonstration that opens on the first reader page of the section it shows. The mapping is `src/content/academy/course2/course2Demos.mjs`; the frame scripts and caption text are `scripts/academy-video/course2DemoScripts.mjs`.
+
+- Files: `public/academy/course2/<slug>.mp4` (720x944, H.264, `-preset veryfast`, faststart, one mono 48 kHz AAC narration track at 64 kbps, loudness normalized to -16 LUFS), `<slug>.webp` poster, `<slug>.vtt` and `<slug>.es.vtt` captions with identical cue times, and `<slug>.transcript.json` holding both languages. Each MP4 stays under 400 KB.
+- The captions are the transcript, and the narration speaks the English captions word for word: the renderer writes captions and transcript from the same script, and the narration script records each English cue from that same text. Every frame decodes completely before the render succeeds.
+- Every figure on a frame or in a caption is copied from the lesson text, and `__tests__/academy-lesson-video-player.test.mjs` fails when one is not in the lesson. The same test checks that every clip has exactly one audio stream that runs past its last cue, that each cue's recording fits inside its caption window, and that the English and Spanish cue times are identical.
+
+#### Narration: Kokoro-82M, Voice af_heart
+
+The narration is recorded with the open Kokoro-82M text-to-speech model (Apache-2.0, `hexgrad/Kokoro-82M` on Hugging Face, pinned revision `f3ff3571791e39611d31c381e3a41a3af07b4987`, `kokoro` 0.9.4), American English voice `af_heart`, at 24 kHz and normal speed. Kokoro reads figures as a person would ("1/2" as "one two", "5%" as "five percent", "-9.3" as "minus nine point three"), so a caption never needs a spelled-out twin.
+
+`scripts/academy-video/course2DemoNarration.json` records the spoken length of every cue. A frame holds for its authored length or, when its cue takes longer to say, for the whole seconds needed to start the recording 0.2 seconds into the frame and leave 0.4 seconds of quiet after it (`fitFramesToNarration` in `course2DemoTimeline.mjs`). The Spanish captions keep the English cue times.
+
+To change a caption or regenerate the narration:
+
+1. Edit the cue in `course2DemoScripts.mjs` (English and Spanish together).
+2. Record the narration. Kokoro needs Python 3.10 to 3.12:
+   ```
+   uv venv -p python3.12 /tmp/ttsenv
+   uv pip install -p /tmp/ttsenv/bin/python --index-url https://download.pytorch.org/whl/cpu \
+     --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match torch kokoro==0.9.4 soundfile
+   VIRTUAL_ENV=/tmp/ttsenv /tmp/ttsenv/bin/python scripts/academy-video/narrateCourse2Demos.py [slug ...]
+   ```
+   This writes one WAV per cue to `.cache/course2-narration/<slug>/` (ignored by Git, never deployed) and updates `course2DemoNarration.json`.
+3. Update `seconds` for any clip whose length changed in `course2Demos.mjs` (the renderer refuses a mismatch).
+4. Render with `node scripts/academy-video/renderCourse2Demos.mjs [slug ...]`, which needs ffmpeg and rsvg-convert with the Inter font. It places each cue recording at its frame, normalizes the mix with two-pass `loudnorm` and muxes it with the video.
+5. Run `node --test __tests__/academy-lesson-video-player.test.mjs`.
+
+To fix frame text only (a title or a list item) while every cue keeps its words and timing, run `node scripts/academy-video/renderCourse2Demos.mjs --keep-audio <slug>`: it redraws the frames and keeps the clip's recorded narration track unchanged.
+
+### Lesson Video Player
+
+`src/components/training/academy/AcademyLessonVideoPlayer.jsx` plays the card clips, the worked-example clips and the Course 2 demonstrations in the reader. It starts muted when opened (a narrated clip, including every Course 2 demonstration, shows the sound control; a clip marked `silent` shows a Silent Demonstration label instead), never starts by itself while lesson narration is speaking, and offers play and pause, replay, speed, sound, captions on or off in the course language, and a transcript. A failed video or caption file can be retried. Turning the page, leaving the page or hiding the tab stops it. `src/lib/academy/academyMediaCoordinator.mjs` keeps narration and video from playing over each other and points the lock-screen controls at whichever is playing. Media URLs must be same-origin Academy media folders or the configured Academy clips CDN (`src/lib/academy/lessonVideoPlayer.mjs`).
+
+Offline chapter downloads save every lesson video, poster, caption file and transcript with the chapter pages (`src/lib/academy/lessonMediaManifest.mjs`), and the service worker answers video seeks from the saved file with byte ranges.
 
 ### Lesson-by-lesson shot list
 
 All 100 lesson titles below come from the course in teaching order. **First** means film with the first batch (22 lessons). **Later** means a distinct follow-up demonstration (30). **Shared** means reuse a shot, alternate ending or chapter from another demonstration (42). **Reference** means retain the quick lookup or editable checklist and link the related clip where helpful (6). A shared recording can support several lessons.
 
-### 1.1 · Cards, Chips and the Pot
+### 1.1 · Cards, Blinds and Your First Hand
 
-- **1.1.1 · [Meet the Cards](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1)** — Shared. Lay out one suit in rank order, then fan the four suits. Freeze on two cards and ask the learner to name rank and suit.
+- **1.1.1 · [Meet the Cards](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1)** — Start with the card-reading film and its labeled card face. Show the two private cards and the shared board, then the selected five cards for each hand pattern. Ask the learner to identify a pair and build a set before the showdown lesson.
 - **1.1.2 · [How a Hand Is Won](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-2)** — First. Play the same opening twice. Everyone folds in the first hand. Two players reach showdown in the second. Follow where the pot goes.
-- **1.1.3 · [Count Your Chips](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-3)** — First. Overhead, make 17 from labeled denominations and move one stack to the pot. Pause before the count appears.
-- **1.1.4 · [Choose a Game Format](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-4)** — Reference. Keep the cash-versus-tournament comparison readable at a glance. Reuse the buy-in and blinds comparison from 5.2.1.
-- **1.1.5 · [Read a Stack at a Glance](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-5)** — Shared. Break a tall stack into equal piles, then count a mixed stack. Ask for the total before revealing it.
+- **1.1.3 · [Find the Button and Blinds](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-3)** — First. Follow the button and both forced bets across two hands. Label the chips and indicate the first player to act.
+- **1.1.4 · [Follow the Deal](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-4)** — First. Film a complete deal from the player's seat. Pause on two private cards, then on each reveal of three, one and one community cards.
+- **1.1.5 · [Check, Bet, Call, Raise or Fold](https://smarter.poker/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-5)** — First. Show the action on the real Arena controls. Branch on facing a bet versus no bet. For each legal choice, show exactly how many additional chips move.
 
 ### 1.2 · Which Hand Wins?
 
@@ -45,13 +98,13 @@ All 100 lesson titles below come from the course in teaching order. **First** me
 - **1.2.4 · [Break a Tie](https://smarter.poker/hub/training/academy/phase-1/course-1-2?lesson=lesson-1-2-4)** — First. Run two showdowns side by side. Compare kickers in order in one and divide a genuinely tied pot in the other.
 - **1.2.5 · [Where an Ace Fits](https://smarter.poker/hub/training/academy/phase-1/course-1-2?lesson=lesson-1-2-5)** — Shared. Slide an ace to the ends of A–2–3–4–5 and 10–J–Q–K–A. Show the gap in Q–K–A–2–3.
 
-### 1.3 · The Deal and Your Actions
+### 1.3 · Chips, Raises and All-In
 
-- **1.3.1 · [Find the Button and Blinds](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-1)** — First. Follow the button and both forced bets across two hands. Label the chips and indicate the first player to act.
-- **1.3.2 · [Follow the Deal](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-2)** — First. Film a complete deal from the player's seat. Pause on two private cards, then on each reveal of three, one and one community cards.
-- **1.3.3 · [Check, Bet, Call, Raise or Fold](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-3)** — First. Show the action on the real Arena controls. Branch on facing a bet versus no bet. For each legal choice, show exactly how many additional chips move.
+- **1.3.1 · [Count Your Chips](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-1)** — First. Overhead, make 17 from labeled denominations and move one stack to the pot. Pause before the count appears.
+- **1.3.2 · [Read a Stack at a Glance](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-2)** — Shared. Break a tall stack into equal piles, then count a mixed stack. Ask for the total before revealing it.
+- **1.3.3 · [Size a Legal Raise](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-3)** — First. Display the current bet, last full raise and new minimum total. Move only the extra chips the raiser owes.
 - **1.3.4 · [What All-In Means](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-4)** — First. Use unequal stacks. Separate matched chips, a side pot and any uncalled chips. Label which players are eligible for each pot.
-- **1.3.5 · [Size a Legal Raise](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-5)** — First. Display the current bet, last full raise and new minimum total. Move only the extra chips the raiser owes.
+- **1.3.5 · [Choose a Game Format](https://smarter.poker/hub/training/academy/phase-1/course-1-3?lesson=lesson-1-3-5)** — Reference. Keep the cash-versus-tournament comparison readable at a glance. Reuse the buy-in and blinds comparison from 5.2.1.
 
 ### 1.4 · Where You Sit
 
@@ -135,7 +188,7 @@ All 100 lesson titles below come from the course in teaching order. **First** me
 
 ### 4.2 · Betting After the Flop
 
-- **4.2.1 · [Decide Whether to Bet Again](https://smarter.poker/hub/training/academy/phase-4/course-4-2?lesson=lesson-4-2-1)** — Later. Replay one preflop raise into two contrasting flops. Freeze before the decision to continue betting or check.
+- **4.2.1 · [Give Your Bet a Purpose](https://smarter.poker/hub/training/academy/phase-4/course-4-2?lesson=lesson-4-2-1)** — Later. Pause before betting. Show one worse hand that may call or one better hand that may fold, then choose a size for the stated goal.
 - **4.2.2 · [Try a Small Flop Bet](https://smarter.poker/hub/training/academy/phase-4/course-4-2?lesson=lesson-4-2-2)** — Shared. Reuse the flop-betting hand. Slide a small wager into the pot and show the opponent's price.
 - **4.2.3 · [When a Larger Bet Makes Sense](https://smarter.poker/hub/training/academy/phase-4/course-4-2?lesson=lesson-4-2-3)** — Shared. Repeat with a larger wager and a clearly identified goal. Keep the before-and-after pot totals on screen.
 - **4.2.4 · [Check Behind](https://smarter.poker/hub/training/academy/phase-4/course-4-2?lesson=lesson-4-2-4)** — Shared. Show two players checking in order, advance the board, and point out who acts first on the next street.
@@ -143,18 +196,18 @@ All 100 lesson titles below come from the course in teaching order. **First** me
 
 ### 4.3 · When to Bet, Check or Fold
 
-- **4.3.1 · [Give Your Bet a Purpose](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-1)** — Later. Pause before betting. Show one worse hand that may call or one better hand that may fold, then choose a size for the stated goal.
+- **4.3.1 · [Decide Whether to Bet Again](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-1)** — Later. Replay one preflop raise into two contrasting flops. Freeze before the decision to continue betting or check.
 - **4.3.2 · [Build a Pot With a Strong Hand](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-2)** — Shared. Follow a value hand over two streets with stack and pot totals visible. Ask which worse hands can continue.
 - **4.3.3 · [Find a Small River Value Bet](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-3)** — Later. Play a thin river value decision twice with plausible opposing holdings. Pause before the bet and show its downside.
 - **4.3.4 · [Keep a Medium Hand Manageable](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-4)** — Shared. Compare betting versus checking the same medium-strength hand. Track the next-street pot without promising a cheap showdown.
 - **4.3.5 · [Reconsider After a Big Raise](https://smarter.poker/hub/training/academy/phase-4/course-4-3?lesson=lesson-4-3-5)** — Later. Follow a bet with a large raise. Stop before revealing the raiser's cards and ask the learner to reassess the price and plausible hands.
 
-### 4.4 · Bluffs and Later Decisions
+### 4.4 · The Turn, Bluffs and the River
 
-- **4.4.1 · [Bluff With a Draw](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-1)** — Later. Show a draw winning immediately when the opponent folds, then replay against a call and deal the next card.
-- **4.4.2 · [Choose a Bluff Candidate](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-2)** — Shared. Compare two bluff candidates on the same board. Highlight a card that removes an opposing holding and any available outs.
-- **4.4.3 · [Choose Who to Bluff](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-3)** — Shared. Replay the same bluff against two observed response patterns. State the small sample and uncertainty.
-- **4.4.4 · [Read the Turn Card](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-4)** — Later. Replace one turn card. Re-evaluate the made hands and draws before tapping the next action.
+- **4.4.1 · [Read the Turn Card](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-1)** — Later. Replace one turn card. Re-evaluate the made hands and draws before tapping the next action.
+- **4.4.2 · [Bluff With a Draw](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-2)** — Later. Show a draw winning immediately when the opponent folds, then replay against a call and deal the next card.
+- **4.4.3 · [Choose a Bluff Candidate](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-3)** — Shared. Compare two bluff candidates on the same board. Highlight a card that removes an opposing holding and any available outs.
+- **4.4.4 · [Choose Who to Bluff](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-4)** — Shared. Replay the same bluff against two observed response patterns. State the small sample and uncertainty.
 - **4.4.5 · [Decide on the River](https://smarter.poker/hub/training/academy/phase-4/course-4-4?lesson=lesson-4-4-5)** — Later. Freeze at a river decision with no cards to come. Walk through strength, bet size and plausible hands, then reveal.
 
 ### 5.1 · Observe Your Opponents
@@ -181,13 +234,13 @@ All 100 lesson titles below come from the course in teaching order. **First** me
 - **5.3.4 · [Know When to Pause](https://smarter.poker/hub/training/academy/phase-5/course-5-3?lesson=lesson-5-3-4)** — Later. Role-play noticing frustration, sitting out and taking a break. Show the actual practice controls and a calm return.
 - **5.3.5 · [Prepare and Reflect](https://smarter.poker/hub/training/academy/phase-5/course-5-3?lesson=lesson-5-3-5)** — Reference. Keep the before/after checklist editable. Reuse the break and decision-review clips for examples.
 
-### 5.4 · Review a Complete Hand
+### 5.4 · Review Hands and Play for Real
 
 - **5.4.1 · [Use a Hand Checklist](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-1)** — Shared. Run the full hand with four pauses for position, price, hand strength and next action. Leave the checklist visible after playback.
 - **5.4.2 · [Record a Hand](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-2)** — Later. Record one sample hand from the first action through the river. Rebuild it from the notes to expose missing information.
 - **5.4.3 · [Practice Five Common Decisions](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-3)** — Shared. Put five decision points from existing Arena examples into a chaptered rehearsal. Pause before each and open the matching practice.
 - **5.4.4 · [Practice Five New Situations](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-4)** — Shared. Present five unseen variations using the same decision prompts. Reveal the explanation after the learner commits.
-- **5.4.5 · [Try Omaha’s Two-Card Rule](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-5)** — First. Deal four Omaha hole cards and five board cards. Physically select exactly two private cards and three board cards. Demonstrate why a tempting one-card flush is invalid.
+- **5.4.5 · [Play Your First Real Session](https://smarter.poker/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-5)** — Shared. Reuse the four-step checklist and hand-logging film as the session routine: plan at home, run the checklist at the table, stop at the limit, review two hands. The Omaha two-card clip now lives in the Live Cardroom guides and is linked from 2.4.1.
 
 ## Practice, navigation and review
 

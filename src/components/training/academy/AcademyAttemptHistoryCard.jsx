@@ -107,6 +107,7 @@ function buildMilestoneSharePath(slug, playerName, scorePct) {
 }
 
 export default function AcademyAttemptHistoryCard({
+  courseOrder,
   recentAttempts = [],
   milestones = [],
   bestScoresByTarget = {},
@@ -431,7 +432,7 @@ export default function AcademyAttemptHistoryCard({
           </div>
 
           <Link
-            href="/hub/training/academy/exam/course-1-1"
+            href={courseOrder?.canTakeAssessment('course-1-1') ? '/hub/training/academy/exam/course-1-1' : courseOrder?.next.href || '/hub/poker-academy'}
             style={{
               minHeight: 44,
               padding: '0 14px',
@@ -446,7 +447,7 @@ export default function AcademyAttemptHistoryCard({
               alignItems: 'center',
             }}
           >
-            Start Course 1.1 Quiz
+            {courseOrder?.canTakeAssessment('course-1-1') ? 'Open Course 1.1 Quiz' : 'Continue Course'}
           </Link>
         </div>
       ) : (

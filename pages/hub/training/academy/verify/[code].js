@@ -7,6 +7,11 @@
  * receive the authentic graduate name, track, and date inside the dynamic
  * /api/og/academy-certificate OpenGraph image meta tag, with client hydration
  * fallback via GET /api/training/academy/certificate?code=<code_param>.
+ *
+ * The certificate shows the capstone score, perfect exams, courses passed and
+ * Academy Diamonds earned, all read on the server (certificateDetails.server),
+ * and nothing private beyond them. Sharing is one tap: Web Share API with a
+ * copy-link backup.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -28,14 +33,16 @@ import {
   ShieldCheck,
   Trophy,
 } from 'lucide-react';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
-import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
+import AcademyShellHeader from '../../../../../src/components/training/academy/AcademyShellHeader';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import { authedFetch } from '../../../../../src/lib/authUtils';
-import { shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
+import { authedFetch } from '../../../../../src/lib/authUtils.js';
+import { loadCertificateDetails } from '../../../../../src/lib/academy/certificateDetails.server.mjs';
+import { copyAcademyText, shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
+import { certificateAchievementLine } from '../../../../../src/lib/academy/certificateStats.mjs';
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
@@ -47,7 +54,7 @@ export async function getServerSideProps(context) {
       props: {
         initialCode: rawCode,
         initialCertificate: null,
-        initialError: rawCode ? 'Invalid certificate code format.' : null,
+        initialError: rawCode ? 'Invalid Certificate Code Format.' : null,
         ssrChecked: Boolean(rawCode),
       },
     };
@@ -81,50 +88,17 @@ export async function getServerSideProps(context) {
         props: {
           initialCode: rawCode,
           initialCertificate: null,
-          initialError: error ? null : 'No verified graduation certificate found.',
+          initialError: error ? null : 'No Verified Graduation Certificate Found.',
           ssrChecked: !error,
         },
       };
     }
 
-    const [profileRes, capstoneRes, milestonesRes] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('username, display_name')
-        .eq('id', enrollment.user_id)
-        .maybeSingle(),
-      supabase
-        .from('academy_assessment_attempts')
-        .select('score_pct')
-        .eq('user_id', enrollment.user_id)
-        .eq('assessment_type', 'capstone')
-        .eq('passed', true)
-        .order('score_pct', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('academy_milestones')
-        .select('badge_slug')
-        .eq('user_id', enrollment.user_id),
-    ]);
-
-    const profile = profileRes.data || {};
-    const recipientName = profile.display_name || profile.username || 'Smarter.Poker Graduate';
-
+    const initialCertificate = await loadCertificateDetails(supabase, enrollment);
     return {
       props: {
         initialCode: rawCode,
-        initialCertificate: {
-          code: enrollment.certificate_code,
-          recipientName,
-          graduatedAt: enrollment.graduated_at,
-          startedAt: enrollment.started_at,
-          goalTrack: enrollment.goal_track,
-          bestStreakDays: enrollment.best_streak_days || 0,
-          capstoneScorePct: capstoneRes.data?.score_pct ?? null,
-          badgesEarned: (milestonesRes.data || []).map((m) => m.badge_slug),
-          issuer: 'Smarter.Poker Training Academy',
-        },
+        initialCertificate,
         initialError: null,
         ssrChecked: true,
       },
@@ -155,6 +129,9 @@ export default function VerifyAcademyCertificatePage({
   const [loading, setLoading] = useState(!ssrChecked);
   const [certificate, setCertificate] = useState(initialCertificate);
   const [error, setError] = useState(initialError);
+  const [retryable, setRetryable] = useState(false);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [copyError, setCopyError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [sharedDiploma, setSharedDiploma] = useState(false);
   const [shareMethod, setShareMethod] = useState('clipboard');
@@ -166,6 +143,8 @@ export default function VerifyAcademyCertificatePage({
     setLoading(!ssrChecked);
     setCopiedLink(false);
     setSharedDiploma(false);
+    setRetryable(false);
+    setCopyError('');
   }, [initialCode, router.query.code, initialCertificate, initialError, ssrChecked]);
 
   useEffect(() => {
@@ -173,18 +152,25 @@ export default function VerifyAcademyCertificatePage({
     let active = true;
     setLoading(true);
     setError(null);
-    authedFetch(`/api/training/academy/certificate?code=${encodeURIComponent(code)}`)
-      .then((res) => res.json())
-      .then((data) => {
+    setRetryable(false);
+    authedFetch(`/api/training/academy/certificate?code=${encodeURIComponent(code)}`, { anonymous: true })
+      .then(async (res) => {
+        const data = await res.json();
         if (!active) return;
-        if (data?.success && data.verified && data.certificate) {
+        if (res.ok && data?.verified && data.certificate?.code === code) {
           setCertificate(data.certificate);
-        } else {
+        } else if (res.status === 400 || res.status === 404) {
           setError(data?.error || 'Certificate Could Not Be Verified.');
+        } else {
+          setError('Please Try Again To Verify This Certificate.');
+          setRetryable(true);
         }
       })
       .catch(() => {
-        if (active) setError('Unable To Verify Certificate Right Now.');
+        if (active) {
+          setError('Please Try Again To Verify This Certificate.');
+          setRetryable(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -192,7 +178,7 @@ export default function VerifyAcademyCertificatePage({
     return () => {
       active = false;
     };
-  }, [ssrChecked, router.isReady, code]);
+  }, [ssrChecked, router.isReady, code, lookupAttempt]);
 
   const recipientName = certificate?.recipientName || 'Smarter.Poker Graduate';
   const parsedGradDate = certificate?.graduatedAt ? new Date(certificate.graduatedAt) : null;
@@ -221,13 +207,15 @@ export default function VerifyAcademyCertificatePage({
       ? `&score=${encodeURIComponent(Math.round(Number(diplomaScore)))}`
       : '';
   const downloadDiplomaUrl = `/api/og/academy-certificate?code=${encodeURIComponent(code)}&name=${encodeURIComponent(recipientName)}&date=${encodeURIComponent(issuedDate)}&track=${encodeURIComponent(diplomaTrack)}${downloadScoreParam}`;
-  const shareText = `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
+  const achievementLine = certificate ? certificateAchievementLine(certificate) : '';
+  const shareText = achievementLine
+    ? `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy: ${achievementLine}. Free play-credit poker education:`
+    : `I just graduated from the Smarter.Poker Zero-to-Hero Poker Academy! 100 interactive poker lessons, 10 Felt Labs, and a verified Day 30 Capstone diploma. Free play-credit poker education:`;
   const shareToXUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(canonicalVerifyUrl)}`;
   const linkedInDateSuffix = isValidGradDate
     ? `&issueYear=${parsedGradDate.getUTCFullYear()}&issueMonth=${parsedGradDate.getUTCMonth() + 1}`
     : '';
   const linkedInUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=Smarter.Poker+Zero-to-Hero+Poker+Academy+Graduate&organizationName=Smarter.Poker&certUrl=${encodeURIComponent(canonicalVerifyUrl)}&certId=${encodeURIComponent(code)}${linkedInDateSuffix}`;
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(canonicalVerifyUrl)}`;
 
   async function handleShareVerifiedDiploma() {
     if (typeof window === 'undefined') return;
@@ -248,12 +236,14 @@ export default function VerifyAcademyCertificatePage({
 
   async function handleCopyVerificationLink() {
     if (typeof window === 'undefined') return;
-    const result = await shareOrCopy({ url: canonicalVerifyUrl });
+    setCopyError('');
+    const result = await copyAcademyText(canonicalVerifyUrl);
     if (result?.ok) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2400);
     } else {
       setCopiedLink(false);
+      setCopyError('Select And Copy The Verification Link Below.');
     }
   }
 
@@ -277,24 +267,22 @@ export default function VerifyAcademyCertificatePage({
       />
 
       <HubPageShell className="training" maxWidth={920} header={<UniversalHeader />}>
-        <main id="main" style={{ padding: '24px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}>
-          <AcademyCourseNav compact />
-          <BankrollImageHeader art="training-achievements" title="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
+        <main
+          id="main"
+          className={`smarterdesign ${styles.page} ${styles.resultPage}`}
+        >
+          <AcademyShellHeader activeTab="study" pageTitle="Graduate Certificate" helpContent={<p>This Page Checks The Certificate Code And Displays The Verified Graduate Details When A Match Is Found.</p>} />
 
           {loading && (
-            <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
+            <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={24} aria-hidden="true" />
-              <p>Verifying Certificate {code}...</p>
+              <p>Verifying Certificate <span data-preserve-case="true">{code}</span>...</p>
             </div>
           )}
 
           {!loading && error && (
-            <div
+            <div className="sd-panel" role="status"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(59, 130, 246, 0.12)',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
                 display: 'flex',
                 gap: 12,
                 alignItems: 'flex-start',
@@ -302,64 +290,55 @@ export default function VerifyAcademyCertificatePage({
             >
               <AlertTriangle size={20} color="#60A5FA" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <div>
-                <strong style={{ display: 'block', marginBottom: 4 }}>Certificate Not Found</strong>
+                <strong style={{ display: 'block', marginBottom: 4 }}>{retryable ? 'Verification Unavailable' : 'Certificate Not Found'}</strong>
                 <span style={{ fontSize: 13.5, color: '#CBD5E1' }}>{error}</span>
+                {retryable && <button type="button" className="sd-button" onClick={() => setLookupAttempt(attempt => attempt + 1)}>Try Again</button>}
               </div>
             </div>
           )}
 
           {!loading && certificate && (
             <>
-              <GraduationCertificateCard certificate={certificate} />
+              <GraduationCertificateCard certificate={certificate} publicReadOnlyView showStandaloneActions={false} />
 
               {/* Keep the common save action visible and group optional sharing routes. */}
-              <section
+              <section className="sd-panel"
                 aria-label="Credential Actions And Sharing"
-                style={{
-                  padding: 16,
-                  borderRadius: 8,
-                  background: '#06101F',
-                  border: '1px solid rgba(0, 212, 255, 0.32)',
-                  display: 'grid',
-                  gap: 12,
-                }}
+                style={{ display: 'grid', gap: 12 }}
               >
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'grid', gap: 3 }}>
                     <strong style={{ fontSize: 15, color: '#F8FAFC' }}>Your Certificate Is Verified</strong>
                     <span style={{ fontSize: 12, color: '#94A3B8' }}>Save It Or Choose Another Way To Share.</span>
                   </div>
-                  <span style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
+                  <span data-preserve-case="true" style={{ fontSize: 12, color: '#94A3B8', fontVariantNumeric: 'tabular-nums' }}>{code}</span>
                 </div>
 
-                <a
-                  href={downloadDiplomaUrl}
-                  download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
-                  className="sd-button sd-primary"
-                  style={{ minHeight: 48, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 16px', textDecoration: 'none' }}
-                >
-                  <Download size={15} aria-hidden="true" />
-                  <span>Download Certificate</span>
-                </a>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <a
+                    href={downloadDiplomaUrl}
+                    download={`smarter-poker-academy-diploma-${code || 'verified'}.png`}
+                    className="sd-button sd-primary"
+                    style={{
+                      minHeight: 48,
+                      justifySelf: 'start',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      padding: '0 16px',
+                    }}
+                  >
+                    <Download size={15} aria-hidden="true" />
+                    <span>Download Certificate</span>
+                  </a>
 
-                <details>
-                  <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
-                    More Ways To Share
-                  </summary>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
-                  <button className="sd-button"
+                  <button className="sd-button sd-primary"
                     type="button"
                     onClick={handleShareVerifiedDiploma}
                     style={{
                       minHeight: 48,
                       padding: '0 16px',
-                      borderRadius: 6,
-                      border: 'none',
-                      background: sharedDiploma ? '#4ADE80' : '#00D4FF',
-                      color: '#06101F',
-                      fontWeight: 800,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -379,23 +358,20 @@ export default function VerifyAcademyCertificatePage({
                     </span>
                   </button>
 
+                </div>
+
+                <details>
+                  <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', color: '#86DAFF', fontWeight: 700 }}>
+                    More Ways To Share
+                  </summary>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 8 }}>
                   <button className="sd-button"
                     type="button"
                     onClick={handleCopyVerificationLink}
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: copiedLink
-                        ? '1px solid #4ADE80'
-                        : '1px solid rgba(56, 189, 248, 0.42)',
-                      background: copiedLink
-                        ? 'rgba(74, 222, 128, 0.16)'
-                        : 'rgba(56, 189, 248, 0.12)',
-                      color: copiedLink ? '#86EFAC' : '#BAE6FD',
-                      fontWeight: 800,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -405,20 +381,15 @@ export default function VerifyAcademyCertificatePage({
                     <span>{copiedLink ? 'Copied!' : 'Copy Verification Link'}</span>
                   </button>
 
-                  <a
+                  {copyError && <p role="status">{copyError}</p>}
+                  <a className="sd-button"
                     href={shareToXUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148, 163, 184, 0.35)',
-                      background: '#0B1220',
-                      color: '#F8FAFC',
-                      fontWeight: 700,
                       fontSize: 13,
-                      textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -428,20 +399,14 @@ export default function VerifyAcademyCertificatePage({
                     <span>Share To X</span>
                   </a>
 
-                  <a
+                  <a className="sd-button"
                     href={linkedInUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(56, 189, 248, 0.4)',
-                      background: 'rgba(14, 165, 233, 0.16)',
-                      color: '#E0F2FE',
-                      fontWeight: 700,
                       fontSize: 13,
-                      textDecoration: 'none',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -457,13 +422,7 @@ export default function VerifyAcademyCertificatePage({
                     style={{
                       minHeight: 48,
                       padding: '0 14px',
-                      borderRadius: 6,
-                      border: '1px solid rgba(148, 163, 184, 0.3)',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      color: '#E2E8F0',
-                      fontWeight: 700,
                       fontSize: 13,
-                      cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
@@ -477,13 +436,9 @@ export default function VerifyAcademyCertificatePage({
               </section>
 
               {/* Inline Scannable Verification QR Code Panel */}
-              <section
+              <section className="sd-panel"
                 aria-label="Scannable Verification QR Code"
                 style={{
-                  padding: 18,
-                  borderRadius: 8,
-                  background: '#0B1220',
-                  border: '1px solid rgba(148, 163, 184, 0.24)',
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -499,7 +454,7 @@ export default function VerifyAcademyCertificatePage({
                   <p style={{ margin: 0, fontSize: 13.5, color: '#CBD5E1', lineHeight: 1.55 }}>
                     Anyone Can Verify This Diploma Instantly By Scanning The QR Code Or Visiting The Canonical Verification Link Below.
                   </p>
-                  <code
+                  <a data-preserve-case="true" href={canonicalVerifyUrl}
                     style={{
                       fontSize: 12,
                       color: '#BAE6FD',
@@ -511,7 +466,7 @@ export default function VerifyAcademyCertificatePage({
                     }}
                   >
                     {canonicalVerifyUrl}
-                  </code>
+                  </a>
                 </div>
 
                 <div
@@ -527,15 +482,13 @@ export default function VerifyAcademyCertificatePage({
                 >
                   <div style={{ padding: 6, borderRadius: 6, background: '#FFFFFF', lineHeight: 0 }}>
                     <img
-                      src={qrCodeUrl}
-                      alt={`Verification QR Code For Certificate ${code}`}
-                      width={140}
-                      height={140}
-                      style={{ display: 'block', width: 140, height: 140 }}
+                      src={`/api/seo/qr?path=${encodeURIComponent(new URL(canonicalVerifyUrl).pathname)}&label=Verify%20Academy%20Certificate`}
+                      alt={`Scan To Verify Certificate ${code}`}
+                      width={160} height={160} className={styles.verificationQr}
                     />
                   </div>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#BAE6FD' }}>
-                    Scan To Verify Credential
+                    First-Party Verification Seal
                   </span>
                 </div>
               </section>
@@ -547,61 +500,44 @@ export default function VerifyAcademyCertificatePage({
             aria-label="Next Steps After Graduation"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
               gap: 14,
               marginTop: 4,
             }}
           >
-            <div
-              style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'rgba(74, 222, 128, 0.08)',
-                border: '1px solid rgba(74, 222, 128, 0.36)',
-                display: 'grid',
-                gap: 10,
-                alignContent: 'space-between',
-              }}
+            <div className={`sd-panel ${styles.destination}`}
+              style={{ display: 'grid', gap: 10, alignContent: 'space-between' }}
             >
               <div style={{ display: 'grid', gap: 6 }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: '#86EFAC', fontWeight: 800, fontSize: 13 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, color: 'var(--sd-ice)', fontWeight: 800, fontSize: 13 }}>
                   <Trophy size={16} aria-hidden="true" />
-                  <span>Club Arena Graduation Bridge</span>
+                  <span>{"King's Club Free Play Tables"}</span>
                 </div>
                 <strong style={{ fontSize: 16, color: '#F8FAFC', lineHeight: 1.35 }}>
-                  Put Your Graduation Skills To Work: Play Free Play-Credit Tables In Club Arena
+                  {"Put Your Graduation Skills To Work At King's Club Free Play Tables"}
                 </strong>
                 <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>
-                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables.
+                  Apply Your Preflop Ranges, Pot Odds, And Postflop Discipline Against Live Opponents On 100% Free Play-Credit Tables In Club Arena.
                 </p>
               </div>
-              <Link
+              <a className="sd-button sd-primary"
                 href="/hub/club-arena"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',
-                  borderRadius: 6,
-                  background: '#4ADE80',
-                  color: '#06101F',
-                  fontWeight: 800,
                   fontSize: 13,
-                  textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                 }}
               >
-                <span>Play Free Play-Credit Tables In Club Arena</span>
+                <span>{"Open King's Club Free Play Tables"}</span>
                 <ExternalLink size={15} aria-hidden="true" />
-              </Link>
+              </a>
             </div>
 
-            <div
+            <div className={`sd-panel ${styles.destination}`}
               style={{
-                padding: 18,
-                borderRadius: 8,
-                background: 'rgba(0, 212, 255, 0.08)',
-                border: '1px solid rgba(0, 212, 255, 0.34)',
                 display: 'grid',
                 gap: 10,
                 alignContent: 'space-between',
@@ -619,23 +555,18 @@ export default function VerifyAcademyCertificatePage({
                   Go From Complete Beginner To Confident Table Regular With 100 Interactive Lessons, 10 Felt Labs, And A Verified Graduation Diploma.
                 </p>
               </div>
-              <Link
+              <Link className="sd-button sd-primary"
                 href="/hub/poker-academy"
                 style={{
                   minHeight: 48,
                   padding: '0 14px',
-                  borderRadius: 6,
-                  background: '#00D4FF',
-                  color: '#06101F',
-                  fontWeight: 800,
                   fontSize: 13,
-                  textDecoration: 'none',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                 }}
               >
-                <span>Start Your Own Free 30-Day Academy</span>
+                <span>Start Your Own Free Zero-To-Hero Course</span>
                 <ExternalLink size={15} aria-hidden="true" />
               </Link>
             </div>

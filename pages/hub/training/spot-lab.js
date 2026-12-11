@@ -7,14 +7,13 @@
  *   3. Interactive "Paint The Range" & "Find The Indifferent Combo" Drill (/api/training/node-range-matrix)
  */
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import Head from 'next/head';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
-import { authedFetch } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
   POPULATION_NODELOCK_PRESETS,
@@ -23,6 +22,10 @@ import {
   parseSolverRangeString,
   formatSolverRangeString,
 } from '../../../src/lib/training/wave13Engines.mjs';
+import {
+  computeRangeAdvantageAndEQR,
+  computeSolverCoverageGaps,
+} from '../../../src/lib/training/wave16Core.mjs';
 import { buildTrainingSeoMeta } from '../../../src/lib/training/trainingSeoSchema.mjs';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
@@ -82,6 +85,80 @@ const RUNOUT_CLASS_LABELS = {
   brick: 'Low Brick',
 };
 
+const RUNOUT_FILTER_OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'overcard', label: 'Overcards' },
+  { id: 'flush_completing', label: 'Flush-Completing' },
+  { id: 'board_pairing', label: 'Board-Pairing' },
+  { id: 'straight_completing', label: 'Straight-Completing' },
+];
+
+function computeSuitBlockerBreakdown(handClass, boardCards) {
+  const cls = String(handClass || '').trim();
+  const dead = new Set((Array.isArray(boardCards) ? boardCards : []).map((c) => `${String(c)[0]?.toUpperCase() || ''}${String(c)[1]?.toLowerCase() || ''}`));
+  const suits = ['s', 'h', 'd', 'c'];
+  if (cls.length < 2) return { totalCombos: 0, liveCombos: 0, blockedCombos: 0, blockers: [] };
+  const r1 = cls[0].toUpperCase();
+  const r2 = cls[1].toUpperCase();
+  const isPair = cls.length === 2;
+  const isSuited = cls.endsWith('s');
+  const combos = [];
+  if (isPair) {
+    for (let i = 0; i < suits.length; i += 1) {
+      for (let j = i + 1; j < suits.length; j += 1) {
+        combos.push([`${r1}${suits[i]}`, `${r2}${suits[j]}`]);
+      }
+    }
+  } else if (isSuited) {
+    for (const s of suits) {
+      combos.push([`${r1}${s}`, `${r2}${s}`]);
+    }
+  } else {
+    for (const s1 of suits) {
+      for (const s2 of suits) {
+        if (s1 !== s2) combos.push([`${r1}${s1}`, `${r2}${s2}`]);
+      }
+    }
+  }
+  const blockers = new Set();
+  let liveCombos = 0;
+  for (const [c1, c2] of combos) {
+    if (dead.has(c1) || dead.has(c2)) {
+      if (dead.has(c1)) blockers.add(c1);
+      if (dead.has(c2)) blockers.add(c2);
+    } else {
+      liveCombos += 1;
+    }
+  }
+  return {
+    totalCombos: combos.length,
+    liveCombos,
+    blockedCombos: combos.length - liveCombos,
+    blockers: [...blockers],
+  };
+}
+
+function classifyRunoutTextureForCard(cardKey, flopCards) {
+  const rankOrder = '23456789TJQKA';
+  const r = cardKey[0]?.toUpperCase() || '';
+  const s = cardKey[1]?.toLowerCase() || '';
+  const flopRanks = flopCards.map((c) => c[0]?.toUpperCase() || '');
+  const flopSuits = flopCards.map((c) => c[1]?.toLowerCase() || '');
+  const flopIdx = flopRanks.map((fr) => rankOrder.indexOf(fr)).filter((idx) => idx >= 0);
+  const cardIdx = rankOrder.indexOf(r);
+  const maxFlopIdx = flopIdx.length > 0 ? Math.max(...flopIdx) : -1;
+  const suitCounts = flopSuits.reduce((acc, fs) => ({ ...acc, [fs]: (acc[fs] || 0) + 1 }), {});
+  const tags = new Set();
+  if (flopRanks.includes(r)) tags.add('board_pairing');
+  if (cardIdx > maxFlopIdx && maxFlopIdx >= 0) tags.add('overcard');
+  if ((suitCounts[s] || 0) >= 2) tags.add('flush_completing');
+  const distinctIdx = [...new Set([...flopIdx, cardIdx])].sort((a, b) => a - b);
+  if (distinctIdx.length >= 3 && (distinctIdx[distinctIdx.length - 1] - distinctIdx[0] <= 4)) {
+    tags.add('straight_completing');
+  }
+  return tags;
+}
+
 const TEXTURE_FAMILIES = [
   { id: 'gto_v31_training_cash', label: '6-Max 100BB Cash' },
   { id: 'gto_v31_training_cash_raked', label: 'Raked Cash Tiers' },
@@ -119,6 +196,12 @@ export default function SpotLabPage() {
   const [rangeIoInput, setRangeIoInput] = useState('AA:1.00,KK:1.00,QQ:0.85,AKs:1.00,AQs:0.75,KQs:0.65,JTs:0.50');
   const [rangeIoNotice, setRangeIoNotice] = useState('');
   const [multiStreetSimOpen, setMultiStreetSimOpen] = useState(false);
+  const [hoveredPaintClass, setHoveredPaintClass] = useState(null);
+  const [runoutTextureFilter, setRunoutTextureFilter] = useState('all');
+  const [savedRanges, setSavedRanges] = useState([]);
+  const [savedRangeSignedOut, setSavedRangeSignedOut] = useState(false);
+  const [selectedSavedRangeKey, setSelectedSavedRangeKey] = useState('');
+  const [coverageGaps, setCoverageGaps] = useState(null);
   const matrixAbortRef = useRef(null);
   const matrixReqIdRef = useRef(0);
   const dragBrushRef = useRef({ active: false, paintValue: true, pointerHandled: false });
@@ -366,6 +449,59 @@ export default function SpotLabPage() {
     || activeSample?.eqArtifactId
     || '';
 
+  useEffect(() => {
+    const ctrl = new AbortController();
+    authedFetch('/api/training/health', { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (ctrl.signal.aborted || !json) return;
+        if (json.coverageGaps && typeof json.coverageGaps === 'object') {
+          setCoverageGaps(json.coverageGaps);
+        } else if (Array.isArray(json.coverageRows)) {
+          setCoverageGaps(computeSolverCoverageGaps(json.coverageRows));
+        } else if (Array.isArray(json.slo?.gamesBelowFloor)) {
+          setCoverageGaps(computeSolverCoverageGaps(
+            json.slo.gamesBelowFloor.map((g) => ({
+              gameType: g.gameId || 'solver',
+              stackDepth: 100,
+              street: 'postflop',
+              count: Number(g.count || 0),
+            })),
+          ));
+        }
+      })
+      .catch(() => {});
+
+    if (!getAccessToken()) {
+      setSavedRangeSignedOut(true);
+    } else {
+      setSavedRangeSignedOut(false);
+      authedFetch('/api/training/range-library', { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (ctrl.signal.aborted) return;
+          if (json?.success) {
+            const list = Array.isArray(json.ranges)
+              ? json.ranges
+              : Array.isArray(json.records)
+                ? json.records
+                : Array.isArray(json.items)
+                  ? json.items
+                  : [];
+            setSavedRanges(list);
+            const qSaved = typeof router.query.savedRange === 'string' ? router.query.savedRange.trim() : '';
+            if (qSaved) {
+              setSelectedSavedRangeKey(qSaved);
+            } else if (list[0]) {
+              setSelectedSavedRangeKey(list[0].record_key || list[0].recordKey || list[0].key || list[0].id || '');
+            }
+          }
+        })
+        .catch(() => {});
+    }
+    return () => ctrl.abort();
+  }, [router.query.savedRange]);
+
   const activeBoardCards = useMemo(() => {
     if (Array.isArray(paintMatrix?.matrix?.board) && paintMatrix.matrix.board.length >= 3) {
       return paintMatrix.matrix.board;
@@ -399,6 +535,133 @@ export default function SpotLabPage() {
     () => computeEquityDistributionCDF({ boardCards: activeBoardCards }),
     [activeBoardCards],
   );
+
+  const rangeAdvantageEqr = useMemo(() => {
+    const ipNut = 50 + (Number(equityCdf?.nutAdvantagePct || 0) / 2);
+    const oopNut = 100 - ipNut;
+    return computeRangeAdvantageAndEQR({
+      oopEquityPct: equityCdf?.oopAvgEquityPct ?? 50,
+      ipEquityPct: equityCdf?.ipAvgEquityPct ?? 50,
+      oopNutSharePct: oopNut,
+      ipNutSharePct: ipNut,
+      heroPosition: paintMatrix?.matrix?.heroPosition || activeSample?.heroPosition || 'BTN',
+      street: activeSample?.street || 'flop',
+    });
+  }, [equityCdf, paintMatrix?.matrix?.heroPosition, activeSample?.heroPosition, activeSample?.street]);
+
+  const savedRangeComparison = useMemo(() => {
+    if (!selectedSavedRangeKey || savedRanges.length === 0) return null;
+    const entry = savedRanges.find((item) => (
+      (item?.record_key || item?.recordKey || item?.key || item?.id) === selectedSavedRangeKey
+    ));
+    if (!entry) return null;
+    const payload = entry?.data || entry || {};
+    let customHands = [];
+    if (payload.grid && typeof payload.grid === 'object' && !Array.isArray(payload.grid)) {
+      customHands = Object.keys(payload.grid).filter((k) => {
+        const v = payload.grid[k];
+        if (typeof v === 'number') return v > 0;
+        return Boolean(v && typeof v === 'object' && Object.values(v).some((n) => Number(n) > 0));
+      });
+    } else if (Array.isArray(payload.hands) && payload.hands.length > 0) {
+      customHands = payload.hands;
+    } else if (payload.weights && typeof payload.weights === 'object') {
+      customHands = Object.keys(payload.weights).filter((k) => Number(payload.weights[k]) > 0);
+    } else if (typeof payload.rangeString === 'string' && payload.rangeString.trim()) {
+      customHands = Object.keys(parseSolverRangeString(payload.rangeString).weights);
+    }
+    const customSet = new Set(customHands);
+    const pioSet = new Set();
+    if (paintMatrix?.matrix?.grid) {
+      const actions = paintMatrix.matrix.actions || [];
+      for (const [cls, cell] of Object.entries(paintMatrix.matrix.grid)) {
+        const agg = computeAggFreq(cell, actions);
+        if (agg !== null && agg >= 35) pioSet.add(cls);
+      }
+    } else {
+      Object.keys(DEFAULT_BASELINE_GRID).forEach((cls) => pioSet.add(cls));
+    }
+    const overlap = [...customSet].filter((h) => pioSet.has(h));
+    const extraCustom = [...customSet].filter((h) => !pioSet.has(h));
+    const missingFromCustom = [...pioSet].filter((h) => !customSet.has(h));
+    const unionSize = new Set([...customSet, ...pioSet]).size;
+    const overlapPct = unionSize > 0 ? Math.round((overlap.length / unionSize) * 100) : 0;
+    return {
+      name: payload.name || 'Saved Range',
+      tag: payload.tag || 'Custom',
+      customCount: customSet.size,
+      pioCount: pioSet.size,
+      overlapCount: overlap.length,
+      overlapPct,
+      extraCustom: extraCustom.slice(0, 8),
+      missingFromCustom: missingFromCustom.slice(0, 8),
+    };
+  }, [selectedSavedRangeKey, savedRanges, paintMatrix?.matrix]);
+
+  const activeComboPopover = useMemo(() => {
+    const cls = hoveredPaintClass || hoveredDiffClass;
+    if (!cls) return null;
+    const breakdown = computeSuitBlockerBreakdown(cls, activeBoardCards);
+    const paintCell = paintMatrix?.matrix?.grid?.[cls] || null;
+    const paintActions = paintMatrix?.matrix?.actions || [];
+    const deltaCell = nodelockDeltaGrid[cls] || null;
+    const actionFreqs = paintCell?.frequencies
+      ? Object.entries(paintCell.frequencies)
+          .map(([id, pct]) => {
+            const label = paintActions.find((a) => a.id === id)?.label || id;
+            return { id, label, pct: +Number(pct || 0).toFixed(1) };
+          })
+          .sort((a, b) => b.pct - a.pct)
+      : (deltaCell
+        ? [
+            { id: 'nl', label: 'Node-Lock Agg', pct: deltaCell.nodelockAggPct },
+            { id: 'eq', label: 'Equilibrium Agg', pct: deltaCell.equilibriumAggPct },
+          ]
+        : []);
+    return {
+      handClass: cls,
+      ...breakdown,
+      actionFreqs,
+      evBb: paintCell?.evBb ?? null,
+    };
+  }, [hoveredPaintClass, hoveredDiffClass, activeBoardCards, paintMatrix?.matrix, nodelockDeltaGrid]);
+
+  const runoutFilterSummary = useMemo(() => {
+    const flopCards = [];
+    const fl = String(runoutData?.flop || runoutFlop || '').replace(/\s+/g, '');
+    for (let i = 0; i + 1 < fl.length; i += 2) {
+      flopCards.push(`${fl[i].toUpperCase()}${fl[i + 1].toLowerCase()}`);
+    }
+    const matchingKeys = new Set();
+    let betSum = 0;
+    let betCount = 0;
+    for (const suit of SUITS_META) {
+      for (const rank of RANKS_DESC) {
+        const cardKey = `${rank}${suit.code}`;
+        if (runoutCardLookup.dead.has(cardKey)) continue;
+        const c = runoutCardLookup.byCard.get(cardKey);
+        const apiClass = String(c?.runoutClass || '').toLowerCase();
+        const inferredTags = classifyRunoutTextureForCard(cardKey, flopCards);
+        const matches = runoutTextureFilter === 'all'
+          || apiClass === runoutTextureFilter
+          || inferredTags.has(runoutTextureFilter);
+        if (matches) {
+          matchingKeys.add(cardKey);
+          if (c?.avgBetPct !== null && c?.avgBetPct !== undefined && Number.isFinite(Number(c.avgBetPct))) {
+            betSum += Number(c.avgBetPct);
+            betCount += 1;
+          }
+        }
+      }
+    }
+    const avgBetPct = betCount > 0 ? Math.round(betSum / betCount) : null;
+    return {
+      matchingKeys,
+      matchedCount: matchingKeys.size,
+      avgBetPct,
+      avgCheckPct: avgBetPct !== null ? Math.max(0, 100 - avgBetPct) : null,
+    };
+  }, [runoutData?.flop, runoutFlop, runoutCardLookup, runoutTextureFilter]);
 
   const parsedRangeIo = useMemo(
     () => parseSolverRangeString(rangeIoInput),
@@ -521,16 +784,9 @@ export default function SpotLabPage() {
         title="Pro Spot & Range Lab"
         description="Explore Side-By-Side Node-Lock Exploit Diffs, Audited Board-Texture Aggregates, And Interactive Paint-The-Range Drills Backed By PioSOLVER 3.8.0."
         canonical="/hub/training/spot-lab"
+        ogImage={SPOT_LAB_SEO_META.ogImage}
+        jsonLd={SPOT_LAB_SEO_META.jsonLd}
       />
-      <Head>
-        <meta property="og:title" content={SPOT_LAB_SEO_META.title} />
-        <meta property="og:description" content={SPOT_LAB_SEO_META.description} />
-        <meta property="og:image" content={SPOT_LAB_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(SPOT_LAB_SEO_META.jsonLd) }}
-        />
-      </Head>
       <div className={at.shell}>
         <TrainingPageHead
           slug="training-spot-trainer"
@@ -579,6 +835,176 @@ export default function SpotLabPage() {
               )}
             </div>
           </div>
+
+          {/* Range Advantage / Nut Advantage / EQR Strip */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-spot-lab-eqr-strip="true"
+            aria-label="Range Advantage Nut Advantage And Equity Realization"
+          >
+            <div className={`${at.metrics} ${at.metrics3}`}>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>Range Advantage</span>
+                <strong className={at.metricValue} data-tone="ice">
+                  {rangeAdvantageEqr.rangeAdvantageLeader} (+{rangeAdvantageEqr.rangeAdvantageDeltaPct}%)
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>Nut Advantage</span>
+                <strong className={at.metricValue} data-tone="up">
+                  {rangeAdvantageEqr.nutAdvantageLeader} (+{rangeAdvantageEqr.nutAdvantageDeltaPct}%)
+                </strong>
+              </div>
+              <div className={`sd-metric ${at.metric}`}>
+                <span className={at.metricLabel}>Hero Equity Realization (EQR)</span>
+                <strong className={at.metricValue} data-tone="ice">
+                  {rangeAdvantageEqr.heroEqrPct}%
+                </strong>
+              </div>
+            </div>
+            <p className={at.small} style={{ margin: '6px 0 0', color: '#E4E6EB' }}>
+              {rangeAdvantageEqr.summary}
+            </p>
+          </section>
+
+          {/* 13x13 Suit-Combo Hover Popover Detail Card */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-spot-lab-combo-popover="true"
+            aria-live="polite"
+            style={{ padding: '10px 14px' }}
+          >
+            {activeComboPopover ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ display: 'grid', gap: 2 }}>
+                  <strong style={{ fontSize: 14, color: '#00D4FF' }}>
+                    {activeComboPopover.handClass} · {activeComboPopover.totalCombos} Total Combos ({activeComboPopover.liveCombos} Live / {activeComboPopover.blockedCombos} Board-Blocked)
+                  </strong>
+                  <span className={at.small}>
+                    {activeComboPopover.blockers.length > 0
+                      ? `Board Card Removal: ${activeComboPopover.blockers.join(', ')}`
+                      : `Zero Board Removal On [${activeBoardCards.join(' ')}]`}
+                    {activeComboPopover.evBb !== null ? ` · Solver EV ${activeComboPopover.evBb >= 0 ? `+${activeComboPopover.evBb}` : activeComboPopover.evBb} BB` : ''}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {activeComboPopover.actionFreqs.length > 0 ? activeComboPopover.actionFreqs.slice(0, 4).map((af) => (
+                    <span
+                      key={af.id}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: '4px 8px',
+                        borderRadius: 6,
+                        background: 'rgba(15, 23, 42, 0.84)',
+                        border: '1px solid rgba(56, 189, 248, 0.3)',
+                        color: '#E4E6EB',
+                      }}
+                    >
+                      {af.label}: {af.pct}%
+                    </span>
+                  )) : (
+                    <span className={at.small}>No Active Action Breakdown For This Cell.</span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className={at.small} style={{ margin: 0 }}>
+                Hover Or Focus Any 13x13 Matrix Cell Below To Inspect Suit Combos (6/4/12), Board Blockers, And Primary Action Frequencies.
+              </p>
+            )}
+          </section>
+
+          {/* Compare Saved Custom Range Vs. PioSOLVER GTO */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-spot-lab-saved-range-compare="true"
+            aria-labelledby="saved-range-compare-heading"
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <h2 id="saved-range-compare-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+                  Compare Saved Custom Range Vs. PioSOLVER GTO
+                </h2>
+                <p className={at.small} style={{ margin: 0 }}>
+                  Select Any Saved Range From Your Range Builder Library To Measure Exact Overlap And Delta Against The Active PioSOLVER Node.
+                </p>
+              </div>
+              <Link href="/hub/training/range-builder" className="sd-button" style={{ textDecoration: 'none', fontSize: 12 }}>
+                Open Range Builder →
+              </Link>
+            </div>
+            {savedRangeSignedOut ? (
+              <p className={at.small} style={{ marginTop: 8 }}>
+                Sign In To Load Your Saved Personal Ranges And Compare Them Side-By-Side Against PioSOLVER GTO.
+              </p>
+            ) : savedRanges.length === 0 ? (
+              <p className={at.small} style={{ marginTop: 8 }}>
+                No Saved Custom Ranges Found Yet. Save A Named Range In Range Builder To Compare It Here.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+                <select
+                  value={selectedSavedRangeKey}
+                  onChange={(e) => setSelectedSavedRangeKey(e.target.value)}
+                  aria-label="Select Saved Custom Range"
+                  style={{
+                    maxWidth: 340,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: '#0f172a',
+                    color: '#E4E6EB',
+                    fontSize: 13,
+                  }}
+                >
+                  {savedRanges.map((entry, idx) => {
+                    const key = entry?.record_key || entry?.recordKey || entry?.key || entry?.id || `sr-${idx}`;
+                    const payload = entry?.data || entry || {};
+                    return (
+                      <option key={key} value={key}>
+                        {payload.name || 'Saved Range'} ({payload.tag || 'Custom'})
+                      </option>
+                    );
+                  })}
+                </select>
+                {savedRangeComparison && (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <div className={`${at.metrics} ${at.metrics3}`}>
+                      <div className={`sd-metric ${at.metric}`}>
+                        <span className={at.metricLabel}>GTO Overlap</span>
+                        <strong className={at.metricValue} data-tone="up">
+                          {savedRangeComparison.overlapPct}% ({savedRangeComparison.overlapCount})
+                        </strong>
+                      </div>
+                      <div className={`sd-metric ${at.metric}`}>
+                        <span className={at.metricLabel}>Custom Range Classes</span>
+                        <strong className={at.metricValue} data-tone="ice">
+                          {savedRangeComparison.customCount}
+                        </strong>
+                      </div>
+                      <div className={`sd-metric ${at.metric}`}>
+                        <span className={at.metricLabel}>PioSOLVER Active Classes</span>
+                        <strong className={at.metricValue}>
+                          {savedRangeComparison.pioCount}
+                        </strong>
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gap: 4, fontSize: 12, color: '#cbd5e1' }}>
+                      <span>
+                        <strong style={{ color: '#EF4444' }}>Over-Included Vs GTO:</strong>{' '}
+                        {savedRangeComparison.extraCustom.length > 0 ? savedRangeComparison.extraCustom.join(', ') : 'None'}
+                      </span>
+                      <span>
+                        <strong style={{ color: '#38BDF8' }}>Missing From Custom:</strong>{' '}
+                        {savedRangeComparison.missingFromCustom.length > 0 ? savedRangeComparison.missingFromCustom.join(', ') : 'None'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
 
           {/* 4 Population Exploit / Nodelock Presets */}
           <section className={`sd-panel ${at.panel}`} data-population-exploit-presets="true" aria-labelledby="population-exploit-heading">
@@ -1086,11 +1512,13 @@ export default function SpotLabPage() {
                             setPaintedCells((prev) => ({ ...prev, [cls]: nextVal }));
                           }}
                           onPointerEnter={() => {
+                            setHoveredPaintClass(cls);
                             if (!inRange || !dragBrushRef.current.active) return;
                             const nextVal = dragBrushRef.current.paintValue;
                             setPaintGraded(null);
                             setPaintedCells((prev) => (prev[cls] === nextVal ? prev : { ...prev, [cls]: nextVal }));
                           }}
+                          onFocus={() => setHoveredPaintClass(cls)}
                           onPointerUp={() => {
                             dragBrushRef.current.active = false;
                           }}
@@ -1270,6 +1698,30 @@ export default function SpotLabPage() {
                       <span style={{ color: '#6ee7b7' }}>■ Check-Heavy (0-35%)</span>
                     </div>
                   </div>
+                  <div
+                    data-runout-texture-filters="true"
+                    style={{ display: 'grid', gap: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(56, 189, 248, 0.24)' }}
+                  >
+                    <div className={at.segmented} role="group" aria-label="Runout Texture Filters">
+                      {RUNOUT_FILTER_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className="sd-button"
+                          aria-pressed={runoutTextureFilter === opt.id}
+                          onClick={() => setRunoutTextureFilter(opt.id)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className={at.small} style={{ color: '#E4E6EB' }}>
+                      Matching Runouts: <strong>{countLabel(runoutFilterSummary.matchedCount, 'Card')}</strong>
+                      {runoutFilterSummary.avgBetPct !== null
+                        ? ` · Aggregate Strategy Shift: Bet ${runoutFilterSummary.avgBetPct}% · Check ${runoutFilterSummary.avgCheckPct}%`
+                        : ' · Select A Solved Flop To Measure Aggregate Strategy Shift'}
+                    </span>
+                  </div>
                   <div style={{ overflowX: 'auto' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '44px repeat(13, minmax(40px, 1fr))', gap: 4, minWidth: 600, alignItems: 'center' }}>
                       <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700, textAlign: 'center' }}>Suit</div>
@@ -1313,6 +1765,7 @@ export default function SpotLabPage() {
                                 : bet <= 35
                                   ? 'rgba(34, 197, 94, 0.36)'
                                   : 'rgba(30, 41, 59, 0.88)';
+                            const isFilteredMatch = runoutFilterSummary.matchingKeys.has(cardKey);
                             return (
                               <button
                                 key={cardKey}
@@ -1334,6 +1787,7 @@ export default function SpotLabPage() {
                                   fontSize: 12,
                                   cursor: c?.sampleArtifactId ? 'pointer' : 'default',
                                   textAlign: 'center',
+                                  opacity: isFilteredMatch ? 1 : 0.28,
                                 }}
                               >
                                 <div style={{ fontWeight: 800, color: suit.color }}>{rank}{suit.symbol}</div>
@@ -1349,6 +1803,44 @@ export default function SpotLabPage() {
               )}
             </section>
           )}
+
+          {/* Solver Coverage Gap Matrix (Collapsible) */}
+          <details
+            className={`sd-panel ${at.panel}`}
+            data-solver-coverage-matrix="true"
+            style={{ padding: '12px 14px' }}
+          >
+            <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 700, color: '#E4E6EB' }}>
+              Solver Coverage Gap Matrix (PioSOLVER 3.8.0 Telemetry)
+            </summary>
+            <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
+              {coverageGaps ? (
+                <>
+                  <p className={at.small} style={{ margin: 0 }}>
+                    Tracked Validated Spots: <strong>{Number(coverageGaps.totalSpots || 0).toLocaleString()}</strong> · Sparse Coverage Buckets: <strong>{(coverageGaps.sparseBuckets || []).length}</strong>
+                  </p>
+                  {Array.isArray(coverageGaps.sparseBuckets) && coverageGaps.sparseBuckets.length > 0 ? (
+                    <div className={at.list}>
+                      {coverageGaps.sparseBuckets.slice(0, 8).map((b, idx) => (
+                        <div key={`${b.gameType}-${b.stackDepth}-${b.street}-${idx}`} className={at.listRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 13 }}>{b.gameType} · {b.stackDepth}BB · {String(b.street || '').toUpperCase()}</strong>
+                          <span className={at.ice}>{countLabel(b.count, 'Spot')} (Deficit {b.deficit ?? 0})</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className={at.small} style={{ margin: 0, color: '#22C55E' }}>
+                      All Tracked Solver Families Currently Meet Target Coverage Floors.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className={at.small} style={{ margin: 0 }}>
+                  Loading Live Solver Coverage Gap Telemetry From Health Endpoint...
+                </p>
+              )}
+            </div>
+          </details>
         </div>
       </div>
       {multiStreetSimOpen && (

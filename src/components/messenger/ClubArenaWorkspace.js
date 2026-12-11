@@ -3,13 +3,25 @@ import React from 'react';
 export default function ClubArenaWorkspace({ clubs, open, clubId, folder, onEnter, onExit, onFolder, unreadCounts, attentionCounts, clubUnread, noticeBoardUnread, clubNoticeUnread, theme: C }) {
     if (!clubs.length) return null;
     const club = clubs.find(c => c.id === clubId);
+    const activeClubId = club ? club.id : null;
     const button = { background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 8px', cursor: 'pointer', font: 'inherit' };
     const badge = (count, label = 'Unread') => count > 0 ? <span aria-label={`${count} ${label}`} style={{ display: 'inline-block', marginLeft: 6, minWidth: 20, padding: '1px 5px', borderRadius: 12, background: C.red || '#E4405F', color: '#fff', fontSize: 12, fontWeight: 700 }}>{count > 99 ? '99+' : count}</span> : null;
-    const clubTotal = Object.entries(clubUnread || {}).reduce((sum, [id, counts]) => sum + (counts?.messages || 0) + (counts?.invoices || 0) + (clubNoticeUnread?.[id] || 0), 0)
-        + Object.entries(clubNoticeUnread || {}).reduce((sum, [id, count]) => (clubUnread?.[id] ? sum : sum + (count || 0)), 0);
+    const effectiveClubUnread = activeClubId && unreadCounts !== undefined && unreadCounts !== null
+        ? { ...(clubUnread || {}), [activeClubId]: unreadCounts }
+        : (clubUnread || {});
+    const effectiveClubNoticeUnread = activeClubId && noticeBoardUnread !== undefined && noticeBoardUnread !== null
+        ? { ...(clubNoticeUnread || {}), [activeClubId]: Number(noticeBoardUnread || 0) }
+        : (clubNoticeUnread || {});
+    const clubIds = new Set([...Object.keys(effectiveClubUnread), ...Object.keys(effectiveClubNoticeUnread)]);
+    let clubTotal = 0;
+    for (const id of clubIds) {
+        clubTotal += (effectiveClubUnread[id]?.messages || 0)
+            + (effectiveClubUnread[id]?.invoices || 0)
+            + (effectiveClubNoticeUnread[id] || 0);
+    }
     const activeNoticeUnread = noticeBoardUnread !== undefined && noticeBoardUnread !== null
         ? Number(noticeBoardUnread || 0)
-        : Number(clubNoticeUnread?.[clubId] || 0);
+        : Number(effectiveClubNoticeUnread[activeClubId] || 0);
     return <section aria-label="Club Arena" style={{ padding: '8px 16px 12px', borderBottom: `1px solid ${C.border}` }}>
         <button type="button" aria-expanded={open} aria-controls="club-arena-workspace"
             style={{ ...button, width: '100%', textAlign: 'left', fontWeight: 700 }}
@@ -22,7 +34,7 @@ export default function ClubArenaWorkspace({ clubs, open, clubId, folder, onEnte
                 <select aria-label="Your Club" value={clubId || ''} onChange={e => onEnter(clubs.find(c => c.id === e.target.value))}
                     style={{ ...button, width: '100%', marginTop: 5 }}>
                     {clubs.map(c => {
-                        const count = (clubUnread?.[c.id]?.messages || 0) + (clubUnread?.[c.id]?.invoices || 0) + (clubNoticeUnread?.[c.id] || 0);
+                        const count = (effectiveClubUnread[c.id]?.messages || 0) + (effectiveClubUnread[c.id]?.invoices || 0) + (effectiveClubNoticeUnread[c.id] || 0);
                         return <option key={c.id} value={c.id}>{c.name}{count > 0 ? ` (${count} Unread)` : ''}</option>;
                     })}
                 </select>

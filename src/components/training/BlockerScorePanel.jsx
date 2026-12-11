@@ -16,49 +16,70 @@ import { motion } from 'framer-motion';
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const SUITS = ['s', 'h', 'd', 'c'];
 
+function normalizeCardCode(card) {
+    if (!card) return '';
+    const raw = String(card).trim();
+    if (raw.length < 2) return '';
+    const rankRaw = raw.startsWith('10') ? 'T' : raw[0].toUpperCase();
+    const suitRaw = raw[raw.length - 1].toLowerCase();
+    if (!RANKS.includes(rankRaw) || !SUITS.includes(suitRaw)) return '';
+    return `${rankRaw}${suitRaw}`;
+}
+
 /**
- * Count how many combos of a hand class are blocked by held cards.
- * For pairs: 6 total combos, each held card of that rank removes 3.
- * For suited: 4 total combos, each held card removes 1 matching suit.
- * For offsuit: 12 total combos, each held card removes 3 or 4 combos.
+ * Count how many exact 2-card combos of a hand class are blocked by held cards.
+ * Enumerates all exact 2-card combos (6 pair / 4 suited / 12 offsuit) and checks
+ * each combo against the normalized heldCards Set so shared blockers are never double-counted.
  */
 export function countBlockedCombos(handClass, heldCards) {
-    if (!handClass || !heldCards || heldCards.length === 0) return { total: 0, blocked: 0 };
+    if (!handClass || !Array.isArray(heldCards) || heldCards.length === 0) {
+        return { total: 0, blocked: 0 };
+    }
 
-    const r1 = handClass[0];
-    const r2 = handClass.length >= 2 ? handClass[1] : r1;
+    const cleanClass = String(handClass).trim();
+    if (cleanClass.length < 2) return { total: 0, blocked: 0 };
+
+    const r1 = cleanClass[0].toUpperCase();
+    const r2 = cleanClass[1].toUpperCase();
+    if (!RANKS.includes(r1) || !RANKS.includes(r2)) return { total: 0, blocked: 0 };
+
     const isPair = r1 === r2;
-    const isSuited = handClass.length === 3 && handClass[2] === 's';
+    const isSuited = !isPair && cleanClass.length >= 3 && cleanClass[2].toLowerCase() === 's';
 
-    const heldRanks = heldCards.map(c => c[0].toUpperCase());
-    const heldSuits = heldCards.map(c => c[c.length - 1].toLowerCase());
+    const heldSet = new Set();
+    for (const card of heldCards) {
+        const norm = normalizeCardCode(card);
+        if (norm) heldSet.add(norm);
+    }
 
+    const combos = [];
     if (isPair) {
-        const total = 6;
-        const matchingCards = heldRanks.filter(r => r === r1).length;
-        const blocked = matchingCards * 3 - (matchingCards > 1 ? matchingCards - 1 : 0);
-        return { total, blocked: Math.min(blocked, total) };
+        for (let i = 0; i < SUITS.length; i++) {
+            for (let j = i + 1; j < SUITS.length; j++) {
+                combos.push([`${r1}${SUITS[i]}`, `${r2}${SUITS[j]}`]);
+            }
+        }
+    } else if (isSuited) {
+        for (const s of SUITS) {
+            combos.push([`${r1}${s}`, `${r2}${s}`]);
+        }
+    } else {
+        for (const s1 of SUITS) {
+            for (const s2 of SUITS) {
+                if (s1 !== s2) {
+                    combos.push([`${r1}${s1}`, `${r2}${s2}`]);
+                }
+            }
+        }
     }
 
-    if (isSuited) {
-        const total = 4;
-        let blocked = 0;
-        heldCards.forEach(c => {
-            const cr = c[0].toUpperCase();
-            if (cr === r1 || cr === r2) blocked++;
-        });
-        return { total, blocked: Math.min(blocked, total) };
-    }
-
-    // Offsuit
-    const total = 12;
     let blocked = 0;
-    heldCards.forEach(c => {
-        const cr = c[0].toUpperCase();
-        if (cr === r1) blocked += 3;
-        else if (cr === r2) blocked += 3;
-    });
-    return { total, blocked: Math.min(blocked, total) };
+    for (const [c1, c2] of combos) {
+        if (heldSet.has(c1) || heldSet.has(c2)) {
+            blocked++;
+        }
+    }
+    return { total: combos.length, blocked };
 }
 
 /**
@@ -130,7 +151,7 @@ function MiniCard({ card, size = 20 }) {
     const rank = card[0] === 'T' ? '10' : card[0].toUpperCase();
     const suit = card[card.length - 1].toLowerCase();
     const suitSymbol = { s: '♠', h: '♥', d: '♦', c: '♣' }[suit] || '?';
-    const suitColor = { s: '#e2e8f0', h: '#ef4444', d: '#3b82f6', c: '#22c55e' }[suit] || '#fff';
+    const suitColor = { s: '#0f172a', h: '#ef4444', d: '#3b82f6', c: '#22c55e' }[suit] || '#0f172a';
 
     return (
         <span style={{

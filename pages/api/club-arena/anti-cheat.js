@@ -1,5 +1,6 @@
 import { isClubStaffMembership } from '../../../src/lib/club-arena/clubDataAuthorization.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 /**
  * /api/club-arena/anti-cheat | ORB-7 AUDITED
  * 
@@ -15,6 +16,12 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  *   get_stats       - Anti-cheat summary for dashboard
  *   get_collusion_pairs - Detect chip-dumping / collusion between player pairs
  *   get_anomalies   - Detect folding-the-nuts and other suspicious plays
+ *   get_integrity_queue    - Operator review queue: chip dumping (hand flow and
+ *                            cashier chains), soft play or multi-accounting,
+ *                            computed on demand by fn_ca_integrity_review_queue_for
+ *   escalate_integrity_pair - Open one anti_cheat_flags row per player of a
+ *                            queued pair (fn_ca_integrity_escalate_pair_for);
+ *                            never kicks, restricts or moves chips
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -26,6 +33,8 @@ import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { requestIdOf } from '../../../src/lib/horses/apiEnvelope.js';
 import { operatorHoldsPermission } from '../../../src/lib/horses/operatorGate.js';
 import { PERMISSIONS } from '../../../src/lib/horses/permissions.js';
+
+const INTEGRITY_KINDS = ['chip_dump', 'soft_play', 'multi_account'];
 
 let _supabase = null;
 function getSupabase() {
@@ -89,6 +98,7 @@ try {
         'get_flags', 'get_events', 'get_sessions', 'review_flag',
         'kick_player', 'get_player_history', 'get_stats',
         'get_collusion_pairs', 'get_anomalies',
+        'get_integrity_queue', 'escalate_integrity_pair',
       ];
       if (!action || !VALID_ACTIONS.includes(action)) {
         return res.status(400).json({ error: `Invalid action. Must be one of: ${VALID_ACTIONS.join(', ')}` });
@@ -120,7 +130,7 @@ try {
       // The old regex blocklist here rejected any apostrophe and the word
       // SELECT. It bought nothing (PostgREST parameterizes every value) and
       // rejected legitimate moderator notes such as "player's second account".
-      for (const key of ['notes', 'reason', 'flagType', 'eventType']) {
+      for (const key of ['notes', 'reason', 'flagType', 'eventType', 'note']) {
         if (params[key] && typeof params[key] === 'string') {
           if (params[key].length > 500) {
             return res.status(400).json({ error: `${key} too long (max 500 chars)` });
@@ -129,7 +139,7 @@ try {
       }
 
       // ── Input Validation: UUID params ──
-      for (const key of ['flagId', 'playerId', 'targetUserId', 'tableId']) {
+      for (const key of ['flagId', 'playerId', 'targetUserId', 'tableId', 'playerA', 'playerB']) {
         if (params[key] && typeof params[key] === 'string' && !UUID_RE.test(params[key])) {
           return res.status(400).json({ error: `${key} must be a valid UUID` });
         }
@@ -189,6 +199,11 @@ try {
         // audit row should name.
         if (!auditOp.role) auditOp.role = `club_${membership.role}`;
       }
+
+      // A platform moderator reviewing a flag or removing a player in a club
+      // they do not staff presents the second factor (2026-12-10, lane W3-B).
+      if (isPlatformAdmin && (action === 'review_flag' || action === 'kick_player')
+          && !(await requirePlatformAuthoritySecondFactor(req, res, userId))) return;
 
       switch (action) {
         // ─────────────────────────────────────────────────
@@ -804,6 +819,67 @@ try {
             anomalies,
             analyzed_hands: (hands || []).length,
           });
+        }
+
+        // ─────────────────────────────────────────────────
+        // INTEGRITY REVIEW QUEUE - on-demand findings for this club
+        // (Club Arena migration 20261211150730). One kind per call so each
+        // read stays inside the database's 8 s statement budget. Horses are
+        // included exactly like people (Club Arena CLAUDE.md 10.5).
+        // ─────────────────────────────────────────────────
+        case 'get_integrity_queue': {
+          const kind = String(params.kind || '');
+          if (!INTEGRITY_KINDS.includes(kind)) {
+            return res.status(400).json({ error: `kind must be one of: ${INTEGRITY_KINDS.join(', ')}` });
+          }
+          const days = Math.max(1, Math.min(14, parseInt(params.days, 10) || 7));
+          const maxHands = Math.max(100, Math.min(10000, parseInt(params.maxHands, 10) || 5000));
+          const until = new Date();
+          const since = new Date(until.getTime() - days * 24 * 60 * 60 * 1000);
+          const { data, error } = await getSupabase().rpc('fn_ca_integrity_review_queue_for', {
+            p_club_id: clubId,
+            p_kind: kind,
+            p_since: since.toISOString(),
+            p_until: until.toISOString(),
+            p_max_hands: maxHands,
+          });
+          if (error) throw error;
+          return res.status(200).json({ success: true, queue: data });
+        }
+
+        case 'escalate_integrity_pair': {
+          const { kind, playerA, playerB, severity = 'medium', note } = params;
+          if (!INTEGRITY_KINDS.includes(String(kind || ''))) {
+            return res.status(400).json({ error: `kind must be one of: ${INTEGRITY_KINDS.join(', ')}` });
+          }
+          if (!playerA || !playerB || playerA === playerB) {
+            return res.status(400).json({ error: 'playerA and playerB must be two different players' });
+          }
+          if (!['low', 'medium', 'high', 'critical'].includes(String(severity))) {
+            return res.status(400).json({ error: 'severity must be low, medium, high or critical' });
+          }
+          const { data, error } = await getSupabase().rpc('fn_ca_integrity_escalate_pair_for', {
+            p_actor: userId,
+            p_club_id: clubId,
+            p_kind: kind,
+            p_player_a: playerA,
+            p_player_b: playerB,
+            p_severity: severity,
+            p_note: note || null,
+          });
+          if (error) throw error;
+          if (!data?.ok) {
+            return res.status(409).json({ success: false, reason: data?.reason || 'refused', player_id: data?.player_id || null });
+          }
+          await auditOperatorAction(auditOp, req, {
+            action: 'anticheat.escalate_integrity_pair',
+            targetType: 'player_pair',
+            targetId: `${playerA}:${playerB}`,
+            details: { club_id: clubId, kind, severity, note: note || null, flags_opened: data.flags_opened },
+            before: null,
+            after: { flags_opened: data.flags_opened },
+          });
+          return res.status(200).json({ success: true, flags_opened: data.flags_opened });
         }
 
         default:

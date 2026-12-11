@@ -11,8 +11,7 @@
 
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
-import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
-import AcademyCourseNav from '../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import styles from '../../../src/components/training/academy/AcademyRoadmaps.module.css';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -97,8 +96,7 @@ export default function PokerRoadmapsIndexPage() {
       <UniversalHeader pageDepth={2} />
 
       <main className={styles.main}>
-        <AcademyCourseNav current="roadmaps" compact />
-        <BankrollImageHeader art="training-skill-tree" title="Poker Study Roadmaps"
+        <AcademyShellHeader activeTab="study" pageTitle="Poker Study Roadmaps"
           helpContent={<p>Pick One Plan. Open Its First Milestone For A Short Checklist And Links To Practice.</p>} />
         <section>
           <p>New To Poker? Start In The Academy To Learn The Cards And Play Your First Hand. These Five Study Plans Are Here When You Want To Go Further.</p>

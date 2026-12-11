@@ -29,6 +29,7 @@ export default async function handler(req, res) {
       res.setHeader('Vary', 'Authorization');
       withTiming(res);
       if (req.method !== 'POST') {
+          res.setHeader('Allow', 'POST');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
       if (!applyRateLimit(req, res, LIMITS.write)) return;
@@ -48,15 +49,17 @@ export default async function handler(req, res) {
               code: 'TRAINING_SHARE_SERVER_AUTHORITY_REQUIRED',
           });
       }
-      if (customMessage.length > 2000 || customMessage.includes('\u0000')) {
-          return res.status(400).json({ success: false, error: 'Custom message must be 1-2000 valid characters' });
-      }
 
       const supabase = getSupabase();
-      const { user, error: authErr } = await getServerUserWithFallback(req, supabase);
+      const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
       if (!user) {
+          if (authStatus === 503) return res.status(503).json({ success: false, error: 'Authentication service temporarily unavailable' });
           if (authErr === 'No token') return res.status(401).json({ success: false, error: 'Authentication required' });
           return res.status(401).json({ success: false, error: 'Invalid token' });
+      }
+
+      if (customMessage.length > 2000 || customMessage.includes('\u0000')) {
+          return res.status(400).json({ success: false, error: 'Custom message must be 1-2000 valid characters' });
       }
 
       const postId = `training-custom-${user.id}-${Date.now()}`;

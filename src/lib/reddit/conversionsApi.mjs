@@ -69,6 +69,33 @@ export function buildSignUpPayload(input = {}, now = Date.now()) {
   return { data };
 }
 
+/**
+ * Describe the SignUp body without posting it. Used for a dry run and for
+ * @smarter-poker-qa.invalid signups so tests do not create a real conversion.
+ * The hash, token, IP, and user agent are not returned.
+ */
+export function describeSignUpProbe(input = {}) {
+  const payload = buildSignUpPayload(input);
+  const event = payload && payload.data && payload.data.events && payload.data.events[0];
+  const user = event && event.user;
+  return {
+    ok: true,
+    sent: false,
+    dryRun: true,
+    ready: redditCapiEnabled(),
+    conversionId: event ? event.metadata.conversion_id : null,
+    hasClickId: Boolean(event && event.click_id),
+    hasEmailHash: Boolean(user && user.email),
+    hasIp: Boolean(user && user.ip_address),
+    hasUserAgent: Boolean(user && user.user_agent),
+    trackingType: event ? event.type.tracking_type : null,
+  };
+}
+
+export function isQaSignupEmail(email) {
+  return typeof email === 'string' && email.trim().toLowerCase().endsWith('@smarter-poker-qa.invalid');
+}
+
 /** Send SignUp. Never throws; returns { sent:false, reason } when unset. */
 export async function sendRedditSignUp(input = {}, fetchImpl = globalThis.fetch) {
   if (!redditCapiEnabled()) return { sent: false, reason: 'unset' };

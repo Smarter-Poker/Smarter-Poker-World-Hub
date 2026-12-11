@@ -78,6 +78,12 @@ function makeHarness({
     },
     reportApiError() {},
     STRIPE_EVENT_ID_PATTERN: /^evt_[A-Za-z0-9_]{6,255}$/,
+    // Club Commander events are handed over before the store switch; these
+    // harness events are store events, so the hand-over never runs here.
+    commanderEventMetadata: () => null,
+    forwardCommanderBillingEvent: async () => { throw new Error('not a Commander event'); },
+    mintRelayTicket: () => 'unused',
+    RELAY_PURPOSE_BILLING_EVENT: 'commander-billing-event',
     stripe: {
       webhooks: {
         constructEvent() {

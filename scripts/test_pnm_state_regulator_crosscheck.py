@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for scripts/pnm_state_regulator_crosscheck.py."""
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 
 import sys
 import unittest

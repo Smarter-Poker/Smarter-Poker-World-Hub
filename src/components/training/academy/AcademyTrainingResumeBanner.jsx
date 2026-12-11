@@ -107,7 +107,7 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
         style={{
           flex: '1 1 260px',
           minWidth: 0,
-          minHeight: 38,
+          minHeight: 44,
           display: 'inline-flex',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -160,8 +160,8 @@ export default function AcademyTrainingResumeBanner({ authUser = null }) {
         onClick={handleDismiss}
         aria-label="Dismiss Academy Resume Banner"
         style={{
-          width: 32,
-          height: 32,
+          minWidth: 44,
+          minHeight: 44,
           borderRadius: 6,
           border: '1px solid rgba(148, 163, 184, 0.26)',
           background: 'rgba(255, 255, 255, 0.04)',

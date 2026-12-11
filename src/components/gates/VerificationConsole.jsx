@@ -49,7 +49,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     const complete = alreadyVerified || stage === 'done';
     const isCode = stage === 'code' && !complete;
     const isPhoneReady = typeof phoneValid === 'boolean' ? phoneValid : digits.length === 10;
-    const isCodeReady = channel === 'whatsapp' ? /^\d{4,6}$/.test(code) : code.length === 4;
+    const isCodeReady = /^\d{4,6}$/.test(code);
     const action = complete ? goHub : isCode ? verifyCode : sendCode;
     const sendIdleLabel =
         channel === 'call'
@@ -103,8 +103,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 {!complete && !checking && <input id={isCode ? 'vp-code' : 'vp-phone'} ref={isCode ? codeRef : undefined}
                     className={`${styles.input} ${isCode ? styles.codeInput : ''}`} type={isCode ? 'text' : 'tel'} inputMode={isCode ? 'numeric' : 'tel'}
                     autoComplete={isCode ? 'one-time-code' : (isInternational ? 'tel' : 'tel-national')}
-                    maxLength={isCode ? (channel === 'whatsapp' ? 6 : 4) : (isInternational ? 20 : 16)}
-                    placeholder={isCode ? '4-Digit Code' : (countryCode === 'other' ? '+Country & Number' : isInternational ? 'Mobile Number' : '')}
+                    maxLength={isCode ? 6 : (isInternational ? 20 : 16)}
+                    placeholder={isCode ? 'Verification Code' : (countryCode === 'other' ? '+Country & Number' : isInternational ? 'Mobile Number' : '')}
                     value={isCode ? code : formatPhone(phone)}
                     aria-describedby={error ? 'verification-error' : undefined} disabled={busy} onChange={isCode ? onCodeChange : onPhoneChange} />}
                 {complete && <p className={styles.completion}>{alreadyVerified ? 'Already Verified On This Account.' : doneLead}</p>}

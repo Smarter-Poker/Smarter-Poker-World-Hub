@@ -14,8 +14,8 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import { classifyMadeHand, classifyDraws } from './HandStrengthEngine';
-import { getPostflopStrategy } from './PostflopStrategyEngine';
+import { classifyMadeHand, classifyDraws } from './HandStrengthEngine.js';
+import { getPostflopStrategy } from './PostflopStrategyEngine.js';
 
 export const LOCAL_EV_ESTIMATE_PROVENANCE = Object.freeze({
     authority: 'illustrative_local_estimate',
@@ -154,14 +154,29 @@ export function calculateActionEVs(params) {
 
     if (localStrategy && !localStrategy.error) {
         const preferredAction = localStrategy.action || (localStrategy.shouldBet ? 'bet' : 'check');
-        const illustrativeWeight = localStrategy.frequency || 0.5;
+        const illustrativeWeight = Math.max(0, Math.min(1, Number(localStrategy.frequency) || 0.5));
+        const actionKeys = Object.keys(actions || {});
+        const matchingPreferred = actionKeys.filter(
+            (key) => key === preferredAction || key.startsWith(preferredAction),
+        );
+        const perMatchWeight = matchingPreferred.length > 0
+            ? illustrativeWeight / matchingPreferred.length
+            : 0;
 
-        // Map the local model's preference to the compatibility action keys.
-        for (const key of Object.keys(actions || {})) {
-            if (key === preferredAction || key.startsWith(preferredAction)) {
-                actions[key].frequency = illustrativeWeight;
-            } else if (key === 'check' && preferredAction === 'check') {
+        // Map the local model's preference to the compatibility action keys so
+        // total weights sum cleanly to 1.0 across preferred + complementary check/fold.
+        const residualKeys = actionKeys.filter((key) => !matchingPreferred.includes(key));
+        const checkOrFoldKey = residualKeys.find((k) => k === 'check')
+            || residualKeys.find((k) => k === 'fold')
+            || residualKeys[0];
+
+        for (const key of actionKeys) {
+            if (matchingPreferred.includes(key)) {
+                actions[key].frequency = perMatchWeight;
+            } else if (key === checkOrFoldKey) {
                 actions[key].frequency = 1 - illustrativeWeight;
+            } else {
+                actions[key].frequency = 0;
             }
         }
     }

@@ -15,6 +15,7 @@
  *   featured   - if 'true', only featured venues
  */
 import { venueDisplayName } from '../../../src/lib/poker-near-me/venueDisplayName.mjs';
+import { normalizeUsStateCode } from '../../../src/lib/poker-near-me/constants.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isPublicCanonicalVenue } from '../../../src/lib/poker-near-me/venueIntegrity';
@@ -156,8 +157,7 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             created_at,
             last_activity_at,
             visibility_override_until,
-            settings,
-            owner_id
+            settings
         `)
         .eq('is_active', true)
         .eq('is_private', false);
@@ -359,7 +359,12 @@ async function fetchPublicHomeGroups({ state, city, search, lat, lng, radius, ef
             slug: g.slug,
             social_page_id: g.social_page_id,
             social_page_slug: g.slug || null,
-            owner_id: g.owner_id,
+            // No owner_id in the listing (security review WH-D7, 2026-12-10):
+            // this answer is shared-cached for signed-out callers and listed
+            // every public host's account id at once. Nothing that renders the
+            // list reads it; the single home-game detail (?id=<uuid>, private,
+            // no-store) still carries it for its Add Friend and Message Host
+            // buttons.
             created_at: g.created_at,
             last_activity_at: g.last_activity_at,
             distance_km: g.distance_km,
@@ -999,11 +1004,11 @@ export default async function handler(req, res) {
                       const userLat = parseFloat(effectiveLat);
                       const userLng = parseFloat(effectiveLng);
                       const radiusMi = Math.min(Math.max(0, parseFloat(effectiveRadius) || 50), 150); // server cap: 150mi max
-                      if (!isNaN(userLat) && !isNaN(userLng)) {
+                      if (Number.isFinite(userLat) && Number.isFinite(userLng) && Math.abs(userLat) <= 89.5 && Math.abs(userLng) <= 180) {
                           // 1 degree latitude ≈ 69 miles; 1 degree longitude ≈ 69*cos(lat) miles.
                           // Pad by 20% so bounding box is always larger than the radius circle.
                           const latDelta = (radiusMi / 69) * 1.2;
-                          const lngDelta = (radiusMi / (69 * Math.cos(userLat * Math.PI / 180))) * 1.2;
+                          const lngDelta = (radiusMi / (69 * Math.max(0.05, Math.cos(userLat * Math.PI / 180)))) * 1.2;
                           q = q.gte('latitude', userLat - latDelta)
                                .lte('latitude', userLat + latDelta)
                                .gte('longitude', userLng - lngDelta)
@@ -1011,7 +1016,8 @@ export default async function handler(req, res) {
                       }
                   } else {
                       if (state) {
-                          q = q.ilike('state', state.length === 2 ? state.toUpperCase() : `%${state}%`);
+                          const normSt = normalizeUsStateCode(state);
+                          q = q.ilike('state', normSt || (state.length === 2 ? state.toUpperCase() : `%${state.replace(/[%_\\]/g, '')}%`));
                       } else if (lat && lng && user_state) {
                           // GPS active without radius — fallback: same-state filter to avoid global top-500
                           q = q.ilike('state', user_state.toUpperCase());

@@ -1,5 +1,6 @@
 import SandboxPokerTable, { WinningCardsContext } from '../../sandbox/SandboxPokerTable';
 import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
+import { handDiagramAccessibleName } from './cardAccessibleName.mjs';
 
 function codes(cards) {
   return cards.map(card => typeof card === 'string' ? card : card.rank + card.suit);
@@ -21,7 +22,15 @@ export default function AcademyHandDiagram({
   const actorIndex = opponents.indexOf(acting);
   const activeActorKey = acting === true || acting === heroPosition ? 'hero' :
     actorIndex >= 0 ? `villain_${actorIndex}` : null;
+  // The table is a picture: one image whose name says every card in words, so
+  // a screen reader never meets the seat art or a bare card code.
+  const label = handDiagramAccessibleName({
+    hero: codes(hero), board: codes(board), heroPosition, opponents,
+    opponentCards: opponentCards && codes(opponentCards), opponentFolded, pot,
+  });
   return (
+    <div role="img" aria-label={label} data-academy-hand-diagram="" style={{ minWidth: 0 }}>
+    <div aria-hidden="true">
     <WinningCardsContext.Provider value={winningCards}>
       <SandboxPokerTable readOnly diagramOnly simpleMode variant={variant}
         showDiagramPot={Number.isFinite(pot)} pot={pot} stakesDisplay="chips" heroPosition={heroPosition}
@@ -34,5 +43,7 @@ export default function AcademyHandDiagram({
         tableSkinId={theme?.tableId} roomBgId={theme?.backgroundId}
         cardBackId={theme?.cardsId} dealerButtonId={theme?.buttonId} />
     </WinningCardsContext.Provider>
+    </div>
+    </div>
   );
 }

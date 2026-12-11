@@ -56,8 +56,8 @@ export const GAME_ICONS = {
 export const CATEGORIES = {
     MTT: { id: 'mtt', name: 'MTT', color: '#FF6B35', icon: '★', count: 27 },
     CASH: { id: 'cash', name: 'Cash', color: '#4CAF50', icon: '●', count: 25 },
-    SPINS: { id: 'spins', name: 'Spins', color: '#FFD700', icon: '⌁', count: 10 },
-    PSYCHOLOGY: { id: 'psychology', name: 'Psychology', color: '#9C27B0', icon: '◇', count: 20 },
+    SPINS: { id: 'spins', name: 'Spins', color: '#38BDF8', icon: '⌁', count: 10 },
+    PSYCHOLOGY: { id: 'psychology', name: 'Psychology', color: '#86DAFF', icon: '◇', count: 20 },
     ADVANCED: { id: 'advanced', name: 'Advanced', color: '#2196F3', icon: '■', count: 25 },
 };
 
@@ -210,7 +210,7 @@ export const getGamesByTag = (tag) =>
     TRAINING_LIBRARY.filter(g => g.tags?.includes(tag));
 
 export const getBossGames = () =>
-    TRAINING_LIBRARY.filter(g => g.name.toLowerCase().includes('boss'));
+    TRAINING_LIBRARY.filter((g) => g.name.startsWith('Level 10:'));
 
 export const getGamesByDifficulty = (min, max) =>
     TRAINING_LIBRARY.filter(g => g.difficulty >= min && g.difficulty <= max);

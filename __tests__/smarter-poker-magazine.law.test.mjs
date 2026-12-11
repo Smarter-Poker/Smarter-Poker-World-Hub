@@ -11,7 +11,7 @@
  *              remains 100% intact alongside `/api/news/magazine-vault` and
  *              `/api/news/magazine?action=monthly_draft` in `scripts/openclaw-cron-dispatcher.py`,
  *              with zero net-new files added to `pages/api/cron/`.
- *   MAG LAW 3: `buildMagazineManifestFromVault` produces a complete 44-page Card Player 1:1 issue
+ *   MAG LAW 3: `buildMagazineManifestFromVault` produces a complete 48-page Card Player 1:1 issue
  *              (`pageCount % 4 === 0`) containing Cover, House Spread, First Hand, 2-Page TOC,
  *              News Rail, Capture The Moment, Cover Feature, POY Standings, Final Table,
  *              Kings Club Champions (Chips-only, zero `$`), NLH/ICM/PLO/AI Strategy Columns,
@@ -45,7 +45,7 @@
  *   MAG LAW 13: `magazineCompiler.mjs` & `MagazineSpreadRenderer.js` guarantee zero duplicate paragraphs,
  *               deduplicated venues/updates, real non-zero Kings Club Chips, Rank #25 POY on Page 21,
  *               Setup vs Verdict strategy split, AI Coach/Final Table layout routing, Quiz Q3/Q4 numbering,
- *               and Page 42 (`/hub/wire`) vs Page 43 (`/hub/magazine/poker-rooms`) separation.
+ *               and Page 46 (`/hub/wire`) vs Page 47 (`/hub/magazine/poker-rooms`) separation.
  *   MAG LAW 14: Handler-level HMAC integration test on `pages/api/news/magazine.js` (`compile`, `harvest`,
  *               `test_email`, and online-only `publish` succeed past auth while `sendEmail: true` and
  *               `pin_item` return `403`, malformed `issuePeriod` returns `400`, atomic `email_campaign_id`
@@ -161,7 +161,7 @@ test('MAG LAW 1: 4-page saddle-stitch signature invariant, 8.375x10.875 trim + 0
     assert.equal(MAGAZINE_TRIM.heightIn, 10.875);
     assert.equal(MAGAZINE_TRIM.bleedIn, 0.125);
     assert.equal(MAGAZINE_TRIM.safeMarginIn, 0.5);
-    assert.equal(MAGAZINE_TRIM.defaultPageCount, 44);
+    assert.equal(MAGAZINE_TRIM.defaultPageCount, 48);
 
     for (const candidate of [0, 1, 15, 16, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 60, NaN, null, undefined]) {
         const normalized = normalizeSignaturePageCount(candidate);
@@ -234,8 +234,8 @@ test('MAG LAW 2: Weekly Wire Tuesday 14:00 schedule remains intact alongside mag
     );
 });
 
-// ── MAG LAW 3: 44-Page Card Player 1:1 Issue Manifest, Chips-Only & Zero Third-Party Hotlinks ──
-test('MAG LAW 3: buildMagazineManifestFromVault compiles a complete 44-page Card Player 1:1 issue with Chips-only Kings Club results and zero external hotlinks', async () => {
+// ── MAG LAW 3: 48-Page Card Player 1:1 Issue Manifest, Chips-Only & Zero Third-Party Hotlinks ──
+test('MAG LAW 3: buildMagazineManifestFromVault compiles a complete 48-page Card Player 1:1 issue with Chips-only Kings Club results and zero external hotlinks', async () => {
     assert.equal(exists('src/lib/magazine/magazineCompiler.mjs'), true, 'src/lib/magazine/magazineCompiler.mjs must exist');
     const compilerMod = await import('../src/lib/magazine/magazineCompiler.mjs');
     assert.equal(typeof compilerMod.buildMagazineManifestFromVault, 'function');
@@ -291,9 +291,9 @@ test('MAG LAW 3: buildMagazineManifestFromVault compiles a complete 44-page Card
         },
     });
 
-    assert.equal(manifest.pageCount, 44, 'Compiled issue must default to exact 44-page commercial signature');
+    assert.equal(manifest.pageCount, 48, 'Compiled issue must default to exact 48-page commercial signature');
     assert.equal(manifest.pageCount % 4, 0);
-    assert.equal(manifest.pages.length, 44, 'Manifest must emit all 44 page sheets');
+    assert.equal(manifest.pages.length, 48, 'Manifest must emit all 48 page sheets');
 
     manifest.pages.forEach((p, idx) => {
         assert.equal(p.pageNumber, idx + 1, `Page index ${idx} must carry sequential pageNumber ${idx + 1}`);
@@ -304,7 +304,7 @@ test('MAG LAW 3: buildMagazineManifestFromVault compiles a complete 44-page Card
         assert.equal(
             presentKinds.has(requiredKind),
             true,
-            `44-page Card Player 1:1 manifest must include page kind "${requiredKind}"`
+            `48-page Card Player 1:1 manifest must include page kind "${requiredKind}"`
         );
     }
 
@@ -675,7 +675,7 @@ test('MAG LAW 8: magazine-rooms.js blocks synthetic domains + gates GET/PATCH be
     assert.match(adminSrc, /\/api\/news\/magazine-rooms/);
     assert.match(adminSrc, /\/api\/news\/operations/);
     assert.match(adminSrc, /Harvest Monthly Vault Now/);
-    assert.match(adminSrc, /Compile 44-Page Issue Preview/);
+    assert.match(adminSrc, /Compile 48-Page Issue Preview/);
     assert.match(adminSrc, /Publish Issue Online/);
     assert.match(adminSrc, /Publish &amp; Email Subscribers|Publish & Email Subscribers/);
     assert.match(adminSrc, /Open Online Flipbook/);
@@ -808,10 +808,10 @@ test('MAG LAW 11: buildMagazineQrMatrixSvg emits genuine ISO/IEC 18004 Reed-Solo
     }
 
     // Verify default signature page count & strict 01..12 month period guards
-    assert.equal(normalizeSignaturePageCount(null), 44);
-    assert.equal(normalizeSignaturePageCount(0), 44);
-    assert.equal(normalizeSignaturePageCount(''), 44);
-    assert.equal(normalizeSignaturePageCount(false), 44);
+    assert.equal(normalizeSignaturePageCount(null), 48);
+    assert.equal(normalizeSignaturePageCount(0), 48);
+    assert.equal(normalizeSignaturePageCount(''), 48);
+    assert.equal(normalizeSignaturePageCount(false), 48);
     assert.equal(isValidIssuePeriod('2026-00'), false);
     assert.equal(isValidIssuePeriod('2026-13'), false);
     assert.equal(isValidIssuePeriod('2026-11'), true);
@@ -996,8 +996,8 @@ test('MAG LAW 12: vaultHarvester.mjs enforces redactPublicVenue & isUnverifiedSe
     assert.ok(Number(bellagioRow.editorial_score) >= 97, 'Higher Weekly Wire editorial_score must survive re-harvest');
 });
 
-// ── MAG LAW 13: 44-Page Producer/Consumer Parity Across Compiler & Spread Renderer ──
-test('MAG LAW 13: magazineCompiler.mjs and MagazineSpreadRenderer.js guarantee zero duplicate paragraphs, deduplicated venues, real Kings Club Chips, Rank #25 POY, Setup/Verdict strategy split, AI Coach/Final Table layouts, Quiz Q3/Q4 numbering, and Page 42 vs 43 CTAs', async () => {
+// ── MAG LAW 13: 48-Page Producer/Consumer Parity Across Compiler & Spread Renderer ──
+test('MAG LAW 13: magazineCompiler.mjs and MagazineSpreadRenderer.js guarantee zero duplicate paragraphs, deduplicated venues, real Kings Club Chips, Rank #25 POY, Setup/Verdict strategy split, AI Coach/Final Table layouts, Quiz Q3/Q4 numbering, and Page 46 vs 47 CTAs', async () => {
     const { buildMagazineManifestFromVault } = await import('../src/lib/magazine/magazineCompiler.mjs');
     const vaultedWeb = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/2026-11/law13-web.jpg';
     const vaultedMaster = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/magazine-assets/2026-11/law13-master.jpg';
@@ -1094,18 +1094,18 @@ test('MAG LAW 13: magazineCompiler.mjs and MagazineSpreadRenderer.js guarantee z
     assert.equal(secondaryParas.length, 4, 'Secondary feature pp. 16-17 must carry 4 total paragraphs');
     assert.equal(new Set(secondaryParas).size, 4, 'Secondary feature pp. 16-17 must contain zero duplicate paragraphs');
 
-    // 2. Deduplicated Poker Rooms Directory (pp. 40-41) and Platform Updates (pp. 18-19)
-    const dirNames = [40, 41]
+    // 2. Deduplicated Poker Rooms Directory (pp. 44-45) and Feature Spotlight steps (pp. 18-19)
+    const dirNames = [44, 45]
         .flatMap((n) => pageByNum(n)?.items || [])
         .map((v) => String(v.headline || v.name || '').trim().toLowerCase())
         .filter(Boolean);
-    assert.equal(new Set(dirNames).size, dirNames.length, `Duplicate venues prohibited on pp. 40-41: ${dirNames.join(', ')}`);
+    assert.equal(new Set(dirNames).size, dirNames.length, `Duplicate venues prohibited on pp. 44-45: ${dirNames.join(', ')}`);
 
     const platTitles = [18, 19]
         .flatMap((n) => pageByNum(n)?.items || [])
         .map((u) => String(u.headline || u.title || '').trim().toLowerCase())
         .filter(Boolean);
-    assert.equal(new Set(platTitles).size, platTitles.length, `Duplicate platform updates prohibited on pp. 18-19: ${platTitles.join(', ')}`);
+    assert.equal(new Set(platTitles).size, platTitles.length, `Duplicate spotlight steps prohibited on pp. 18-19: ${platTitles.join(', ')}`);
 
     // 3. Kings Club Champions non-zero Chips & POY Page 21 Rank #25 (13 rows)
     // MAG LAW 26: with no real completed events in the vault the board is empty,
@@ -1130,13 +1130,13 @@ test('MAG LAW 13: magazineCompiler.mjs and MagazineSpreadRenderer.js guarantee z
         assert.equal(pageByNum(verdictPage)?.meta?.spreadHalf, 'verdict', `Page ${verdictPage} must be tagged spreadHalf='verdict'`);
     }
 
-    // 5. Quiz Q3 & Q4 numbering on Page 35 + Page 42 (/hub/wire) vs Page 43 (/hub/magazine/poker-rooms)
+    // 5. Quiz Q3 & Q4 numbering on Page 35 + Page 46 (/hub/wire) vs Page 47 (/hub/magazine/poker-rooms)
     const page35Questions = pageByNum(35)?.items || [];
     assert.equal(page35Questions[0]?.number, 3, 'First quiz question on Page 35 must carry number 3');
     assert.equal(page35Questions[1]?.number, 4, 'Second quiz question on Page 35 must carry number 4');
 
-    assert.equal(pageByNum(42)?.ctaUrl, '/hub/wire', 'Page 42 must route to /hub/wire');
-    assert.equal(pageByNum(43)?.ctaUrl, '/hub/magazine/poker-rooms', 'Page 43 must route to /hub/magazine/poker-rooms');
+    assert.equal(pageByNum(46)?.ctaUrl, '/hub/wire', 'Page 46 must route to /hub/wire');
+    assert.equal(pageByNum(47)?.ctaUrl, '/hub/magazine/poker-rooms', 'Page 47 must route to /hub/magazine/poker-rooms');
 
     // 6. Consumer MagazineSpreadRenderer.js layout routing & non-zero Chips formatting
     const rendererSrc = read('src/components/magazine/MagazineSpreadRenderer.js');
@@ -1728,8 +1728,8 @@ test('MAG LAW 17: competitor online-poker promos/outlets never leak into vault o
         );
     }
 
-    // Live Series Radar pp. 38-39 excludes 365-day placeholders and keeps real stops
-    const seriesHeadlines = [38, 39].flatMap((n) => (compiledManifest.pages.find((p) => p.pageNumber === n)?.items || []).map((x) => x.headline));
+    // Live Series Radar pp. 42-43 excludes 365-day placeholders and keeps real stops
+    const seriesHeadlines = [42, 43].flatMap((n) => (compiledManifest.pages.find((p) => p.pageNumber === n)?.items || []).map((x) => x.headline));
     assert.equal(seriesHeadlines.includes('2026 Year Long Placeholder Series'), false);
     assert.equal(seriesHeadlines.includes('DeepStack Extravaganza Championship'), true);
 
@@ -1905,8 +1905,8 @@ test('MAG LAW 18: computeSaddleStitchSpreads enforces exact 16.75x10.875 signatu
     assert.match(adminSrc, /printMagazinePackingLabels/);
 });
 
-// ── MAG LAW 19: 44-Page Commercial PDF Builder, Cache Invalidation & /api/news/magazine-pdf Trace Law ──
-test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x binary with SSRF protection, /api/news/magazine-pdf enforces refresh auth + published-only caching, compileMonthlyMagazineIssue invalidates stale pdf_url, and @vercel/nft traces zero pages/hub/* files', async () => {
+// ── MAG LAW 19: 48-Page Commercial PDF Builder, Cache Invalidation & /api/news/magazine-pdf Trace Law ──
+test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 48-page %PDF-1.x binary with SSRF protection, /api/news/magazine-pdf enforces refresh auth + published-only caching, compileMonthlyMagazineIssue invalidates stale pdf_url, and @vercel/nft traces zero pages/hub/* files', async () => {
     const { buildMagazineManifestFromVault, compileMonthlyMagazineIssue } = await import(
         '../src/lib/magazine/magazineCompiler.mjs'
     );
@@ -1931,7 +1931,7 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
         false
     );
 
-    // 2. Real 44-page PDF binary generation
+    // 2. Real 48-page PDF binary generation
     const manifest = buildMagazineManifestFromVault({
         issueNumber: 1,
         volumeNumber: 1,
@@ -1940,10 +1940,10 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     });
     const pdfBuf = await buildMagazineIssuePdfBuffer(manifest, { embedImages: false });
     assert.ok(Buffer.isBuffer(pdfBuf), 'PDF output must be a Node Buffer');
-    assert.ok(pdfBuf.byteLength > 25_000, `Expected substantial 44-page PDF binary, got ${pdfBuf.byteLength} bytes`);
+    assert.ok(pdfBuf.byteLength > 25_000, `Expected substantial 48-page PDF binary, got ${pdfBuf.byteLength} bytes`);
     const pdfAscii = pdfBuf.toString('latin1');
     assert.equal(pdfAscii.startsWith('%PDF-1.'), true, 'PDF buffer must start with %PDF-1. header');
-    assert.match(pdfAscii, /\/Count\s+44\b/, 'PDF page tree must declare /Count 44 pages');
+    assert.match(pdfAscii, /\/Count\s+48\b/, 'PDF page tree must declare /Count 48 pages');
 
     // 3. /api/news/magazine-pdf endpoint behavior (400 bad selector, 401 unauth refresh, 200 build+upload on published, 302 cached, no DB cache write on draft preview)
     let uploadedBytes = 0;
@@ -2073,7 +2073,9 @@ test('MAG LAW 19: buildMagazineIssuePdfBuffer generates a valid 44-page %PDF-1.x
     });
     assert.equal(pubRes.statusCode, 200);
     assert.ok(uploadedBytes > 25_000);
-    assert.equal(dbUpdatedPayload?.pdf_url, cachedPublicPdfUrl);
+    // The stored link carries a version (?v=), so a rebuilt PDF is never served from a stale browser or CDN copy.
+    assert.ok(String(dbUpdatedPayload?.pdf_url || '').startsWith(`${cachedPublicPdfUrl}?v=`), 'cached pdf_url is versioned');
+    assert.match(String(dbUpdatedPayload?.pdf_url), /\?v=\d+$/);
 
     // Subsequent published request redirects (302) to cached magazine-assets PDF URL
     const cachedRes = await callPdfApi({
@@ -2180,7 +2182,7 @@ test('MAG LAW 20: /hub/magazine/table-tent exports getServerSideProps, <=60-char
 });
 
 // ── MAG LAW 21: Interactive Flipbook Live Spot Voting, Reading Progress/Bookmarks, Instant Search, Zoom & Audio Speech Cleanup ──
-test('MAG LAW 21: MagazineSpreadRenderer + [issue].js + index.js wire live /api/news/spot-vote tallies with AbortController, localStorage reading progress & bookmarks, instant 44-page search, 135% spread zoom, and speechSynthesis cleanup on unmount', () => {
+test('MAG LAW 21: MagazineSpreadRenderer + [issue].js + index.js wire live /api/news/spot-vote tallies with AbortController, localStorage reading progress & bookmarks, instant 48-page search, 135% spread zoom, and speechSynthesis cleanup on unmount', () => {
     const rendererSrc = read('src/components/magazine/MagazineSpreadRenderer.js');
     const fnStart = rendererSrc.indexOf('export function parseLiveSpotVotePayload');
     const fnEnd = rendererSrc.indexOf('function StrategyColumnLayout');
@@ -2254,7 +2256,7 @@ test('MAG LAW 22: /api/og/magazine-card enforces Edge runtime, Satori display:fl
 });
 
 // ── MAG LAW 23: Per-Page Print QR UTMs, Venue Auto-Linking, Pro-Account Confirmation Email & Cross-Hub Showcases ──
-test('MAG LAW 23: appendMagazineQrUtm tags all 44 QR URLs without mutating ctaUrl or dropping ?pt=, resolveMatchingPokerVenueId auto-links verified venues while rejecting id=3109 & unverified self-reg, sendCardroomConfirmationEmail uses resendAccount.mjs within <=30 @vercel/nft files, and MagazineNewsstandBanner mounts on /hub/news & /poker-rooms', async () => {
+test('MAG LAW 23: appendMagazineQrUtm tags all 48 QR URLs without mutating ctaUrl or dropping ?pt=, resolveMatchingPokerVenueId auto-links verified venues while rejecting id=3109 & unverified self-reg, sendCardroomConfirmationEmail uses resendAccount.mjs within <=30 @vercel/nft files, and MagazineNewsstandBanner mounts on /hub/news & /poker-rooms', async () => {
     const { appendMagazineQrUtm, classifyClickedEmailSection } = await import(
         '../src/lib/newsletter/utmAttribution.mjs'
     );
@@ -2265,7 +2267,7 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 44 QR URLs without mutating ctaUr
         sendCardroomConfirmationEmail,
     } = await import('../pages/api/news/magazine-rooms.js');
 
-    // 1. Per-page QR UTM attribution across all 44 pages while keeping web ctaUrl clean & preserving ?pt=
+    // 1. Per-page QR UTM attribution across all 48 pages while keeping web ctaUrl clean & preserving ?pt=
     const taggedPromoQr = appendMagazineQrUtm(
         'https://smarter.poker/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450&pt=signed_token_xyz',
         { issuePeriod: '2026-11', pageNumber: 2, kind: 'house_promo_spread' }
@@ -2286,7 +2288,7 @@ test('MAG LAW 23: appendMagazineQrUtm tags all 44 QR URLs without mutating ctaUr
         issuePeriod: '2026-11',
         vaultItems: [],
     });
-    assert.equal(manifest.pages.length, 44);
+    assert.equal(manifest.pages.length, 48);
     for (const pg of manifest.pages) {
         if (pg.qrUrl) {
             assert.match(
@@ -2862,7 +2864,8 @@ test('MAG LAW 33: cover page references never break across lines and a photo cap
     const css = read('src/components/magazine/magazine-print.css');
     assert.match(renderer, /\\u00a0p\.\\u00a0\$\{l\.pageNumber\}/, 'the coverline page ref uses non-breaking spaces');
     assert.match(css, /\.spm-coverline__page \{[^}]*white-space: nowrap;/, 'the coverline page ref never wraps');
-    assert.match(renderer, /<b>Photo<\/b> \{caption\}/, 'the Photo label is followed by a space');
+    // Since pass 4 the bold label is the full credit ("Photo: PokerNews"), so the space sits between credit and caption.
+    assert.match(renderer, /\{credit && caption && normKey\(caption\) !== normKey\(page\?\.headline\) \? ' ' : null\}/, 'the capture credit is followed by a space before its caption');
     assert.match(renderer, /\{credit && caption \? ' ' : null\}/, 'a figure credit and caption are separated by a space');
 });
 
@@ -2880,7 +2883,7 @@ test('MAG LAW 34: Spot Of The Week answers read as plain English with no arrow o
 test('MAG LAW 35: a numbered coaching column prints every point and its art fills only the room left over', () => {
     const renderer = read('src/components/magazine/MagazineSpreadRenderer.js');
     const css = read('src/components/magazine/magazine-print.css');
-    assert.match(renderer, /<Figure src=\{pic\} mode=\{mode\} fill=\{allNumbered\} /, 'the coaching art is a fill figure when the column is numbered');
+    assert.match(renderer, /<Figure\s+src=\{pic\}\s+mode=\{mode\}\s+fill=\{allNumbered(?: \|\| keepCards > 0)?\}\s/, 'the coaching art is a fill figure when the column is numbered');
     assert.match(renderer, /<div className="spm-stack spm-stack--keep">/, 'the numbered points never shrink');
     assert.match(css, /\.spm-stack--keep \{\s*flex-shrink: 0;/, 'a keep stack refuses to shrink');
 });

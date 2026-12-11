@@ -28,12 +28,12 @@ test('native signup skips occupied numbers, creates dependent rows, and preserve
   assert.ok(bindir, 'PostgreSQL binaries are required, never skip this regression');
   const scratch = makeScratchDir('signup-pg-', 'AGENT_TEST_ROOT');
   const port = await reserveFreePort();
-  const args = ['-X', '-h', '127.0.0.1', '-p', String(port), '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'];
+  const args = ['-X', '-U', process.env.USER || 'runner', '-h', '127.0.0.1', '-p', String(port), '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'];
   const sql = input => execFileSync(join(bindir, 'psql'), args, { input, encoding: 'utf8', stdio: ['pipe','pipe','pipe'] }).trim();
   let started = false;
   try {
     execFileSync(join(bindir, 'initdb'), ['-D', join(scratch, 'data'), '-A', 'trust', '-U', process.env.USER || 'runner', '--no-locale'], { stdio:'pipe' });
-    execFileSync(join(bindir, 'pg_ctl'), ['-D', join(scratch, 'data'), '-l', join(scratch, 'server.log'), '-o', `-h 127.0.0.1 -k ${scratch} -p ${port}`, '-w', 'start'], { stdio:'pipe', env: postgresEnv() });
+    execFileSync(join(bindir, 'pg_ctl'), ['-D', join(scratch, 'data'), '-l', join(scratch, 'server.log'), '-o', `-h 127.0.0.1 -c unix_socket_directories= -p ${port}`, '-w', 'start'], { stdio:'pipe', env: postgresEnv() });
     started = true;
     sql(`CREATE SCHEMA auth;
       CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}');
@@ -72,6 +72,41 @@ test('native signup skips occupied numbers, creates dependent rows, and preserve
     assert.equal(sql("SELECT count(*) FROM profiles WHERE full_name='Signup Example' AND first_name='Signup' AND last_name='Example' AND access_tier='Restricted_Tier' AND is_vip=false AND vip_tier IS NULL AND vip_expires_at IS NULL AND diamonds=0 AND diamond_balance=0"), '12');
     assert.equal(sql('SELECT count(DISTINCT player_number) FROM profiles'), '13');
     assert.throws(() => sql(migration), /preimage changed/, 'replay refuses rather than silently editing another body');
+    // Exercise contemporary account creation, including the actual trigger's
+    // historical 15-character truncation and its catch-all exception handler.
+    sql(`ALTER TABLE profiles ADD COLUMN city text, ADD COLUMN state text, ADD COLUMN country text;
+      UPDATE profiles SET username = 'FixturePlayer' || player_number;
+      CREATE UNIQUE INDEX idx_profiles_username_lower ON profiles (lower(username));
+      CREATE OR REPLACE FUNCTION is_reserved_username(text) RETURNS boolean LANGUAGE sql AS 'SELECT lower($1) = ''admin''';`);
+    const locationMigration = read('supabase/migrations/20261022163125_signup_location_reaches_profiles.sql');
+    sql(locationMigration.match(/CREATE OR REPLACE FUNCTION public\.handle_new_user\(\)[\s\S]*?\$function\$;/)[0]);
+    sql(read('supabase/migrations/20261206203400_keep_selected_signup_alias.sql'));
+    const signup = (n, alias, strict) => `INSERT INTO auth.users (id,email,raw_user_meta_data) VALUES
+      ('00000000-0000-0000-0000-${String(n).padStart(12, '0')}','alias${n}@example.invalid',
+      '${JSON.stringify({ poker_alias: alias, ...(strict ? { signup_exact_alias: true } : {}) })}');`;
+    const long = 'RiverPokerPlayer_201';
+    assert.equal(long.length, 20);
+    sql(signup(31, long, true));
+    sql(signup(32, 'RiverPokerPlayer_202', true)); // Identical first 15 characters.
+    assert.equal(sql("SELECT username FROM profiles WHERE email='alias31@example.invalid'"), long);
+    assert.throws(() => sql(signup(33, long.toUpperCase(), true)), /duplicate key/);
+    assert.throws(() => sql(signup(34, 'ADMIN', true)), /Invalid Poker Alias/);
+    assert.throws(() => sql(signup(35, 'a', true)), /Invalid Poker Alias/);
+    assert.equal(sql("SELECT count(*) FROM auth.users WHERE email IN ('alias33@example.invalid','alias34@example.invalid','alias35@example.invalid')"), '0', 'failed aliases cannot create a partial auth account');
+    const contenders = await Promise.all([37, 38].map(n => new Promise((resolve, reject) => {
+      const child = spawn(join(bindir, 'psql'), args, { stdio: ['pipe', 'ignore', 'pipe'] });
+      let error = '';
+      child.stderr.on('data', chunk => { error += chunk; });
+      child.on('error', reject);
+      child.on('close', code => resolve({ code, error }));
+      child.stdin.end(signup(n, n === 37 ? 'Race_Name' : 'rACE_nAME', true));
+    })));
+    assert.equal(contenders.filter(x => x.code === 0).length, 1, 'only one simultaneous signup can own a handle');
+    assert.match(contenders.find(x => x.code !== 0).error, /duplicate key/);
+    assert.equal(sql("SELECT count(*) FROM auth.users WHERE email IN ('alias37@example.invalid','alias38@example.invalid')"), '1');
+    sql(signup(36, 'AnotherLongExample19', false));
+    assert.equal(sql("SELECT length(username) FROM profiles WHERE email='alias36@example.invalid'"), '15', 'other signup clients retain their existing behavior');
+
   } finally {
     if (started) execFileSync(join(bindir,'pg_ctl'), ['-D',join(scratch,'data'),'-m','immediate','-w','stop'], {stdio:'pipe'});
     rmSync(scratch,{recursive:true,force:true});

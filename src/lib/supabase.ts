@@ -61,6 +61,13 @@ function getSupabase() {
                const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
                if (url.startsWith(`${safeUrl.replace(/\/+$/, '')}/auth/v1/`)) {
                   const { fetchAuthWithDeadline } = await import('./authFetchDeadline');
+                  // A full-page email signup keeps the SDK's original PKCE challenge, session
+                  // parser, and retry path. Its own origin supplies the signed referral binding.
+                  if (typeof window !== 'undefined' && window.location.pathname.replace(/\/$/, '') === '/auth/signup'
+                     && init?.method === 'POST' && new URL(url).pathname === '/auth/v1/signup'
+                     && typeof init.body === 'string' && Boolean(JSON.parse(init.body)?.data?.signup_referral_expected)) {
+                     return fetchAuthWithDeadline('/api/auth/signup-email' + new URL(url).search, { ...init, credentials: 'same-origin' });
+                  }
                   return fetchAuthWithDeadline(input, init);
                }
                return fetch(input, init);

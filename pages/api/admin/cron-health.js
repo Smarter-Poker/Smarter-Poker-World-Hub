@@ -6,6 +6,7 @@
  * execution timestamps in the cron_health_log table.
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient as supabaseServerClient } from '../../../src/lib/supabaseServerClient';
 import { rateLimit as apiRateLimit } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -125,7 +126,7 @@ function getStatus(lastRun, intervalMin, hasTelemetry, isRemote = false) {
     return { status: 'STALE', healthy: false, minutesAgo: Math.round(ago) };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
 
     if (req.method !== 'GET') {
@@ -234,3 +235,5 @@ export default async function handler(req, res) {
     }
   }
 }
+
+export default withAdminSecondFactor(handler);

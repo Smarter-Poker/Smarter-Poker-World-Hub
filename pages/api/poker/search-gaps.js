@@ -11,11 +11,15 @@
  * Staff read the totals at /hub/admin/pnm-search-gaps.
  */
 import { createClient } from '@supabase/supabase-js';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeSearchGap } from '../../../src/lib/poker-near-me/discoverySearch.mjs';
 
 export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
+
+// One address may record this many no-result searches per window.
+export const SEARCH_GAP_MAX_PER_WINDOW = 20;
+export const SEARCH_GAP_WINDOW_SECONDS = 600;
 
 let client = null;
 function serviceClient() {
@@ -38,6 +42,14 @@ export default async function handler(req, res) {
   if (!record) return res.status(400).json({ success: false, error: 'A search query or filter is required' });
   const sb = serviceClient();
   if (!sb) return res.status(503).json({ success: false, error: 'Search demand recording unavailable' });
+  // This write takes signed-out callers. The in-memory limiter above is per
+  // serverless instance, so the durable counter decides whether the row is
+  // written. Over the cap, or with the counter unreachable, nothing is
+  // recorded and the page is told so without an error (2026-12-10, WH-D6).
+  const callerKey = durableCallerKey(req);
+  const counted = callerKey
+    && await durableRateLimitAllows(sb, { key: `pnm-search-gap:${callerKey}`, max: SEARCH_GAP_MAX_PER_WINDOW, windowSeconds: SEARCH_GAP_WINDOW_SECONDS });
+  if (!counted) return res.status(202).json({ success: true, recorded: false });
   try {
     const { data, error } = await sb.rpc('pnm_record_search_gap', {
       p_surface: record.surface,

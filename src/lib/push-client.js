@@ -530,14 +530,22 @@ export async function disablePush() {
  *
  * The test is a tap, so it is consent: it first runs a full enablePush() on
  * this device, which heals an expired or rotated subscription, then names this
- * device's endpoint so the server can say whether THIS device was reached.
+ * device's endpoint so the server can report this device's enrollment and
+ * recent provider acceptance separately from other devices on the account.
  */
 export async function sendTestPush() {
+    // Self-test delivery is unconfirmed even if a provider accepts the request
+    // or this endpoint has acknowledged a different notification before it.
+    const unconfirmed = {
+        providerAccepted: false, queued: false, deviceReceiptUnknown: true, presentationUnknown: true,
+        thisDeviceEnrolled: null, thisDeviceProviderAcceptedRecently: null,
+        deviceStatusUnknown: true, lastDeviceReceiptAt: null,
+    };
     let endpoint = null;
     if (isWebPushSupported() && notificationPermission() !== 'denied' && !isOptedOut()) {
         const enrolled = await enablePush();
         if (!enrolled.ok) {
-            return { ok: false, sent: 0, thisDevice: false, error: enrolled.error || 'This device could not be enrolled for notifications.' };
+            return { ...unconfirmed, ok: false, sent: 0, thisDevice: false, error: enrolled.error || 'This device could not be enrolled for notifications.' };
         }
         endpoint = enrolled.endpoint || null;
     }
@@ -552,8 +560,20 @@ export async function sendTestPush() {
             'Test push'
         );
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) return { ok: false, error: json?.error || `Test failed (${res.status})` };
+        if (!res.ok) return { ...unconfirmed, ok: false, error: json?.error || `Test failed (${res.status})` };
         return {
+            ...unconfirmed,
+            // Older APIs exposed provider acceptance as ok. Neither form
+            // confirms device display, banners or sound.
+            providerAccepted: json.providerAccepted === true || (json.providerAccepted === undefined && json.ok === true),
+            queued: json.queued === true,
+            thisDeviceEnrolled: typeof json.thisDeviceEnrolled === 'boolean' ? json.thisDeviceEnrolled : null,
+            thisDeviceProviderAcceptedRecently: typeof json.thisDeviceProviderAcceptedRecently === 'boolean' ? json.thisDeviceProviderAcceptedRecently : null,
+            deviceStatusUnknown: json.deviceStatusUnknown !== false,
+            lastDeviceReceiptAt: typeof json.lastDeviceReceiptAt === 'string' ? json.lastDeviceReceiptAt : null,
+            reason: json.reason,
+            // Deprecated compatibility fields; the settings UI uses the
+            // explicit transport/enrollment states above, not display success.
             ok: json.ok === true && (endpoint ? json.thisDevice === true : true),
             sent: json.sent || 0,
             thisDevice: json.thisDevice === true,
@@ -563,7 +583,7 @@ export async function sendTestPush() {
                 : (json.hint || json.reason),
         };
     } catch (e) {
-        return { ok: false, error: e?.message || 'Test push failed.' };
+        return { ...unconfirmed, ok: false, error: e?.message || 'Test push failed.' };
     }
 }
 
@@ -588,6 +608,31 @@ export async function thisDeviceServerEnrolled(supabaseClient) {
     }
 }
 
+/**
+ * Did THIS account's enrollment on THIS device stop because the platform
+ * retired it (endpoint expired, or pushes accepted but never displayed), not
+ * because the person turned it off? Reads only the newest row for this
+ * device through RLS ("user reads own push subs"). null = could not tell.
+ */
+export async function deviceEnrollmentStopped(supabaseClient, userId) {
+    if (!supabaseClient || !userId) return null;
+    const id = deviceId();
+    if (!id) return null;
+    try {
+        const { data, error } = await supabaseClient
+            .from('push_subscriptions').select('is_active, last_failure_reason, updated_at')
+            .eq('user_id', userId).eq('device_id', id)
+            .order('updated_at', { ascending: false }).limit(1);
+        if (error || !Array.isArray(data)) return null;
+        const row = data[0];
+        if (!row || row.is_active === true) return false;
+        const { isSystemRetirement } = await import('./push/subscription-repair.mjs');
+        return Boolean(isSystemRetirement(row.last_failure_reason));
+    } catch {
+        return null;
+    }
+}
+
 /** Is this specific device currently subscribed? */
 export async function hasLocalSubscription() {
     if (!isWebPushSupported()) return false;
@@ -600,4 +645,4 @@ export async function hasLocalSubscription() {
     }
 }
 
-export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, thisDeviceServerEnrolled };
+export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, thisDeviceServerEnrolled, deviceEnrollmentStopped };

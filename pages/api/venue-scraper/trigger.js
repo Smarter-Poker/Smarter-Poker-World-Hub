@@ -11,7 +11,7 @@
  *
  * Called by GitHub Actions every 3 days (Mon/Thu midnight EST)
  *
- * Auth: ?key=VENUE_SCRAPER_SECRET
+ * Auth: header x-venue-scraper-key: VENUE_SCRAPER_SECRET (header only since 2026-12-08)
  *
  * Manus prompts carry a short-lived, batch-scoped HMAC token (never the raw
  * shared secret) for the receive endpoint. Optional cursor params —
@@ -19,7 +19,7 @@
  * invocations; the response returns next_offset when more tasks remain.
  */
 
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import allVenuesData from '../../../public/data/poker-venue-directory-snapshot.json';
@@ -72,15 +72,24 @@ function mintBatchToken(batchId) {
     return `${payload}.${signature}`;
 }
 
+function scraperKeyMatches(provided, expected) {
+    if (typeof provided !== 'string' || typeof expected !== 'string' || !expected) return false;
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export default async function handler(req, res) {
     try {
         if (req.method !== 'GET' && req.method !== 'POST') {
             return res.status(405).json({ error: 'GET or POST only' });
         }
 
-        // Auth
-        const secretKey = req.query.key || req.headers['x-venue-scraper-key'];
-        if (!secretKey || !VENUE_SCRAPER_SECRET || secretKey !== VENUE_SCRAPER_SECRET) {
+        // Auth. Header only, compared in constant time (2026-12-08, review
+        // F6.9): `?key=` wrote the long-lived secret into Vercel, CDN and
+        // proxy access logs. The one caller, .github/workflows/venue-scraper.yml,
+        // already sends x-venue-scraper-key. An unset secret refuses everyone.
+        if (!scraperKeyMatches(req.headers['x-venue-scraper-key'], VENUE_SCRAPER_SECRET)) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
 

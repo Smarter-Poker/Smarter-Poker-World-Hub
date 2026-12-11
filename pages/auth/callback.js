@@ -42,7 +42,9 @@ import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs'
 import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.mjs';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
-import { defaultSignupNext } from '../../src/lib/signupExperience.mjs';
+import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
+import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
+import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
     cleanPromoTokenShape,
     readPendingPromoSignupToken,
@@ -438,14 +440,15 @@ export default function AuthCallback() {
                 // code in signup.js): src/lib/pendingSignupCodes.mjs. Started
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
+                const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
-                        userId: user.id,
+                        userId: user.id, skipReferral: bridgeSignup,
                     }).catch(() => null)
                     : Promise.resolve(null);
                 const growthDone = session?.access_token
-                    ? redeemGrowthOffers({ accessToken: session.access_token }).catch(() => null)
+                    ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
 
                 // ── 6.6 Claim the club invite this account came from ──
@@ -472,7 +475,7 @@ export default function AuthCallback() {
                     // The signup invite (metadata) belongs to a young account
                     // only; an older account claims what this browser holds now,
                     // so a new invite it just opened is never shadowed.
-                    const pending = readPendingInvite();
+                    const pending = bridgeSignup ? null : readPendingInvite();
                     const invite = youngAccount && metaCode
                         ? { code: metaCode, firstSeen: Number.isFinite(metaSeen) ? metaSeen : Date.now() }
                         : pending;
@@ -547,15 +550,37 @@ export default function AuthCallback() {
                 // invite and no explicit next, continues to training. The typeof
                 // checks keep an isolated snippet on /hub when the helpers are
                 // not in scope.
+                // A brand-new account (created in the last half hour) with no
+                // referral flow starts the Poker Academy (2026-12-10); a
+                // returning player still lands on /hub.
+                const brandNewAcademyStart = typeof isBrandNewAccount === 'function'
+                    && typeof signupCameFromReferral === 'function'
+                    && isBrandNewAccount(user)
+                    && !signupCameFromReferral({
+                        signals: [router.query.signup_referral, user.app_metadata?.signup_referral?.code],
+                        metadata: user.user_metadata,
+                    });
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
+                    // A brand-new, unreferred account whose first touch was a
+                    // paid training or learn campaign starts the Academy
+                    // (2026-12-11), ahead of the Training hub rule below.
+                    || ((typeof brandNewAcademyStart !== 'undefined' && brandNewAcademyStart
+                        && typeof firstTouchIsPaidTraining === 'function'
+                        && typeof firstTouchMetadata === 'function'
+                        && firstTouchIsPaidTraining(firstTouchMetadata()))
+                        ? ACADEMY_SIGNUP_NEXT
+                        : null)
                     || ((typeof defaultSignupNext === 'function'
                         && defaultSignupNext({
                             firstTouch: typeof firstTouchMetadata === 'function' ? firstTouchMetadata() : null,
+                            referral: true,
                         }) === '/hub/training')
                         ? '/hub/training'
-                        : '/hub');
+                        : null)
+                    || ((typeof brandNewAcademyStart !== 'undefined' && brandNewAcademyStart) ? ACADEMY_SIGNUP_NEXT : null)
+                    || '/hub';
                 const canForwardNext = destination !== '/hub' && (
                     typeof isSafeRelativePath === 'function'
                         ? isSafeRelativePath(destination)
@@ -578,6 +603,28 @@ export default function AuthCallback() {
                 } catch (_ssErr) { /* ignore */ }
 
                 setStatus('Redirecting…');
+                // Only a new Signup request can begin enrollment. An account that left
+                // Step 2 may resume on its next provider sign-in with the original destination.
+                const pendingSignup = user.app_metadata?.signup_profile_details_pending === true;
+                if ((pendingSignup || (router.query.signup_profile === '1' && isNewSocialSignup(user)))
+                    && user.app_metadata?.signup_profile_details_completed !== true) {
+                    const savedNext = user.app_metadata?.signup_profile_next;
+                    const next = pendingSignup && isSafeRelativePath(savedNext) ? savedNext : dest;
+                    if (!pendingSignup) {
+                        // The form retries this same idempotent begin if the network drops here.
+                        try {
+                            await fetch('/api/profile/signup-details', { method: 'POST',
+                                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                                body: JSON.stringify({ action: 'begin', accountId: user.id, next, referralExpected: router.query.signup_referral || null }),
+                            });
+                        } catch { /* Continue to Profile Details for a visible retry. */ }
+                    }
+                    const params = new URLSearchParams({ profile: 'social', next });
+                    const expectedReferral = user.app_metadata?.signup_referral?.code || router.query.signup_referral;
+                    if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
+                    await router.replace(`/auth/signup?${params}`);
+                    return;
+                }
                 if (safeClubArenaPath(dest)) window.location.replace(dest);
                 else router.replace(dest);
             } catch (err) {

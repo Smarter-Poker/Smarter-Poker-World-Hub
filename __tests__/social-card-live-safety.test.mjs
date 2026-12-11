@@ -134,7 +134,7 @@ test('recent hand import starts from the indexed own-facts window and bounds the
     'played_at', { ascending: false },
   ]);
   assert.equal(calls.find((call) => call[0] === 'ca_hand_facts' && call[1] === 'limit')[2], 8);
-  assert.deepEqual(calls.find((call) => call[0] === 'hand_history' && call[1] === 'in').slice(2), [
+  assert.deepEqual(calls.find((call) => call[0] === 'hand_history_for_viewer' && call[1] === 'in').slice(2), [
     'id', [newest, rejected, oldest],
   ]);
   assert.doesNotMatch(JSON.stringify(result), /attacker|55555555/);

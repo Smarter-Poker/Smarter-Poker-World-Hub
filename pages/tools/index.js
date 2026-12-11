@@ -826,7 +826,7 @@ function PokerToolsDirectoryPage() {
                     <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', padding: '4px 9px', borderRadius: 0, background: '#1e293b', color: '#38bdf8' }}>
                       {tool.badge}
                     </span>
-                    <a href={tool.mdHref} style={{ fontSize: 12, color: '#64748b', textDecoration: 'none' }}>
+                    <a href={tool.mdHref} rel="nofollow" style={{ fontSize: 12, color: '#64748b', textDecoration: 'none' }}>
                       Markdown API
                     </a>
                   </div>

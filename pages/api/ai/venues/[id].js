@@ -1,10 +1,18 @@
+import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
+import { redactPublicVenue } from '../../../../src/lib/poker-near-me/publicVenuePrivacy.mjs';
 
 /**
  * Public AI Agent Venue Detail API
  * GET /api/ai/venues/[id]
  *
  * Detailed venue retrieval for AI agents and chat assistants.
+ *
+ * [2026-12-10] The row goes through redactPublicVenue before it is returned:
+ * this service-role read published the street address and phone of an
+ * unverified self-registered listing, which publicVenuePrivacy.mjs withholds
+ * on every other public venue surface. source and data_quality are selected
+ * only to decide that.
  */
 let _supabase = null;
 function getSupabase() {
@@ -17,6 +25,8 @@ function getSupabase() {
 }
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
@@ -34,7 +44,7 @@ export default async function handler(req, res) {
     const isNumeric = /^\d+$/.test(String(id).trim());
     let query = getSupabase()
       .from('poker_venues')
-      .select('id, name, venue_type, city, state, address, phone, poker_tables, about, website, logo_url');
+      .select('id, name, venue_type, city, state, address, phone, poker_tables, about, website, logo_url, source, data_quality');
 
     if (isNumeric) {
       query = query.eq('id', parseInt(id, 10));
@@ -42,15 +52,16 @@ export default async function handler(req, res) {
       query = query.eq('id', String(id).trim());
     }
 
-    const { data, error } = await query.maybeSingle();
+    const { data: row, error } = await query.maybeSingle();
 
     if (error) {
-      return res.status(500).json({ success: false, error: error.message });
+      return res.status(500).json({ success: false, error: 'Venue lookup is unavailable' });
     }
 
-    if (!data) {
+    if (!row) {
       return res.status(404).json({ success: false, error: 'Venue not found' });
     }
+    const data = redactPublicVenue(row);
 
     const vid = String(data.id);
     const tables = data.poker_tables != null ? data.poker_tables : null;
@@ -82,7 +93,7 @@ export default async function handler(req, res) {
       success: true,
       data: venue,
     });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch (_err) {
+    return res.status(500).json({ success: false, error: 'Venue lookup is unavailable' });
   }
 }

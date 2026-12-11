@@ -223,7 +223,10 @@ test('approved lobby keeps chrome controls, readable mobile text, and native acc
   assert.match(worldCss, /:where\(\.sp-card, \.sp-card-sm, \.sp-card-lg, article, fieldset\):not\([^)]*\.sp-arena-lobby-shell \*\)/);
   assert.match(worldCss, /:where\(input, textarea, select\):not\([^)]*\.sp-arena-lobby-shell \*\)/);
   assert.match(css, /\.jarvisPortrait img\s*\{[^}]*max-width:\s*none !important/);
-  assert.match(hub, /rel="preload"[\s\S]{0,200}approved-chrome\/640\/mtt-001\.avif/);
+  const finder = read('src/components/training/TrainingFinderHome.js');
+  const hero = finder.match(/<img[^>]+className=\{styles\.heroArt\}[^>]+src="([^"]+)"/s)?.[1];
+  assert.ok(hero, 'the approved finder hero renders a real image');
+  assert.ok(hub.includes('rel="preload" as="image" href="' + hero + '"'), 'preload the above-the-fold artwork');
   assert.equal(fs.existsSync(path.join(ROOT, 'public/__training_review_c868.html')), false);
 });
 

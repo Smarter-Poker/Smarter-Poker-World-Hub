@@ -549,9 +549,54 @@ export default function ClubPage() {
     if (!cmdVenueId) return;
 
     let timer = null;
+    let dirtyWhileHidden = false;
     const schedule = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        return;
+      }
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { refetchLiveData(); }, 600);
+      timer = setTimeout(() => {
+        timer = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
+        refetchLiveData();
+      }, 600);
+    };
+    let hiddenAt = 0;
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyWhileHidden || wasAway) {
+        dirtyWhileHidden = false;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyWhileHidden = false;
+        hiddenAt = 0;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        refetchLiveData();
+      }
     };
 
     const channel = supabase
@@ -582,11 +627,29 @@ export default function ClubPage() {
       }, schedule)
       .subscribe();
 
-    // Fallback polling every 30s for live data freshness
-    const pollInterval = setInterval(refetchLiveData, 30000);
+    // Fallback polling every 30s for live data freshness (paused while hidden)
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        return;
+      }
+      refetchLiveData();
+    }, 30000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
 
     return () => {
       if (timer) clearTimeout(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
+      }
       supabase.removeChannel(channel);
       clearInterval(pollInterval);
     };

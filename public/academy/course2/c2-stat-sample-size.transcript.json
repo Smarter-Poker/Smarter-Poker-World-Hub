@@ -1,0 +1,21 @@
+{
+  "slug": "c2-stat-sample-size",
+  "lessonId": "lesson-c2-b-4",
+  "title": {
+    "en": "How Many Hands A Stat Needs",
+    "es": "Cuántas Manos Necesita Una Estadística"
+  },
+  "seconds": 30,
+  "en": [
+    "The Gap Between VPIP And PFR Matters: 45% And 5% Calls Far More Than It Raises.",
+    "After 50 Hands, A 30% VPIP Could Be 12.7 Points Off. After 500, About 4.",
+    "A 3-Bet Percentage Needs Many More Hands: ±9.7 After 30 Chances, ±3.1 After 300.",
+    "Write Notes That Record What Happened, Where And At What Size."
+  ],
+  "es": [
+    "La diferencia entre VPIP y PFR importa: 45% y 5% paga mucho más de lo que sube.",
+    "Tras 50 manos, un VPIP del 30% puede desviarse 12.7 puntos. Tras 500, unos 4.",
+    "El porcentaje de 3-bet necesita muchas más manos: ±9.7 tras 30 ocasiones, ±3.1 tras 300.",
+    "Escribe notas que registren qué pasó, dónde y con qué tamaño."
+  ]
+}

@@ -44,14 +44,20 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     withTiming(res);
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
 
     if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const supabase = getSupabase();
-    const { user, error: authErr } = await getServerUserWithFallback(req, supabase);
+    const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
     if (!user) {
       if (authErr === 'No token') {
         return res.status(401).json({ success: false, error: 'Auth required' });
@@ -59,21 +65,19 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=60');
-    res.setHeader('Vary', 'Authorization');
-
     const { data, error } = await supabase.rpc('rpc_training_weekly_stats', {
       p_user_id: user.id,
     });
 
     if (error) {
-      reportApiError(error, { route: 'training/weekly-stats', userId: user.id });
-      return res.status(500).json({ success: false, error: error.message });
+      reportApiError(error, req);
+      return res.status(503).json({ success: false, error: 'Weekly stats are temporarily unavailable' });
     }
 
+    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=60');
     return res.status(200).json({ success: true, stats: data });
   } catch (err) {
-    reportApiError(err, { route: 'training/weekly-stats' });
-    return res.status(500).json({ success: false, error: err.message });
+    reportApiError(err, req);
+    return res.status(500).json({ success: false, error: 'Internal server error' });
   }
 }

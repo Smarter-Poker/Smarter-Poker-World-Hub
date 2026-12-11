@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import test, { after } from 'node:test';
+import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { resolvePresetForGame, resolveArenaPresetForGame } from '../src/lib/training/trainingPresets.mjs';
+import { normalizeTrainingSessionConfig } from '../src/lib/training/sessionConfigContract.mjs';
+import { isStandalonePsychologyQuestion } from '../src/lib/training/cacheContract.mjs';
+import { APPROVED_TRAINING_QUESTION_REVIEWS } from '../src/lib/training/approvedQuestionReviews.mjs';
+import * as runtimeGate from '../src/lib/training/questionReviewGate.mjs';
+import * as runtimeReceipts from '../src/lib/training/gradingReceipt.mjs';
+import * as runtimeAttempts from '../src/lib/training/trainingAttemptDelivery.mjs';
+import { buildTrainingCacheRow, cacheQuestionFromRow } from '../src/lib/training/cacheTruthPersistence.mjs';
+import { stablePolicyJson } from '../src/lib/training/solverPolicyContract.js';
+
+// Load the real review/receipt/attempt modules before the maintained handler
+// harness installs its explicitly isolated historical-fixture import hook.
+const { createInMemorySupabase, createEditorialReviewTestServices, invokeBatchPreload, invokeGetQuestion } =
+  await import('../tests/helpers/trainingBatchPreloadHarness.mjs');
+const editorialServices = await createEditorialReviewTestServices(APPROVED_TRAINING_QUESTION_REVIEWS);
+const packets = JSON.parse(fs.readFileSync(new URL('../docs/training/reviews/2026-12-09-cooler-cage.json', import.meta.url))).packets;
+const rows = packets.map(({ question, review }, index) => {
+  runtimeGate.assertTrainingQuestionReviewed(question);
+  const row = buildTrainingCacheRow({
+    question: structuredClone(question), questionId: question.id, gameId: 'psy-003',
+    questionKind: 'SCENARIO', gameType: 'cash', level: 1,
+    id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, '0')}`,
+    generatedAt: '2026-12-09T19:47:49.760Z',
+  });
+  // This is the actual PostgreSQL checksum recorded in the maintained review
+  // packet, never a newly minted approval or test-only editorial ledger.
+  row.policy_checksum = review.evidence.policyChecksum;
+  runtimeGate.assertTrainingQuestionReviewed(cacheQuestionFromRow(row));
+  return row;
+});
+assert.equal(rows.length, 20);
+const sourceRows = new Map(rows.map(row => [row.question_id, row]));
+const secret = randomBytes(32).toString('hex');
+const userId = '22222222-2222-4222-8222-222222222222';
+const priorFetch = globalThis.fetch;
+let networkAttempts = 0;
+globalThis.fetch = async () => { networkAttempts += 1; throw new Error('No network in concept delivery regression'); };
+after(() => { globalThis.fetch = priorFetch; assert.equal(networkAttempts, 0); });
+
+function database(seed = rows) {
+  const db = createInMemorySupabase({ tables: { training_question_cache: seed } });
+  const originalRpc = db.rpc.bind(db);
+  db.attemptStarts = [];
+  db.rpc = (name, params) => {
+    if (name === 'fn_start_training_attempt_v2') db.attemptStarts.push(structuredClone(params));
+    return originalRpc(name, params);
+  };
+  const originalFrom = db.from.bind(db);
+  db.from = table => {
+    const query = originalFrom(table);
+    if (table !== 'training_question_cache') return query;
+    const upsert = query.upsert.bind(query), then = query.then.bind(query);
+    let proposed = null;
+    query.upsert = (value, options) => {
+      proposed = Array.isArray(value) ? value : [value];
+      for (const row of proposed) {
+        assert.equal(stablePolicyJson(row.canonical_policy), stablePolicyJson(sourceRows.get(row.question_id)?.canonical_policy));
+      }
+      return upsert(value, options);
+    };
+    query.then = (resolve, reject) => then(result => {
+      if (proposed && !result.error) {
+        // Model only the PG jsonb checksum boundary after proving unchanged
+        // installed policy. The real review and signing checks stay enabled.
+        for (const row of proposed) {
+          db.tables.get(table).find(item => item.question_id === row.question_id).policy_checksum = sourceRows.get(row.question_id).policy_checksum;
+        }
+        const checksum = row => row && ({ ...row, policy_checksum: sourceRows.get(row.question_id).policy_checksum });
+        result.data = Array.isArray(result.data) ? result.data.map(checksum) : checksum(result.data);
+      }
+      return resolve ? resolve(result) : result;
+    }, reject);
+    return query;
+  };
+  return db;
+}
+
+function browserQuery(preset = resolvePresetForGame('psy-003')) {
+  const config = normalizeTrainingSessionConfig({ ...preset, configType: 'catalog-preset' });
+  return {
+    gameId: 'psy-003', level: '1', count: '20', handOrdinal: '1',
+    gameMode: config.gameMode, handSelection: config.handSelection, difficulty: config.difficultyMode,
+    ...(config.heroPosition ? { targetPositions: config.heroPosition } : {}),
+    ...(config.variant ? { variant: config.variant } : {}),
+    ...(config.bettingStructure ? { bettingStructure: config.bettingStructure } : {}),
+    ...(config.format ? { format: config.format } : {}),
+  };
+}
+
+const routes = [['batch-preload', invokeBatchPreload, 20], ['get-question', invokeGetQuestion, 1]];
+for (const [route, invoke, count] of routes) {
+  for (const legacyDefaults of [true, false]) test(`${route}: ${legacyDefaults ? 'historical' : 'current'} browser defaults preserve the signed concept`, async () => {
+    const query = browserQuery(legacyDefaults ? resolvePresetForGame('psy-003') : resolveArenaPresetForGame('psy-003'));
+    if (legacyDefaults) assert.deepEqual({ variant: query.variant, position: query.targetPositions, format: query.format },
+      { variant: 'nlh', position: 'BTN', format: 'cash' });
+    else for (const field of ['variant', 'format', 'bettingStructure', 'targetPositions', 'targetStreet']) assert.equal(query[field], undefined);
+    const db = database();
+    const { response, serverLog } = await invoke({ db, query, authUserId: userId, editorialServices,
+      env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
+    assert.equal(response.statusCode, 200, JSON.stringify({ body: response.body, serverLog }));
+    const delivered = response.body.questions || [response.body.question];
+    assert.equal(delivered.length, count);
+    assert.equal(response.body.targetHands, 20);
+    assert.equal(db.attemptStarts.length, 1);
+    const selection = {
+      gameMode: 'full', handSelection: 'all', targetStreet: null,
+      ...(legacyDefaults ? { variant: 'nlh', bettingStructure: 'no_limit', format: 'cash' } : {}),
+      ...(legacyDefaults && route === 'get-question' ? { targetPositions: ['BTN'] } : {}),
+    };
+    assert.equal(db.attemptStarts[0].p_config_hash, runtimeAttempts.trainingAttemptConfigHash({
+      ...selection, gameId: 'psy-003', level: 1, sessionKind: 'campaign', difficultyMode: 'grouped', targetHands: 20,
+    }));
+    if (count === 20) assert.deepEqual(delivered.map(q => q.id).sort(), [...sourceRows.keys()].sort());
+    for (const question of delivered) {
+      const canonical = cacheQuestionFromRow(sourceRows.get(question.id));
+      runtimeGate.assertTrainingQuestionReviewed(canonical);
+      const verified = runtimeReceipts.verifyTrainingGradingReceipt(question._gradingContext.receipt, {
+        userId, canonicalQuestion: canonical, secret,
+      });
+      assert.equal(verified.payload.questionId, question.id);
+      assert.equal(question.question, canonical.question);
+      assert.equal(question.options.length, 4);
+      assert.deepEqual(question.options.map(({ id, text }) => ({ id, text })), canonical.options.map(({ id, text }) => ({ id, text })));
+      assert.equal(question.correctAnswer, undefined);
+      assert.equal(question.solverPolicy, undefined);
+      for (const field of ['heroCards', 'boardCards', 'variant', 'format', 'bettingStructure']) assert.equal(question[field], undefined, field);
+      for (const field of ['heroPosition', 'villainPosition', 'heroStack', 'villainStack', 'variant', 'format', 'bettingStructure', 'brainEvaluation']) {
+        assert.equal(question.scenario[field], undefined, field);
+      }
+    }
+    for (const snapshot of db.tables.get('training_question_snapshots') || []) {
+      assert.equal(runtimeAttempts.trainingQuestionSnapshotMatchesIdentity(snapshot, { gameId: 'psy-003', level: 1 }), true);
+      runtimeGate.assertTrainingQuestionReviewed(snapshot.question_data);
+    }
+    if (route === 'batch-preload') {
+      const recovered = await invoke({ db, authUserId: userId, editorialServices,
+        query: { ...query, count: '1', handOrdinalStart: '1', sessionId: response.body.sessionId },
+        env: { TRAINING_GRADING_RECEIPT_SECRET: secret } });
+      assert.equal(recovered.response.statusCode, 200, JSON.stringify(recovered.response.body));
+      assert.equal(recovered.response.body.questions.length, 1);
+      const first = delivered[0], restored = recovered.response.body.questions[0];
+      const publicContent = ({ _gradingContext, ...content }) => content;
+      assert.deepEqual(publicContent(restored), publicContent(first));
+      assert.equal(restored._gradingContext.snapshotKey, first._gradingContext.snapshotKey);
+      assert.equal(db.attemptStarts[1].p_config_hash, db.attemptStarts[0].p_config_hash);
+      runtimeReceipts.verifyTrainingGradingReceipt(restored._gradingContext.receipt, {
+        userId, canonicalQuestion: cacheQuestionFromRow(sourceRows.get(restored.id)), secret,
+      });
+    }
+  });
+}
+
+test('catalog mental-game launch omits hand defaults while explicit and hand-game configurations retain them', () => {
+  for (const game of ['psy-003', 'psy-005']) {
+    const preset = resolveArenaPresetForGame(game);
+    for (const field of ['variant', 'format', 'bettingStructure', 'heroPosition', 'villainPosition', 'stackDepthBb', 'tableSize', 'blindsLabel', 'targetStreet']) {
+      assert.equal(preset[field], undefined, field);
+    }
+    const normalized = normalizeTrainingSessionConfig(preset);
+    assert.equal(normalized.variant, null);
+    assert.equal(normalized.targetStreet, null);
+    assert.equal(normalized.heroPosition, undefined);
+    const explicit = normalizeTrainingSessionConfig({ ...preset, variant: 'plo4', bettingStructure: 'pot_limit',
+      format: 'mtt', heroPosition: 'CO', gameMode: 'street', targetStreet: 'turn' });
+    assert.equal(explicit.variant, 'plo4');
+    assert.equal(explicit.heroPosition, 'CO');
+    assert.equal(explicit.targetStreet, 'turn');
+  }
+  for (const game of ['cash-001', 'mtt-001', 'spins-004']) {
+    assert.deepEqual(resolveArenaPresetForGame(game), resolvePresetForGame(game));
+  }
+  const arena = fs.readFileSync(new URL('../pages/hub/training/arena/[gameId].js', import.meta.url), 'utf8');
+  assert.match(arena, /\.\.\.resolveArenaPresetForGame\(game\),\s*\.\.\.customLaunch\.config/);
+  const scripts = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
+  assert.equal(scripts['test:training:phase6-authority'].split(/\s+/).includes('__tests__/training-standalone-concept-delivery.test.mjs'), true,
+    'The required authority suite must retain the installed-concept browser-default regression.');
+});
+
+test('only source-classified standalone psychology can avoid a fabricated hand requirement', () => {
+  const question = structuredClone(packets[0].question);
+  const game = { sourceOfTruth: 'SCENARIO' };
+  assert.equal(isStandalonePsychologyQuestion(question, game), true);
+  assert.equal(isStandalonePsychologyQuestion(question, { sourceOfTruth: 'PioSOLVER' }), false);
+  assert.equal(isStandalonePsychologyQuestion(question, { sourceOfTruth: 'ICMIZER' }), false);
+  for (const mutate of [
+    q => { q.source = 'CURATED_SCENARIO'; }, q => { q.gameId = 'cash-001'; },
+    q => { q.sourceClassification = 'SOLVER_EXACT'; }, q => { q.solverPolicy.kind = 'exact'; },
+    q => { q.heroCards = ['As']; }, q => { q.boardCards = ['2s']; },
+    q => { q.scenario.heroCards = ['As', 'Kd']; }, q => { q.scenario.heroPosition = 'BTN'; },
+    q => { q.scenario.heroStack = 100; }, q => { q.scenario.potSize = 6; },
+    q => { q.scenario.street = 'flop'; }, q => { q.scenario.isActionDrill = true; },
+    q => { q.scenario.isSyncedHandDrill = true; }, q => { q.handData = {}; },
+    q => { q.solverPolicy.key.holding = ['As', 'Kd']; },
+    q => { q.solverPolicy.key.stackVector[0].stackChips = 10000; },
+    q => { q.solverPolicy.key.blinds.bigBlind = 100; },
+    q => { q.solverPolicy.key.positions.hero = 'BTN'; },
+    q => { q.solverPolicy.key.tournamentUtility.model = 'unverified-icm'; },
+    q => { q.solverPolicy.node.potBb = 6; },
+  ]) {
+    const changed = structuredClone(question); mutate(changed);
+    assert.equal(isStandalonePsychologyQuestion(changed, game), false);
+  }
+});
+
+for (const [route, invoke] of routes) test(`${route}: explicit hand-sensitive selections and changed reviewed text remain refused`, async () => {
+  for (const selection of [
+    { variant: 'plo4', bettingStructure: 'pot_limit' }, { targetPositions: 'CO' },
+    { gameMode: 'street', targetStreet: 'flop' }, { handSelection: 'close' }, { handSelection: 'no-trivial' },
+  ]) {
+    const db = database();
+    const { response } = await invoke({ db, query: { ...browserQuery(), ...selection }, authUserId: userId, editorialServices });
+    assert.notEqual(response.statusCode, 200, JSON.stringify(selection));
+    assert.equal(db.attemptStarts.length, 0, JSON.stringify(selection));
+    assert.equal((db.tables.get('training_question_snapshots') || []).length, 0);
+  }
+  const changed = structuredClone(rows);
+  for (const row of changed) row.question_data.explanation += ' This unreviewed instruction must not be served.';
+  const db = database(changed);
+  const { response } = await invoke({ db, query: browserQuery(), authUserId: userId, editorialServices });
+  assert.equal(response.statusCode, 422);
+  assert.equal(response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.equal(db.attemptStarts.length, 0);
+});

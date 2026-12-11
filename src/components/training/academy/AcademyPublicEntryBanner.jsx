@@ -1,3 +1,4 @@
+import { academyCounts } from '../../../content/academy/publicCounts.mjs';
 /**
  * AcademyPublicEntryBanner.jsx
  * Pure static #SMARTERDESIGN entry banner for public SEO beginner pages.
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 
 const PROOF_STRIP =
-  '100 Interactive Lessons \u00B7 10 Hands-On Labs \u00B7 120+ Lingo Terms \u00B7 Play Credits Only';
+  `100 Interactive Lessons \u00B7 10 Hands-On Labs \u00B7 ${academyCounts.glossary} Lingo Terms \u00B7 Play Credits Only`;
 
 const TOPIC_MICRO_SPOTS = Object.freeze({
   learn: {
@@ -70,12 +71,12 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
   rules: {
     eyebrow: 'Live TDA One-Chip Rule',
     prompt:
-      'An opponent bets $25 in a live cash game. Without speaking, you toss a single $100 chip across the betting line. What is the official TDA ruling?',
+      'An opponent bets 25 Chips in a live game. Without speaking, you toss a single 100-Chip disc across the betting line. What is the official TDA ruling?',
     options: [
-      { id: 'raise-100', label: 'Binding raise to $100' },
-      { id: 'call-25', label: 'Call of $25 and the dealer gives you $75 in change' },
-      { id: 'dead-hand', label: 'Your hand is declared dead for a string bet' },
-      { id: 'take-back', label: 'You may pull the chip back and fold' },
+      { id: 'raise-100', label: 'Binding Raise To 100 Chips' },
+      { id: 'call-25', label: 'Call Of 25 Chips And The Dealer Gives You 75 Chips In Change' },
+      { id: 'dead-hand', label: 'Your Hand Is Declared Dead For A String Bet' },
+      { id: 'take-back', label: 'You May Pull The Chip Back And Fold' },
     ],
     correctId: 'call-25',
     verdict:
@@ -96,7 +97,7 @@ const TOPIC_MICRO_SPOTS = Object.freeze({
     verdict:
       'A Continuation Bet (C-Bet) is when the player who raised preflop follows up with a bet on the flop to maintain betting initiative.',
     ctaHref: '/hub/training/academy/phase-2/course-2-1?tab=lab',
-    ctaLabel: 'Decode 120+ Lingo Terms Free',
+    ctaLabel: `Decode ${academyCounts.glossary} Lingo Terms Free`,
   },
 });
 

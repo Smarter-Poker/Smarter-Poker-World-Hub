@@ -312,14 +312,22 @@ export function currentPathMatchupIds(myRun) {
     return ids;
 }
 
+/** First Nightly free, or a Daily Trivia seat ticket (8+ of 10) pays the entry. */
+export function viewerEntersFree(tournament) {
+    return tournament?.viewer?.firstNightlyFree === true || tournament?.viewer?.seatTicket === true;
+}
+
 export function registrationAction(tournament, myRun, nowMs) {
     const state = tournamentViewState({ tournament, myRun, nowMs });
     if (['entered', 'play', 'playing', 'waiting', 'advance', 'countdown', 'settling', 'champion', 'eliminated', 'paid', 'refunded'].includes(state)) {
         return null;
     }
     if (state === 'open') {
-        return tournament?.viewer?.firstNightlyFree === true
-            ? { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' }
+        if (tournament?.viewer?.firstNightlyFree === true) {
+            return { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' };
+        }
+        return tournament?.viewer?.seatTicket === true
+            ? { kind: 'enter', free: true, seatTicket: true, label: 'Enter Free: Your Daily Seat Ticket' }
             : { kind: 'enter', label: `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds` };
     }
     if (state === 'full') return { kind: 'none', label: 'Human Field Full' };
@@ -861,6 +869,7 @@ export function nightlyInviteFromSchedule(schedule, nowMs = Date.now()) {
         href: `/hub/trivia/tournaments?tournamentId=${encodeURIComponent(next.tournamentId)}`,
         entered: next.viewer?.entered === true,
         firstNightlyFree: next.viewer?.firstNightlyFree === true,
+        seatTicket: next.viewer?.seatTicket === true,
         projectedLine: Number.isFinite(projected) && projected > 0
             ? `Projected Prize Pool ${exactDiamonds(projected)} Diamonds` : null,
     };
@@ -1334,7 +1343,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
             ? { label: 'Your Entry', value: !viewerEntered ? 'None' : state === 'refunded' ? 'Refunded' : 'Refund Pending', ink: state === 'refunded' ? 'green' : viewerEntered ? 'red' : undefined }
             : myRun?.entered && myRun.entrant?.seed
                 ? { label: 'Your Seed', value: `#${exactDiamonds(myRun.entrant.seed)}`, ink: 'blue' }
-                : { label: 'Entry', value: tournament.viewer?.firstNightlyFree === true ? 'Free' : exactDiamonds(tournament.entryFee), ink: tournament.viewer?.firstNightlyFree === true ? 'green' : undefined },
+                : { label: 'Entry', value: viewerEntersFree(tournament) ? 'Free' : exactDiamonds(tournament.entryFee), ink: viewerEntersFree(tournament) ? 'green' : undefined },
     ].filter(Boolean);
 
     let cta = null;
@@ -1355,6 +1364,8 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
                 ? 'Your Answers Are In. Waiting For Your Opponent To Finish.'
                 : state === 'open' && tournament.viewer?.firstNightlyFree === true
                     ? 'Your First Nightly Is Free. Any Prize You Win Is Yours.'
+                    : state === 'open' && tournament.viewer?.seatTicket === true
+                        ? 'Your Daily Score Earned You A Free Seat. Any Prize You Win Is Yours.'
                     : state === 'eliminated'
                         ? 'Your Run Is Over. Watch The Bracket Play Out Below.'
                         : null;
@@ -1539,4 +1550,73 @@ export function buildCelebrationModel({ tournament, myRun, receipt, viewState } 
             { label: 'Field', value: exactDiamonds((Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0)) },
         ].filter(Boolean),
     };
+}
+
+const KNOCKED_OUT_VIEW_STATES = Object.freeze(['eliminated', 'paid', 'settled']);
+// Never 'entered' or 'countdown': an entered player who leaves for a 1v1 while
+// their round is about to open becomes a no-show (2026-12-06 audit).
+const PVP_SHORTCUT_VIEW_STATES = Object.freeze(['not-open', 'open', 'full', 'closed']);
+
+function chicagoDayIndex(ms) {
+    if (!Number.isFinite(ms)) return null;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date(ms));
+    const pick = (type) => Number(parts.find(part => part.type === type)?.value);
+    const utc = Date.UTC(pick('year'), pick('month') - 1, pick('day'));
+    return Number.isFinite(utc) ? Math.round(utc / 86_400_000) : null;
+}
+
+/**
+ * "Tonight", "Tomorrow" or the weekday of the next event, measured on the
+ * Chicago calendar from the server-anchored clock, so a player knocked out
+ * at 8:40 PM CT is offered tomorrow and a player reading last night's
+ * settled bracket at noon is offered tonight.
+ */
+export function nextNightlyDayWord(startsAt, nowMs) {
+    const startMs = asTime(startsAt);
+    const eventDay = chicagoDayIndex(startMs);
+    const today = chicagoDayIndex(nowMs);
+    if (eventDay === null || today === null) return null;
+    const diff = eventDay - today;
+    if (diff === 0) return 'Tonight';
+    if (diff === 1) return 'Tomorrow';
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' }).format(new Date(startMs));
+}
+
+/**
+ * What an entrant whose run is over (knocked out, paid or settled) is offered
+ * next. Null for anyone still in the bracket, anyone not entered, and anyone
+ * signed out. The next event comes from the schedule the page already read;
+ * nothing here creates or invents an event.
+ */
+export function knockedOutNextSteps({ viewState, myRun, tournament, instances, nowMs } = {}) {
+    if (!myRun?.entered || !KNOCKED_OUT_VIEW_STATES.includes(viewState)) return null;
+    const current = tournament?.tournamentId || null;
+    const next = nextNightlyAfter(instances, { tournamentId: current, startsAt: tournament?.startsAt || null });
+    const nextInstance = next
+        ? (Array.isArray(instances) ? instances : []).find(item => item?.tournamentId === next.tournamentId) || null
+        : null;
+    const dayWord = next ? nextNightlyDayWord(next.startsAt, nowMs) : null;
+    const remindLabel = dayWord ? `Remind Me ${dayWord}` : null;
+    const following = ['live', 'settling'].includes(tournament?.state);
+    return {
+        eliminated: myRun?.entrant?.status === 'eliminated',
+        next: next ? {
+            tournamentId: next.tournamentId,
+            startsAt: next.startsAt,
+            label: next.label,
+            dayWord,
+            entered: nextInstance?.viewer?.entered === true,
+        } : null,
+        remindLabel: remindLabel || 'Remind Me Next Nightly',
+        remindOnLabel: dayWord ? `Reminder Set For ${dayWord}` : 'Reminder Set',
+        followLabel: following ? 'Follow The Bracket Live' : 'View The Final Bracket',
+        following,
+    };
+}
+
+/** The "Play A 1v1 Now" shortcut shows only to a player with no entry waiting on or watching a Nightly. */
+export function nightlyPvpShortcutVisible(viewState) {
+    return PVP_SHORTCUT_VIEW_STATES.includes(viewState);
 }

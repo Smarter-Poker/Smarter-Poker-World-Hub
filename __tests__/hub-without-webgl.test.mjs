@@ -72,7 +72,12 @@ test('navigation renders only supplied cards and retains the real action with on
     assert.equal(tree.root.findByProps({ 'aria-label': 'Next world' }).props.disabled, true);
     const hub = readFileSync(new URL('../src/world/WorldHub.tsx', import.meta.url), 'utf8');
     assert.match(hub, /graphicsAvailable \? <Canvas/);
-    assert.match(hub, /fallback={<HubCardNavigation orbs={carouselOrbs} onOrbSelect={handleOrbSelect}/);
+    const fallbacks = [...hub.matchAll(/<HubCardNavigation\b([^>]+?)\/>/g)];
+    assert.equal(fallbacks.length, 2, 'both refused WebGL and a failed canvas keep navigation');
+    for (const [, props] of fallbacks) {
+        assert.match(props, /orbs=\{viewOrbs\}/, 'fallback renders the currently selected section');
+        assert.match(props, /onOrbSelect=\{handleOrbSelect\}/);
+    }
 });
 
 test('the fallback opens with the same five overlapping positions and preserves full artwork', t => {
@@ -83,6 +88,7 @@ test('the fallback opens with the same five overlapping positions and preserves 
     assert.equal(currentCard(tree).props['data-hub-card'], 'club-arena');
     assert.equal(cardButtons(tree).filter(node => node.props.tabIndex === 0).length, 1);
     for (const card of visible) {
+        assert.ok(card.props.className.split(/\s+/).includes('sp-no-press'), 'press feedback must preserve the positioned carousel card hitbox');
         const artwork = card.findByType('img');
         assert.equal(artwork.props.width / artwork.props.height, 2 / 3);
         assert.equal(artwork.props.src, entryCards.find(orb => orb.id === card.props['data-hub-card']).imageUrl);

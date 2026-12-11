@@ -1,3 +1,5 @@
+import { applyDifficultyToQuestion } from '../../../src/lib/training/difficultyQuestionContract.mjs';
+import { assertTrainingQuestionReviewed, readReviewedTrainingQuestionCandidates, trainingGameHasReviewedQuestions, trainingQuestionReviewUnavailableBody, trainingRoundReviewEligibility } from '../../../src/lib/training/questionReviewGate.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * BATCH QUESTION PRE-LOADER — API Endpoint
@@ -18,6 +20,7 @@ import {
     distinctMathCurriculumSuffix,
     fixedMathSeatError,
     conceptFitsPokerRules,
+    isStandalonePsychologyQuestion,
     matchesFiniteMathCampaign,
     filterCachedRowsForGame,
     isAuditedTournamentChartScenarioHash,
@@ -117,6 +120,43 @@ const ANTI_CHEAT_SOLVER_ID_KEYS = new Set([
     'solverArtifactId',
     'solverScenarioHash',
 ]);
+
+const UNUSED_WIRE_SOLVER_KEYS = new Set([
+    '_rawPioTree',
+    'raw_pio_tree',
+    'pioRawTree',
+    'raw_strategy_matrix',
+    'rawStrategyMatrix',
+    'strategy_matrix_v2',
+]);
+
+function trimUnusedWireFields(question) {
+    if (!question || typeof question !== 'object' || Array.isArray(question)) return question;
+    let changed = false;
+    const out = {};
+    for (const [key, value] of Object.entries(question)) {
+        if (UNUSED_WIRE_SOLVER_KEYS.has(key)) {
+            changed = true;
+            continue;
+        }
+        if (key === 'scenario' && value && typeof value === 'object' && !Array.isArray(value)) {
+            let scenarioChanged = false;
+            const trimmedScenario = {};
+            for (const [sk, sv] of Object.entries(value)) {
+                if (UNUSED_WIRE_SOLVER_KEYS.has(sk)) {
+                    scenarioChanged = true;
+                    continue;
+                }
+                trimmedScenario[sk] = sv;
+            }
+            if (scenarioChanged) changed = true;
+            out.scenario = scenarioChanged ? trimmedScenario : value;
+            continue;
+        }
+        out[key] = value;
+    }
+    return changed ? out : question;
+}
 
 function stripPreAnswerSolverIdentifiers(value, { stripScenarioHash = false } = {}) {
     if (Array.isArray(value)) return value.map((item) => stripPreAnswerSolverIdentifiers(item, { stripScenarioHash }));
@@ -270,6 +310,13 @@ function dealNonCollidingHoleCards(basePreset, boardCards = [], holeCardsCount =
 export function adaptQuestionToVariant(question, requestedVariant, index = 0, extraOptions = {}) {
     if (!question || typeof question !== 'object') return question;
     const scenario = question.scenario && typeof question.scenario === 'object' ? question.scenario : {};
+    // The delivery service has already reviewed and signed this authored
+    // packet. Generic UI variant defaults cannot decorate it with a new hand.
+    // Source admission stays in the canonical cache/review gates above; this
+    // no-op also preserves the identical packet on one-hand recovery.
+    if (question.source === 'PSYCHOLOGY_BANK' && question.sourceClassification === 'CURATED'
+        && scenario.isPsychology === true && typeof question._gradingContext?.receipt === 'string'
+        && question._gradingContext.solverEvidenceAvailable === false) return question;
     const rawVar = String(requestedVariant || extraOptions?.variant || scenario.variant || '').trim().toLowerCase();
     const normVariant = ['plo8', 'omaha8', 'plo_hilo'].includes(rawVar)
         ? 'plo8'
@@ -515,6 +562,7 @@ export default async function handler(req, res) {
       if (authErr || !_authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -617,6 +665,10 @@ export default async function handler(req, res) {
 
       if (!gameId) {
           return res.status(400).json({ success: false, error: 'gameId is required' });
+      }
+
+      if (!trainingGameHasReviewedQuestions(gameId)) {
+          return res.status(422).json(trainingQuestionReviewUnavailableBody());
       }
 
       try {
@@ -772,9 +824,10 @@ export default async function handler(req, res) {
                               format: effectiveFormat,
                           }))
                           : recovered.questions;
-                      const clientRecoveredQuestions = competitiveAntiCheat
+                      const clientRecoveredQuestions = (competitiveAntiCheat
                           ? adaptedRecoveredQuestions.map((q) => stripPreAnswerSolverIdentifiers(q))
-                          : adaptedRecoveredQuestions;
+                          : adaptedRecoveredQuestions
+                      ).map(trimUnusedWireFields);
                       return res.status(200).json({
                           success: true,
                           gameId,
@@ -863,9 +916,8 @@ export default async function handler(req, res) {
           const warmHit = Array.isArray(warmCachedRows) && warmCachedRows.length > 0;
           res.setHeader('X-Training-Cache-Mode', warmHit ? 'WARM_MEM' : 'DB_READ');
 
-          const cachePromise = warmHit
-              ? Promise.resolve({ data: getWarmCachedQuestions(warmCacheKey), error: null })
-              : runTrainingPersistenceQuery(
+          const cachePromise = readReviewedTrainingQuestionCandidates(
+                  gameId,
                   () => {
                       // Catalog levels run from the clearest decisions up. A
                       // round that excludes clear decisions ("no-trivial",
@@ -905,14 +957,17 @@ export default async function handler(req, res) {
                           // while reading revised exact math slots first.
                           query = query.order('generated_at', { ascending: false });
                       }
-                      return query.limit(Math.max(100, candidateQuestionCount * 3));
+                      return query;
                   },
-                  { label: 'BatchPreload:cache-read' },
+                  {
+                      runQuery: (queryFactory) => runTrainingPersistenceQuery(queryFactory, { label: 'BatchPreload:cache-read' }),
+                      cachedRows: warmHit ? warmCachedRows : null,
+                  },
               ).then((res) => {
-                  if (!duelPayload && warmCacheKey && Array.isArray(res?.data) && res.data.length > 0) {
+                  if (!res?.error && !duelPayload && warmCacheKey && Array.isArray(res?.data) && res.data.length > 0) {
                       setWarmCachedQuestions(warmCacheKey, res?.data);
                   }
-                  return { data: res?.data, error: null };
+                  return { data: res?.data, error: res?.error || null };
               })
                .catch((err) => ({ data: null, error: err }));
 
@@ -992,7 +1047,11 @@ export default async function handler(req, res) {
                   ) {
                       return false;
                   }
-                  if (expectedHoleCardCount !== null) {
+                  // Historical catalog launches attach generic NLH defaults
+                  // even to mental-game questions. They cannot create cards
+                  // or a horse-brain requirement on an authored concept.
+                  const standalonePsychology = isStandalonePsychologyQuestion(q, declaredCfg);
+                  if (expectedHoleCardCount !== null && !(standalonePsychology && targetVariantFilter === 'nlh')) {
                       const cards = Array.isArray(q.heroCards) ? q.heroCards : [];
                       if (cards.length !== expectedHoleCardCount) return false;
                       // A sealed exact solver question states its own variant
@@ -1042,6 +1101,11 @@ export default async function handler(req, res) {
               : authorityEligibleRows;
           const seatMatchedRows = Array.isArray(targetPositions) && targetPositions.length > 0
               ? rows.filter((row) => {
+                  // BTN is the old generic catalog preset, not an authored
+                  // seat for a standalone concept. Other explicit seats still
+                  // require a matching question; hand rows always do.
+                  if (targetPositions.length === 1 && targetPositions[0] === 'BTN'
+                      && isStandalonePsychologyQuestion(row.question_data, declaredCfg)) return true;
                   const heroPos = String(
                       row?.question_data?.scenario?.heroPosition
                       || row?.question_data?.scenario?.position
@@ -1127,9 +1191,9 @@ export default async function handler(req, res) {
           const engineFillThreshold = declaredCfg?.validatedPioCatalog === true
               ? questionCount
               : candidateQuestionCount;
-          if (cachedQuestions.length < engineFillThreshold
+          if (!duelPayload && (cachedQuestions.length < engineFillThreshold
               || cachedNeedsClassBalance
-              || attestationContinuationPrecommit) {
+              || attestationContinuationPrecommit)) {
               const pioConfig = declaredCfg ? {
                 ...declaredCfg,
                 ...(effectiveVariant ? { variant: effectiveVariant } : {}),
@@ -1420,6 +1484,7 @@ export default async function handler(req, res) {
            * insufficient, the route returns an honest 422 before either write.
            */
           const canonicalizeFailures = [];
+          let reviewRejections = 0;
           const canonicalPairs = [];
           const canonicalQuestionIds = new Set();
           const questionKind = String(gameId).startsWith('psy-') ? 'SCENARIO'
@@ -1449,9 +1514,15 @@ export default async function handler(req, res) {
                           ? 'Duplicate canonical question identifier'
                           : 'Canonical question identifier is missing');
                   }
+                  assertTrainingQuestionReviewed(row.question_data, applyDifficultyToQuestion(row.question_data, difficulty), gameId);
+                  if (!trainingRoundReviewEligibility([...canonicalPairs.map((pair) => pair.row.question_data), row.question_data]).eligible) {
+                      reviewRejections += 1;
+                      continue;
+                  }
                   canonicalQuestionIds.add(canonicalQuestionId);
                   canonicalPairs.push({ question, row });
               } catch (rowError) {
+                  if (rowError?.code === 'TRAINING_QUESTION_REVIEW_REQUIRED') reviewRejections += 1;
                   canonicalizeFailures.push({
                       questionId,
                       reason: String(rowError?.message || rowError).slice(0, 200),
@@ -1467,6 +1538,7 @@ export default async function handler(req, res) {
               );
           }
           if (canonicalPairs.length < questionCount) {
+              if (reviewRejections > 0) return res.status(422).json(trainingQuestionReviewUnavailableBody());
               if (attestationContinuationPrecommit) {
                   return refuseUnavailableAttestationContinuationCohort('canonical_pair_shortfall', {
                       configuredCandidates: configuredCandidates.length,
@@ -1531,6 +1603,13 @@ export default async function handler(req, res) {
                   error: `Only ${selectedCanonicalPairs.length} of ${questionCount} questions satisfy this immutable drill configuration.`,
                   code: 'TRAINING_ATTEMPT_QUESTION_SHORTFALL',
               });
+          }
+          if (duelPayload?.questionIds?.length > 0
+              && (selectedCanonicalPairs.length !== duelPayload.questionIds.length
+                  || selectedCanonicalPairs.some(({ row }, index) => String(row.question_id) !== String(duelPayload.questionIds[index])))) {
+              // A signed shared round may lose eligibility, but it may never
+              // replace one of its exact questions with a different one.
+              return res.status(422).json(trainingQuestionReviewUnavailableBody());
           }
           const canonicalRows = selectedCanonicalPairs.map(({ row }) => row);
           const unchangedReceiptByQuestionId = new Map();
@@ -1730,9 +1809,10 @@ export default async function handler(req, res) {
               }
           }
 
-          const clientDeliveredQuestions = competitiveAntiCheat
+          const clientDeliveredQuestions = (competitiveAntiCheat
               ? (finalDeliveredQuestions || []).map((q) => stripPreAnswerSolverIdentifiers(q))
-              : finalDeliveredQuestions;
+              : (finalDeliveredQuestions || [])
+          ).map(trimUnusedWireFields);
 
           return res.status(200).json({
               success: true,

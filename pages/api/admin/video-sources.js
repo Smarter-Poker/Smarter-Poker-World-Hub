@@ -1,5 +1,7 @@
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 const { isVideoAdminProfile } = require('../../../lib/videoAdminAuthorization');
 
 const TOPICS = new Set(['poker', 'casino_slots', 'sports']);
@@ -24,8 +26,8 @@ function clients() {
 }
 
 async function authorize(req, res, connection) {
-  const configured = (process.env.ADMIN_ROUTE_SECRET || '').trim();
-  if (configured && req.headers['x-admin-secret'] === configured) return true;
+  // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
+  if (authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return true;
   const authorization = req.headers.authorization || '';
   if (!authorization.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Admin session required' });
@@ -86,7 +88,7 @@ const SOURCE_COLUMNS = [
   'clips_found', 'operator_notes', 'updated_at',
 ].join(',');
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   if (!applyRateLimit(req, res, LIMITS.read)) return;
   res.setHeader('Cache-Control', 'no-store');
   const connection = clients();
@@ -160,3 +162,5 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: error?.message || 'Source registry request failed' });
   }
 }
+
+export default withAdminSecondFactor(handler);

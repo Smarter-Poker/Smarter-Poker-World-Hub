@@ -16,11 +16,11 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import at from '../../../src/styles/training/analysis-tools.module.css';
 
 const RADAR_PILLARS = [
-  { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/training/academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
-  { id: 'flop', label: 'Flop C-Bet', streetKey: 'flop', academyHref: '/hub/training/academy', academyTitle: 'Flop C-Betting & Board Texture Geometry' },
-  { id: 'turn', label: 'Turn Barrel', streetKey: 'turn', academyHref: '/hub/training/academy', academyTitle: 'Turn Barreling, Overbets & Delayed Lines' },
-  { id: 'river', label: 'River Bluff-Catch', streetKey: 'river', academyHref: '/hub/training/academy', academyTitle: 'River Polarization, Blockers & MDF Defense' },
-  { id: 'icm', label: 'ICM / Short-Stack', streetKey: 'icm', academyHref: '/hub/training/academy', academyTitle: 'MTT ICM Pressure & Final Table Survival' },
+  { id: 'preflop', label: 'Preflop', streetKey: 'preflop', academyHref: '/hub/poker-academy', academyTitle: 'Preflop Open, 3-Bet & Range Construction' },
+  { id: 'flop', label: 'Flop C-Bet', streetKey: 'flop', academyHref: '/hub/poker-academy', academyTitle: 'Flop C-Betting & Board Texture Geometry' },
+  { id: 'turn', label: 'Turn Barrel', streetKey: 'turn', academyHref: '/hub/poker-academy', academyTitle: 'Turn Barreling, Overbets & Delayed Lines' },
+  { id: 'river', label: 'River Bluff-Catch', streetKey: 'river', academyHref: '/hub/poker-academy', academyTitle: 'River Polarization, Blockers & MDF Defense' },
+  { id: 'icm', label: 'ICM / Short-Stack', streetKey: 'icm', academyHref: '/hub/poker-academy', academyTitle: 'MTT ICM Pressure & Final Table Survival' },
 ];
 
 function downloadDossierFile(filename, mime, content) {
@@ -62,10 +62,11 @@ function PillarRadarChart({ axes }) {
 
   const rings = [0.25, 0.5, 0.75, 1];
   const dataPoints = axes.map((axis, i) => {
-    const pct = axis.accuracyPct !== null ? Math.max(8, Math.min(100, Number(axis.accuracyPct))) : 15;
+    const pct = axis.accuracyPct !== null ? Math.max(8, Math.min(100, Number(axis.accuracyPct))) : 0;
     return pointAt(i, pct / 100);
   });
   const polygonStr = dataPoints.map((pt) => `${pt.x},${pt.y}`).join(' ');
+  const untestedAxes = axes.filter((axis) => axis.accuracyPct === null);
 
   return (
     <div
@@ -125,8 +126,13 @@ function PillarRadarChart({ axes }) {
                 fontSize="10"
                 fontWeight="700"
               >
-                {axis.accuracyPct !== null ? `${axis.accuracyPct}%` : 'Pending'}
+                {axis.accuracyPct !== null ? `${axis.accuracyPct}%` : 'Not Tested Yet'}
               </text>
+              <title>
+                {axis.accuracyPct !== null
+                  ? `${axis.label}: ${axis.accuracyPct}% Accuracy (${countLabel(axis.hands, 'Hand')})`
+                  : `${axis.label}: Not Tested Yet (0 Hands)`}
+              </title>
             </g>
           );
         })}
@@ -144,12 +150,42 @@ function PillarRadarChart({ axes }) {
             cx={pt.x}
             cy={pt.y}
             r="4"
-            fill={axes[i].accuracyPct !== null && axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
+            fill={axes[i].accuracyPct === null ? '#64748b' : axes[i].accuracyPct >= 75 ? '#22c55e' : '#38bdf8'}
             stroke="#0f172a"
             strokeWidth="1.5"
-          />
+          >
+            <title>
+              {axes[i].accuracyPct !== null
+                ? `${axes[i].label}: ${axes[i].accuracyPct}%`
+                : `${axes[i].label}: Not Tested Yet`}
+            </title>
+          </circle>
         ))}
       </svg>
+      {untestedAxes.length > 0 && (
+        <div
+          data-untested-pillars="true"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}
+        >
+          {untestedAxes.map((axis) => (
+            <span
+              key={axis.id}
+              title={`${axis.label} Has 0 Tested Hands`}
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 6,
+                background: 'rgba(148, 163, 184, 0.14)',
+                border: '1px solid rgba(148, 163, 184, 0.35)',
+                color: '#cbd5e1',
+              }}
+            >
+              {axis.label}: Not Tested Yet
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -163,6 +199,7 @@ export default function DiagnosticPage() {
   const [roiAuth, setRoiAuth] = useState(false);
   const [roiData, setRoiData] = useState(null);
   const [roiLoading, setRoiLoading] = useState(false);
+  const [shareCardCopied, setShareCardCopied] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -239,13 +276,12 @@ export default function DiagnosticPage() {
         ? Number(st.accuracyPct)
         : apiP?.accuracyPct !== undefined && apiP?.accuracyPct !== null
           ? Number(apiP.accuracyPct)
-          : pillar.id === 'icm' && lp?.accuracyPct !== null && lp?.accuracyPct !== undefined
-            ? Number(lp.accuracyPct)
-            : null;
+          : null;
+      const handsCount = Number(st?.hands || apiP?.hands || 0);
       return {
         ...pillar,
-        accuracyPct: acc,
-        hands: Number(st?.hands || 0),
+        accuracyPct: handsCount > 0 || acc !== null ? acc : null,
+        hands: handsCount,
       };
     });
   }, [lp, data?.pillars]);
@@ -270,6 +306,101 @@ export default function DiagnosticPage() {
     }
     return '/hub/training/arena/cash-002?level=1&mode=adaptive&source=sm2-leak-review';
   }, [sm2Queue.spots]);
+
+  const rollingEvTrendPoints = useMemo(() => {
+    const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const byDay = new Map();
+    for (const ans of recentAnswers) {
+      if (!ans?.answeredAt || ans.evLossBb === null || ans.evLossBb === undefined) continue;
+      const ev = Number(ans.evLossBb);
+      const ts = Date.parse(ans.answeredAt);
+      if (!Number.isFinite(ev) || !Number.isFinite(ts) || ts < cutoffMs) continue;
+      const dayKey = new Date(ts).toISOString().slice(0, 10);
+      const bucket = byDay.get(dayKey) || { evSum: 0, hands: 0 };
+      bucket.evSum += Math.max(0, ev);
+      bucket.hands += 1;
+      byDay.set(dayKey, bucket);
+    }
+    const dayPoints = [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dayKey, b]) => ({
+        label: dayKey.slice(5),
+        bb100: b.hands > 0 ? +((b.evSum / b.hands) * 100).toFixed(1) : 0,
+        hands: b.hands,
+      }));
+    if (dayPoints.length >= 2) return dayPoints;
+
+    const roiWeeks = Array.isArray(roiData?.weeks)
+      ? roiData.weeks
+      : Array.isArray(roiData?.weekly)
+        ? roiData.weekly
+        : [];
+    return roiWeeks
+      .map((wk, idx) => {
+        const raw = wk?.evLossBbPer100 ?? (Number.isFinite(Number(wk?.avgEvLossBb)) ? Number(wk.avgEvLossBb) * 100 : null);
+        if (raw === null || !Number.isFinite(Number(raw))) return null;
+        return {
+          label: String(wk.weekStart || wk.weekLabel || `W${idx + 1}`).slice(0, 10),
+          bb100: +Math.max(0, Number(raw)).toFixed(1),
+          hands: Number(wk.handsTrained ?? wk.hands ?? 0),
+        };
+      })
+      .filter(Boolean);
+  }, [recentAnswers, roiData]);
+
+  const posStreetHeatmap = useMemo(() => {
+    const positions = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+    const streets = ['preflop', 'flop', 'turn', 'river'];
+    const map = {};
+    for (const p of positions) {
+      for (const st of streets) {
+        map[`${p}:${st}`] = { hands: 0, correct: 0, evSum: 0, measuredEv: 0 };
+      }
+    }
+    for (const ans of recentAnswers) {
+      const rawPos = String(ans?.heroPosition || '').toUpperCase();
+      const pos = rawPos === 'MP' || rawPos === 'LJ' ? 'HJ' : rawPos;
+      const st = String(ans?.street || '').toLowerCase();
+      const key = `${pos}:${st}`;
+      if (!map[key]) continue;
+      map[key].hands += 1;
+      if (ans.correct) map[key].correct += 1;
+      if (ans.evLossBb !== null && ans.evLossBb !== undefined && Number.isFinite(Number(ans.evLossBb))) {
+        map[key].evSum += Math.max(0, Number(ans.evLossBb));
+        map[key].measuredEv += 1;
+      }
+    }
+    return { positions, streets, map };
+  }, [recentAnswers]);
+
+  const diagnosticShareCardPath = useMemo(() => {
+    const pillarById = Object.fromEntries(radarAxes.map((a) => [a.id, a.accuracyPct]));
+    const params = new URLSearchParams({
+      bb100: lp?.evLossBbPer100 !== null && lp?.evLossBbPer100 !== undefined ? String(lp.evLossBbPer100) : '0',
+      preflop: pillarById.preflop !== null && pillarById.preflop !== undefined ? String(Math.round(pillarById.preflop)) : '0',
+      flop: pillarById.flop !== null && pillarById.flop !== undefined ? String(Math.round(pillarById.flop)) : '0',
+      turn: pillarById.turn !== null && pillarById.turn !== undefined ? String(Math.round(pillarById.turn)) : '0',
+      river: pillarById.river !== null && pillarById.river !== undefined ? String(Math.round(pillarById.river)) : '0',
+      icm: pillarById.icm !== null && pillarById.icm !== undefined ? String(Math.round(pillarById.icm)) : '0',
+      hands: String(Number(lp?.totalHands || 0)),
+    });
+    return `/api/og/training-diagnostic-card?${params.toString()}`;
+  }, [radarAxes, lp]);
+
+  const handleCopyShareCard = async () => {
+    const fullUrl = typeof window !== 'undefined'
+      ? `${window.location.origin}${diagnosticShareCardPath}`
+      : `https://smarter.poker${diagnosticShareCardPath}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(fullUrl);
+        setShareCardCopied(true);
+        window.setTimeout(() => setShareCardCopied(false), 2500);
+      }
+    } catch {
+      setShareCardCopied(false);
+    }
+  };
 
   const buildDossierHands = () => {
     if (recentAnswers.length > 0) {
@@ -300,6 +431,29 @@ export default function DiagnosticPage() {
         title="GTO Diagnostic & Leak Index"
         description="Measure Your Exact BB/100 EV-Loss Handicap By Position And Street And Launch A Personalized 14-Day Poker Study Plan On Smarter.Poker."
         canonical="/hub/training/diagnostic"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'SoftwareApplication',
+              name: 'Smarter.Poker GTO Diagnostic & Leak Index',
+              applicationCategory: 'EducationalApplication',
+              operatingSystem: 'Web, iOS, Android',
+              url: 'https://smarter.poker/hub/training/diagnostic',
+              description: 'Measure Your Exact BB/100 EV-Loss Handicap By Position And Street And Launch A Personalized 14-Day Poker Study Plan On Smarter.Poker.',
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              publisher: { '@id': 'https://smarter.poker/#organization' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker' },
+                { '@type': 'ListItem', position: 2, name: 'GTO Training', item: 'https://smarter.poker/hub/training' },
+                { '@type': 'ListItem', position: 3, name: 'GTO Diagnostic & Leak Index', item: 'https://smarter.poker/hub/training/diagnostic' },
+              ],
+            },
+          ],
+        }}
       />
       <div className={at.shell}>
         <TrainingPageHead
@@ -318,15 +472,34 @@ export default function DiagnosticPage() {
                   Complete 15 Adaptive Placement Hands Across All Five Solver Pillars To Benchmark Your Exact Position And Street EV-Loss Profile.
                 </p>
               </div>
-              <Link
-                href="/hub/training/arena/cash-002?level=1&mode=adaptive&hands=15&source=diagnostic-gauntlet"
-                className="sd-button sd-primary"
-                data-diagnostic-gauntlet-cta="true"
-                aria-label="Start 5-Min 15-Hand Placement Gauntlet"
-                style={{ textDecoration: 'none' }}
-              >
-                Start 5-Min 15-Hand Placement Gauntlet →
-              </Link>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-diagnostic-share-card="true"
+                  onClick={handleCopyShareCard}
+                >
+                  {shareCardCopied ? '5-Pillar Scorecard Copied' : 'Share 5-Pillar Scorecard'}
+                </button>
+                <a
+                  href={diagnosticShareCardPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sd-button"
+                  style={{ textDecoration: 'none' }}
+                >
+                  Preview Scorecard Card
+                </a>
+                <Link
+                  href="/hub/training/arena/cash-002?level=1&mode=adaptive&hands=15&source=diagnostic-gauntlet"
+                  className="sd-button sd-primary"
+                  data-diagnostic-gauntlet-cta="true"
+                  aria-label="Start 5-Min 15-Hand Placement Gauntlet"
+                  style={{ textDecoration: 'none' }}
+                >
+                  Start 5-Min 15-Hand Placement Gauntlet →
+                </Link>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, alignItems: 'center', marginTop: 10 }}>
@@ -413,6 +586,144 @@ export default function DiagnosticPage() {
                   <span className={at.small}>Launch Verified Arena →</span>
                 </Link>
               ))}
+            </div>
+          </section>
+
+          {/* 30-Day Rolling BB/100 EV-Loss SVG Trendline */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-diagnostic-ev-trend="true"
+            aria-labelledby="diagnostic-ev-trend-heading"
+          >
+            <h2 id="diagnostic-ev-trend-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+              30-Day Rolling BB/100 EV-Loss Trendline
+            </h2>
+            <p className={at.small} style={{ margin: 0 }}>
+              Tracks Your Verified Daily Solver EV-Loss Rate (Lower Is Stronger). Only Real Server-Audited Days Are Plotted.
+            </p>
+            {rollingEvTrendPoints.length < 2 ? (
+              <p className={at.small} style={{ marginTop: 10, color: '#94A3B8' }}>
+                Complete Verified Solver Drills Across At Least 2 Days Within 30 Days To Render Your Rolling BB/100 EV-Loss Trendline.
+              </p>
+            ) : (() => {
+              const w = 520;
+              const h = 180;
+              const padL = 46;
+              const padR = 18;
+              const padT = 18;
+              const padB = 30;
+              const plotW = w - padL - padR;
+              const plotH = h - padT - padB;
+              const maxVal = Math.max(5, ...rollingEvTrendPoints.map((p) => p.bb100));
+              const pts = rollingEvTrendPoints.map((pt, idx) => ({
+                ...pt,
+                x: +(padL + (idx / Math.max(1, rollingEvTrendPoints.length - 1)) * plotW).toFixed(1),
+                y: +(padT + plotH - (pt.bb100 / maxVal) * plotH).toFixed(1),
+              }));
+              const polyline = pts.map((p) => `${p.x},${p.y}`).join(' ');
+              return (
+                <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                  <svg
+                    viewBox={`0 0 ${w} ${h}`}
+                    width="100%"
+                    style={{ maxWidth: 680, height: 'auto', display: 'block' }}
+                    role="img"
+                    aria-label="30-Day Rolling BB/100 EV-Loss Trendline"
+                  >
+                    {[0, 0.5, 1].map((frac) => {
+                      const y = +(padT + plotH - frac * plotH).toFixed(1);
+                      const labelVal = (frac * maxVal).toFixed(1);
+                      return (
+                        <g key={frac}>
+                          <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="rgba(148, 163, 184, 0.22)" strokeWidth="1" />
+                          <text x={padL - 6} y={y + 4} textAnchor="end" fill="#94A3B8" fontSize="12">{labelVal}</text>
+                        </g>
+                      );
+                    })}
+                    <polyline fill="none" stroke="#00D4FF" strokeWidth="2.5" points={polyline} />
+                    {pts.map((p, idx) => (
+                      <g key={`${p.label}-${idx}`}>
+                        <circle cx={p.x} cy={p.y} r="4" fill="#38BDF8" stroke="#0f172a" strokeWidth="1.5">
+                          <title>{`${p.label}: -${p.bb100} BB/100 (${countLabel(p.hands, 'Hand')})`}</title>
+                        </circle>
+                        {(idx === 0 || idx === pts.length - 1 || idx % Math.max(1, Math.ceil(pts.length / 5)) === 0) && (
+                          <text x={p.x} y={h - 8} textAnchor="middle" fill="#94A3B8" fontSize="12">{p.label}</text>
+                        )}
+                      </g>
+                    ))}
+                  </svg>
+                </div>
+              );
+            })()}
+          </section>
+
+          {/* Clickable 6-Position x 4-Street Weakness Heatmap */}
+          <section
+            className={`sd-panel ${at.panel}`}
+            data-diagnostic-pos-street-heatmap="true"
+            aria-labelledby="diagnostic-pos-street-heading"
+          >
+            <h2 id="diagnostic-pos-street-heading" className={at.sectionTitle} style={{ marginBottom: 4 }}>
+              6-Position By 4-Street Weakness Heatmap
+            </h2>
+            <p className={at.small} style={{ margin: 0 }}>
+              Click Any Position And Street Cell To Launch A Targeted 10-Hand Adaptive Arena Drill For That Exact Node.
+            </p>
+            <div style={{ overflowX: 'auto', marginTop: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '64px repeat(4, minmax(90px, 1fr))', gap: 6, minWidth: 440, alignItems: 'center' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#94A3B8' }}>Pos</div>
+                {posStreetHeatmap.streets.map((st) => (
+                  <div key={st} style={{ fontSize: 12, fontWeight: 800, color: '#E4E6EB', textAlign: 'center', textTransform: 'capitalize' }}>
+                    {st}
+                  </div>
+                ))}
+                {posStreetHeatmap.positions.map((pos) => (
+                  <React.Fragment key={pos}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>{pos}</div>
+                    {posStreetHeatmap.streets.map((st) => {
+                      const cell = posStreetHeatmap.map[`${pos}:${st}`];
+                      const acc = cell.hands > 0 ? Math.round((cell.correct / cell.hands) * 100) : null;
+                      const bg = acc === null
+                        ? 'rgba(15, 23, 42, 0.72)'
+                        : acc >= 80
+                          ? 'rgba(34, 197, 94, 0.24)'
+                          : acc >= 60
+                            ? 'rgba(56, 189, 248, 0.22)'
+                            : 'rgba(239, 68, 68, 0.28)';
+                      const border = acc === null
+                        ? '1px solid rgba(148, 163, 184, 0.22)'
+                        : acc >= 80
+                          ? '1px solid #22C55E'
+                          : acc >= 60
+                            ? '1px solid #38BDF8'
+                            : '1px solid #EF4444';
+                      return (
+                        <Link
+                          key={`${pos}-${st}`}
+                          href={`/hub/training/arena/cash-002?level=1&mode=adaptive&hands=10&position=${encodeURIComponent(pos)}&street=${encodeURIComponent(st)}`}
+                          style={{
+                            display: 'grid',
+                            gap: 2,
+                            padding: '8px 6px',
+                            borderRadius: 6,
+                            background: bg,
+                            border,
+                            color: '#E4E6EB',
+                            textDecoration: 'none',
+                            textAlign: 'center',
+                            fontSize: 12,
+                          }}
+                        >
+                          <strong style={{ fontSize: 13 }}>{acc !== null ? `${acc}%` : 'Drill'}</strong>
+                          <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                            {cell.hands > 0 ? countLabel(cell.hands, 'Hand') : '0 Hands'}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
           </section>
 
@@ -691,7 +1002,7 @@ export default function DiagnosticPage() {
                             Train Now →
                           </Link>
                           <Link
-                            href="/hub/training/academy"
+                            href="/hub/poker-academy"
                             className="sd-button"
                             aria-label={`Open Poker Academy For ${step.focus}`}
                             style={{ textDecoration: 'none' }}

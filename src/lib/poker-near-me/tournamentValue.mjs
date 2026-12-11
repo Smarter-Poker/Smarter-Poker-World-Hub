@@ -478,6 +478,67 @@ export function buildItineraryIcs(title, events = []) {
 }
 
 /**
+ * Estimate realistic tournament duration in hours based on blind level length
+ * and starting stack depth. Returns null when structure details are unpublished.
+ */
+export function estimateTournamentDuration(tournament) {
+  if (!tournament || typeof tournament !== 'object') return null;
+  const name = String(tournament.event_name || tournament.tournament_name || tournament.name || '').toLowerCase();
+  const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
+  const blindMins = Number(tournament.level_duration_minutes) || (blindMatch ? Number.parseInt(blindMatch[1], 10) : null);
+  const stackInfo = computeStartingStackBBs(tournament.starting_stack ?? tournament.starting_chips);
+
+  if (/\bsuper\s*turbo\b|\bhyper\b/.test(name)) {
+    return { minHours: 2, maxHours: 3.5, label: 'Est. 2-3.5 Hrs', pace: 'Hyper Turbo' };
+  }
+  if (!blindMins && !stackInfo) return null;
+  const mins = blindMins || 20;
+  const bbs = stackInfo?.bbs || 150;
+  // Typical daily MTT runs ~16-22 levels; deeper stacks add ~2-4 levels
+  const baseLevels = bbs >= 250 ? 22 : bbs >= 180 ? 19 : 16;
+  const rawHours = (baseLevels * mins) / 60;
+  const minHours = Math.max(2, Math.round(rawHours * 0.8 * 2) / 2);
+  const maxHours = Math.min(14, Math.max(minHours + 1, Math.round(rawHours * 1.15 * 2) / 2));
+  return {
+    minHours,
+    maxHours,
+    label: `Est. ${minHours}-${maxHours} Hrs`,
+    pace: mins <= 15 ? 'Turbo' : mins >= 30 ? 'Deepstack' : 'Standard',
+  };
+}
+
+/**
+ * Compute overlay indicator from published guarantee, buy-in, and (when present) live entries.
+ */
+export function computeOverlayIndicator(tournament) {
+  if (!tournament || typeof tournament !== 'object') return null;
+  const gtd = Number(tournament.guaranteed ?? tournament.guarantee ?? 0);
+  const buyin = Number(tournament.buy_in ?? tournament.buyin ?? 0);
+  if (!Number.isFinite(gtd) || !Number.isFinite(buyin) || gtd <= 0 || buyin <= 0) return null;
+  const cover = computeEntriesToCover(gtd, buyin);
+  if (!cover) return null;
+  const currentEntries = Number(tournament.current_entries ?? tournament.entries ?? NaN);
+  if (Number.isFinite(currentEntries) && currentEntries > 0 && currentEntries < cover.entries) {
+    const deficit = Math.max(0, Math.round(gtd - currentEntries * buyin));
+    return {
+      status: 'active_overlay',
+      entriesNeeded: cover.entries,
+      deficit,
+      label: `Overlay Alert ($${deficit.toLocaleString()} Short)`,
+    };
+  }
+  if (cover.entries >= 120 && gtd >= 15000) {
+    return {
+      status: 'high_overlay_potential',
+      entriesNeeded: cover.entries,
+      deficit: null,
+      label: `High Overlay Potential (${cover.entries} To Cover)`,
+    };
+  }
+  return null;
+}
+
+/**
  * Compute concise, player-actionable structure & value badges for a tournament row.
  * Zero-dependency, deterministic, Title Case labels (no em dashes).
  * Returns at most 3 high-signal badges so cards stay scannable on mobile.
@@ -579,4 +640,79 @@ export function buildSeriesItineraryWebcalUrl(seriesId, selectedIds = [], host =
     params.set('event_ids', cleanIds.join(','));
   }
   return buildWebcalFeedUrl(`/api/poker/calendar-feed?${params.toString()}`, host);
+}
+
+/**
+ * Deterministic Tournament Structure & Value Grade (A+ to D).
+ * Scores starting stack BBs, blind-level duration, and guarantee-to-buy-in ratio.
+ */
+export function gradeTournamentStructure(tournament) {
+  if (!tournament || typeof tournament !== 'object') return null;
+  const stackInfo = computeStartingStackBBs(tournament.starting_stack ?? tournament.starting_chips);
+  const blindMatch = String(tournament.blind_levels || '').match(/(\d+)\s*(?:min|m\b)/i);
+  const blindMins = Number(tournament.level_duration_minutes) || (blindMatch ? Number.parseInt(blindMatch[1], 10) : 0);
+  const buyin = Number(String(tournament.buy_in ?? tournament.buyin ?? '').replace(/[$,\s]/g, ''));
+  const gtd = Number(String(tournament.guaranteed ?? tournament.guarantee ?? '').replace(/[$,\s]/g, ''));
+
+  // Need at least one structure signal to assign an honest grade
+  const hasStack = Boolean(stackInfo && stackInfo.bbs > 0);
+  const hasBlinds = Number.isFinite(blindMins) && blindMins > 0;
+  const hasGtd = Number.isFinite(gtd) && gtd > 0 && Number.isFinite(buyin) && buyin > 0;
+  if (!hasStack && !hasBlinds && !hasGtd) return null;
+
+  let score = 60;
+  if (hasStack) {
+    if (stackInfo.bbs >= 250) score += 18;
+    else if (stackInfo.bbs >= 150) score += 12;
+    else if (stackInfo.bbs >= 100) score += 5;
+    else score -= 8;
+  }
+  if (hasBlinds) {
+    if (blindMins >= 30) score += 18;
+    else if (blindMins >= 20) score += 10;
+    else if (blindMins >= 15) score += 2;
+    else score -= 12;
+  }
+  if (hasGtd) {
+    const ratio = gtd / buyin;
+    if (ratio >= 100) score += 12;
+    else if (ratio >= 40) score += 6;
+  }
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const grade = score >= 92 ? 'A+' : score >= 82 ? 'A' : score >= 70 ? 'B' : score >= 58 ? 'C' : 'D';
+  const tone = grade.startsWith('A') ? 'emerald' : grade === 'B' ? 'sky' : grade === 'C' ? 'amber' : 'slate';
+  return { grade, score, tone, label: `Structure ${grade}` };
+}
+
+/**
+ * Compute true effective hourly rake cost for Pot-Rake vs. Time-Charge rooms.
+ */
+export function calculateHourlyRakeCost({
+  model = 'pot_rake', // 'pot_rake' | 'time_charge'
+  handsPerHour = 28,
+  seatFeePerHour = 13,
+  avgRakePerWonPot = 5,
+  promoDropPerPot = 2,
+  potsWonPerHour = 2.6,
+} = {}) {
+  const hph = Math.max(10, Math.min(60, Number(handsPerHour) || 28));
+  if (model === 'time_charge') {
+    const fee = Math.max(0, Number(seatFeePerHour) || 0);
+    return {
+      model: 'time_charge',
+      hourlyCost: Number(fee.toFixed(2)),
+      costPer100Hands: Number(((fee / hph) * 100).toFixed(2)),
+      summary: `$${fee.toFixed(0)}/Hr Flat Seat Fee (0% Pot Rake)`,
+    };
+  }
+  const rake = Math.max(0, Number(avgRakePerWonPot) || 0);
+  const promo = Math.max(0, Number(promoDropPerPot) || 0);
+  const pots = Math.max(0.5, Number(potsWonPerHour) || 2.6);
+  const hourly = (rake + promo) * pots * (hph / 28);
+  return {
+    model: 'pot_rake',
+    hourlyCost: Number(hourly.toFixed(2)),
+    costPer100Hands: Number(((hourly / hph) * 100).toFixed(2)),
+    summary: `~$${hourly.toFixed(2)}/Hr Est. ($${rake} Rake + $${promo} Drop)`,
+  };
 }

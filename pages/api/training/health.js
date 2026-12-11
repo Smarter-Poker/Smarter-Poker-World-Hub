@@ -24,6 +24,39 @@ function getSupabase() {
     }
     return _supabase;
 }
+// ●● One probe per instance per window (2026-12-10, WH-E2) ●●●●●●●●●●●●●●●
+// This route is public and each probe runs eight count queries, three of
+// them over solved_spots_gold. The limiter above is in-memory per instance,
+// so on its own it never bounded the database: every new caller address, and
+// every new instance, started at zero. The answer is now computed at most
+// once per instance per PROBE_TTL_MS and shared by every caller in that
+// window (concurrent callers wait on the same probe), so the database cost of
+// this route no longer grows with the number of callers. The answer itself
+// still says when it was measured (`timestamp`) and how old it is (`ageMs`).
+export const PROBE_TTL_MS = 30_000;
+export const CACHE_TTL_MS = PROBE_TTL_MS;
+const MIN_FRESH_BYPASS_MS = 5_000;
+let _probe = null; // { at, status, body }
+let _probeInFlight = null;
+
+async function sharedProbe({ forceFresh = false } = {}) {
+    const now = Date.now();
+    const canBypass = forceFresh && (!_probe || (now - _probe.at) >= MIN_FRESH_BYPASS_MS);
+    if (!canBypass && _probe && now - _probe.at < PROBE_TTL_MS) {
+        return { probe: _probe, cacheHit: true };
+    }
+    if (!_probeInFlight) {
+        _probeInFlight = runProbe()
+            .then((result) => {
+                _probe = { at: Date.now(), ...result };
+                return _probe;
+            })
+            .finally(() => { _probeInFlight = null; });
+    }
+    const probe = await _probeInFlight;
+    return { probe, cacheHit: false };
+}
+
 export default async function handler(req, res) {
     // Health responses, including failures and method errors, must stay live.
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -37,6 +70,23 @@ export default async function handler(req, res) {
             return res.status(405).json({ status: 'error', error: 'Method not allowed' });
         }
 
+        const forceFresh = String(req.query?.fresh || '') === '1';
+        const { probe, cacheHit } = await sharedProbe({ forceFresh });
+        res.setHeader('X-Health-Cache', cacheHit ? 'HIT' : 'MISS');
+        return res.status(probe.status).json({ ...probe.body, ageMs: Math.max(0, Date.now() - probe.at) });
+
+    } catch (err) {
+        try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
+        console.warn('[Health] Error:', err);
+        if (!res.headersSent) return res.status(500).json({
+            status: 'error',
+            latencyMs: 0,
+            timestamp: new Date().toISOString(),
+        });
+    }
+}
+
+async function runProbe() {
         const start = Date.now();
         const checks = {};
         const solverCatalogIds = [...PIO_V31_CATALOG_GAME_IDS];
@@ -53,6 +103,16 @@ export default async function handler(req, res) {
             gamesBelowFloor: [],
             customSolveQueueStalled: null,
             maxExploitabilityPct: 0.5,
+        };
+
+        let coverageGaps = {
+            totalSpots: 0,
+            bucketCounts: {
+                validated: 0,
+                icmPostflop: 0,
+                multistreetChains: 0,
+            },
+            sparseGames: [],
         };
 
         // 1. Supabase connectivity & exact Training SLO telemetry
@@ -90,11 +150,30 @@ export default async function handler(req, res) {
                     slo.gamesBelowFloor = pairs
                         .filter(([, cnt]) => cnt < slo.cacheFloorTargetPerGame)
                         .map(([gid, cnt]) => ({ gameId: gid, count: cnt }));
+                    const sparseGames = [...pairs]
+                        .sort((a, b) => (a[1] - b[1]) || String(a[0]).localeCompare(String(b[0])))
+                        .slice(0, 10)
+                        .map(([gid, cnt]) => ({
+                            gameId: gid,
+                            count: cnt,
+                            deficit: Math.max(0, slo.cacheFloorTargetPerGame - cnt),
+                        }));
+                    coverageGaps = {
+                        totalSpots: slo.solvedSpotsValidated || 0,
+                        bucketCounts: {
+                            validated: slo.solvedSpotsValidated || 0,
+                            icmPostflop: slo.icmPostflopSpots || 0,
+                            multistreetChains: slo.multistreetChainSpots || 0,
+                        },
+                        sparseGames,
+                    };
                 }
             }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';
-            const cacheFloorHealthy = slo.gamesBelowFloor.length === 0
-                && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+            const cacheFloorHealthy = !perGameRes.error
+                && slo.minQuestionsPerSolverGame !== null
+                && slo.gamesBelowFloor.length === 0
+                && slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame;
             checks.cacheFloor = cacheFloorHealthy ? 'ok' : 'degraded';
             if (probeRes.error) {
                 checks.errorCode = 'TRAINING_DATABASE_UNAVAILABLE';
@@ -109,8 +188,10 @@ export default async function handler(req, res) {
         }
 
         const latencyMs = Date.now() - start;
-        const cacheFloorOk = slo.gamesBelowFloor.length === 0
-            && (slo.minQuestionsPerSolverGame === null || slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame);
+        const cacheFloorOk = checks.cacheFloor === 'ok'
+            && slo.minQuestionsPerSolverGame !== null
+            && slo.gamesBelowFloor.length === 0
+            && slo.minQuestionsPerSolverGame >= slo.cacheFloorTargetPerGame;
         const overallStatus = checks.supabase === 'ok' && checks.solverStore === 'ok' && cacheFloorOk ? 'ok' : 'degraded';
 
         const observability = {
@@ -124,23 +205,17 @@ export default async function handler(req, res) {
             gradingParityGuard: 'active',
         };
 
-        return res.status(overallStatus === 'ok' ? 200 : 503).json({
-            status: overallStatus,
-            latencyMs,
-            checks,
-            slo,
-            observability,
-            timestamp: new Date().toISOString(),
-            version: '2.0.0',
-        });
-
-    } catch (err) {
-        try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
-        console.warn('[Health] Error:', err);
-        if (!res.headersSent) return res.status(500).json({
-            status: 'error',
-            latencyMs: 0,
-            timestamp: new Date().toISOString(),
-        });
-    }
+        return {
+            status: overallStatus === 'ok' ? 200 : 503,
+            body: {
+                status: overallStatus,
+                latencyMs,
+                checks,
+                slo,
+                coverageGaps,
+                observability,
+                timestamp: new Date().toISOString(),
+                version: '2.0.0',
+            },
+        };
 }

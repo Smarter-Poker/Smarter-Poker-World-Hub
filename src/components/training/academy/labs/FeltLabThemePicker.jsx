@@ -118,10 +118,10 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Palette size={16} color="#00D4FF" aria-hidden="true" />
-          <strong style={{ fontSize: 14, color: '#F8FAFC' }}>Table Look</strong>
+          <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>Table Look</strong>
           <span
             style={{
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 800,
               padding: '3px 8px',
               borderRadius: 6,
@@ -146,7 +146,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
             border: '1px solid rgba(148, 163, 184, 0.35)',
             background: '#0B1220',
             color: '#CBD5E1',
-            fontSize: 12,
+            fontSize: 'var(--academy-detail, 1rem)',
             fontWeight: 700,
             cursor: 'pointer',
             display: 'inline-flex',
@@ -164,7 +164,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span
           style={{
-            fontSize: 12,
+            fontSize: 'var(--academy-detail, 1rem)',
             fontWeight: 800,
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -195,7 +195,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
                     : '1px solid rgba(148, 163, 184, 0.28)',
                   background: selected ? 'rgba(0, 212, 255, 0.14)' : '#0B1220',
                   color: selected ? '#F8FAFC' : '#CBD5E1',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'flex',
@@ -249,7 +249,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span
           style={{
-            fontSize: 12,
+            fontSize: 'var(--academy-detail, 1rem)',
             fontWeight: 800,
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -276,7 +276,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
                     : '1px solid rgba(148, 163, 184, 0.28)',
                   background: selected ? 'rgba(0, 212, 255, 0.14)' : '#0B1220',
                   color: selected ? '#F8FAFC' : '#CBD5E1',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'flex',
@@ -319,7 +319,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span
           style={{
-            fontSize: 12,
+            fontSize: 'var(--academy-detail, 1rem)',
             fontWeight: 800,
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -350,7 +350,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
                     : '1px solid rgba(148, 163, 184, 0.28)',
                   background: selected ? 'rgba(74, 222, 128, 0.14)' : '#0B1220',
                   color: selected ? '#F8FAFC' : '#CBD5E1',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'flex',
@@ -388,7 +388,7 @@ export default function FeltLabThemePicker({ arenaTheme, onClose }) {
         </div>
       </div>
 
-      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
         Every Selection Repaints Felt Lab Instantly And Syncs Straight Into Your Club Arena Tables.
       </div>
     </div>

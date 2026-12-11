@@ -386,7 +386,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                 Stock Smarter.Poker Magazine In Your Poker Room
                             </h1>
                             <p style={{ margin: '0 0 18px 0', fontSize: '15.5px', lineHeight: 1.62, color: '#9fb3c8' }}>
-                                Give Players Waiting For A Seat A Full 44-Page Commercial Glossy Poker Magazine Packed With GTO Strategy Columns, Global POY Standings, Coast-To-Coast Series Calendars, And Scannable Table QR Codes.
+                                Give Players Waiting For A Seat A Full 48-Page Commercial Glossy Poker Magazine Packed With GTO Strategy Columns, Global POY Standings, Coast-To-Coast Series Calendars, And Scannable Table QR Codes.
                             </p>
                             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                                 <Link
@@ -429,7 +429,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                                         textDecoration: 'none',
                                     }}
                                 >
-                                    Read Latest 44-Page Issue
+                                    Read Latest 48-Page Issue
                                 </Link>
                             </div>
                         </div>
@@ -467,7 +467,7 @@ export default function SmarterPokerMagazinePokerRoomsPage({ latestIssue = null 
                         {[
                             {
                                 badge: '8.375" \u00d7 10.875" Print Spec',
-                                title: '44-Page Monthly Strategy & Tour Guide',
+                                title: '48-Page Monthly Strategy & Tour Guide',
                                 body: 'Saddle-Stitched Commercial Magazine Sized For Waiting-List Podiums, Bravo Brush Desks, And VIP Player Lounges.',
                             },
                             {

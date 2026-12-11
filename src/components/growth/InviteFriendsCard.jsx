@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import styles from './InviteFriendsCard.module.css';
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
 import { useToastStore } from '../../stores/toastStore';
-import { inviteCodeForUser, shareUrlFor, REFERRAL_BONUS_CHIPS, REFERRER_DAILY_CAP } from '../../lib/growth/arenaReferral.mjs';
+import { inviteCodeForUser, shareUrlFor, REFERRAL_BONUS_CHIPS } from '../../lib/growth/arenaReferral.mjs';
 
 function localCard(userId) {
     const code = inviteCodeForUser(userId);
@@ -12,7 +13,6 @@ function localCard(userId) {
         successfulInvites: 0,
         pendingInvites: 0,
         bonusChips: REFERRAL_BONUS_CHIPS,
-        dailyCap: REFERRER_DAILY_CAP,
     };
 }
 
@@ -54,7 +54,6 @@ export default function InviteFriendsCard() {
                         successfulInvites: Number(data.successfulInvites) || 0,
                         pendingInvites: Number(data.pendingInvites) || 0,
                         bonusChips: Number(data.bonusChips) || REFERRAL_BONUS_CHIPS,
-                        dailyCap: Number(data.dailyCap) || REFERRER_DAILY_CAP,
                     });
                     return;
                 }
@@ -85,85 +84,31 @@ export default function InviteFriendsCard() {
     }, [addToast, card?.shareUrl]);
 
     return (
-        <section
-            data-invite-friends-card="true"
-            aria-labelledby="invite-friends-title"
-            style={{
-                background: '#07111c',
-                border: '1px solid rgba(134, 218, 255, 0.45)',
-                borderRadius: 16,
-                padding: 20,
-                color: 'var(--sd-white-ink, #f4f8ff)',
-                maxWidth: 520,
-            }}
-        >
-            <h2 id="invite-friends-title" style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 800 }}>
-                Invite Friends
-            </h2>
-            <p style={{ margin: '0 0 16px', color: 'var(--sd-silver, #bdd0e2)', fontSize: 14, lineHeight: 1.5 }}>
-                Share Your Link. When A Friend Joins And Plays Their First Hand, You Each Receive {REFERRAL_BONUS_CHIPS.toLocaleString('en-US')} Play Chips.
-                Up To {REFERRER_DAILY_CAP} Rewarded Invites Per Day.
-            </p>
-            {loading ? (
-                <p style={{ margin: 0, color: 'var(--sd-silver-dim, #9fbacc)' }}>Loading Your Invite Link</p>
-            ) : !signedIn ? (
-                <a href="/auth/login?next=%2Fhub%2Fpoker-arena" style={{ color: 'var(--sd-ice, #86daff)', fontWeight: 700 }}>
-                    Sign In To Get Your Invite Link
-                </a>
-            ) : (
-                <>
-                    <div style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                        alignItems: 'center',
-                        marginBottom: 16,
-                    }}
-                    >
-                        <code style={{
-                            flex: '1 1 180px',
-                            background: 'rgba(134, 218, 255, 0.08)',
-                            borderRadius: 10,
-                            padding: '12px 14px',
-                            color: 'var(--sd-ice-strong, #74dfff)',
-                            fontSize: 16,
-                            wordBreak: 'break-all',
-                        }}
-                        >
-                            {card?.shareUrl}
-                        </code>
-                        <button
-                            type="button"
-                            onClick={copyLink}
-                            style={{
-                                minHeight: 44,
-                                minWidth: 44,
-                                padding: '10px 16px',
-                                borderRadius: 10,
-                                border: '1px solid var(--sd-ice, #86daff)',
-                                background: copied ? 'rgba(77, 198, 96, 0.18)' : 'transparent',
-                                color: 'var(--sd-white-ink, #f4f8ff)',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                            }}
-                        >
+        <section className={styles.card} data-invite-friends-card="true" aria-labelledby="invite-friends-title">
+            <div className={styles.portal} aria-hidden="true" />
+            <div className={styles.content}>
+                <h2 id="invite-friends-title" className="bridge-metal">Invite Friends</h2>
+                <p className={styles.description}>
+                    Invite As Many Friends As You Like. When A Friend Joins And Plays Their First Hand, You Each Receive {REFERRAL_BONUS_CHIPS.toLocaleString('en-US')} Play Chips.
+                </p>
+                {loading ? (
+                    <p role="status">Loading Your Invite Link</p>
+                ) : !signedIn ? (
+                    <a className={styles.signIn} href="/auth/login?next=%2Fhub%2Fpoker-arena">Sign In To Get Your Invite Link</a>
+                ) : (
+                    <>
+                        <label className={styles.label} htmlFor="arena-invite-link">Your Invite Link</label>
+                        <input id="arena-invite-link" className={styles.link} value={card?.shareUrl || ''} readOnly onFocus={event => event.target.select()} />
+                        <button type="button" className={styles.copy} onClick={copyLink} disabled={!card?.shareUrl}>
                             {copied ? 'Copied' : 'Copy Invite Link'}
                         </button>
-                    </div>
-                    <div style={{ display: 'flex', gap: 16 }}>
-                        <div>
-                            <div style={{ fontSize: 28, fontWeight: 800 }} data-successful-invites="true">
-                                {card?.successfulInvites || 0}
-                            </div>
-                            <div style={{ color: 'var(--sd-silver-dim, #9fbacc)', fontSize: 13 }}>Successful Invites</div>
-                        </div>
-                        <div>
-                            <div style={{ fontSize: 28, fontWeight: 800 }}>{card?.pendingInvites || 0}</div>
-                            <div style={{ color: 'var(--sd-silver-dim, #9fbacc)', fontSize: 13 }}>Waiting For A First Hand</div>
-                        </div>
-                    </div>
-                </>
-            )}
+                        <dl className={styles.counts}>
+                            <div><dt>Successful Invites</dt><dd data-successful-invites="true">{card?.successfulInvites || 0}</dd></div>
+                            <div><dt>Waiting For A First Hand</dt><dd>{card?.pendingInvites || 0}</dd></div>
+                        </dl>
+                    </>
+                )}
+            </div>
         </section>
     );
 }

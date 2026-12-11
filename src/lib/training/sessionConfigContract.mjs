@@ -107,14 +107,25 @@ export function normalizeTrainingFormat(value, fallback = null) {
   return FORMATS.has(fb) ? fb : null;
 }
 
+export function normalizeTrainingExploitPreset(value, fallback = null) {
+  const sanitize = (raw) => {
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
+    return cleaned || null;
+  };
+  return sanitize(value) || sanitize(fallback) || null;
+}
+
 /**
  * Canonical boundary between SessionSetup, Hub routing, Arena state, and the
  * question hook. Preserve unrelated custom-trainer keys while making every
  * shared session preference use one vocabulary.
  */
 export function normalizeTrainingSessionConfig(input = {}, defaults = {}) {
-  const source = input && typeof input === 'object' ? input : {};
+  const source = input && typeof input === 'object' ? { ...input } : {};
   const fallback = defaults && typeof defaults === 'object' ? defaults : {};
+  const exploitPreset = normalizeTrainingExploitPreset(source.exploitPreset, fallback.exploitPreset);
+  delete source.exploitPreset;
   const mode = normalizeTrainingSessionMode(source.mode, fallback.mode);
   const gameMode = normalizeTrainingSessionScope(
     source.gameMode ?? source.scope,
@@ -167,6 +178,7 @@ export function normalizeTrainingSessionConfig(input = {}, defaults = {}) {
     ...(typeof source.syncedHandId === 'string' && source.syncedHandId.trim()
       ? { syncedHandId: source.syncedHandId.trim() }
       : {}),
+    ...(exploitPreset ? { exploitPreset } : {}),
     feedbackRule: 'every',
     autoAdvanceUI: 'off',
     autoAdvance: false,

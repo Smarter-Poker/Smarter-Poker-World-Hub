@@ -1,3 +1,4 @@
+import { assessmentScoreLabel } from './assessmentSummary.mjs';
 /**
  * Zero-to-Hero Poker Academy - Preferences, Guest Continuity, Resume State,
  * 30-Day ICS Study Reminder & Personal Coaching Dossier
@@ -8,7 +9,10 @@
  */
 
 import { useEffect, useState } from 'react';
-import { FIVE_PILLARS } from '../../content/academy/curriculum.js';
+import { normalizeReaderPage } from './readerPage.mjs';
+import { readGuestReceipt, forgetGuestReceipt, latestGuestCompletion, readGuestItem, writeGuestItem } from './guestReaderReceipts.mjs';
+import { FIVE_PILLARS, ALL_LESSONS } from '../../content/academy/curriculum.js';
+import { normalizeActiveCourse, normalizeFontSize } from './academyHeaderSettings.mjs';
 
 export const ACADEMY_PREFS_KEY = 'sp_academy_prefs_v1';
 export const CLUB_ARENA_TABLE_SETTINGS_KEY = 'club-arena-table-settings';
@@ -17,13 +21,37 @@ export const ACADEMY_LAST_VISITED_KEY = 'sp_academy_last_visited_v1';
 export const ACADEMY_PREFS_EVENT = 'sp-academy-prefs-changed';
 
 const VALID_LINGO_LANGS = ['en', 'es', 'pt'];
+// The course language is separate from the glossary language (lingoLang):
+// courseLang decides the language of lessons, practice and graded questions
+// (English or Spanish, the two the course is written in); lingoLang only
+// decides the glossary and cheat sheet language. Neither sets the other.
+export const VALID_COURSE_LANGS = Object.freeze(['en', 'es']);
+export const COURSE_LANG_QUERY_PARAM = 'lang';
+
+export function normalizeCourseLangPref(value) {
+  const lang = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return VALID_COURSE_LANGS.includes(lang) ? lang : null;
+}
+
+/**
+ * The course language for a view: an explicit ?lang=en|es wins for that view,
+ * then the saved preference, then English.
+ */
+export function resolveCourseLang(queryValue, prefs) {
+  const raw = Array.isArray(queryValue) ? queryValue[0] : queryValue;
+  return normalizeCourseLangPref(raw) || normalizeCourseLangPref(prefs?.courseLang) || 'en';
+}
 
 export const DEFAULT_ACADEMY_PREFS = Object.freeze({
   fourColorDeck: true,
   colorBlindDeck: false,
-  fontSize: 'md', // 'sm' | 'md' | 'lg'
+  fontSize: 'md', // 'sm' | 'md' | 'lg' | 'xl' (academyHeaderSettings.mjs ACADEMY_FONT_SIZES)
   soundMuted: false,
   lingoLang: 'en', // 'en' | 'es' | 'pt'
+  courseLang: 'en', // 'en' | 'es'
+  // The course chosen in the global header's Academy settings. A page that
+  // belongs to a course shows that course; this is used everywhere else.
+  activeCourse: 'course-1', // 'course-1' | 'course-2'
 });
 
 function getSafeBrowserStorage() {
@@ -107,15 +135,21 @@ export function resolveAcademyDeckStyle(prefs) {
 export function syncDeckPrefsToClubArena({
   fourColorDeck = true,
   colorBlindDeck = false,
+  deckStyleUpdatedAt = Date.now(),
 } = {}) {
   const existingArena = readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY) || {};
   const nextFourColor = Boolean(fourColorDeck);
   const nextColorBlind = Boolean(colorBlindDeck);
+  const resolvedUpdatedAt =
+    Number.isFinite(Number(deckStyleUpdatedAt)) && Number(deckStyleUpdatedAt) > 0
+      ? Number(deckStyleUpdatedAt)
+      : Date.now();
   const nextArena = {
     ...existingArena,
     fourColorDeck: nextFourColor,
     colorBlindDeck: nextColorBlind,
     fourColorDeckExplicit: true,
+    deckStyleUpdatedAt: resolvedUpdatedAt,
   };
   if (Array.isArray(existingArena.locallyTouched)) {
     const touched = new Set(existingArena.locallyTouched);
@@ -127,6 +161,8 @@ export function syncDeckPrefsToClubArena({
   return nextArena;
 }
 
+export const syncClubArenaDeckSettings = syncDeckPrefsToClubArena;
+
 // ---------------------------------------------------------------------------
 // 1. Visual & Accessibility Preferences (4-Color / Color-Blind Deck + Font + Sound)
 // ---------------------------------------------------------------------------
@@ -136,60 +172,120 @@ export function loadAcademyPrefs() {
   const arenaSettings = readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY);
   const raw = { ...DEFAULT_ACADEMY_PREFS, ...(stored || {}) };
 
+  const academyDeckUpdatedAt =
+    Number.isFinite(Number(stored?.deckStyleUpdatedAt)) && Number(stored.deckStyleUpdatedAt) > 0
+      ? Number(stored.deckStyleUpdatedAt)
+      : 0;
+  const arenaDeckUpdatedAt =
+    Number.isFinite(Number(arenaSettings?.deckStyleUpdatedAt)) &&
+    Number(arenaSettings.deckStyleUpdatedAt) > 0
+      ? Number(arenaSettings.deckStyleUpdatedAt)
+      : 0;
+
   const hasExplicitFourColor = Boolean(
     stored && Object.prototype.hasOwnProperty.call(stored, 'fourColorDeck')
   );
   const hasExplicitColorBlind = Boolean(
     stored && Object.prototype.hasOwnProperty.call(stored, 'colorBlindDeck')
   );
+  const arenaHasColorBlind = typeof arenaSettings?.colorBlindDeck === 'boolean';
+  const arenaHasFourColor = typeof arenaSettings?.fourColorDeck === 'boolean';
 
-  const fourColorDeck = hasExplicitFourColor
-    ? Boolean(stored.fourColorDeck)
-    : typeof arenaSettings?.fourColorDeck === 'boolean'
-      ? arenaSettings.fourColorDeck
-      : DEFAULT_ACADEMY_PREFS.fourColorDeck;
+  const shouldAdoptArenaDeck = Boolean(
+    (arenaDeckUpdatedAt > 0 && arenaDeckUpdatedAt > academyDeckUpdatedAt) ||
+      (academyDeckUpdatedAt === 0 && arenaHasColorBlind)
+  );
 
-  const colorBlindDeck = hasExplicitColorBlind
-    ? Boolean(stored.colorBlindDeck)
-    : typeof arenaSettings?.colorBlindDeck === 'boolean'
-      ? arenaSettings.colorBlindDeck
-      : DEFAULT_ACADEMY_PREFS.colorBlindDeck;
+  const fourColorDeck = shouldAdoptArenaDeck
+    ? arenaHasFourColor
+      ? Boolean(arenaSettings.fourColorDeck)
+      : hasExplicitFourColor
+        ? Boolean(stored.fourColorDeck)
+        : DEFAULT_ACADEMY_PREFS.fourColorDeck
+    : hasExplicitFourColor
+      ? Boolean(stored.fourColorDeck)
+      : arenaHasFourColor
+        ? Boolean(arenaSettings.fourColorDeck)
+        : DEFAULT_ACADEMY_PREFS.fourColorDeck;
 
-  const fontSize = ['sm', 'md', 'lg'].includes(raw.fontSize) ? raw.fontSize : 'md';
+  const colorBlindDeck = shouldAdoptArenaDeck
+    ? arenaHasColorBlind
+      ? Boolean(arenaSettings.colorBlindDeck)
+      : hasExplicitColorBlind
+        ? Boolean(stored.colorBlindDeck)
+        : DEFAULT_ACADEMY_PREFS.colorBlindDeck
+    : hasExplicitColorBlind
+      ? Boolean(stored.colorBlindDeck)
+      : arenaHasColorBlind
+        ? Boolean(arenaSettings.colorBlindDeck)
+        : DEFAULT_ACADEMY_PREFS.colorBlindDeck;
+
+  const resolvedDeckUpdatedAt = Math.max(academyDeckUpdatedAt, shouldAdoptArenaDeck ? arenaDeckUpdatedAt : 0);
+
+  const fontSize = normalizeFontSize(raw.fontSize) || 'md';
   const rawLang = typeof raw.lingoLang === 'string' ? raw.lingoLang.trim().toLowerCase() : 'en';
   const lingoLang = VALID_LINGO_LANGS.includes(rawLang) ? rawLang : 'en';
+  const courseLang = normalizeCourseLangPref(raw.courseLang) || 'en';
+  const activeCourse = normalizeActiveCourse(raw.activeCourse) || 'course-1';
   return {
     fourColorDeck,
     colorBlindDeck,
     fontSize,
     soundMuted: Boolean(raw.soundMuted),
     lingoLang,
+    courseLang,
+    activeCourse,
+    ...(resolvedDeckUpdatedAt > 0 ? { deckStyleUpdatedAt: resolvedDeckUpdatedAt } : {}),
   };
 }
 
 export function saveAcademyPrefs(patch = {}) {
-  const current = loadAcademyPrefs();
+  const safePatch = patch && typeof patch === 'object' ? patch : {};
+  const stored = readRawJsonObject(ACADEMY_PREFS_KEY);
+  const prev = loadAcademyPrefs();
+  const hasFourColorInPatch =
+    Object.prototype.hasOwnProperty.call(safePatch, 'fourColorDeck') &&
+    safePatch.fourColorDeck !== undefined;
+  const hasColorBlindInPatch =
+    Object.prototype.hasOwnProperty.call(safePatch, 'colorBlindDeck') &&
+    safePatch.colorBlindDeck !== undefined;
+  const deckTouched = hasFourColorInPatch || hasColorBlindInPatch;
+
+  const nextFourColorDeck = hasFourColorInPatch
+    ? Boolean(safePatch.fourColorDeck)
+    : prev.fourColorDeck;
+  const nextColorBlindDeck = hasColorBlindInPatch
+    ? Boolean(safePatch.colorBlindDeck)
+    : hasFourColorInPatch && prev.colorBlindDeck === true
+      ? false
+      : prev.colorBlindDeck;
+
+  const existingUpdatedAt =
+    Number.isFinite(Number(stored?.deckStyleUpdatedAt)) && Number(stored.deckStyleUpdatedAt) > 0
+      ? Number(stored.deckStyleUpdatedAt)
+      : 0;
+  const nextDeckStyleUpdatedAt = deckTouched ? Date.now() : existingUpdatedAt;
+
   const patchLang =
-    typeof patch.lingoLang === 'string' ? patch.lingoLang.trim().toLowerCase() : null;
+    typeof safePatch.lingoLang === 'string' ? safePatch.lingoLang.trim().toLowerCase() : null;
   const next = {
-    fourColorDeck:
-      patch.fourColorDeck !== undefined ? Boolean(patch.fourColorDeck) : current.fourColorDeck,
-    colorBlindDeck:
-      patch.colorBlindDeck !== undefined ? Boolean(patch.colorBlindDeck) : current.colorBlindDeck,
-    fontSize:
-      patch.fontSize && ['sm', 'md', 'lg'].includes(patch.fontSize)
-        ? patch.fontSize
-        : current.fontSize,
+    fourColorDeck: nextFourColorDeck,
+    colorBlindDeck: nextColorBlindDeck,
+    fontSize: normalizeFontSize(safePatch.fontSize) || prev.fontSize,
     soundMuted:
-      patch.soundMuted !== undefined ? Boolean(patch.soundMuted) : current.soundMuted,
+      safePatch.soundMuted !== undefined ? Boolean(safePatch.soundMuted) : prev.soundMuted,
     lingoLang:
-      patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : current.lingoLang,
+      patchLang && VALID_LINGO_LANGS.includes(patchLang) ? patchLang : prev.lingoLang,
+    courseLang: normalizeCourseLangPref(safePatch.courseLang) || prev.courseLang,
+    activeCourse: normalizeActiveCourse(safePatch.activeCourse) || prev.activeCourse,
+    ...(nextDeckStyleUpdatedAt > 0 ? { deckStyleUpdatedAt: nextDeckStyleUpdatedAt } : {}),
   };
   safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(next));
-  if (patch.fourColorDeck !== undefined || patch.colorBlindDeck !== undefined) {
-    syncDeckPrefsToClubArena({
+  if (deckTouched) {
+    syncClubArenaDeckSettings({
       fourColorDeck: next.fourColorDeck,
       colorBlindDeck: next.colorBlindDeck,
+      deckStyleUpdatedAt: nextDeckStyleUpdatedAt,
     });
   }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
@@ -202,25 +298,85 @@ export function saveAcademyPrefs(patch = {}) {
   return next;
 }
 
+export function subscribeAcademyPrefs(onChange) {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => {};
+  }
+
+  const handlePrefsEvent = (e) => {
+    if (typeof onChange !== 'function') return;
+    if (e?.detail && typeof e.detail === 'object') {
+      onChange(e.detail);
+    } else {
+      onChange(loadAcademyPrefs());
+    }
+  };
+
+  const handleStorageEvent = (e) => {
+    if (e?.key === CLUB_ARENA_TABLE_SETTINGS_KEY) {
+      let arenaSettings = null;
+      try {
+        arenaSettings =
+          typeof e.newValue === 'string' && e.newValue
+            ? JSON.parse(e.newValue)
+            : readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY);
+      } catch {
+        arenaSettings = readRawJsonObject(CLUB_ARENA_TABLE_SETTINGS_KEY);
+      }
+
+      if (arenaSettings && typeof arenaSettings === 'object' && !Array.isArray(arenaSettings)) {
+        const storedAcademy = readRawJsonObject(ACADEMY_PREFS_KEY) || {};
+        const nextFourColor =
+          typeof arenaSettings.fourColorDeck === 'boolean'
+            ? arenaSettings.fourColorDeck
+            : Boolean(storedAcademy.fourColorDeck ?? DEFAULT_ACADEMY_PREFS.fourColorDeck);
+        const nextColorBlind =
+          typeof arenaSettings.colorBlindDeck === 'boolean'
+            ? arenaSettings.colorBlindDeck
+            : Boolean(storedAcademy.colorBlindDeck ?? DEFAULT_ACADEMY_PREFS.colorBlindDeck);
+        const arenaTs =
+          Number.isFinite(Number(arenaSettings.deckStyleUpdatedAt)) &&
+          Number(arenaSettings.deckStyleUpdatedAt) > 0
+            ? Number(arenaSettings.deckStyleUpdatedAt)
+            : Date.now();
+        const syncedAcademy = {
+          ...DEFAULT_ACADEMY_PREFS,
+          ...storedAcademy,
+          fourColorDeck: nextFourColor,
+          colorBlindDeck: nextColorBlind,
+          deckStyleUpdatedAt: Math.max(arenaTs, Number(storedAcademy.deckStyleUpdatedAt || 0)),
+        };
+        safeSetItem(ACADEMY_PREFS_KEY, JSON.stringify(syncedAcademy));
+      }
+
+      if (typeof onChange === 'function') {
+        onChange(loadAcademyPrefs());
+      }
+      return;
+    }
+
+    if (!e?.key || e.key === ACADEMY_PREFS_KEY) {
+      if (typeof onChange === 'function') {
+        onChange(loadAcademyPrefs());
+      }
+    }
+  };
+
+  window.addEventListener(ACADEMY_PREFS_EVENT, handlePrefsEvent);
+  window.addEventListener('storage', handleStorageEvent);
+
+  return () => {
+    window.removeEventListener(ACADEMY_PREFS_EVENT, handlePrefsEvent);
+    window.removeEventListener('storage', handleStorageEvent);
+  };
+}
+
 export function useAcademyPrefs() {
   const [prefs, setPrefs] = useState(DEFAULT_ACADEMY_PREFS);
 
   useEffect(() => {
     setPrefs(loadAcademyPrefs());
-    if (typeof window === 'undefined') return undefined;
-    const handleChange = (e) => {
-      if (e?.detail) {
-        setPrefs(e.detail);
-      } else {
-        setPrefs(loadAcademyPrefs());
-      }
-    };
-    window.addEventListener(ACADEMY_PREFS_EVENT, handleChange);
-    window.addEventListener('storage', handleChange);
-    return () => {
-      window.removeEventListener(ACADEMY_PREFS_EVENT, handleChange);
-      window.removeEventListener('storage', handleChange);
-    };
+    return subscribeAcademyPrefs(setPrefs);
   }, []);
 
   const updatePrefs = (patch) => {
@@ -240,8 +396,8 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
   if (colorBlind) {
     if (isHeart) {
       return {
-        fg: onLightCard ? '#DC2626' : '#FECACA',
-        bg: onLightCard ? '#FECACA' : 'rgba(220,38,38,0.22)',
+        fg: onLightCard ? '#B91C1C' : '#FECACA',
+        bg: onLightCard ? '#FEE2E2' : 'rgba(220,38,38,0.22)',
         border: 'rgba(220,38,38,0.52)',
         symbol: '♥',
         badge: 'H',
@@ -258,7 +414,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
     }
     if (isClub) {
       return {
-        fg: onLightCard ? '#0D9488' : '#99F6E4',
+        fg: onLightCard ? '#0F766E' : '#99F6E4',
         bg: onLightCard ? '#CCFBF1' : 'rgba(13,148,136,0.22)',
         border: 'rgba(13,148,136,0.52)',
         symbol: '♣',
@@ -284,7 +440,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
   if (isDiamond) {
     if (fourColor) {
       return {
-        fg: onLightCard ? '#0284C7' : '#38BDF8',
+        fg: onLightCard ? '#0369A1' : '#38BDF8',
         bg: onLightCard ? 'rgba(2,132,199,0.12)' : 'rgba(56,189,248,0.2)',
         border: 'rgba(56,189,248,0.5)',
         symbol: '♦',
@@ -324,6 +480,7 @@ export function getSuitPalette(suitChar, fourColor = false, onLightCard = true, 
 export function getLessonFontScale(fontSize = 'md') {
   if (fontSize === 'sm') return { body: 13.5, heading: 15, lineHeight: 1.58 };
   if (fontSize === 'lg') return { body: 17, heading: 18, lineHeight: 1.72 };
+  if (fontSize === 'xl') return { body: 19.5, heading: 21, lineHeight: 1.76 };
   return { body: 15, heading: 16, lineHeight: 1.65 };
 }
 
@@ -341,14 +498,26 @@ const DEFAULT_GUEST_PROGRESS = Object.freeze({
   updatedAt: null,
 });
 
+const guestPreviewIds = ALL_LESSONS.filter(lesson => lesson.previewFree).map(lesson => lesson.id);
+
 export function loadGuestProgress() {
-  const raw = readJsonObject(ACADEMY_GUEST_PROGRESS_KEY, DEFAULT_GUEST_PROGRESS);
+  let raw;
+  try { raw = JSON.parse(readGuestItem(ACADEMY_GUEST_PROGRESS_KEY)); } catch { /* old or unavailable storage */ }
+  if (!raw || typeof raw !== 'object') raw = DEFAULT_GUEST_PROGRESS;
+  const partial = guestPreviewIds.map(readGuestReceipt).find(receipt => receipt && !receipt.completed && receipt.readerPage > 1);
+
   return {
+    partialPreview: partial || null,
+    syncOwnerId: typeof raw.syncOwnerId === 'string' ? raw.syncOwnerId : null,
+    sessionId: typeof raw.sessionId === 'string' && raw.sessionId.trim() ? raw.sessionId.trim() : null,
     heroHookCompleted: Boolean(raw.heroHookCompleted),
     heroHookCorrect: Boolean(raw.heroHookCorrect),
+    // A legacy local list recorded visits without any graded proof. Retain
+    // notes and unrelated practice; the ordered previews may be earned afresh.
     previewedLessons: Array.isArray(raw.previewedLessons)
-      ? raw.previewedLessons.filter((id) => typeof id === 'string')
+      ? raw.previewedLessons.filter(id => typeof id === 'string' && typeof raw.previewProofs?.[id] === 'string' && raw.previewProofs[id].length > 0)
       : [],
+    previewProofs: raw.previewProofs && typeof raw.previewProofs === 'object' ? raw.previewProofs : {},
     feltLabHandsPlayed: Number(raw.feltLabHandsPlayed || 0),
     feltLabHandsCorrect: Number(raw.feltLabHandsCorrect || 0),
     dailyHandSolvedDates: Array.isArray(raw.dailyHandSolvedDates)
@@ -359,8 +528,17 @@ export function loadGuestProgress() {
 }
 
 function saveGuestProgress(next) {
-  const payload = { ...next, updatedAt: new Date().toISOString() };
-  safeSetItem(ACADEMY_GUEST_PROGRESS_KEY, JSON.stringify(payload));
+  const existingSessionId =
+    typeof next?.sessionId === 'string' && next.sessionId.trim()
+      ? next.sessionId.trim()
+      : `gs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const payload = {
+    ...next,
+    sessionId: existingSessionId,
+    updatedAt: new Date().toISOString(),
+  };
+  const { partialPreview, ...stored } = payload;
+  writeGuestItem(ACADEMY_GUEST_PROGRESS_KEY, JSON.stringify(stored));
   return payload;
 }
 
@@ -373,14 +551,20 @@ export function recordGuestHeroHook({ correct = false } = {}) {
   });
 }
 
-export function recordGuestLessonPreview(lessonId) {
-  if (!lessonId || typeof lessonId !== 'string') return loadGuestProgress();
+export function recordGuestLessonPreview(lessonId, guestProof) {
+  if (!lessonId || typeof lessonId !== 'string' || typeof guestProof !== 'string' || !guestProof) return loadGuestProgress();
   const cur = loadGuestProgress();
-  if (cur.previewedLessons.includes(lessonId)) return cur;
+  if (cur.previewedLessons.includes(lessonId) && cur.previewProofs[lessonId] === guestProof) return cur;
   return saveGuestProgress({
     ...cur,
-    previewedLessons: [...cur.previewedLessons, lessonId].slice(-25),
+    previewedLessons: [...new Set([...cur.previewedLessons, lessonId])].slice(-25),
+    previewProofs: { ...cur.previewProofs, [lessonId]: guestProof },
   });
+}
+
+export function clearGuestPreviewCredits() {
+  for (const id of [...guestPreviewIds, latestGuestCompletion]) forgetGuestReceipt(id);
+  return saveGuestProgress({ ...loadGuestProgress(), previewedLessons: [], previewProofs: {} });
 }
 
 export function recordGuestFeltLabHand({ correct = false } = {}) {
@@ -402,10 +586,16 @@ export function recordGuestDailyHand(dateKey) {
   });
 }
 
+export function hasGuestCourseToTransfer(userId) {
+  const guest = loadGuestProgress();
+  return Boolean(userId && (!guest.syncOwnerId || guest.syncOwnerId === userId) &&
+    (guest.partialPreview || guest.previewedLessons.length));
+}
+
 export function hasGuestProgress(guest) {
   const g = guest || loadGuestProgress();
   return Boolean(
-    g.heroHookCompleted ||
+    g.partialPreview || g.heroHookCompleted ||
       g.previewedLessons.length > 0 ||
       g.feltLabHandsPlayed > 0 ||
       g.dailyHandSolvedDates.length > 0
@@ -413,31 +603,83 @@ export function hasGuestProgress(guest) {
 }
 
 export function clearGuestProgress() {
-  safeRemoveItem(ACADEMY_GUEST_PROGRESS_KEY);
+  writeGuestItem(ACADEMY_GUEST_PROGRESS_KEY, null);
 }
 
-export async function syncGuestProgressToAccount({
+function fnv32(input, seed = 2166136261) {
+  let h = seed >>> 0;
+  const s = String(input || '');
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function resolveGuestSyncUserId(explicitUserId) {
+  if (typeof explicitUserId === 'string' && explicitUserId.trim()) {
+    return explicitUserId.trim();
+  }
+  const authObj = readRawJsonObject('smarter-poker-auth');
+  if (typeof authObj?.user?.id === 'string' && authObj.user.id.trim()) {
+    return authObj.user.id.trim();
+  }
+  const headerUser = readRawJsonObject('sp-cached-header-user');
+  if (typeof headerUser?.id === 'string' && headerUser.id.trim()) {
+    return headerUser.id.trim();
+  }
+  return 'authenticated-user';
+}
+
+export function buildDeterministicGuestLabRunId(userId, guestSessionSeed) {
+  const base = `sp-academy-guest-lab-v1|${String(userId || 'anon')}|${String(guestSessionSeed || 'default')}`;
+  const h1 = fnv32(`${base}|0`, 0x811c9dc5).toString(16).padStart(8, '0');
+  const h2 = fnv32(`${base}|1`, 0x9e3779b9).toString(16).padStart(8, '0');
+  const h3 = fnv32(`${base}|2`, 0x85ebca6b).toString(16).padStart(8, '0');
+  const h4 = fnv32(`${base}|3`, 0xc2b2ae35).toString(16).padStart(8, '0');
+  const variantNibble = ['8', '9', 'a', 'b'][parseInt(h3[0], 16) & 3];
+  return `${h1}-${h2.slice(0, 4)}-4${h2.slice(5, 8)}-${variantNibble}${h3.slice(1, 4)}-${h3.slice(4, 8)}${h4}`;
+}
+
+let guestSyncPromise = null;
+let guestSyncOwner = null;
+
+async function executeSyncGuestProgressToAccount({
   authedFetchFn,
   completedLessons = [],
+  userId = null,
 } = {}) {
   const guest = loadGuestProgress();
-  if (!hasGuestProgress(guest) || typeof authedFetchFn !== 'function') {
-    return { syncedLessons: 0, failedLessonsCount: 0, hadGuestData: false };
+  if (!hasGuestProgress(guest) || typeof authedFetchFn !== 'function' || (guest.syncOwnerId && userId !== guest.syncOwnerId)) {
+    return {
+      syncedLessons: 0,
+      discardedLessonsCount: 0,
+      failedLessonsCount: 0,
+      syncedLabRun: false,
+      hadGuestData: false,
+    };
+  }
+  if (userId && !guest.syncOwnerId) {
+    guest.syncOwnerId = userId;
+    saveGuestProgress(guest);
   }
   const doneSet = new Set(Array.isArray(completedLessons) ? completedLessons : []);
-  const pendingLessons = guest.previewedLessons.filter((id) => !doneSet.has(id));
+  const pendingLessons = [...new Set(guest.previewedLessons)].filter((id) => !doneSet.has(id)).sort();
   const failedLessons = [];
   let syncedLessons = 0;
+  let discardedLessonsCount = 0;
 
   for (const lessonId of pendingLessons) {
     try {
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lessonId, timeSpentSeconds: 90 }),
+        body: JSON.stringify({ action: 'claim-preview', lessonId, guestProof: guest.previewProofs[lessonId], expectedUserId: userId }),
       });
       if (res?.ok) {
         syncedLessons += 1;
+      } else if ([400, 403, 422].includes(res?.status)) {
+        discardedLessonsCount += 1;
       } else {
         failedLessons.push(lessonId);
       }
@@ -446,31 +688,117 @@ export async function syncGuestProgressToAccount({
     }
   }
 
-  if (failedLessons.length === 0) {
+  // Read the original per-lesson receipt so already-installed browsers transfer
+  // an unfinished preview even if they never created a completion record.
+  let syncedReaderPage = 0;
+  let partialRetry = false;
+  const partial = guest.partialPreview;
+  if (partial && !doneSet.has(partial.lessonId)) {
+    try {
+      const res = await authedFetchFn('/api/training/academy/lesson-complete', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim-preview-page', lessonId: partial.lessonId,
+          guestProof: partial.guestProof, expectedUserId: userId }),
+      });
+      if (res?.ok) {
+        const receipt = await res.json();
+        if (receipt?.success && receipt.userId === userId && Number.isInteger(receipt.readerPage) &&
+            receipt.readerPage >= partial.readerPage) syncedReaderPage = receipt.readerPage;
+        else partialRetry = true;
+      } else if (![400, 403, 422].includes(res?.status)) partialRetry = true;
+    } catch { partialRetry = true; }
+  }
+  if (partial && !partialRetry) forgetGuestReceipt(partial.lessonId, partial.guestProof);
+  for (const id of guest.previewedLessons) {
+    if (!failedLessons.includes(id)) {
+      forgetGuestReceipt(id, guest.previewProofs[id]);
+      forgetGuestReceipt(latestGuestCompletion, guest.previewProofs[id]);
+    }
+  }
+
+  let syncedLabRun = false;
+  let labSyncRetryNeeded = false;
+  let clientRunId = null;
+
+  if (guest.feltLabHandsPlayed > 0) {
+    const resolvedUid = resolveGuestSyncUserId(userId);
+    const sessionToken =
+      guest.sessionId ||
+      guest.updatedAt ||
+      `${guest.feltLabHandsPlayed}:${guest.feltLabHandsCorrect}`;
+    clientRunId = buildDeterministicGuestLabRunId(resolvedUid, sessionToken);
+    const boundedCorrect = Math.max(
+      0,
+      Math.min(guest.feltLabHandsPlayed, guest.feltLabHandsCorrect)
+    );
+    try {
+      const labRes = await authedFetchFn('/api/training/academy/lab-run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          labId: 'felt-lab',
+          mode: 'guest_sync', expectedUserId: userId,
+          tier: 1,
+          correctCount: boundedCorrect,
+          totalCount: guest.feltLabHandsPlayed,
+          clientRunId,
+          metadata: { source: 'guest_continuity_sync' },
+        }),
+      });
+      if (labRes?.ok) {
+        syncedLabRun = true;
+      } else if (labRes?.status !== 400 && labRes?.status !== 403) {
+        labSyncRetryNeeded = true;
+      }
+    } catch {
+      labSyncRetryNeeded = true;
+    }
+  }
+
+  if (failedLessons.length === 0 && !labSyncRetryNeeded && !partialRetry) {
     clearGuestProgress();
   } else {
-    // Preserve only unsynced lessons for next retry; drop lessons already synced or completed
+    // Preserve only unsynced transient failures for retry; drop completed and 400/403 lessons
     saveGuestProgress({
       ...guest,
       previewedLessons: failedLessons,
+      feltLabHandsPlayed: labSyncRetryNeeded ? guest.feltLabHandsPlayed : 0,
+      feltLabHandsCorrect: labSyncRetryNeeded ? guest.feltLabHandsCorrect : 0,
     });
   }
 
   return {
-    syncedLessons,
+    syncedLessons, syncedReaderPage,
+    courseTransferPending: partialRetry || failedLessons.length > 0,
+    discardedLessonsCount,
     failedLessonsCount: failedLessons.length,
+    syncedLabRun,
+    clientRunId,
     hadGuestData: true,
     heroHookCompleted: guest.heroHookCompleted,
     feltLabHandsPlayed: guest.feltLabHandsPlayed,
   };
 }
 
+export async function syncGuestProgressToAccount(options = {}) {
+  if (guestSyncPromise) {
+    if (guestSyncOwner === (options.userId || null)) return guestSyncPromise;
+    await guestSyncPromise.catch(() => {});
+    return syncGuestProgressToAccount(options);
+  }
+  guestSyncOwner = options.userId || null;
+  guestSyncPromise = executeSyncGuestProgressToAccount(options).finally(() => {
+    guestSyncPromise = null;
+  });
+  return guestSyncPromise;
+}
+
 // ---------------------------------------------------------------------------
 // 3. Exact "Resume Where You Left Off" State
 // ---------------------------------------------------------------------------
 
-export function loadLastVisited() {
-  const raw = readJsonObject(ACADEMY_LAST_VISITED_KEY, {});
+export function loadLastVisited(storageKey = ACADEMY_LAST_VISITED_KEY) {
+  const raw = readJsonObject(storageKey, {});
   if (!raw.phaseId || !raw.courseId) return null;
   return {
     phaseId: String(raw.phaseId),
@@ -479,11 +807,14 @@ export function loadLastVisited() {
     lessonTitle: raw.lessonTitle ? String(raw.lessonTitle) : '',
     courseTitle: raw.courseTitle ? String(raw.courseTitle) : '',
     tab: raw.tab === 'lab' ? 'lab' : 'lesson',
+    ...(raw.tab === 'lab' && raw.labId ? { labId: String(raw.labId) } : {}),
+    ...(raw.tab === 'lab' && raw.lastReadLessonId ? { lastReadLessonId: String(raw.lastReadLessonId) } : {}),
+    ...(raw.tab === 'lab' ? { lastReadPage: normalizeReaderPage(raw.lastReadPage) } : { readerPage: normalizeReaderPage(raw.readerPage) }),
     visitedAt: Number(raw.visitedAt || 0),
   };
 }
 
-export function saveLastVisited(entry = {}) {
+export function saveLastVisited(entry = {}, storageKey = ACADEMY_LAST_VISITED_KEY) {
   if (!entry?.phaseId || !entry?.courseId) return null;
   const rawVisitedAt = entry.visitedAt;
   const preservedTs =
@@ -493,6 +824,11 @@ export function saveLastVisited(entry = {}) {
     Number(rawVisitedAt) > 0
       ? Number(rawVisitedAt)
       : Date.now();
+  // A lab has a parent lesson even when the player has never opened its reader.
+  // Keep the last real lesson separately so a practice visit preserves the Home action.
+  const previous = entry.tab === 'lab' ? loadLastVisited(storageKey) : null;
+  const lastReadLessonId = entry.lastReadLessonId || (previous?.tab === 'lesson' ? previous.lessonId : previous?.lastReadLessonId);
+  const lastReadPage = entry.lastReadLessonId ? entry.lastReadPage : previous?.tab === 'lesson' ? previous.readerPage : previous?.lastReadPage;
   const payload = {
     phaseId: String(entry.phaseId),
     courseId: String(entry.courseId),
@@ -500,9 +836,12 @@ export function saveLastVisited(entry = {}) {
     lessonTitle: entry.lessonTitle ? String(entry.lessonTitle) : '',
     courseTitle: entry.courseTitle ? String(entry.courseTitle) : '',
     tab: entry.tab === 'lab' ? 'lab' : 'lesson',
+    ...(entry.tab === 'lab' && entry.labId ? { labId: String(entry.labId) } : {}),
+    ...(entry.tab === 'lab' && lastReadLessonId ? { lastReadLessonId: String(lastReadLessonId) } : {}),
+    ...(entry.tab === 'lab' ? { lastReadPage: normalizeReaderPage(lastReadPage) } : { readerPage: normalizeReaderPage(entry.readerPage) }),
     visitedAt: preservedTs,
   };
-  safeSetItem(ACADEMY_LAST_VISITED_KEY, JSON.stringify(payload));
+  safeSetItem(storageKey, JSON.stringify(payload));
   return payload;
 }
 
@@ -651,7 +990,7 @@ export function buildCoachingDossierMarkdown({
 } = {}) {
   const generatedAt = new Date().toISOString().slice(0, 10);
   const overallPct = Number(
-    progress?.overallMasteryPct ?? progress?.summary?.overallCompletionPct ?? 0
+    progress?.summary?.overallCompletionPct ?? progress?.overallMasteryPct ?? 0
   );
   const completedCount = Array.isArray(progress?.completedLessons)
     ? progress.completedLessons.length
@@ -682,7 +1021,9 @@ export function buildCoachingDossierMarkdown({
     'URL: https://smarter.poker/hub/training/academy',
     '',
     '## Overall Progress Snapshot',
-    `- Overall Mastery: ${overallPct}%`,
+    `- Reading Completion: ${overallPct}%`,
+    `- First Official Submissions: ${assessmentScoreLabel(progress?.assessedMastery?.first)}`,
+    `- Best Official Submissions: ${assessmentScoreLabel(progress?.assessedMastery?.best)}`,
     `- Lessons Completed: ${completedCount} / 100`,
     `- Current Study Streak: ${streak} Day${streak === 1 ? '' : 's'}`,
     `- Study Day: Day ${currentDay} of 30`,
@@ -723,7 +1064,7 @@ export function buildCoachingDossierMarkdown({
 
   if (Array.isArray(notes) && notes.length > 0) {
     lines.push('## Personal Lesson Takeaways');
-    for (const n of notes.slice(0, 25)) {
+    for (const n of notes) {
       if (!n || typeof n !== 'object') continue;
       const heading = n.headline || n.lessonTitle || n.courseTitle || n.lessonId || n.id || 'Academy Lesson';
       const body = n.text || n.note || '';
@@ -739,7 +1080,7 @@ export function buildCoachingDossierMarkdown({
 
   if (Array.isArray(bookmarks) && bookmarks.length > 0) {
     lines.push('## Bookmarked Lessons For Review');
-    for (const b of bookmarks.slice(0, 25)) {
+    for (const b of bookmarks) {
       if (!b || typeof b !== 'object') continue;
       const title = b.headline || b.lessonTitle || b.title || b.lessonId || b.id || 'Academy Lesson';
       const typeTag = b.type ? `[${String(b.type).toUpperCase()}] ` : '';

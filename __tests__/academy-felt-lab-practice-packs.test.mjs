@@ -340,7 +340,7 @@ test('every lesson in the spot map resolves to a hand that ships', () => {
   assert.equal(resolveLessonFeltSpot('toString'), null);
   assert.equal(resolveLessonFeltSpot(''), null);
   assert.equal(resolveLessonFeltSpot(undefined), null);
-  assert.equal(resolveLessonFeltSpot(' LESSON-5-4-5 ').packId, 'plo');
+  assert.equal(resolveLessonFeltSpot(' LESSON-2-4-1 ').packId, 'plo');
 });
 
 test('pack wording follows the Felt Lab voice', () => {

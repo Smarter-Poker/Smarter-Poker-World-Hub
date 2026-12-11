@@ -298,7 +298,7 @@ export default function PokerHandRankingsPage() {
           <div style={styles.badgeRow}>
             <span style={styles.primaryBadge}>Official 10-Tier Hand Hierarchy</span>
             <span style={styles.cyanBadge}>2,598,960 5-Card &amp; 133,784,560 7-Card Combos</span>
-            <a href="/learn/poker-hand-rankings.md" style={styles.mdBadge}>
+            <a href="/learn/poker-hand-rankings.md" rel="nofollow" style={styles.mdBadge}>
               Raw Markdown (.MD)
             </a>
           </div>
@@ -326,6 +326,12 @@ export default function PokerHandRankingsPage() {
             </Link>
             <Link href="/learn/hands" style={styles.crossBtnOutline}>
               169 Starting Hand Encyclopedia
+            </Link>
+            <Link href="/hub/poker-academy/lessons/spot-a-pair" style={styles.crossBtnOutline}>
+              Beginner Lesson: High Card To Three Of A Kind
+            </Link>
+            <Link href="/hub/poker-academy/lessons/stronger-hands" style={styles.crossBtnOutline}>
+              Beginner Lesson: Straight To Royal Flush
             </Link>
             <Link href="/tools/poker-odds-calculator" style={styles.crossBtnOutline}>
               Multiway Poker Odds Calculator

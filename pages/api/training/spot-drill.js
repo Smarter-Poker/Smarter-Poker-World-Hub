@@ -806,6 +806,7 @@ export default async function handler(req, res) {
         withTiming(res);
         if (!applyRateLimit(req, res, LIMITS.read)) return;
         if (req.method !== 'GET') {
+            res.setHeader('Allow', 'GET');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
 
@@ -930,6 +931,15 @@ export default async function handler(req, res) {
         const publicSpot = { ...selected.spot };
         delete publicSpot.sourceActions;
         delete publicSpot.comboIndex;
+        // [2026-12-10, WH-E2] This answer is public (signed out included).
+        // Which solver host produced an artifact and which pipeline commit
+        // ran it are operational details, not study evidence: they stay on
+        // the stored artifact and the canonical cache row (where delivery
+        // checks read them) and leave the public answer.
+        if (publicSpot.provenance && typeof publicSpot.provenance === 'object') {
+            const { machineId: _machineId, pipelineCommit: _pipelineCommit, ...publicProvenance } = publicSpot.provenance;
+            publicSpot.provenance = publicProvenance;
+        }
 
         return res.status(200).json({
             success: true,

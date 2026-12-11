@@ -16,7 +16,7 @@
  * ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
  */
 
-import { getPostflopStrategy, BET_SIZES, ACTIONS } from './PostflopStrategyEngine';
+import { getPostflopStrategy, BET_SIZES, ACTIONS } from './PostflopStrategyEngine.js';
 
 // ●● Standard Bet Sizings ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
@@ -88,8 +88,8 @@ export class ActionNode {
             actions.push({ action: 'check', label: 'Check' });
         }
 
-        // Call (when facing a bet)
-        if (facingBet) {
+        // Call (only when affordable — if toCall >= stack, only Call All-In applies)
+        if (facingBet && callAmount < this.effectiveStack) {
             actions.push({
                 action: 'call',
                 label: `Call ${callAmount.toFixed(1)}BB`,
@@ -98,7 +98,7 @@ export class ActionNode {
         }
 
         // Bet sizings (when not facing a bet, or raise sizings when facing a bet)
-        const sizings = this._getBetSizings(facingBet);
+        const sizings = (facingBet && callAmount >= this.effectiveStack) ? [] : this._getBetSizings(facingBet);
         for (const sizing of sizings) {
             actions.push({
                 action: facingBet ? 'raise' : 'bet',
@@ -112,12 +112,13 @@ export class ActionNode {
         // All-in (always available if stack remains)
         if (this.effectiveStack > 0) {
             const allInAmount = this.effectiveStack;
+            const isAllInCall = facingBet && callAmount >= this.effectiveStack;
             // Only add if not already covered by a sizing
             const alreadyCoversAllIn = sizings.some(s => Math.abs(s.amount - allInAmount) < 0.5);
             if (!alreadyCoversAllIn) {
                 actions.push({
                     action: 'allin',
-                    label: `All-In ${allInAmount.toFixed(1)}BB`,
+                    label: `${isAllInCall ? 'Call All-In' : 'All-In'} ${allInAmount.toFixed(1)}BB`,
                     amount: allInAmount,
                 });
             }
@@ -149,14 +150,16 @@ export class ActionNode {
                     });
                 }
             }
-            // Pot-sized raise
-            const potRaise = this.currentBet + pot + this.currentBet; // call + pot
-            if (potRaise <= stack && !sizings.some(s => Math.abs(s.amount - potRaise) < 0.5)) {
+            // Pot-sized raise accounting for playerInvested
+            const toCall = Math.max(0, this.currentBet - this.playerInvested);
+            const potRaise = this.currentBet + pot + toCall;
+            const maxTotalBet = this.playerInvested + stack;
+            if (potRaise <= maxTotalBet && potRaise > this.currentBet && !sizings.some(s => Math.abs(s.amount - potRaise) < 0.5)) {
                 sizings.push({
                     key: 'raise_pot',
                     label: `${potRaise.toFixed(1)}BB (Pot)`,
                     amount: potRaise,
-                    fraction: potRaise / pot,
+                    fraction: pot > 0 ? (potRaise - this.currentBet) / pot : 1,
                 });
             }
         } else {

@@ -169,6 +169,7 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as House Player on 
         const { module } = loadSurface('pages/api/trivia/og-result-card.js', {
             mocks: {
                 '../../../src/lib/supabaseServerClient': { createClient: () => mockClient },
+                '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
                 '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
                 '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
                 '../../../src/lib/trivia/socialGrowthHelpers.mjs': { buildResultCardSvg, isValidTriviaUuid },
@@ -307,6 +308,7 @@ test('FORTRESS LAW 4: admin/trivia-pool-curate admits is_admin profiles before 4
     try {
         const { module } = loadSurface('pages/api/admin/trivia-pool-curate.js', {
             mocks: {
+                '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
                 '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
                 '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
                 '../../../src/lib/serverAuth': {

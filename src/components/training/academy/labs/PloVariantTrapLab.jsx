@@ -15,7 +15,6 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   Award,
   CheckCircle2,
@@ -36,7 +35,7 @@ import AcademyHandDiagram from '../AcademyHandDiagram';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { trainingSounds } from '../../../../utils/trainingSounds';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 import { recordAcademyFunnelEvent } from '../../../../lib/academy/academyTelemetry';
 import {
   ARENA_BACKGROUND_REPEAT,
@@ -269,14 +268,14 @@ export const VARIANT_SCENARIOS = [
   {
     id: 'var-bomb-pot-one-board',
     badge: 'Double-Board Bomb Pot',
-    venue: 'Club Arena · 6-Max $1/$2 (5 BB Ante Each)',
+    venue: 'Club Arena · 6-Max 1/2 Chips (5 BB Ante Each)',
     title: 'Top Pair On Board A, Complete Air On Board B',
     prompt:
-      'All 6 players ante 5 BB ($10) for a $60 Double-Board Bomb Pot with NO preflop betting. On Board A you flop Top Pair (K-9-4 with K-Q), while on Board B (J-T-8 two-tone) you have zero pair and zero draw. An opponent pots $60 and another calls.',
+      'All 6 players ante 5 BB (10 Chips) for a 60-Chip Double-Board Bomb Pot with NO preflop betting. On Board A you flop Top Pair (K-9-4 with K-Q), while on Board B (J-T-8 two-tone) you have zero pair and zero draw. An opponent pots 60 Chips and another calls.',
     options: [
       { id: 'a', label: 'Fold Immediately - Never Stack Off Fighting For Half With A Vulnerable One-Pair Hand' },
       { id: 'b', label: 'Re-Raise All-In To Protect Your Top Pair On Board A' },
-      { id: 'c', label: 'Call $60 Because Top Pair Usually Wins Board A' },
+      { id: 'c', label: 'Call 60 Chips Because Top Pair Usually Wins Board A' },
       { id: 'd', label: 'Call And Hope To Backdoor A Pair On Board B' },
     ],
     correctId: 'a',
@@ -298,32 +297,32 @@ export const VARIANT_SCENARIOS = [
     ],
     correctId: 'b',
     explanation:
-      'Locking up the unbeatable nuts on one board transforms your risk profile: you can almost never get scooped! Putting chips in lets you freeroll your opponent for the entire pot while already guaranteeing half of every dollar that goes in.',
+      'Locking up the unbeatable nuts on one board transforms your risk profile: you can almost never get scooped! Putting chips in lets you freeroll your opponent for the entire pot while already guaranteeing half of every chip that goes in.',
   },
   {
     id: 'var-utg-straddle-depth',
     badge: 'Live UTG Straddle',
-    venue: 'Club Arena · $1/$2 Cash + $4 UTG Straddle',
+    venue: 'Club Arena · 1/2 Chips + 4-Chip UTG Straddle',
     title: 'Effective Stack Shrinkage Under A Live Straddle',
     prompt:
-      'You sit down with $200 (100 BB) at a $1/$2 table. UTG posts a live $4 straddle (2x Big Blind) every orbit. How does the straddle mathematically transform your stack depth and starting-hand selection?',
+      'You sit down with 200 Chips (100 BB) at a 1/2-Chip table. UTG posts a live 4-Chip straddle (2x Big Blind) every orbit. How does the straddle mathematically transform your stack depth and starting-hand selection?',
     options: [
       { id: 'a', label: 'Your Stack Depth Stays 100 BB, So Play More Speculative Suited Connectors' },
       { id: 'b', label: 'Your Effective Stack Cuts In Half To 50 BB - Favor High-Card Strength Over Low Implied-Odds Hands' },
-      { id: 'c', label: 'Your Effective Stack Doubles To 200 BB Because There Is More Money In The Pot' },
+      { id: 'c', label: 'Your Effective Stack Doubles To 200 BB Because There Are More Chips In The Pot' },
       { id: 'd', label: 'Straddles Only Affect Small Blind And Big Blind Players' },
     ],
     correctId: 'b',
     explanation:
-      'A $4 live straddle doubles the active big blind from $2 to $4, instantly slicing your $200 stack from 100 BB down to 50 BB effective! Shallower stacks reduce implied odds for small pairs and low suited connectors while increasing the value of big broadways and high pairs.',
+      'A 4-Chip live straddle doubles the active big blind from 2 to 4 Chips, instantly slicing your 200-Chip stack from 100 BB down to 50 BB effective! Shallower stacks reduce implied odds for small pairs and low suited connectors while increasing the value of big broadways and high pairs.',
   },
   {
     id: 'var-btn-mississippi-straddle',
     badge: 'Button Straddle',
-    venue: 'Club Arena · $2/$5 Cash + $10 Button Straddle',
+    venue: 'Club Arena · 2/5 Chips + 10-Chip Button Straddle',
     title: 'Preflop Action Order With A Button Straddle',
     prompt:
-      'The Button posts a live $10 Mississippi Straddle in a $2/$5 game. Who acts FIRST preflop, and why is the Button Straddle far stronger than an Under-The-Gun straddle?',
+      'The Button posts a live 10-Chip Mississippi Straddle in a 2/5-Chip game. Who acts FIRST preflop, and why is the Button Straddle far stronger than an Under-The-Gun straddle?',
     options: [
       { id: 'a', label: 'UTG Still Acts First, And The Big Blind Acts Last' },
       { id: 'b', label: 'Small Blind Acts First Preflop, And The Button Acts LAST Both Preflop And Postflop' },
@@ -337,19 +336,19 @@ export const VARIANT_SCENARIOS = [
   {
     id: 'var-run-it-twice',
     badge: 'Run-It-Twice (RIT)',
-    venue: 'Club Arena · All-In On The Flop ($400 Pot)',
+    venue: 'Club Arena · All-In On The Flop (400-Chip Pot)',
     title: 'Expected Value vs. Variance When Running It Twice',
     prompt:
-      'You get all-in on the flop as a 60% favorite with Top Set against a Combo Draw ($400 pot). Your opponent offers to Run-It-Twice (dealing two separate turn/river runouts for $200 each). How does Run-It-Twice affect your long-term EV?',
+      'You get all-in on the flop as a 60% favorite with Top Set against a Combo Draw (400-Chip pot). Your opponent offers to Run-It-Twice (dealing two separate turn/river runouts for 200 Chips each). How does Run-It-Twice affect your long-term EV?',
     options: [
       { id: 'a', label: 'It Lowers Your EV Because Your Opponent Gets Two Chances To Hit Their Draw' },
       { id: 'b', label: 'It Increases Your EV By Guaranteeing At Least One Board Holds Up' },
-      { id: 'c', label: 'Your Mathematical EV Stays Identical ($240), While Your Variance (Swings) Drops Sharply' },
+      { id: 'c', label: 'Your Mathematical EV Stays Identical (240 Chips), While Your Variance (Swings) Drops Sharply' },
       { id: 'd', label: 'Club Arena Charges Double Rake Whenever Players Run It Twice' },
     ],
     correctId: 'c',
     explanation:
-      'Running It Twice leaves your Expected Value 100% unchanged (60% of $400 = $240 whether dealt once or twice), and Smarter.Poker never charges extra rake for RIT. It purely smooths out variance by letting you chop more often instead of suffering huge all-or-nothing swings.',
+      'Running It Twice leaves your Expected Value 100% unchanged (60% of 400 = 240 Chips whether dealt once or twice), and Smarter.Poker never charges extra rake for RIT. It purely smooths out variance by letting you chop more often instead of suffering huge all-or-nothing swings.',
   },
   {
     id: 'var-bomb-pot-non-nut-flush',
@@ -658,7 +657,7 @@ export default function PloVariantTrapLab({
               <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#F8FAFC' }}>
                 PLO 2-Card Traps, Bomb Pots &amp; Straddles
               </h3>
-              <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#94A3B8' }}>
+              <p style={{ margin: '2px 0 0', fontSize: 'var(--academy-copy, 1.125rem)', color: '#94A3B8' }}>
                 Master The Exact 2-Card PLO Law And Club Arena Live Variants Before Stepping Into Action.
               </p>
             </div>
@@ -674,7 +673,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -691,7 +690,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 6,
                 background: '#111A2E',
                 border: '1px solid #283654',
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 color: '#CBD5E1',
               }}
@@ -750,7 +749,7 @@ export default function PloVariantTrapLab({
               border: isPlo ? '1px solid #00D4FF' : '1px solid transparent',
               background: isPlo ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
               color: isPlo ? '#00D4FF' : '#94A3B8',
-              fontSize: 13,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -778,7 +777,7 @@ export default function PloVariantTrapLab({
               border: !isPlo ? '1px solid #00D4FF' : '1px solid transparent',
               background: !isPlo ? 'rgba(0, 212, 255, 0.16)' : 'transparent',
               color: !isPlo ? '#00D4FF' : '#94A3B8',
-              fontSize: 13,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -802,7 +801,7 @@ export default function PloVariantTrapLab({
                 borderRadius: 8,
                 background: 'rgba(0, 212, 255, 0.1)',
                 border: '1px solid rgba(0, 212, 255, 0.35)',
-                fontSize: 13,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 color: '#E0F2FE',
                 lineHeight: 1.45,
                 display: 'flex',
@@ -816,16 +815,16 @@ export default function PloVariantTrapLab({
                 <strong style={{ color: '#00D4FF' }}>Golden PLO Rule: </strong>
                 You MUST Use EXACTLY TWO Of Your Four Hole Cards And EXACTLY THREE Board Cards.
               </span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8' }}>
+              <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 800, color: '#38BDF8' }}>
                 Hand {ploIdx + 1} Of {PLO_TRAP_SPOTS.length}
               </span>
             </div>
 
             <p>Use Exactly Two Private Cards And Three Shared Cards.</p>
             <AcademyHandDiagram hero={ploSpot.hero} board={ploSpot.board} variant="plo"
-              fourColorDeck={prefs.fourColorDeck} theme={arenaTheme} />
+              fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} deckStyle={resolveAcademyDeckStyle(prefs)} theme={arenaTheme} />
 
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#F8FAFC' }}>
+            <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
               {ploSpot.title}: What Is Your Exact Best Legal 5-Card PLO Hand?
             </div>
 
@@ -858,7 +857,7 @@ export default function PloVariantTrapLab({
                       border,
                       background: bg,
                       color: '#F8FAFC',
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 700,
                       textAlign: 'left',
                       cursor: ploChoice !== null ? 'default' : 'pointer',
@@ -869,7 +868,7 @@ export default function PloVariantTrapLab({
                     }}
                   >
                     <span>
-                      <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 8 }}>[{idx + 1}]</span>
+                      <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
                     {ploChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
@@ -891,7 +890,7 @@ export default function PloVariantTrapLab({
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -922,11 +921,11 @@ export default function PloVariantTrapLab({
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {ploChoice === ploSpot.correctId ? 'Sharp PLO Read!' : 'Watch The 2-Card PLO Rule!'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {ploSpot.explanation}
                 </p>
                 <button
@@ -939,7 +938,7 @@ export default function PloVariantTrapLab({
                     border: 'none',
                     background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                     color: '#04131C',
-                    fontSize: 14,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -978,7 +977,7 @@ export default function PloVariantTrapLab({
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               PLO 2-Card Rule Mastery Complete
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               You Now Recognize The Classic 1-Card Flush, 3-Card Straight, Double-Paired Board, And Phantom Full House Traps. Next, Drill Bomb Pots &amp; Straddles Or Jump Into Live Play Inside Club Arena.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
@@ -992,7 +991,7 @@ export default function PloVariantTrapLab({
                   border: '1px solid #283654',
                   background: '#18233C',
                   color: '#F8FAFC',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1013,7 +1012,7 @@ export default function PloVariantTrapLab({
                   border: 'none',
                   background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                   color: '#04131C',
-                  fontSize: 13.5,
+                  fontSize: 'var(--academy-copy, 1.125rem)',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -1061,7 +1060,7 @@ export default function PloVariantTrapLab({
                 >
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--academy-detail, 1rem)',
                       fontWeight: 800,
                       padding: '4px 10px',
                       borderRadius: 6,
@@ -1072,14 +1071,14 @@ export default function PloVariantTrapLab({
                   >
                     Spot {varIdx + 1} / {VARIANT_SCENARIOS.length} · {varSpot.badge}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD' }}>
+                  <span style={{ fontSize: 'var(--academy-detail, 1rem)', fontWeight: 700, color: '#BAE6FD' }}>
                     {varSpot.venue}
                   </span>
                 </div>
                 <h4 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
                   {varSpot.title}
                 </h4>
-                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: 0, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {varSpot.prompt}
                 </p>
               </div>
@@ -1113,7 +1112,7 @@ export default function PloVariantTrapLab({
                       border,
                       background: bg,
                       color: '#F8FAFC',
-                      fontSize: 14,
+                      fontSize: 'var(--academy-copy, 1.125rem)',
                       fontWeight: 700,
                       textAlign: 'left',
                       cursor: varChoice !== null ? 'default' : 'pointer',
@@ -1124,7 +1123,7 @@ export default function PloVariantTrapLab({
                     }}
                   >
                     <span>
-                      <span style={{ color: '#94A3B8', fontSize: 12, marginRight: 8 }}>[{idx + 1}]</span>
+                      <span style={{ color: '#94A3B8', fontSize: 'var(--academy-detail, 1rem)', marginRight: 8 }}>[{idx + 1}]</span>
                       {opt.label}
                     </span>
                     {varChoice !== null && right && <CheckCircle2 size={18} color="#4ADE80" style={{ flexShrink: 0 }} />}
@@ -1146,7 +1145,7 @@ export default function PloVariantTrapLab({
                   background: '#06101F',
                   border: '1px solid rgba(148, 163, 184, 0.28)',
                   color: '#94A3B8',
-                  fontSize: 12,
+                  fontSize: 'var(--academy-detail, 1rem)',
                   fontWeight: 700,
                 }}
               >
@@ -1177,11 +1176,11 @@ export default function PloVariantTrapLab({
                   ) : (
                     <XCircle size={18} color="#F87171" />
                   )}
-                  <strong style={{ fontSize: 15, color: '#F8FAFC' }}>
+                  <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>
                     {varChoice === varSpot.correctId ? 'Optimal Variant Adjustment!' : 'Review The Variant Edge:'}
                   </strong>
                 </div>
-                <p style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+                <p style={{ margin: '0 0 12px', fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
                   {varSpot.explanation}
                 </p>
                 <button
@@ -1194,7 +1193,7 @@ export default function PloVariantTrapLab({
                     border: 'none',
                     background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
                     color: '#04131C',
-                    fontSize: 14,
+                    fontSize: 'var(--academy-copy, 1.125rem)',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'inline-flex',
@@ -1233,7 +1232,7 @@ export default function PloVariantTrapLab({
             <div style={{ fontSize: 16, fontWeight: 800, color: '#F8FAFC' }}>
               Bomb Pots, Straddles &amp; Run-It-Twice Ready
             </div>
-            <p style={{ margin: 0, maxWidth: 520, fontSize: 13.5, lineHeight: 1.55, color: '#CBD5E1' }}>
+            <p style={{ margin: 0, maxWidth: 520, fontSize: 'var(--academy-copy, 1.125rem)', lineHeight: 1.55, color: '#CBD5E1' }}>
               You Now Know How To Protect Your Stack In Double-Board Bomb Pots, Recalculate Effective BB Depth Under Live Straddles, And Use Run-It-Twice To Smooth Variance.
             </p>
             <button
@@ -1246,7 +1245,7 @@ export default function PloVariantTrapLab({
                 border: '1px solid #283654',
                 background: '#18233C',
                 color: '#F8FAFC',
-                fontSize: 13.5,
+                fontSize: 'var(--academy-copy, 1.125rem)',
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'inline-flex',
@@ -1275,14 +1274,14 @@ export default function PloVariantTrapLab({
           }}
         >
           <div style={{ flex: '1 1 260px' }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#F8FAFC' }}>
+            <div style={{ fontSize: 'var(--academy-copy, 1.125rem)', fontWeight: 800, color: '#F8FAFC' }}>
               Ready To Test PLO, Bomb Pots &amp; Straddles Live?
             </div>
-            <div style={{ fontSize: 12, color: '#94A3B8', marginTop: 2 }}>
+            <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8', marginTop: 2 }}>
               Your Exact Club Arena Table Skin, Card Back, And 4-Color Deck Follow You Straight Into Play.
             </div>
           </div>
-          <Link
+          <a
             href="/hub/club-arena"
             style={{
               minHeight: 44,
@@ -1290,7 +1289,7 @@ export default function PloVariantTrapLab({
               borderRadius: 8,
               background: 'linear-gradient(135deg, #00D4FF, #0284C7)',
               color: '#04131C',
-              fontSize: 13.5,
+              fontSize: 'var(--academy-copy, 1.125rem)',
               fontWeight: 800,
               textDecoration: 'none',
               display: 'inline-flex',
@@ -1300,7 +1299,7 @@ export default function PloVariantTrapLab({
           >
             <span>Open Club Arena Tables</span>
             <ExternalLink size={15} aria-hidden="true" />
-          </Link>
+          </a>
         </div>
       </div>
     </section>

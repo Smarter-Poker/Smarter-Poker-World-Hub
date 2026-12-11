@@ -17,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { resendApiKey, resendFrom } from '../../../src/lib/email/resendAccount.mjs';
 import { isExcludedVenueId } from '../../../src/lib/poker-near-me/listedRooms.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 const ADMIN_ROLES = ['admin', 'superadmin', 'god'];
 const DEFAULT_CARDROOM_FROM = 'Smarter.Poker Magazine <news@smarter.poker>';
@@ -337,7 +338,7 @@ export async function sendCardroomConfirmationEmail(
         <div style="margin:0 0 22px 0;">
           <a href="${escapeHtml(tableTentUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;font-size:14px;font-weight:900;text-decoration:none;padding:13px 22px;border-radius:10px;">Print Your Complimentary QR Table-Tent Kit &rarr;</a>
         </div>
-        <p style="margin:0;font-size:13.5px;line-height:1.55;color:#9fb3c8;">Browse the latest 44-page digital issue anytime at <a href="${escapeHtml(newsstandUrl)}" style="color:#60a5fa;text-decoration:none;font-weight:700;">${escapeHtml(newsstandUrl)}</a>.</p>
+        <p style="margin:0;font-size:13.5px;line-height:1.55;color:#9fb3c8;">Browse the latest 48-page digital issue anytime at <a href="${escapeHtml(newsstandUrl)}" style="color:#60a5fa;text-decoration:none;font-weight:700;">${escapeHtml(newsstandUrl)}</a>.</p>
       </td>
     </tr>
     <tr>
@@ -356,7 +357,7 @@ export async function sendCardroomConfirmationEmail(
         `Your request for ${copies} monthly print copies for ${cleanRoom} (${cleanStreet}, ${cleanCity}, ${cleanState} ${cleanZip}) has been recorded.`,
         ``,
         `Print Your Complimentary QR Table-Tent Kit: ${tableTentUrl}`,
-        `Browse Latest 44-Page Digital Issue: ${newsstandUrl}`,
+        `Browse Latest 48-Page Digital Issue: ${newsstandUrl}`,
         ``,
         `Smarter.Poker Magazine - ${CARDROOM_POSTAL_ADDRESS}`,
     ].join('\n');
@@ -386,11 +387,11 @@ export async function sendCardroomConfirmationEmail(
 
 async function authorizeRoomAdmin(req, sbClient = null) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 

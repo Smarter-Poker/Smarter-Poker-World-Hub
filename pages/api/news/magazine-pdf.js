@@ -1,5 +1,5 @@
 /**
- * Smarter.Poker Monthly Magazine 44-Page Commercial PDF Endpoint (/api/news/magazine-pdf)
+ * Smarter.Poker Monthly Magazine 48-Page Commercial PDF Endpoint (/api/news/magazine-pdf)
  *
  * GET /api/news/magazine-pdf?issue=latest|<YYYY-MM>|<issue_number>|<slug>
  *   - `?download=1` -> `Content-Disposition: attachment; filename="Smarter-Poker-Magazine-<slug>.pdf"`
@@ -10,7 +10,7 @@
  *
  * When `magazine_issues.pdf_url` is already populated and `?refresh=1` is not set,
  * redirects (`302`) to the cached `magazine-assets` PDF object (unless `?stream=1`).
- * Otherwise builds the 44-page `8.375in x 10.875in` PDF via `buildMagazineIssuePdfBuffer`,
+ * Otherwise builds the 48-page `8.375in x 10.875in` PDF via `buildMagazineIssuePdfBuffer`,
  * uploads it to `magazine-assets/${issue_period}/smarter-poker-magazine-${slug}.pdf`,
  * persists `pdf_url` + `pdf_storage_path` on `magazine_issues`, and serves `200 application/pdf`.
  */
@@ -25,6 +25,7 @@ import {
     buildMagazineIssuePdfBuffer,
     isAllowedMagazineAssetImageUrl,
 } from '../../../src/lib/magazine/magazinePdfBuilder.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 120 };
 
@@ -84,11 +85,11 @@ function sanitizeFileSlug(raw) {
 
 async function authorizeAdminOrCron(req, sbClient) {
     const cronSecret = String(process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req?.headers?.authorization === `Bearer ${cronSecret}`) {
+    if (req?.headers && authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = String(process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req?.headers?.['x-admin-key'] === adminKey) {
+    if (req?.headers && authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
     try {
@@ -252,11 +253,15 @@ export default async function handler(req, res) {
                     const { error: uploadErr } = await bucket.upload(storagePath, pdfBuffer, {
                         contentType: 'application/pdf',
                         upsert: true,
-                        cacheControl: '3600',
+                        cacheControl: '86400',
                     });
                     if (!uploadErr && typeof bucket.getPublicUrl === 'function') {
                         const pubRes = bucket.getPublicUrl(storagePath);
-                        uploadedPublicUrl = pubRes?.data?.publicUrl || null;
+                        const publicUrl = pubRes?.data?.publicUrl || null;
+                        // The object is overwritten in place and cached for a day, so each
+                        // rebuild gets its own version in the link and nobody downloads
+                        // yesterday's copy.
+                        uploadedPublicUrl = publicUrl ? `${publicUrl}?v=${Date.now()}` : null;
                     }
                 }
             } catch {

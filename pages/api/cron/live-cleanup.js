@@ -8,6 +8,7 @@
  *  2. Cleans up viewer records for ended streams
  */
 import { createClient } from '@supabase/supabase-js';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 
 const supabase = createClient(
@@ -28,8 +29,8 @@ async function handler(req, res) {
     }
 
     // Auth: CRON_SECRET or service-level check
-    const auth = req.headers.authorization?.replace('Bearer ', '');
-    if (auth !== cronSecret) {
+    // Header only, constant time (2026-12-08, review F6.9).
+    if (!authorizedAlert(req, cronSecret)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 

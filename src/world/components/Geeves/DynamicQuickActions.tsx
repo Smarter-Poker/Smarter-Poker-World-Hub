@@ -96,7 +96,9 @@ export function DynamicQuickActions({ onActionClick }: DynamicQuickActionsProps)
                         key={action.id}
                         onClick={() => {
                             if ('navigate' in action && action.navigate) {
-                                if (action.navigate.startsWith('http')) {
+                                if (action.navigate.startsWith('/hub/club-arena')) {
+                                    window.location.assign(action.navigate);
+                                } else if (action.navigate.startsWith('http')) {
                                     window.location.href = action.navigate;
                                 } else {
                                     router.push(action.navigate);

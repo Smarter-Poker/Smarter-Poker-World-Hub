@@ -47,6 +47,9 @@ import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getVenueFavorites, addVenueFavorite, removeVenueFavorite } from '../../src/services/pokerNearMeFavorites';
@@ -84,6 +87,7 @@ const PAGE_SIZE = 12;
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
 function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
+    const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
         if (!t) return null;
@@ -181,7 +185,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
                     {venue.distance_miles != null && (
                         <span className="hgd-card__distance">
                             <PokerNearMeConsoleIcon name="directions" />
-                            {Math.round(Number(venue.distance_miles))} Mi
+                            {formatDistance(venue.distance_miles, distanceUnit) || `${Math.round(Number(venue.distance_miles))} mi`}
                         </span>
                     )}
                     {onFavorite && (
@@ -254,6 +258,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
 // ═══════════════════════════════════════════════════════════════════
 
 export default function HomeGamesPage() {
+    const distanceUnit = useDistanceUnit();
     const router = useRouter();
     const { user } = useAvatar();
     useTrainingBus();
@@ -788,6 +793,7 @@ export default function HomeGamesPage() {
             <div className="hgd-backdrop" aria-hidden="true" />
 
             <div className="hg-page hgd-page" data-pnm-home-games-directory="true">
+                <SkipToMainLink targetId="main-content" />
                 <UniversalHeader
                     pageDepth={1}
                     onMenuClick={() => setMenuOpen(true)}
@@ -802,7 +808,7 @@ export default function HomeGamesPage() {
                     user={user}
                 />
 
-                <main className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
+                <main id="main-content" className="hgd-directory pnm-map-directory" data-pnm-secondary-foundation="interaction-v1">
                     <div className="smarterdesign pnm-sd-top">
                         <PnmImageHeader route="home-games" titleId="home-games-directory-title" />
                     </div>
@@ -881,11 +887,11 @@ export default function HomeGamesPage() {
                                             aria-describedby={!userLocation ? 'home-games-radius-hint' : undefined}
                                             onChange={e => setFilters({ ...filters, radius: e.target.value === 'Any' ? 'Any' : Number(e.target.value) })}
                                         >
-                                            <option value={25}>25 Mi</option>
-                                            <option value={50}>50 Mi</option>
-                                            <option value={100}>100 Mi</option>
-                                            <option value={200}>200 Mi</option>
-                                            <option value={500}>500 Mi</option>
+                                            <option value={25}>{formatRadiusOption(25, distanceUnit) || '25 Mi'}</option>
+                                            <option value={50}>{formatRadiusOption(50, distanceUnit) || '50 Mi'}</option>
+                                            <option value={100}>{formatRadiusOption(100, distanceUnit) || '100 Mi'}</option>
+                                            <option value={200}>{formatRadiusOption(200, distanceUnit) || '200 Mi'}</option>
+                                            <option value={500}>{formatRadiusOption(500, distanceUnit) || '500 Mi'}</option>
                                             <option value="Any">Any</option>
                                         </select>
                                     </div>
@@ -1088,7 +1094,81 @@ export default function HomeGamesPage() {
                 />
             </div>
 
-            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
+            <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px', display: 'grid', gap: 18 }}>
+                <section
+                    aria-label="Home Game Beginner Crash Course Invite Kit"
+                    style={{
+                        padding: '18px 20px',
+                        background: 'linear-gradient(160deg, #0b192c 0%, #050d1a 100%)',
+                        border: '1px solid rgba(56, 189, 248, 0.34)',
+                        borderRadius: 0,
+                        display: 'grid',
+                        gap: 10,
+                    }}
+                >
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#4ade80', letterSpacing: '0.03em' }}>
+                        Free Home-Game Host Onboarding Kit · Zero Paywall
+                    </div>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: '#f8fafc' }}>
+                        Hosting First-Time Players Tonight? Send The Free 10-Minute Poker Crash Course
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>
+                        Help Invited Friends Learn Hand Rankings, Betting Order, And Table Etiquette Before Game Night Using The Always-Free Smarter.Poker Zero-To-Hero Academy And Playable 6-Max Felt Lab Table.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                        <Link
+                            href="/hub/poker-academy"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#00d4ff',
+                                color: '#06101f',
+                                fontSize: 13,
+                                fontWeight: 900,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Open Free 10-Minute Beginner Crash Course
+                        </Link>
+                        <Link
+                            href="/hub/training/academy/felt-lab"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.45)',
+                                color: '#bae6fd',
+                                fontSize: 13,
+                                fontWeight: 800,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Practice 5 Free Hands At The Felt Lab
+                        </Link>
+                        <Link
+                            href="/hub/poker-academy/lingo"
+                            style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                background: '#06101f',
+                                border: '1px solid rgba(148, 163, 184, 0.3)',
+                                color: '#e2e8f0',
+                                fontSize: 13,
+                                fontWeight: 700,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                            }}
+                        >
+                            Bilingual English &amp; Spanish Table Lingo
+                        </Link>
+                    </div>
+                </section>
+
                 <SmarterAccountUnlockGate
                     variant="live-venue-intel"
                     context="hub-home-games"

@@ -167,7 +167,7 @@ async function uploadToStorage(db, imageUrl, horseId) {
   try {
     const { error } = await db.storage
       .from('avatars')
-      .upload(filePath, fetched.buffer, { contentType: 'image/png', upsert: true });
+      .upload(filePath, fetched.buffer, { contentType: 'image/png', cacheControl: '86400', upsert: true });
     if (error) {
       console.warn('[generate-avatars] upload failed:', error.message || error);
       return { reason: 'Upload Failed' };

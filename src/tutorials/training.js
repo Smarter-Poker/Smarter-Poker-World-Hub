@@ -1,8 +1,8 @@
 /**
  * Training Games tutorial (phase 5 of docs/mobile-standard/ROLLOUT-PLAN.md).
  *
- * Registered for the whole /hub/training prefix: the hub and its 94 subpages
- * (the trainers, the arena, coach mode, progress, streaks) are one product.
+ * Registered for the Training Games hub and its subpages (trainers, arena,
+ * coach mode, progress, streaks). Poker Academy has its own help.
  * Every `target` is a `data-tutorial="..."` attribute on a real element of
  * pages/hub/training.js: the hero (hero), the priority leak card (leak), the
  * This Week stats (stats), lifetime Progress (progress), the library section

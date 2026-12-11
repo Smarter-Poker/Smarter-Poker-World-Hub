@@ -17,6 +17,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { authorizedAlert } from './operationalAlerts.mjs';
 
 // ─── Supabase Admin Client (service role) ───────────────────────────
 let _supabase = null;
@@ -184,16 +185,17 @@ export async function runTask(taskId, taskFn) {
  * Returns true if authorized, false if not.
  */
 export function verifyCronAuth(req) {
-  // In development, allow all
-  if (process.env.NODE_ENV === 'development') return true;
-  
+  // [2026-12-10, WH-E2] No environment name opens this door. It used to
+  // answer true for every request when NODE_ENV was 'development', which is
+  // a value a deployment can carry by mistake; a cron caller presents the
+  // secret in every environment.
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     console.error('[ClawBot] CRON_SECRET not set - denying request');
     return false;
   }
   
-  return req.headers.authorization === `Bearer ${cronSecret}`;
+  return authorizedAlert(req, cronSecret);
 }
 
 // ─── GitHub API Client ──────────────────────────────────────────────

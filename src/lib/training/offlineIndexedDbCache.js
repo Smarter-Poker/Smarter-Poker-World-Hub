@@ -101,6 +101,7 @@ function openOfflineDb() {
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+      request.onblocked = () => reject(new Error('IndexedDB open blocked'));
     } catch (err) {
       reject(err);
     }
@@ -144,9 +145,9 @@ function lsReadPack(key) {
   if (ls) {
     try {
       const raw = ls.getItem(`${LS_PACK_PREFIX}${key}`);
-      return raw ? JSON.parse(raw) : null;
+      if (raw) return JSON.parse(raw);
     } catch {
-      return null;
+      // Fall through to memoryPacks
     }
   }
   return memoryPacks.get(key) || null;
@@ -157,13 +158,14 @@ function lsWritePack(key, record) {
   if (ls) {
     try {
       ls.setItem(`${LS_PACK_PREFIX}${key}`, JSON.stringify(record));
+      memoryPacks.delete(key);
       return 'localstorage';
     } catch {
       // Quota exceeded or blocked -> fall back to memory map
     }
   }
   memoryPacks.set(key, record);
-  return 'localstorage';
+  return 'memory';
 }
 
 function lsDeletePack(key) {
@@ -188,7 +190,7 @@ function lsDeletePack(key) {
 
 function lsListPacksForUser(safeUserId) {
   const prefix = `${safeUserId}::`;
-  const results = [];
+  const byKey = new Map();
   const ls = getLocalStorageSafe();
   if (ls) {
     try {
@@ -198,21 +200,23 @@ function lsListPacksForUser(safeUserId) {
         const raw = ls.getItem(k);
         if (!raw) continue;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.userId === safeUserId) {
-          results.push(parsed);
+        if (parsed && parsed.userId === safeUserId && typeof parsed.key === 'string') {
+          byKey.set(parsed.key, parsed);
         }
       }
-      return results;
     } catch {
-      // fall through
+      // fall through to include memoryPacks
     }
   }
   for (const [k, record] of memoryPacks.entries()) {
     if (k.startsWith(prefix) && record?.userId === safeUserId) {
-      results.push(record);
+      const existing = byKey.get(record.key || k);
+      if (!existing || Number(record.updatedAtMs || 0) >= Number(existing.updatedAtMs || 0)) {
+        byKey.set(record.key || k, record);
+      }
     }
   }
-  return results;
+  return [...byKey.values()];
 }
 
 /**
@@ -331,20 +335,31 @@ export async function listOfflineStudyPacksIdb({ userId } = {}) {
   const safeUserId = sanitizeId(userId);
   if (!safeUserId) return [];
   const prefix = `${safeUserId}::`;
-  let records = [];
+  const byKey = new Map();
+  const addRecord = (r) => {
+    if (!r || typeof r.key !== 'string' || !r.key.startsWith(prefix) || r.userId !== safeUserId) return;
+    const existing = byKey.get(r.key);
+    if (!existing || Number(r.updatedAtMs || 0) >= Number(existing.updatedAtMs || 0)) {
+      byKey.set(r.key, r);
+    }
+  };
+
+  for (const r of lsListPacksForUser(safeUserId)) {
+    addRecord(r);
+  }
 
   if (isIndexedDbAvailable()) {
     try {
       const all = await runIdbTransaction(OFFLINE_STUDY_PACK_STORE, 'readonly', (store) => store.getAll());
       if (Array.isArray(all)) {
-        records = all.filter((r) => r && typeof r.key === 'string' && r.key.startsWith(prefix) && r.userId === safeUserId);
+        for (const r of all) addRecord(r);
       }
     } catch {
-      records = lsListPacksForUser(safeUserId);
+      // Keep fallback localStorage + memory records already collected
     }
-  } else {
-    records = lsListPacksForUser(safeUserId);
   }
+
+  const records = [...byKey.values()];
 
   return records
     .sort((a, b) => Number(b.updatedAtMs || 0) - Number(a.updatedAtMs || 0))
@@ -457,10 +472,12 @@ function readFallbackSyncList(safeUserId) {
   if (ls) {
     try {
       const raw = ls.getItem(`${LS_SYNC_PREFIX}${safeUserId}`);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch {
-      return [];
+      // Fall through to memorySyncQueue
     }
   }
   return [...(memorySyncQueue.get(safeUserId) || [])];
@@ -471,6 +488,7 @@ function writeFallbackSyncList(safeUserId, list) {
   if (ls) {
     try {
       ls.setItem(`${LS_SYNC_PREFIX}${safeUserId}`, JSON.stringify(list));
+      memorySyncQueue.delete(safeUserId);
       return;
     } catch {
       // fall back to memory

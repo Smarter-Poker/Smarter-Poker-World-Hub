@@ -498,7 +498,7 @@ test('Diamond package cards expose a readable commerce hierarchy without ornamen
     app,
     /const routeWorldFooterConfig = isClubArenaRoute \? null : resolveWorldFooter\(resolvedPath\)/
   );
-  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| null/);
+  assert.match(app, /const worldCopyWorldId = routeWorldFooterConfig\?\.id \|\| \(isStandaloneAcademyPage\(resolvedPath\) \? 'training' : null\)/);
   assert.match(app, /const bottomNavConfig = suppressWorldFooterOnMarketplaceStore[\s\S]*?\? null/);
   assert.match(app, /<BottomNavSpacer[\s\S]*?config=\{bottomNavConfig\}/);
   assert.match(app, /<BottomNavBar[\s\S]*?config=\{bottomNavConfig\}/);

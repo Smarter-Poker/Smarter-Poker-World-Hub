@@ -19,7 +19,7 @@ export const MAGAZINE_TRIM = Object.freeze({
     bleedIn: 0.125,
     safeMarginIn: 0.5,
     aspectRatio: '8.375 / 10.875',
-    defaultPageCount: 44,
+    defaultPageCount: 48,
     minPageCount: 36,
     maxPageCount: 48,
 });
@@ -56,7 +56,7 @@ export const MAGAZINE_PAGE_KINDS = Object.freeze([
     'capture_the_moment_right',
     'cover_feature',
     'secondary_feature',
-    'platform_feature',
+    'feature_spotlight',
     'poy_standings',
     'final_table_live',
     'kings_club_champions',
@@ -66,11 +66,20 @@ export const MAGAZINE_PAGE_KINDS = Object.freeze([
     'strategy_ai_coach',
     'the_test_quiz',
     'video_tool_spotlight',
+    'hand_of_the_month',
+    'new_on_smarter_poker',
     'live_series_radar',
     'poker_rooms_directory',
     'cardroom_bundle_cta',
     'back_cover',
 ]);
+
+/**
+ * Kinds an older stored issue may still print. New issues never compile them:
+ * the Feature Spotlight replaced the Inside Smarter.Poker list on pp. 18-19 in
+ * December 2026.
+ */
+export const MAGAZINE_RETIRED_PAGE_KINDS = Object.freeze(['platform_feature']);
 
 const MONTH_NAMES = [
     'January',
@@ -360,6 +369,52 @@ export const MAGAZINE_FALLBACK_IMAGE_URL = '/api/news/email-image?fallback=1&w=9
  * True when a URL is the generic "no artwork" placeholder rather than a real
  * photograph, spot diagram or Smarter.Poker brand plate.
  */
+/**
+ * Width the reader asks Next's image optimizer for. Pages are at most 760 CSS px
+ * wide on screen, so 1200 covers a 1.6x screen at full page width; it is also
+ * the width the vault stores as the -web copy, so the optimizer never enlarges.
+ * Must stay in next.config.js images.deviceSizes or the optimizer answers 400.
+ */
+export const MAGAZINE_SCREEN_IMAGE_WIDTH = 1200;
+
+/**
+ * The URL a magazine picture is shown from on screen. Vaulted Supabase JPEGs
+ * (100 to 300 KB each) go through /_next/image, which answers AVIF or WebP at
+ * a fraction of the size. Print keeps the raw master file and never calls this.
+ * The magazine's own raster artwork under /images/magazine/ goes the same way:
+ * the masthead wordmark is a 144 KB lossless WebP that PageSpeed measured as
+ * the heaviest download on a phone (Dec 10 2026), and as AVIF it is about a
+ * fifth of that. Anything else (data: QR codes, other local files, the
+ * fallback plate, SVG) is returned unchanged.
+ */
+export function magazineScreenImageUrl(rawUrl, width = MAGAZINE_SCREEN_IMAGE_WIDTH) {
+    const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!url) return '';
+    if (/^\/images\/magazine\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(url)) {
+        return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+    }
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url)) return url;
+    if (/\.svg(?:[?#]|$)/i.test(url)) return url;
+    return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
+/**
+ * Widths a screen page may fetch a picture at, and how wide a page is drawn:
+ * one page fills a phone, and the reader caps a page at 760 CSS px. A phone
+ * picks the 640 or 828 copy instead of the 1200 one (PageSpeed, Dec 10 2026:
+ * mobile Largest Contentful Paint 5.7 s with every picture sent at 1200).
+ * Every width must stay in next.config.js images.deviceSizes.
+ */
+export const MAGAZINE_SCREEN_IMAGE_WIDTHS = [640, 828, MAGAZINE_SCREEN_IMAGE_WIDTH];
+export const MAGAZINE_SCREEN_IMAGE_SIZES = '(max-width: 800px) 100vw, 760px';
+
+/** srcSet for a picture magazineScreenImageUrl optimizes; undefined for anything it leaves alone. */
+export function magazineScreenImageSrcSet(rawUrl) {
+    const base = magazineScreenImageUrl(rawUrl);
+    if (!base || !base.startsWith('/_next/image?')) return undefined;
+    return MAGAZINE_SCREEN_IMAGE_WIDTHS.map((w) => `${magazineScreenImageUrl(rawUrl, w)} ${w}w`).join(', ');
+}
+
 export function isMagazineFallbackImageUrl(rawUrl) {
     const u = String(rawUrl || '').trim();
     if (!u) return true;
@@ -395,6 +450,7 @@ export function magazineImageAssetKey(rawUrl) {
 export const MAGAZINE_QR_PAGE_KINDS = Object.freeze([
     'house_promo_spread',
     'platform_feature',
+    'feature_spotlight',
     'kings_club_champions',
     'strategy_nlh',
     'strategy_icm',
@@ -402,6 +458,8 @@ export const MAGAZINE_QR_PAGE_KINDS = Object.freeze([
     'strategy_ai_coach',
     'the_test_quiz',
     'video_tool_spotlight',
+    'hand_of_the_month',
+    'new_on_smarter_poker',
     'live_series_radar',
     'poker_rooms_directory',
     'cardroom_bundle_cta',
@@ -745,6 +803,8 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
                     : 'photo',
               imageCaption: stripMagazineDashes(p?.imageCaption || ''),
               imageCredit: stripMagazineDashes(p?.imageCredit || ''),
+              // Pixel width of the page photo, so the renderer can keep a small photo sharp (benchmark rule 17).
+              imageWidth: Number.isFinite(Number(p?.imageWidth)) && Number(p.imageWidth) > 0 ? Math.round(Number(p.imageWidth)) : 0,
               kicker: stripMagazineDashes(p?.kicker || ''),
               standingsLabels:
                   p?.standingsLabels && typeof p.standingsLabels === 'object'
@@ -781,7 +841,7 @@ export function normalizeIssueManifest(raw = {}, fallbackIssue = {}) {
         const page = pages[idx];
         page.runLength = next && next.runIndex === page.runIndex + 1 ? next.runLength : page.runIndex + 1;
     }
-    const pageCount = normalizeSignaturePageCount(pages.length || m.pageCount || fallbackIssue.page_count || 44);
+    const pageCount = normalizeSignaturePageCount(pages.length || m.pageCount || fallbackIssue.page_count || 48);
     const toc = Array.isArray(m.toc) ? m.toc.map(sanitizeTocEntry) : [];
     const slug = (String(m.slug || fallbackIssue.slug || period).trim() || period).slice(0, 128);
     const defaultTitle = `${MAGAZINE_MASTHEAD} - ${formatPeriodLabel(period)}`;

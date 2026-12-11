@@ -8,6 +8,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import TrainerEmptyState from '../../../src/components/training/TrainerEmptyState';
+import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
@@ -66,6 +67,7 @@ export default function StudyGroupRoom() {
   const [inputMsg, setInputMsg] = useState('');
   const [participants, setParticipants] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [inviteStatus, setInviteStatus] = useState(null);
@@ -83,6 +85,148 @@ export default function StudyGroupRoom() {
   const [assignBusy, setAssignBusy] = useState(false);
   const [assignNotice, setAssignNotice] = useState('');
   const assignAbortRef = useRef(null);
+
+  // Coach Homework Assignments (server-verified progress via /api/training/coach-assignments)
+  const [homeworkList, setHomeworkList] = useState([]);
+  const [homeworkLoading, setHomeworkLoading] = useState(false);
+  const [homeworkSignedOut, setHomeworkSignedOut] = useState(false);
+  const [homeworkTitle, setHomeworkTitle] = useState('Turn C-Bet Homework Quota');
+  const [homeworkTargetHands, setHomeworkTargetHands] = useState(20);
+  const [homeworkBusy, setHomeworkBusy] = useState(false);
+  const [homeworkNotice, setHomeworkNotice] = useState('');
+
+  // Live Shared Spot Pin
+  const [spotPinInput, setSpotPinInput] = useState('');
+  const [pinnedSpot, setPinnedSpot] = useState(null);
+  const [spotPinNotice, setSpotPinNotice] = useState('');
+
+  const loadCoachHomework = useCallback(async () => {
+    if (!getAccessToken()) {
+      setHomeworkSignedOut(true);
+      setHomeworkList([]);
+      return;
+    }
+    setHomeworkSignedOut(false);
+    setHomeworkLoading(true);
+    try {
+      const qs = roomId ? `?groupId=${encodeURIComponent(String(roomId))}` : '';
+      const res = await authedFetch(`/api/training/coach-assignments${qs}`);
+      const json = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setHomeworkSignedOut(true);
+        setHomeworkList([]);
+      } else if (res.ok && json?.success) {
+        const list = Array.isArray(json.assignments)
+          ? json.assignments
+          : Array.isArray(json.homework)
+            ? json.homework
+            : Array.isArray(json.records)
+              ? json.records
+              : [];
+        setHomeworkList(list);
+      }
+    } catch {
+      /* non-blocking homework fetch */
+    } finally {
+      setHomeworkLoading(false);
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadCoachHomework();
+  }, [loadCoachHomework]);
+
+  const handleCreateCoachHomework = async (e) => {
+    e.preventDefault();
+    if (!getAccessToken()) {
+      setHomeworkSignedOut(true);
+      setHomeworkNotice('Sign In Required To Create Coach Homework Assignments.');
+      return;
+    }
+    setHomeworkBusy(true);
+    setHomeworkNotice('');
+    try {
+      const res = await authedFetch('/api/training/coach-assignments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          groupId: roomId ? String(roomId) : 'open-study-room',
+          title: homeworkTitle.trim() || 'Coach Homework Drill Quota',
+          gameId: assignGameId,
+          targetHands: Math.max(5, Math.min(500, Math.round(Number(homeworkTargetHands) || 20))),
+          targetAccuracyPct: 75,
+          notes: `${assignPosition} ${assignStreet.toUpperCase()} Study Focus`,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setHomeworkNotice('Coach Homework Assignment Saved With Server Progress Tracking.');
+        await loadCoachHomework();
+      } else {
+        setHomeworkNotice(json?.error || 'Could Not Create Coach Homework Right Now.');
+      }
+    } catch {
+      setHomeworkNotice('Unable To Reach Coach Homework Service Right Now.');
+    } finally {
+      setHomeworkBusy(false);
+    }
+  };
+
+  const handleSyncHomeworkProgress = async (hw) => {
+    if (!getAccessToken()) return;
+    const recordKey = hw?.recordKey || hw?.record_key || '';
+    if (!recordKey) {
+      await loadCoachHomework();
+      return;
+    }
+    setHomeworkNotice('');
+    const nextStatus = hw?.progress?.verifiedComplete ? 'completed' : (hw?.status === 'archived' ? 'active' : 'active');
+    try {
+      const res = await authedFetch('/api/training/coach-assignments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recordKey,
+          status: nextStatus,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setHomeworkNotice('Synced Verified Homework Progress From Server Ledger.');
+        await loadCoachHomework();
+      } else {
+        setHomeworkNotice(json?.error || 'Could Not Sync Homework Progress.');
+      }
+    } catch {
+      setHomeworkNotice('Unable To Sync Homework Progress Right Now.');
+    }
+  };
+
+  const handlePinSharedSpot = async (e) => {
+    e.preventDefault();
+    const cleaned = spotPinInput.trim();
+    if (!cleaned) return;
+    const isUrl = cleaned.startsWith('/hub/') || /^https?:\/\//i.test(cleaned);
+    const nextPin = {
+      label: cleaned,
+      href: isUrl ? cleaned : `/hub/training/spot-lab?q=${encodeURIComponent(cleaned)}`,
+      pinnedAt: new Date().toLocaleTimeString(),
+    };
+    setPinnedSpot(nextPin);
+    setSpotPinInput('');
+    setSpotPinNotice('Pinned Shared Spot For This Study Room.');
+    if (roomId && getAccessToken()) {
+      try {
+        await authedFetch(`/api/training/study-groups/${roomId}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: `[Pinned Spot] ${cleaned}` }),
+        });
+      } catch {
+        /* local pin remains visible */
+      }
+    }
+  };
 
   const loadAssignments = useCallback(async () => {
     if (!getAccessToken()) return;
@@ -266,6 +410,13 @@ export default function StudyGroupRoom() {
 
   const loadRoom = useCallback(async ({ quiet = false } = {}) => {
     if (!roomId || roomRequestInFlightRef.current) return;
+    if (!getAccessToken()) {
+      if (mountedRef.current) {
+        setNeedsSignIn(true);
+        setLoading(false);
+      }
+      return;
+    }
     const controller = new AbortController();
     roomRequestRef.current = controller;
     roomRequestInFlightRef.current = true;
@@ -280,11 +431,19 @@ export default function StudyGroupRoom() {
         authedFetch(`/api/training/study-groups/${roomId}`, { signal: controller.signal }),
         authedFetch(`/api/training/study-groups/${roomId}/messages`, { signal: controller.signal }),
       ]);
+      if (roomResponse.status === 401 || messageResponse.status === 401) {
+        if (mountedRef.current && !controller.signal.aborted) {
+          setNeedsSignIn(true);
+          setError(null);
+        }
+        return;
+      }
       const roomPayload = await roomResponse.json().catch(() => null);
       const messagePayload = await messageResponse.json().catch(() => null);
       if (!roomResponse.ok || !roomPayload?.group) throw new Error(roomPayload?.error || 'Study room could not be loaded');
       if (!messageResponse.ok || !messagePayload?.success) throw new Error(messagePayload?.error || 'Study room discussion could not be loaded');
       if (mountedRef.current && !controller.signal.aborted) {
+        setNeedsSignIn(false);
         setGroup(roomPayload.group);
         setParticipants(roomPayload.members || []);
         setMessages(messagePayload.messages || []);
@@ -319,8 +478,18 @@ export default function StudyGroupRoom() {
 
   useEffect(() => {
     if (!roomId) return undefined;
+    if (!getAccessToken()) {
+      setNeedsSignIn(true);
+      setLoading(false);
+      return undefined;
+    }
+    if (needsSignIn) return undefined;
     loadRoom();
     const refreshIfVisible = () => {
+      if (!getAccessToken()) {
+        setNeedsSignIn(true);
+        return;
+      }
       if (typeof document === 'undefined' || !document.hidden) loadRoom({ quiet: true });
     };
     const timer = window.setInterval(refreshIfVisible, 5000);
@@ -333,7 +502,7 @@ export default function StudyGroupRoom() {
       roomRequestInFlightRef.current = false;
       activeRequest?.abort();
     };
-  }, [roomId, loadRoom]);
+  }, [roomId, needsSignIn, loadRoom]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -402,6 +571,174 @@ export default function StudyGroupRoom() {
               <span className={st.label}>Copy This Link</span>
               <input readOnly value={`${window.location.origin}${shareSpotHref}`} onFocus={(event) => event.target.select()} className={st.input} />
             </label>
+          )}
+          <div
+            data-study-group-spot-pin="true"
+            style={{
+              marginTop: 12,
+              padding: '10px 12px',
+              borderRadius: 8,
+              background: 'rgba(15, 23, 42, 0.78)',
+              border: '1px solid rgba(0, 212, 255, 0.3)',
+              display: 'grid',
+              gap: 8,
+            }}
+          >
+            <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Live Shared Spot Pin</strong>
+            <form onSubmit={handlePinSharedSpot} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={spotPinInput}
+                onChange={(e) => setSpotPinInput(e.target.value)}
+                placeholder="Pin A Spot Lab URL Or Board (e.g. BTN Vs BB Ks 8d 3c)..."
+                aria-label="Pin Shared Spot Input"
+                className={st.input}
+                style={{ flex: '1 1 220px' }}
+              />
+              <button type="submit" className="sd-button sd-primary" disabled={!spotPinInput.trim()}>
+                Pin Spot To Room
+              </button>
+            </form>
+            {spotPinNotice && (
+              <span role="status" className={st.small} style={{ color: '#22C55E' }}>{spotPinNotice}</span>
+            )}
+            {pinnedSpot && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 6, background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.35)' }}>
+                <span style={{ fontSize: 12, color: '#E4E6EB' }}>
+                  <strong style={{ color: '#00D4FF' }}>Pinned ({pinnedSpot.pinnedAt}):</strong> {pinnedSpot.label}
+                </span>
+                <a href={pinnedSpot.href} className="sd-button" style={{ textDecoration: 'none', fontSize: 12 }}>
+                  Open Pinned Spot →
+                </a>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Coach Homework Assignments Panel (Server-Verified Progress) */}
+        <section
+          data-coach-homework-panel="true"
+          aria-labelledby="coach-homework-title"
+          className={`sd-panel ${st.panel}`}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div>
+              <h2 id="coach-homework-title" className={st.title}>Coach Homework Assignments</h2>
+              <p className={st.copy}>
+                Assign Verified Drill Quotas And Track Real Server-Verified Hand Progress Across Your Group.
+              </p>
+            </div>
+            {!homeworkSignedOut && (
+              <button type="button" className="sd-button" onClick={loadCoachHomework}>
+                Refresh Quotas
+              </button>
+            )}
+          </div>
+          {homeworkSignedOut ? (
+            <p className={st.small} style={{ marginTop: 8 }}>
+              Sign In To View Coach Homework Quotas And Server-Verified Completion Progress.
+            </p>
+          ) : (
+            <>
+              <form onSubmit={handleCreateCoachHomework} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 10 }}>
+                <label className={st.field} style={{ flex: '1 1 200px' }}>
+                  <span className={st.label}>Homework Quota Title</span>
+                  <input
+                    type="text"
+                    value={homeworkTitle}
+                    onChange={(e) => setHomeworkTitle(e.target.value)}
+                    className={st.input}
+                    aria-label="Homework Quota Title"
+                  />
+                </label>
+                <label className={st.field} style={{ width: 130 }}>
+                  <span className={st.label}>Target Hands</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={200}
+                    value={homeworkTargetHands}
+                    onChange={(e) => setHomeworkTargetHands(Number(e.target.value) || 20)}
+                    className={st.input}
+                    aria-label="Homework Target Hands"
+                  />
+                </label>
+                <button type="submit" className="sd-button sd-primary" disabled={homeworkBusy}>
+                  {homeworkBusy ? 'Assigning...' : 'Assign Homework Quota'}
+                </button>
+              </form>
+              {homeworkNotice && (
+                <p role="status" className={st.small} style={{ color: '#22C55E', marginTop: 8 }}>
+                  {homeworkNotice}
+                </p>
+              )}
+              {homeworkLoading ? (
+                <p className={st.small} style={{ marginTop: 10 }}>Loading Coach Homework Assignments...</p>
+              ) : homeworkList.length === 0 ? (
+                <p className={st.small} style={{ marginTop: 10 }}>
+                  No Server-Tracked Homework Quotas Yet. Assign A Drill Quota Above To Start Tracking Verified Hands.
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                  {homeworkList.map((hw, idx) => {
+                    const data = hw?.data || hw || {};
+                    const prog = hw?.progress || {};
+                    const completedHands = Math.max(0, Number(prog.handsCompleted ?? data.completedHands ?? data.completed_hands ?? 0));
+                    const targetHands = Math.max(1, Number(data.targetHands ?? data.target_hands ?? 20));
+                    const pct = Number.isFinite(Number(prog.progressPct))
+                      ? Math.min(100, Math.max(0, Math.round(Number(prog.progressPct))))
+                      : Math.min(100, Math.round((completedHands / targetHands) * 100));
+                    const hwGameId = data.gameId || data.game_id || 'cash-002';
+                    const hwHref = `/hub/training/arena/${encodeURIComponent(hwGameId)}?level=1&mode=adaptive&hands=${targetHands}&source=coach-homework`;
+                    return (
+                      <article
+                        key={hw?.recordKey || hw?.id || hw?.record_key || `hw-${idx}`}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          background: 'rgba(15, 23, 42, 0.78)',
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          display: 'grid',
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <div>
+                            <strong style={{ fontSize: 13, color: '#E4E6EB' }}>{data.title || 'Coach Homework'}</strong>
+                            <div className={st.small}>
+                              {hwGameId} · {completedHands} / {countLabel(targetHands, 'Hand')} Verified ({pct}%)
+                              {completedHands > 0 && Number.isFinite(Number(prog.accuracyPct)) ? ` · ${prog.accuracyPct}% Acc` : ''}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <a href={hwHref} className="sd-button sd-primary" style={{ textDecoration: 'none', fontSize: 12 }}>
+                              Drill Quota →
+                            </a>
+                            <button
+                              type="button"
+                              className="sd-button"
+                              onClick={() => handleSyncHomeworkProgress(hw)}
+                            >
+                              Sync Progress
+                            </button>
+                          </div>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={`Homework Progress For ${data.title || 'Assignment'}`}
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          style={{ height: 8, borderRadius: 6, background: 'rgba(30, 41, 59, 0.9)', overflow: 'hidden' }}
+                        >
+                          <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? '#22C55E' : '#00D4FF' }} />
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </section>
 
@@ -595,6 +932,11 @@ export default function StudyGroupRoom() {
               Open Study Group Finder
             </button>
           </motion.section>
+        ) : needsSignIn ? (
+          <TrainingSignInPrompt
+            returnPath={router.asPath}
+            message="Sign In To Join This Study Group Room And View Live Discussions."
+          />
         ) : loading && !group ? (
           <section className={`sd-panel ${st.panel}`} role="status" aria-label="Loading Study Room">
             <div className={st.skeleton} aria-hidden><span /><span /><span /></div>

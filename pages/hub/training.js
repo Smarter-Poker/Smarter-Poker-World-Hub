@@ -24,7 +24,6 @@
  * Author: redesign generated 2026-05-06
  */
 
-import Head from 'next/head';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -62,12 +61,13 @@ import useTrainingProgress from '../../src/hooks/useTrainingProgress';
 import useTrainingFavorites from '../../src/hooks/useTrainingFavorites';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import TrainingFavoritesNotice from '../../src/components/training/lobby/TrainingFavoritesNotice';
-import { authedFetch } from '../../src/lib/authUtils';
+import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 import { recordTrainingJourney, startTrainingJourney } from '../../src/lib/training/trainingJourney';
 import { consumeTrainingCatalog, rememberTrainingCatalog } from '../../src/lib/training/trainingCatalogReturn.mjs';
 import {
   resolvePresetForGame,
   loadResumableTrainingSession,
+  trainingLobbyReplayFocus,
   VARIANT_METADATA,
 } from '../../src/lib/training/trainingPresets.mjs';
 import {
@@ -79,7 +79,9 @@ import {
   buildLobbySections,
 } from '../../src/lib/training/trainingLobbyFilter.mjs';
 import { getGameAnswerSource } from '../../src/lib/training/gameAnswerSourceRegistry.mjs';
-import TrainingLobbyHeader from '../../src/components/training/lobby/TrainingLobbyHeader';
+import TrainingFinderHome from '../../src/components/training/TrainingFinderHome';
+import TrainingFinderNav from '../../src/components/training/TrainingFinderNav';
+import { resolveTrainingFinderTab } from '../../src/lib/training/trainingFinderTabs.mjs';
 import TrainingLobbyControls from '../../src/components/training/lobby/TrainingLobbyControls';
 import TrainingSortBar from '../../src/components/training/lobby/TrainingSortBar';
 import TrainingLobbyResults from '../../src/components/training/lobby/TrainingLobbyResults';
@@ -105,32 +107,26 @@ const FirstRunPlacementModal = dynamic(
   () => import('../../src/components/training/FirstRunPlacementModal'),
   { ssr: false }
 );
-import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/wave13Engines.mjs';
-import { buildTrainingSeoMeta } from '../../src/lib/training/trainingSeoSchema.mjs';
+import { buildAdaptiveStudyCurriculum } from '../../src/lib/training/curriculumLite.mjs';
+import { EXPLOIT_ARCHETYPES, normalizeUserPreferences } from '../../src/lib/training/wave16Core.mjs';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
 import lobbyStyles from '../../src/components/training/lobby/TrainingLobby.module.css';
-
-const TRAINING_HUB_SEO_META = buildTrainingSeoMeta({
-  pageKey: 'training-hub',
-  title: 'Free GTO Poker Training And Leak Detection | Smarter.Poker',
-  description: 'Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling.',
-  path: '/hub/training',
-});
 
 const TRAINING_WORKSPACES = Object.freeze([
   { id: 'arena', label: 'Arena', subtitle: 'Live GTO Drills', href: '/hub/training/arena/cash-002?level=1' },
   { id: 'spot-lab', label: 'Spot Lab', subtitle: 'Solver Diffs & Equity CDF', href: '/hub/training/spot-lab' },
-  { id: 'ranges-preflop', label: 'Ranges & Preflop', subtitle: '13x13 Charts & Builder', href: '/hub/training/preflop-charts' },
+  { id: 'ranges-preflop', label: 'Preflop Charts', subtitle: '13x13 Charts & Range Builder', href: '/hub/training/preflop-charts' },
   { id: 'icm-mtt', label: 'ICM & MTT', subtitle: 'Final Table Pressure', href: '/hub/training/icm-calculator' },
   { id: 'analytics-leaks', label: 'Analytics & Leaks', subtitle: 'BB/100 Diagnostic', href: '/hub/training/diagnostic' },
   { id: 'pvp-groups', label: 'PvP & Groups', subtitle: 'Blitz Elo & Study Rooms', href: '/hub/training/pvp-lobby' },
-  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/training/academy' },
+  { id: 'academy-guides', label: 'Academy & Guides', subtitle: '30-Day Curriculum', href: '/hub/poker-academy' },
 ]);
 import TrainingGameArt from '../../src/components/training/TrainingGameArt';
 import { leakService } from '../../src/services/LeakService';
 import { analyzeVerifiedTrainingWeaknesses } from '../../src/lib/training/weaknessAnalysis.mjs';
 import { normalizeLaunchFormat } from '../../src/lib/training/customTrainingLaunchContract.mjs';
 import { scrollLockCount, clearBodyScrollLockIfUnheld } from '../../src/lib/scrollLock';
+import { FIRST_LESSON_HREF } from '../../src/content/academy/lessonRegistry.mjs';
 
 function sanitizeHubReturnTo(value) {
   if (typeof value !== 'string') return null;
@@ -187,6 +183,19 @@ function formatSignedValue(value) {
 
 export default function TrainingPage() {
   const router = useRouter();
+  const [fragment, setFragment] = useState('');
+  useEffect(() => {
+    const readFragment = () => setFragment(window.location.hash);
+    readFragment();
+    window.addEventListener('hashchange', readFragment);
+    return () => window.removeEventListener('hashchange', readFragment);
+  }, [router.asPath]);
+  const tab = resolveTrainingFinderTab(router.query, fragment);
+  useEffect(() => {
+    if (fragment) document.getElementById(fragment.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [fragment, tab]);
+
+
   // Mobile phase 5 foundation (docs/mobile-standard/ROLLOUT-PLAN.md).
   const haptic = useHaptics();
   const online = useOnlineStatus();
@@ -206,6 +215,12 @@ export default function TrainingPage() {
   const favoritesUnavailable = favoritesLoading || Boolean(favoritesError);
 
   const [filters, setFilters] = useState(DEFAULT_LOBBY_FILTERS);
+  const selectTab = (nextTab) => {
+    if (nextTab === 'games') setFilters(DEFAULT_LOBBY_FILTERS);
+    const query = { ...router.query, tab: nextTab };
+    setFragment('');
+    void router.push({ pathname: '/hub/training', query }, undefined, { shallow: true });
+  };
   const [viewMode, setViewMode] = useState('grid');
   useEffect(() => {
     if (!router.isReady || router.query.resumeCatalog !== '1' || initializing) return;
@@ -310,10 +325,63 @@ export default function TrainingPage() {
 
   const [resumableSession, setResumableSession] = useState(null);
   const [paLaunchContext, setPaLaunchContext] = useState(null);
+  const [pushAlertsOpen, setPushAlertsOpen] = useState(false);
+  const [userPrefs, setUserPrefs] = useState(() => normalizeUserPreferences());
+  const pushPrefs = userPrefs.pushPrefs;
+  const [pushPrefsBusy, setPushPrefsBusy] = useState(false);
+  const [pushPrefsNotice, setPushPrefsNotice] = useState('');
+  const [selectedExploitId, setSelectedExploitId] = useState(EXPLOIT_ARCHETYPES[0].id);
 
   useEffect(() => {
     setResumableSession(loadResumableTrainingSession(authUser?.id));
   }, [authUser?.id]);
+
+  useEffect(() => {
+    if (!authUser?.id || !getAccessToken()) return undefined;
+    const ctrl = new AbortController();
+    authedFetch('/api/training/preferences', { signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (ctrl.signal.aborted) return;
+        const normalized = normalizeUserPreferences(json?.preferences || json?.data || {});
+        setUserPrefs(normalized);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [authUser?.id]);
+
+  const handleTogglePushPref = useCallback(async (prefKey) => {
+    if (!authUser?.id || !getAccessToken()) {
+      setPushPrefsNotice('Sign In To Save Training Push Alert Preferences.');
+      return;
+    }
+    const nextPrefs = normalizeUserPreferences({
+      ...userPrefs,
+      pushPrefs: { ...userPrefs.pushPrefs, [prefKey]: !userPrefs.pushPrefs[prefKey] },
+    });
+    setUserPrefs(nextPrefs);
+    setPushPrefsBusy(true);
+    setPushPrefsNotice('');
+    try {
+      const res = await authedFetch('/api/training/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: nextPrefs }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success !== false) {
+        const normalized = normalizeUserPreferences(json?.preferences || nextPrefs);
+        setUserPrefs(normalized);
+        setPushPrefsNotice('Push Alert Preferences Saved.');
+      } else {
+        setPushPrefsNotice(json?.error || 'Could Not Save Push Alert Preferences.');
+      }
+    } catch {
+      setPushPrefsNotice('Unable To Reach Preferences Service Right Now.');
+    } finally {
+      setPushPrefsBusy(false);
+    }
+  }, [authUser?.id, userPrefs]);
 
   const playGame = useCallback((game, focus) => {
     if (!game || !requireOnline()) return;
@@ -335,7 +403,7 @@ export default function TrainingPage() {
     if (safeReturnTo) {
       query.returnTo = safeReturnTo;
     }
-    const userPickedVariant = filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
+    const userPickedVariant = tab === 'games' && filters.variant !== 'ALL' && game.category !== 'PSYCHOLOGY'
       ? String(filters.variant).toLowerCase()
       : null;
     const effectiveVariant = userPickedVariant || focus?.variant || null;
@@ -361,17 +429,42 @@ export default function TrainingPage() {
     const journeySession = query.source === 'training-home' ? startTrainingJourney(game.id) : null;
     if (journeySession) query.session = journeySession;
     if (!query.returnTo && query.source === 'training-home') {
-      const returnTo = rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode });
-      if (returnTo) query.returnTo = returnTo;
+      query.returnTo = tab === 'games'
+        ? rememberTrainingCatalog('/hub/training', authUser?.id, { ...filters, viewMode }) || '/hub/training?tab=games'
+        : tab === 'home' ? '/hub/training' : `/hub/training?tab=${tab}`;
     }
     const navTarget = { pathname: '/hub/training/arena/[gameId]', query };
     const navigation = focus?.replace === true ? router.replace(navTarget) : router.push(navTarget);
     void navigation.then((navigated) => {
       if (!navigated) recordTrainingJourney(game.id, journeySession, 'launch-failed');
     }).catch(() => recordTrainingJourney(game.id, journeySession, 'launch-failed'));
-  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, viewMode]);
+  }, [authUser?.id, filters, haptic, paLaunchContext, requireOnline, router, tab, viewMode]);
 
   const heroGame = jarvisPick || TRAINING_LIBRARY[0];
+  const topWarmupGameId = biggestLeak?.recommendedGame?.id || heroGame?.id || 'cash-002';
+
+  const weeklyDigest = useMemo(() => {
+    const sessions = Array.isArray(lifetimeSessions) ? lifetimeSessions : [];
+    const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const recent = sessions.filter((s) => {
+      const ts = Date.parse(s?.created_at || s?.completed_at || s?.timestamp || '');
+      return Number.isFinite(ts) && ts >= weekAgoMs;
+    });
+    const handsThisWeek = recent.reduce((sum, s) => sum + (Number(s?.hands_played ?? s?.handsPlayed ?? s?.total_questions ?? 0) || 0), 0);
+    const measuredEvSaved = typeof stats?.ev_saved_this_week_bb === 'number' && Number.isFinite(stats.ev_saved_this_week_bb)
+      ? stats.ev_saved_this_week_bb
+      : null;
+    const streakDays = Number.isFinite(Number(stats?.current_streak_days))
+      ? Math.max(0, Math.floor(Number(stats.current_streak_days)))
+      : 0;
+    return {
+      sessionCount: recent.length,
+      handsThisWeek,
+      measuredEvSaved,
+      streakDays,
+      shieldUnlocked: streakDays >= 7,
+    };
+  }, [lifetimeSessions, stats?.ev_saved_this_week_bb, stats?.current_streak_days]);
   const continueTarget = useMemo(() => {
     if (resumableSession?.game) return resumableSession;
     const latest = Array.isArray(lifetimeSessions) && lifetimeSessions[0] ? lifetimeSessions[0] : null;
@@ -659,23 +752,9 @@ export default function TrainingPage() {
         description="Free GTO Poker Training On Smarter.Poker: One-Tap Drills, A Personalised Daily Plan, Leak Detection And 100+ Scenario-Based Games Coached By Jarvis. No Real-Money Gambling."
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
-      />
-      <Head>
-        <meta property="og:title" content={TRAINING_HUB_SEO_META.title} />
-        <meta property="og:description" content={TRAINING_HUB_SEO_META.description} />
-        <meta property="og:image" content={TRAINING_HUB_SEO_META.ogImage} />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(TRAINING_HUB_SEO_META.jsonLd) }}
-        />
-        <link
-          rel="preload"
-          as="image"
-          type="image/avif"
-          imageSrcSet="/images/training/approved-chrome/640/mtt-001.avif 640w, /images/training/approved-chrome/960/mtt-001.avif 960w, /images/training/approved-chrome/mtt-001.avif 1440w"
-          imageSizes="(max-width: 600px) 88vw, (max-width: 1000px) 46vw, 400px"
-        />
-      </Head>
+      >
+        {tab === 'home' && <link rel="preload" as="image" href="/images/training/finder/training-games-hero.webp" />}
+      </SEOHead>
 
       <GlobalStyle />
 
@@ -687,12 +766,230 @@ export default function TrainingPage() {
           <PullToRefresh onRefresh={refreshDashboard} disabled={filtersSheetOpen || wizardOpen || placementModalOpen || Boolean(previewItem)}>
           <main id="main" className={`sp-main sp-arena-lobby-shell ${lobbyStyles.shell}`}>
 
-            <TrainingLobbyHeader
-              heroGame={heroGame}
-              continueTarget={continueTarget}
-              fiveMinuteLeakFix={fiveMinuteLeakFix}
-              onPlayGame={playGame}
-            />
+            {tab === 'home' ? (
+              <TrainingFinderHome
+                games={TRAINING_LIBRARY}
+                onGame={(game) => setPreviewItem({
+                  game,
+                  meta: metaMap.get(game.id),
+                  progress: progressById[game.id] || 0,
+                })}
+                onBrowse={() => selectTab('games')}
+                onWarmup={() => playGame(fiveMinuteLeakFix.game, fiveMinuteLeakFix.overrides)}
+              >
+                <TrainingFinderNav tab={tab} onTab={selectTab} />
+              </TrainingFinderHome>
+            ) : (
+              <>
+                <TrainingFinderNav tab={tab} onTab={selectTab} />
+                <h1 className="sp-finder-subheading">
+                  {{ games: 'All Games', tools: 'Training Tools', plan: 'My Study Plan', progress: 'My Progress' }[tab]}
+                </h1>
+              </>
+            )}
+
+            {(tab === 'home' || tab === 'plan') && (
+              <section
+                data-training-daily-warmup="true"
+                aria-labelledby="daily-warmup-rituals-h"
+                className="sd-panel sp-training-section"
+                style={{ display: 'grid', gap: 12, padding: '14px 16px' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#00D4FF', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      Daily GTO Rituals
+                    </span>
+                    <h2 id="daily-warmup-rituals-h" className="sp-section-title" style={{ margin: 0 }}>
+                      Daily 5-Minute SM-2 Warmup &amp; Rituals
+                    </h2>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Link
+                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=5&ritual=warmup`}
+                      className="sd-button sd-primary"
+                      data-warmup-five-min-cta="true"
+                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      5-Minute Mistake Warmup
+                    </Link>
+                    <Link
+                      href={`/hub/training/arena/${encodeURIComponent(topWarmupGameId)}?level=1&mode=adaptive&hands=6&ritual=warmup`}
+                      className="sd-button"
+                      data-warmup-calibration-cta="true"
+                      style={{ textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      2-Min A-Game Calibration
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Exploit Trainer Archetype Quick Selector */}
+                <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.24)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>Exploit Trainer Archetype</strong>
+                    <Link
+                      href={`/hub/training/arena/cash-002?level=1&exploitArchetype=${encodeURIComponent(selectedExploitId)}`}
+                      className="sd-button sd-primary"
+                      data-launch-exploit-archetype="true"
+                      style={{ textDecoration: 'none', fontSize: 12 }}
+                    >
+                      Launch Exploit Drill →
+                    </Link>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Exploit Trainer Archetypes">
+                    {EXPLOIT_ARCHETYPES.map((arch) => (
+                      <button
+                        key={arch.id}
+                        type="button"
+                        className={selectedExploitId === arch.id ? 'sd-button sd-primary' : 'sd-button'}
+                        aria-pressed={selectedExploitId === arch.id}
+                        onClick={() => setSelectedExploitId(arch.id)}
+                        style={{ fontSize: 12 }}
+                      >
+                        {arch.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Weekly EV-Saved Digest & Earned Streak Shield + Collapsible Push Alerts */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#38BDF8' }}>Weekly EV-Saved Digest</span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                      {weeklyDigest.sessionCount > 0
+                        ? `${countLabel(weeklyDigest.sessionCount, 'Session')} · ${countLabel(weeklyDigest.handsThisWeek, 'Hand')}`
+                        : '0 Verified Sessions This Week'}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      {weeklyDigest.sessionCount > 0 && weeklyDigest.measuredEvSaved !== null
+                        ? `Measured EV Saved: ${weeklyDigest.measuredEvSaved >= 0 ? `+${weeklyDigest.measuredEvSaved}` : weeklyDigest.measuredEvSaved} BB`
+                        : 'Finish A Verified Drill To Record Measured Weekly EV Saved.'}
+                    </span>
+                  </div>
+                  <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(15, 23, 42, 0.72)', border: weeklyDigest.shieldUnlocked ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.22)', display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: weeklyDigest.shieldUnlocked ? '#22C55E' : '#38BDF8' }}>
+                      Earned Streak Shield
+                    </span>
+                    <strong style={{ fontSize: 13, color: '#E4E6EB' }}>
+                      {weeklyDigest.shieldUnlocked
+                        ? 'Streak Shield Unlocked (7+ Day Run)'
+                        : `${Math.min(7, weeklyDigest.streakDays)} Of 7 Days To Unlock Shield`}
+                    </strong>
+                    <span style={{ fontSize: 12, color: '#94A3B8' }}>
+                      {weeklyDigest.shieldUnlocked
+                        ? 'Protects One Missed Training Day Automatically.'
+                        : 'Maintain A Verified 7-Day Training Streak To Earn Automatic Protection.'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Collapsible Training Push Alerts */}
+                <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.18)', paddingTop: 10 }}>
+                  <button
+                    type="button"
+                    className="sd-button"
+                    aria-expanded={pushAlertsOpen}
+                    onClick={() => setPushAlertsOpen((v) => !v)}
+                    style={{ fontSize: 12 }}
+                  >
+                    {pushAlertsOpen ? 'Hide Training Push Alerts' : 'Training Push Alerts'}
+                  </button>
+                  {pushAlertsOpen && (
+                    <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                      {!authUser?.id ? (
+                        <p style={{ margin: 0, fontSize: 12, color: '#94A3B8' }}>
+                          Sign In To Customize And Sync Training Push Alert Preferences Across Your Devices.
+                        </p>
+                      ) : (
+                        <>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                            {[
+                              { key: 'streakAtRisk', label: 'Streak At Risk Alert' },
+                              { key: 'customSolveReady', label: 'Custom Solve Ready' },
+                              { key: 'pvpInvite', label: 'PvP Match Invites' },
+                              { key: 'coachHomework', label: 'Coach Homework Alerts' },
+                            ].map((item) => (
+                              <label
+                                key={item.key}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  padding: '8px 10px',
+                                  borderRadius: 6,
+                                  background: 'rgba(15, 23, 42, 0.78)',
+                                  border: '1px solid rgba(56, 189, 248, 0.24)',
+                                  fontSize: 12,
+                                  color: '#E4E6EB',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <span>{item.label}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(pushPrefs[item.key])}
+                                  disabled={pushPrefsBusy}
+                                  onChange={() => handleTogglePushPref(item.key)}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          {pushPrefsNotice && (
+                            <span role="status" style={{ fontSize: 12, color: '#22C55E' }}>
+                              {pushPrefsNotice}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'tools' && <>
+            {/* Beginner Quick-Entry Escape Hatch */}
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <Link
+                href={FIRST_LESSON_HREF}
+                data-beginner-academy-escape-hatch="true"
+                style={{
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 8,
+                  background:
+                    'linear-gradient(90deg, rgba(0, 212, 255, 0.14) 0%, rgba(11, 18, 32, 0.94) 65%, rgba(74, 222, 128, 0.12) 100%)',
+                  border: '1px solid rgba(0, 212, 255, 0.42)',
+                  color: '#F8FAFC',
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  textDecoration: 'none',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <span>New To Poker? Start Zero-To-Hero Day 1 -&gt;</span>
+                <span
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                    background: 'rgba(0, 212, 255, 0.18)',
+                    border: '1px solid rgba(0, 212, 255, 0.42)',
+                    color: '#BAE6FD',
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  Free 30-Day Beginner Course
+                </span>
+              </Link>
+            </div>
 
             {/* Consolidated 7-Workspace Navigation Dock */}
             <nav
@@ -735,6 +1032,9 @@ export default function TrainingPage() {
               </div>
             </nav>
 
+            </>}
+
+            {tab === 'plan' && <>
             {/* Auto-Pilot Adaptive 15-Min Curriculum Card */}
             <section
               data-autopilot-curriculum="true"
@@ -808,9 +1108,10 @@ export default function TrainingPage() {
               </div>
             </section>
 
-            <AcademyTrainingResumeBanner authUser={authUser} />
-
-            <AcademyHubBanner authUser={authUser} />
+            <div data-academy-preserve-case="true" style={{ textTransform: 'none' }}>
+              <AcademyTrainingResumeBanner authUser={authUser} />
+              <AcademyHubBanner authUser={authUser} />
+            </div>
 
             {Boolean(authUser?.id && recommendation) && (
               <div data-training-smart-practice-banner="true">
@@ -830,6 +1131,9 @@ export default function TrainingPage() {
               </div>
             )}
 
+            </>}
+
+            {tab === 'games' && (
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
               <TrainingLobbyControls
                 filters={filters}
@@ -870,6 +1174,7 @@ export default function TrainingPage() {
               {filters.favoritesOnly && favoritesUnavailable ? null : filtered.length > 0 ? (
                 <TrainingLobbyResults
                   key={JSON.stringify(filters)}
+                  allowShelves={false}
                   sections={sections}
                   filters={filters}
                   viewMode={viewMode}
@@ -896,6 +1201,8 @@ export default function TrainingPage() {
                 </div>
               )}
             </section>
+
+            )}
 
             <TrainingFiltersSheet
               isOpen={filtersSheetOpen}
@@ -924,7 +1231,7 @@ export default function TrainingPage() {
               onLaunch={playGame}
               favoritesUnavailable={favoritesUnavailable}
               onToggleFavorite={toggleFavorite}
-              defaultVariant={filters.variant}
+              defaultVariant={tab === 'games' ? filters.variant : 'ALL'}
             />
 
             {placementModalOpen && (
@@ -942,6 +1249,15 @@ export default function TrainingPage() {
               />
             )}
 
+            {tab === 'progress' && <>
+            <div className="sp-finder-progress-actions">
+              <Link href="/hub/personal-assistant/leaks?source=training-home" className="sd-button sd-primary">
+                Fix My Leaks
+              </Link>
+              <button type="button" className="sd-button" onClick={() => playGame(continueTarget?.game || heroGame, trainingLobbyReplayFocus(continueTarget))}>
+                {continueTarget?.game ? 'Play Again' : 'Quick Play'}
+              </button>
+            </div>
             {biggestLeak && (
               <section aria-labelledby="leak-h" className="sp-leak" data-tutorial="leak">
                 <div>
@@ -1078,6 +1394,9 @@ export default function TrainingPage() {
               />
             </section>
 
+            </>}
+
+            {tab === 'tools' && (
             <section className="sd-panel sp-training-section" aria-labelledby="pro-labs-h" data-pro-labs-discovery="true">
               <div className="sp-section-head">
                 <h2 id="pro-labs-h" className="sp-section-title">Pro Solver Labs &amp; Diagnostic</h2>
@@ -1102,7 +1421,15 @@ export default function TrainingPage() {
               </div>
             </section>
 
-            <HubPageSummary page="training" />
+            )}
+
+            {tab === 'home' && (
+              <details className="sp-finder-directory">
+                <summary>Training Guide And Tools Directory</summary>
+                <HubPageSummary page="training" />
+              </details>
+            )}
+            {tab === 'tools' && <HubPageSummary page="training" />}
 
           </main>
           </PullToRefresh>
@@ -1686,6 +2013,10 @@ function fmtTrend(curr, prev, unit = '') {
 function GlobalStyle() {
   return (
     <style jsx global>{`
+      .sp-finder-subheading { font-size: clamp(24px, 5vw, 36px); line-height: 1.15; margin: .5rem 0; }
+      .sp-finder-progress-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .sp-finder-progress-actions > * { min-height: 44px; padding: 10px 16px; }
+      .sp-finder-directory summary { cursor: pointer; padding: 12px 8px; color: #b9cddf; }
       .sp-skip { position: absolute; left: -9999px; }
       .sp-skip:focus { left: 16px; top: 16px; padding: 10px 14px; background: var(--sp-primary); color: var(--sp-primary-ink); border-radius: var(--sp-r-md); z-index: 1000; }
       .sp-num { font-family: var(--sd-type, var(--font-rajdhani, 'Arial Narrow'), sans-serif); font-feature-settings: 'tnum'; letter-spacing: 0.5px; }
@@ -1910,6 +2241,10 @@ function GlobalStyle() {
       }
       .sp-main, .sp-main button, .sp-main input { font-family: var(--font-rajdhani), 'Rajdhani', sans-serif; }
       .sp-main :is(h1, h2, h3, p, span, a, button, input) { text-transform: capitalize; }
+      .sp-main [data-academy-preserve-case="true"],
+      .sp-main [data-academy-preserve-case="true"] :is(h1, h2, h3, p, span, a, button, input) {
+        text-transform: none;
+      }
       .sp-main > section + section { margin-top: 38px; }
 
       .sp-section-head {

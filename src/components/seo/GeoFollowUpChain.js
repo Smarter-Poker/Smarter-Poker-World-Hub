@@ -201,6 +201,7 @@ export default function GeoFollowUpChain({
                 </Link>
                 <a
                   href={mdHref}
+                  rel="nofollow"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',

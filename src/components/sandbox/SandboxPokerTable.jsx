@@ -464,6 +464,7 @@ export default function SandboxPokerTable({
     onSelectBetPreset = null,
     stakesDisplay = 'bb',
     simpleMode = false,
+    largeTeachingCards = false,
     onTapPot = null,
     onTapHeroStack = null,
     onAddVillainSeat = null,
@@ -490,11 +491,25 @@ export default function SandboxPokerTable({
         if (selectedBetPreset != null) setSliderBetSize(null);
     }, [selectedBetPreset]);
 
-    // Club Arena theme lock-in: mirrors player's live Club Arena table look.
+    // Club Arena theme lock-in: mirrors player's live Club Arena table look across tabs and same-tab pickers.
     const [arenaTheme, setArenaTheme] = useState(null);
     useEffect(() => {
         setArenaTheme(getClubArenaTheme());
-        return onClubArenaThemeChange(setArenaTheme);
+        const unsubStorage = onClubArenaThemeChange(setArenaTheme);
+        const handleSameTabTheme = (e) => {
+            setArenaTheme(
+                e?.detail && typeof e.detail === 'object' ? e.detail : getClubArenaTheme(),
+            );
+        };
+        if (typeof window !== 'undefined') {
+            window.addEventListener('ca-theme-updated', handleSameTabTheme);
+        }
+        return () => {
+            unsubStorage?.();
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('ca-theme-updated', handleSameTabTheme);
+            }
+        };
     }, []);
 
     // Width-driven proportional scaling (mirrors Club Arena --table-w ratios)
@@ -521,16 +536,19 @@ export default function SandboxPokerTable({
     const expectedHeroCardCount = variant === 'plo6' ? 6 : variant === 'plo5' ? 5 : isPlo ? 4 : 2;
     const heroCardScale = heroCards.length >= 5 ? 0.72 : heroCards.length >= 4 ? 0.80 : 1;
 
-    // Club Arena ratios: villain avatar ~15.8% of table width, hero ~17.5%, board cards fit 5 across felt
+    // Club Arena ratios: villain avatar about 15.8% of table width, hero about 17.5%, board cards fit 5 across felt
     const fullRing = (villains?.length || 0) > 5;
     const villainAvatarSize = Math.round(fullRing ? clamp(38 * u, 30, 44) : clamp(54 * u, 42, 66));
     const seatPlateWidth = (isHero) => Math.round(fullRing && !isHero
         ? clamp(65 * u, 56, 78)
         : clamp(isHero ? 96 * u : 90 * u, 82, 114));
     const heroAvatarSize = Math.round(clamp(62 * u, 48, 76));
-    const boardW = Math.round(clamp(38 * u, 30, 44));
+    // The Academy deals a read-only example. Use the extra felt for larger card faces.
+    const boardW = Math.round(largeTeachingCards ? clamp(45 * u, 34, 55) : clamp(38 * u, 30, 44));
     const boardH = Math.round(boardW * 1.4);
-    const heroW = Math.round(clamp(50 * u * heroCardScale, 32, 62));
+    const heroW = Math.round(largeTeachingCards
+        ? clamp(59 * u * heroCardScale, 36, 72)
+        : clamp(50 * u * heroCardScale, 32, 62));
     const heroH = Math.round(heroW * 1.4);
 
     const villainList = villains || [];
@@ -610,7 +628,14 @@ export default function SandboxPokerTable({
     });
 
     const hasAnyCard = heroCards.length > 0 || communityCards.length > 0;
-    const honorArenaLock = Boolean(arenaTheme?.fromCache && !themePreviewOverride);
+    const honorArenaLock = Boolean(
+        arenaTheme?.fromCache &&
+        !themePreviewOverride &&
+        !tableSkinId &&
+        !roomBgId &&
+        !cardBackId &&
+        !dealerButtonId,
+    );
     const resolvedTableSkinUrl = honorArenaLock
         ? arenaTheme.feltUrl
         : resolveArenaSkinUrl(tableSkinId || arenaTheme?.tableId || 'classic_green', arenaTheme?.themeId);
@@ -697,7 +722,7 @@ export default function SandboxPokerTable({
                     data-no-swipe="true"
                     style={{
                         padding: '11px 13px',
-                        borderRadius: 12,
+                        borderRadius: 8,
                         background: 'linear-gradient(135deg, #0c5c8c 0%, #0a4275 52%, #07335c 100%)',
                         border: '1.5px solid #56D8FF',
                         borderLeft: '4px solid #7CE8FF',
@@ -717,10 +742,10 @@ export default function SandboxPokerTable({
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     padding: '2px 8px',
-                                    borderRadius: 999,
+                                    borderRadius: 6,
                                     background: '#0EA5E9',
                                     border: '1px solid #BAE6FD',
-                                    color: '#FFFFFF',
+                                    color: '#06101F',
                                     fontSize: 12,
                                     fontWeight: 900,
                                     letterSpacing: '0.05em',
@@ -744,9 +769,9 @@ export default function SandboxPokerTable({
                         data-no-swipe="true"
                         onClick={() => onDismissCoachMarks?.()}
                         style={{
-                            minHeight: 40,
+                            minHeight: 44,
                             padding: '0 15px',
-                            borderRadius: 9,
+                            borderRadius: 8,
                             border: '1.5px solid #BAE6FD',
                             background: 'linear-gradient(180deg, #22B8F6 0%, #0284C7 52%, #0369A1 100%)',
                             color: '#FFFFFF',
@@ -785,7 +810,7 @@ export default function SandboxPokerTable({
                     backgroundSize: ARENA_BACKGROUND_SIZE,
                     backgroundRepeat: ARENA_BACKGROUND_REPEAT,
                     backgroundPosition: 'center',
-                    borderRadius: R.lg,
+                    borderRadius: 8,
                     border: '1px solid rgba(174, 192, 208, 0.34)',
                     boxShadow: 'inset 0 0 42px rgba(0, 0, 0, 0.72), 0 14px 32px rgba(0, 0, 0, 0.6)',
                 }}
@@ -911,8 +936,8 @@ export default function SandboxPokerTable({
                                 alignItems: 'center',
                                 gap: 7,
                                 padding: '4px 14px',
-                                minHeight: 34,
-                                borderRadius: 999,
+                                minHeight: 44,
+                                borderRadius: 8,
                                 background: 'rgba(8, 12, 22, 0.86)',
                                 border: '1px solid rgba(134, 218, 255, 0.5)',
                                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
@@ -950,7 +975,7 @@ export default function SandboxPokerTable({
                                 alignItems: 'center',
                                 gap: 7,
                                 padding: '4px 14px',
-                                borderRadius: 999,
+                                borderRadius: 8,
                                 background: 'rgba(8, 12, 22, 0.82)',
                                 border: '1px solid rgba(174, 192, 208, 0.34)',
                                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
@@ -1057,10 +1082,10 @@ export default function SandboxPokerTable({
                 }}>
                     <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: 8,
-                        padding: '3px 12px', borderRadius: 999,
+                        padding: '3px 12px', borderRadius: 8,
                         background: 'rgba(6, 12, 22, 0.78)',
                         border: '1px solid rgba(174, 192, 208, 0.28)',
-                        fontSize: 12, fontWeight: 800, color: '#DCE5EF',
+                        fontSize: 'var(--table-seat-label, 12px)', fontWeight: 800, color: '#DCE5EF',
                         textTransform: 'uppercase', letterSpacing: '0.08em',
                         whiteSpace: 'nowrap',
                     }}>
@@ -1084,10 +1109,10 @@ export default function SandboxPokerTable({
                             data-arena-pot-odds="true"
                             style={{
                                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                                padding: '2px 10px', borderRadius: 999,
+                                padding: '2px 10px', borderRadius: 8,
                                 background: 'rgba(6, 20, 36, 0.88)',
                                 border: '1px solid rgba(86, 216, 255, 0.45)',
-                                fontSize: 12, fontWeight: 800, color: '#86DAFF',
+                                fontSize: 'var(--table-seat-label, 12px)', fontWeight: 800, color: '#86DAFF',
                                 fontVariantNumeric: 'tabular-nums',
                                 whiteSpace: 'nowrap',
                                 boxShadow: '0 2px 8px rgba(0,0,0,0.55)',
@@ -1107,7 +1132,7 @@ export default function SandboxPokerTable({
                     )}
                     {hasEquity && equityLabel && !showPotOddsPill && (
                         <div style={{
-                            fontSize: 12, fontWeight: 600, color: 'rgba(214, 228, 240, 0.85)',
+                            fontSize: 'var(--table-seat-label, 12px)', fontWeight: 600, color: 'rgba(214, 228, 240, 0.85)',
                             textShadow: '0 1px 4px rgba(0,0,0,0.9)',
                             whiteSpace: 'nowrap',
                         }}>
@@ -1137,7 +1162,7 @@ export default function SandboxPokerTable({
                             color: resolvedDealerButton.color,
                             border: '2px solid rgba(10, 22, 36, 0.92)',
                             boxShadow: '0 4px 10px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.65)',
-                            fontSize: 12,
+                            fontSize: 'var(--table-seat-label, 12px)',
                             fontWeight: 900,
                             lineHeight: 1,
                             pointerEvents: 'none',
@@ -1182,11 +1207,11 @@ export default function SandboxPokerTable({
                                     alignItems: 'center',
                                     gap: 4,
                                     padding: '2px 8px',
-                                    borderRadius: 999,
+                                    borderRadius: 8,
                                     background: 'rgba(8, 14, 26, 0.88)',
                                     border: '1px solid rgba(134, 218, 255, 0.48)',
                                     color: '#FFFFFF',
-                                    fontSize: 12,
+                                    fontSize: 'var(--table-seat-label, 12px)',
                                     fontWeight: 800,
                                     fontVariantNumeric: 'tabular-nums',
                                     boxShadow: '0 2px 8px rgba(0,0,0,0.6)',
@@ -1208,7 +1233,7 @@ export default function SandboxPokerTable({
                             position: 'absolute', left: `${slot.x}%`, top: `${slot.y}%`,
                             transform: 'translate(-50%, -50%)', padding: '4px 7px',
                             border: '1px solid #687b8e', borderRadius: 8,
-                            background: '#101e2c', color: '#c5d4e3', fontSize: 12,
+                            background: '#101e2c', color: '#c5d4e3', fontSize: 'var(--table-seat-label, 12px)',
                         }}>Open Seat</span>
                     );
                     const avSize = seat.isHero ? heroAvatarSize : villainAvatarSize;
@@ -1269,8 +1294,8 @@ export default function SandboxPokerTable({
                                     hasShowdownCards ? (
                                         <VillainShowdownFan
                                             cards={seatShowdownCards}
-                                            w={Math.round(clamp(25 * u, 21, 30))}
-                                            h={Math.round(clamp(35 * u, 29, 42))}
+                                            w={Math.round(largeTeachingCards ? clamp(30 * u, 24, 36) : clamp(25 * u, 21, 30))}
+                                            h={Math.round(largeTeachingCards ? clamp(42 * u, 34, 50) : clamp(35 * u, 29, 42))}
                                             side={slot.x > 50 ? 'left' : 'right'}
                                             deckStyle={deckStyle}
                                         />
@@ -1325,7 +1350,7 @@ export default function SandboxPokerTable({
                                     zIndex: 3,
                                     width: '100%',
                                     padding: '4px 6px 5px',
-                                    borderRadius: 10,
+                                    borderRadius: 8,
                                     background: seat.isHero
                                         ? 'linear-gradient(180deg, rgba(16, 36, 58, 0.96) 0%, rgba(7, 15, 27, 0.98) 100%)'
                                         : 'linear-gradient(180deg, rgba(18, 26, 42, 0.94) 0%, rgba(9, 14, 24, 0.96) 100%)',
@@ -1340,7 +1365,7 @@ export default function SandboxPokerTable({
                                     textAlign: 'center',
                                 }}>
                                     <div style={{
-                                        fontSize: 12, fontWeight: 700, lineHeight: 1.2,
+                                        fontSize: 'var(--table-seat-label, 12px)', fontWeight: 700, lineHeight: 1.2,
                                         color: isTurn ? '#4DE0A5' : seat.isHero ? '#86DAFF' : '#F3F4F6',
                                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                     }}>
@@ -1361,7 +1386,7 @@ export default function SandboxPokerTable({
                                                 borderRadius: 6,
                                                 padding: '1px 6px',
                                                 marginTop: 2,
-                                                fontSize: 13,
+                                                fontSize: 'var(--table-stack-label, 13px)',
                                                 fontWeight: 800,
                                                 lineHeight: 1.2,
                                                 color: '#4DE0A5',
@@ -1374,7 +1399,7 @@ export default function SandboxPokerTable({
                                         </button>
                                     ) : (
                                         <div style={{
-                                            fontSize: 13, fontWeight: 800, lineHeight: 1.2, marginTop: 1,
+                                            fontSize: 'var(--table-stack-label, 13px)', fontWeight: 800, lineHeight: 1.2, marginTop: 1,
                                             color: seat.isHero ? '#4DE0A5' : '#FFFFFF',
                                             fontVariantNumeric: 'tabular-nums',
                                         }}>
@@ -1383,7 +1408,7 @@ export default function SandboxPokerTable({
                                     ))}
                                     {!diagramOnly && !seat.isHero && seat.archetype && (
                                         <div style={{
-                                            fontSize: 12, fontWeight: 600, lineHeight: 1.15, marginTop: 1,
+                                            fontSize: 'var(--table-seat-label, 12px)', fontWeight: 600, lineHeight: 1.15, marginTop: 1,
                                             color: '#9EB4C8',
                                             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                                         }}>
@@ -1397,7 +1422,7 @@ export default function SandboxPokerTable({
                                                 style={{
                                                     display: 'inline-block',
                                                     padding: '1px 7px',
-                                                    borderRadius: 999,
+                                                    borderRadius: 6,
                                                     background: badgeStyle.bg,
                                                     border: `1px solid ${badgeStyle.border}`,
                                                     color: badgeStyle.color,
@@ -1500,9 +1525,9 @@ export default function SandboxPokerTable({
                             aria-label="Add Opponent Seat"
                             onClick={() => onAddVillainSeat?.()}
                             style={{
-                                minHeight: 34,
+                                minHeight: 44,
                                 padding: '4px 10px',
-                                borderRadius: 999,
+                                borderRadius: 8,
                                 background: 'rgba(8, 18, 32, 0.82)',
                                 border: '1.5px dashed rgba(134, 218, 255, 0.55)',
                                 color: '#86DAFF',
@@ -1526,7 +1551,7 @@ export default function SandboxPokerTable({
                 {!readOnly && showDealHint && (
                     <div style={{
                         position: 'absolute', bottom: 4, left: 10,
-                        zIndex: 6, padding: '2px 8px', borderRadius: 999,
+                        zIndex: 6, padding: '2px 8px', borderRadius: 8,
                         background: 'rgba(6, 13, 24, 0.72)',
                         border: '1px solid rgba(174, 192, 208, 0.24)',
                         color: '#9EB4C8', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
@@ -1546,7 +1571,7 @@ export default function SandboxPokerTable({
                         flexDirection: 'column',
                         gap: 6,
                         padding: '8px',
-                        borderRadius: 12,
+                        borderRadius: 8,
                         background: 'linear-gradient(180deg, #0d1a2a 0%, #050c16 100%)',
                         border: '3px solid transparent',
                         borderImage: "url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch",
@@ -1579,9 +1604,9 @@ export default function SandboxPokerTable({
                                         aria-pressed={selected}
                                         onClick={() => onSelectActor(seat.key)}
                                         style={{
-                                            minHeight: 32,
+                                            minHeight: 36,
                                             padding: '0 9px',
-                                            borderRadius: 999,
+                                            borderRadius: 8,
                                             border: selected ? '1px solid #4DE0A5' : '1px solid rgba(140, 161, 180, 0.34)',
                                             background: selected
                                                 ? 'linear-gradient(180deg, #125bba, #07377e)'
@@ -1605,9 +1630,9 @@ export default function SandboxPokerTable({
                                     onClick={() => onSimulateVillain(activeSeat?.key, activeSeat?.villainIndex)}
                                     style={{
                                         marginLeft: 'auto',
-                                        minHeight: 34,
+                                        minHeight: 36,
                                         padding: '0 10px',
-                                        borderRadius: 999,
+                                        borderRadius: 8,
                                         border: '1px solid #4DE0A5',
                                         background: 'linear-gradient(180deg, rgba(22, 126, 90, 0.65), rgba(8, 52, 38, 0.92))',
                                         color: '#D5FFF0',
@@ -1630,7 +1655,7 @@ export default function SandboxPokerTable({
                                     fontWeight: 800,
                                     color: '#86DAFF',
                                     padding: '2px 7px',
-                                    borderRadius: 999,
+                                    borderRadius: 6,
                                     background: 'rgba(8, 124, 250, 0.16)',
                                     border: '1px solid rgba(86, 216, 255, 0.35)',
                                 }}>
@@ -1777,7 +1802,7 @@ export default function SandboxPokerTable({
                             style={{
                                 minHeight: 54,
                                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                borderRadius: 12,
+                                borderRadius: 8,
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
                                 background: 'linear-gradient(180deg, #f0524d 0%, #dc2626 42%, #7f1212 100%)',
                                 boxShadow: '0 4px 0 #4c0a0a, 0 6px 16px rgba(220, 38, 38, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
@@ -1805,7 +1830,7 @@ export default function SandboxPokerTable({
                             style={{
                                 minHeight: 54,
                                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                borderRadius: 12,
+                                borderRadius: 8,
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
                                 background: 'linear-gradient(180deg, #1587f8 0%, #0078ff 42%, #003a9e 100%)',
                                 boxShadow: '0 4px 0 #002070, 0 6px 16px rgba(21, 135, 248, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28)',
@@ -1844,7 +1869,7 @@ export default function SandboxPokerTable({
                             style={{
                                 minHeight: 54,
                                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                                borderRadius: 12,
+                                borderRadius: 8,
                                 border: '1px solid rgba(255, 255, 255, 0.22)',
                                 background: 'linear-gradient(180deg, #4dc660 0%, #3fb950 42%, #2ea043 100%)',
                                 boxShadow: '0 4px 0 #063317, 0 6px 16px rgba(63, 185, 80, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28)',

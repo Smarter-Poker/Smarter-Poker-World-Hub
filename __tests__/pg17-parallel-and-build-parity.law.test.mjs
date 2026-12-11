@@ -2,7 +2,7 @@
  * __tests__/pg17-parallel-and-build-parity.law.test.mjs
  *
  * Law & regression fortress for:
- *   - Item 6: Bounded parallel execution of all 40 PostgreSQL 17 qualification
+ *   - Item 6: Bounded parallel execution of all PostgreSQL 17 qualification
  *     suites inside the required `Pre-Deploy Safety Checks` job.
  *   - Item 2: Cached `Vercel Build Parity (next build --webpack)` PR gate in
  *     `.github/workflows/build-safety-gate.yml` with read-only `node_modules`
@@ -29,6 +29,7 @@ import {
   parseSuiteManifest,
   runSuitesParallel,
 } from '../scripts/ci/run-pg17-suites-parallel.mjs';
+import { pinned, pinnedSource } from './pinned-actions.mjs';
 
 const require = createRequire(import.meta.url);
 const yaml = require('js-yaml');
@@ -53,6 +54,14 @@ const EXPECTED_PG17_SUITES = [
   {
     name: 'Stable Admin Restrictions And Private Exports Native PostgreSQL 17',
     commandMatch: /node scripts\/qualify-operator-export-artifacts-pg17\.mjs/,
+  },
+  {
+    name: 'Reward Integrity Native Receipts And Private Snapshot PostgreSQL 17',
+    commandMatch: /^node --test __tests__\/reward-integrity-postgres\.test\.mjs$/,
+  },
+  {
+    name: 'Academy Milestones Grant One Shield Atomically',
+    commandMatch: /^node scripts\/ci\/test-academy-milestone-postgres\.mjs$/,
   },
   {
     name: 'Messenger Saved Statements And Received Payments PostgreSQL',
@@ -200,7 +209,7 @@ const EXPECTED_PG17_SUITES = [
   },
 ];
 
-test('100% suite parity: all 40 PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {
+test('all required PG17 suites stay wired in Pre-Deploy Safety Checks with exact job name and artifact upload', () => {
   const workflowText = fs.readFileSync(WORKFLOW_PATH, 'utf8');
   const parsedWorkflow = yaml.load(workflowText);
 
@@ -363,7 +372,7 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
   assert.ok(nmStep, 'vercel-build-parity must restore node_modules');
   assert.equal(
     nmStep.uses,
-    'actions/cache/restore@v4',
+    pinned('actions/cache/restore@v4'),
     'must use read-only actions/cache/restore@v4 so prune-platform-bins.sh and patch-next.js never save a mutated node_modules back to the shared cache',
   );
   assert.equal(
@@ -378,7 +387,7 @@ test('Vercel Build Parity job runs cached npm run build:vercel without mutating 
 
   const nextCacheStep = job.steps.find((s) => s.with?.path === '.next/cache');
   assert.ok(nextCacheStep, 'vercel-build-parity must cache .next/cache across runs');
-  assert.equal(nextCacheStep.uses, 'actions/cache@v4');
+  assert.equal(nextCacheStep.uses, pinned('actions/cache@v4'));
 
   const buildStep = job.steps.find((s) => typeof s.run === 'string' && s.run.includes('npm run build:vercel'));
   assert.ok(buildStep, 'vercel-build-parity must execute exact vercel.json buildCommand (npm run build:vercel)');

@@ -28,6 +28,8 @@ from contract import (
     input_bundle_id,
     load_manifest,
     sha256_file,
+    RECORDED_SCENARIOS_CONTRACT,
+    RECORDED_SCENARIO_FIELDS,
 )
 
 
@@ -184,6 +186,19 @@ def prepare(args: argparse.Namespace) -> dict[str, Any]:
         raise ContractError("manifest draft input_bundle_id is not the documented placeholder")
     if draft["input_bundle_checksum"] != ZERO_CHECKSUM:
         raise ContractError("manifest draft input_bundle_checksum is not the documented placeholder")
+    recorded_path = getattr(args, "recorded_scenarios", None)
+    if recorded_path is not None:
+        relative = _safe_relative_path(recorded_path, "compiled recorded scenarios path")
+        recorded = _exact_keys(_json_bytes(_under(input_root, relative).read_bytes(), "compiled recorded scenarios"),
+                               {"contract", "policy_export_schema", "scenarios"}, "compiled recorded scenarios")
+        if draft["scenarios"] != [] or policy_export_schema(draft) != "smarter-poker.pio-policy.v4" or recorded["contract"] != RECORDED_SCENARIOS_CONTRACT or recorded["policy_export_schema"] != "smarter-poker.pio-policy.v4" or not isinstance(recorded["scenarios"], list) or not recorded["scenarios"]:
+            raise ContractError("compiled recorded scenarios require an empty v4 manifest draft and the exact recorded contract")
+        if any(not isinstance(scenario, dict) or not RECORDED_SCENARIO_FIELDS <= scenario.keys() for scenario in recorded["scenarios"]):
+            raise ContractError("compiled recorded scenarios cannot omit full-table source records")
+        # The subsequent manifest validation verifies all ranges, models and
+        # source bytes; approval binds the entire resulting manifest checksum.
+        # No scenario is silently replaced and no approval is manufactured.
+        draft["scenarios"] = recorded["scenarios"]
 
     verify_published_pipeline(draft, pipeline_root)
     approval = base_approval_bundle(
@@ -264,6 +279,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bundle-key", required=True)
     parser.add_argument("--bundle-version", required=True)
     parser.add_argument("--approval-note", required=True)
+    parser.add_argument("--recorded-scenarios", default=None,
+                        help="optional compiled v2 recipe scenarios, relative to input-root; draft scenarios must be empty")
     return parser.parse_args()
 
 

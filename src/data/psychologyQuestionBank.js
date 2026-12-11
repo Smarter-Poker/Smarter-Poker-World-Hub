@@ -2,10 +2,10 @@
  * PSYCHOLOGY QUESTION BANK
  * ===========================================================================
  * Deterministic question source for SCENARIO games (psy-001..psy-020 and
- * cash-020). No AI, no randomness: a curated bank of mental-game
- * multiple-choice questions grounded in accepted poker psychology frameworks
- * (Tendler/Roe-style mental game theory, variance acceptance, bankroll
- * discipline, A-game routines, tilt taxonomy, cognitive biases).
+ * cash-020). These are authored concepts, not solver recommendations.
+ * Bank membership is not individual approval: the trusted question-review
+ * ledger must bind each exact served question before a player can see it.
+ * Runtime selection is deterministic and does not generate new advice.
  *
  * Each raw question:
  *   q  - question text
@@ -853,18 +853,17 @@ const BANK = {
     // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
     'psy-003': [
         {
-            q: 'What is the correct mental frame for losing a huge pot with kings against aces, both all-in preflop?',
-            s: 'You 4-bet jammed KK for 150BB, ran into AA, and lost. You feel sick and want to review "what you did wrong."',
-            o: [
-                'You misplayed it; KK should fold to heavy action to avoid coolers',
-                'Your play was correct and the loss was a cooler',
-                'You should have folded preflop because you "had a feeling"',
-                'The site or dealer is likely biased and you should change where you play',
+            "q": "Which Conclusion Is Supported By The Result Alone?",
+            "s": "You Moved All In And Lost A Large Pot. The Full Action, Ranges, And Available Alternatives Have Not Been Reviewed.",
+            "o": [
+                "The Result Alone Does Not Establish Decision Quality",
+                "Committing The Stack Was The Correct Poker Decision",
+                "A Fold Would Have Been The Correct Poker Decision",
+                "The Opponent's Winning Hand Reveals A Dealing Problem"
             ],
-            c: 1,
-            e: 'A cooler is a spot where standard, correct play loses to a stronger holding; the decision quality and the outcome are independent. Searching for a mistake that does not exist trains outcome-oriented thinking, which corrodes confidence in genuinely correct plays.',
-            d: 1,
-            m: { tiltLevel: 'High', emotionalState: 'Sick', triggerType: 'Cooler' },
+            "c": 0,
+            "e": "Review The Information Available Before The Action, Including The Price, Plausible Ranges, And Relevant Game Rules. Seeing The Winning Hand Does Not By Itself Establish Whether Your Decision Was Correct.",
+            "d": 1
         },
         {
             q: 'After a two-outer beats you on the river for a full stack, which self-talk statement best rebuilds equilibrium?',
@@ -894,31 +893,30 @@ const BANK = {
             d: 3,
         },
         {
-            q: 'What is the single most useful post-session action after an evening filled with coolers?',
-            s: 'You lost four buy-ins tonight; review software shows all-in EV far above actual results.',
-            o: [
-                'Replay the beats repeatedly to desensitize yourself',
-                'Review decisions, separate real errors, then close the session',
-                'Immediately play a long recovery session while the hands are fresh',
-                'Post the beats in a forum to collect sympathy',
+            "q": "What Is A Useful Next Step In Your Session Review?",
+            "s": "Your Session Lost Chips, And Your Tracker's All-In Equity Adjusted Result Is Higher Than Your Actual Result. Several Decisions Still Need Review.",
+            "o": [
+                "Review Decisions And Separate Mistakes From Runout Results",
+                "Extend The Session Until The Actual Results Line Catches Up",
+                "Classify The Whole Session As Bad Play From The Chips Lost",
+                "Treat The Adjusted Line As Proof Each Decision Was Sound"
             ],
-            c: 1,
-            e: 'A brief structured review separates what you controlled (decisions) from what you did not (cards), which is exactly the boundary bad-beat tilt blurs. Consciously closing the session prevents emotional carryover from lowering tomorrow\'s tilt threshold.',
-            d: 3,
+            "c": 0,
+            "e": "An All-In Equity Adjustment Describes Eligible Recorded Runouts. It Does Not Certify Every Earlier Decision Or Compare Every Available Action. Review Those Decisions Separately And Keep Unresolved Questions In Your Notes.",
+            "d": 2
         },
         {
-            q: 'A player starts fearing the river card every time he is ahead, bracing for disaster. What has gone wrong, and what is the fix?',
-            s: 'After a brutal week, he feels dread as each river peels off, even in small pots.',
-            o: [
-                'Nothing is wrong; vigilance prevents beats',
-                'Recency bias; recalibrate with actual frequencies',
-                'He should bet smaller so beats cost less, solving the emotion with sizing',
-                'He should stop looking at rivers until showdown',
+            "q": "How Can You Check Whether Your Impression Matches The Evidence?",
+            "s": "Your Three Most Memorable River Cards Were Losses. You Feel That Nearly Every Lead Disappears, But You Have Not Checked The Full Record.",
+            "o": [
+                "Compare The Complete Records With The Relevant Probabilities",
+                "Use The Three Memorable Losses As The Full Statistical Sample",
+                "Assume Your Hands Held More Often Without Checking The Records",
+                "Change Bet Sizes Until The Recent Losses Feel Less Important"
             ],
-            c: 1,
-            e: 'A cluster of recent beats makes rare events feel common, a distortion of recency and availability bias. Reviewing the true math, that his hands held far more often than they were cracked even during the bad week, recalibrates the emotional forecast to reality.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Anxious', triggerType: 'Recent Bad Run' },
+            "c": 0,
+            "e": "Selected Memories Do Not Establish The Observed Frequency. Check The Complete Sample And The Probabilities Relevant To Those Hands. A Small Sample May Leave Substantial Uncertainty; Do Not Invent What The Records Will Show.",
+            "d": 2
         },
         {
             q: 'Which reaction to a cooler indicates genuinely elite mental game rather than suppressed emotion?',
@@ -934,31 +932,30 @@ const BANK = {
             d: 4,
         },
         {
-            q: 'How should you think about a night where you lost every single all-in despite getting the money in ahead each time?',
-            s: 'Tracking software shows you were a 70 percent-plus favorite in five stacks and lost all five.',
-            o: [
-                'The probability of that is so low that something must be rigged',
-                'Treat it as painful but normal variance within the reported all-in equities',
-                'Proof that all-in equity numbers do not apply to you',
-                'A sign to start getting money in as the underdog, since favorites lose anyway',
+            "q": "What Is The Probability Of Losing All Five Trials?",
+            "s": "This Is A Probability Exercise With Five Independent Trials. Each Trial Has Exactly A 30% Chance Of Losing And No Ties.",
+            "o": [
+                "0.243%",
+                "1.500%",
+                "15.000%",
+                "30.000%"
             ],
-            c: 1,
-            e: 'Low-probability clusters are guaranteed to occur somewhere given enough trials, and every grinder collects them eventually. The night\'s EV, not its outcome, is what compounds into your long-term result; the gap between them is variance doing what variance does.',
-            d: 3,
+            "c": 0,
+            "e": "Under The Stated Independence Assumption, Multiply 0.30 Five Times: 0.30^5 = 0.00243, Or 0.243%. The Sequence Is Possible. This Calculation Does Not Promise That Any Particular Player Will Experience It Or Receive Compensating Wins.",
+            "d": 2
         },
         {
-            q: 'What is the danger of telling bad beat stories repeatedly between sessions?',
-            s: 'A player retells tonight\'s river disaster to three different friends, getting angrier with each telling.',
-            o: [
-                'None; venting usually discharges enough emotion to prevent carryover',
-                'Retelling injustice reinforces an unlucky identity',
-                'It is only a problem if the story is exaggerated',
-                'The main cost is spending review time on hands whose strategy was already obvious',
+            "q": "Which Adjustment Fits The Pattern You Have Observed?",
+            "s": "You Have Retold The Same Losing Hand Several Times And Notice That You Become Angrier After Each Retelling.",
+            "o": [
+                "Pause The Retelling And Try A Brief Factual Debrief",
+                "Repeat The Story Until More People Agree With Your Reaction",
+                "Keep Retelling It Because Repetition Must Reduce The Anger",
+                "Conclude That Discussing Any Losing Hand Is Harmful To Players"
             ],
-            c: 1,
-            e: 'Each dramatic retelling is a rehearsal of the victim narrative, consolidating the memory with its emotional charge intact. A single structured debrief that ends in accurate framing ("standard cooler, played fine") processes the event; repeated venting entrenches it.',
-            d: 4,
-            m: { tiltLevel: 'Medium', emotionalState: 'Resentful', triggerType: 'Rumination' },
+            "c": 0,
+            "e": "The Scenario Gives A Specific Observation: This Repeated Retelling Is Increasing Your Anger. Change That Approach, Record The Facts, And Identify Any Decision Still To Review. Constructive Discussion Can Still Be Useful; No Universal Claim About Sharing Is Needed.",
+            "d": 2
         },
         // Authored 2026-09-23: bank extended to 30 distinct entries so every level, including the 30-hand Level 12 attempt, can be served without repetition.
         {
@@ -1001,82 +998,82 @@ const BANK = {
             d: 2,
         },
         {
-            q: 'What is the best in-session response after losing three coolers in an hour while still playing well?',
-            s: 'You are down two buy-ins, all from hands where you got the money in as a big favourite.',
-            o: [
-                'Leave immediately, because a run of three coolers proves that the night is against you',
-                'Check your state honestly and continue if your decisions are still sound',
-                'Tighten up to premium hands only so that no further coolers can occur',
-                'Rebuy for a larger amount so that the next cooler can win the money back in one pot',
+            "q": "Which Choice Follows Your Stated Stop Rule?",
+            "s": "Before Playing, You Decided To End The Session If You Could No Longer Follow The Action. You Have Now Missed Several Actions And Recognize That The Condition Is Met.",
+            "o": [
+                "End The Session And Save The Review For Later",
+                "Play Another Orbit To Test The Rule After The Loss",
+                "Raise The Session Limit Because The Game Still Looks Soft",
+                "Keep Playing Until You Recover The Last Lost Pot"
             ],
-            c: 1,
-            e: 'Coolers say nothing about the future, and quitting a good game because of them is a decision driven by results rather than by state. The right question is whether you are still capable of playing well, and the honest answer decides whether to stay.',
-            d: 2,
+            "c": 0,
+            "e": "Your Own Rule Specifies Ending The Session When This Condition Occurs, And The Scenario Says It Has Occurred. Following That Plan Does Not Depend On Whether The Recent Losses Were Coolers. This Is An Application Of The Stated Rule, Not A Universal Session-Length Formula.",
+            "d": 1
         },
         {
-            q: 'How should you think about the money after a cooler for your whole stack?',
-            s: 'You just lost 300 big blinds with kings against aces and are staring at the empty felt in front of you.',
-            o: [
-                'As money that was stolen from you by luck and must be recovered from the same opponent',
-                'As money that was already at risk the moment the correct decision was made',
-                'As money that proves your stakes are too high, because you could not afford to lose it emotionally',
-                'As money that will come back automatically over the next few hands because you are due',
+            "q": "Which Basis Supports Your Next Playing Decision?",
+            "s": "A Large Pot Has Settled. You Feel That You Need To Recover The Exact Amount From The Same Opponent Before Leaving.",
+            "o": [
+                "Current Decision Quality And Your Pre-Session Limits",
+                "The Amount That The Same Opponent Now Owes You Back",
+                "The Number Of Hands Needed To Erase This Specific Loss",
+                "The Belief That A Large Loss Makes A Recovery Win Due"
             ],
-            c: 1,
-            e: 'The moment you correctly committed the stack, its expected value was locked in and the actual outcome became a coin with known odds. Seeing the chips as already risked, rather than as taken, keeps the loss from turning into a mission.',
-            d: 3,
+            "c": 0,
+            "e": "The Loss Still Matters To Your Bankroll And Limits. It Creates No Debt Owed By The Opponent And No Obligation To Recover It In This Session. Decide Whether To Play From Your Current Readiness And Plan, Without Assuming Future Compensation.",
+            "d": 1
         },
         {
-            q: 'Why do coolers feel more unfair than bad beats to many players?',
-            s: 'A player is calm when a fish hits a two-outer against him, but furious when he runs a set into a bigger set.',
-            o: [
-                'Because coolers involve larger pots on average than bad beats do in most cash games',
-                'Because there is nobody to blame in a cooler, so the frustration turns on luck itself',
-                'Because coolers happen far more often than bad beats, which makes them feel targeted',
-                'Because a bad beat is a mistake by the opponent, and mistakes are less emotionally significant than luck',
+            "q": "What Can This Runout Tell You About The Opponent's Decision?",
+            "s": "An Opponent Won A Pot After Being An Underdog When The Cards Were Revealed. You Have Not Reconstructed The Betting Or The Choices Available At Their Decision.",
+            "o": [
+                "Their Decision Quality Is Not Established By The Runout",
+                "Their Win Establishes That Their Earlier Choice Was Correct",
+                "Being An Underdog Establishes That Their Call Was A Mistake",
+                "Your Loss Establishes That Their Strategy Should Be Copied"
             ],
-            c: 1,
-            e: 'A bad beat provides a target: the opponent played badly. A cooler offers no one to blame, and frustration without a target tends to become a complaint against luck itself, which is the shape of injustice tilt.',
-            d: 3,
+            "c": 0,
+            "e": "Being An Underdog Against A Revealed Hand Is Different From Having A Bad Decision. Review The Price, Plausible Range, And Available Alternatives Before Judging The Action. The Outcome Alone Does Not Supply Those Missing Facts.",
+            "d": 2
         },
         {
-            q: 'What should you do with the story of a brutal cooler in the days after it happens?',
-            s: 'You lost a huge pot last night and several friends have asked how the session went.',
-            o: [
-                'Tell it in full detail every time you are asked, because sharing the pain reduces its emotional weight',
-                'Mention it briefly if at all, and avoid rehearsing it into a grievance',
-                'Post the hand in every study group you belong to so that others can confirm how unlucky you were',
-                'Discuss the hand only with people who agree it was unlucky, so the review stays supportive',
+            "q": "Which Response Fits Your Stated Goal?",
+            "s": "Friends Ask About A Difficult Session. You Want Constructive Perspective Without Turning The Conversation Into A Repeated Argument About Luck.",
+            "o": [
+                "Give A Brief Factual Account And Invite Constructive Feedback",
+                "Repeat Each Detail Until Everyone Agrees That You Were Unlucky",
+                "Ask For Responses Only From Friends Who Confirm Your First View",
+                "Present The Lost Pot As Proof That Your Whole Strategy Failed"
             ],
-            c: 1,
-            e: 'Every retelling rehearses the emotion and deepens the sense of injustice. A brief acknowledgement is fine, but a cooler that becomes a story you perform is a cooler that keeps costing you long after the chips are gone.',
-            d: 2,
+            "c": 0,
+            "e": "A Factual Account And A Clear Request For Feedback Match The Goal In This Scenario. Discussion Can Be Supportive Or Useful For Review. There Is No Need To Claim That Every Retelling Harms You Or That Every Loss Reveals A Strategic Error.",
+            "d": 1
         },
         {
-            q: 'How can tracking all-in equity help a player who is emotionally battered by coolers?',
-            s: 'Your tracker shows you are twelve buy-ins below your expected all-in results this quarter.',
-            o: [
-                'It proves that the software is broken, because no player can run that far below expectation',
-                'It gives an objective measure of the run, which replaces the vague feeling of being cursed',
-                'It shows exactly which opponents owe you money, which lets you target them in future sessions',
-                'It has no emotional value, because numbers cannot change how a loss feels at the table',
+            "q": "Which Statistical Conclusion Is Supported By This Information?",
+            "s": "Your Actual Results Are Twelve Buy-Ins Below The Tracker's All-In Equity Adjusted Results. The Number Of Hands, Pot Sizes, And Equity Distribution Have Not Been Provided.",
+            "o": [
+                "The Gap Alone Does Not Establish How Unusual The Run Was",
+                "A Twelve-Buy-In Gap Establishes That The Software Is Faulty",
+                "This Gap Establishes That The Quarter Was Statistically Ordinary",
+                "The Size Of The Gap Predicts A Similar Recovery Next Quarter"
             ],
-            c: 1,
-            e: 'A number turns a feeling into a fact with known statistical range, and facts are easier to accept than feelings. Seeing that the run is large but ordinary lets you file it under variance rather than under fate.',
-            d: 3,
+            "c": 0,
+            "e": "Assessing How Unusual The Gap Is Requires The Relevant Sample And A Specified Statistical Model. The Adjusted Line Also Does Not Certify Your Decisions Or Predict When A Gap Will Close. Preserve The Missing-Data Uncertainty.",
+            "d": 2
         },
         {
-            q: 'What is the correct frame for a cooler in which you could have folded but the fold would have been wrong?',
-            s: 'You lost with top set against a straight flush, and a friend says you "could have folded the river."',
-            o: [
-                'Accept that a fold was possible and add the hand to your list of leaks to work on next week',
-                'Recognize that a fold would have been wrong against the full range, so it is a cooler',
-                'Conclude that you should fold sets more often on coordinated boards to avoid similar losses',
-                'Ask several other players until one agrees that the fold was correct, then adopt the fold',
+            "q": "What Is Needed For A Meaningful Review Of The River Decision?",
+            "s": "You Called A Large River Bet With A Strong Made Hand And Lost. A Friend Says That A Fold Was Obvious After Seeing The Winner's Cards. No Full Hand Record Has Been Reviewed.",
+            "o": [
+                "Pot, Price, Plausible Ranges, And The Relevant Game Rules",
+                "The Revealed Winning Hand And The Amount Lost In The Pot",
+                "The Strength Of Your Hand Name Without The Betting Context",
+                "The Number Of Friends Who Agree With The Suggested Fold"
             ],
-            c: 1,
-            e: 'Being able to fold and being right to fold are different things. Against the opponent\'s whole range the call was correct, and changing your strategy to dodge one specific hand would lose far more over time than the cooler cost.',
-            d: 4,
+            "c": 0,
+            "e": "A Strong Hand Is Not An Automatic Call, And Losing Is Not Proof Of A Bad Call. Reconstruct The Information Available At The Decision And Compare The Available Actions Under The Relevant Game Model. This Question Does Not Certify A Call Or A Fold.",
+            "d": 2
         },
         {
             q: 'What does resilience after a cooler actually look like in the next hand?',
@@ -1092,56 +1089,56 @@ const BANK = {
             d: 2,
         },
         {
-            q: 'How should the size of a cooler affect the review you give it later?',
-            s: 'You lost a normal-sized pot to a cooler on Monday and a stack-sized pot to a nearly identical cooler on Friday.',
-            o: [
-                'The Friday hand deserves far more review time, because the amount of money lost determines how important a hand is',
-                'Both deserve the same review, because a review examines the decision, not the loss',
-                'Neither deserves review, because coolers by definition contain no decision worth examining',
-                'The Monday hand deserves more review, because small coolers are more common and therefore more important',
+            "q": "How Should You Allocate Review Time Between These Hands?",
+            "s": "Two Similar-Looking Losing Hands Had Different Bet Sizes And Effective Stacks. You Have Limited Study Time And Several Unresolved Decisions.",
+            "o": [
+                "Use The Same Standards, Then Prioritize Uncertainty And Learning Value",
+                "Give Both Hands Equal Minutes Because Their Boards Looked Similar",
+                "Study The Larger Loss First Solely Because More Chips Were Lost",
+                "Skip The Smaller Pot Because Its Decision Cannot Affect Future Play"
             ],
-            c: 1,
-            e: 'Review measures decisions, and the decision in both hands was the same. Weighting review by the size of the loss is how emotion sneaks into study, and it leaves the hand histories full of lessons learned from pain instead of from analysis.',
-            d: 3,
+            "c": 0,
+            "e": "Apply The Same Decision-Quality Criteria, While Accounting For Each Hand's Actual Sizes And Stacks. Similar Boards Do Not Make The Decisions Identical. Review Time Can Differ According To What Is Uncertain And What You Expect To Learn.",
+            "d": 2
         },
         {
-            q: 'What is the value of a short physical ritual after a cooler, such as standing up or drinking water?',
-            s: 'A coach suggests you stand and stretch for ten seconds after any lost pot above a certain size.',
-            o: [
-                'It signals to opponents that the loss did not affect you, which prevents them from attacking you',
-                'It gives the body a reset that interrupts the stress response before the next decision',
-                'It changes your luck by breaking the rhythm of the deal, which many experienced players rely on',
-                'It has little value beyond comfort because breathing cannot change the strategic lesson',
+            "q": "What Is A Modest, Supportable Purpose Of This Pause?",
+            "s": "After Losing A Pot, You Choose To Sit Out Briefly Before Deciding Whether To Continue Playing.",
+            "o": [
+                "Notice Your State And Reassess Whether You Are Ready To Play",
+                "Reset Your Stress Response In Ten Seconds So Focus Is Restored",
+                "Change The Next Deal's Odds By Interrupting The Current Rhythm",
+                "Show That The Loss Did Not Affect You By Returning Immediately"
             ],
-            c: 1,
-            e: 'Stress lives in the body as much as in the mind, and a small physical action interrupts the loop before it reaches the next hand. The ritual works because it is automatic, which is why it must be practised on ordinary losses too.',
-            d: 2,
+            "c": 0,
+            "e": "A Pause Gives You Time For A Readiness Check. It Does Not Promise A Physiological Reset Or A Fixed Recovery Time, And It Does Not Change The Cards. Use Your Observations And Existing Limits To Decide What Comes Next.",
+            "d": 1
         },
         {
-            q: 'A player wins a huge pot as a big underdog. How should a resilient player frame the same hand from the other side?',
-            s: 'You watched an opponent get his money in with the worst of it and suck out on a stranger for a full stack.',
-            o: [
-                'As proof that the game is random and skill matters far less than most players believe',
-                'As the same variance that will pay you when you are the favourite, seen from the winning side',
-                'As a sign that the sucking-out player is running hot and should be avoided for the rest of the night',
-                'As evidence that the losing player must have made a mistake somewhere earlier in the hand',
+            "q": "Which Conclusion Follows From This Trial?",
+            "s": "In A Stated Probability Model, An Outcome Has A 20% Chance Of Occurring In Each Independent Trial. It Occurs On The Trial You Observe.",
+            "o": [
+                "A Lower-Probability Outcome Occurred In This Trial",
+                "This Result Raises The Chance Of The Opposite Outcome On The Next Trial",
+                "The Model Is Disproved Because The Underdog Outcome Occurred",
+                "This Result Establishes That Choosing The Underdog Has Higher Value"
             ],
-            c: 1,
-            e: 'Variance is symmetric, and the underdog winning is the same mechanism that pays favourites their edge over time. Seeing it clearly from the outside builds the acceptance you need when the same coin lands against you.',
-            d: 3,
+            "c": 0,
+            "e": "An Outcome With A 20% Probability Can Occur. One Such Observation Does Not By Itself Disprove The Stated Model. Under The Independence Assumption, It Does Not Change The Next Trial's Probability Or Create A Balancing Result That Is Due.",
+            "d": 1
         },
         {
-            q: 'Why is "getting it in good" the correct standard for judging a hand rather than "winning the pot"?',
-            s: 'A student asks why his coach celebrates a lost all-in as a good hand.',
-            o: [
-                'Because coaches are paid to encourage students and cannot criticize hands that were lost to luck',
-                'Because the decision is the only part of the hand a player controls',
-                'Because pot results are too noisy for tracking software to evaluate accurately over time',
-                'Because losing while ahead happens so rarely that it is not worth building a standard around',
+            "q": "Which Standard Best Assesses The Decision?",
+            "s": "A Student Judges Each All-In By Whether Their Revealed Hand Was Ahead. The Coach Wants To Review The Choice Using The Information Available Before The Cards Were Revealed.",
+            "o": [
+                "Compare Available Actions Using Information Known At The Time",
+                "Prefer The Action That Beat The Opponent's Revealed Hand",
+                "Classify Being Ahead At The All-In As Proof Of The Best Action",
+                "Prefer The Line That Produced The Largest Observed Winning Pot"
             ],
-            c: 1,
-            e: 'A standard has to be met by something the player can do, and the only thing a player does is decide. Judging by decisions keeps the feedback honest; judging by outcomes rewards luck and punishes skill in equal measure.',
-            d: 2,
+            "c": 0,
+            "e": "Actual-Hand Equity Is Not The Same As The Value Of A Decision Against A Range. Review The Price, Ranges, Alternatives, And Relevant Utility Model. Being Ahead Or Winning This Particular Pot Does Not By Itself Establish The Best Action.",
+            "d": 2
         },
         {
             q: 'What is the most common way a run of coolers changes a player\'s strategy for the worse?',
@@ -1157,17 +1154,17 @@ const BANK = {
             d: 4,
         },
         {
-            q: 'How should a player use the phrase "that is poker" after a cooler?',
-            s: 'You notice that some players say the phrase with genuine acceptance and others say it through clenched teeth.',
-            o: [
-                'As a public statement to the table so that opponents know you are experienced and unshaken',
-                'As an honest summary once the decision is confirmed correct, not as suppression',
-                'As a way to end any conversation about the hand so that nobody can suggest a mistake was made',
-                'As a superstition that protects against the next cooler, which is why so many players say it',
+            "q": "What Is A Useful Next Step?",
+            "s": "You Say 'That Is Poker' After A Loss, But Notice That You Are Still Angry And Distracted.",
+            "o": [
+                "Acknowledge Your State And Reassess Readiness To Continue",
+                "Treat Saying The Phrase As Proof That The Feeling Is Resolved",
+                "Assume The Anger Means That The Previous Decision Was Wrong",
+                "Keep Playing To Prove That Experienced Players Are Unaffected"
             ],
-            c: 1,
-            e: 'The phrase is true when it is a conclusion: the decision was right and the outcome was variance. Said through clenched teeth it is suppression, and suppressed emotion accumulates into the blowup later in the night.',
-            d: 3,
+            "c": 0,
+            "e": "The Phrase Does Not Establish Your Readiness. Use The State You Actually Observe And Your Existing Session Plan. Neither The Words Nor A Facial Expression Proves A Particular Psychological Mechanism Or Predicts A Later Outburst.",
+            "d": 1
         },
         {
             q: 'What is the best preparation for the emotional reality of coolers before a big tournament?',
@@ -1196,56 +1193,56 @@ const BANK = {
             d: 4,
         },
         {
-            q: 'How does a well-defined stop-loss interact with a night of coolers?',
-            s: 'Your stop-loss is three buy-ins and you have lost exactly three, all as a large favourite.',
-            o: [
-                'The stop-loss does not apply, because it was written for nights of bad play rather than nights of bad luck',
-                'The stop-loss applies as written, because it exists for moments you cannot judge yourself',
-                'The stop-loss should be doubled, because coolers mean the next pots are more likely to go your way',
-                'The stop-loss should be ignored if the game is soft, because soft games are rare and stop-losses are common',
+            "q": "Which Choice Follows The Plan You Made Before Playing?",
+            "s": "Your Written Session Plan Says To Stop After Losing Three Buy-Ins, Regardless Of Whether You Think The Decisions Were Good. You Have Reached That Limit.",
+            "o": [
+                "End The Session As The Written Three-Buy-In Rule Specifies",
+                "Add Another Buy-In Because The Recent Decisions Seemed Sound",
+                "Double The Limit Because A Recovery Result Is Now More Likely",
+                "Ignore The Limit If The Same Opponent Offers Another Big Pot"
             ],
-            c: 1,
-            e: 'A stop-loss is a rule about you, not about the cards. The emotional load of three coolers is exactly the state the rule anticipated, and the rule\'s value comes from being followed when the reason to break it feels strongest.',
-            d: 3,
+            "c": 0,
+            "e": "The Scenario Supplies An Explicit Rule And Says Its Condition Has Been Met. Following It Honors That Prior Commitment. This Does Not Claim That Three Buy-Ins Is A Universal Limit Or That Such A Rule Determines The Best Strategy In A Hand.",
+            "d": 1
         },
         {
-            q: 'What is the correct way to log a cooler in your session notes?',
-            s: 'You keep a written record after every session and want the entry for tonight\'s big loss to be useful.',
-            o: [
-                'A long description of how unlikely the opponent\'s hand was, with the exact odds calculated',
-                'A brief note that the decision held and how you reacted, then move on',
-                'No entry at all, because coolers contain nothing that can be learned and should be forgotten',
-                'A list of the ways the hand could have been folded, to be studied over the following week',
+            "q": "Which Note Best Preserves Useful Review Information?",
+            "s": "You Are Recording A Large Lost Pot. You Know The Action And Your Reaction, But Have Not Yet Established Whether The Key Decision Was Correct.",
+            "o": [
+                "Record The Facts, Your Reaction, And The Decision Still To Review",
+                "Mark The Decision Correct Because You Remember Having A Strong Hand",
+                "Omit The Hand Because A Large Loss Contains No Useful Study Data",
+                "List The Unlikely Runout As Proof That Your Strategy Was Sound"
             ],
-            c: 1,
-            e: 'The useful data in a cooler is your reaction, not the odds. Recording that the decision held and how you felt builds your tilt profile, while calculating the improbability only feeds the sense of injustice.',
-            d: 3,
+            "c": 0,
+            "e": "Keep Observed Facts Separate From Conclusions That Still Need Evidence. Preserve The Hand Details For Later Analysis And Note Your Response. Appropriate Odds Or Range Calculations Can Be Useful During That Review; The Note Should Not Prejudge Its Result.",
+            "d": 1
         },
         {
-            q: 'Why does a player who has fully internalized variance still feel a sting after a cooler?',
-            s: 'A world-class player admits that losing a huge pot as a favourite still hurts for a minute.',
-            o: [
-                'Because he has not truly internalized variance, and the sting proves more study is required',
-                'Because caring about the result is what drives effort, and the sting is the cost of that care',
-                'Because pain is proportional to money, and no amount of understanding changes how money feels',
-                'Because world-class players are more emotional than average players, which is why they play so well',
+            "q": "What Does Feeling Disappointed Establish About The Decision?",
+            "s": "A Player Understands That Losing Outcomes Are Possible And Still Feels Disappointed After A Large Loss. The Hand Has Not Been Reviewed.",
+            "o": [
+                "The Feeling Alone Does Not Establish A Strategic Mistake",
+                "The Feeling Establishes That The Player Does Not Understand Odds",
+                "The Feeling Establishes That The Stakes Exceeded The Player's Means",
+                "The Feeling Establishes That Continuing Is The Right Response"
             ],
-            c: 1,
-            e: 'Wanting to win is the engine of effort, and an engine that produces desire will also produce disappointment. The goal was never to feel nothing; it is to keep the sting from reaching the next decision.',
-            d: 4,
+            "c": 0,
+            "e": "An Emotional Reaction Is Not Evidence Of The Best Poker Action. The Hand Requires Its Own Review, And The Next Playing Decision Requires A Check Of Readiness And Limits. No Single Cause Of The Disappointment Is Established Here.",
+            "d": 1
         },
         {
-            q: 'A cooler knocks you out of a tournament on the bubble. What is the most productive thing to do in the following hour?',
-            s: 'You busted with aces against kings when a king came on the flop, one spot from the money.',
-            o: [
-                'Register for the next available event immediately so that the loss can be recovered tonight',
-                'Take a deliberate break away from the tables before deciding on anything else',
-                'Find the player who eliminated you and explain the odds to him so that he understands what happened',
-                'Review every hand from the tournament to find the mistake that led to the bubble situation',
+            "q": "What Is The Best Next Step In This Stated Situation?",
+            "s": "After A Tournament Elimination, You Feel Distracted And Want To Register Immediately For Another Event Mainly To Recover The Loss. You Have Not Checked Your Remaining Budget Or Session Plan.",
+            "o": [
+                "Pause Before Another Buy-In And Reassess Your Plan And Limits",
+                "Register Immediately So That The New Event Can Erase The Loss",
+                "Choose A Larger Buy-In To Reduce The Number Of Wins Needed",
+                "Keep Registering While The Elimination Still Feels Unfinished"
             ],
-            c: 1,
-            e: 'The hour after an emotional elimination is the worst time to make a decision about money or study. A deliberate break lets the stress response fade, after which the question of what to do next can be answered by judgment rather than by the sting.',
-            d: 2,
+            "c": 0,
+            "e": "Pause Before Making A New Spending Decision Driven By Recovery Of A Past Loss. Check Your Budget, Readiness, And Existing Plan. There Is No Fixed Recovery Time In This Scenario And No Promise That The Next Event Will Restore The Lost Chips.",
+            "d": 1
         },
     ],
 

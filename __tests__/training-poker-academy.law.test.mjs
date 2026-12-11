@@ -20,6 +20,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { SUPPORTED_LAB_OVERRIDES, lastPractice } from '../src/lib/academy/courseContinuation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,6 +40,9 @@ import {
   getMilestoneMetaByKey,
 } from '../src/content/academy/curriculum.js';
 import { ALL_LESSON_CONTENT, getLessonContent } from '../src/content/academy/lessonsIndex.js';
+import { getTransferExample } from '../src/content/academy/transferExamples.js';
+import { withClipLessonIds } from '../src/content/academy/lessonVideoLessons.mjs';
+import { PRACTICE_TOOLS_BY_TOPIC, practiceToolsForLesson } from '../src/components/training/academy/lessonPracticeTools.mjs';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, getLingoBySlug, getLingoByTerm } from '../src/content/academy/lingo.js';
 import {
   ALL_ACADEMY_QUESTIONS,
@@ -148,9 +152,9 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   for (const [id, heroHand, opposingHand, winner] of [
     ['lesson-1-1-2', 'One Pair', 'High Card', 'A'],
     ['lesson-1-2-1', 'Three Of A Kind', 'Two Pair', 'A'],
-    ['lesson-1-2-2', 'Royal Flush', 'Three Of A Kind', 'A'],
+    ['lesson-1-2-2', 'Straight', 'Three Of A Kind', 'A'],
     ['lesson-1-2-3', 'Flush', 'Flush', 'A'],
-    ['lesson-1-2-4', 'Two Pair', 'Two Pair', 'split'],
+    ['lesson-1-2-4', 'One Pair', 'One Pair', 'A'],
     ['lesson-1-2-5', 'Straight', 'Straight', 'B'],
   ]) {
     const { hero, villain, board } = table(id);
@@ -159,6 +163,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
       [heroHand, opposingHand, winner], id);
   }
 
+  const split = getLessonContent('lesson-1-2-4').sections[1].cards;
   const wheel = getLessonContent('lesson-1-2-5');
   const { hero, villain, board } = table(wheel.id);
   const ranks = cards => cards.map(card => card[0]).join('-');
@@ -169,8 +174,7 @@ test('Phase 1 worked showdowns agree with their cards, explanations and graded a
   assert.equal(resolveShowdown(hero, ['6h', '8c'], board).winner, 'A');
   assert.equal(resolveShowdown(hero, ['6h', '8c'], ['5c', '4h', '3s', '2d', 'Kc']).winner, 'B');
 
-  const tiedPairs = table('lesson-1-2-4');
-  const tie = resolveShowdown(tiedPairs.hero, tiedPairs.villain, tiedPairs.board);
+  const tie = resolveShowdown(split.hero, split.villain, split.board);
   assert.deepEqual([tie.playerA.categoryName, tie.playerB.categoryName, tie.winner], ['Two Pair', 'Two Pair', 'split']);
   const quiz = getQuestionById('c12-q7');
   const graded = resolveShowdown(quiz.visual.heroCards, quiz.visual.villainCards, quiz.visual.board);
@@ -213,7 +217,7 @@ test('all 100 lessons have complete authored content with sections, takeaways, t
 });
 
 test('beginner opening lessons stay focused on one small concept', () => {
-  const beginnerLessons = ['lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-2-4'];
+  const beginnerLessons = ['lesson-1-3-1', 'lesson-1-3-5', 'lesson-1-2-4'];
   for (const id of beginnerLessons) {
     const lesson = getLessonContent(id);
     const teachingCopy = (lesson.sections || []).flatMap(section => [
@@ -238,31 +242,88 @@ test('in-lesson tutor reproduces every authored quick check and answer key', () 
   }
 });
 
-test('course pages keep lessons in order and gate advancement on the check', () => {
+test('the reader preserves the authored curriculum one teaching topic at a time across all 100 lessons', async () => {
+  const { buildLessonReaderPages, resolveLessonReaderPage } = await import(
+    '../src/components/training/academy/lessonReaderPages.mjs'
+  );
+  const firstLessonId = ALL_LESSONS[0].id;
+  for (const { id } of ALL_LESSONS) {
+    const lesson = getLessonContent(id);
+    const pages = buildLessonReaderPages(lesson);
+    assert.ok(pages.length >= 3, id);
+    const teaching = pages.slice(0, -2);
+    assert.ok(teaching.every(page => page.kind === 'teaching' && page.title?.trim()), id);
+    const [practice, check] = pages.slice(-2);
+    assert.deepEqual([practice.kind, check.kind], ['practice', 'check'], id);
+    assert.deepEqual(practice.question, getTransferExample(id), id);
+    assert.deepEqual(check.question, lesson.quickCheck, id);
+    if (id === firstLessonId) {
+      assert.deepEqual(teaching.map(page => page.id), [
+        'read-card', 'ranks', 'suits', 'deal', 'best-five', 'hand-ladder',
+      ]);
+      assert.equal(teaching[0].title, lesson.headline);
+      assert.deepEqual(teaching[0].examples[0].cards, ['Qs']);
+      assert.ok(teaching.every(page => page.examples?.length && page.videoId));
+      assert.deepEqual(practice.cards, ['Qc', 'Qh', '8s', '4d', '2c']);
+      assert.deepEqual(check.cards.hero, ['Ac', '4d']);
+    } else {
+      assert.equal(teaching[0].title, lesson.headline, id);
+      assert.equal(teaching[0].copy, lesson.summary, id);
+      assert.equal(teaching.at(-1).copy, lesson.workedExample, id);
+      const sectionPages = teaching.slice(1, -1);
+      const sectionTitles = sectionPages.map(page => page.title).filter((title, i, titles) => i === 0 || title !== titles[i - 1]);
+      assert.deepEqual(sectionTitles, lesson.sections.map(section => section.heading), id);
+      for (const section of lesson.sections) {
+        const pagesForSection = sectionPages.filter(page => page.title === section.heading);
+        assert.deepEqual(pagesForSection.flatMap(page => page.blocks || []), [
+          ...(section.paragraphs || []).map(text => ({ type: 'paragraph', text })),
+          ...(section.bullets || []).map(text => ({ type: 'bullet', text })),
+        ], `${id}: ${section.heading} must retain all of its authored teaching text in order`);
+        for (const key of ['cards', 'chips', 'tableHighlight', 'mathBox']) {
+          if (!section[key] || (Array.isArray(section[key]) && !section[key].length)) continue;
+          const illustratedPage = pagesForSection.find(page => page[key]);
+          assert.deepEqual(illustratedPage?.[key], section[key], `${id}: ${section.heading} is missing its ${key} illustration`);
+        }
+      }
+    }
+    assert.equal(resolveLessonReaderPage(undefined, pages.length), 1, id);
+    assert.equal(resolveLessonReaderPage('last', pages.length), pages.length, id);
+    assert.equal(resolveLessonReaderPage(pages.length + 1, pages.length), pages.length, id);
+    for (const invalid of [0, -1, 'wrong', '1.5']) {
+      assert.equal(resolveLessonReaderPage(invalid, pages.length), 1, id);
+    }
+    for (let page = 1; page <= pages.length; page++) {
+      assert.equal(resolveLessonReaderPage(String(page), pages.length), page, `${id}, page ${page}`);
+    }
+  }
+});
+
+test('the reader opens directly on teaching and keeps lesson-specific practice and graded completion', () => {
   const player = read('pages/hub/training/academy/[phaseId]/[courseId].js');
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
   const practice = read('src/components/training/academy/AcademyBeginnerPractice.jsx');
-  assert.match(player, /<AcademyCourseNav current="course" compact \/>/);
-  assert.doesNotMatch(player, /Optional Course Tools And Quizzes|data-academy-spot-lab-bridge|Related Training Games/);
-  assert.match(canvas, /completionAction\.saving \|\| selectedQuickIdx !== lesson\.quickCheck\?\.answerIndex/);
-  assert.match(player, /<summary>Course Outline · \{course\.lessons\.length\} Lessons<\/summary>/);
-  assert.doesNotMatch(player, /Lessons \(\{course\.lessons\.length\}\)/,
-    'a second lesson/lab mode switch must not compete with the active lesson');
-  assert.match(player, /<summary>Optional: Ask For Another Explanation<\/summary>/,
-    'the tutor remains reachable without taking over every lesson page');
-  assert.match(canvas, /disabled=\{index > step\}/,
-    'future steps must be unavailable until the learner reaches them in order');
-  assert.match(canvas, /idx === learnSectionIndex/,
-    'only the active lesson idea may be expanded in the Learn step');
-  assert.match(canvas, /<summary>Optional: Read The Full Lesson<\/summary>/,
-    'the complete reading remains available as a deliberate secondary action');
-  assert.match(canvas, /<summary>Optional: See One More Example<\/summary>/,
-    'the second worked example cannot compete with the active lesson idea');
-  for (const id of ['lesson-1-1-1', 'lesson-1-1-2', 'lesson-1-1-3', 'lesson-1-1-4', 'lesson-1-1-5']) {
-    assert.ok(practice.includes(`'${id}': {`), `${id} needs its own focused practice sequence`);
+
+  assert.match(player, /<AcademyReaderHeader\b/);
+  assert.match(canvas, /createPortal\(/, 'optional in-lesson tools belong in the Course Menu');
+  assert.match(canvas, /readerToolsHost/);
+  assert.match(canvas, /lesson\.quickCheck/);
+  const forward = canvas.match(/function goNext\(\) \{([\s\S]*?)\n  \}/)?.[1];
+  assert.ok(forward);
+  assert.match(canvas, /needsAnswer = page.question && choice !== answer/);
+  assert.match(forward, /if \(nextDisabled \|\| completing.current\) return/);
+  assert.match(forward, /await progress.earnPage\(pageNumber,[\s\S]*?if \(accepted\) turnPage\(pageNumber \+ 1\)/);
+  assert.match(forward, /completionAction\.onSave\(\{[\s\S]*?page: pageNumber, answerIndex: choice/);
+  assert.match(canvas, /practiceToolsOpen &&[\s\S]*?<AcademyBeginnerPractice/);
+  assert.match(canvas, /<AcademyWorkedExample\b/);
+  assert.doesNotMatch(canvas, /<summary>Optional: Read The Full Lesson|aria-label="Lesson Steps"/);
+  // Sequences are keyed by lesson topic (lessonRegistry.mjs).
+  for (const topic of ['meet-the-cards', 'how-a-hand-is-won', 'count-your-chips', 'choose-a-game-format', 'read-a-stack']) {
+    assert.ok(practice.includes(`'${topic}': {`), `${topic} needs its own focused practice sequence`);
   }
-  assert.match(practice, /Example \{roundIndex \+ 1\} Of \{lesson\.rounds\.length\}/);
-  assert.match(practice, /Practice Complete/);
+  // Practice words come from es/readerUi.mjs ('Example N Of M' and
+  // 'Practice Complete...' in English, pinned in academy-spanish-course.test.mjs).
+  assert.match(practice, /ui\.exampleCounter\(roundIndex \+ 1, lesson\.rounds\.length\)/);
+  assert.match(practice, /ui\.practiceComplete/);
 });
 
 test('lingo lexicon has 100+ distinct terms and every linked glossarySlug resolves', () => {
@@ -397,27 +458,79 @@ test('server engine grades accurately, routes placement, unlocks phases, tracks 
   assert.equal(milestoneForPassedAssessment('phase_exam', 'phase-1')?.unlocksPhase, 2);
 });
 
-test('diamond rewards catalog mirrors all 6 serverOnly lifetime Academy milestones', () => {
-  const keys = [
-    ...ACADEMY_PHASES.map((p) => p.rewardActionKey),
-    CAPSTONE_EXAM.rewardActionKey,
+test('diamond rewards catalog, curriculum, and SQL reward migration maintain exact 3-way parity across all 6 serverOnly lifetime Academy milestones', () => {
+  const curriculumMilestones = [
+    ...ACADEMY_PHASES.map((p) => ({
+      key: p.rewardActionKey,
+      diamonds: p.rewardDiamonds,
+    })),
+    {
+      key: CAPSTONE_EXAM.rewardActionKey,
+      diamonds: CAPSTONE_EXAM.rewardDiamonds,
+    },
   ];
-  assert.equal(keys.length, 6);
-  for (const key of keys) {
-    const entry = REWARDS[key];
-    assert.ok(entry, `missing REWARDS.${key} in src/config/diamondRewards.js`);
-    assert.equal(entry.serverOnly, true, `${key} must be serverOnly`);
-    assert.equal(entry.lifetime, true, `${key} must be lifetime`);
-    assert.equal(entry.category, 'training', `${key} must belong to training category`);
+  assert.equal(curriculumMilestones.length, 6);
+
+  const rewardsSql = read('supabase/migrations/20261201120100_training_poker_academy_rewards.sql');
+  const sqlRows = new Map();
+  const tupleRe =
+    /\(\s*'([a-z0-9_]+)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(true|false)\s*,\s*(true|false)\s*,\s*'([a-z0-9_]+)'\s*,\s*(true|false)\s*\)/g;
+  let match;
+  while ((match = tupleRe.exec(rewardsSql)) !== null) {
+    sqlRows.set(match[1], {
+      actionKey: match[1],
+      diamonds: Number(match[2]),
+      maxPerDay: Number(match[3]),
+      countsTowardDailyCap: match[4] === 'true',
+      lifetime: match[5] === 'true',
+      category: match[6],
+      active: match[7] === 'true',
+    });
   }
+  assert.equal(sqlRows.size, 6, 'SQL rewards migration must declare all 6 Academy milestone rows');
+
+  let totalLifetimeDiamonds = 0;
+  for (const { key, diamonds } of curriculumMilestones) {
+    const entry = REWARDS[key];
+    const sqlEntry = sqlRows.get(key);
+    assert.ok(entry, `missing REWARDS.${key} in src/config/diamondRewards.js`);
+    assert.ok(sqlEntry, `missing ${key} in 20261201120100_training_poker_academy_rewards.sql`);
+
+    assert.equal(entry.diamonds, diamonds, `${key} diamondRewards.js <-> curriculum.js diamonds mismatch`);
+    assert.equal(sqlEntry.diamonds, diamonds, `${key} SQL <-> curriculum.js diamonds mismatch`);
+    assert.equal(getMilestoneMetaByKey(key)?.diamonds, diamonds, `${key} getMilestoneMetaByKey mismatch`);
+
+    assert.equal(entry.serverOnly, true, `${key} must be serverOnly in diamondRewards.js`);
+    assert.equal(entry.lifetime, true, `${key} must be lifetime in diamondRewards.js`);
+    assert.equal(sqlEntry.lifetime, true, `${key} must be lifetime in SQL`);
+    assert.equal(entry.countsTowardDailyCap, false, `${key} must have countsTowardDailyCap=false in diamondRewards.js`);
+    assert.equal(sqlEntry.countsTowardDailyCap, false, `${key} must have counts_toward_daily_cap=false in SQL`);
+    assert.equal(entry.maxPerDay, 1, `${key} must have maxPerDay=1 in diamondRewards.js`);
+    assert.equal(sqlEntry.maxPerDay, 1, `${key} must have max_per_day=1 in SQL`);
+    assert.equal(entry.category, 'training', `${key} must belong to training category`);
+    assert.equal(sqlEntry.category, 'training', `${key} SQL category must be training`);
+    assert.equal(sqlEntry.active, true, `${key} SQL row must be active`);
+
+    totalLifetimeDiamonds += diamonds;
+  }
+  assert.equal(totalLifetimeDiamonds, 300, 'Academy lifetime milestone budget must equal 300 Diamonds');
 });
 
-test('SQL migrations satisfy explicit table access audit and declare RLS on all 5 tables', () => {
+test('SQL migrations satisfy explicit table access audit and declare RLS across all Academy tables', () => {
   const tablesSql = read('supabase/migrations/20261201120000_training_poker_academy_tables.sql');
   const rewardsSql = read('supabase/migrations/20261201120100_training_poker_academy_rewards.sql');
+  const analyticsDuelsSql = read('supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
   const issues = auditMigration(tablesSql, { laterSql: rewardsSql });
   assert.deepEqual(issues, [], `explicit table access issues: ${JSON.stringify(issues)}`);
+  const analyticsDuelIssues = auditMigration(analyticsDuelsSql);
+  assert.deepEqual(
+    analyticsDuelIssues,
+    [],
+    `analytics/duels migration explicit table access issues: ${JSON.stringify(analyticsDuelIssues)}`
+  );
   assert.match(rewardsSql, /academy_zero_to_hero_graduate/);
+  assert.match(analyticsDuelsSql, /academy_funnel_events/);
+  assert.match(analyticsDuelsSql, /academy_duel_challenges/);
 });
 
 test('all Academy pages, APIs, components, and labs parse cleanly with Babel', () => {
@@ -451,20 +564,20 @@ test('authored curriculum provenance is explicitly declared on Academy surfaces'
 });
 
 test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day Calendar, Audio Narrator, Focus Exams, Checklist & Felt Lab Hand Logger', () => {
-  // 1. Lab 9 registered in LabDispatcher (lazy-loaded via next/dynamic) & wired to Courses 1.1 and 2.4
+  // 1. Lab 9 registered in LabDispatcher (lazy-loaded via next/dynamic) & wired to Courses 1.3 and 2.4
   const dispatcher = read('src/components/training/academy/labs/LabDispatcher.jsx');
   assert.match(dispatcher, /'chip-stack-speed':\s*dynamicLab\(\(\)\s*=>\s*import\('\.\/ChipStackSpeedLab'\)\)/);
   assert.match(dispatcher, /ssr:\s*false/);
-  const c11 = ALL_COURSES.find((c) => c.id === 'course-1-1');
+  const c13 = ALL_COURSES.find((c) => c.id === 'course-1-3');
   const c24 = ALL_COURSES.find((c) => c.id === 'course-2-4');
-  assert.equal(c11?.labId, 'chip-stack-speed');
+  assert.equal(c13?.labId, 'chip-stack-speed');
   assert.equal(c24?.labId, 'chip-stack-speed');
 
   // 2. LessonCanvas resets state on lesson change and provides Web Speech audio narrator
   const lessonCanvas = read('src/components/training/academy/LessonCanvas.jsx');
   assert.match(lessonCanvas, /speechSynthesis/);
   assert.match(lessonCanvas, /setSelectedQuickIdx\(null\)/);
-  assert.match(lessonCanvas, /Listen To Lesson/);
+  assert.match(lessonCanvas, /ui\.listenLesson/);
 
   // 3. Command Center wires 30-Day Calendar Strip & 120-Term Lingo Vault modal
   const academyIndex = read('pages/hub/training/academy/index.js');
@@ -478,11 +591,12 @@ test('Phase 2 Academy enhancements: Lab 9 ChipStackSpeedLab, Lingo Vault, 30-Day
   assert.doesNotMatch(coursePlayer, /LingoEncyclopediaModal/);
   assert.match(coursePlayer, /key=\{activeLessonMeta\.id\}/);
 
-  // 5. Exam Runner supports Focus Card Mode, keyboard hotkeys, and smart next-step CTA
+  // 5. Exam Runner has a single answer-gated pager and a continuation after grading
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
-  assert.match(examPage, /Focus Card Mode/);
+  assert.match(examPage, /aria-label=\{ui\.assessmentPages\}/); // 'Assessment pages' in English (es/readerUi.mjs)
+  assert.doesNotMatch(examPage, /Jump To A Question|All Questions Mode|setFocusMode/);
   assert.match(examPage, /nextStepLink/);
-  assert.match(examPage, /keydown/);
+  assert.match(examPage, /disabled=\{submitting \|\| \(!answers\[activeQuestion\.id\] && !reviewingPassed\)\}/);
 
   // 6. Mistake Vault renders visual cards & Felt Lab exports 15-Second Hand Logs
   const warmup = read('src/components/training/academy/MistakeVaultWarmup.jsx');
@@ -529,7 +643,7 @@ test('Phase 3 Forensic Hardening: zero card collisions, strict phase locks, warm
   assert.match(stringBetAns.reply, /String Bet/i);
 
   // 4. Multi-course labMode routing & UI state hardening
-  assert.equal(ALL_COURSES.find((c) => c.id === 'course-1-1')?.labMode, 'bb');
+  assert.equal(ALL_COURSES.find((c) => c.id === 'course-1-3')?.labMode, 'bb');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-2-4')?.labMode, 'pot');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-4-2')?.labMode, 'cbet');
   assert.equal(ALL_COURSES.find((c) => c.id === 'course-5-1')?.labMode, 'exploit');
@@ -576,8 +690,10 @@ test('Phase 4-5 Server Authority: shuffling, rapid course test-out, leak radar, 
     assert.deepEqual(new Set(q.options.map((o) => o.id)), new Set(orig.options.map((o) => o.id)));
   }
 
-  // 2. Rapid Course Test-Out selects 5 unique questions and grades at 80% pass threshold
-  assert.equal(passThresholdFor('course_testout'), 80);
+  // 2. Rapid Course Test-Out selects 5 unique questions. A test-out skips the
+  // course's lessons, so since 2026-12-09 it asks for 90%, above the quiz's 80%.
+  assert.equal(passThresholdFor('course_testout'), 90);
+  assert.equal(passThresholdFor('course_quiz'), 80);
   const testoutQs = selectCourseTestoutQuestions(c11, 'testout-seed');
   assert.equal(testoutQs.length, 5);
   assert.equal(new Set(testoutQs.map((q) => q.id)).size, 5);
@@ -591,7 +707,12 @@ test('Phase 4-5 Server Authority: shuffling, rapid course test-out, leak radar, 
     })),
   });
   assert.equal(testoutGrade.scorePct, 80);
-  assert.equal(testoutGrade.passed, true);
+  assert.equal(testoutGrade.passed, false, '80% passes a course quiz but not a test-out');
+  const nineOfTen = gradeAssessment({ assessmentType: 'course_testout', targetId: 'course-1-1', questions: c11,
+    submittedAnswers: c11.map((q, idx) => ({ questionId: q.id,
+      selectedOptionId: idx < 9 ? q.correctOptionId : q.options.find((o) => o.id !== q.correctOptionId).id })) });
+  assert.equal(nineOfTen.scorePct, 90);
+  assert.equal(nineOfTen.passed, true);
 
   // 3. Beginner Leak Radar ranks top 3 weakest concepts with valid remedial links
   const leaks = computeBeginnerLeakRadar({
@@ -696,7 +817,8 @@ test('Phase 4-5 UI, Visual Sandboxes, Endless Procedural Labs, Multiway, Verbal 
 
   const examPage = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(examPage, /course_testout/);
-  assert.match(examPage, /testedOutLessonIds/);
+  assert.match(examPage, /ACADEMY_SEQUENCE_LOCKED/);
+  assert.doesNotMatch(examPage, /testedOutLessonIds/);
 
   const studyPlan = read('pages/hub/training/study-plan.js');
   assert.match(studyPlan, /\/api\/training\/academy\/progress/);
@@ -910,7 +1032,9 @@ test('Phase 7 Mastery & Public Discovery: 5 SEO funnels, 13 inline sandboxes, au
     assert.match(widgets, new RegExp(`export function ${name}`), `missing ${name} export`);
     assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
   }
-  assert.match(canvas, /0\.85/);
+  // Narration speeds run 0.75x to 1.5x, shared with the recorded page voice.
+  assert.match(canvas, /\{ rate: 0\.75, label: '0\.75x' \}/);
+  assert.match(canvas, /\{ rate: 1\.5, label: '1\.5x' \}/);
   assert.match(canvas, /1\.25/);
   assert.match(canvas, /sp_academy_lesson_notes_v1/);
 
@@ -952,8 +1076,16 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
     assert.match(finalWidgets, new RegExp(`export function ${name}`), `missing ${name} export`);
     assert.match(canvas, new RegExp(name), `LessonCanvas must wire ${name}`);
   }
-  for (const prefix of ['lesson-1-1-', 'lesson-2-1-', 'lesson-2-3-', 'lesson-3-3-']) {
-    assert.match(canvas, new RegExp(prefix), `LessonCanvas must wire sandbox for ${prefix}`);
+  // Sandboxes are chosen per lesson topic (lessonPracticeTools.mjs), so the
+  // wiring is checked on the canvas condition and on the course that teaches it.
+  for (const [courseId, tool, name] of [
+    ['course-1-1', 'deck-and-chips', 'InlineDeckAndChipsExplorer'],
+    ['course-2-1', 'table-talk', 'InlineTableTalkTranslator'],
+    ['course-2-3', 'etiquette', 'InlineEtiquetteMeter'],
+    ['course-3-3', 'facing-raise', 'InlineFacingRaiseMatrix'],
+  ]) {
+    assert.match(canvas, new RegExp(`practiceTools\\.has\\('${tool}'\\) && \\([\\s\\S]*?<${name}`), `LessonCanvas must wire ${name}`);
+    assert.ok(ALL_LESSONS.some((l) => l.courseId === courseId && practiceToolsForLesson(l.id).has(tool)), `LessonCanvas must wire sandbox for ${courseId}`);
   }
   assert.match(canvas, /hydrateAcademyStudyNotes/);
   assert.match(canvas, /persistAcademyStudyNotes/);
@@ -975,7 +1107,7 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.match(coursePlayer, /coursePct === 100/);
   const readerCss = read('src/components/training/academy/AcademyLesson.module.css');
   assert.match(readerCss, /@media\s*\(max-width:[^)]+\)[^{]*\{\s*\.workspace\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(coursePlayer, /onSave: \(\) => markLessonComplete\(\)/);
+  assert.match(coursePlayer, /onSave: markLessonComplete/);
 
   // 4. Cheat Sheet active-recall quiz mode, 3-player side-pot splitter & cloud sync + Spoken Lingo Vault
   const cheatSheet = read('src/components/training/academy/CheatSheetDrawer.jsx');
@@ -984,7 +1116,9 @@ test('Phase 8 Grand Finale: 20/20 code-split sandboxes, cloud notes sync, inline
   assert.match(cheatSheet, /Uncalled Chips Returned/);
   assert.match(cheatSheet, /hydrateAcademyStudyNotes/);
   const lingoModal = read('src/components/training/academy/LingoEncyclopediaModal.jsx');
-  assert.match(lingoModal, /speechSynthesis/);
+  // Terms play the recorded voice; phraseVoice.mjs speaks one with no recording.
+  assert.match(lingoModal, /playPhrase\(/);
+  assert.match(read('src/lib/academy/phraseVoice.mjs'), /speechSynthesis/);
   assert.match(lingoModal, /Pronounce/);
 
   // 5. Felt Lab Villain Archetype Inspector & Practice Replay
@@ -1041,7 +1175,8 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
     recommendedDrills: [{ id: 'cash-001', name: 'Preflop Open' }],
   });
   assert.match(dossier, /Personal Coaching Dossier/);
-  assert.match(dossier, /Overall Mastery: 45%/);
+  assert.match(dossier, /Reading Completion: 45%/);
+  assert.match(dossier, /First Official Submissions: Not Yet Assessed/);
   assert.equal(getSuitPalette('d', true, false).fg, '#38BDF8', '4-color diamonds must be cyan-blue');
   assert.equal(getSuitPalette('c', true, false).fg, '#4ADE80', '4-color clubs must be green');
 
@@ -1097,7 +1232,7 @@ test('Phase 9 Ultimate Elevation: per-phase SSR split, 4-color deck, card pills,
   const verifyPage = read('pages/hub/training/academy/verify/[code].js');
   assert.match(verifyPage, /linkedin\.com\/profile\/add/);
   assert.match(verifyPage, /twitter\.com\/intent\/tweet/);
-  assert.match(verifyPage, /api\.qrserver\.com/);
+  assert.match(verifyPage, /Scannable Verification QR Code|api\.qrserver\.com/);
   assert.match(verifyPage, /\/hub\/club-arena/);
 
   // 7. Daily Hand, First Night Casino Walkthrough, ?duel= Deep Links, Course OG, Sitemaps & Command Center integration
@@ -1278,6 +1413,7 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
     // 5. syncGuestProgressToAccount keeps unsynced lessons on HTTP failure
     store.set('sp_academy_guest_progress_v1', JSON.stringify({
       previewedLessons: ['lesson-1-1-1', 'lesson-1-1-2'],
+      previewProofs: { 'lesson-1-1-1': 'first-proof', 'lesson-1-1-2': 'second-proof' },
       feltLabHandsPlayed: 1,
       heroHookCompleted: true,
     }));
@@ -1308,9 +1444,14 @@ test('Forensic Hardening #2: Server engine, Jarvis 3 follow-ups, ICS RFC folding
   assert.match(labRunSrc, /ignoreDuplicates:\s*true/, 'lab-run milestone write must use ignoreDuplicates: true');
 
   const gradeSrc = read('pages/api/training/academy/grade.js');
-  assert.match(gradeSrc, /ignoreDuplicates:\s*true/, 'grade.js milestone write must use ignoreDuplicates: true');
+  assert.match(gradeSrc, /rpc\('record_academy_pass_milestone'/, 'badge and shield must be awarded atomically');
+  const milestoneSql = read('supabase/migrations/20261207222720_academy_atomic_milestone_shield.sql');
+  assert.match(milestoneSql, /ON CONFLICT \(user_id, milestone_key\) DO NOTHING/);
   assert.match(gradeSrc, /23505/, 'grade.js must retry certificate_code unique collisions (23505)');
-  assert.match(gradeSrc, /course_testout/, 'grade.js must advance progression on course_testout');
+  // Since 2026-12-09 a test-out is graded for the course being read (once per
+  // course); its eligibility is decided on the server before any grading.
+  assert.match(gradeSrc, /testOutEligibility\(supabase, user\.id/, 'course test-outs are gated on the server before grading');
+  assert.match(gradeSrc, /creditTestedOutLessons\(supabase, user\.id, targetId/, 'only a graded test-out pass writes lesson credit');
 
   const progressSrc = read('pages/api/training/academy/progress.js');
   assert.match(progressSrc, /neq\(['"]assessment_type['"],\s*['"]warmup['"]\)/, 'progress.js must fetch non-warmup attempts separately so warmups never evict exams');
@@ -1331,7 +1472,7 @@ test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards
   // 2. Exam runner fixes
   const examSrc = read('pages/hub/training/academy/exam/[examId].js');
   assert.match(examSrc, /queryMode|mode === ['"]testout['"]/, 'Exam runner must support ?mode=testout query param');
-  assert.match(examSrc, /BUTTON/, 'Exam runner Focus-Mode Enter handler must not hijack focused BUTTON controls');
+  assert.doesNotMatch(examSrc, /addEventListener\(['"]keydown/, 'Assessment navigation leaves native keyboard interactions intact');
   assert.match(examSrc, /!resolved/, 'Exam runner must handle invalid examId cleanly instead of spinning forever');
 
   // 3. Command center fixes
@@ -1339,7 +1480,7 @@ test('Forensic Hardening #3: Pages, ?lesson= non-snap-back, exam/[examId] guards
   assert.doesNotMatch(academyIndex, /phase-5\/course-5-4\?tab=lab/, 'Academy index must never link Mastery Strip to locked Phase 5 Course 5-4 lab');
   assert.match(academyIndex, /handleCloseDuel/, 'Academy index must clear ?duel=/?challenge= query params on close');
   assert.match(academyIndex, /bestScoresByTarget/, 'Academy index must pass bestScoresByTarget to Attempt History');
-  assert.match(academyIndex, /Phase 5 Boss Exam/, 'Wall Tracker must include Phase 5 Boss Exam');
+  assert.match(academyIndex, /Chapter 5 Quiz/, 'Wall Tracker must include the Chapter 5 Quiz');
 
   // 4. Verify page fixes
   const verifySrc = read('pages/hub/training/academy/verify/[code].js');
@@ -1382,8 +1523,10 @@ test('Forensic Hardening #4: Modal Escape & focus restoration, print CSS, Lesson
 
   // 3. LessonCanvas course/lesson alignment, speech sequence guard & note deletion sync
   const canvas = read('src/components/training/academy/LessonCanvas.jsx');
-  assert.match(canvas, /lesson-5-3-4[\s\S]*InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to lesson-5-3-4 (Tilt & Stop-Losses)');
-  assert.match(canvas, /lesson-5-4-5[\s\S]*variant="plo"/, 'PLO sandbox must be scoped to lesson-5-4-5');
+  assert.match(canvas, /practiceTools\.has\('tilt-reset'\) && \([\s\S]*?InlineTiltResetTimer/, 'InlineTiltResetTimer must be wired to the tilt-reset tool');
+  assert.deepEqual(Object.keys(PRACTICE_TOOLS_BY_TOPIC).filter((t) => PRACTICE_TOOLS_BY_TOPIC[t].includes('tilt-reset')), ['know-when-to-pause'], 'InlineTiltResetTimer must be wired to the pause lesson (Tilt & Stop-Losses)');
+  assert.match(canvas, /practiceTools\.has\('plo'\) && \([\s\S]*?variant="plo"/, 'PLO sandbox must be wired to the plo tool');
+  assert.deepEqual(Object.keys(PRACTICE_TOOLS_BY_TOPIC).filter((t) => PRACTICE_TOOLS_BY_TOPIC[t].includes('plo')), ['before-your-first-visit'], 'PLO sandbox must be scoped to the first-visit lesson, where Omaha is taught');
   assert.doesNotMatch(canvas, /href=["']\/hub\/club-arena/, 'lessons keep table practice inside the course');
   assert.match(canvas, /speechSeqRef/, 'LessonCanvas must guard Web Speech speed toggle with speechSeqRef');
 
@@ -1604,7 +1747,7 @@ test('Master Elevation Suite: Tier 6 Endless Arena, Replay Scrubber, ICM/Facing/
   assert.match(cheatSrc, /cheatSheetData/);
 
   // 5. Spoken Live Dealer Shot-Clock, Shared InlineLingoHighlighter, Duel OG, Offline Phase Packs, Retention & SEO Micro-Tryouts
-  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /speechSynthesis/);
+  assert.match(read('src/components/training/academy/FirstNightCasinoWalkthrough.jsx'), /playPhrase\(\{ key: 'dealer:'/);
   assert.match(read('src/components/training/academy/AcademyDailyHandCard.jsx'), /InlineLingoHighlighter/);
   assert.match(read('pages/hub/training/academy/exam/[examId].js'), /InlineLingoHighlighter/);
   assert.match(read('pages/api/og/academy-certificate.js'), /duel/);
@@ -1691,7 +1834,15 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   assert.match(read('pages/api/training/academy/lab-run.js'), /villain-story/);
   assert.match(read('pages/api/training/academy/lab-run.js'), /felt-lab-orbit/);
   assert.match(read('src/components/training/academy/AcademyLabArcadeCard.jsx'), /villain-story/);
-  assert.match(read('pages/hub/training/academy/[phaseId]/[courseId].js'), /villain-story/);
+  assert.equal(SUPPORTED_LAB_OVERRIDES['villain-story'], '3-Street Villain Story Hand-Reading Lab');
+  assert.ok(SUPPORTED_LAB_OVERRIDES['plo-variant-trap']);
+  const courseReader = read('pages/hub/training/academy/[phaseId]/[courseId].js');
+  assert.match(courseReader, /import \{ SUPPORTED_LAB_OVERRIDES \} from [^;]+courseContinuation\.mjs/);
+  assert.match(courseReader, /Object\.prototype\.hasOwnProperty\.call\(SUPPORTED_LAB_OVERRIDES, queryLab\)/);
+  const practiceResume = lastPractice({ tab: 'lab', phaseId: 'phase-1', courseId: 'course-1-1', labId: 'villain-story' });
+  assert.equal(practiceResume.title, SUPPORTED_LAB_OVERRIDES['villain-story']);
+  assert.match(practiceResume.href, /lab=villain-story/);
+  assert.match(read('pages/hub/training/academy/index.js'), /lastPractice\(lastVisited\)/);
 
   // 4. Hands-Free Audio Course Playlist & MediaSession in LessonCanvas + Course Player
   const canvasSrc = read('src/components/training/academy/LessonCanvas.jsx');
@@ -1745,15 +1896,13 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   assert.doesNotMatch(duelApiSrc, /\.single\(\)/, 'duel.js must never call .single()');
   assert.match(read('src/components/training/academy/ChallengeFriendDuelCard.jsx'), /\/api\/training\/academy\/duel/);
 
-  const migPath = path.join(ROOT, 'supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
-  if (fs.existsSync(migPath)) {
-    const migSql = fs.readFileSync(migPath, 'utf8');
-    assert.match(migSql, /academy_funnel_events/);
-    assert.match(migSql, /academy_duel_challenges/);
-    assert.match(migSql, /ENABLE ROW LEVEL SECURITY/);
-    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_funnel_events/);
-    assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_duel_challenges/);
-  }
+  const migSql = read('supabase/migrations/20261202200000_training_poker_academy_analytics_duels.sql');
+  assert.deepEqual(auditMigration(migSql), []);
+  assert.match(migSql, /academy_funnel_events/);
+  assert.match(migSql, /academy_duel_challenges/);
+  assert.match(migSql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_funnel_events/);
+  assert.match(migSql, /REVOKE ALL ON TABLE public\.academy_duel_challenges/);
   const wfPath = path.join(ROOT, '.github/workflows/academy-regression-gate.yml');
   if (fs.existsSync(wfPath)) {
     assert.match(fs.readFileSync(wfPath, 'utf8'), /academy-browser-e2e/);
@@ -1778,24 +1927,25 @@ test('Grand Completion Law: Live Theme Picker, 6-Max Orbit, Villain Story Lab, A
   }
 });
 
-test('the twelve worked-example clips include synchronized captions, transcripts, course placements, and 100% Phase 1-2 coverage', () => {
-  const clips = JSON.parse(read('src/content/academy/lessonVideos.json'));
+test('all 54 Club Arena Academy clips (28 worked-example clips covering 100/100 lessons + 26 intro/live/lab clips) include streamable MP4, WebP posters, synchronized every-word-capitalized VTT captions, and exact transcripts', () => {
+  // Clips name lessons by topic; withClipLessonIds resolves them to slot ids.
+  const clips = withClipLessonIds(JSON.parse(read('src/content/academy/lessonVideos.json')));
+  const bonusClips = JSON.parse(read('src/content/academy/academyBonusVideos.json'));
   const seenLessons = new Set();
-  assert.equal(clips.length, 12);
-  assert.equal(new Set(clips.map(clip => clip.slug)).size, 12);
-  for (const clip of clips) {
-    assert.ok(clip.seconds > 0 && clip.seconds <= 60);
-    assert.ok(clip.lessons.length > 0);
-    for (const lessonId of clip.lessons) {
-      assert.ok(!seenLessons.has(lessonId), 'a worked example has at most one optional video');
-      seenLessons.add(lessonId);
-      const lesson = getLessonContent(lessonId);
-      assert.ok(lesson?.workedExample && lesson.sections?.length, lessonId + ' can display its clip');
-    }
+  const seenSlugs = new Set();
+
+  assert.equal(clips.length, 28);
+  assert.equal(bonusClips.length, 26);
+  assert.equal(clips.length + bonusClips.length, 54);
+
+  const verifyClipAssets = (clip) => {
+    assert.ok(!seenSlugs.has(clip.slug), `duplicate clip slug: ${clip.slug}`);
+    seenSlugs.add(clip.slug);
+    assert.ok(clip.seconds > 0 && clip.seconds <= 60, `${clip.slug} seconds (${clip.seconds}) must be 1..60`);
     const dir = new URL('../public/academy/clips/', import.meta.url);
     const movie = fs.readFileSync(new URL(clip.slug + '.mp4', dir));
     assert.equal(movie.toString('ascii', 4, 8), 'ftyp');
-    assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), 'streamable MP4');
+    assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), `${clip.slug} streamable MP4`);
     const poster = fs.readFileSync(new URL(clip.slug + '.webp', dir));
     assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
     const captions = fs.readFileSync(new URL(clip.slug + '.vtt', dir), 'utf8').trim().split(/\n\s*\n/);
@@ -1814,8 +1964,22 @@ test('the twelve worked-example clips include synchronized captions, transcripts
       return lines.join(' ');
     });
     assert.equal(words.join(' '), clip.transcript.join(' '), clip.slug + ' transcript matches captions');
+  };
+
+  for (const clip of clips) {
+    assert.ok(clip.lessons.length > 0);
+    for (const lessonId of clip.lessons) {
+      assert.ok(!seenLessons.has(lessonId), 'a worked example has at most one optional video');
+      seenLessons.add(lessonId);
+      const lesson = getLessonContent(lessonId);
+      assert.ok(lesson?.workedExample && lesson.sections?.length, lessonId + ' can display its clip');
+    }
+    verifyClipAssets(clip);
   }
-  for (let phase = 1; phase <= 2; phase += 1) {
+  for (const clip of bonusClips) {
+    verifyClipAssets(clip);
+  }
+  for (let phase = 1; phase <= 5; phase += 1) {
     for (let course = 1; course <= 4; course += 1) {
       for (let num = 1; num <= 5; num += 1) {
         const lessonId = `lesson-${phase}-${course}-${num}`;

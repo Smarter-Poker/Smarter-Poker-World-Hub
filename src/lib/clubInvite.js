@@ -320,9 +320,9 @@ export async function resolveSignupClubPath(session, redirect) {
     const meta = session.user?.user_metadata || {};
     const code = normalizeInviteCode(meta.club_invite_code);
     const seen = Date.parse(meta.club_invite_first_seen || '');
-    const invite = readPendingInvite() || (code ? {
+    const invite = code ? {
         code, firstSeen: Number.isFinite(seen) ? seen : Date.now(),
-    } : null);
+    } : meta.referral_player_number || meta.arena_invite_code ? null : readPendingInvite();
     try {
         if (invite) {
             const claimed = await claimInvite(token, invite);

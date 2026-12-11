@@ -82,7 +82,7 @@ Add two NEW repo secrets:
 
 2. **`HETZNER_HOST`** — public IP or hostname of the Ashburn CX22 box currently running `sp-transcode.service`. Dan can find it via the Hetzner Cloud console or by running:
    ```bash
-   curl -s -H "Authorization: Bearer vBhJ95aeev1eC5nf4DIeOrCFs0ePxpbDn9MRhTBm5A5JaFo2AipTuGYufhd3irEP" \
+   curl -s -H "Authorization: Bearer $HETZNER_API_TOKEN" \
      https://api.hetzner.cloud/v1/servers | jq -r '.servers[] | select(.name | contains("smarter")) | .public_net.ipv4.ip'
    ```
    (Token is from `.env.local`. If multiple boxes return, it's the one in `dc=ash-dc1` with `sp-transcode` running.)

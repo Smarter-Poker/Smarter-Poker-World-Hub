@@ -25,3 +25,13 @@
   font: inherit;
   text-decoration: underline;
 }
+
+/* Reserve the dock's actual height after the assessment so its final action
+   can scroll above even a wrapped list of seats. Keep the seat controls
+   visible above the World footer while the learner moves through questions. */
+:global([data-training-route="/hub/training/academy/exam/[examId]"]) ~ .dock {
+  position: sticky;
+  left: auto;
+  transform: none;
+  margin: 0 auto 8px;
+}

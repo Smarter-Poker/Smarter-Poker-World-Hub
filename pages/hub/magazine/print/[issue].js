@@ -568,7 +568,7 @@ function MagazinePrintSheet({
                                     cursor: 'pointer',
                                 }}
                             >
-                                {"Reader's Spreads"} ({pages.length || 44} Pages)
+                                {"Reader's Spreads"} ({pages.length || 48} Pages)
                             </button>
                             <button
                                 type="button"
@@ -619,7 +619,7 @@ function MagazinePrintSheet({
                                 textDecoration: 'none',
                             }}
                         >
-                            Download 44-Page PDF
+                            Download 48-Page PDF
                         </a>
 
                         <button

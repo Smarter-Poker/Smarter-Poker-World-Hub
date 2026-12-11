@@ -12,6 +12,7 @@
  *   - page.runIndex / page.runLength: opener versus continuation pages.
  */
 import Link from 'next/link';
+import { HELPLINE } from '../commander/ResponsibleGamingInfo';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     MAGAZINE_MASTHEAD,
@@ -23,8 +24,13 @@ import {
     formatPeriodLabel,
     isMagazineFallbackImageUrl,
     magazineContinuedLabel,
+    magazineScreenImageUrl,
+    magazineScreenImageSrcSet,
+    MAGAZINE_SCREEN_IMAGE_SIZES,
     stripMagazineDashes,
 } from '../../lib/magazine/magazineSchema.mjs';
+import { magazinePromisedItemCount } from '../../lib/magazine/magazinePromisedCount.mjs';
+import { MAGAZINE_HAND_PICK_EVENT, sendMagazineEvent } from '../../lib/magazine/magazineReaderMetrics.mjs';
 
 export const FALLBACK_MAGAZINE_IMAGE = '/api/news/email-image?fallback=1&w=960&h=540';
 
@@ -41,7 +47,17 @@ const LOGO_LIGHT = WORDMARK;
  */
 export function handleMagazineImageError(e) {
     const el = e?.currentTarget;
-    if (!el || el.dataset.fb) return;
+    if (!el) return;
+    // An optimized copy that fails falls back to the original file once before
+    // the figure is given up, so an optimizer outage never blanks the issue.
+    if (el.dataset.raw && !el.dataset.rawTried) {
+        el.dataset.rawTried = '1';
+        // The srcset would keep choosing an optimized copy, so it goes first.
+        el.removeAttribute('srcset');
+        el.src = el.dataset.raw;
+        return;
+    }
+    if (el.dataset.fb) return;
     el.dataset.fb = '1';
     const figure = typeof el.closest === 'function' ? el.closest('[data-spm-figure]') : null;
     if (figure) {
@@ -217,10 +233,19 @@ function isRedCard(card) {
 /* Building blocks                                                     */
 /* ------------------------------------------------------------------ */
 
-function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800 }) {
+function MagImg({ src, alt = '', className, mode, style, width = 1200, height = 800, priority = false }) {
+    // Screen pages show the optimized AVIF or WebP copy; print keeps the master file.
+    const shown = isPrint(mode) ? src : magazineScreenImageUrl(src);
+    // Screen pages offer 640, 828 and 1200 wide copies so a phone fetches the
+    // size it draws; print has no srcSet and keeps the master file.
+    const srcSet = isPrint(mode) ? undefined : magazineScreenImageSrcSet(src);
     return (
         <img
-            src={src}
+            src={shown}
+            srcSet={srcSet}
+            sizes={srcSet ? MAGAZINE_SCREEN_IMAGE_SIZES : undefined}
+            data-raw={shown !== src ? src : undefined}
+            fetchPriority={priority && !isPrint(mode) ? 'high' : undefined}
             alt={alt}
             width={width}
             height={height}
@@ -262,7 +287,20 @@ function ratioNumber(ratio) {
     return w > 0 && h > 0 ? Number((w / h).toFixed(4)) : undefined;
 }
 
-function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional }) {
+/**
+ * The printed credit for a page's photo: the vault's byline when art direction
+ * recorded one, otherwise the source of the story the picture came from. House
+ * art and strategy cards are ours and carry none (benchmark rule 16).
+ */
+export function photoCredit(page, fallbackSource = '') {
+    const role = page?.imageRole;
+    if (role === 'art' || role === 'spot' || role === 'none') return '';
+    const who = cleanText(page?.imageCredit) || cleanText(fallbackSource);
+    if (!who) return '';
+    return `${role === 'video' ? 'Video' : 'Photo'}: ${who}`;
+}
+
+function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = false, flex, fill = false, play = false, href, optional, side = false }) {
     if (!src) return null;
     // fill: the figure takes whatever height the page has left and, through a
     // container query in magazine-print.css, drops out entirely when that space
@@ -280,7 +318,7 @@ function Figure({ src, alt, caption, credit, mode, ratio = '3 / 2', contain = fa
     );
     return (
         <figure
-            className={`spm-figure${fill ? ' spm-figure--fill' : ''}`}
+            className={`spm-figure${fill ? ' spm-figure--fill' : ''}${side && !fill && !flex ? ' spm-figure--side' : ''}`}
             data-spm-figure="1"
             data-spm-optional={optional ? String(optional) : undefined}
             style={flex ? { flex, minHeight: '18cqw', display: 'flex', flexDirection: 'column' } : undefined}
@@ -338,11 +376,17 @@ function Stats({ stats, cols = 3 }) {
     );
 }
 
+/** Copy shorter than this cannot split across two columns (orphans and widows keep
+ *  two lines together), so it runs as one column at a readable measure instead. */
+export const MAGAZINE_TWO_COLUMN_MIN_CHARS = 280;
+
 function Copy({ paragraphs, dropcap = false, cols = false, endmark = false, style }) {
     const list = (Array.isArray(paragraphs) ? paragraphs : []).map((p) => cleanText(p)).filter(Boolean);
     if (!list.length) return null;
+    const short = cols && list.join(' ').length < MAGAZINE_TWO_COLUMN_MIN_CHARS;
+    const layout = cols ? (short ? ' spm-copy--measure' : ' spm-copy--cols') : '';
     return (
-        <div className={`spm-copy${cols ? ' spm-copy--cols' : ''}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
+        <div className={`spm-copy${layout}${dropcap ? ' spm-copy--dropcap' : ''}`} style={style}>
             {list.map((p, i) => (
                 <p key={i}>
                     {p}
@@ -398,7 +442,7 @@ function Frame({ page, issueMeta, mode, section, fitMin, children }) {
     return (
         <div className="spm-frame">
             <header className="spm-runhead">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-runhead__section">{label}</span>
             </header>
             <div className="spm-body" data-spm-fit-min={fitMin ? String(fitMin) : undefined}>
@@ -420,33 +464,38 @@ function SectionHead({ kicker, headline, deck, size = '', byline, bylineLabel })
     );
 }
 
-function Briefs({ items, mode, grid = false, fill = false }) {
+function Briefs({ items, mode, grid = false, fill = false, keep = 0 }) {
     if (!items.length) return null;
+    const kept = Math.min(Math.max(0, keep), items.length);
     return (
-        <div className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : ''].filter(Boolean).join(' ') || undefined}>
+        <div
+            className={[grid ? 'spm-grid-2' : '', fill ? 'spm-dir-fill' : '', kept && !fill ? 'spm-stack--keep' : ''].filter(Boolean).join(' ') || undefined}
+        >
             {items.map((it, i) => {
                 const thumb = itemPicture(it, mode);
-                const meta = [it.duration, magazineTitleCase(it.category), it.sourceName || it.byline]
+                const source = cleanText(it.sourceName || it.byline);
+                // A thumbnail is the source's own picture, so the credit says so (benchmark rule 16).
+                const meta = [it.duration, magazineTitleCase(it.category), source ? (thumb ? `Story And Photo: ${source}` : source) : '']
                     .filter(Boolean)
                     .map((v) => cleanText(v));
                 return (
                     <article
                         key={i}
                         className={`spm-brief${thumb ? '' : ' spm-brief--noimg'}`}
-                        data-spm-optional={i > 0 ? String(10 + i) : undefined}
+                        data-spm-optional={i > 0 && i >= kept ? String(10 + i) : undefined}
                     >
                         {thumb ? (
                             <div className="spm-brief__thumb" data-spm-figure="1">
-                                <MagImg src={thumb} alt={cleanText(it.headline || it.title)} mode={mode} />
+                                <MagImg src={thumb} alt="" mode={mode} />
                             </div>
                         ) : null}
                         <div>
                             {it.badge ? <div className="spm-kicker spm-kicker--sm">{cleanText(it.badge)}</div> : null}
-                            <h4 className="spm-brief__title">
+                            <h3 className="spm-brief__title">
                                 <MagLink href={it.url} mode={mode}>
                                     {cleanText(it.headline || it.title)}
                                 </MagLink>
-                            </h4>
+                            </h3>
                             {it.summary ? <p className="spm-brief__text">{cleanText(it.summary)}</p> : null}
                             {meta.length ? <div className="spm-brief__source">{meta.join(' • ')}</div> : null}
                         </div>
@@ -479,6 +528,29 @@ export function parseCoverLine(raw) {
     return { label, line: line || body, pageNumber: pageMatch ? Number(pageMatch[1]) : null };
 }
 
+/** Cover lines are read in a glance, so none runs past ten words (benchmark rule 1). */
+export const COVER_LEAD_MAX_WORDS = 10;
+
+/**
+ * A cover lead over ten words splits at its colon (or, failing that, its first
+ * comma) into a short lead and a strap set beneath it, the way a newsstand
+ * cover runs "Cherokee Closes The 2026 Circuit" over "18 Rings And A $1.5M
+ * Main Event". A long lead with no break is left whole rather than cut.
+ */
+export function splitCoverLead(raw) {
+    const text = cleanText(raw);
+    const words = (t) => t.split(/\s+/).filter(Boolean).length;
+    if (words(text) <= COVER_LEAD_MAX_WORDS) return { lead: text, strap: '' };
+    for (const mark of [':', ',']) {
+        const at = text.indexOf(mark);
+        if (at <= 0) continue;
+        const lead = text.slice(0, at).trim();
+        const strap = text.slice(at + 1).trim();
+        if (lead && strap && words(lead) <= COVER_LEAD_MAX_WORDS) return { lead, strap };
+    }
+    return { lead: text, strap: '' };
+}
+
 function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
     const fromIssue = issueMeta?.coverImageUrl && !isMagazineFallbackImageUrl(issueMeta.coverImageUrl) ? issueMeta.coverImageUrl : '';
     const hero = pagePicture(page, mode) || fromIssue;
@@ -493,6 +565,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
     const iss = issueMeta?.issueNumber || page?.meta?.issueNumber || 1;
     const period = issueMeta?.periodLabel || formatPeriodLabel(issueMeta?.issuePeriod);
     const headline = cleanText(page?.headline || issueMeta?.coverHeadline, 'Inside The Month In Poker');
+    const { lead: coverLead, strap: coverStrap } = splitCoverLead(headline);
     const deck = firstSentence(issueMeta?.coverSubheadline || page?.subheadline || page?.paragraphs?.[0] || '', 150);
     const canJump = !isPrint(mode) && typeof onSelectPage === 'function';
 
@@ -500,7 +573,7 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
         <>
             {hero ? (
                 <div className="spm-bleed" data-spm-figure="1">
-                    <MagImg src={hero} alt={headline} mode={mode} />
+                    <MagImg src={hero} alt={headline} mode={mode} priority />
                 </div>
             ) : null}
             <div className="spm-shade-top" />
@@ -541,7 +614,8 @@ function FrontCoverLayout({ page, issueMeta, mode, onSelectPage }) {
             ) : null}
             <div className="spm-cover-story">
                 <div className="spm-kicker">Cover Story</div>
-                <h2 className="spm-headline spm-headline--xl">{headline}</h2>
+                <h2 className="spm-headline spm-headline--xl">{coverLead}</h2>
+                {coverStrap ? <p className="spm-cover-strap">{coverStrap}</p> : null}
                 {deck ? <p className="spm-deck">{deck}</p> : null}
             </div>
             <div className="spm-cover-foot">
@@ -562,6 +636,7 @@ function AdLayout({ page, mode }) {
 
     return (
         <div className="spm-ad">
+            <div className="spm-ad__label">Advertisement</div>
             {art ? (
                 <div className="spm-ad__art" data-spm-figure="1">
                     <MagImg src={art} alt={cleanText(page?.headline)} mode={mode} />
@@ -597,6 +672,9 @@ function AdLayout({ page, mode }) {
                     ) : null}
                     <QrBlock page={page} mode={mode} />
                 </div>
+                <p className="spm-ad__responsible">
+                    {`Play Responsibly. Free, Confidential Help Around The Clock: ${HELPLINE.name}, ${HELPLINE.phone}.`}
+                </p>
             </div>
         </div>
     );
@@ -691,7 +769,7 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                 </div>
             ) : null}
             {/* The contents list comes first: the picture is the first thing a crowded page drops. */}
-            {isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
+            {isLeft ? <Figure src={art} caption={page?.imageCaption} credit={photoCredit(page)} mode={mode} flex="1 1 auto" optional={20} /> : null}
             <div className="spm-stack">
                 {groups.map((g) => (
                     <section key={g.key} className="spm-toc-group">
@@ -700,9 +778,21 @@ function TocSpreadLayout({ page, issueMeta, mode, onSelectPage }) {
                     </section>
                 ))}
             </div>
-            {!isLeft ? <Figure src={art} caption={page?.imageCaption} mode={mode} flex="1 1 auto" optional={20} /> : null}
+            {!isLeft ? <Figure src={art} caption={page?.imageCaption} credit={photoCredit(page)} mode={mode} flex="1 1 auto" optional={20} /> : null}
         </Frame>
     );
+}
+
+/**
+ * A full-width figure is about 630 CSS px wide on a 700 px desktop page, so a
+ * photo needs 1260 px to stay sharp on a 2x screen (benchmark rule 17). A
+ * smaller one runs beside its story at half width instead of being stretched.
+ */
+export const MAGAZINE_SHARP_PHOTO_WIDTH = 1260;
+
+export function isLowResolutionPhoto(page) {
+    const w = Number(page?.imageWidth || 0);
+    return w > 0 && w < MAGAZINE_SHARP_PHOTO_WIDTH;
 }
 
 function NewsRailLayout({ page, issueMeta, mode }) {
@@ -721,6 +811,11 @@ function NewsRailLayout({ page, issueMeta, mode }) {
     const leadSource = cleanText(lead?.sourceName || lead?.byline);
     // The caption names the picture; when the picture belongs to the lead story the headline already does.
     const caption = normKey(page?.imageCaption) === normKey(leadHeadline) ? '' : cleanText(page?.imageCaption);
+    // Art direction captions the lead photo with the story's first sentence, so the
+    // story copy below picks up after it rather than printing it twice.
+    const leadSummary = cleanText(lead?.summary);
+    const leadCopy = caption && leadSummary.startsWith(caption) ? leadSummary.slice(caption.length).trim() : leadSummary;
+    const sideLead = Boolean(lead && art && isLowResolutionPhoto(page));
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -729,14 +824,27 @@ function NewsRailLayout({ page, issueMeta, mode }) {
             ) : (
                 <div className="spm-continued">{magazineContinuedLabel(section, cleanText(page?.headline))}</div>
             )}
-            {lead ? (
+            {sideLead ? (
+                <article className="spm-lead-side">
+                    <Figure src={art} mode={mode} ratio="4 / 3" caption={caption} credit={photoCredit(page, leadSource)} href={lead.url} />
+                    <div className="spm-stack spm-stack--tight">
+                        <h3 className="spm-headline spm-headline--md">
+                            <MagLink href={lead.url} mode={mode}>
+                                {leadHeadline}
+                            </MagLink>
+                        </h3>
+                        <Copy paragraphs={[leadCopy]} />
+                        {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
+                    </div>
+                </article>
+            ) : lead ? (
                 <article className="spm-stack spm-stack--tight">
                     <Figure
                         src={art}
                         mode={mode}
                         ratio={isOpener ? '16 / 8' : '16 / 9'}
                         caption={caption}
-                        credit={caption && leadSource ? `Photo: ${leadSource}` : ''}
+                        credit={photoCredit(page, art ? leadSource : '')}
                         href={lead.url}
                     />
                     <h3 className="spm-headline spm-headline--md">
@@ -744,13 +852,12 @@ function NewsRailLayout({ page, issueMeta, mode }) {
                             {leadHeadline}
                         </MagLink>
                     </h3>
-                    <Copy paragraphs={[lead.summary]} />
-                    {leadSource ? (
-                        <div className="spm-brief__source">{`${art && !caption ? 'Story And Photo' : 'Story'}: ${leadSource}`}</div>
-                    ) : null}
+                    <Copy paragraphs={[leadCopy]} cols />
+                    {leadSource ? <div className="spm-brief__source">{`Story: ${leadSource}`}</div> : null}
                 </article>
             ) : null}
-            <Briefs items={rest} mode={mode} />
+            {/* Beside its photo the lead story is shorter, so the briefs below share the room left. */}
+            <Briefs items={rest} mode={mode} fill={sideLead} />
         </Frame>
     );
 }
@@ -760,6 +867,7 @@ function CaptureTheMomentLayout({ page, mode }) {
     const isLeft = page?.kind === 'capture_the_moment_left';
     const num = Number(page?.pageNumber || 0);
     const caption = cleanText(page?.imageCaption);
+    const credit = photo ? photoCredit(page) : '';
     return (
         <>
             {photo ? (
@@ -770,16 +878,18 @@ function CaptureTheMomentLayout({ page, mode }) {
             <div className="spm-shade-top" style={{ height: '22%' }} />
             <div className="spm-shade-bottom" style={{ height: '66%' }} />
             <div className="spm-overlay-head">
-                <MagImg src={LOGO_LIGHT} alt={MAGAZINE_MASTHEAD} className="spm-runhead__logo" mode={mode} />
+                <MagImg src={LOGO_LIGHT} alt="" className="spm-runhead__logo" mode={mode} />
                 <span className="spm-kicker">Capture The Moment</span>
             </div>
             <div className="spm-overlay-story">
                 {isLeft ? <PullQuote text={page?.pullQuote} /> : null}
-                <h2 className="spm-headline spm-headline--md">{cleanText(page?.headline)}</h2>
+                <h2 className={`spm-headline ${isLeft ? 'spm-headline--opener' : 'spm-headline--md'}`}>{cleanText(page?.headline)}</h2>
                 <Copy paragraphs={page?.paragraphs} />
-                {caption && normKey(caption) !== normKey(page?.headline) ? (
+                {credit || (caption && normKey(caption) !== normKey(page?.headline)) ? (
                     <div className="spm-caption">
-                        <b>Photo</b> {caption}
+                        {credit ? <b>{credit}</b> : null}
+                        {credit && caption && normKey(caption) !== normKey(page?.headline) ? ' ' : null}
+                        {normKey(caption) !== normKey(page?.headline) ? caption : null}
                     </div>
                 ) : null}
             </div>
@@ -817,13 +927,17 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
     const numbered = kind === 'strategy_ai_coach' ? paragraphs.map(parseNumberedPoint) : [];
     const allNumbered = numbered.length > 0 && numbered.every(Boolean);
     const cards = kind === 'platform_feature' ? (page?.items || []).filter((it) => it && (it.title || it.headline)) : [];
+    // Every tool a platform page lists is the page, not filler (the headline
+    // promises them), so its art takes only the room the cards leave.
+    const keepCards = cards.length ? Math.max(cards.length, magazinePromisedItemCount(page)) : 0;
     const isStory = kind === 'cover_feature' || kind === 'secondary_feature';
     const headline = stripContinued(page?.headline);
+    const statsFill = isStory && !pic && !allNumbered;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={kicker}>
             {isOpener ? (
-                <SectionHead kicker={kicker} headline={headline} size={headline.length > 64 ? 'md' : ''} deck={deck} byline={page?.byline} />
+                <SectionHead kicker={kicker} headline={headline} size="opener" deck={deck} byline={page?.byline} />
             ) : (
                 <div className="spm-head">
                     <div className="spm-continued">{isStory ? `${kicker} • Continued` : kicker}</div>
@@ -832,7 +946,15 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                 </div>
             )}
             {/* A numbered coaching column keeps every point; its art takes only the room left over. */}
-            <Figure src={pic} mode={mode} fill={allNumbered} ratio={isOpener ? '3 / 2' : '16 / 9'} caption={cleanText(page?.imageCaption)} credit={cleanText(page?.imageCredit) ? `Photo: ${cleanText(page.imageCredit)}` : ''} />
+            <Figure
+                src={pic}
+                mode={mode}
+                fill={allNumbered || keepCards > 0}
+                side={isLowResolutionPhoto(page)}
+                ratio={isOpener ? '3 / 2' : '16 / 9'}
+                caption={cleanText(page?.imageCaption)}
+                credit={photoCredit(page)}
+            />
             {allNumbered ? (
                 <div className="spm-stack spm-stack--keep">
                     {numbered.map((pt) => (
@@ -840,26 +962,31 @@ function FeatureArticleLayout({ page, issueMeta, mode }) {
                             <span className="spm-point__num">{pt.n}</span>
                             <div>
                                 <div className="spm-point__title">{pt.title}</div>
-                                <p className="spm-point__text">{pt.body}</p>
+                                <p className="spm-point__text">
+                                    {pt.body}
+                                    {isLast && pt === numbered[numbered.length - 1] ? (
+                                        <span className="spm-endmark" aria-hidden="true">
+                                            {'■'}
+                                        </span>
+                                    ) : null}
+                                </p>
                             </div>
                         </div>
                     ))}
                 </div>
             ) : (
-                <Copy
-                    paragraphs={paragraphs}
-                    dropcap={isOpener && kind !== 'platform_feature'}
-                    cols={!pic && isStory}
-                    endmark={isLast && isStory}
-                    style={!pic && isStory ? { fontSize: 'calc(2.5cqw * var(--spm-fit, 1))' } : undefined}
-                />
+                // Every feature opens on a drop cap and closes on the end mark
+                // (rule 12); full-width copy runs in two columns (rule 10).
+                <Copy paragraphs={paragraphs} dropcap={isOpener} cols endmark={isLast} />
             )}
             <PullQuote text={page?.pullQuote} />
-            <Briefs items={cards} mode={mode} />
+            <Briefs items={cards} mode={mode} keep={keepCards} />
             {Array.isArray(page?.stats) && page.stats.length ? (
-                <div className="spm-box">
+                // A story page with no picture gives its numbers the room left over, one
+                // figure to a row, instead of leaving the bottom third of the page blank.
+                <div className={`spm-box${statsFill ? ' spm-box--fill' : ''}`}>
                     <div className="spm-box__title">By The Numbers</div>
-                    <Stats stats={page.stats} cols={3} />
+                    <Stats stats={page.stats} cols={statsFill ? 1 : 3} />
                 </div>
             ) : null}
             <div className="spm-push" data-spm-optional="3">
@@ -940,7 +1067,10 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
             </table>
             ) : null}
             {isKings && hand ? <HandOfTheMonthBox hand={hand} /> : null}
-            <Copy paragraphs={page?.paragraphs} />
+            <Copy paragraphs={page?.paragraphs} cols />
+            {/* A results page whose list runs short carries a pull quote from its
+                facing page instead of a blank bottom; copyfit drops it first. */}
+            <PullQuote text={page?.pullQuote} />
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
             </div>
@@ -956,7 +1086,7 @@ function StandingsTableLayout({ page, issueMeta, mode }) {
 function HandOfTheMonthBox({ hand }) {
     return (
         <div className="spm-box spm-hand">
-            <div className="spm-box__title">{cleanText(hand.title) || 'Hand Of The Month'}</div>
+            <div className="spm-box__title">{cleanText(hand.title) || 'The Biggest Pot Shared This Month'}</div>
             <div className="spm-hand__headline">{cleanText(hand.headline)}</div>
             <div className="spm-hand__board">
                 <span className="spm-hand__label">Board</span>
@@ -1311,6 +1441,269 @@ function TheTestQuizLayout({ page, issueMeta, mode }) {
     );
 }
 
+/* ------------------------------------------------------------------ */
+/* House sections (pass 6): Feature Spotlight, Hand Of The Month and   */
+/* New On Smarter.Poker.                                               */
+/* ------------------------------------------------------------------ */
+
+const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+
+/** "Kd" -> "K♦" and "Td" -> "10♦"; anything else is printed as given. */
+export function magazineCardLabel(code) {
+    const m = /^([2-9TJQKA]|10)([shdc])$/i.exec(String(code || '').trim());
+    if (!m) return String(code || '').trim();
+    const rank = m[1].toUpperCase() === 'T' ? '10' : m[1].toUpperCase();
+    // U+FE0E keeps the suit a text glyph, never a color emoji.
+    return `${rank}${SUIT_SYMBOLS[m[2].toLowerCase()]}︎`;
+}
+
+function HandCards({ cards }) {
+    const list = (Array.isArray(cards) ? cards : []).map((c) => String(c || '').trim()).filter(Boolean);
+    if (!list.length) return null;
+    return <PlayingCards cards={list.map(magazineCardLabel)} />;
+}
+
+/** Feature Spotlight (pp. 18-19): a screenshot and what the feature does, then four steps. */
+function FeatureSpotlightLayout({ page, issueMeta, mode }) {
+    const meta = page?.meta || {};
+    const name = cleanText(meta.featureName, 'Smarter.Poker');
+    const isIntro = meta.spreadHalf !== 'howto';
+    const shot = pagePicture(page, mode);
+    const steps = (Array.isArray(page?.items) ? page.items : []).filter((s) => s && (s.headline || s.title));
+    const w = Number(meta.screenshotWidth) || 500;
+    const h = Number(meta.screenshotHeight) || 785;
+    const cta = cleanText(page?.ctaLabel, `Open ${name}`);
+
+    if (isIntro) {
+        return (
+            <Frame page={page} issueMeta={issueMeta} mode={mode} section="Feature Spotlight">
+                <SectionHead kicker={`Feature Spotlight • ${name}`} headline={page?.headline} size="opener" deck={page?.subheadline} byline={page?.byline} />
+                <div className="spm-spotlight">
+                    {shot ? (
+                        <figure className="spm-spotlight__phone" data-spm-figure="1">
+                            <div className="spm-spotlight__screen">
+                                <MagImg src={shot} alt={cleanText(page?.imageCaption, `${name} on a phone`)} mode={mode} width={w} height={h} />
+                            </div>
+                            {page?.imageCaption ? <figcaption className="spm-caption">{cleanText(page.imageCaption)}</figcaption> : null}
+                        </figure>
+                    ) : null}
+                    <div className="spm-spotlight__copy">
+                        <div className="spm-box__title">What It Does</div>
+                        <Copy paragraphs={page?.paragraphs} dropcap />
+                        {Array.isArray(page?.stats) && page.stats.length ? (
+                            <div className="spm-box">
+                                <div className="spm-box__title">At A Glance</div>
+                                <Stats stats={page.stats} cols={1} />
+                            </div>
+                        ) : null}
+                    </div>
+                </div>
+                <div className="spm-push" data-spm-optional="3">
+                    <QrBlock page={page} mode={mode} />
+                </div>
+            </Frame>
+        );
+    }
+
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Feature Spotlight">
+            <SectionHead kicker={`Feature Spotlight • How To Use ${name}`} headline={page?.headline} size="md" deck={page?.subheadline} />
+            <ol className="spm-steps spm-stack--keep">
+                {steps.map((st, i) => (
+                    <li key={i} className="spm-point">
+                        <span className="spm-point__num">{Number(st.stepNumber) || i + 1}</span>
+                        <div>
+                            <div className="spm-point__title">{cleanText(st.headline || st.title)}</div>
+                            {st.summary ? <p className="spm-point__text">{cleanText(st.summary)}</p> : null}
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            <div className="spm-box spm-spotlight__cta">
+                <div className="spm-box__title">Try It Now</div>
+                <p className="spm-spotlight__cta-text">
+                    <MagLink href={page?.ctaUrl} mode={mode} className="spm-spotlight__cta-link">
+                        {isPrint(mode) ? `${cta}: ${formatReadableShortPath(page?.qrUrl || page?.ctaUrl)}` : cta}
+                    </MagLink>
+                </p>
+            </div>
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
+const HAND_PICK_EVENT = 'sp_magazine_hand_pick';
+const handPickCache = new Map();
+
+/** The reader's pick on the Hand Of The Month, shared by its spot and answer pages. */
+function useHandPick(slug) {
+    const [pick, setPick] = useState(() => (slug ? handPickCache.get(slug) || '' : ''));
+    useEffect(() => {
+        if (!slug || typeof window === 'undefined') return undefined;
+        const onPick = (e) => {
+            if (e?.detail?.slug === slug) setPick(String(e.detail.key || ''));
+        };
+        window.addEventListener(HAND_PICK_EVENT, onPick);
+        return () => window.removeEventListener(HAND_PICK_EVENT, onPick);
+    }, [slug]);
+    const choose = useCallback(
+        (key) => {
+            if (!slug) return;
+            const first = !handPickCache.has(slug);
+            handPickCache.set(slug, key);
+            setPick(key);
+            if (first) sendMagazineEvent(MAGAZINE_HAND_PICK_EVENT, { hand: String(slug).slice(0, 80), pick: String(key).slice(0, 2) });
+            if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(HAND_PICK_EVENT, { detail: { slug, key } }));
+        },
+        [slug]
+    );
+    return [pick, choose];
+}
+
+/** Hand Of The Month (pp. 38-39): a hypothetical spot, then the answer on the next page. */
+function HandOfTheMonthLayout({ page, issueMeta, mode }) {
+    const meta = page?.meta || {};
+    const hand = meta.hand && typeof meta.hand === 'object' ? meta.hand : null;
+    const slug = String(meta.handSlug || hand?.slug || '');
+    const [pick, choose] = useHandPick(slug);
+    const [revealed, setRevealed] = useState(false);
+    const interactive = !isPrint(mode);
+    const label = cleanText(meta.label, 'Hypothetical Hand');
+    if (!hand) return <FeatureArticleLayout page={page} issueMeta={issueMeta} mode={mode} />;
+    const options = Array.isArray(hand.options) ? hand.options : [];
+    const correct = String(hand.answer || '');
+    const answerPage = Number(page?.pageNumber || 0) + 1;
+
+    if (meta.spreadHalf !== 'answer') {
+        return (
+            <Frame page={page} issueMeta={issueMeta} mode={mode} section="Hand Of The Month">
+                <div className="spm-hypo" role="note">
+                    <b>{label}</b> A Spot We Built For Study. It Is Not A Real Hand And Names No Real Player.
+                </div>
+                <SectionHead kicker={`Hand Of The Month • ${label}`} headline={page?.headline} size="md" deck={page?.subheadline} />
+                <div className="spm-hand-hero">
+                    <div>
+                        <div className="spm-hand__label">Your Hand</div>
+                        <HandCards cards={hand.heroCards} />
+                    </div>
+                    <div className="spm-hand-hero__facts">
+                        <span>{`Hero: ${cleanText(hand.heroSeat)}`}</span>
+                        {hand.villainSeat ? <span>{`Opponent: ${cleanText(hand.villainSeat)}`}</span> : null}
+                        {hand.effectiveStackBb ? <span>{`Effective Stack: ${cleanText(String(hand.effectiveStackBb))}bb`}</span> : null}
+                    </div>
+                </div>
+                <Copy paragraphs={[hand.setup]} />
+                <div className="spm-streets spm-stack--keep">
+                    {(Array.isArray(hand.streets) ? hand.streets : []).map((st, i) => (
+                        <div key={i} className="spm-street">
+                            <div className="spm-street__head">
+                                <span className="spm-street__name">{cleanText(st.street)}</span>
+                                <HandCards cards={st.board} />
+                            </div>
+                            <p className="spm-street__action">{cleanText(st.action)}</p>
+                        </div>
+                    ))}
+                </div>
+                <div className="spm-box spm-hand-question">
+                    <div className="spm-box__title">Your Decision</div>
+                    <div className="spm-brief__title">{cleanText(hand.question)}</div>
+                    <div className="spm-quiz-options">
+                        {options.map((o) => {
+                            const key = String(o?.key || '');
+                            return (
+                                <OptionRow
+                                    key={key}
+                                    option={o}
+                                    className={`spm-option${pick && key === pick ? ' spm-option--picked' : ''}`}
+                                    interactive={interactive && !pick}
+                                    onPick={choose}
+                                />
+                            );
+                        })}
+                    </div>
+                    <p className="spm-caption spm-caption--note">
+                        {pick
+                            ? `You picked ${pick}. Turn to page ${answerPage} for the answer.`
+                            : interactive
+                              ? `Make your pick, then turn to page ${answerPage} for the answer.`
+                              : `Make your pick, then check the answer on page ${answerPage}.`}
+                    </p>
+                </div>
+            </Frame>
+        );
+    }
+
+    const answerOption = options.find((o) => String(o?.key) === correct) || null;
+    const showAnswer = !interactive || revealed || Boolean(pick);
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="Hand Of The Month">
+            <SectionHead kicker={`Hand Of The Month • ${label} • The Answer`} headline={showAnswer ? page?.headline : 'The Answer'} size="md" deck={showAnswer ? page?.subheadline : ''} />
+            <div className="spm-reveal">
+                <div className="spm-reveal__body" aria-hidden={showAnswer ? undefined : 'true'} inert={showAnswer ? undefined : ''}>
+                    <div className="spm-box spm-hand-verdict">
+                        <div className="spm-box__title">{answerOption ? `Best Play: ${correct}, ${cleanText(answerOption.label)}` : 'Best Play'}</div>
+                        {pick ? (
+                            <p className="spm-caption spm-caption--note">
+                                <b>{pick === correct ? 'You got it.' : `You picked ${pick}.`}</b>
+                            </p>
+                        ) : null}
+                        <p className="spm-hand-verdict__text">{cleanText(hand.verdict)}</p>
+                    </div>
+                    <Copy paragraphs={page?.paragraphs} cols endmark />
+                    {Array.isArray(page?.stats) && page.stats.length ? (
+                        <div className="spm-box">
+                            <div className="spm-box__title">The Key Numbers</div>
+                            <Stats stats={page.stats} cols={3} />
+                        </div>
+                    ) : null}
+                </div>
+                {showAnswer ? null : (
+                    <button type="button" className="spm-reveal__cover" onClick={() => setRevealed(true)}>
+                        <span className="spm-reveal__title">Reveal The Answer</span>
+                        <span className="spm-reveal__note">{`Make your pick on page ${Number(page?.pageNumber || 1) - 1} first, or tap to see the answer now.`}</span>
+                    </button>
+                )}
+            </div>
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
+/** New On Smarter.Poker (pp. 40-41): what shipped this month, each with its place in the app. */
+function NewOnSmarterPokerLayout({ page, issueMeta, mode }) {
+    const rows = (Array.isArray(page?.items) ? page.items : [])
+        .filter((it) => it && (it.headline || it.title))
+        .map((it) => ({
+            ...it,
+            badge: [cleanText(it.category), it.dates ? `Shipped ${cleanText(it.dates)}` : ''].filter(Boolean).join(' • '),
+            category: '',
+            sourceName: '',
+            byline: '',
+            imageUrl: '',
+            masterImageUrl: '',
+        }));
+    const isOpener = !page?.runIndex;
+    return (
+        <Frame page={page} issueMeta={issueMeta} mode={mode} section="New On Smarter.Poker">
+            <SectionHead
+                kicker={isOpener ? 'New On Smarter.Poker' : 'New On Smarter.Poker • Continued'}
+                headline={page?.headline}
+                size={isOpener ? 'opener' : 'md'}
+                deck={page?.subheadline}
+                byline={isOpener ? page?.byline : ''}
+            />
+            <Briefs items={rows} mode={mode} keep={rows.length} />
+            <div className="spm-push" data-spm-optional="3">
+                <QrBlock page={page} mode={mode} />
+            </div>
+        </Frame>
+    );
+}
+
 function DirectoryGridLayout({ page, issueMeta, mode }) {
     const kind = page?.kind;
     const items = (Array.isArray(page?.items) ? page.items : []).filter((it) => it && (it.headline || it.title));
@@ -1323,6 +1716,10 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
     const leadIdx = Number.isInteger(page?.leadItemIndex) && page.leadItemIndex >= 0 ? page.leadItemIndex : -1;
     const lead = isVideo && leadIdx >= 0 && art ? items[leadIdx] : null;
     const others = items.filter((it) => it !== lead);
+    // "Three Quick Lessons" prints three: the promised items never drop, so the
+    // lead picture and the type give the room instead.
+    const promised = magazinePromisedItemCount(page);
+    const keepOthers = promised ? Math.max(0, promised - (lead ? 1 : 0)) : 0;
 
     return (
         <Frame page={page} issueMeta={issueMeta} mode={mode} section={section}>
@@ -1343,10 +1740,10 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
                             {cleanText(lead.headline)}
                         </MagLink>
                     </h3>
-                    <Copy paragraphs={[lead.summary]} />
+                    <Copy paragraphs={[lead.summary]} cols />
                 </article>
             ) : (
-                <Figure src={art} mode={mode} ratio={isOpener ? '16 / 6' : '16 / 5'} caption={page?.imageCaption} />
+                <Figure src={art} mode={mode} ratio={isOpener ? '16 / 6' : '16 / 5'} caption={page?.imageCaption} credit={photoCredit(page)} />
             )}
             {isRadar ? (
                 <table className="spm-table">
@@ -1377,7 +1774,7 @@ function DirectoryGridLayout({ page, issueMeta, mode }) {
                     </tbody>
                 </table>
             ) : (
-                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill />
+                <Briefs items={others} mode={mode} grid={kind === 'poker_rooms_directory'} fill keep={keepOthers} />
             )}
             <div className="spm-push" data-spm-optional="3">
                 <QrBlock page={page} mode={mode} />
@@ -1439,10 +1836,12 @@ export const MAGAZINE_MIN_FIGURE_SHARE = 0.11;
 function bodyOverflows(body) {
     if (body.scrollHeight > body.clientHeight + 1) return true;
     // A text stack that flex shrank below its content spills under the block
-    // after it (a picture) without growing the body: that is overflow too.
+    // after it (a picture) without growing the body: that is overflow too. A
+    // directory list that fills the page (spm-dir-fill) shrinks the same way and
+    // would otherwise run its last entry under the scan box.
     return Array.from(body.children || []).some(
         (el) =>
-            el.classList?.contains('spm-stack') &&
+            (el.classList?.contains('spm-stack') || el.classList?.contains('spm-dir-fill')) &&
             el.style?.display !== 'none' &&
             el.scrollHeight > el.clientHeight + 1
     );
@@ -1663,6 +2062,12 @@ export function MagazinePageSheet({ page, issueMeta = {}, mode = 'screen', onSel
         inner = <StrategyColumnLayout {...props} />;
     } else if (kind === 'the_test_quiz') {
         inner = <TheTestQuizLayout {...props} />;
+    } else if (kind === 'feature_spotlight') {
+        inner = <FeatureSpotlightLayout {...props} />;
+    } else if (kind === 'hand_of_the_month') {
+        inner = <HandOfTheMonthLayout {...props} />;
+    } else if (kind === 'new_on_smarter_poker') {
+        inner = <NewOnSmarterPokerLayout {...props} />;
     } else if (kind === 'video_tool_spotlight' || kind === 'live_series_radar' || kind === 'poker_rooms_directory') {
         inner = <DirectoryGridLayout {...props} />;
     } else if (kind === 'cardroom_bundle_cta') {

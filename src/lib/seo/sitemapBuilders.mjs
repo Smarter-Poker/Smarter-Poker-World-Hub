@@ -37,6 +37,7 @@ import { POKER_VARIANTS, GAMES_AS_OF, gameVariantPath } from '../../content/game
 import { POKER_MARKET_GUIDES, MARKET_GUIDES_AS_OF, marketGuidePath } from '../../content/guides/markets.js';
 import { HAND_MATCHUPS, MATCHUPS_AS_OF, matchupPath } from '../../content/learn/matchups.js';
 import { SERIES_GUIDES, SERIES_GUIDES_AS_OF, seriesGuidePath } from '../../content/guides/seriesGuides.js';
+import { SERIES_2027_BASE_PATH, SERIES_2027_SCHEDULES } from '../../content/guides/series2027Schedules.js';
 import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../../content/learn/positions.js';
 import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stakes.js';
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
@@ -54,6 +55,7 @@ import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../.
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../../content/guides/byGame.js';
 import { isWeeklyWireDigestCampaign } from '../newsletter/wireCampaignPredicate.mjs';
 import { ALL_COURSES } from '../../content/academy/curriculum.js';
+import { PUBLIC_LESSONS_PATH, PUBLIC_LESSON_TOPICS, publicLessonPath } from '../../content/academy/lessonSeo.mjs';
 
 export const SITE_URL = 'https://smarter.poker';
 export const SITEMAP_DB_PAGE_SIZE = 1000;
@@ -82,12 +84,21 @@ export const PREFLOP_POSITIONS = ['utg', 'mp', 'hj', 'co', 'btn', 'sb'];
 
 export const LEARN_PAGES = [
   { path: LEARN_PATH, priority: '0.8', changefreq: 'monthly' },
-  { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
-  { path: '/hub/training/academy/felt-lab', priority: '0.85', changefreq: 'weekly' },
+  { path: '/hub/poker-academy', priority: '0.95', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/hub/poker-academy/lingo', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: '/hub/training/academy/felt-lab', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
+  { path: PUBLIC_LESSONS_PATH, priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-11' },
+  ...PUBLIC_LESSON_TOPICS.map((topic) => ({
+    path: publicLessonPath(topic),
+    priority: '0.85',
+    changefreq: 'monthly',
+    lastmod: '2026-12-11',
+  })),
   ...ALL_COURSES.map((course) => ({
     path: `/hub/training/academy/${course.phaseId}/${course.id}`,
-    priority: '0.8',
+    priority: '0.85',
     changefreq: 'monthly',
+    lastmod: '2026-12-07',
   })),
   ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
   { path: '/learn/poker-hand-rankings', priority: '0.85', changefreq: 'monthly' },
@@ -168,6 +179,8 @@ export const INTERNATIONAL_POKER_PAGES = [
 export const SERIES_GUIDE_PAGES = [
   { path: '/poker-series/guides', priority: '0.85', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF },
   ...SERIES_GUIDES.map((g) => ({ path: seriesGuidePath(g.slug), priority: '0.8', changefreq: 'monthly', lastmod: SERIES_GUIDES_AS_OF })),
+  { path: SERIES_2027_BASE_PATH, priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-08' },
+  ...SERIES_2027_SCHEDULES.map((s) => ({ path: `${SERIES_2027_BASE_PATH}/${s.slug}`, priority: '0.88', changefreq: 'weekly', lastmod: '2026-12-08' })),
 ];
 
 export const AUTHORS_PAGES = [
@@ -420,6 +433,7 @@ export const COMPARE_PAGES = [
     lastmod: COMPARE_AS_OF,
   })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/free-poker-academy-vs-paid-poker-courses', priority: '0.9', changefreq: 'weekly', lastmod: '2026-12-07' },
 ];
 
 export const AUTHORITY_PAGES = [

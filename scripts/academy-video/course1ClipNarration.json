@@ -1,0 +1,794 @@
+{
+  "model": "hexgrad/Kokoro-82M@f3ff3571791e39611d31c381e3a41a3af07b4987",
+  "voice": "af_heart",
+  "speed": 1,
+  "sampleRate": 24000,
+  "clips": {
+    "academy-welcome-zero-to-hero": {
+      "hash": "4636e4d976cde493",
+      "cues": [
+        4.999,
+        3.996,
+        5.138,
+        4.816,
+        4.79,
+        4.24
+      ]
+    },
+    "best-five": {
+      "hash": "0f6b801b81cb8d3e",
+      "cues": [
+        2.152,
+        1.569,
+        2.785,
+        2.004,
+        1.921,
+        2.257,
+        1.561,
+        2.19,
+        1.666,
+        2.813,
+        1.452,
+        1.541
+      ]
+    },
+    "best-five-lesson": {
+      "hash": "c345408a8a934365",
+      "cues": [
+        4.531,
+        5.364,
+        4.799,
+        4.993,
+        3.142,
+        4.916,
+        1.96,
+        3.725
+      ]
+    },
+    "chips-and-side-pots": {
+      "hash": "57425b646d18fffe",
+      "cues": [
+        3.999,
+        3.284,
+        4.85,
+        2.83,
+        4.475,
+        4.043,
+        4.198,
+        3.851
+      ]
+    },
+    "continuation-betting-and-multiway": {
+      "hash": "77e5797b21d6e45a",
+      "cues": [
+        4.616,
+        4.749,
+        4.905,
+        3.179,
+        5.224,
+        3.833,
+        5.483
+      ]
+    },
+    "deal": {
+      "hash": "8ddcfd28a196e166",
+      "cues": [
+        2.576,
+        1.243,
+        1.848,
+        2.165,
+        0.967,
+        3.08,
+        1.559,
+        1.914,
+        1.68,
+        3.749
+      ]
+    },
+    "deal-to-pot": {
+      "hash": "6401635f36617833",
+      "cues": [
+        2.95,
+        3.106,
+        5.586,
+        4.288,
+        2.676,
+        4.365,
+        2.179,
+        4.351,
+        4.433
+      ]
+    },
+    "etiquette-and-floor-safety": {
+      "hash": "5f931da5d51bd5e6",
+      "cues": [
+        4.334,
+        3.681,
+        3.469,
+        5.484,
+        3.156,
+        4.445,
+        4.615,
+        3.81
+      ]
+    },
+    "facing-raises-3bets-and-squeezes": {
+      "hash": "74f7d5d7042b886c",
+      "cues": [
+        3.2,
+        2.889,
+        5.052,
+        3.728,
+        4.276,
+        5.127,
+        4.414,
+        5.044
+      ]
+    },
+    "first-live-table": {
+      "hash": "2ac708ebd5c22a3b",
+      "cues": [
+        4.925,
+        4.011,
+        3.455,
+        3.858,
+        4.581,
+        4.294,
+        3.985,
+        1.117
+      ]
+    },
+    "first-real-session": {
+      "hash": "1c92ccc0f55e0819",
+      "cues": [
+        4.435,
+        2.71,
+        4.973,
+        4.909,
+        4.084,
+        5.614,
+        4.011,
+        3.45
+      ]
+    },
+    "flop-textures-and-range-advantage": {
+      "hash": "6e7a0eb901809f7c",
+      "cues": [
+        2.856,
+        3.351,
+        3.784,
+        3.48,
+        3.393,
+        3.906,
+        3.407,
+        3.27,
+        4.603
+      ]
+    },
+    "flush": {
+      "hash": "cc0dbafb6344394d",
+      "cues": [
+        2.068,
+        1.763,
+        1.03,
+        1.315,
+        2.621,
+        2.794,
+        2.323,
+        3.525,
+        1.775
+      ]
+    },
+    "four-step-hand-checklist-and-logging": {
+      "hash": "627a125fd95530ae",
+      "cues": [
+        4.25,
+        4.03,
+        1.899,
+        4.576,
+        2.582,
+        3.262,
+        1.256
+      ]
+    },
+    "full-house": {
+      "hash": "6f7f3277d83d0bf6",
+      "cues": [
+        3.413,
+        1.539,
+        1.707,
+        3.195,
+        1.439,
+        3.071
+      ]
+    },
+    "graduation-bridge-first-20-hands": {
+      "hash": "0c8572af9a666aa6",
+      "cues": [
+        3.839,
+        4.188,
+        3.837,
+        3.869
+      ]
+    },
+    "hand-rankings-ladder": {
+      "hash": "c50c3d4a941f65fd",
+      "cues": [
+        2.97,
+        3.514,
+        4.2,
+        4.056,
+        4.754,
+        3.145,
+        3.643,
+        2.734
+      ]
+    },
+    "high-card": {
+      "hash": "1a367868ba39847f",
+      "cues": [
+        1.11,
+        1.282,
+        2.049,
+        2.539,
+        3.613
+      ]
+    },
+    "icm-money-bubble-and-final-tables": {
+      "hash": "7b0dcc94eb1b63b3",
+      "cues": [
+        3.902,
+        1.61,
+        4.659,
+        3.608,
+        4.141,
+        5.021,
+        4.031
+      ]
+    },
+    "lab-demo-chip-stack-five-second-count": {
+      "hash": "7f7bde1bba961727",
+      "cues": [
+        3.856,
+        1.865,
+        3.055,
+        3.76
+      ]
+    },
+    "lab-demo-felt-lab-training-wheels": {
+      "hash": "6a98c13c53daec90",
+      "cues": [
+        4.456,
+        3.977,
+        2.199,
+        3.378
+      ]
+    },
+    "lab-demo-floor-director-ruling-quiz": {
+      "hash": "76be0e5e91bf7ef1",
+      "cues": [
+        5.193,
+        1.298,
+        5.09,
+        3.853,
+        3.756,
+        2.917
+      ]
+    },
+    "lab-demo-hand-matrix-snap-drill": {
+      "hash": "bdca55f34b9b7cc2",
+      "cues": [
+        1.603,
+        3.81,
+        3.726,
+        3.239
+      ]
+    },
+    "lab-demo-lingo-decoder-challenge": {
+      "hash": "895e64d06e75e3e3",
+      "cues": [
+        3.519,
+        2.98,
+        4.771,
+        4.208
+      ]
+    },
+    "lab-demo-position-radar-drill": {
+      "hash": "a2346e3c2602c916",
+      "cues": [
+        3.608,
+        1.684,
+        4.853,
+        3.21
+      ]
+    },
+    "lab-demo-pot-odds-rule-of-4-and-2": {
+      "hash": "96c493efd402f2dd",
+      "cues": [
+        4.888,
+        3.589,
+        4.308,
+        2.916
+      ]
+    },
+    "lab-demo-showdown-judge-speed-arena": {
+      "hash": "8fe7d27863196dcd",
+      "cues": [
+        3.619,
+        3.081,
+        1.917,
+        3.081,
+        3.708
+      ]
+    },
+    "lab-demo-six-max-orbit-simulator": {
+      "hash": "8f3754963c4bc3a1",
+      "cues": [
+        3.14,
+        3.819,
+        2.436,
+        2.344
+      ]
+    },
+    "live-cam-burn-and-turn-dealer-procedure": {
+      "hash": "da5a9cfdb5d26543",
+      "cues": [
+        4.59,
+        3.612,
+        2.974,
+        4.349
+      ]
+    },
+    "live-cam-calling-floor-calmly": {
+      "hash": "474b0bf2209f30e2",
+      "cues": [
+        4.481,
+        3.917,
+        3.822,
+        3.361
+      ]
+    },
+    "live-cam-cardroom-arrival-to-first-big-blind": {
+      "hash": "6b9a7544c872872c",
+      "cues": [
+        5.373,
+        4.41,
+        3.227,
+        2.775
+      ]
+    },
+    "live-cam-one-motion-vs-string-bet": {
+      "hash": "5b303d4853e39d32",
+      "cues": [
+        3.679,
+        4.209,
+        4.704
+      ]
+    },
+    "live-cam-oversized-chip-call-vs-raise": {
+      "hash": "469fd436be492f60",
+      "cues": [
+        4.379,
+        4.233,
+        4.539,
+        2.55
+      ]
+    },
+    "live-cam-prompt-showdown-vs-slowroll": {
+      "hash": "77c669175ddd8274",
+      "cues": [
+        3.577,
+        5.027,
+        4.026,
+        3.455
+      ]
+    },
+    "live-cam-shielded-peek-and-card-protector": {
+      "hash": "1c7e78ed6be7bcf5",
+      "cues": [
+        3.559,
+        4.238,
+        2.584,
+        4.98
+      ]
+    },
+    "live-cam-twenty-chip-barrels-and-big-chips-front": {
+      "hash": "84328766d9b4ec40",
+      "cues": [
+        4.455,
+        2.881,
+        3.406,
+        3.541
+      ]
+    },
+    "meet-the-cards": {
+      "hash": "fc2e5a812d1561b7",
+      "cues": [
+        1.489,
+        3.537,
+        2.419,
+        3.564,
+        1.543,
+        5.219,
+        4.219,
+        5.498,
+        4.476,
+        4.236
+      ]
+    },
+    "omaha-two-cards": {
+      "hash": "8adc564a2026b7cc",
+      "cues": [
+        4.76,
+        3.247,
+        4.672,
+        4.828,
+        4.126
+      ]
+    },
+    "open-raising-by-position": {
+      "hash": "2472b779c4ca0d71",
+      "cues": [
+        2.591,
+        5.164,
+        3.161,
+        5.335,
+        4.136,
+        3.361
+      ]
+    },
+    "pair": {
+      "hash": "e8792b085a94e47a",
+      "cues": [
+        1.189,
+        1.381,
+        2.247,
+        2.695,
+        2.759,
+        2.43
+      ]
+    },
+    "phase-1-intro-absolute-basics": {
+      "hash": "2fe29eea2be66dd7",
+      "cues": [
+        4.801,
+        4.203,
+        4.637,
+        3.133
+      ]
+    },
+    "phase-2-intro-lingo-and-live-etiquette": {
+      "hash": "022ad6ef94cc8358",
+      "cues": [
+        3.193,
+        4.631,
+        4.287,
+        4.038
+      ]
+    },
+    "phase-3-intro-preflop-and-math": {
+      "hash": "851ec38dbb3ee50c",
+      "cues": [
+        3.166,
+        3.933,
+        4.535,
+        2.876
+      ]
+    },
+    "phase-4-intro-postflop-mastery": {
+      "hash": "748bb7bbd694fecb",
+      "cues": [
+        4.612,
+        3.925,
+        3.786,
+        2.958
+      ]
+    },
+    "phase-5-intro-exploits-tournaments-mindset": {
+      "hash": "31b867994af86e8c",
+      "cues": [
+        4.464,
+        3.724,
+        3.467,
+        4.04
+      ]
+    },
+    "play-budget-variance-and-ev-review": {
+      "hash": "6c800c14fa0afe51",
+      "cues": [
+        3.692,
+        4.988,
+        3.594,
+        3.562,
+        2.307,
+        4.511,
+        4.611,
+        2.367
+      ]
+    },
+    "player-archetypes-and-exploits": {
+      "hash": "6c4687181d100cde",
+      "cues": [
+        4.012,
+        3.228,
+        5.059,
+        3.688,
+        2.426,
+        3.536,
+        3.158,
+        2.527
+      ]
+    },
+    "poker-formats-and-goals": {
+      "hash": "e88e4aa6f7970326",
+      "cues": [
+        3.722,
+        3.81,
+        3.567,
+        4.36,
+        3.86,
+        2.053,
+        4.063
+      ]
+    },
+    "price-a-draw": {
+      "hash": "90924f727b1f7555",
+      "cues": [
+        3.303,
+        3.952,
+        4.277,
+        4.815,
+        4.312,
+        4.576,
+        2.074
+      ]
+    },
+    "quads": {
+      "hash": "bfd3f1dcb7c81bd8",
+      "cues": [
+        2.189,
+        1.619,
+        1.545,
+        1.598,
+        1.399,
+        2.445
+      ]
+    },
+    "ranks": {
+      "hash": "157f0116c63a6089",
+      "cues": [
+        1.715,
+        2.837,
+        1.669,
+        2.209,
+        2.844,
+        2.385,
+        2.001,
+        1.435,
+        2.735,
+        1.669,
+        0.904
+      ]
+    },
+    "read-card": {
+      "hash": "b9b5e3e4cf953c00",
+      "cues": [
+        0.979,
+        1.616,
+        1.378,
+        2.887,
+        1.264,
+        1.081,
+        1.413,
+        1.628,
+        1.268,
+        1.374,
+        1.345,
+        0.783
+      ]
+    },
+    "reel-challenge-a-friend-five-hand-duel": {
+      "hash": "ce75c3f44aae0ddc",
+      "cues": [
+        2.416,
+        4.226,
+        2.724,
+        2.931
+      ]
+    },
+    "semi-bluffs-blockers-and-river-reads": {
+      "hash": "bff390a6ed51b893",
+      "cues": [
+        4.97,
+        4.61,
+        4.746,
+        4.914,
+        5.031,
+        1.889,
+        3.231,
+        4.52
+      ]
+    },
+    "six-max-positions": {
+      "hash": "a65cd91722415ae5",
+      "cues": [
+        3.395,
+        5.426,
+        4.463,
+        3.962,
+        4.819,
+        3.788,
+        4.765,
+        4.72
+      ]
+    },
+    "stack-to-pot-ratio-commitment": {
+      "hash": "bca137cc0b9cde75",
+      "cues": [
+        5.222,
+        3.536,
+        2.683,
+        4.22,
+        5.581
+      ]
+    },
+    "starting-hand-chart-and-dominance": {
+      "hash": "73121deab9884354",
+      "cues": [
+        3.638,
+        3.13,
+        4.141,
+        2.751,
+        4.193,
+        4.253,
+        2.261
+      ]
+    },
+    "straight": {
+      "hash": "84c626981fc1056a",
+      "cues": [
+        2.347,
+        0.61,
+        1.551,
+        1.165,
+        1.459,
+        2.679,
+        1.85,
+        2.732,
+        2.354
+      ]
+    },
+    "straight-flush": {
+      "hash": "44a1a6500bf10cca",
+      "cues": [
+        2.63,
+        2.577,
+        1.155,
+        1.099,
+        3.796,
+        3.154,
+        3.047,
+        2.008
+      ]
+    },
+    "suits": {
+      "hash": "38e76b48e13caedd",
+      "cues": [
+        2.126,
+        1.566,
+        1.263,
+        2.411,
+        1.818,
+        2.074,
+        1.653,
+        1.925,
+        2.156,
+        2.968,
+        1.738,
+        1.946,
+        1.99
+      ]
+    },
+    "table-talk-decoded": {
+      "hash": "f6002f3203221008",
+      "cues": [
+        4.742,
+        4.785,
+        2.624,
+        2.908,
+        3.252,
+        2.285,
+        4.262
+      ]
+    },
+    "ten-graduation-spot-rehearsals": {
+      "hash": "dc86cdd14c72f941",
+      "cues": [
+        4.439,
+        3.802,
+        4.377,
+        4.881,
+        3.974,
+        3.426,
+        4.573
+      ]
+    },
+    "three-kind": {
+      "hash": "3ba0cbe50169a009",
+      "cues": [
+        2.24,
+        2.833,
+        1.217,
+        3.502,
+        1.293,
+        2.083,
+        2.022,
+        1.84,
+        2.878,
+        2.041,
+        4.758
+      ]
+    },
+    "tilt-reset-and-session-ritual": {
+      "hash": "d9386b9df849120a",
+      "cues": [
+        5.215,
+        3.775,
+        4.723,
+        4.928,
+        4.759,
+        2.847,
+        4.724
+      ]
+    },
+    "tournament-stacks-and-push-fold": {
+      "hash": "865384f3612a133a",
+      "cues": [
+        4.39,
+        4.101,
+        1.882,
+        4.701,
+        4.516
+      ]
+    },
+    "two-pair": {
+      "hash": "9bfa7ff7029343c6",
+      "cues": [
+        1.018,
+        0.975,
+        2.58,
+        1.661,
+        2.109,
+        1.555,
+        2.067,
+        2.43
+      ]
+    },
+    "value-betting-pot-control-and-raises": {
+      "hash": "7e4ef57acf5d9e11",
+      "cues": [
+        4.408,
+        3.753,
+        4.633,
+        4.083,
+        4.448,
+        4.104,
+        4.671,
+        3.719
+      ]
+    },
+    "your-turn": {
+      "hash": "aabe59ad3852d885",
+      "cues": [
+        4.037,
+        5.032,
+        3.747,
+        3.761,
+        3.705,
+        3.909,
+        3.77,
+        2.983
+      ]
+    }
+  }
+}

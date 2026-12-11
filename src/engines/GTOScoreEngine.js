@@ -281,11 +281,15 @@ export class SessionScorer {
     getSummary() {
         const duration = Math.round((Date.now() - this.startTime) / 1000);
         const gtoScore = this.getGTOScore();
+        // SessionScorer.getGTOScore() is on the 0..100 scale; convert to the
+        // signed -100..+100 scale expected by getScoreGrade / getScoreColor.
+        const signedScore = Math.round((gtoScore * 2) - 100);
 
         return {
             gtoScore,
-            grade: getScoreGrade(gtoScore),
-            color: getScoreColor(gtoScore),
+            signedScore,
+            grade: getScoreGrade(signedScore),
+            color: getScoreColor(signedScore),
             handsPlayed: this.moves.length,
             duration,
             evLoss: this.getEVLoss(),
@@ -328,13 +332,17 @@ export class SessionScorer {
  * Convert EV loss to a score (0-100).
  */
 function _evLossToScore(evLoss) {
-    if (evLoss <= 0) return 100;
-    if (evLoss < 0.25) return 95;
-    if (evLoss < 0.5) return 85;
-    if (evLoss < 1.0) return 70;
-    if (evLoss < 2.0) return 50;
-    if (evLoss < 3.0) return 30;
-    if (evLoss < 5.0) return 15;
+    if (evLoss === null || evLoss === undefined || evLoss === '' || !Number.isFinite(Number(evLoss))) {
+        return null;
+    }
+    const loss = Number(evLoss);
+    if (loss <= 0) return 100;
+    if (loss < 0.25) return 95;
+    if (loss < 0.5) return 85;
+    if (loss < 1.0) return 70;
+    if (loss < 2.0) return 50;
+    if (loss < 3.0) return 30;
+    if (loss < 5.0) return 15;
     return 5;
 }
 
@@ -356,7 +364,10 @@ export function calculateSessionDiamonds(summary, levelMultiplier = 1.0) {
     // Also clamp the multiplier: a caller once passed the raw LEVEL (1-12)
     // where a 1.0-2.0 registry multiplier belongs.
     const handsPlayed = summary.handsPlayed ?? summary.totalMoves ?? 0;
-    const gtoScore = summary.gtoScore ?? summary.score ?? 0;
+    const rawScore = summary.gtoScore ?? summary.score ?? 0;
+    const gtoScore = summary.scoreScale === 2 || rawScore < 0
+        ? normalizeScoreToPercent(rawScore, 2)
+        : normalizeScoreToPercent(rawScore, 1);
     const bestStreak = summary.bestStreak ?? 0;
     const correctCount = summary.breakdown?.correct ?? summary.correctMoves ?? 0;
     const safeMultiplier = Math.max(0.5, Math.min(2.0, Number(levelMultiplier) || 1.0));

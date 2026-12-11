@@ -19,6 +19,10 @@
  * makes every tick after the first successful send an idempotent no-op while
  * allowing automatic same-day recovery if a provider outage spans the 7 AM hour.
  *
+ * On Monday (and Tuesday, as a catch-up) the claimed run also asks Club
+ * Commander to email each room's owners their weekly report
+ * (src/lib/commanderWeeklyReport.mjs). A manual ?day= run never does.
+ *
  * Manual use (CRON_SECRET): ?day=YYYY-MM-DD runs a past day, &force=1 re-sends
  * a day already sent, &dry=1 returns the rendered HTML without sending.
  * The 8:15 AM watchdog (fn_sp_digest_watchdog) pages if no send is recorded;
@@ -33,6 +37,7 @@ import { assembleDigest, loadDigestData, renderDigest } from '../../../src/lib/d
 import { adminRecipients, sendEmail } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { shouldSkipDailyDigest } from '../../../src/lib/dailyDigest/schedule.mjs';
 import { notify } from '../../../src/lib/notify';
+import { isWeeklyReportDay, triggerCommanderWeeklyReport } from '../../../src/lib/commanderWeeklyReport.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -91,6 +96,15 @@ async function handler(req, res) {
     if (claimErr) return res.status(500).json({ ok: false, error: `claim: ${claimErr.message}` });
     if (!claimed) return res.status(200).json({ ok: true, skipped: true, reason: 'already sent or in progress', day });
 
+    // Club Commander's weekly owner emails ride this one claimed run (Monday,
+    // with Tuesday as a catch-up). Commander skips a week it already sent, and
+    // nothing here can fail the digest.
+    let commanderWeekly = null;
+    if (!manualDay && isWeeklyReportDay(now.date)) {
+        commanderWeekly = await triggerCommanderWeeklyReport().catch((e) => ({ ok: false, error: String(e?.message || e).slice(0, 200) }));
+        if (!commanderWeekly.ok) console.warn('[daily-digest] commander weekly owner report:', commanderWeekly.error || commanderWeekly.status);
+    }
+
     // Same delivery as the Pep Nation Lab digest: one email per admin through
     // Resend with a personal greeting, plus an in-app bell notification.
     const admins = await adminRecipients(sb);
@@ -133,7 +147,7 @@ async function handler(req, res) {
         });
         if (!ok) return res.status(502).json({ ok: false, day, error });
         return res.status(200).json({ ok: true, day, resend_id: firstId, subject: out.subject, recipients: recipients.length,
-            attention: (out.digest.attention || []).length });
+            attention: (out.digest.attention || []).length, commander_weekly: commanderWeekly });
     } catch (err) {
         const msg = String(err?.message || err).slice(0, 1000);
         await sb.rpc('fn_sp_digest_finish', {

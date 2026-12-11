@@ -30,6 +30,47 @@ test('canonical original receipts reach the per-type fixes without legacy label 
     assert.match(buildHtml(rendered), /terminal receipt 123/);
 });
 
+test('confirmed cohort recovery and investigation remain visible together across formats', async () => {
+    const digest = alertProofFixture();
+    const item = digest.attention[0];
+    item.status = 'in_progress';
+    item.title = 'Critical host alerts';
+    const group = item.canonical_alert_proof.groups[0];
+    Object.assign(group, { reviewed: 0, verified: 0, fixes: [] });
+    for (const row of group.proofs) Object.assign(row, {
+        reviewed: false, verified: false, kind: null, reference: null,
+        recovered: true, recovery: 'Source reported recovery after the last firing',
+    });
+
+    const formats = async () => {
+        await loadAlertFixes({}, digest);
+        const d = fixture({ attention: [item], attention_status: { in_progress: 1 } });
+        return [buildHtml(d), buildText(d)];
+    };
+    const both = await formats();
+    assert.match(both[0], /1 under investigation \(including 1 recovered\), 0 recovered without an open investigation/);
+    for (const rendered of both) {
+        assert.match(rendered, /Recovered \(Under Investigation\)/);
+        assert.match(rendered, /0 of 2 verified fixed \(no verified fix yet\)\. 2 of 2 recovered/);
+    }
+
+    // A missing, old or unsupported proof may only identify the recovered members.
+    delete group.proofs[0].recovered;
+    for (const rendered of await formats()) {
+        assert.doesNotMatch(rendered, /Recovered \(Under Investigation\)/);
+        assert.match(rendered, /1 of 2 recovered/);
+    }
+    delete group.proofs[1].recovery;
+    for (const rendered of await formats()) assert.doesNotMatch(rendered, /of 2 recovered/);
+
+    // Even unanimous recorded recovery cannot cover a missing member of the original cohort.
+    item.detail.source_events[0].expected_count = 3;
+    for (const row of group.proofs) Object.assign(row, { recovered: true, recovery: 'Source recovered' });
+    for (const rendered of await formats()) {
+        assert.doesNotMatch(rendered, /Recovered \(Under Investigation\)|of 2 recovered/);
+    }
+});
+
 test('malformed or mismatched canonical proof cannot elevate fixes through labels', async () => {
     const mutations = [
         (p) => { p.version = 2; },
@@ -575,10 +616,10 @@ test('the digest is loaded once for all recipients and the reports do not race t
     } };
     const data = await loadDigestData(sb, '2026-10-28', { withCosts: false, dispatch: false });
     assert.equal(maxInflight, 1, 'one database read at a time');
-    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices']);
+    assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia']);
     const a = renderDigest('2026-10-28', data, { recipientName: 'Ann' });
     const b = renderDigest('2026-10-28', data, { recipientName: 'Bob' });
-    assert.equal(order.length, 9, 'rendering for a second admin reads nothing');
+    assert.equal(order.length, 10, 'rendering for a second admin reads nothing');
     assert.match(a.html, /Ann/); assert.match(b.html, /Bob/);
     const fs = await import('node:fs');
     const route = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
@@ -633,7 +674,7 @@ test('the signed online view executes the shared serial loader without dispatchi
         await handler({ method: 'GET', query: { t: 'fixture' } }, res);
         assert.equal(maxInFlight, 1, 'online reports must not compete for the database');
         assert.deepEqual(options, { withCosts: false, dispatch: false });
-        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices']);
+        assert.deepEqual(order, ['fn_sp_daily_digest', 'fn_sp_digest_player_report', 'fn_sp_digest_spins_spend', 'fn_sp_digest_signups', 'fn_sp_digest_free_buy_funding', 'fn_sp_digest_house_figures', 'fn_sp_digest_daily_results', 'fn_sp_digest_promo_chips', 'fn_sp_digest_rakeback_invoices', 'fn_sp_digest_trivia']);
         assert.equal(res.code, 200);
         assert.equal(res.headers['Cache-Control'], 'no-store');
         assert.match(res.body, /Real Player Totals/i);
@@ -951,6 +992,50 @@ test('the engine line says what the 3 AM readiness check found for the same cuto
     assert.equal(cut.length, 161);
     assert.match(cut, /\.\.\.\)$/);
     assert.equal(engineCutoverRow(fixture({ engine_cutover: { ...base, readiness: null } }))[2], 'since Nov 20 04:01 Central; 2026-11-20 4 AM cutover: Happened');
+});
+
+// Cost watch (cost programme 2026-12-07): fn_sp_digest_cost_watch's shape as the
+// database returns it under fn_sp_daily_digest's 'cost_watch' key. The figures
+// are the ones read from production for Sunday 2026-12-06.
+test('the cost watch card prints the database rows as sent, the worse ones in red', async () => {
+    const { costWatchRows } = await import('../src/lib/dailyDigest/render.mjs');
+    assert.deepEqual(costWatchRows(fixture()), []);
+    assert.deepEqual(costWatchRows(fixture({ cost_watch: { day: '2026-12-06', recorded: false, rows: [] } })), []);
+    const cost = {
+        day: '2026-12-06', recorded: true, cost_recorded: true, unavailable: null,
+        rows: [
+            { label: 'Total Hands', value: '81,942', note: 'day before 75,732 (up 8%); same day last week 133,963 (down 39%)', worse: false },
+            { label: 'Hands With A Person', value: '1,413', note: 'day before 1,679 (down 16%); same day last week 1,918 (down 26%)', worse: true },
+            { label: 'Hands With No Person', value: '80,529', note: '98.3% of all hands; day before 74,053 (up 9%); same day last week 132,045 (down 39%)', worse: false },
+            { label: 'Satellites Dealt With No Person', value: '26', note: 'should be 0; they dealt 10,917 hands; day before 28 (down 7%); same day last week not recorded', worse: false },
+            { label: 'Cash Table Hours With No Person', value: '123.6', note: 'designed limit 86 table hours; day before 129.4 (down 4%); same day last week not recorded', worse: false },
+            { label: 'Database Size', value: '2,030.1 GB', note: 'day before 2,035.7 GB (down 5.6 GB); same day last week 2,001.8 GB (up 28.3 GB)', worse: false },
+            { label: 'Database Change Log Written', value: 'Not Recorded Yet', note: 'needs two nightly readings; the first figure appears on the second morning', worse: false },
+            { label: 'Largest Change For The Worse', value: 'See Note', note: 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)', worse: true },
+        ],
+        regression: 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)',
+    };
+    const rows = costWatchRows(fixture({ cost_watch: cost }));
+    assert.equal(rows.length, 8);
+    assert.deepEqual(rows[0], ['Total Hands', '81,942', 'day before 75,732 (up 8%); same day last week 133,963 (down 39%)', false]);
+    assert.deepEqual(rows[1].slice(0, 2).concat(rows[1][3]), ['Hands With A Person', '1,413', true]);
+    assert.deepEqual(rows.at(-1), ['Largest Change For The Worse', 'See Note', 'Hands With A Person fell 26% against the same day last week (1,413 against 1,918)', true]);
+    // A failed nightly cost read is said, never hidden; a row with no value says Unknown, never blank.
+    const degraded = costWatchRows(fixture({ cost_watch: { ...cost, unavailable: 'relation "tournaments" does not exist', rows: [{ label: 'Total Hands', value: null }] } }));
+    assert.deepEqual(degraded, [['Total Hands', 'Unknown', '', false],
+        ['Cost Figures', 'Unavailable', 'The nightly cost read failed: relation "tournaments" does not exist', true]]);
+    const html = buildHtml(fixture({ cost_watch: cost }));
+    assert.match(html, />Cost Watch<\/td>/);
+    // Each label sits in the same table row as its number, and nothing is wider than the card.
+    assert.match(html, /Hands With No Person<\/td><td[^>]*><span[^>]*>80,529<\/span><div[^>]*>98\.3% of all hands;/);
+    assert.match(html, /Satellites Dealt With No Person<\/td>/);
+    assert.doesNotMatch(buildHtml(fixture()), />Cost Watch</);
+    const text = buildText(fixture({ cost_watch: cost }));
+    assert.match(text, /COST WATCH\nTotal Hands: 81,942  \(day before 75,732 \(up 8%\); same day last week 133,963 \(down 39%\)\)/);
+    assert.match(text, /Largest Change For The Worse: See Note  \(Hands With A Person fell 26%/);
+    assert.doesNotMatch(buildText(fixture()), /COST WATCH/);
+    // The email never uses an em dash, and the card adds no sideways scroll (fixed table, wrapping notes).
+    assert.doesNotMatch(costWatchRows(fixture({ cost_watch: cost })).flat().join(' '), /\u2014/);
 });
 
 // Player-felt latency (Dan 2026-11-19): fn_sp_digest_felt_latency's shape as

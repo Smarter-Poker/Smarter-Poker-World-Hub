@@ -26,7 +26,7 @@ if (req.method !== 'POST') return res.status(405).json({ success: false, error: 
   if (!auth) return; // 401/403 already sent
 
   try {
-    const { name, variant, maxSeats, smallBlind, bigBlind, minBuyIn, maxBuyIn, clubId } = req.body;
+    const { name, variant, maxSeats, smallBlind, bigBlind, minBuyIn, maxBuyIn } = req.body || {};
 
     const controller = await getController();
     const result = await controller.createTable({
@@ -37,7 +37,14 @@ if (req.method !== 'POST') return res.status(405).json({ success: false, error: 
       bigBlind: bigBlind || 2,
       minBuyIn,
       maxBuyIn,
-      clubId: clubId || null,
+      // A table made here belongs to no club. This route used to take
+      // `clubId` from the request body and pass it to createTable, which
+      // inserts into public.tables as the service role: any signed-in account
+      // could put a table into any club by naming its id, with no membership
+      // or role check (route audit WH-D2, 2026-12-10). The lobby's Create
+      // Table dialog, the only caller, never sends a club. Club tables are
+      // created in Club Arena, where the club, union and rake rules live.
+      clubId: null,
       createdBy: auth.userId, // From JWT, not request body
     });
 

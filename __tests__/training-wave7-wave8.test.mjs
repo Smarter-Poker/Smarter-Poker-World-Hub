@@ -293,10 +293,10 @@ test('3. Matrix-grounded Ask Jarvis Q&A derives answers strictly from solver mat
 
 test('4. Diagnostic bb/100 leak index and PvP Elo K=32 math are exact', () => {
   const lp = computeLeakIndexFromAnswers([
-    { game_id: 'cash-002', is_correct: true, ev_loss: 0, hero_position: 'BTN', street: 'flop' },
-    { game_id: 'cash-002', is_correct: false, ev_loss: 0.4, hero_position: 'BB', street: 'turn' },
-    { game_id: 'cash-007', is_correct: false, ev_loss: 0.6, hero_position: 'BB', street: 'turn' },
-    { game_id: 'cash-007', is_correct: true, ev_loss: 0, hero_position: 'BTN', street: 'flop' },
+    { game_id: 'cash-002', is_correct: true, ev_loss: 0, ev_loss_measured: true, solver_verified: true, hero_position: 'BTN', street: 'flop' },
+    { game_id: 'cash-002', is_correct: false, ev_loss: 0.4, ev_loss_measured: true, solver_verified: true, hero_position: 'BB', street: 'turn' },
+    { game_id: 'cash-007', is_correct: false, ev_loss: 0.6, ev_loss_measured: true, solver_verified: true, hero_position: 'BB', street: 'turn' },
+    { game_id: 'cash-007', is_correct: true, ev_loss: 0, ev_loss_measured: true, solver_verified: true, hero_position: 'BTN', street: 'flop' },
   ]);
   assert.equal(lp.totalHands, 4);
   assert.equal(lp.accuracyPct, 50);
@@ -318,7 +318,11 @@ test('5. Wave 7+8 Arena UX, Trust Drawer, Live Stakes, Colorblind, Pillar Nav, a
   assert.match(tableSrc, /data-training-verify-solve-btn="true"/);
   assert.match(tableSrc, /ArenaTrustAndJarvisDrawer/);
   assert.match(trustDrawerSrc, /data-training-trust-drawer="true"/);
-  assert.match(tableSrc, /data-training-ask-jarvis-btn="true"/);
+  assert.doesNotMatch(tableSrc, /data-training-ask-jarvis-btn=\"true\"/,
+    'reviewed result feedback must not introduce generated strategic advice');
+  assert.match(tableSrc, /showJarvis=\{false\}/);
+  assert.match(tableSrc, /showResultDetails && nodeInsights\?\.matrix/,
+    'source-backed solve evidence remains available on request');
   assert.match(tableSrc, /data-training-colorblind-toggle="true"/);
   assert.match(tableSrc, /data-training-suit-combos="true"/);
   assert.match(tableSrc, /data-live-stakes-toggle="true"/);

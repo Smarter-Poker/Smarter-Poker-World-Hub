@@ -24,7 +24,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import crypto from 'crypto';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { renderGtoPanelSingleflight } from '../../../src/lib/trivia/gtoRenderSingleflight.mjs';
 import { sanitizeSolverAnalysis } from '../../../src/lib/trivia/strategyContextPolicy.mjs';
@@ -103,6 +103,13 @@ export default async function handler(req, res) {
           const { user, error: authErr } = await getServerUserWithFallback(req, getSupabase());
           if (authErr || !user) return res.status(401).json({ success: false, error: 'Authentication required' });
           authenticatedUserId = user.id;
+          // [2026-12-10, W1-E] A cache miss is a billed image generation, and a
+          // player can open sessions on many distinct questions. The limiter
+          // above is in-memory per instance; this durable per-account cap is
+          // what bounds the spend. Generous, so cached reads are unaffected in
+          // normal play.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `gto-panel-image-model:min:${user.id}`, max: 20, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `gto-panel-image-model:day:${user.id}`, max: 200, windowSeconds: 86400 }))) return;
       }
 
       try {
@@ -429,6 +436,7 @@ async function uploadToStorage(cacheKey, buffer) {
         .from('gto-panels')
         .upload(`${cacheKey}.png`, buffer, {
             contentType: 'image/png',
+            cacheControl: '31536000',
             upsert: true,
         });
 

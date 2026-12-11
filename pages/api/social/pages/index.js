@@ -9,7 +9,7 @@
  * DELETE /api/social/pages?id=<id>    - Delete page
  */
 import { createClient } from '../../../../src/lib/supabaseServerClient';
-import { requireAuth } from '../../../../src/lib/auth-middleware';
+import { requireAuth, optionalAuth } from '../../../../src/lib/auth-middleware';
 import { formatSlug, validateSlug } from './check-slug';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
@@ -30,6 +30,156 @@ function getSupabase() {
         _supabase = createClient(supabaseUrl, supabaseServiceKey);
     }
     return _supabase;
+}
+
+// ── What a page owner may edit (security review F6.3, 2026-12-08) ───────────
+// PUT used to spread the whole request body into the row with the service
+// role, so an owner could send is_verified, follower_count, page_type or
+// linked_* and mark their own page verified or attach it to a real venue or
+// to someone else's club. Code that reads the link then treats the page as
+// that venue's or club's page, and the venue sync below writes the page's
+// name, phone and address onto the linked venue. Only the columns named here
+// are ever written from a request. Verification, counts, page type and every
+// link are set by their own server-owned flows.
+const OWNER_EDITABLE_COLUMNS = Object.freeze([
+    'name', 'description', 'category', 'avatar_url', 'cover_url', 'website',
+    'contact_email', 'phone', 'location_city', 'location_state', 'is_public',
+    'allow_member_posts', 'require_post_approval', 'metadata', 'slug',
+]);
+// Keys inside `metadata` that other code reads as a link or as trust.
+// A request can neither set nor clear them; the stored value always wins.
+const SERVER_OWNED_METADATA_KEYS = Object.freeze([
+    'linked_venue_id', 'linked_entity_type', 'linked_entity_id', 'referral_code',
+    'is_verified', 'verified', 'page_type', 'owner_id', 'follower_count',
+]);
+
+function ownerEditableUpdates(body) {
+    const updates = {};
+    for (const column of OWNER_EDITABLE_COLUMNS) {
+        if (Object.prototype.hasOwnProperty.call(body || {}, column)) updates[column] = body[column];
+    }
+    return updates;
+}
+
+function isPlainObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Request metadata with every server-owned key taken from the stored row. */
+function metadataKeepingServerKeys(requested, stored) {
+    const out = { ...(isPlainObject(requested) ? requested : {}) };
+    for (const key of SERVER_OWNED_METADATA_KEYS) {
+        delete out[key];
+        if (isPlainObject(stored) && Object.prototype.hasOwnProperty.call(stored, key)) out[key] = stored[key];
+    }
+    return out;
+}
+
+/**
+ * True only when the caller demonstrably manages the venue: an active
+ * venue_managers grant, or an active Commander owner, manager or admin of it.
+ * A failed read is "could not tell" and answers false.
+ */
+async function callerManagesVenue(db, userId, venueId) {
+    const venue = String(venueId ?? '').trim();
+    if (!userId || !/^[0-9]{1,12}$|^[0-9a-f-]{36}$/i.test(venue)) return false;
+    try {
+        if (/^[0-9]+$/.test(venue)) {
+            const { data: grant, error } = await db.from('venue_managers')
+                .select('id').eq('venue_id', Number(venue)).eq('user_id', userId).eq('is_active', true)
+                .limit(1).maybeSingle();
+            if (!error && grant) return true;
+        }
+        const { data: staff, error: staffError } = await db.from('commander_staff')
+            .select('id, role, user_id, linked_user_id')
+            .eq('venue_id', venue).eq('is_active', true)
+            .in('role', ['owner', 'manager', 'admin'])
+            .or(`user_id.eq.${userId},linked_user_id.eq.${userId}`)
+            .limit(1);
+        if (staffError) return false;
+        return Array.isArray(staff) && staff.length > 0;
+    } catch (_err) {
+        return false;
+    }
+}
+
+// ── What a stranger may read (2026-12-09) ──────────────────────────────────
+// GET is anonymous. It returned whole rows (select '*'), so anyone could read
+// which account owns a page (owner_id, the owner profile's id, and an
+// owner_id some pages carry inside metadata), and `?owner_id=<any id>` with
+// no sign-in returned that account's non-public and home-game pages, the
+// pages of every club it belongs to and its per-identity unread counts.
+// The owner view is now decided from the verified bearer token, never from
+// the query, and a non-owner gets the page without its owner's account id.
+function viewOfPage(row, viewerId) {
+    if (!row || typeof row !== 'object') return row;
+    const isOwner = Boolean(viewerId) && row.owner_id === viewerId;
+    if (isOwner) return { ...row, viewer_is_owner: true };
+    const { owner_id: _ownerId, ...rest } = row;
+    const out = { ...rest, viewer_is_owner: false };
+    if (isPlainObject(out.metadata) && Object.prototype.hasOwnProperty.call(out.metadata, 'owner_id')) {
+        const { owner_id: _metaOwner, ...metadata } = out.metadata;
+        out.metadata = metadata;
+    }
+    if (isPlainObject(out.owner)) {
+        const { id: _profileId, ...owner } = out.owner;
+        out.owner = owner;
+    }
+    return out;
+}
+
+// ── Who may read a page that is not public (2026-12-10) ────────────────────
+// "Public Page" off means the page is not to be found or viewed by strangers.
+// The list already honoured that; the single-page reads by id, by slug and by
+// linked venue did not, and handed the whole row to anyone who had the id.
+// A non-public page is now read only by the people who already reach it
+// through their own identity list: its owner, an active member of the club it
+// is linked to, and the staff of the venue it is linked to. The viewer is the
+// verified bearer token. A read that fails answers "no".
+async function viewerMaySeePrivatePage(db, viewerId, page) {
+    if (!viewerId || !page) return false;
+    if (page.owner_id && page.owner_id === viewerId) return true;
+    try {
+        if (page.linked_entity_type === 'club' && page.linked_entity_id) {
+            const { data: member, error } = await db.from('club_members')
+                .select('club_id').eq('club_id', page.linked_entity_id).eq('user_id', viewerId)
+                .eq('status', 'active').limit(1);
+            if (!error && Array.isArray(member) && member.length > 0) return true;
+        }
+        const venue = String(page.linked_venue_id ?? '').trim();
+        if (/^[0-9]{1,12}$|^[0-9a-f-]{36}$/i.test(venue)) {
+            if (/^[0-9]+$/.test(venue)) {
+                const { data: grant, error } = await db.from('venue_managers')
+                    .select('id').eq('venue_id', Number(venue)).eq('user_id', viewerId).eq('is_active', true)
+                    .limit(1);
+                if (!error && Array.isArray(grant) && grant.length > 0) return true;
+            }
+            const { data: staff, error: staffError } = await db.from('commander_staff')
+                .select('id').eq('venue_id', venue).eq('is_active', true)
+                .or(`user_id.eq.${viewerId},linked_user_id.eq.${viewerId}`)
+                .limit(1);
+            if (!staffError && Array.isArray(staff) && staff.length > 0) return true;
+        }
+    } catch (_err) {
+        return false;
+    }
+    return false;
+}
+
+/** True when this viewer may be handed the page row. */
+async function pageIsReadableBy(db, viewerId, page) {
+    if (page?.is_public !== false) return true;
+    return viewerMaySeePrivatePage(db, viewerId, page);
+}
+
+/** The verified caller, or null. A token that cannot be checked is no caller. */
+async function verifiedViewerId(req, db) {
+    try {
+        const user = await optionalAuth(req, db);
+        return user?.id || null;
+    } catch (_err) {
+        return null;
+    }
 }
 
 function generateSlug(name) {
@@ -73,9 +223,29 @@ export default async function handler(req, res) {
           const rawSearch = safeP(req.query.search);
           // Sanitize: strip LIKE wildcards, cap at 200 chars
           const search = rawSearch ? rawSearch.slice(0, 200).replace(/[%_\\]/g, (c) => '\\' + c) : null;
-          const user_id = safeP(req.query.user_id);
           const followed_only = safeP(req.query.followed_only);
           const linked_venue_id = safeP(req.query.linked_venue_id);
+          // These ids are written into filter text below. Anything that is not
+          // an id is refused rather than passed through (security review F6.9).
+          const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if (owner_id && !ID_RE.test(owner_id)) {
+              return res.status(400).json({ success: false, error: 'Invalid id' });
+          }
+          if (linked_venue_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(linked_venue_id))) {
+              return res.status(400).json({ success: false, error: 'Invalid venue id' });
+          }
+          // Who is asking comes from the token alone. `owner_id` in the query
+          // only selects whose pages to list; it unlocks the owner's view
+          // (private and home-game pages, memberships, unread counts) only
+          // when it is the verified caller.
+          const viewerId = await verifiedViewerId(req, getSupabase());
+          const ownerView = Boolean(owner_id) && viewerId === owner_id;
+          // Whose follows are reported (is_following, followed_only) is the
+          // verified caller as well. It used to be `?user_id=<any account>`,
+          // so anyone could ask whether a given account follows a given page,
+          // or list every page that account follows. The query value is no
+          // longer read at all.
+          const user_id = viewerId || '';
           const includeLive = safeP(req.query.include_live) !== 'false';
           if (includeLive) {
               res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -119,6 +289,11 @@ export default async function handler(req, res) {
                   .maybeSingle();
 
               if (error || !data) return res.status(404).json({ success: false, error: 'Page not found' });
+              // A page that is not public answers exactly like a page that
+              // does not exist, unless the verified viewer may see it.
+              if (!(await pageIsReadableBy(getSupabase(), viewerId, data))) {
+                  return res.status(404).json({ success: false, error: 'Page not found' });
+              }
 
               // Get owner profile
               let owner = null;
@@ -151,7 +326,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following, live_summary }
+                  data: viewOfPage({ ...data, owner, is_following, live_summary }, viewerId)
               });
           }
 
@@ -181,6 +356,12 @@ export default async function handler(req, res) {
                           new_slug: historyEntry.new_slug,
                       });
                   }
+                  return res.status(404).json({ success: false, error: 'Page not found' });
+              }
+
+              // A page that is not public answers exactly like a page that
+              // does not exist, unless the verified viewer may see it.
+              if (!(await pageIsReadableBy(getSupabase(), viewerId, data))) {
                   return res.status(404).json({ success: false, error: 'Page not found' });
               }
 
@@ -221,7 +402,7 @@ export default async function handler(req, res) {
 
               return res.status(200).json({
                   success: true,
-                  data: { ...data, owner, is_following, live_summary }
+                  data: viewOfPage({ ...data, owner, is_following, live_summary }, viewerId)
               });
           }
 
@@ -237,12 +418,23 @@ export default async function handler(req, res) {
                   console.warn('[SocialPages] linked_venue_id query error:', error);
                   return res.status(500).json({ success: false, error: 'Database query failed' });
               }
-              let rows = data || [];
+              // A non-public page is handed whole only to a viewer who may see
+              // it. Anyone else gets the fact that the venue has a page and
+              // nothing about it: the Commander app (another repository) asks
+              // this without a token to decide whether to offer "create your
+              // club page", and must keep getting a yes.
+              const readable = [];
+              for (const row of (data || [])) {
+                  readable.push(await pageIsReadableBy(getSupabase(), viewerId, row));
+              }
+              let rows = (data || []).filter((_row, i) => readable[i]).map((p) => viewOfPage(p, viewerId));
               if (includeLive && rows.length > 0) {
                   const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), rows);
                   rows = rows.map(p => ({ ...p, live_summary: snapMap.get(String(p.id)) || null }));
               }
-              return res.status(200).json({ success: true, data: rows });
+              const withheld = (data || []).filter((_row, i) => !readable[i])
+                  .map((p) => ({ id: p.id, is_public: false, restricted: true, viewer_is_owner: false }));
+              return res.status(200).json({ success: true, data: [...rows, ...withheld] });
           }
 
           // List pages with filters (count:exact so `total` paginates —
@@ -253,13 +445,14 @@ export default async function handler(req, res) {
 
           const include_memberships = safeP(req.query.include_memberships) === 'true';
 
-          // Phase 15: exclude home games from generic directory, except for owner
-          if (!owner_id) {
+          // Phase 15: exclude home games from generic directory, except for
+          // the verified owner listing their own pages.
+          if (!ownerView) {
               query = query.neq('page_type', 'home_game');
           }
 
-          // Only filter by is_public when NOT fetching own pages
-          if (!owner_id) query = query.eq('is_public', true);
+          // Non-public pages only in the verified owner's own listing.
+          if (!ownerView) query = query.eq('is_public', true);
 
           // If the caller explicitly passes page_type, honor it BUT the
           // neq('home_game') above still applies. page_type='home_game' will
@@ -268,7 +461,7 @@ export default async function handler(req, res) {
           if (page_type) query = query.eq('page_type', page_type);
           
           if (owner_id) {
-              if (include_memberships) {
+              if (include_memberships && ownerView) {
                   // Advanced Identity Lookup: find pages user owns OR is a member of (as player, agent, etc)
                   try {
                       // 1. Get clubs where user is an active member
@@ -298,7 +491,10 @@ export default async function handler(req, res) {
           if (category && category !== 'all') query = query.eq('category', category);
           if (search) query = query.ilike('name', `%${search}%`);
 
-          // If followed_only, join with followers
+          // If followed_only, join with followers. Nobody verified follows nothing.
+          if (followed_only === 'true' && !user_id) {
+              return res.status(200).json({ success: true, data: [], total: 0 });
+          }
           if (followed_only === 'true' && user_id) {
               const { data: followedIds } = await getSupabase()
                   .from('social_page_followers')
@@ -339,7 +535,7 @@ export default async function handler(req, res) {
           });
 
           // Fetch unread counts if fetching own identities
-          if (owner_id && include_memberships && enriched.length > 0) {
+          if (ownerView && include_memberships && enriched.length > 0) {
               try {
                   const { data: unreadCounts } = await getSupabase().rpc('fn_get_all_identity_unread_counts', {
                       p_user_id: owner_id
@@ -378,6 +574,7 @@ export default async function handler(req, res) {
           }
 
           enriched = enriched.filter((p) => !isSyntheticTestClub(p));
+          enriched = enriched.map((p) => viewOfPage(p, viewerId));
 
           if (includeLive && enriched.length > 0) {
               const snapMap = await fetchLiveSnapshotsForPages(getSupabase(), enriched);
@@ -466,6 +663,17 @@ export default async function handler(req, res) {
           }
           const referralCode = slug.substring(0, 20) + '-' + Math.random().toString(36).substring(2, 6);
 
+          // A page may be created already linked to a venue only by someone
+          // who manages that venue. The link makes the page the venue's page
+          // and lets later edits sync onto the venue's own listing.
+          let authorizedVenueId = null;
+          if (linked_venue_id !== undefined && linked_venue_id !== null && String(linked_venue_id).trim() !== '') {
+              if (!(await callerManagesVenue(getSupabase(), owner_id, linked_venue_id))) {
+                  return res.status(403).json({ success: false, error: 'Not Authorized To Link This Venue', code: 'VENUE_LINK_NOT_AUTHORIZED' });
+              }
+              authorizedVenueId = String(linked_venue_id).trim();
+          }
+
           const { data, error } = await getSupabase()
               .from('social_pages')
               .insert({
@@ -482,11 +690,11 @@ export default async function handler(req, res) {
                   phone,
                   location_city,
                   location_state,
-                  linked_venue_id,
+                  linked_venue_id: authorizedVenueId,
                   is_public: is_public !== false,
                   allow_member_posts: allow_member_posts !== false,
                   require_post_approval: require_post_approval || false,
-                  metadata: { ...(metadata || {}), referral_code: referralCode }
+                  metadata: { ...metadataKeepingServerKeys(metadata, null), referral_code: referralCode }
               })
               .select()
               .maybeSingle();
@@ -543,12 +751,15 @@ export default async function handler(req, res) {
           const authUser = await requireAuth(req, res);
           if (!authUser) return;
 
-          const { id, ...updates } = req.body;
+          const body = isPlainObject(req.body) ? req.body : {};
+          const id = body.id;
           const owner_id = authUser.id;
-          // Security: never allow client to modify owner
-          delete updates.owner_id;
+          // Only the owner-editable columns are read from the request. The
+          // owner, verification, counts, page type and every link are never
+          // taken from it (see OWNER_EDITABLE_COLUMNS).
+          const updates = ownerEditableUpdates(body);
 
-          if (!id) {
+          if (!id || typeof id !== 'string') {
               return res.status(400).json({ success: false, error: 'id is required' });
           }
 
@@ -563,9 +774,16 @@ export default async function handler(req, res) {
               return res.status(403).json({ success: false, error: 'Not authorized' });
           }
 
+          if (updates.metadata !== undefined) {
+              if (updates.metadata !== null && !isPlainObject(updates.metadata)) {
+                  return res.status(400).json({ success: false, error: 'metadata must be an object' });
+              }
+              updates.metadata = metadataKeepingServerKeys(updates.metadata, existing.metadata);
+          }
+
           // Validate custom slug if being updated
           if (updates.slug !== undefined) {
-              if (updates.slug && updates.slug.trim()) {
+              if (typeof updates.slug === 'string' && updates.slug.trim()) {
                   updates.slug = formatSlug(updates.slug);
                   const validation = validateSlug(updates.slug);
                   if (!validation.valid) {
@@ -666,7 +884,10 @@ export default async function handler(req, res) {
           }
 
           // ── Venue Auto-Sync: push Club Page changes back to poker_venues ──
-          if (data.linked_venue_id) {
+          // The venue's own listing is written only when the caller manages
+          // that venue. Owning a page that carries a link is not enough: links
+          // written before 2026-12-08 could be set by the page owner.
+          if (data.linked_venue_id && await callerManagesVenue(getSupabase(), owner_id, data.linked_venue_id)) {
               const venueUpdates = {};
               if (updates.name && updates.name !== existing.name) venueUpdates.name = updates.name;
               if (updates.phone !== undefined) venueUpdates.phone = updates.phone;

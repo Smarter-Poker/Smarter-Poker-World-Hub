@@ -31,6 +31,16 @@ const FEATURES_FAQS = [
 
 export const ALL_FEATURES = [
   {
+    slug: 'poker-academy',
+    title: 'Zero-To-Hero Poker Academy & Playable Felt Lab',
+    badge: '100% Free 100-Lesson Course',
+    description: 'One-Of-A-Kind 30-Day Interactive Poker Academy Featuring 5 Phases, 20 Courses, 100 Micro-Lessons, 10 Skill Labs, The Felt Lab Playable 6-Max Coaching Table, 120+ Bilingual English/Spanish Terms, And A Verifiable Diploma.',
+    href: '/hub/poker-academy',
+    appHref: '/hub/poker-academy',
+    mdHref: '/hub/poker-academy.md',
+    competitors: 'Only Always-Free Interactive Poker Course With A Playable 6-Max Coaching Table Online',
+  },
+  {
     slug: 'bankroll-tax-tracker',
     title: 'Poker Bankroll & Form W-2G Tax Ledger',
     badge: 'Free Session Ledger',

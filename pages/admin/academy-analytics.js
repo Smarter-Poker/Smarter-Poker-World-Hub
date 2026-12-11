@@ -2,7 +2,9 @@
  * /admin/academy-analytics - Poker Academy Operator Analytics Console
  * ===========================================================================
  * Displays zero-PII Poker Academy funnel telemetry, Phase 1-5 drop-off,
- * top courses, interactive lab breakdowns, and recent signed Friend Duels.
+ * top courses, interactive lab breakdowns, and recent signed Friend Duels,
+ * plus the owner learning report: where learners stop (lesson by lesson in
+ * curriculum order) and the most-missed graded questions of the current bank.
  * ===========================================================================
  */
 
@@ -11,16 +13,9 @@ import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { countLabel } from '../../src/lib/format/countLabel.mjs';
+import { authedFetch, getAccessToken } from '../../src/lib/authUtils';
 
 const DAY_RANGES = [7, 30, 90];
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch {
-    return null;
-  }
-}
 
 function formatDateTime(iso) {
   if (!iso) return '-';
@@ -53,7 +48,7 @@ export default function AdminAcademyAnalyticsPage() {
   const [error, setError] = useState(null);
 
   const loadAnalytics = useCallback(async (selectedDays) => {
-    const token = readLocalAccessToken();
+    const token = getAccessToken();
     if (!token) {
       setAuthRequired(true);
       setLoading(false);
@@ -67,9 +62,9 @@ export default function AdminAcademyAnalyticsPage() {
     setError(null);
 
     try {
-      const res = await fetch(`/api/admin/academy-analytics?days=${encodeURIComponent(selectedDays)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await authedFetch(
+        `/api/admin/academy-analytics?days=${encodeURIComponent(selectedDays)}`
+      );
 
       if (res.status === 401) {
         setAuthRequired(true);
@@ -123,6 +118,24 @@ export default function AdminAcademyAnalyticsPage() {
   const topLabs = Array.isArray(data?.topLabs) ? data.topLabs : [];
   const recentDuels = Array.isArray(data?.recentDuels) ? data.recentDuels : [];
   const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+  const learningReport = data?.learningReport || null;
+  const lessonFunnel = Array.isArray(learningReport?.lessonFunnel) ? learningReport.lessonFunnel : [];
+  const missed = learningReport?.missedQuestions || null;
+  const missedQuestions = Array.isArray(missed?.questions) ? missed.questions : [];
+  const signupFunnel = Array.isArray(data?.funnel?.steps) ? data.funnel.steps : [];
+  const wrongAnswers = data?.confusingPages?.wrongAnswers || null;
+  const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
+  const stopReport = data?.confusingPages?.stops || null;
+  const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
+  const entryVariants = Array.isArray(data?.entryExperiment?.variants) ? data.entryExperiment.variants : [];
+  const topQuestions = data?.confusingPages?.topQuestions || null;
+  const topQuestionPages = Array.isArray(topQuestions?.pages) ? topQuestions.pages : [];
+  const graduateSteps = Array.isArray(data?.graduateFunnel?.steps) ? data.graduateFunnel.steps : [];
+  const course1 = data?.course1Summary || null;
+  const biggestStops = lessonFunnel
+    .filter((row) => row.dropOffPct != null && row.stoppedAfter > 0)
+    .sort((a, b) => b.stoppedAfter - a.stoppedAfter || b.dropOffPct - a.dropOffPct)
+    .slice(0, 3);
 
   return (
     <>
@@ -163,6 +176,7 @@ export default function AdminAcademyAnalyticsPage() {
                   <button
                     key={option}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setDays(option)}
                     style={active ? S.rangeBtnActive : S.rangeBtn}
                   >
@@ -278,6 +292,388 @@ export default function AdminAcademyAnalyticsPage() {
               </div>
             </section>
 
+            {/* Signup To Graduate Funnel */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Signup To Graduate Funnel">
+              <h2 style={S.h2}>Signup To Graduate Funnel ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Accounts Created In This Range, Followed To Today. Chapters Count A Passed Chapter Quiz; Course 1 Counts Graduation;
+                Course 2 Counts Any Saved Course 2 Lesson And A Passed Course 2 Final. Step Is This Row Over The Row Above.
+              </p>
+              {signupFunnel.length === 0 ? (
+                <p style={S.emptyText}>The Signup Funnel Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Signup To Graduate Funnel Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Step</th>
+                        <th style={S.thRight}>Learners</th>
+                        <th style={S.thRight}>Step</th>
+                        <th style={S.thRight}>Of Signups</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {signupFunnel.map((step) => (
+                        <tr key={step.key} data-funnel-step={step.key}>
+                          <td style={S.td}><div style={S.cellPrimary}>{step.label}</div></td>
+                          <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
+                          <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Academy Entry First-Screen A/B Test */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Academy Entry A/B Test">
+              <h2 style={S.h2}>Academy Entry A/B Test ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Visitors With No Lesson Progress See One Of Two First Screens, Kept Per Browser. Lesson Names The First Lesson;
+                Promise Describes The Free Course. Start Rate Is Visitors Who Pressed Start Over Visitors Shown That Screen, Once Each.
+                Paid Means The First Visit Came From A Paid Campaign.
+              </p>
+              {entryVariants.length === 0 ? (
+                <p style={S.emptyText}>The Entry Test Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Academy Entry A/B Test Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Screen</th>
+                        <th style={S.thRight}>Shown</th>
+                        <th style={S.thRight}>Started</th>
+                        <th style={S.thRight}>Start Rate</th>
+                        <th style={S.thRight}>Organic</th>
+                        <th style={S.thRight}>Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entryVariants.map((row) => (
+                        <tr key={row.variant} data-entry-variant={row.variant}>
+                          <td style={S.td}><div style={S.cellPrimary}>{row.name}</div><div style={S.cellSub}>Variant {row.variant.toUpperCase()}</div></td>
+                          <td style={S.tdRight}>{Number(row.exposures).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.starts).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, fontWeight: 800 }}>{row.startRatePct}%</td>
+                          <td style={S.tdRight}>{row.organic.starts}/{row.organic.exposures} ({row.organic.startRatePct}%)</td>
+                          <td style={S.tdRight}>{row.paid.starts}/{row.paid.exposures} ({row.paid.startRatePct}%)</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Graduate Funnel: Take Your First Seat */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Graduate First Seat Funnel">
+              <h2 style={S.h2}>Graduate Funnel: Take Your First Seat</h2>
+              <p style={S.sectionNote}>
+                All Course 1 Graduates To Date. Saw And Pressed Count Browsers That Showed Or Pressed The First Seat Card, Once Each,
+                From Anonymous Telemetry. Seated Counts Graduates With A Club Arena Seat Taken After Graduating, And 20 Hands Counts
+                Graduates Dealt Into 20 Hands Since Graduating, Read From The Shared Club Arena Tables.
+                {data?.graduateFunnel?.sampled ? ` Seats And Hands Follow The ${Number(data.graduateFunnel.followed).toLocaleString('en-US')} Most Recent Graduates.` : ''}
+              </p>
+              {graduateSteps.length === 0 ? (
+                <p style={S.emptyText}>The Graduate Funnel Could Not Be Loaded.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Graduate First Seat Funnel Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Step</th>
+                        <th style={S.thRight}>Count</th>
+                        <th style={S.thRight}>Step</th>
+                        <th style={S.thRight}>Of Graduates</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {graduateSteps.map((step) => (
+                        <tr key={step.key} data-graduate-step={step.key}>
+                          <td style={S.td}><div style={S.cellPrimary}>{step.label}</div><div style={S.cellSub}>{step.unit}</div></td>
+                          <td style={S.tdRight}>{Number(step.count).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{step.order === 1 ? '-' : `${step.stepConversionPct}%`}</td>
+                          <td style={S.tdRight}>{step.overallConversionPct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Course 1 Completion And Drop-Off */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Course 1 Completion And Drop-Off">
+              <h2 style={S.h2}>Course 1 Completion And Drop-Off</h2>
+              <p style={S.sectionNote}>
+                All Learners To Date, Across Every Course 1 Lesson. Lost Counts Learners Who Stalled Inside A Lesson Or Finished It
+                And Never Opened The Next One.
+              </p>
+              {!course1 ? (
+                <p style={S.emptyText}>The Course 1 Summary Could Not Be Loaded.</p>
+              ) : (
+                <div style={S.kpiGrid} data-course1-summary="">
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Started Lesson 1</div>
+                    <div style={S.statValue}>{Number(course1.startedFirst).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{countLabel(course1.lessons, 'Lesson')} In Course 1</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Completed The Last Lesson</div>
+                    <div style={S.statValue}>{Number(course1.completedLast).toLocaleString('en-US')}</div>
+                    <div style={S.statSub}>{course1.throughPct}% Of Lesson 1 Starters</div>
+                  </div>
+                  <div className={consoleStyles.metric} style={S.statCard}>
+                    <div style={S.statLabel}>Lesson Completion</div>
+                    <div style={S.statValue}>{course1.lessonCompletionPct}%</div>
+                    <div style={S.statSub}>Completed Over Reached, Every Lesson</div>
+                  </div>
+                  {course1.biggestLosses.map((row) => (
+                    <div key={row.lessonId} className={consoleStyles.metric} style={S.statCard}>
+                      <div style={S.statLabel}>Lesson {row.order} Loses</div>
+                      <div style={{ ...S.statValue, color: '#F87171' }}>{countLabel(row.lost, 'Learner')}</div>
+                      <div style={S.statSub}>{row.title} · {row.lostPct}% Of Those Who Reached It</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Most Confusing Pages: First-Answer Wrong Rate */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most Confusing Pages By Wrong Answers">
+              <h2 style={S.h2}>Most Confusing Pages: Wrong Answers ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                The First Answer To Each Reader Page Question Or Activity, From Anonymous Reader Telemetry. A Page Needs
+                {' '}{countLabel(wrongAnswers?.minAnswers || 10, 'Answer')} Before It Is Ranked
+                {wrongAnswers?.belowSampleCount > 0 ? `; ${countLabel(wrongAnswers.belowSampleCount, 'Page')} Below That Are Left Out` : ''}.
+              </p>
+              {wrongAnswerPages.length === 0 ? (
+                <p style={S.emptyText}>No Reader Page Has Enough Answers In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most Confusing Pages By Wrong Answers Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page</th>
+                        <th style={S.thRight}>Views</th>
+                        <th style={S.thRight}>Answers</th>
+                        <th style={S.thRight}>Wrong First Try</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {wrongAnswerPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{row.lessonTitle} · Page {row.page}{row.pageCount ? ` Of ${row.pageCount}` : ''}</div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.views).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.answers).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#FCA5A5', fontWeight: 800 }}>{row.wrongRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Most Confusing Pages: Where Learners Stop And Do Not Return */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most Confusing Pages By Stops">
+              <h2 style={S.h2}>Most Confusing Pages: Last Page Before Leaving</h2>
+              <p style={S.sectionNote}>
+                All Learners To Date. A Learner Whose Latest Lesson Record Is {countLabel(stopReport?.stopAfterDays || 7, 'Day')} Old Or More
+                Has Stopped On That Page; Learners Who Finished That Course Are Not Counted. Rate Is Stops Over Learners Who Reached The Page,
+                With At Least {countLabel(stopReport?.minReached || 5, 'Learner')} Reaching It.
+                {stopReport ? ` ${countLabel(stopReport.stoppedLearners, 'Learner')} Stopped Of ${countLabel(stopReport.learnersWithProgress, 'Learner')} With Progress.` : ''}
+              </p>
+              {stopPages.length === 0 ? (
+                <p style={S.emptyText}>No Reader Page Has Enough Learners To Rank Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most Confusing Pages By Stops Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page</th>
+                        <th style={S.thRight}>Reached</th>
+                        <th style={S.thRight}>Stopped</th>
+                        <th style={S.thRight}>Stop Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stopPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>
+                              {row.lessonTitle} · {row.endOfLesson ? 'After The Last Page' : `Page ${row.page}${row.pageCount ? ` Of ${row.pageCount}` : ''}`}
+                            </div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
+                          <td style={S.tdRight}>{Number(row.stopped).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#F87171', fontWeight: 800 }}>{row.stopRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Top Questions By Page: what learners ask through Ask About This Page */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Top Questions By Page">
+              <h2 style={S.h2}>Top Questions By Page ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                What Learners Asked Through Ask About This Page, Ranked By Reader Page. No Personal Data Is Kept: No Account,
+                Email Or Address, And Emails, Phone Numbers And Links Are Removed From The Text Before It Is Stored.
+                {topQuestions ? ` ${countLabel(topQuestions.totalQuestions || 0, 'Question')} On ${countLabel(topQuestions.pageCount || 0, 'Page')}.` : ''}
+              </p>
+              {topQuestionPages.length === 0 ? (
+                <p style={S.emptyText}>No Questions Have Been Asked In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Top Questions By Page Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page And Most Asked Questions</th>
+                        <th style={S.thRight}>Asked</th>
+                        <th style={S.thRight}>Not Answered</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topQuestionPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{row.lessonTitle} · Page {row.page}{row.pageCount ? ` Of ${row.pageCount}` : ''}</div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                            <ol style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                              {(row.questions || []).map((q) => (
+                                <li key={q.text} style={S.cellSub}>
+                                  <span data-user-content="true">{q.text}</span>
+                                  {` · ${countLabel(q.count, 'Time')}`}{q.unanswered > 0 ? ` · ${q.unanswered} Not Answered` : ''}
+                                </li>
+                              ))}
+                            </ol>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.asked).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: row.unanswered > 0 ? '#FCA5A5' : undefined, fontWeight: 800 }}>
+                            {Number(row.unanswered).toLocaleString('en-US')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Owner Learning Report: Where Learners Stop */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Where Learners Stop">
+              <h2 style={S.h2}>Where Learners Stop</h2>
+              <p style={S.sectionNote}>
+                Every Lesson In Course Order. Reached And Completed Count Learners With A Saved Lesson Record (All Time).
+                Stopped After Counts Learners Who Completed The Lesson But Never Opened The Next One.
+                {learningReport?.sampled ? ' Counts Come From A Capped Sample.' : ''}
+              </p>
+              {!learningReport ? (
+                <p style={S.emptyText}>The Learning Report Could Not Be Loaded.</p>
+              ) : (
+                <>
+                  {biggestStops.length > 0 && (
+                    <div style={S.kpiGrid}>
+                      {biggestStops.map((row) => (
+                        <div key={row.lessonId} className={consoleStyles.metric} style={S.statCard}>
+                          <div style={S.statLabel}>Lesson {row.order} Stop</div>
+                          <div style={{ ...S.statValue, color: '#F87171' }}>{row.dropOffPct}%</div>
+                          <div style={S.statSub}>
+                            {row.title} · {countLabel(row.stoppedAfter, 'Learner')} Stopped
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable, marginTop: 12 }} tabIndex={0} role="region" aria-label="Lesson By Lesson Funnel Table">
+                    <table style={S.table}>
+                      <thead>
+                        <tr>
+                          <th style={S.thRight}>No.</th>
+                          <th style={S.th}>Lesson</th>
+                          <th style={S.thRight}>Reached</th>
+                          <th style={S.thRight}>Completed</th>
+                          <th style={S.thRight}>Stopped After</th>
+                          <th style={S.thRight}>Drop-Off</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lessonFunnel.map((row) => (
+                          <tr key={row.lessonId}>
+                            <td style={S.tdRight}>{row.order}</td>
+                            <td style={S.td}>
+                              <div style={S.cellPrimary}>{row.title}</div>
+                              <div style={S.cellSub}>{row.courseTitle}</div>
+                            </td>
+                            <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>
+                              {Number(row.completed).toLocaleString('en-US')} ({row.completionPct}%)
+                            </td>
+                            <td style={S.tdRight}>{row.dropOffPct == null ? '-' : Number(row.stoppedAfter).toLocaleString('en-US')}</td>
+                            <td style={S.tdRight}>{row.dropOffPct == null ? '-' : `${row.dropOffPct}%`}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </section>
+
+            {/* Owner Learning Report: Most-Missed Graded Questions */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Most-Missed Graded Questions">
+              <h2 style={S.h2}>Most-Missed Graded Questions ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                Current Question Bank Only, Warm-Ups Excluded. A Question Needs {countLabel(missed?.minAnswers || 5, 'Answer')} Before It Is Ranked.
+                {missed?.staleAnswersExcluded > 0
+                  ? ` ${countLabel(missed.staleAnswersExcluded, 'Answer')} To Older Question Versions Left Out.`
+                  : ''}
+              </p>
+              {missedQuestions.length === 0 ? (
+                <p style={S.emptyText}>No Graded Question Has Enough Answers In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Most-Missed Graded Questions Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Question</th>
+                        <th style={S.th}>Review Lesson</th>
+                        <th style={S.thRight}>Answers</th>
+                        <th style={S.thRight}>Miss Rate</th>
+                        <th style={S.thRight}>In Vault</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {missedQuestions.map((q) => (
+                        <tr key={q.questionId}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{q.prompt}</div>
+                            <div style={S.cellSub}><code>{q.questionId}</code></div>
+                          </td>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{q.reviewLessonTitle || '-'}</div>
+                            <div style={S.cellSub}>{q.reviewLessonId || ''}</div>
+                          </td>
+                          <td style={S.tdRight}>{Number(q.attempts).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: '#FCA5A5', fontWeight: 800 }}>{q.missRatePct}%</td>
+                          <td style={S.tdRight}>{Number(q.openVaultCards).toLocaleString('en-US')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
             {/* Phase 1-5 Funnel Drop-Off */}
             <section className={consoleStyles.panel} style={S.section} aria-label="Phase 1 To 5 Funnel Drop-Off">
               <h2 style={S.h2}>Phase 1-5 Funnel Drop-Off</h2>
@@ -311,7 +707,7 @@ export default function AdminAcademyAnalyticsPage() {
                 {topCourses.length === 0 ? (
                   <p style={S.emptyText}>No Course Funnel Events Recorded In This Range.</p>
                 ) : (
-                  <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Top Courses Table">
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Top Courses Table">
                     <table style={S.table}>
                       <thead>
                         <tr>
@@ -346,7 +742,7 @@ export default function AdminAcademyAnalyticsPage() {
                 {topLabs.length === 0 ? (
                   <p style={S.emptyText}>No Interactive Lab Runs Recorded In This Range.</p>
                 ) : (
-                  <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Interactive Lab Breakdown Table">
+                  <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Interactive Lab Breakdown Table">
                     <table style={S.table}>
                       <thead>
                         <tr>
@@ -380,7 +776,7 @@ export default function AdminAcademyAnalyticsPage() {
               {recentDuels.length === 0 ? (
                 <p style={S.emptyText}>No Signed Friend Duels Created Yet.</p>
               ) : (
-                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Recent Signed Friend Duels Table">
+                <div className={consoleStyles.tableWell} style={S.tableWrap} tabIndex={0} role="region" aria-label="Recent Signed Friend Duels Table">
                   <table style={S.table}>
                     <thead>
                       <tr>
@@ -437,9 +833,10 @@ export default function AdminAcademyAnalyticsPage() {
 const S = {
   page: {
     minHeight: '100vh',
-    padding: 28,
+    padding: 'clamp(14px, 4vw, 28px)',
     maxWidth: 1280,
     margin: '0 auto',
+    boxSizing: 'border-box',
     color: '#EAF4F7',
   },
   header: {
@@ -451,7 +848,7 @@ const S = {
     marginBottom: 24,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 800,
     letterSpacing: '0.14em',
     color: '#38BDF8',
@@ -504,7 +901,7 @@ const S = {
     background: '#06121C',
   },
   rangeBtn: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 14px',
     border: 'none',
     background: 'transparent',
@@ -514,7 +911,7 @@ const S = {
     cursor: 'pointer',
   },
   rangeBtnActive: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 14px',
     border: 'none',
     background: 'rgba(0, 212, 255, 0.2)',
@@ -524,7 +921,7 @@ const S = {
     cursor: 'pointer',
   },
   refreshBtn: {
-    minHeight: 38,
+    minHeight: 44,
     padding: '0 16px',
     borderRadius: 4,
     border: '1px solid #00D4FF',
@@ -538,7 +935,7 @@ const S = {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 42,
+    minHeight: 44,
     padding: '0 18px',
     borderRadius: 4,
     background: '#00D4FF',
@@ -551,6 +948,7 @@ const S = {
   section: {
     marginBottom: 22,
     padding: 20,
+    minWidth: 0,
   },
   warnBanner: {
     marginBottom: 18,
@@ -568,6 +966,16 @@ const S = {
     color: '#FCA5A5',
     margin: '0 0 12px',
   },
+  sectionNote: {
+    fontSize: 13,
+    color: '#94A3B8',
+    margin: '0 0 12px',
+    lineHeight: 1.5,
+  },
+  tallTable: {
+    maxHeight: 520,
+    overflowY: 'auto',
+  },
   emptyText: {
     fontSize: 13,
     color: '#94A3B8',
@@ -575,14 +983,15 @@ const S = {
   },
   kpiGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
     gap: 12,
   },
   statCard: {
     padding: 16,
+    minWidth: 0,
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     letterSpacing: '0.08em',
     textTransform: 'uppercase',
@@ -638,9 +1047,14 @@ const S = {
   },
   twoColGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
     gap: 20,
     alignItems: 'start',
+  },
+  tableWrap: {
+    overflowX: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    maxWidth: '100%',
   },
   table: {
     width: '100%',
@@ -652,7 +1066,7 @@ const S = {
     padding: '10px 12px',
     borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
@@ -662,7 +1076,7 @@ const S = {
     padding: '10px 12px',
     borderBottom: '1px solid rgba(138, 161, 172, 0.3)',
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.06em',
@@ -686,7 +1100,7 @@ const S = {
     color: '#F8FAFC',
   },
   cellSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94A3B8',
     marginTop: 2,
   },
@@ -700,7 +1114,7 @@ const S = {
     display: 'inline-block',
     padding: '2px 8px',
     borderRadius: 3,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 700,
     background: 'rgba(0, 212, 255, 0.14)',
     border: '1px solid rgba(0, 212, 255, 0.35)',

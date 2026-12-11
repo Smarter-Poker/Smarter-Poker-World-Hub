@@ -5,6 +5,8 @@
  *
  * Supports:
  *   - Course Quizzes:  /hub/training/academy/exam/course-1-1 .. course-5-4 (80% pass)
+ *   - Course Test-Outs: /hub/training/academy/exam/course-1-1?mode=testout (90% pass,
+ *     once per course, for the course being read; a pass completes its lessons)
  *   - Phase Boss Exams: /hub/training/academy/exam/phase-1 .. phase-5 (85% pass)
  *   - Day 30 Capstone: /hub/training/academy/exam/capstone (85% pass -> Graduate Certificate)
  *
@@ -12,7 +14,8 @@
  *   Questions come strictly from GET /api/training/academy/assessment with
  *   correctOptionId & explanation stripped. Grading, unlocks, Mistake Vault
  *   updates, and Diamond milestone payouts run exclusively on POST
- *   /api/training/academy/grade.
+ *   /api/training/academy/grade, with the signed attempt the assessment API
+ *   issued. A reload or language switch resumes the same attempt.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -32,37 +35,49 @@ import {
   Gem,
   Loader2,
   RotateCcw,
-  ShieldCheck,
   X,
   XCircle,
 } from 'lucide-react';
-import BankrollImageHeader from '../../../../../src/components/bankroll/BankrollImageHeader';
-import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
-import AcademyCourseNav from '../../../../../src/components/training/academy/AcademyCourseNav';
+import styles from '../../../../../src/components/training/academy/AcademyActivities.module.css';
+import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
+import reader from '../../../../../src/components/training/academy/LessonReader.module.css';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
-import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
-import { countLabel } from '../../../../../src/lib/format/countLabel.mjs';
 import PageTransition from '../../../../../src/components/transitions/PageTransition';
-import { TableCard } from '../../../../../src/components/sandbox/SandboxPokerTable';
+import { TableCard } from '../../../../../src/components/sandbox/TableCard';
+import { cardAccessibleName } from '../../../../../src/components/training/academy/cardAccessibleName.mjs';
 import {
   resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../../../src/lib/academy/academyPrefs';
-import { getAuthUser, getAccessToken, authedFetch } from '../../../../../src/lib/authUtils';
+import { academyCourseOrder } from '../../../../../src/lib/academy/courseOrder.mjs';
+import { saveAcademyProgressCache } from '../../../../../src/lib/academy/offlineCache';
+import { getAuthUser, getAccessToken, authedFetch, useAuthUser } from '../../../../../src/lib/authUtils';
 import {
-  ACADEMY_PHASES,
   ACADEMY_PROVENANCE,
-  ALL_COURSES,
   ALL_LESSONS,
   getLessonMetaById,
 } from '../../../../../src/content/academy/curriculum';
-import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import InlineLingoHighlighter from '../../../../../src/components/training/academy/InlineLingoHighlighter';
 import { recordAcademyFunnelEvent } from '../../../../../src/lib/academy/academyTelemetry';
+import { academyRewardReceipts, academyRewardReceiptText } from '../../../../../src/lib/academy/rewardReceipts.mjs';
+import { phaseExamPracticeCta } from '../../../../../src/lib/academy/phaseTableHandoff.mjs';
 import { trainingSounds } from '../../../../../src/utils/trainingSounds';
 import { useHaptics } from '../../../../../src/hooks/useHaptics';
+import { academyScrollBehavior } from '../../../../../src/components/training/academy/reducedMotion.mjs';
+import { useCourseLanguage } from '../../../../../src/lib/academy/useCourseLanguage';
+import { academyUi } from '../../../../../src/content/academy/es/readerUi.mjs';
+import { applyLanguageSwitch, createExamRequestGuard, REOPEN_ATTEMPT_CODES } from '../../../../../src/lib/academy/examRequestGuard.mjs';
+
+const GraduationCertificateCard = dynamic(
+  () => import('../../../../../src/components/training/academy/GraduationCertificateCard'),
+  { ssr: false }
+);
+const AcademySpotReport = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademySpotReport'),
+  { ssr: false }
+);
 
 const AcademyTransferCheck = dynamic(() => import('../../../../../src/components/training/academy/AcademyTransferCheck'));
 
@@ -127,6 +142,67 @@ function resolveConceptBreakdown(graded) {
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.totalCount - a.totalCount);
 }
 
+function sequenceDestination(data) {
+  const href = data?.nextHref || data?.next?.href;
+  return typeof href === 'string' && (/^\/hub\/poker-academy(?:\?|$)/.test(href) || href.startsWith('/hub/training/academy/'))
+    ? href : '/hub/poker-academy';
+}
+
+function clearAttempt(key) {
+  for (const storage of ['localStorage', 'sessionStorage']) {
+    try { window[storage].removeItem(key); } catch { /* Storage is optional. */ }
+  }
+}
+
+function hasGradeReceipt(data, ownerId) {
+  return data?.success === true && typeof data.graded?.passed === 'boolean' &&
+    Array.isArray(data.graded.results) && (!data.progress || data.progress.userId === ownerId);
+}
+
+function readAttempt(key, questions) {
+  try {
+    let saved;
+    // Quiz drafts follow the account when a browser tab is closed. Read earlier tab-only drafts too.
+    for (const storage of ['localStorage', 'sessionStorage']) {
+      try {
+        const candidate = JSON.parse(window[storage].getItem(key));
+        if (candidate && (!saved || (candidate.savedAt || 0) > (saved.savedAt || 0))) saved = candidate;
+      } catch { /* A private or full storage area may be unavailable. */ }
+    }
+    const answers = {};
+    let reachable = 0;
+    for (const question of questions) {
+      const optionId = saved?.answers?.[question.id];
+      if (question.versionId && saved?.versions?.[question.id] !== question.versionId) break;
+      if (!question.options.some(option => option.id === optionId)) break;
+      answers[question.id] = optionId;
+      reachable += 1;
+    }
+    const index = Number.isInteger(saved?.index) ? Math.max(0, Math.min(saved.index, reachable, questions.length - 1)) : 0;
+    const flags = Array.isArray(saved?.flags) ? saved.flags : [];
+    const flagged = questions.filter((q, position) => position <= reachable && flags.includes(q.id)).map(q => q.id);
+    const elapsedSec = Number.isSafeInteger(saved?.elapsedSec) && saved.elapsedSec >= 0 ? saved.elapsedSec : 0;
+    const submissionId = typeof saved?.submissionId === 'string' && /^[a-f0-9-]{36}$/i.test(saved.submissionId)
+      ? saved.submissionId : null;
+    const attemptToken = typeof saved?.attempt === 'string' && saved.attempt.length <= 2048 ? saved.attempt : null;
+    return { answers, index, flagged, elapsedSec, submissionId, attemptToken };
+  } catch {
+    return { answers: {}, index: 0, flagged: [], elapsedSec: 0 };
+  }
+}
+
+// The attempt saved with this draft, sent back so the server resumes it.
+function savedAttemptToken(key) {
+  if (!key) return null;
+  for (const storage of ['localStorage', 'sessionStorage']) {
+    try {
+      const token = JSON.parse(window[storage].getItem(key))?.attempt;
+      if (typeof token === 'string' && token.length <= 2048) return token;
+    } catch { /* Storage is optional. */ }
+  }
+  return null;
+}
+
 function resolveAssessmentKind(examId, mode = '') {
   if (!examId) return null;
   if (examId === 'capstone') return { type: 'capstone', targetId: 'capstone' };
@@ -139,16 +215,20 @@ function resolveAssessmentKind(examId, mode = '') {
   return null;
 }
 
-function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
+function QuestionVisual({ visual, deckStyle, fourColorDeck, ui = academyUi('en') }) {
   if (!visual) return null;
   const activeDeckStyle = deckStyle || (fourColorDeck === false ? '2color' : '4color');
   const renderRow = (codes, label) =>
     Array.isArray(codes) && codes.length > 0 ? (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase' }}>{label}</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
           {codes.map((card, i) => (
-            <TableCard key={`${card}-${i}`} card={card} deckStyle={activeDeckStyle} />
+            <span key={`${card}-${i}`} role="img" aria-label={cardAccessibleName(card)} data-academy-card-name="">
+              <span aria-hidden="true" style={{ display: 'contents' }}>
+                <TableCard card={card} deckStyle={activeDeckStyle} />
+              </span>
+            </span>
           ))}
         </div>
       </div>
@@ -168,14 +248,14 @@ function QuestionVisual({ visual, deckStyle, fourColorDeck }) {
         alignItems: 'center',
       }}
     >
-      {renderRow(visual.heroCards, 'Hero Hand')}
-      {renderRow(visual.board, 'Board')}
-      {renderRow(visual.villainCards, 'Opponent Hand')}
+      {renderRow(visual.heroCards, ui.heroHand)}
+      {renderRow(visual.board, ui.board)}
+      {renderRow(visual.villainCards, ui.opponentHand)}
       {(visual.pot != null || visual.bet != null || visual.heroPosition || visual.caption) && (
         <div style={{ fontSize: 12.5, color: '#CBD5E1', display: 'grid', gap: 3 }}>
-          {visual.heroPosition && <div><strong>Position:</strong> {visual.heroPosition}</div>}
-          {visual.pot != null && <div><strong>Pot:</strong> {visual.pot}</div>}
-          {visual.bet != null && <div><strong>Facing Bet:</strong> {visual.bet}</div>}
+          {visual.heroPosition && <div><strong>{ui.position}</strong> {visual.heroPosition}</div>}
+          {visual.pot != null && <div><strong>{ui.pot}</strong> {visual.pot}</div>}
+          {visual.bet != null && <div><strong>{ui.facingBet}</strong> {visual.bet}</div>}
           {visual.caption && <div style={{ color: '#94A3B8' }}>{visual.caption}</div>}
         </div>
       )}
@@ -187,12 +267,24 @@ export default function AcademyExamPage() {
   const router = useRouter();
   const [prefs] = useAcademyPrefs();
   const activeDeckStyle = resolveAcademyDeckStyle(prefs);
+  // Course language for prompts, options and graded explanations. Grading is
+  // by question id, version and option id, so switching never changes a score.
+  const [courseLang, setCourseLang] = useCourseLanguage(router);
+  const ui = academyUi(courseLang);
+  const courseLangRef = useRef(courseLang);
+  courseLangRef.current = courseLang;
   const examId = typeof router.query.examId === 'string' ? router.query.examId : '';
   const queryMode = typeof router.query.mode === 'string' ? router.query.mode.trim().toLowerCase() : '';
   const resolved = resolveAssessmentKind(examId, queryMode);
 
   const haptic = useHaptics();
-  const [authUser, setAuthUser] = useState(null);
+  const { user: authUser, loading: authLoading } = useAuthUser();
+  const accountId = authUser?.id;
+  const isTestOut = resolved?.type === 'course_testout';
+  // A test-out draft never mixes with the course quiz draft for the same course.
+  const attemptKey = accountId && examId ? `sp_academy_exam_v1:${accountId}:${examId}${isTestOut ? ':testout' : ''}` : null;
+  const enteredFromNext = router.query.step === 'last';
+  const requestedQuestion = typeof router.query.question === 'string' ? router.query.question : '';
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -201,26 +293,45 @@ export default function AcademyExamPage() {
   const [answers, setAnswers] = useState({});
   const [flaggedIds, setFlaggedIds] = useState(() => new Set());
   const [elapsedSec, setElapsedSec] = useState(0);
+  const elapsedRef = useRef(elapsedSec);
+  elapsedRef.current = elapsedSec;
   const [gradedPayload, setGradedPayload] = useState(null);
+  const [reviewTitles, setReviewTitles] = useState(null);
+  useEffect(() => {
+    if (!gradedPayload || courseLang !== 'es' || reviewTitles) return undefined;
+    let active = true;
+    import('../../../../../src/content/academy/es/navigation.mjs')
+      .then(({ academyNavigationTitle }) => {
+        if (active) setReviewTitles(() => academyNavigationTitle);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [gradedPayload, courseLang, reviewTitles]);
   const [certificate, setCertificate] = useState(null);
-  const [focusMode, setFocusMode] = useState(true);
+  const [certificateError, setCertificateError] = useState(false);
+  const [certificateRequest, setCertificateRequest] = useState(0);
+  const [assessmentRequest, setAssessmentRequest] = useState(0);
+  const [lockedNext, setLockedNext] = useState(null);
+  const [testOutClosed, setTestOutClosed] = useState(null);
+  const questionHeading = useRef(null);
+  const fetchId = useRef(0);
+  const requestGuard = useRef(null);
+  if (!requestGuard.current) requestGuard.current = createExamRequestGuard();
+  const openedReport = useRef(null);
   const [focusIdx, setFocusIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'missed'
   const [jarvisCoachState, setJarvisCoachState] = useState(null);
   const jarvisPanelRef = useRef(null);
-  const submitHandlerRef = useRef(null);
 
   useEffect(() => {
-    setAuthUser(getAuthUser());
-  }, []);
+    if (!router.isReady || authLoading) return undefined;
 
-  useEffect(() => {
-    if (!router.isReady) return undefined;
-
+    fetchId.current += 1;
     // Clear all exam state on every client-side examId/mode transition
     setAssessment(null);
     setGradedPayload(null);
     setCertificate(null);
+    setCertificateError(false);
     setAnswers({});
     setFlaggedIds(new Set());
     setElapsedSec(0);
@@ -228,6 +339,9 @@ export default function AcademyExamPage() {
     setReviewFilter('all');
     setJarvisCoachState(null);
     setError(null);
+    setLockedNext(null);
+    setTestOutClosed(null);
+    setSubmitting(false);
 
     if (!resolved) {
       setNeedsSignIn(false);
@@ -237,7 +351,6 @@ export default function AcademyExamPage() {
     }
 
     const user = getAuthUser();
-    setAuthUser(user);
     if (!user?.id || !getAccessToken()) {
       setNeedsSignIn(true);
       setLoading(false);
@@ -248,7 +361,9 @@ export default function AcademyExamPage() {
     setNeedsSignIn(false);
     setLoading(true);
 
-    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}`)
+    requestGuard.current.invalidate();
+    const resumeAttempt = savedAttemptToken(attemptKey);
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLangRef.current === 'es' ? '&lang=es' : ''}${resumeAttempt ? `&attempt=${encodeURIComponent(resumeAttempt)}` : ''}`)
       .then(async (res) => {
         if (res.status === 401) {
           if (active) setNeedsSignIn(true);
@@ -256,15 +371,49 @@ export default function AcademyExamPage() {
         }
         return res.json();
       })
-      .then((data) => {
-        if (!active || !data) return;
+      .then(async (data) => {
+        if (!active || !data || getAuthUser()?.id !== user.id) return;
+        if (data.success && data.recoverPass === true) {
+          // Finish the award for the recorded pass before asking for another attempt.
+          try {
+            const response = await authedFetch('/api/training/academy/grade', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ assessmentType: resolved.type, targetId: resolved.targetId,
+                expectedUserId: user.id, restoreRecordedPass: true,
+                ...(courseLangRef.current === 'es' ? { lang: 'es' } : {}) }),
+            });
+            const restored = await response.json();
+            if (!active || getAuthUser()?.id !== user.id) return;
+            if (!response.ok || !hasGradeReceipt(restored, user.id) || !restored.graded.passed || restored.progress?.userId !== user.id) {
+              throw new Error('Missing recorded pass');
+            }
+            const questions = Array.isArray(data.questions) ? data.questions : [];
+            setFlaggedIds(new Set(readAttempt(attemptKey, questions).flagged));
+            setAssessment({ ...data, questions, ownerId: user.id });
+            setGradedPayload(restored);
+            saveAcademyProgressCache(restored.progress, user.id);
+            clearAttempt(attemptKey);
+          } catch {
+            if (active && getAuthUser()?.id === user.id) setError('Your Passing Score Is Saved. Retry To Finish Recording Your Progress.');
+          }
+          return;
+        }
         if (data?.success) {
           if (!Array.isArray(data.questions) || data.questions.length === 0) {
             setAssessment(null);
             setError('No Questions Are Currently Available For This Assessment. Please Return To The Poker Academy Command Center.');
           } else {
-            setAssessment(data);
+            const saved = readAttempt(attemptKey, data.questions);
+            setAnswers(saved.answers);
+            setElapsedSec(saved.elapsedSec);
+            setFlaggedIds(new Set(saved.flagged));
+            setFocusIdx(enteredFromNext && data.passedBefore ? data.questions.length - 1 : saved.index);
+            setAssessment({ ...data, ownerId: user.id, submissionId: saved.submissionId || crypto.randomUUID() });
           }
+        } else if (data?.code === 'ACADEMY_SEQUENCE_LOCKED') {
+          setLockedNext(sequenceDestination(data));
+        } else if (data?.code === 'ACADEMY_TESTOUT_USED' || data?.code === 'ACADEMY_TESTOUT_UNAVAILABLE') {
+          setTestOutClosed({ code: data.code, href: sequenceDestination(data) });
         } else {
           setError(data?.error || 'Unable To Load Assessment.');
         }
@@ -279,13 +428,82 @@ export default function AcademyExamPage() {
     return () => {
       active = false;
     };
-  }, [router.isReady, examId, queryMode]);
+  }, [router.isReady, authLoading, accountId, attemptKey, examId, queryMode, enteredFromNext, assessmentRequest]);
+
+  useEffect(() => {
+    if (!assessment || !requestedQuestion) { openedReport.current = null; return; }
+    if (openedReport.current?.assessment === assessment && openedReport.current.question === requestedQuestion) return;
+    openedReport.current = { assessment, question: requestedQuestion };
+    const questions = assessment.questions;
+    const index = questions.findIndex(q => q.id === requestedQuestion);
+    const firstUnanswered = questions.findIndex(q => !answers[q.id]);
+    if (index >= 0 && (assessment.passedBefore || firstUnanswered < 0 || index <= firstUnanswered)) setFocusIdx(index);
+  }, [assessment, requestedQuestion, answers]);
+
+  // A language switch with questions on screen fetches the same questions in
+  // the new language and swaps only their text: order, answers, flags and the
+  // draft stay as they are.
+  // The request carries this attempt, so the server resumes it; a late reply
+  // for an earlier language, account or attempt is dropped by the guard.
+  const assessmentLang = assessment?.lang || 'en';
+  const assessmentOwner = assessment?.ownerId;
+  const attemptToken = assessment?.attempt?.token || null;
+  const attemptId = assessment?.attempt?.id || null;
+  const attemptIdRef = useRef(attemptId);
+  attemptIdRef.current = attemptId;
+  useEffect(() => {
+    if (!resolved || !assessmentOwner || gradedPayload || assessmentLang === courseLang) return undefined;
+    let active = true;
+    const request = fetchId.current;
+    const ticket = requestGuard.current.begin({ accountId: assessmentOwner, language: courseLang, attemptId });
+    authedFetch(`/api/training/academy/assessment?type=${resolved.type}&targetId=${resolved.targetId}${courseLang === 'es' ? '&lang=es' : ''}${attemptToken ? `&attempt=${encodeURIComponent(attemptToken)}` : ''}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!active || fetchId.current !== request || !requestGuard.current.accepts(ticket, {
+          accountId: getAuthUser()?.id, language: courseLangRef.current, attemptId: attemptIdRef.current })) return;
+        setAssessment(current => applyLanguageSwitch(current, data, { accountId: assessmentOwner, language: courseLang }) || current);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [courseLang, assessmentLang, assessmentOwner, attemptToken, attemptId, gradedPayload, resolved?.type, resolved?.targetId]);
+
+  const reviewingPassed = Boolean(assessment?.passedBefore && (enteredFromNext ||
+    (requestedQuestion && assessment.questions.some(q => q.id === requestedQuestion))));
+  useEffect(() => {
+    if (!attemptKey || !assessment || gradedPayload || reviewingPassed || assessment.ownerId !== accountId || assessment.targetId !== resolved?.targetId) return;
+    let lastWrite = null;
+    function saveDraft(background = false) {
+      if (getAuthUser()?.id !== accountId) return;
+      const draft = JSON.stringify({ answers, submissionId: assessment.submissionId, attempt: assessment.attempt?.token || null, versions: Object.fromEntries(assessment.questions.map(q => [q.id, q.versionId])), index: focusIdx, flags: [...flaggedIds], elapsedSec: elapsedRef.current, savedAt: Date.now() });
+      for (const storage of ['localStorage', 'sessionStorage']) {
+        try {
+          const area = window[storage];
+          // Closing an older tab cannot overwrite a later answer or resurrect a graded attempt.
+          if (background && area.getItem(attemptKey) !== lastWrite) return;
+          area.setItem(attemptKey, draft);
+          lastWrite = draft;
+          break;
+        } catch { /* Try tab storage when durable storage is full. */ }
+      }
+    }
+    const saveOnExit = () => saveDraft(true);
+    const saveWhenHidden = () => { if (document.hidden) saveOnExit(); };
+    const saveBeforeNavigation = (url, options) => {
+      // Shallow question-link updates already save the new question with its answers.
+      if (!options?.shallow || new URL(url, window.location.href).pathname !== window.location.pathname) saveOnExit();
+    };
+    saveDraft();
+    router.events.on('routeChangeStart', saveBeforeNavigation);
+    window.addEventListener('pagehide', saveOnExit);
+    document.addEventListener('visibilitychange', saveWhenHidden);
+    return () => {
+      router.events.off('routeChangeStart', saveBeforeNavigation);
+      window.removeEventListener('pagehide', saveOnExit);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
+    };
+  }, [router.events, accountId, attemptKey, assessment, gradedPayload, reviewingPassed, resolved?.targetId, answers, focusIdx, flaggedIds]);
 
   const questions = assessment?.questions || [];
-  useEffect(() => {
-    const index = assessment?.questions?.findIndex(q => q.id === router.query.question);
-    if (index >= 0) setFocusIdx(index);
-  }, [assessment, router.query.question]);
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const allAnswered = questions.length > 0 && answeredCount === questions.length;
   const activeQuestion = questions[focusIdx] || questions[0] || null;
@@ -296,12 +514,30 @@ export default function AcademyExamPage() {
 
   // Informational Elapsed Pace Clock (counts up while answering, freezes on submit)
   useEffect(() => {
-    if (loading || error || gradedPayload || questions.length === 0) return undefined;
+    if (loading || submitting || error || gradedPayload || reviewingPassed || questions.length === 0) return undefined;
     const timer = window.setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
+      if (!document.hidden) setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [loading, error, gradedPayload, questions.length]);
+  }, [loading, submitting, error, gradedPayload, reviewingPassed, questions.length]);
+
+  useEffect(() => {
+    if (resolved?.type !== 'capstone' || !gradedPayload?.graded?.passed || assessment?.ownerId !== accountId || !accountId) return undefined;
+    let active = true;
+    setCertificateError(false);
+    async function loadCertificate() {
+      try {
+        const response = await authedFetch('/api/training/academy/certificate');
+        const data = await response.json();
+        if (!response.ok || !data?.success || !data.certificate?.code) throw new Error('Missing certificate');
+        if (active && getAuthUser()?.id === accountId) setCertificate(data.certificate);
+      } catch {
+        if (active && getAuthUser()?.id === accountId) setCertificateError(true);
+      }
+    }
+    loadCertificate();
+    return () => { active = false; };
+  }, [accountId, assessment?.ownerId, resolved?.type, gradedPayload, certificateRequest]);
 
   function toggleFlag(questionId) {
     haptic('light');
@@ -313,41 +549,38 @@ export default function AcademyExamPage() {
     });
   }
 
-  function handleNavigatorJump(idx, questionId) {
-    haptic('light');
-    setFocusIdx(idx);
-    if (!focusMode && typeof document !== 'undefined') {
-      const targetEl = document.getElementById(`exam-q-${questionId}`);
-      if (targetEl) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+  function moveToQuestion(index) {
+    if (submitting || index < 0 || index >= questions.length) return;
+    if (index > focusIdx && !answers[activeQuestion?.id] && !reviewingPassed) return;
+    setFocusIdx(index);
+    if (requestedQuestion) {
+      router.replace({ pathname: router.pathname, query: { ...router.query, question: questions[index].id } },
+        undefined, { shallow: true, scroll: false });
     }
+    window.requestAnimationFrame(() => {
+      questionHeading.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
   }
 
-  // Smart Post-Pass Next Step Resolver
-  const nextStepLink = (() => {
-    if (!resolved) return null;
-    if (resolved.type === 'course_quiz' || resolved.type === 'course_testout') {
-      const idx = ALL_COURSES.findIndex((c) => c.id === resolved.targetId);
-      const cur = idx >= 0 ? ALL_COURSES[idx] : null;
-      const nxt = idx >= 0 ? ALL_COURSES[idx + 1] : null;
-      if (cur && nxt && nxt.phaseId === cur.phaseId) {
-        return { href: `/hub/training/academy/${nxt.phaseId}/${nxt.id}`, label: `Next Course: ${nxt.number} ${nxt.title}` };
-      }
-      if (cur) {
-        return { href: `/hub/training/academy/exam/${cur.phaseId}`, label: `Take ${cur.phaseId.replace('phase-', 'Phase ')} Boss Exam` };
-      }
-    }
-    if (resolved.type === 'phase_exam') {
-      const pIdx = ACADEMY_PHASES.findIndex((p) => p.id === resolved.targetId);
-      const nxtPhase = pIdx >= 0 ? ACADEMY_PHASES[pIdx + 1] : null;
-      if (nxtPhase && nxtPhase.courses[0]) {
-        return { href: `/hub/training/academy/${nxtPhase.id}/${nxtPhase.courses[0].id}`, label: `Start ${nxtPhase.title}` };
-      }
-      return { href: '/hub/training/academy/exam/capstone', label: 'Launch Day 30 Graduation Capstone' };
-    }
-    return null;
-  })();
+  const progress = gradedPayload?.progress;
+  const order = progress && academyCourseOrder(progress.completedLessonIds, progress.bestScoresByTarget);
+  const nextUnit = resolved && order?.nextAfter(resolved.targetId);
+  const nextStepLink = nextUnit ? { href: nextUnit.href, label: nextUnit.kind === 'complete' ? 'Return To My Study' : `Continue To ${nextUnit.title}` } : null;
+  const testOutMissed = isTestOut && gradedPayload && !gradedPayload.graded.passed;
+  const backToLessons = testOutMissed && order?.next ? order.next.href : null;
+
+  function previousQuestion() {
+    if (focusIdx > 0) moveToQuestion(focusIdx - 1);
+    else if (assessment?.previousHref && !submitting) router.push(sequenceDestination({ nextHref: assessment.previousHref }));
+  }
+
+  function nextQuestion() {
+    if ((!answers[activeQuestion?.id] && !reviewingPassed) || submitting) return;
+    if (focusIdx < questions.length - 1) moveToQuestion(focusIdx + 1);
+    else if (reviewingPassed && assessment.nextHref) router.push(sequenceDestination(assessment));
+    else handleSubmit();
+  }
 
   function derivePhaseNumberForQuestion(reviewMeta) {
     if (reviewMeta?.phaseNumber) return Number(reviewMeta.phaseNumber);
@@ -379,57 +612,16 @@ export default function AcademyExamPage() {
 
     if (typeof window !== 'undefined') {
       window.setTimeout(() => {
-        jarvisPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        jarvisPanelRef.current?.scrollIntoView({ behavior: academyScrollBehavior(), block: 'center' });
       }, 60);
     }
   }
 
-  useEffect(() => {
-    if (!focusMode || gradedPayload || !activeQuestion || submitting) return;
-    function onKey(e) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (
-        e.target &&
-        (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)
-      ) {
-        return;
-      }
-      const map = { '1': 0, '2': 1, '3': 2, '4': 3 };
-      const lower = String(e.key || '').toLowerCase();
-      if (e.key in map && activeQuestion.options[map[e.key]]) {
-        e.preventDefault();
-        haptic('light');
-        setAnswers((prev) => ({ ...prev, [activeQuestion.id]: activeQuestion.options[map[e.key]].id }));
-      } else if (lower === 'f') {
-        e.preventDefault();
-        toggleFlag(activeQuestion.id);
-      } else if (e.key === 'ArrowRight' && focusIdx < questions.length - 1) {
-        e.preventDefault();
-        setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
-      } else if (e.key === 'ArrowLeft' && focusIdx > 0) {
-        e.preventDefault();
-        setFocusIdx((i) => Math.max(0, i - 1));
-      } else if (e.key === 'Enter') {
-        const activeTag =
-          (typeof document !== 'undefined' && document.activeElement?.tagName) || '';
-        const targetTag = e.target?.tagName || '';
-        const interactiveTags = ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'];
-        if (interactiveTags.includes(activeTag) || interactiveTags.includes(targetTag)) return;
-        e.preventDefault();
-        if (focusIdx < questions.length - 1) {
-          haptic('light');
-          setFocusIdx((i) => Math.min(questions.length - 1, i + 1));
-        } else if (allAnswered && !submitting) {
-          submitHandlerRef.current?.();
-        }
-      }
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [focusMode, gradedPayload, activeQuestion, focusIdx, questions.length, allAnswered, submitting, haptic]);
-
   async function handleSubmit() {
-    if (!allAnswered || submitting || !resolved) return;
+    if (!allAnswered || focusIdx !== questions.length - 1 || submitting || !resolved) return;
+    if (!accountId || getAuthUser()?.id !== accountId) return;
+    const request = fetchId.current;
+    const ticket = requestGuard.current.begin({ accountId, language: courseLang, attemptId: assessment.attempt?.id || null });
     setSubmitting(true);
     setError(null);
     try {
@@ -437,13 +629,26 @@ export default function AcademyExamPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          expectedUserId: accountId,
           assessmentType: resolved.type,
           targetId: resolved.targetId,
-          answers: questions.map((q) => ({ questionId: q.id, selectedOptionId: answers[q.id] })),
+          bankVersion: assessment.bankVersion,
+          attempt: assessment.attempt?.token,
+          submissionId: assessment.submissionId,
+          ...(courseLang === 'es' ? { lang: 'es' } : {}),
+          answers: questions.map(q => ({ questionId: q.id, versionId: q.versionId, selectedOptionId: answers[q.id] })),
         }),
       });
       const data = await res.json();
-      if (data?.success) {
+      if (fetchId.current !== request || getAuthUser()?.id !== accountId) return;
+      // Only the account and attempt that submitted may receive this grade;
+      // the language may change while grading (the results follow the request).
+      if (ticket.accountId !== accountId || ticket.attemptId !== (attemptIdRef.current || null)) return;
+      if (res.ok && hasGradeReceipt(data, accountId)) {
+        if (data.progress && authUser?.id) {
+          saveAcademyProgressCache(data.progress, authUser.id);
+        }
+        clearAttempt(attemptKey);
         setGradedPayload(data);
         const passed = Boolean(data.graded?.passed);
         const phaseMatch = /^phase-([1-5])$/.exec(String(resolved?.targetId || ''));
@@ -468,51 +673,57 @@ export default function AcademyExamPage() {
           trainingSounds.play('incorrect');
           haptic('medium');
         }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
         if (data.graded?.passed && typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           import('canvas-confetti')
             .then((mod) => mod.default?.({ particleCount: 70, spread: 70, origin: { y: 0.65 } }))
             .catch(() => {});
         }
-        if (resolved.type === 'capstone' && data.graded?.passed) {
-          const certRes = await authedFetch('/api/training/academy/certificate');
-          const certData = await certRes.json();
-          if (certData?.success && certData.certificate) setCertificate(certData.certificate);
-        }
+      } else if (data?.code === 'ACADEMY_SEQUENCE_LOCKED') {
+        setLockedNext(sequenceDestination(data));
+      } else if (data?.code === 'ACADEMY_TESTOUT_USED' || data?.code === 'ACADEMY_TESTOUT_UNAVAILABLE') {
+        clearAttempt(attemptKey);
+        setTestOutClosed({ code: data.code, href: sequenceDestination(data) });
       } else {
-        setError(data?.error || 'Could not grade assessment.');
+        if (data?.code === 'ACADEMY_ASSESSMENT_VERSION_CHANGED') {
+          setAssessment(null);
+          setError('This Assessment Was Updated. Reload It To Review The Current Questions.');
+        } else if (REOPEN_ATTEMPT_CODES.includes(data?.code)) {
+          setAssessment(null);
+          setError('This Attempt Needs To Be Reopened. Reload It To Continue With Your Saved Answers.');
+        } else setError(data?.error || 'Could Not Grade Assessment.');
       }
     } catch {
-      setError('We could not confirm that this attempt was graded.');
+      if (fetchId.current === request) setError('We Could Not Confirm That This Attempt Was Graded.');
     } finally {
-      setSubmitting(false);
+      if (fetchId.current === request) setSubmitting(false);
     }
   }
-  submitHandlerRef.current = handleSubmit;
+
 
   return (
     <PageTransition disableInitialAnimation>
       <SEOHead
-        title={`${assessment?.title || 'Academy Assessment'} - Zero-To-Hero Poker Academy`}
+        title={`${assessment?.title || 'Academy Assessment'}: Zero-To-Hero Poker Academy`}
         description="Server-Graded Poker Academy Quiz & Phase Boss Exam inside Smarter.Poker Training Games."
         canonical={`/hub/training/academy/exam/${examId || 'phase-1'}`}
+        noindex
       />
 
-      <HubPageShell className="training" maxWidth={960} header={<UniversalHeader />}>
-        <main
-          id="main"
-          data-training-authority={ACADEMY_PROVENANCE.authority}
-          style={{ padding: '20px 16px 64px', color: '#F1F5F9', display: 'grid', gap: 18 }}
-        >
-          <AcademyCourseNav compact />
-          {authUser?.id && !needsSignIn && (
-            <BankrollImageHeader art="training-quiz-builder" title="Knowledge Check" helpContent={<><p>Choose One Answer Per Question. You Can Change Answers Before Submitting.</p><AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} /></>} />
-          )}
+      <HubPageShell className="training" maxWidth={760} header={null}>
+        <main id="main" data-training-authority={ACADEMY_PROVENANCE.authority} className={`smarterdesign ${styles.page} ${styles.resultPage}`}>
+          <AcademyReaderHeader courseLang={courseLang} onCourseLangChange={setCourseLang}>
+            <p>{ui.examHelp}</p>
+            {activeQuestion && !gradedPayload && !lockedNext && <button type="button" className="sd-button"
+              aria-pressed={flaggedIds.has(activeQuestion.id)} onClick={() => toggleFlag(activeQuestion.id)}>
+              <Flag size={15} aria-hidden="true" /> {flaggedIds.has(activeQuestion.id) ? ui.flagged : ui.flagForReview}
+            </button>}
+            <AcademySpotReport label={activeQuestion?.id || examId} href={`/hub/training/academy/exam/${examId}?question=${activeQuestion?.id || ''}`} excerpt={activeQuestion?.prompt} />
+          </AcademyReaderHeader>
 
-          {(!authUser?.id || needsSignIn) && !loading && (
+          {needsSignIn && !loading && (
             <section className="sd-panel" aria-labelledby="assessment-first-step" style={{ display: 'grid', gap: 10 }}>
-              <p style={{ margin: 0, color: '#86DAFF', fontSize: 12, fontWeight: 800, letterSpacing: '.04em' }}>ACADEMY QUIZ</p>
-              <h1 id="assessment-first-step" style={{ margin: 0, fontSize: 24, lineHeight: 1.15 }}>Start With Your First Lesson</h1>
+              <h1 id="assessment-first-step" className="sd-section-title">Start With Your First Lesson</h1>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: '#CBD5E1' }}>
                 This Quiz Checks What You Have Learned. Start At The Beginning, Then Come Back When You Are Ready.
               </p>
@@ -526,7 +737,7 @@ export default function AcademyExamPage() {
                   Already Have An Account?
                 </summary>
                 <p style={{ margin: '0 0 8px', color: '#CBD5E1', lineHeight: 1.45 }}>Sign In To Take This Quiz And Save Your Score.</p>
-                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`}>
+                <Link className="sd-button" href={`/auth/login?redirect=${encodeURIComponent(router.asPath)}`} rel="nofollow">
                   Sign In To Take This Quiz
                 </Link>
               </details>
@@ -534,38 +745,44 @@ export default function AcademyExamPage() {
           )}
 
           {loading && (
-            <div style={{ padding: 36, textAlign: 'center', color: '#94A3B8' }}>
+            <div role="status" className={`sd-panel ${styles.status}`}>
               <Loader2 size={26} aria-hidden="true" />
-              <p>Loading Server-Verified Assessment...</p>
+              <p>{ui.loadingAssessment}</p>
             </div>
           )}
 
-          {error && !needsSignIn && (!assessment || gradedPayload) && (
-            <div
+          {testOutClosed && !loading && <section className={reader.screen} data-academy-testout-closed={testOutClosed.code}>
+            <h1>{testOutClosed.code === 'ACADEMY_TESTOUT_USED' ? 'Your Test-Out For This Course Is Used' : 'This Course Is Already Complete'}</h1>
+            <p>{testOutClosed.code === 'ACADEMY_TESTOUT_USED'
+              ? 'Each Course Has One Test-Out. Keep Reading The Lessons, Then Take The Course Quiz.'
+              : 'You Do Not Need A Test-Out Here. Pick Up Where You Left Off.'}</p>
+            <Link className="sd-button sd-primary" href={testOutClosed.href}>Go To My Next Page</Link>
+          </section>}
+
+          {lockedNext && !loading && <section className={reader.screen}>
+            <h1>Complete The Previous Lesson First</h1>
+            <p>Finish Your Current Course Activity To Unlock This Assessment.</p>
+            <Link className="sd-button sd-primary" href={lockedNext}>Go To My Next Page</Link>
+          </section>}
+
+          {error && !lockedNext && !testOutClosed && !needsSignIn && (!assessment || gradedPayload) && (
+            <div className="sd-panel"
               role="alert"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(248, 113, 113, 0.14)',
-                border: '1px solid rgba(248, 113, 113, 0.38)',
                 color: '#FCA5A5',
                 display: 'grid',
                 gap: 12,
               }}
             >
               <div style={{ fontSize: 15, fontWeight: 700 }}>{error}</div>
+              {resolved && !assessment && <button type="button" className="sd-button" onClick={() => setAssessmentRequest(n => n + 1)}>Retry Assessment</button>}
               <div>
-                <Link
+                <Link className="sd-button sd-primary"
                   href="/hub/poker-academy"
                   style={{
                     minHeight: 48,
                     padding: '0 16px',
-                    borderRadius: 8,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontWeight: 800,
                     fontSize: 13.5,
-                    textDecoration: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6,
@@ -579,13 +796,9 @@ export default function AcademyExamPage() {
           )}
 
           {!loading && !error && !needsSignIn && !gradedPayload && assessment && questions.length === 0 && (
-            <div
+            <div className="sd-panel"
               role="status"
               style={{
-                padding: 20,
-                borderRadius: 8,
-                background: 'rgba(15, 23, 42, 0.85)',
-                border: '1px solid rgba(56, 189, 248, 0.32)',
                 color: '#CBD5E1',
                 display: 'grid',
                 gap: 12,
@@ -598,17 +811,12 @@ export default function AcademyExamPage() {
                 This Assessment Currently Has No Active Questions Loaded. Return To The Poker Academy Command Center To Select Another Quiz Or Boss Exam.
               </p>
               <div>
-                <Link
+                <Link className="sd-button sd-primary"
                   href="/hub/poker-academy"
                   style={{
                     minHeight: 48,
                     padding: '0 16px',
-                    borderRadius: 8,
-                    background: '#00D4FF',
-                    color: '#06101F',
-                    fontWeight: 800,
                     fontSize: 13.5,
-                    textDecoration: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6,
@@ -624,28 +832,24 @@ export default function AcademyExamPage() {
           {/* Graded Result Screen */}
           {gradedPayload && (
             <section style={{ display: 'grid', gap: 16 }}>
-              <div
-                style={{
-                  padding: 22,
-                  borderRadius: 8,
-                  background: gradedPayload.graded.passed
-                    ? 'rgba(74, 222, 128, 0.12)'
-                    : 'rgba(59, 130, 246, 0.12)',
-                  border: gradedPayload.graded.passed
-                    ? '1px solid rgba(74, 222, 128, 0.4)'
-                    : '1px solid rgba(59, 130, 246, 0.4)',
-                }}
-              >
+              <div className="sd-panel" aria-live="polite" data-graded-summary="">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   {gradedPayload.graded.passed ? (
                     <Award size={26} color="#4ADE80" aria-hidden="true" />
                   ) : (
                     <RotateCcw size={24} color="#60A5FA" aria-hidden="true" />
                   )}
-                  <h2 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>
-                    {gradedPayload.graded.passed ? 'Assessment Passed!' : 'Keep Sharpening - Almost There!'}
-                  </h2>
+                  <h1 style={{ margin: 0 }}>
+                    {isTestOut
+                      ? (gradedPayload.graded.passed ? 'Course Tested Out' : 'Keep Reading This Course')
+                      : (gradedPayload.graded.passed ? ui.assessmentPassed : ui.reviewTryAgain)}
+                  </h1>
                 </div>
+                {isTestOut && <p data-academy-testout-result style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#CBD5E1' }}>
+                  {gradedPayload.graded.passed
+                    ? 'You Skipped This Course. Its Lessons Are Marked Complete And Stay Open For Review, And The Next Course Is Unlocked.'
+                    : 'Nothing Is Lost. Your Lessons Pick Up Where You Left Off, And The Course Quiz Is Still Ahead.'}
+                </p>}
                 <p style={{ margin: '0 0 12px', fontSize: 15, color: '#E2E8F0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                   <span>
                     Score: <strong>{gradedPayload.graded.correctCount}/{gradedPayload.graded.totalCount} ({gradedPayload.graded.scorePct}%)</strong>{' '}
@@ -657,31 +861,10 @@ export default function AcademyExamPage() {
                   </span>
                 </p>
 
-                {gradedPayload?.testedOutLessonIds?.length > 0 && (
+                {academyRewardReceipts(gradedPayload).map(reward => (
                   <div
-                    role="status"
-                    style={{
-                      padding: 12,
-                      borderRadius: 8,
-                      background: 'rgba(74, 222, 128, 0.16)',
-                      border: '1px solid rgba(74, 222, 128, 0.44)',
-                      color: '#86EFAC',
-                      fontSize: 13.5,
-                      fontWeight: 800,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      marginBottom: 12,
-                      marginRight: 10,
-                    }}
-                  >
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                    <span>Course Tested Out! All 5 Lessons Marked Complete.</span>
-                  </div>
-                )}
-
-                {gradedPayload.milestoneAwarded && (
-                  <div
+                    key={reward.milestoneKey}
+                    data-academy-reward-receipt={reward.milestoneKey}
                     style={{
                       padding: 12,
                       borderRadius: 8,
@@ -690,35 +873,25 @@ export default function AcademyExamPage() {
                       color: '#BAE6FD',
                       fontSize: 13.5,
                       fontWeight: 700,
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
                       gap: 8,
-                      marginBottom: 12,
+                      marginBottom: 8,
                     }}
                   >
                     <Gem size={16} aria-hidden="true" />
-                    <span>
-                      Badge Unlocked: {gradedPayload.milestoneAwarded.badgeName}
-                      {gradedPayload.milestoneAwarded.diamondsAwarded > 0
-                        ? ` · +${gradedPayload.milestoneAwarded.diamondsAwarded} Diamonds Awarded`
-                        : ''}
-                    </span>
+                    <span>{academyRewardReceiptText(reward)}</span>
                   </div>
-                )}
+                ))}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   {gradedPayload.graded.passed && nextStepLink && (
-                    <Link
+                    <Link className="sd-button sd-primary"
                       href={nextStepLink.href}
                       style={{
                         minHeight: 48,
                         padding: '0 18px',
-                        borderRadius: 8,
-                        background: '#4ADE80',
-                        color: '#06101F',
-                        fontWeight: 800,
                         fontSize: 13.5,
-                        textDecoration: 'none',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 6,
@@ -729,50 +902,37 @@ export default function AcademyExamPage() {
                     </Link>
                   )}
 
-                  <Link
-                    href="/hub/poker-academy"
-                    style={{
-                      minHeight: 48,
-                      padding: '0 18px',
-                      borderRadius: 8,
-                      background: gradedPayload.graded.passed && nextStepLink ? 'rgba(255,255,255,0.06)' : '#00D4FF',
-                      border: gradedPayload.graded.passed && nextStepLink ? '1px solid rgba(148,163,184,0.35)' : 'none',
-                      color: gradedPayload.graded.passed && nextStepLink ? '#F8FAFC' : '#06101F',
-                      fontWeight: 800,
-                      fontSize: 13.5,
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <span>Academy Roadmap</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </Link>
+                  {gradedPayload.graded.passed && !nextStepLink && <Link className="sd-button sd-primary" href="/hub/poker-academy">Return To Poker Academy</Link>}
 
-                  {!gradedPayload.graded.passed && (
+                  {(() => {
+                    // Phases 1 to 4 end at the practice table: 20 hands with play credits, then a review.
+                    const practiceCta = phaseExamPracticeCta({ assessmentType: resolved?.type, targetId: resolved?.targetId, passed: gradedPayload.graded.passed });
+                    return practiceCta && (
+                      <Link className="sd-button" href={practiceCta.href} data-phase-practice-cta={resolved.targetId}
+                        style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5, display: 'inline-flex', alignItems: 'center' }}>
+                        {practiceCta.label}
+                      </Link>
+                    );
+                  })()}
+
+                  {testOutMissed && <Link className="sd-button sd-primary" href={backToLessons || '/hub/poker-academy'}>
+                    Back To My Lessons
+                  </Link>}
+
+                  {!gradedPayload.graded.passed && !isTestOut && (
                     <button className="sd-button"
                       type="button"
                       onClick={() => {
                         setGradedPayload(null);
+                        setAssessment(current => ({ ...current, submissionId: crypto.randomUUID() }));
                         setAnswers({});
                         setFlaggedIds(new Set());
                         setElapsedSec(0);
                         setFocusIdx(0);
                         setJarvisCoachState(null);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        window.scrollTo({ top: 0, behavior: academyScrollBehavior() });
                       }}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 16px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(148,163,184,0.35)',
-                        background: 'rgba(255,255,255,0.06)',
-                        color: '#F8FAFC',
-                        fontWeight: 700,
-                        fontSize: 13.5,
-                        cursor: 'pointer',
-                      }}
+                      style={{ minHeight: 48, padding: '0 16px', fontSize: 13.5 }}
                     >
                       Retake Assessment
                     </button>
@@ -781,16 +941,18 @@ export default function AcademyExamPage() {
               </div>
 
               {certificate && <GraduationCertificateCard certificate={certificate} />}
+              {certificateError && <div className="sd-panel" role="status">
+                <p>Your Final Exam Is Passed. Your Certificate Could Not Be Loaded.</p>
+                <button type="button" className="sd-button" onClick={() => setCertificateRequest(n => n + 1)}>Retry Certificate</button>
+              </div>}
 
+              {(gradedPayload.graded.results.length > 0 || conceptBreakdown.length > 0) && <details className={styles.review}>
+                <summary>{gradedPayload.graded.results.length > 0 ? ui.detailedReview : ui.whereToFocus}</summary>
               {/* Concept-Mastery Breakdown Card */}
               {conceptBreakdown.length > 0 && (
-                <div
+                <div className="sd-panel"
                   aria-label="Concept-Mastery Breakdown"
                   style={{
-                    padding: 18,
-                    borderRadius: 8,
-                    background: 'rgba(11, 18, 32, 0.88)',
-                    border: '1px solid rgba(56, 189, 248, 0.28)',
                     display: 'grid',
                     gap: 12,
                   }}
@@ -807,7 +969,7 @@ export default function AcademyExamPage() {
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
                     {conceptBreakdown.map((item) => {
                       const strong = item.accuracyPct >= 80;
                       const barColor = strong ? '#4ADE80' : '#F87171';
@@ -840,19 +1002,11 @@ export default function AcademyExamPage() {
                               }}
                             />
                           </div>
-                          {item.accuracyPct < 100 && item.courseHref && (
+                          {item.accuracyPct < 100 && item.courseHref && order?.canReadLesson(item.reviewLessonId) && (
                             <div>
-                              <Link
+                              <Link className="sd-button"
                                 href={item.courseHref}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                  fontSize: 12,
-                                  fontWeight: 800,
-                                  color: '#00D4FF',
-                                  textDecoration: 'none',
-                                }}
+                                style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
                               >
                                 <span>Review Lesson</span>
                                 <ArrowRight size={13} aria-hidden="true" />
@@ -866,26 +1020,16 @@ export default function AcademyExamPage() {
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              {gradedPayload.graded.results.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800 }}>
                   Detailed Answer Review (Missed Items Added To Your Mistake Vault)
                 </h2>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <button className="sd-button"
                     type="button"
                     aria-pressed={reviewFilter === 'all'}
                     onClick={() => setReviewFilter('all')}
-                    style={{
-                      minHeight: 48,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: reviewFilter === 'all' ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                      background: reviewFilter === 'all' ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                      color: reviewFilter === 'all' ? '#E0F2FE' : '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                   >
                     All ({gradedPayload.graded.results.length})
                   </button>
@@ -893,34 +1037,24 @@ export default function AcademyExamPage() {
                     type="button"
                     aria-pressed={reviewFilter === 'missed'}
                     onClick={() => setReviewFilter('missed')}
-                    style={{
-                      minHeight: 48,
-                      padding: '0 12px',
-                      borderRadius: 6,
-                      border: reviewFilter === 'missed' ? '1px solid #F87171' : '1px solid rgba(148,163,184,0.25)',
-                      background: reviewFilter === 'missed' ? 'rgba(248, 113, 113, 0.16)' : 'rgba(255,255,255,0.03)',
-                      color: reviewFilter === 'missed' ? '#FCA5A5' : '#94A3B8',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
+                    style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}
                   >
                     Missed Only ({gradedPayload.graded.results.filter((item) => !item.isCorrect).length})
                   </button>
+                  {flaggedIds.size > 0 && <button className="sd-button" type="button" aria-pressed={reviewFilter === 'flagged'}
+                    onClick={() => setReviewFilter('flagged')} style={{ minHeight: 48, padding: '0 12px', fontSize: 12 }}>
+                    Flagged ({flaggedIds.size})
+                  </button>}
                 </div>
-              </div>
+              </div>}
 
               {/* Inline Jarvis Missed-Question Coaching Panel */}
               {jarvisCoachState && (
-                <div
+                <div className="sd-panel"
                   ref={jarvisPanelRef}
                   role="region"
                   aria-label="Jarvis Missed Question Coach"
                   style={{
-                    padding: 16,
-                    borderRadius: 8,
-                    background: 'rgba(6, 16, 31, 0.94)',
-                    border: '1px solid rgba(0, 212, 255, 0.45)',
                     display: 'grid',
                     gap: 8,
                   }}
@@ -947,13 +1081,7 @@ export default function AcademyExamPage() {
                       style={{
                         minHeight: 48,
                         padding: '4px 10px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(148, 163, 184, 0.32)',
-                        background: 'rgba(255, 255, 255, 0.04)',
-                        color: '#CBD5E1',
                         fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
@@ -979,24 +1107,15 @@ export default function AcademyExamPage() {
               <div style={{ display: 'grid', gap: 12 }}>
                 {gradedPayload.graded.results
                   .map((r, idx) => ({ r, idx }))
-                  .filter(({ r }) => reviewFilter === 'all' || !r.isCorrect)
+                  .filter(({ r }) => reviewFilter === 'all' || (reviewFilter === 'flagged' ? flaggedIds.has(r.questionId) : !r.isCorrect))
                   .map(({ r, idx }) => {
-                  const reviewMeta = r.reviewLessonId ? getLessonMetaById(r.reviewLessonId) : null;
+                  const reviewMeta = order?.canReadLesson(r.reviewLessonId) ? getLessonMetaById(r.reviewLessonId) : null;
                   const correctOpt = r.options.find((o) => o.id === r.correctOptionId);
                   const chosenOpt = r.options.find((o) => o.id === r.selectedOptionId);
-                  const isActiveJarvisQuestion = jarvisCoachState?.questionId === r.questionId;
                   return (
-                    <div
+                    <div className="sd-panel"
                       key={r.questionId}
                       data-review-question={r.questionId}
-                      style={{
-                        padding: 16,
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.78)',
-                        border: r.isCorrect
-                          ? '1px solid rgba(74, 222, 128, 0.28)'
-                          : '1px solid rgba(248, 113, 113, 0.35)',
-                      }}
                     >
                       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
                         {r.isCorrect ? (
@@ -1005,20 +1124,23 @@ export default function AcademyExamPage() {
                           <XCircle size={18} color="#F87171" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                         )}
                         <strong style={{ fontSize: 14.5, color: '#F8FAFC' }}>
-                          {idx + 1}. {r.prompt}
+                          {idx + 1}. {r.prompt}{' '}
+                          <span data-review-verdict="" style={{ fontSize: 12, fontWeight: 800, color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
+                            {r.isCorrect ? '(Correct)' : '(Missed)'}
+                          </span>
                         </strong>
                       </div>
                       <details><summary style={{ minHeight: 44, alignContent: 'center' }}>Question Help</summary><AcademySpotReport label={r.questionId} href={`/hub/training/academy/exam/${examId}?question=${r.questionId}`} excerpt={r.prompt} /></details>
                       <div style={{ fontSize: 13, color: '#CBD5E1', display: 'grid', gap: 4, paddingLeft: 26 }}>
                         <div>
-                          <strong>Your Answer:</strong>{' '}
+                          <strong>{ui.yourAnswer}</strong>{' '}
                           <span data-chosen-answer style={{ color: r.isCorrect ? '#86EFAC' : '#FCA5A5' }}>
-                            {chosenOpt?.label || 'Unanswered'}
+                            {chosenOpt?.label || ui.unanswered}
                           </span>
                         </div>
                         {!r.isCorrect && (
                           <div>
-                            <strong>Best Answer:</strong>{' '}
+                            <strong>{ui.bestAnswer}</strong>{' '}
                             <span data-best-answer style={{ color: '#86EFAC' }}>{correctOpt?.label}</span>
                           </div>
                         )}
@@ -1036,17 +1158,7 @@ export default function AcademyExamPage() {
                               style={{
                                 minHeight: 48,
                                 padding: '5px 12px',
-                                borderRadius: 6,
-                                border: isActiveJarvisQuestion
-                                  ? '1px solid #00D4FF'
-                                  : '1px solid rgba(0, 212, 255, 0.45)',
-                                background: isActiveJarvisQuestion
-                                  ? 'rgba(0, 212, 255, 0.22)'
-                                  : 'rgba(0, 212, 255, 0.12)',
-                                color: '#BAE6FD',
                                 fontSize: 12.5,
-                                fontWeight: 800,
-                                cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
@@ -1057,11 +1169,12 @@ export default function AcademyExamPage() {
                             </button>
 
                             {reviewMeta && (
-                              <Link
+                              <Link className="sd-button"
                                 href={`/hub/training/academy/${reviewMeta.phaseId}/${reviewMeta.courseId}?lesson=${reviewMeta.id}`}
-                                style={{ color: '#00D4FF', fontWeight: 700, fontSize: 12.5 }}
+                                style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}
                               >
-                                Review Lesson: {reviewMeta.title} →
+                                <span>{courseLang === 'es' ? 'Repasar la lección:' : 'Review Lesson:'} {reviewTitles?.(courseLang, reviewMeta.id, reviewMeta.title) || reviewMeta.title}</span>
+                                <ArrowRight size={13} aria-hidden="true" />
                               </Link>
                             )}
                           </div>
@@ -1071,427 +1184,47 @@ export default function AcademyExamPage() {
                   );
                 })}
               </div>
+              </details>}
             </section>
           )}
 
-          {/* Active Unsubmitted Questions */}
-          {!loading && !needsSignIn && !gradedPayload && assessment && questions.length > 0 && (
-            <section style={{ display: 'grid', gap: 16 }}>
-              <header className="sd-panel" style={{ display: 'grid', gap: 10 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900 }}>{assessment.title}</h2>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="sd-button"
-                      type="button"
-                      aria-pressed={focusMode}
-                      onClick={() => setFocusMode(true)}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 12px',
-                        borderRadius: 6,
-                        border: focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                        background: focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                        color: focusMode ? '#E0F2FE' : '#94A3B8',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Focus Card Mode
+          {!loading && !needsSignIn && !gradedPayload && !lockedNext && !testOutClosed && activeQuestion && (
+            <article className={reader.reader} aria-label="Assessment" lang={assessment.lang === 'es' ? 'es' : 'en'}>
+              <section className={reader.screen} aria-labelledby="exam-question">
+                <p className={reader.number}>{ui.questionCounter(assessment.title, focusIdx + 1, questions.length)}</p>
+                {isTestOut && focusIdx === 0 && <p data-academy-testout-intro style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.5, color: '#BAE6FD' }}>
+                  {ui.testOutIntro(assessment.passThreshold)}
+                </p>}
+                <h1 id="exam-question" ref={questionHeading} tabIndex={-1}>{activeQuestion.prompt}</h1>
+                <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} ui={ui} />
+                <div className={reader.answers} role="group" aria-labelledby="exam-question">
+                  {activeQuestion.options.map(opt => (
+                    <button key={opt.id} type="button" data-training-raw-control="true"
+                      className={styles.examAnswer} aria-pressed={answers[activeQuestion.id] === opt.id} disabled={submitting}
+                      onClick={() => {
+                        haptic('light');
+                        setAnswers(previous => ({ ...previous, [activeQuestion.id]: opt.id }));
+                      }}>
+                      <span className={reader.optionText}>{opt.label}</span>
                     </button>
-                    <button className="sd-button"
-                      type="button"
-                      aria-pressed={!focusMode}
-                      onClick={() => setFocusMode(false)}
-                      style={{
-                        minHeight: 48,
-                        padding: '0 12px',
-                        borderRadius: 6,
-                        border: !focusMode ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.25)',
-                        background: !focusMode ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                        color: !focusMode ? '#E0F2FE' : '#94A3B8',
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      All Questions
-                    </button>
-                  </div>
+                  ))}
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, fontSize: 13, color: '#94A3B8' }}>
-                  <span>{countLabel(questions.length, 'Question')}</span>
-                  <span>Pass Threshold: {assessment.passThreshold}%</span>
-                  <span style={{ color: '#00D4FF', fontWeight: 700 }}>
-                    Answered: {answeredCount}/{questions.length}
-                  </span>
-                  {flaggedIds.size > 0 && (
-                    <span style={{ color: '#60A5FA', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      <Flag size={13} aria-hidden="true" />
-                      <span>Flagged: {flaggedIds.size}</span>
-                    </span>
-                  )}
-                  <span
-                    aria-label="Elapsed study pace clock"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      color: '#BAE6FD',
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    <Clock size={13} color="#38BDF8" aria-hidden="true" />
-                    <span>Pace: {formatElapsedClock(elapsedSec)}</span>
-                  </span>
-                  {focusMode && (
-                    <span
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: 6,
-                        background: 'rgba(6, 16, 31, 0.72)',
-                        border: '1px solid rgba(148, 163, 184, 0.25)',
-                        color: '#94A3B8',
-                        fontSize: 12,
-                        fontWeight: 700,
-                      }}
-                    >
-                      Keys: 1-4 Answer · F Flag · Left/Right Navigate
-                    </span>
-                  )}
-                </div>
-                <div style={{ height: 7, borderRadius: 6, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${Math.round((answeredCount / Math.max(1, questions.length)) * 100)}%`,
-                      background: allAnswered ? '#4ADE80' : '#00D4FF',
-                      transition: 'width 0.25s ease',
-                    }}
-                  />
-                </div>
-
-                <details>
-                  <summary style={{ cursor: 'pointer', minHeight: 48, alignContent: 'center' }}>Jump To A Question</summary>
-                <div
-                  role="navigation"
-                  aria-label="Question Navigator"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 4 }}
-                >
-                  {questions.map((q, idx) => {
-                    const isDone = Boolean(answers[q.id]);
-                    const isFlagged = flaggedIds.has(q.id);
-                    const isCur = idx === focusIdx;
-                    const borderStyle = isCur
-                      ? '2px solid #00D4FF'
-                      : isFlagged
-                        ? '1px dashed #60A5FA'
-                        : isDone
-                          ? '1px solid rgba(56, 189, 248, 0.55)'
-                          : '1px solid rgba(148, 163, 184, 0.22)';
-                    const bgStyle = isCur
-                      ? 'rgba(0, 212, 255, 0.2)'
-                      : isFlagged
-                        ? 'rgba(96, 165, 250, 0.16)'
-                        : isDone
-                          ? 'rgba(56, 189, 248, 0.14)'
-                          : 'rgba(255, 255, 255, 0.03)';
-                    const textColor = isCur
-                      ? '#F8FAFC'
-                      : isFlagged || isDone
-                        ? '#BAE6FD'
-                        : '#94A3B8';
-                    return (
-                      <button className="sd-button"
-                        key={q.id}
-                        type="button"
-                        onClick={() => handleNavigatorJump(idx, q.id)}
-                        aria-label={`Jump To Question ${idx + 1}${isFlagged ? ' (Flagged)' : ''}${isDone ? ' (Answered)' : ''}`}
-                        aria-current={isCur ? 'step' : undefined}
-                        style={{
-                          position: 'relative',
-                          minWidth: 48,
-                          minHeight: 48,
-                          borderRadius: 6,
-                          border: borderStyle,
-                          background: bgStyle,
-                          color: textColor,
-                          fontSize: 12,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <span>{idx + 1}</span>
-                        {isFlagged && (
-                          <span
-                            aria-hidden="true"
-                            style={{
-                              position: 'absolute',
-                              top: 3,
-                              right: 3,
-                              width: 6,
-                              height: 6,
-                              borderRadius: 4,
-                              background: '#60A5FA',
-                            }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                </details>
-              </header>
-
-              {focusMode && activeQuestion ? (
-                <div style={{ display: 'grid', gap: 14 }}>
-                  {/* Single Focused Question Card */}
-                  <div
-                    id={`exam-q-${activeQuestion.id}`}
-                    style={{
-                      padding: 20,
-                      borderRadius: 8,
-                      background: 'rgba(15, 23, 42, 0.78)',
-                      border: flaggedIds.has(activeQuestion.id)
-                        ? '1px dashed #60A5FA'
-                        : '1px solid rgba(0, 212, 255, 0.26)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#00D4FF', textTransform: 'uppercase' }}>
-                        Question {focusIdx + 1} Of {questions.length}
-                      </div>
-                      <button className="sd-button"
-                        type="button"
-                        aria-pressed={flaggedIds.has(activeQuestion.id)}
-                        onClick={() => toggleFlag(activeQuestion.id)}
-                        style={{
-                          minHeight: 48,
-                          padding: '0 10px',
-                          borderRadius: 6,
-                          border: flaggedIds.has(activeQuestion.id)
-                            ? '1px dashed #60A5FA'
-                            : '1px solid rgba(148, 163, 184, 0.25)',
-                          background: flaggedIds.has(activeQuestion.id)
-                            ? 'rgba(96, 165, 250, 0.16)'
-                            : 'rgba(255, 255, 255, 0.03)',
-                          color: flaggedIds.has(activeQuestion.id) ? '#BAE6FD' : '#94A3B8',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 5,
-                        }}
-                      >
-                        <Flag size={13} color={flaggedIds.has(activeQuestion.id) ? '#60A5FA' : '#94A3B8'} aria-hidden="true" />
-                        <span>{flaggedIds.has(activeQuestion.id) ? 'Flagged' : 'Flag For Review'}</span>
-                      </button>
-                    </div>
-                    <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', marginBottom: 14, lineHeight: 1.5 }}>
-                      {activeQuestion.prompt}
-                    </div>
-                    <QuestionVisual visual={activeQuestion.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} />
-                    <div style={{ display: 'grid', gap: 8 }}>
-                      {activeQuestion.options.map((opt, optIdx) => {
-                        const selected = answers[activeQuestion.id] === opt.id;
-                        return (
-                          <button className="sd-button"
-                            key={opt.id}
-                            type="button"
-                            aria-pressed={selected}
-                            disabled={submitting}
-                            onClick={() => {
-                              haptic('light');
-                              setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.id }));
-                            }}
-                            style={{
-                              minHeight: 48,
-                              padding: '10px 14px',
-                              borderRadius: 8,
-                              border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                              background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                              color: '#F1F5F9',
-                              textAlign: 'left',
-                              fontSize: 14,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span style={{ color: '#94A3B8', marginRight: 8, fontWeight: 700 }}>{optIdx + 1}.</span>
-                            {opt.label}
-                            {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 10 }}>
-                      <button className="sd-button"
-                        type="button"
-                        disabled={focusIdx === 0}
-                        onClick={() => setFocusIdx((i) => Math.max(0, i - 1))}
-                        style={{
-                          minHeight: 48,
-                          padding: '0 14px',
-                          borderRadius: 8,
-                          border: '1px solid rgba(148,163,184,0.28)',
-                          background: 'rgba(255,255,255,0.04)',
-                          color: focusIdx === 0 ? '#64748B' : '#F1F5F9',
-                          fontWeight: 700,
-                          fontSize: 13,
-                          cursor: focusIdx === 0 ? 'not-allowed' : 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                      >
-                        <ArrowLeft size={14} aria-hidden="true" />
-                        <span>Previous</span>
-                      </button>
-
-                      {focusIdx < questions.length - 1 && (
-                        <button className="sd-button"
-                          type="button"
-                          onClick={() => setFocusIdx((i) => Math.min(questions.length - 1, i + 1))}
-                          style={{
-                            minHeight: 48,
-                            padding: '0 16px',
-                            borderRadius: 8,
-                            border: 'none',
-                            background: '#00D4FF',
-                            color: '#06101F',
-                            fontWeight: 800,
-                            fontSize: 13,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 6,
-                          }}
-                        >
-                          <span>Next Question</span>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                questions.map((q, idx) => {
-                  const isFlagged = flaggedIds.has(q.id);
-                  return (
-                    <div
-                      key={q.id}
-                      id={`exam-q-${q.id}`}
-                      style={{
-                        padding: 18,
-                        borderRadius: 8,
-                        background: 'rgba(15, 23, 42, 0.72)',
-                        border: isFlagged
-                          ? '1px dashed #60A5FA'
-                          : '1px solid rgba(148, 163, 184, 0.16)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
-                        <div style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC', flex: '1 1 260px' }}>
-                          {idx + 1}. {q.prompt}
-                        </div>
-                        <button className="sd-button"
-                          type="button"
-                          aria-pressed={isFlagged}
-                          onClick={() => toggleFlag(q.id)}
-                          style={{
-                            minHeight: 48,
-                            padding: '0 10px',
-                            borderRadius: 6,
-                            border: isFlagged
-                              ? '1px dashed #60A5FA'
-                              : '1px solid rgba(148, 163, 184, 0.25)',
-                            background: isFlagged
-                              ? 'rgba(96, 165, 250, 0.16)'
-                              : 'rgba(255, 255, 255, 0.03)',
-                            color: isFlagged ? '#BAE6FD' : '#94A3B8',
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Flag size={13} color={isFlagged ? '#60A5FA' : '#94A3B8'} aria-hidden="true" />
-                          <span>{isFlagged ? 'Flagged' : 'Flag For Review'}</span>
-                        </button>
-                      </div>
-                      <QuestionVisual visual={q.visual} deckStyle={activeDeckStyle} fourColorDeck={prefs.fourColorDeck} />
-                      <div style={{ display: 'grid', gap: 8 }}>
-                        {q.options.map((opt) => {
-                          const selected = answers[q.id] === opt.id;
-                          return (
-                            <button className="sd-button"
-                              key={opt.id}
-                              type="button"
-                              aria-pressed={selected}
-                              disabled={submitting}
-                              onClick={() => {
-                                haptic('light');
-                                setFocusIdx(idx);
-                                setAnswers((prev) => ({ ...prev, [q.id]: opt.id }));
-                              }}
-                              style={{
-                                minHeight: 48,
-                                padding: '10px 14px',
-                                borderRadius: 8,
-                                border: selected ? '1px solid #00D4FF' : '1px solid rgba(148,163,184,0.22)',
-                                background: selected ? 'rgba(0, 212, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                                color: '#F1F5F9',
-                                textAlign: 'left',
-                                fontSize: 13.5,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              {opt.label}
-                              {selected && <CheckCircle2 size={16} aria-hidden="true" style={{ marginLeft: 8, verticalAlign: 'middle' }} />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-
-              {error && (
-                <p role="alert" style={{ color: '#F1F5F9' }}>
-                  {error} Your Selections Are Still Here.
-                </p>
-              )}
-              <button className="sd-button"
-                type="button"
-                disabled={!allAnswered || submitting}
-                onClick={handleSubmit}
-                style={{
-                  minHeight: 52,
-                  borderRadius: 8,
-                  border: 'none',
-                  background: allAnswered ? '#00D4FF' : 'rgba(148, 163, 184, 0.2)',
-                  color: allAnswered ? '#06101F' : '#94A3B8',
-                  fontWeight: 900,
-                  fontSize: 15,
-                  cursor: allAnswered && !submitting ? 'pointer' : 'not-allowed',
-                }}
-              >
-                {submitting
-                  ? 'Grading Answers On Server...'
-                  : allAnswered
-                    ? 'Check My Answers'
-                    : `Answer All Questions To Submit (${answeredCount}/${questions.length})`}
-              </button>
-            </section>
+                {error && <p role="alert" className={reader.feedback}>{error}</p>}
+              </section>
+              <nav className={reader.turns} aria-label={ui.assessmentPages}>
+                <button type="button" data-training-raw-control="true" disabled={submitting || (focusIdx === 0 && !assessment.previousHref)}
+                  aria-label={focusIdx === 0 ? ui.previousPage : ui.previousQuestion}
+                  onClick={previousQuestion}>
+                  <ArrowLeft size={16} aria-hidden="true" /> {ui.previous}
+                </button>
+                <button type="button" data-training-raw-control="true" disabled={submitting || (!answers[activeQuestion.id] && !reviewingPassed)}
+                  aria-label={focusIdx + 1 < questions.length ? ui.nextQuestion : reviewingPassed ? ui.nextContinue : ui.nextSubmit}
+                  aria-busy={submitting || undefined}
+                  onClick={nextQuestion}>
+                  {ui.next} <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </nav>
+            </article>
           )}
         </main>
       </HubPageShell>

@@ -369,14 +369,23 @@ export default function useTrainingProgress() {
         const value = progress[game.id];
         return value && value.attempts > 0 && value.mastery < 70;
     }), [progress]);
-    const getRecentGames = useCallback((allGames, limit = 5) => allGames
-        .filter((game) => progress[game.id]?.lastPlayed)
-        .sort((a, b) => new Date(progress[b.id].lastPlayed).getTime() - new Date(progress[a.id].lastPlayed).getTime())
-        .slice(0, limit), [progress]);
+    const getRecentGames = useCallback((allGames, limit = 5) => {
+        const parseTs = (val) => {
+            const ms = Date.parse(val);
+            return Number.isFinite(ms) ? ms : 0;
+        };
+        return allGames
+            .filter((game) => progress[game.id]?.lastPlayed)
+            .sort((a, b) => parseTs(progress[b.id].lastPlayed) - parseTs(progress[a.id].lastPlayed))
+            .slice(0, limit);
+    }, [progress]);
 
     const resetProgress = useCallback(() => {
         if (authenticatedUserId) return false;
         setProgress({});
+        if (typeof window === 'undefined' || !window.localStorage) {
+            return true;
+        }
         try {
             window.localStorage.removeItem(GUEST_TRAINING_PROGRESS_STORAGE_KEY);
             window.localStorage.removeItem(LEGACY_UNSCOPED_STORAGE_KEY);

@@ -185,7 +185,7 @@ export default function PokerRulesIndexPage() {
         <section aria-label="Official Poker Rules Filter Bar" style={styles.heroPlate}>
           <div style={styles.badgeRow}>
             <span style={styles.cyanBadge}>30 AUTHORITATIVE FLOOR RULINGS</span>
-            <a href="/rules.md" style={styles.mdBadge}>
+            <a href="/rules.md" rel="nofollow" style={styles.mdBadge}>
               RAW MARKDOWN (/RULES.MD)
             </a>
           </div>

@@ -24,8 +24,8 @@
  *  never expire again, which is precisely the bug we are fixing.
  *
  *  Auth: the repo's standard cron guard (validateCronAuth) —
- *        `x-cron-secret: <CRON_SECRET>`, `Authorization: Bearer <CRON_SECRET>`
- *        or `?secret=<CRON_SECRET>`.
+ *        `x-cron-secret: <CRON_SECRET>` or `Authorization: Bearer <CRON_SECRET>`
+ *        (header only; a secret in the query string is refused).
  *
  *  Idempotent: re-running lapses nothing new (the WHERE clause no longer
  *  matches rows it already cleared), so it is safe to run as often as you like.

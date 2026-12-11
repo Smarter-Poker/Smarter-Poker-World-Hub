@@ -121,6 +121,7 @@ export default function GameUIRouter({
     // Multi-street props
     isMultiStreetActive = false,
     currentStreet = 'flop',
+    dealingNextStreet = false,
     handSummary = null,
     // Quit/Back
     onExit = null,
@@ -129,7 +130,11 @@ export default function GameUIRouter({
     // Settings config
     onConfigClick = null,
     onTableConfigChange = null,
+    onNavigateLinkedNodeInline = null,
     trainerConfig = null,
+    customHotkeys = null,
+    onOpenMultiStreetSim = null,
+    externalModalOpen = false,
     // Phase 261-280: Deep coaching callbacks
     getTeachingPrinciple = null,
     getPositionReminder = null,
@@ -172,9 +177,12 @@ export default function GameUIRouter({
                 totalQuestions={totalQuestions}
                 onAnswer={onAnswer}
                 showFeedback={showFeedback}
+                answerSaveState={answerSaveState}
                 feedbackResult={feedbackResult}
                 explanation={explanation}
                 onNextHand={onNextHand}
+                onExit={onExit}
+                isFocused={isFocused}
             />
         );
     }
@@ -224,6 +232,7 @@ export default function GameUIRouter({
             // Multi-street props
             isMultiStreetActive={isMultiStreetActive}
             currentStreet={currentStreet}
+            dealingNextStreet={dealingNextStreet}
             handSummary={handSummary}
             // Quit/Back
             onExit={onExit}
@@ -232,7 +241,11 @@ export default function GameUIRouter({
             // Settings config — render gear in scenario area
             onConfigClick={onConfigClick}
             onTableConfigChange={onTableConfigChange}
+            onNavigateLinkedNodeInline={onNavigateLinkedNodeInline}
             trainerConfig={trainerConfig}
+            customHotkeys={customHotkeys}
+            onOpenMultiStreetSim={onOpenMultiStreetSim}
+            externalModalOpen={externalModalOpen}
             // Phase 261-280: Deep coaching
             getTeachingPrinciple={getTeachingPrinciple}
             getPositionReminder={getPositionReminder}

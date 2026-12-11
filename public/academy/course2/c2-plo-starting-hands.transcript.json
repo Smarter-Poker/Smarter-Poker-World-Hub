@@ -1,0 +1,21 @@
+{
+  "slug": "c2-plo-starting-hands",
+  "lessonId": "lesson-c2-c-4",
+  "title": {
+    "en": "Choose Pot-Limit Omaha Starting Hands",
+    "es": "Elige Manos Iniciales De Pot-Limit Omaha"
+  },
+  "seconds": 26,
+  "en": [
+    "Ace-King Of Spades With Queen-Jack Of Hearts Is High, Connected And Double-Suited.",
+    "Use Exactly Two Hole Cards And Three Board Cards: 60 Five-Card Hands Each.",
+    "King, Seven, Seven, Two Has A Pair And Little Else, So It Rarely Makes The Best Hand.",
+    "Aim For The Nuts. A 9-Out Nut Flush Draw Arrives By The River About 36.4% Of The Time."
+  ],
+  "es": [
+    "As-rey de picas con dama-jota de corazones es alta, conectada y doblemente suited.",
+    "Usa exactamente dos cartas propias y tres de la mesa: 60 manos de cinco cartas cada uno.",
+    "Rey, siete, siete, dos tiene una pareja y poco más, así que rara vez hace la mejor mano.",
+    "Busca las nuts. Un proyecto de color máximo de 9 outs llega al river cerca del 36.4% de las veces."
+  ]
+}

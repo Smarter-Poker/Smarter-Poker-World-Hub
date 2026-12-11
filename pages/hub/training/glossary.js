@@ -220,10 +220,20 @@ export default function GlossaryPage() {
               key={t.term}
               // A stable anchor per term; the citable URL is the term page.
               id={`term-${t.slug}`}
+              role="button"
+              tabIndex={0}
+              aria-expanded={expanded === t.term}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: Math.min(i, 20) * 0.015 }}
               onClick={() => setExpanded(expanded === t.term ? null : t.term)}
+              onKeyDown={(e) => {
+                if (e.target && e.target.closest && e.target.closest('button, a')) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setExpanded(expanded === t.term ? null : t.term);
+                }
+              }}
               className={`${st.item} ${st.termCard} ${favorites.has(t.term) ? st.itemActive : ''}`}
             >
               <div className={st.termHead}>

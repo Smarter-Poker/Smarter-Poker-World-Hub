@@ -71,37 +71,47 @@ function summarizeTreeNode(row) {
   };
 }
 
+let runoutIndexCache = null;
+
+async function readRunoutIndex(supabase) {
+  if (runoutIndexCache && Date.now() - runoutIndexCache.at < RUNOUTS_CACHE_TTL_MS) {
+    return { byFlop: runoutIndexCache.byFlop, error: null };
+  }
+  // Paginated strictly over turn nodes so flop/river rows cannot truncate available flops
+  const rows = [];
+  const PAGE_SIZE = 500;
+  for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('solved_spots_gold')
+      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+      .eq('quality_status', 'validated')
+      .eq('game_type', 'gto_v31_training_multistreet')
+      .eq('street', 'turn')
+      .order('scenario_hash', { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) return { byFlop: null, error };
+    if (!Array.isArray(data) || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  const byFlop = new Map();
+  for (const r of rows) {
+    const meta = summarizeTreeNode(r);
+    if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
+    if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
+    byFlop.get(meta.rootBoard).push({ row: r, meta });
+  }
+  runoutIndexCache = { at: Date.now(), byFlop };
+  return { byFlop, error: null };
+}
+
 function isServableV31Row(row) {
   const read = readPioV31Spot(row);
   return Boolean(read.ok && Array.isArray(read.spot?.servingBlockers) && read.spot.servingBlockers.length === 0);
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 export default async function handler(req, res) {
   withTiming(res);
-  attachServerTiming(res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -124,12 +134,16 @@ export default async function handler(req, res) {
     if (mode === 'runouts') {
       let resolvedFlopFilter = flopFilter;
       if (!resolvedFlopFilter && artifactId && UUID_RE.test(artifactId)) {
-        const { data: seedRows } = await supabase
+        const { data: seedRows, error: seedErr } = await supabase
           .from('solved_spots_gold')
           .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
           .eq('id', artifactId)
           .eq('quality_status', 'validated')
           .limit(1);
+        if (seedErr) {
+          reportApiError(seedErr, req);
+          return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+        }
         const seedMeta = summarizeTreeNode(Array.isArray(seedRows) ? seedRows[0] : null);
         if (seedMeta?.rootBoard) resolvedFlopFilter = seedMeta.rootBoard;
       }
@@ -142,36 +156,17 @@ export default async function handler(req, res) {
         return res.status(200).json(cached.value);
       }
 
-      // Paginated strictly over turn nodes so flop/river rows cannot truncate available flops
-      let byFlop = new Map();
-      {
-        const rows = [];
-        const PAGE_SIZE = 500;
-        for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
-          const { data, error } = await supabase
-            .from('solved_spots_gold')
-            .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
-            .eq('quality_status', 'validated')
-            .eq('game_type', 'gto_v31_training_multistreet')
-            .eq('street', 'turn')
-            .order('scenario_hash', { ascending: true })
-            .range(offset, offset + PAGE_SIZE - 1);
-          if (error) {
-            reportApiError(error, req);
-            return res.status(503).json({ success: false, error: 'Solver store unavailable' });
-          }
-          if (!Array.isArray(data) || data.length === 0) break;
-          rows.push(...data);
-          if (data.length < PAGE_SIZE) break;
-        }
-
-        for (const r of rows) {
-          const meta = summarizeTreeNode(r);
-          if (!meta || meta.rootBoard.length < 6 || meta.board.length < 8) continue;
-          if (!byFlop.has(meta.rootBoard)) byFlop.set(meta.rootBoard, []);
-          byFlop.get(meta.rootBoard).push({ row: r, meta });
-        }
+      // The turn-node index is the same for every flop, so it is read once
+      // per TTL and shared. It used to be re-read (up to four 500-row pages of
+      // strategy matrices) for every distinct ?flop= a signed-out caller sent,
+      // because the payload cache below is keyed by that caller text (security
+      // review WH-D7, 2026-12-10).
+      const index = await readRunoutIndex(supabase);
+      if (index.error) {
+        reportApiError(index.error, req);
+        return res.status(503).json({ success: false, error: 'Solver store unavailable' });
       }
+      const byFlop = index.byFlop;
       const availableFlops = [...byFlop.keys()].sort();
       if (resolvedFlopFilter && !byFlop.has(resolvedFlopFilter)) {
         return res.status(404).json({
@@ -352,7 +347,7 @@ export default async function handler(req, res) {
 
       // Secondary bounded same-board mirror fallback when the harvested tree only stored 1 actor
       if (!flipped) {
-        const { data: mirrorRows } = await supabase
+        const { data: mirrorRows, error: mirrorErr } = await supabase
           .from('solved_spots_gold')
           .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
           .eq('quality_status', 'validated')
@@ -360,6 +355,10 @@ export default async function handler(req, res) {
           .eq('street', current.street)
           .order('scenario_hash', { ascending: true })
           .limit(120);
+        if (mirrorErr) {
+          reportApiError(mirrorErr, req);
+          return res.status(503).json({ success: false, error: 'Solver store unavailable' });
+        }
         const mirrorCandidate = (Array.isArray(mirrorRows) ? mirrorRows : [])
           .filter((r) => r && r.id !== current.artifactId && isServableV31Row(r))
           .map(summarizeTreeNode)

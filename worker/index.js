@@ -17,7 +17,7 @@
  *
  * BUMP THIS when changing push behaviour so devices pick up the new worker.
  */
-const SP_SW_VERSION = 'sp-push-v5-authenticated-rotation';
+const SP_SW_VERSION = 'sp-push-v6-public-api-cache-only';
 
 // ---------------------------------------------------------------------------
 // Activation. Claim clients so a fresh worker takes over without a reload.
@@ -46,6 +46,9 @@ self.addEventListener('install', () => {
 // and asks explicitly. Without this, the very fix for a stuck worker cannot
 // deploy, because it lives inside the worker that is stuck.
 self.addEventListener('message', (event) => {
+    if (event?.data?.type === 'SP_ACADEMY_OFFLINE_READER') {
+        event.ports[0]?.postMessage({ version: 2 });
+    }
     if (event?.data?.type === 'SP_SKIP_WAITING') {
         self.skipWaiting();
     }
@@ -102,10 +105,34 @@ async function retireStaleTriviaArt() {
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// API CACHES FROM BEFORE 2026-12-08 (security review F6.5). The worker used to
+// keep API answers by URL whatever account had asked for them, so a signed-in
+// player's venue-manager view and private leaderboard rank could be replayed
+// to the next account on the device. The rules in next.config.js now cache
+// only public answers, under new names (src/lib/pwa/apiCachePolicy.js); the
+// old caches are deleted here so an installed app drops what it already holds.
+// A cache that cannot be deleted is never read again, so this does not hold
+// activation.
+// ---------------------------------------------------------------------------
+const LEGACY_API_CACHES = ['public-api', 'venues-api', 'pnm-offline-catalog', 'apis'];
+
+async function retireLegacyApiCaches() {
+    const cacheStorage = self.caches;
+    if (!cacheStorage) return false;
+    await Promise.all(LEGACY_API_CACHES.map((name) => cacheStorage.delete(name).catch(() => false)));
+    return true;
+}
+
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         (async () => {
             await retireStaleTriviaArt();
+            try {
+                await retireLegacyApiCaches();
+            } catch (_) {
+                /* the old caches are unreachable from the new rules either way */
+            }
             // This is the sole clients.claim() for the generated root worker.
             // next.config.js disables Workbox's parallel default so no page can
             // observe or reload into the new release before cleanup succeeds.
@@ -206,6 +233,24 @@ function toTitleCase(text) {
 }
 /* TITLE_CASE_SHARED_END */
 
+// NOTIFICATION ACTION DESTINATIONS (2026-12-11). A sender may name, per action
+// id, the page that action opens (`data.actionUrls`, e.g. a request to join's
+// Approve / Deny open the club's Applicants page for that request, which asks
+// and decides under the operator's own session). Only a same-origin path is
+// kept; a button never acts inside the worker.
+function pickActionUrls(value) {
+    if (!value || typeof value !== 'object') return null;
+    const out = {};
+    for (const key of Object.keys(value).slice(0, 2)) {
+        const path = value[key];
+        if (typeof key === 'string' && /^[a-z_]{1,24}$/.test(key) && typeof path === 'string' &&
+            path.charAt(0) === '/' && path.charAt(1) !== '/' && path.indexOf('\\') === -1 && path.length <= 300) {
+            out[key] = path;
+        }
+    }
+    return Object.keys(out).length ? out : null;
+}
+
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -249,8 +294,9 @@ self.addEventListener('push', (event) => {
         // OS that rejects an option it does not understand.
         image: data.image || undefined,
         // WHERE CLICK NAVIGATION COMES FROM. notificationclick reads this back.
-        data: { url, event: data.event || null, outboxId: data.outboxId || null,
-            accountingNotificationId: data.accountingNotificationId || null },
+        data: { url, event: data.event ?? details.event ?? null, outboxId: data.outboxId ?? details.outboxId ?? null,
+            accountingNotificationId: data.accountingNotificationId || null,
+            actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls) },
         vibrate: data.vibrate || [120, 60, 120],
         requireInteraction: data.requireInteraction === true,
         // CHROME TRAP: showNotification throws TypeError and displays NOTHING
@@ -381,9 +427,13 @@ self.addEventListener('notificationclick', (event) => {
     // Tapping Accept on a ringing call answers it as the page opens
     // (CallProvider reads ?incomingCall=<room>&answer=1). Tapping the banner
     // itself opens the ringing screen so the user can still choose.
-    const url = event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1
-        ? `${baseUrl}${baseUrl.indexOf('?') === -1 ? '?' : '&'}answer=1`
-        : baseUrl;
+    const actionUrls = event.notification.data && pickActionUrls(event.notification.data.actionUrls);
+    const actionUrl = event.action && actionUrls ? actionUrls[event.action] : null;
+    const url = actionUrl
+        ? actionUrl
+        : event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1
+            ? `${baseUrl}${baseUrl.indexOf('?') === -1 ? '?' : '&'}answer=1`
+            : baseUrl;
 
     event.waitUntil(
         self.clients
@@ -546,7 +596,21 @@ async function handleArenaCacheFirst(request) {
     const cache = await cacheStorage.open(PA_ARENA_ASSET_CACHE);
     const cached = await cache.match(request);
     if (cached) return cached;
-    const response = await fetch(request);
+    let response;
+    try {
+        response = await fetch(request);
+    } catch (error) {
+        if (new URL(request.url).pathname.startsWith('/hub/club-arena/cards/')) {
+            for (const name of await cacheStorage.keys()) {
+                if (!name.startsWith('sp-academy-reader-v2:')) continue;
+                const pack = await cacheStorage.open(name);
+                if (!await pack.match('/__academy_offline_ready__')) continue;
+                const card = await pack.match(request);
+                if (card) return card;
+            }
+        }
+        throw error;
+    }
     if (isCacheableAssetResponse(response)) {
         try {
             await cache.put(request, response.clone());

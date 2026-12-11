@@ -424,6 +424,19 @@ class NodeLineTests(unittest.TestCase):
 
 
 class PioHarvestTests(unittest.TestCase):
+    def test_legacy_node_and_upi_commands_remain_byte_identical_to_protected_main(self):
+        # Independently captured by executing contract.py/pio_upi.py from
+        # protected c305aa7356c13f4d5d925bf360b6e443f6c4559d before v2 changes.
+        scenario, commands = base_scenario(), []
+        def pio(command):
+            commands.append(command)
+            return self.fake_pio(command)
+        node = harvest_node(pio, scenario, scenario["targets"][0], manifest_checksum="c" * 64,
+                            source_combo_order_checksum="d" * 64, range_bundle_checksum="e" * 64)
+        self.assertEqual(digest(canonical_json(node)), "b67e6d1b0d813d812e3b78e3b634b49641ff9ea2f2b1ba07683b7a9e8d6f1fb9")
+        self.assertEqual(digest(canonical_json(commands)), "7cd6efe0088c819e880fcd8fda1e9579a90b19d0a7d4806abbd67a64f19c0f36")
+        self.assertEqual(digest(canonical_json(setup_commands(scenario, [1.] * 1326, [1.] * 1326))), "07f7e1a0b719c806ca805da4bc305d0b1b74dccad3e028c12cc04b71d95b9b42")
+
     def test_v4_exports_both_exact_ranges_without_changing_legacy_bytes(self):
         scenario = base_scenario()
         target = scenario["targets"][0]

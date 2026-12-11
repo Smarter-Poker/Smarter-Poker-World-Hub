@@ -83,3 +83,36 @@ export function formatNightlyClock(seconds) {
     const secs = whole % 60;
     return hours > 0 ? `${two(hours)}:${two(minutes)}:${two(secs)}` : `${two(minutes)}:${two(secs)}`;
 }
+
+/**
+ * The public facts a promotional surface may add to its countdown, read only
+ * from the schedule DTO: the pool (projected or actual, as the server labels
+ * it) and how many players are entered. Horses are players, so the count is
+ * humans plus horses. A missing or zero value is left out, never guessed.
+ */
+/**
+ * The one pool reading every Nightly surface shows (2026-12-06 audit: the hub
+ * card and the banner each computed it and disagreed). "Projected" only when
+ * the projected figure is the one shown.
+ */
+export function nightlyPoolFact(event) {
+    const projectedValue = Number(event?.projectedPrizePool);
+    const projected = event?.prizePoolBasis === 'projected' && projectedValue > 0;
+    const amount = Math.trunc(projected ? projectedValue : Number(event?.estimatedPrizePool || 0)) || 0;
+    return {
+        amount: Math.max(0, amount),
+        projected,
+        // The hub card's wording, sized for its 375px line.
+        label: amount > 0 ? `${amount.toLocaleString('en-US')} ${projected ? 'Projected Pool' : 'Diamond Pool'}` : '',
+    };
+}
+
+export function nightlyEventFacts(event) {
+    if (!event) return { poolLabel: '', enteredLabel: '', entered: 0 };
+    const entered = Math.max(0, Number(event.humansEntered) || 0) + Math.max(0, Number(event.horsesEntered) || 0);
+    return {
+        poolLabel: nightlyPoolFact(event).label,
+        enteredLabel: entered > 0 ? `${entered.toLocaleString('en-US')} Entered` : '',
+        entered,
+    };
+}

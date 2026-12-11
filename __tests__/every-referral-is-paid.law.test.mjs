@@ -62,16 +62,16 @@ test('a shared link survives the homepage', () => {
     assert.doesNotMatch(home, /router\.push\('\/auth\/signup'\)/, 'every Sign Up door on the homepage keeps the ref');
 });
 
-test('the sign-up page records the referrer on the account itself, even on a fast tap', () => {
+test('the email signup transport awaits a verified referrer and emits the account metadata on creation', async () => {
     const signup = read('pages/auth/signup.js');
-    assert.match(signup, /refFromRedirect\(router\.query\.redirect\)/, 'the invite link referrer must be read');
-    assert.match(signup, /\.\.\.referralMetadata\(formData\.promoCode, referralDetails\)/,
-        'the referrer travels in the sign-up metadata, written from what was entered');
-    assert.match(signup, /isReferralInput\(formData\.promoCode\)/);
-    // Player 1 to 99 used to be skipped by a three-character minimum.
-    assert.match(signup, /formData\.promoCode\.length < 3 && !isReferralInput\(formData\.promoCode\)/);
-    // A 4xx carries the reason; only a 5xx is an unknown.
-    assert.doesNotMatch(signup, /if \(!res\.ok\) throw new Error\(`Request failed/);
+    const proxy = read('pages/api/auth/signup-email.js');
+    const { canonicalSignupData } = await import('../src/lib/signupReferralAccount.mjs');
+    const { linkedSignupReferral } = await import('../src/lib/signupReferralEntry.mjs');
+    assert.match(signup, /await referralEntry\.verify\(true\)/);
+    assert.match(proxy, /readSignupReferralBinding\(req\)/);
+    assert.match(proxy, /canonicalSignupData\(body.data, referral\)/);
+    assert.equal(linkedSignupReferral({ redirect: '/hub/club-arena/invite/king?ref=1&i=ZG9YGMZ' }).code, 'ZG9YGMZ');
+    assert.deepEqual(canonicalSignupData({ referral_player_number: '7' }, { kind: 'player', code: '1', playerNumber: '1' }), { referral_player_number: '1' });
 });
 
 test('every World Hub referral door settles through the one database function', () => {

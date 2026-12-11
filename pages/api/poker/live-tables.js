@@ -168,6 +168,8 @@ function parseBoundingBox(raw) {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -197,9 +199,9 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(400).json({ error: 'Invalid bbox parameter (expected west,south,east,north)' });
     }
-    if (venueIdParam !== undefined && String(venueIdParam).trim() !== '' && !/^\d+$/.test(String(venueIdParam).trim())) {
+    if (venueIdParam !== undefined && String(venueIdParam).trim() !== '' && (!/^\d{1,12}$/.test(String(venueIdParam).trim()) || Number(String(venueIdParam).trim()) < 1)) {
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.status(400).json({ error: 'Invalid venue_id parameter (must be numeric)' });
+      return res.status(400).json({ error: 'Invalid venue_id parameter (must be positive numeric)' });
     }
     let parsedLimit = null;
     if (limitParam !== undefined && String(limitParam).trim() !== '') {
@@ -979,6 +981,8 @@ export default async function handler(req, res) {
           cross_source_merges: crossSourceMerges,
           duplicate_rows_removed: dedupedRows,
           final_venues: venues.length,
+          filtered_venues: outputVenues.length,
+          filtered_tables: outputVenues.reduce((acc, v) => acc + (Number(v.total_tables_running ?? v.tables_running ?? 0) || 0), 0),
           live_tables: totalLiveTables,
           published_tables: totalTablesPublished,
           data_mode: dataMode,

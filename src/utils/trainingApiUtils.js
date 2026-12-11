@@ -60,12 +60,21 @@ export const VALID_GAME_TYPES = ['hu_cash', 'cash_6max', 'cash_9max', 'mtt', 'sn
 export const VALID_STREETS = ['preflop', 'flop', 'turn', 'river'];
 
 /**
- * Sanitize a string query parameter — strips non-alphanumeric chars (except _ + -)
+ * Sanitize a string query parameter — strips non-alphanumeric chars (except _ + - .)
  * Prevents injection via query params used in Supabase .ilike() or .eq() calls.
  */
 export function sanitizeParam(value, maxLength = 200) {
     if (!value || typeof value !== 'string') return '';
     return value.replace(/[^a-zA-Z0-9_+\-.]/g, '').slice(0, maxLength);
+}
+
+/**
+ * Sanitize structured identifiers (such as `v31:...` scenario hashes and composite question IDs)
+ * preserving colons (`:`) in addition to `[a-zA-Z0-9_+\-.]`.
+ */
+export function sanitizeIdentifier(val, maxLen = 256) {
+    if (!val || typeof val !== 'string') return '';
+    return val.replace(/[^a-zA-Z0-9_+\-.:]/g, '').slice(0, maxLen);
 }
 
 // ── Pagination constants ────────────────────────────────────────────────
@@ -98,14 +107,30 @@ export function clampPagination(limit, page) {
  * @param {object} res - Node.js HTTP response
  */
 export function withTiming(res) {
+    if (!res || typeof res !== 'object') return;
     const start = Date.now();
-    const originalEnd = res.end.bind(res);
-    res.end = function (...args) {
-        if (!res.headersSent) {
-            res.setHeader('X-Response-Time', `${Date.now() - start}ms`);
-        }
-        return originalEnd(...args);
+    let applied = false;
+    const applyHeaders = () => {
+        if (applied || res.headersSent || typeof res.setHeader !== 'function') return;
+        applied = true;
+        const ms = Math.max(0, Date.now() - start);
+        res.setHeader('X-Response-Time', `${ms}ms`);
+        res.setHeader('Server-Timing', `app;dur=${ms}`);
     };
+    if (typeof res.json === 'function') {
+        const originalJson = res.json.bind(res);
+        res.json = function (...args) {
+            applyHeaders();
+            return originalJson(...args);
+        };
+    }
+    if (typeof res.end === 'function') {
+        const originalEnd = res.end.bind(res);
+        res.end = function (...args) {
+            applyHeaders();
+            return originalEnd(...args);
+        };
+    }
 }
 
 // ── Structured Logger ───────────────────────────────────────────────────

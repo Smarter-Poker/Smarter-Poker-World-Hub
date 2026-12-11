@@ -41,6 +41,7 @@ function Diamonds({ value }) {
   const stats = value?.stats || {};
   const rows = value?.transactions || [];
   return <>
+    <div className={styles.opsToolbar}><a className={styles.btn} href="/hub/admin/diamond-liability">Open Reward Integrity And Receipt Reconciliation</a></div>
     {value?.failedSources?.length ? <Note tone="warn">Some Diamond Sources Could Not Be Read: {value.failedSources.join(', ')}.</Note> : null}
     <div className={styles.opsHero}><span className={styles.opsHeroLabel}>Diamond Purchase Revenue</span><strong className={styles.opsHeroValue}>${decimalText(stats.diamondPurchaseRevenueUsd)}</strong><span>{stats.diamondPurchaseTruncated ? 'Capped Purchase Read' : 'Purchase Rows Read Without A Cap Hit'}</span></div>
     <div className={styles.opsDetailGrid}><Fact label="Diamonds Sold" value={decimalText(stats.diamondsSold)} /><Fact label="Earned" value={decimalText(stats.totalDiamondsEarned)} /><Fact label={`Spent, ${stats.totalDiamondsSpentWindowLabel || 'Window Unknown'}`} value={decimalText(stats.totalDiamondsSpent)} /><Fact label="VIP Point Holders" value={value?.vipPoints?.holders ?? 'Unknown'} /></div>

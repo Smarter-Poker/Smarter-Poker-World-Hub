@@ -4060,7 +4060,7 @@ export default function DiamondStorePage({
                   {vipProductCopy && <section className={vipStyles.productGuide} aria-labelledby="vip-guide-title">
                     <h2 id="vip-guide-title">{vipProductCopy.sectionHeading}</h2>
                     <p>{vipProductCopy.summary}</p>
-                    <p>Explore The Included <Link href="/hub/training">Poker Training Tools</Link> And <Link href="/hub/club-arena/">Club Arena</Link> Features, Or <Link href="/hub/vip-membership/compare">Compare VIP Membership Benefits</Link> Before Choosing A Term.</p>
+                    <p>Explore The Included <Link href="/hub/training">Poker Training Tools</Link> And <a href="/hub/club-arena/">Club Arena</a> Features, Or <Link href="/hub/vip-membership/compare">Compare VIP Membership Benefits</Link> Before Choosing A Term.</p>
                     <h3>Other VIP Memberships And Gifts</h3>
                     <nav className={vipStyles.relatedOptions} aria-label="Related VIP Memberships And Gifts">
                       {vipProductCopy.relatedLinks.map(link => <Link key={link.href} href={link.href} className={vipStyles.action}>{link.label}</Link>)}

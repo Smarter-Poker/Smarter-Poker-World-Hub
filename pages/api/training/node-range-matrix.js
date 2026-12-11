@@ -108,6 +108,7 @@ export default async function handler(req, res) {
     const cacheKey = `${artifactId || scenarioHash}|${canonicalHoldingKey}`;
     const cached = getCached(cacheKey);
     if (cached) {
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).json(cached);
     }
@@ -184,6 +185,7 @@ export default async function handler(req, res) {
     };
 
     setBoundedCache(cacheKey, payload);
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json(payload);
   } catch (err) {

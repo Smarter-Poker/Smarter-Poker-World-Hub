@@ -29,6 +29,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = {
     // 2026-08-15: was 60 — the run has timed out daily since 2026-06-18
@@ -91,8 +92,8 @@ async function listAllObjects(supa, prefix = '', accumulator = []) {
 }
 
 async function handler(req, res) {
-    const auth = (req.headers.authorization || '').replace('Bearer ', '');
-    if (!process.env.CRON_SECRET || auth !== process.env.CRON_SECRET) {
+    // Header only, constant time; an unset CRON_SECRET refuses everyone.
+    if (!authorizedAlert(req, process.env.CRON_SECRET)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
     if (!SERVICE_KEY) {

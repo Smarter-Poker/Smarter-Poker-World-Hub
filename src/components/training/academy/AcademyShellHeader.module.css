@@ -1,0 +1,115 @@
+/* Both elements are direct children of the page: the local menu stays with the
+   reader after the Graduate banner scrolls away. */
+main:has(> .banner.banner) {
+  --academy-shell-gap: clamp(12px, 1.65vw, 20px);
+  row-gap: var(--academy-shell-gap);
+}
+.banner.banner {
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  min-height: clamp(156px, 47vw, 205px);
+  margin-bottom: calc(-1 * var(--academy-shell-gap));
+  padding: clamp(6px, 2vw, 12px) clamp(9px, 3.2vw, 28px);
+  background: #061523;
+}
+.banner .scene {
+  z-index: -1;
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  min-height: 100%;
+  width: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 73% center;
+  mask-image: linear-gradient(90deg, #0001, #0005 42%, #000 64%);
+}
+.copy { min-width: 0; width: fit-content; max-width: 54%; }
+.seal { display: block; box-sizing: border-box; width: clamp(33px, 10.7vw, 47px); height: auto; margin-bottom: 3px; padding: 2px; border: 1px solid #a2b5c5; border-radius: 50%; background: #102439; }
+.banner .brand {
+  /* The Training heading rule reads this token on h1, while interior pages use p. */
+  --sd-type: var(--font-inter, Inter), system-ui, sans-serif;
+  inline-size: fit-content;
+  max-width: 7.7ch;
+  margin: 0;
+  font-family: var(--font-inter, Inter), system-ui, sans-serif;
+  font-size: clamp(1.9rem, 9.8vw, 2.6rem) !important;
+  font-style: italic;
+  font-weight: 800;
+  line-height: .94;
+  letter-spacing: -.025em;
+  color: var(--sd-white-ink);
+  -webkit-text-fill-color: var(--sd-white-ink);
+  text-shadow: 0 2px 6px #001220;
+}
+.banner .counts { margin: 6px 0 0; color: #d3e4ef; font-size: clamp(.78rem, 3.85vw, 1rem); line-height: 1.26; }
+.counts span { display: block; }
+.menu {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  position: sticky;
+  top: var(--sp-header-height, 56px);
+  align-self: start;
+  z-index: 8;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border-bottom: 1px solid #4d6b82;
+  background: linear-gradient(180deg, #10273a 0%, #071725 40%, #061421);
+}
+.menu a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  min-width: 0;
+  padding: 0 1px;
+  color: #d2e0ea;
+  text-decoration: none;
+  white-space: nowrap;
+  font-family: var(--font-inter, Inter), system-ui, sans-serif;
+  font-size: clamp(.84rem, 4.3vw, 1.1rem);
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  font-weight: 500;
+}
+.menu a + a::before { content: ''; position: absolute; left: 0; top: 25%; height: 50%; width: 1px; background: #425a6e; }
+.menu a[aria-current='page'] { color: #fff; font-weight: 800; }
+.menu a[aria-current='page']::after { content: ''; position: absolute; bottom: 0; inset-inline: 8%; height: 3px; background: #26bfff; box-shadow: 0 0 6px #1689df; }
+.menu a:focus-visible { outline: 2px solid var(--sd-ice); outline-offset: -3px; }
+.menu a:hover { color: white; background: #173249; }
+.contextTitle { margin: 0; color: var(--sd-white-ink); font: 750 clamp(1.5rem, 3.8vw, 2.2rem)/1.1 var(--sd-type); }
+@media (min-width: 769px) {
+  .banner.banner { min-height: clamp(162px, 16.8vw, 204px); }
+  .banner .scene { width: auto; max-width: 74%; aspect-ratio: 3; object-fit: contain; object-position: right center; mask-image: linear-gradient(90deg, transparent, #000 48%); }
+  .copy { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: clamp(14px, 2vw, 28px); max-width: 62%; }
+  .seal { width: clamp(60px, 7vw, 80px); grid-row: span 2; margin: 0; }
+  .banner .brand { max-width: 100%; font-size: clamp(2.8rem, 5vw, 4rem) !important; }
+  .banner .counts { font-size: 1rem; }
+  .counts span { display: inline; }
+  .lessonCount::before { content: '· '; }
+  .menu a { min-height: 48px; font-size: 1.05rem; }
+}
+@media print {
+  .banner.banner, .menu, .contextTitle { display: none; }
+}
+
+@media screen and (max-width: 768px) {
+  .banner .copy { max-width: 63%; }
+  .banner .seal { width: clamp(2.7rem, 13vw, 4rem); }
+  :global(#main) > .banner .brand { font-size: clamp(2.1rem, 10.5vw, 3rem) !important; }
+  .banner .counts { font-size: clamp(1rem, 4.35vw, 1.2rem); line-height: 1.25; }
+  /* Keep whole tab labels readable when the system font is enlarged. */
+  .menu { display: flex; flex-wrap: wrap; }
+  .menu a {
+    flex: 1 0 auto;
+    min-height: 48px;
+    font-size: clamp(1rem, 4.3vw, 1.25rem);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .contextTitle { font-size: clamp(1.8rem, 7.4vw, 2.4rem); }
+}

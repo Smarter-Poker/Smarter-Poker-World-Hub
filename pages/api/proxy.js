@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
 import { assertFetchableUrl, fetchGuarded } from '../../src/lib/security/fetchableUrl';
 import { reportApiError } from '../../src/lib/apiErrorHandler';
 /**
@@ -56,6 +57,12 @@ const CONFIG = {
  * Blocks: loopback, link-local, private ranges, cloud metadata endpoints.
  */
 // User agent rotation for better success rate
+// Content types that cannot run script when the browser opens them as a
+// document from this origin. Everything else is sandboxed (see the non-HTML
+// branch of the handler).
+const PASSIVE_CONTENT_TYPE = /^\s*(?:image\/(?:jpeg|png|webp|avif|gif|bmp|x-icon|vnd\.microsoft\.icon)|audio\/[\w.+-]+|video\/[\w.+-]+|font\/[\w.+-]+|application\/(?:pdf|json)|text\/(?:plain|css))\s*(?:;|$)/i;
+const ACTIVE_CONTENT_SANDBOX = "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline'; frame-ancestors 'self'";
+
 const USER_AGENTS = [
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -91,6 +98,8 @@ setInterval(() => {
  * Main handler with comprehensive error handling
  */
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   try {
       const { url } = req.query;
 
@@ -330,6 +339,19 @@ export default async function handler(req, res) {
               }
 
               res.setHeader('Content-Type', contentType);
+              // This answer is served from smarter.poker with the publisher's own
+              // Content-Type. A type the browser can run as a document
+              // (image/svg+xml, application/xhtml+xml, text/xml and anything else
+              // not known to be passive) would run the publisher's script in this
+              // origin, where the player's session is readable. It gets a sandbox
+              // with no allow-same-origin, as the HTML branch below does, so it
+              // runs in an opaque origin instead. A picture still renders in an
+              // <img>; the sandbox applies only when the answer is opened as a
+              // document.
+              res.setHeader('X-Content-Type-Options', 'nosniff');
+              if (!PASSIVE_CONTENT_TYPE.test(contentType)) {
+                  res.setHeader('Content-Security-Policy', ACTIVE_CONTENT_SANDBOX);
+              }
               res.setHeader('Cache-Control', 'public, max-age=3600');
               res.setHeader('X-Proxy-Source', targetOrigin);
               return res.send(Buffer.from(buffer));

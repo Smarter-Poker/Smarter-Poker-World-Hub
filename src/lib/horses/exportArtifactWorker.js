@@ -65,7 +65,7 @@ export async function runExportArtifact(db, id, requester, { capture = captureEx
     const artifact = renderExportArtifact(job, snapshot);
     const bucket = db.storage.from(EXPORT_ARTIFACT_BUCKET);
     // Immutable key and digest make a lost upload acknowledgement recoverable.
-    const upload = await bucket.upload(artifact.path, artifact.bytes, { contentType: 'text/csv', upsert: false });
+    const upload = await bucket.upload(artifact.path, artifact.bytes, { contentType: 'text/csv', cacheControl: '31536000', upsert: false });
     if (upload.error) {
       const existing = await bucket.download(artifact.path);
       if (existing.error || !existing.data || artifactHash(Buffer.from(await existing.data.arrayBuffer())) !== artifact.hash) throw new Error('export_upload_unconfirmed');

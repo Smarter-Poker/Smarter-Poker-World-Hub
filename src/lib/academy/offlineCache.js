@@ -10,18 +10,18 @@
  * ===========================================================================
  */
 
+import { getClipAssetUrl } from './videoProgress.js';
+import { clipHasSpanishCaptions } from '../../content/academy/englishOnlyClips.mjs';
+
+/** The files a clip needs offline; a re-made clip has no Spanish track (englishOnlyClips.mjs). */
+const clipAssetExts = (slug) => (clipHasSpanishCaptions(slug) ? ['mp4', 'vtt', 'es.vtt', 'webp'] : ['mp4', 'vtt', 'webp']);
+
 export const PROGRESS_CACHE_KEY = 'sp_academy_progress_cache_v1';
 export const OFFLINE_QUEUE_KEY = 'sp_academy_offline_queue_v1';
 export const OFFLINE_PHASE_PACK_PREFIX = 'sp_academy_phase_pack_v1:';
 export const OFFLINE_CACHE_API_NAME = 'sp-academy-offline-v1';
+export const OFFLINE_VIDEO_CACHE_API_NAME = 'sp-academy-videos-v1';
 const CANONICAL_PHASE_IDS = ['phase-1', 'phase-2', 'phase-3', 'phase-4', 'phase-5'];
-const CORE_ARENA_STATIC_ASSETS = Object.freeze([
-  '/hub/table-theme/tables/skin_classic_green.png',
-  '/hub/table-theme/backgrounds/bg_midnight.jpg',
-  '/hub/club-arena/cards/backs/table/classic_blue.webp',
-  '/hub/club-arena/cards/4color/spades_ace.webp',
-  '/hub/club-arena/cards/4color/hearts_king.webp',
-]);
 
 function hasStorage() {
   try { return typeof window !== 'undefined' && Boolean(window.localStorage); } catch { return false; }
@@ -158,7 +158,11 @@ export function queueOfflineLessonCompletion(payload, userId = null) {
     migrateOfflineQueue(uid);
     const key = entryKey(uid, lessonId);
     const existing = JSON.parse(window.localStorage.getItem(key));
-    const entry = { lessonId, labCompleted: Boolean(existing?.labCompleted || payload.labCompleted), queuedAt: new Date().toISOString() };
+    const entry = {
+      lessonId, labCompleted: Boolean(existing?.labCompleted || payload.labCompleted),
+      page: payload.page ?? existing?.page, answerIndex: payload.answerIndex ?? existing?.answerIndex,
+      queuedAt: new Date().toISOString(),
+    };
     window.localStorage.setItem(key, JSON.stringify(entry));
     return getOfflineCompletionQueue(uid);
   } catch { return []; }
@@ -198,7 +202,7 @@ async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
       const entry = JSON.parse(before);
       const res = await authedFetchFn('/api/training/academy/lesson-complete', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lessonId: entry.lessonId, labCompleted: Boolean(entry.labCompleted) }),
+        body: JSON.stringify({ lessonId: entry.lessonId, page: entry.page, answerIndex: entry.answerIndex, expectedUserId: uid }),
       });
       if (!stillSignedIn()) break;
       const data = res.ok ? await res.json() : null;
@@ -206,6 +210,10 @@ async function replayOfflineQueue(authedFetchFn, uid, currentUserId) {
         flushedCount += 1;
         lastProgress = data;
         saveAcademyProgressCache(data, uid);
+      } else if (res.status === 409 || res.status === 422) {
+        // Unverified legacy entries cannot block newer valid receipts. Leave them
+        // for the reader to replace by studying the lesson from its saved topic.
+        continue;
       } else if (res.status !== 400 && res.status !== 403) {
         break;
       }
@@ -223,103 +231,34 @@ function normalizePhaseId(phaseId) {
   return /^phase-[1-5]$/.test(clean) ? clean : null;
 }
 
-function defaultCourseIdsForPhase(cleanPhaseId) {
-  const match = /^phase-([1-5])$/.exec(cleanPhaseId || '');
-  if (!match) return [];
-  const num = match[1];
-  return [1, 2, 3, 4].map((c) => `course-${num}-${c}`);
-}
-
-function deriveCourseIdsFromLessons(cleanPhaseId, lessonsById) {
-  const derived = new Set();
-  if (lessonsById && typeof lessonsById === 'object') {
-    for (const key of Object.keys(lessonsById)) {
-      const m = /^lesson-([1-5])-([1-4])-/.exec(key);
-      if (m) derived.add(`course-${m[1]}-${m[2]}`);
-    }
-  }
-  if (derived.size > 0) return Array.from(derived);
-  return defaultCourseIdsForPhase(cleanPhaseId);
-}
-
-/**
- * Safely precache Academy phase course routes and core Club Arena static felt/card
- * artwork inside Cache API ('sp-academy-offline-v1') for true offline commute study.
- * Never throws in SSR, private browsing, or restricted browsers without Cache API.
- */
-export async function precachePhaseAssetsInCacheApi(phaseId, courseIds = []) {
-  const cleanPhaseId = normalizePhaseId(phaseId);
-  if (!cleanPhaseId || !hasCacheApi()) {
-    return { cachedCount: 0, attemptedCount: 0, urls: [], supported: false };
-  }
-
-  const normalizedCourses =
-    Array.isArray(courseIds) && courseIds.length > 0
-      ? courseIds
-          .filter((id) => typeof id === 'string' && id.trim().length > 0)
-          .map((id) => id.trim())
-      : defaultCourseIdsForPhase(cleanPhaseId);
-
-  const urls = Array.from(
-    new Set([
-      '/hub/training/academy',
-      ...normalizedCourses.map((courseId) => `/hub/training/academy/${cleanPhaseId}/${courseId}`),
-      ...CORE_ARENA_STATIC_ASSETS,
-    ])
-  );
-
-  try {
-    const cache = await window.caches.open(OFFLINE_CACHE_API_NAME);
-    let cachedCount = 0;
-    await Promise.allSettled(
-      urls.map(async (url) => {
-        try {
-          await cache.add(url);
-          cachedCount += 1;
-        } catch {
-          // Ignore individual network/CORS/offline failures cleanly
-        }
-      })
-    );
-    return {
-      cachedCount,
-      attemptedCount: urls.length,
-      urls,
-      supported: true,
-    };
-  } catch {
-    return { cachedCount: 0, attemptedCount: urls.length, urls, supported: false };
-  }
-}
-
-/**
- * Save a full phase lesson bundle for Offline Commute / Flight study and
- * automatically trigger Cache API route + static asset precaching.
- */
-export function savePhasePackOffline(phaseId, lessonsById, courseIds = []) {
-  const cleanPhaseId = normalizePhaseId(phaseId);
-  if (!hasStorage() || !cleanPhaseId || !lessonsById || typeof lessonsById !== 'object' || Array.isArray(lessonsById)) {
-    return null;
-  }
-  const lessonCount = Object.keys(lessonsById).length;
-  const savedAt = Date.now();
-  const payload = {
-    phaseId: cleanPhaseId,
-    savedAt,
-    lessonCount,
-    lessons: lessonsById,
-  };
-  try {
-    window.localStorage.setItem(`${OFFLINE_PHASE_PACK_PREFIX}${cleanPhaseId}`, JSON.stringify(payload));
-    const resolvedCourses =
-      Array.isArray(courseIds) && courseIds.length > 0
-        ? courseIds
-        : deriveCourseIdsFromLessons(cleanPhaseId, lessonsById);
-    void precachePhaseAssetsInCacheApi(cleanPhaseId, resolvedCourses).catch(() => {});
+const savesInFlight = new Map();
+export async function savePhasePackOffline(phaseId, lessonsById, { lang } = {}) {
+  const id = normalizePhaseId(phaseId);
+  if (!id || !hasStorage() || !hasCacheApi()) throw new Error('This Browser Cannot Save An Offline Chapter');
+  if (savesInFlight.has(id)) return savesInFlight.get(id);
+  const job = (async () => {
+    const { downloadReaderPack } = await import('./offlineReaderPack.mjs');
+    const receipt = await downloadReaderPack(id, lessonsById, { lang });
+    const payload = { ...receipt, lessons: lessonsById };
+    window.localStorage.setItem(OFFLINE_PHASE_PACK_PREFIX + id, JSON.stringify(payload));
     return payload;
-  } catch {
-    return null;
-  }
+  })().finally(() => savesInFlight.delete(id));
+  savesInFlight.set(id, job);
+  return job;
+}
+
+export async function verifiedOfflinePhasePack(phaseId) {
+  const pack = loadOfflinePhasePack(phaseId);
+  if (!pack || !hasCacheApi()) return null;
+  try {
+    const { verifyReaderFiles, validPackLessons } = await import('./offlineReaderPack.mjs');
+    return validPackLessons(pack.phaseId, pack.lessons) && await verifyReaderFiles(pack) ? pack : null;
+  } catch { return null; }
+}
+
+export async function listVerifiedOfflinePhases() {
+  const checked = await Promise.all(CANONICAL_PHASE_IDS.map(verifiedOfflinePhasePack));
+  return checked.filter(Boolean).map(({ phaseId, savedAt, lessonCount }) => ({ phaseId, savedAt, lessonCount }));
 }
 
 /**
@@ -335,15 +274,10 @@ export function loadOfflinePhasePack(phaseId) {
     if (!parsed || typeof parsed !== 'object' || !parsed.lessons || typeof parsed.lessons !== 'object' || Array.isArray(parsed.lessons)) {
       return null;
     }
-    const lessonCount = Number.isFinite(Number(parsed.lessonCount))
-      ? Number(parsed.lessonCount)
-      : Object.keys(parsed.lessons).length;
-    return {
-      phaseId: cleanPhaseId,
-      savedAt: Number.isFinite(Number(parsed.savedAt)) ? Number(parsed.savedAt) : 0,
-      lessonCount,
-      lessons: parsed.lessons,
-    };
+    if (parsed.version !== 2 || parsed.phaseId !== cleanPhaseId || parsed.lessonCount !== 20 ||
+        Object.keys(parsed.lessons).length !== 20 || !Array.isArray(parsed.files) || !parsed.files.length ||
+        parsed.cacheName !== 'sp-academy-reader-v2:' + cleanPhaseId + ':' + parsed.buildId) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -396,6 +330,7 @@ export async function getOfflineStorageStats() {
     };
   }
 
+  const verified = new Set((await listVerifiedOfflinePhases()).map(pack => pack.phaseId));
   const packs = [];
   let lessonCount = 0;
   let approxBytes = 0;
@@ -403,7 +338,7 @@ export async function getOfflineStorageStats() {
   for (const phaseId of CANONICAL_PHASE_IDS) {
     try {
       const raw = window.localStorage.getItem(`${OFFLINE_PHASE_PACK_PREFIX}${phaseId}`);
-      if (!raw) continue;
+      if (!raw || !verified.has(phaseId)) continue;
       const pack = loadOfflinePhasePack(phaseId);
       if (!pack) continue;
       const bytes = raw.length * 2;
@@ -435,6 +370,9 @@ export async function getOfflineStorageStats() {
       const cache = await window.caches.open(OFFLINE_CACHE_API_NAME);
       const keys = await cache.keys();
       cacheApiEntries = Array.isArray(keys) ? keys.length : 0;
+      for (const name of await window.caches.keys()) {
+        if (name.startsWith('sp-academy-reader-v2:')) cacheApiEntries += (await (await window.caches.open(name)).keys()).length;
+      }
     } catch {
       cacheApiEntries = 0;
     }
@@ -469,6 +407,9 @@ export async function clearOfflinePhasePacks(phaseId = null) {
       try {
         const cache = await window.caches.open(OFFLINE_CACHE_API_NAME);
         const keys = await cache.keys();
+        for (const name of await window.caches.keys()) {
+          if (name.startsWith('sp-academy-reader-v2:' + cleanPhaseId + ':')) await window.caches.delete(name);
+        }
         const routePrefix = `/hub/training/academy/${cleanPhaseId}/`;
         await Promise.allSettled(
           keys
@@ -491,6 +432,9 @@ export async function clearOfflinePhasePacks(phaseId = null) {
   if (hasCacheApi() && typeof window.caches.delete === 'function') {
     try {
       cacheCleared = Boolean(await window.caches.delete(OFFLINE_CACHE_API_NAME));
+      for (const name of await window.caches.keys()) {
+        if (name.startsWith('sp-academy-reader-v2:')) cacheCleared = await window.caches.delete(name) || cacheCleared;
+      }
     } catch {
       cacheCleared = false;
     }
@@ -501,3 +445,110 @@ export async function clearOfflinePhasePacks(phaseId = null) {
 export const savePhaseOfflinePack = savePhasePackOffline;
 export const getOfflinePhasePack = loadOfflinePhasePack;
 export const getAllOfflinePhasePacks = listOfflineCachedPhases;
+
+function hasGlobalCachesApi() {
+  return typeof caches !== 'undefined' && Boolean(caches) && typeof caches.open === 'function';
+}
+
+function normalizeClipSlugs(slugs) {
+  if (!Array.isArray(slugs)) return [];
+  const unique = new Set();
+  for (const slug of slugs) {
+    if (typeof slug === 'string' && slug.trim()) {
+      unique.add(slug.trim());
+    }
+  }
+  return Array.from(unique);
+}
+
+/**
+ * Cache all phase Club Arena video clips (.mp4, .vtt, .webp) inside the browser
+ * Cache API ('sp-academy-videos-v1') for offline playback.
+ * Graceful no-op when `typeof caches === 'undefined'`.
+ */
+export async function cachePhaseVideos(phaseNumber, slugs = []) {
+  const uniqueSlugs = normalizeClipSlugs(slugs);
+  if (!hasGlobalCachesApi() || uniqueSlugs.length === 0) {
+    return {
+      phaseNumber,
+      cachedClips: 0,
+      totalClips: uniqueSlugs.length,
+      cachedAssets: 0,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
+      supported: hasGlobalCachesApi(),
+    };
+  }
+
+  try {
+    const cache = await caches.open(OFFLINE_VIDEO_CACHE_API_NAME);
+    let cachedClips = 0;
+    let cachedAssets = 0;
+
+    await Promise.allSettled(
+      uniqueSlugs.map(async (slug) => {
+        const assets = clipAssetExts(slug).map((ext) => ({
+          ext,
+          url: getClipAssetUrl(slug, ext),
+        }));
+        let available = 0;
+        await Promise.allSettled(
+          assets.map(async ({ url }) => {
+            if (!url) return;
+            try {
+              if (new URL(url, location.origin).origin !== location.origin) return;
+              if (!await cache.match(url)) await cache.add(url);
+              cachedAssets += 1;
+              available += 1;
+            } catch {
+              // Ignore individual clip asset failures cleanly
+            }
+          })
+        );
+        if (available === assets.length) cachedClips += 1;
+      })
+    );
+
+    return {
+      phaseNumber,
+      cachedClips,
+      totalClips: uniqueSlugs.length,
+      cachedAssets,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
+      supported: true,
+    };
+  } catch {
+    return {
+      phaseNumber,
+      cachedClips: 0,
+      totalClips: uniqueSlugs.length,
+      cachedAssets: 0,
+      attemptedAssets: uniqueSlugs.reduce((n, slug) => n + clipAssetExts(slug).length, 0),
+      supported: false,
+    };
+  }
+}
+
+/**
+ * Count how many video clips for a phase are currently cached in
+ * Cache API ('sp-academy-videos-v1'). Graceful no-op returning 0 when
+ * `typeof caches === 'undefined'`.
+ */
+export async function getCachedPhaseVideosCount(phaseNumber, slugs = []) {
+  const uniqueSlugs = normalizeClipSlugs(slugs);
+  if (!hasGlobalCachesApi() || uniqueSlugs.length === 0) {
+    return 0;
+  }
+
+  try {
+    const cache = await caches.open(OFFLINE_VIDEO_CACHE_API_NAME);
+    const checks = await Promise.allSettled(
+      uniqueSlugs.map(async (slug) => {
+        const responses = await Promise.all(clipAssetExts(slug).map(ext => cache.match(getClipAssetUrl(slug, ext))));
+        return responses.every(Boolean);
+      })
+    );
+    return checks.filter((res) => res.status === 'fulfilled' && res.value === true).length;
+  } catch {
+    return 0;
+  }
+}

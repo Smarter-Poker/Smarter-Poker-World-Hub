@@ -98,6 +98,28 @@ export default function NewUserWelcomeModal({ isOpen, onClose, userName }) {
                         aria-label="Let's Go - Enter The World Hub"
                         title="Enter The World Hub"
                     />
+                    <button
+                        type="button"
+                        onClick={() => handleNavigate('/hub/poker-academy')}
+                        style={{
+                            position: 'absolute',
+                            left: '50%',
+                            bottom: '1%',
+                            transform: 'translateX(-50%)',
+                            minHeight: 36,
+                            padding: '0 14px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(56, 189, 248, 0.55)',
+                            background: 'rgba(6, 16, 31, 0.92)',
+                            color: '#BAE6FD',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        New To Poker? Start Free Poker Academy
+                    </button>
                 </div>
             </div>
         </>

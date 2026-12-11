@@ -34,7 +34,12 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        // Service role only (2026-12-10, W3-C): never fall back to the anon key.
+        // A missing service key used to turn this route into an anon-key client
+        // that silently returned RLS-filtered (empty or partial) answers. The
+        // handler refuses with 503 instead; this throw is the second line.
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -57,15 +62,14 @@ export default async function handler(req, res) {
 
       if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-      let { email } = req.body;
       const { user_id, full_name, username, avatar_url, metadata } = req.body;
-
-      // ── ANTI-ABUSE: snapshot the submitted email now. The duplicate-email
-      // branch below sets `email = null` to dodge the unique constraint, so by
-      // the time we build the INSERT the original address is gone. The welcome
-      // package decision must be made against what the user actually signed up
-      // with, not against the nulled column value.
-      const submittedEmail = typeof email === 'string' ? email.trim() : '';
+      // [2026-12-10, WH-E2] The email is the verified account's, set below
+      // once the token is read. It used to be `req.body.email`: the duplicate
+      // check matched it against every profile and then updated THAT
+      // profile's last_login (and full_name / avatar_url when empty), and the
+      // new profile stored it. A body may still carry `email`; it is ignored.
+      let email = null;
+      let submittedEmail = '';
 
       if (!user_id) {
           return res.status(400).json({ error: 'Missing user_id' });
@@ -89,6 +93,12 @@ export default async function handler(req, res) {
       if (authUser.id !== user_id) {
           return res.status(403).json({ error: 'Cannot create/update profile for another user' });
       }
+      // ── ANTI-ABUSE: snapshot the account email now. The duplicate-email
+      // branch below sets `email = null` to dodge the unique constraint, so by
+      // the time we build the INSERT the original address is gone. The welcome
+      // package decision is made against the address the account holds.
+      submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
+      email = submittedEmail || null;
 
       try {
           // Step 1: Check if profile exists by user_id
@@ -622,9 +632,10 @@ export default async function handler(req, res) {
 
       } catch (error) {
           console.warn('[ANTIGRAVITY] Error:', error);
+          // The database's own error text stays in the log (2026-12-10).
           return res.status(500).json({
               status: 'ERROR',
-              error: error.message
+              error: 'Profile could not be prepared'
           });
       }
 

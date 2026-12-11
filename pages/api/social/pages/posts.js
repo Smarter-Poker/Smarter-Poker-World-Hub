@@ -28,6 +28,40 @@ function getSupabase() {
     return _supabase;
 }
 
+/**
+ * Is this storage path inside the given account's own folder? The same rule
+ * as pages/api/posts/delete.js: true only for <folder...>/<accountId>/<file>,
+ * the account id being one whole path segment with a file name after it. A
+ * path that is encoded, climbs ("..") or has an empty segment is never owned.
+ */
+function isOwnedStoragePath(path, accountId) {
+    if (typeof path !== 'string' || typeof accountId !== 'string' || !accountId) return false;
+    if (!path || path.includes('%') || path.includes('\\')) return false;
+    const segments = path.split('/');
+    if (segments.some(segment => segment === '' || segment === '.' || segment === '..')) return false;
+    const at = segments.indexOf(accountId);
+    return at !== -1 && at < segments.length - 1;
+}
+
+/**
+ * media_urls on a page post is a list of at most 10 addresses and nothing else
+ * (2026-12-10, WH-E2), the rule /api/social/create-post applies to a feed
+ * post. POST and PUT stored whatever was sent. Whose object an address names
+ * is not decided here (a shared post carries its original author's media);
+ * DELETE removes only objects in the author's own folder. Returns an error
+ * sentence, or null when the value is acceptable (absent included).
+ */
+const MAX_PAGE_POST_MEDIA = 10;
+function mediaUrlsError(mediaUrls) {
+    if (mediaUrls === undefined || mediaUrls === null) return null;
+    if (!Array.isArray(mediaUrls)) return 'Media must be a list';
+    if (mediaUrls.length > MAX_PAGE_POST_MEDIA) return 'Maximum 10 media attachments allowed';
+    if (mediaUrls.some((url) => typeof url !== 'string' || !url.trim() || url.length > 2048)) {
+        return 'Each media attachment must be an address';
+    }
+    return null;
+}
+
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
@@ -164,6 +198,8 @@ export default async function handler(req, res) {
           if (!page_id) {
               return res.status(400).json({ success: false, error: 'page_id required' });
           }
+          const createMediaError = mediaUrlsError(media_urls);
+          if (createMediaError) return res.status(400).json({ success: false, error: createMediaError });
 
           if (!content && (!media_urls || media_urls.length === 0)) {
               return res.status(400).json({ success: false, error: 'Content or media required' });
@@ -278,6 +314,8 @@ export default async function handler(req, res) {
           if (!id) {
               return res.status(400).json({ success: false, error: 'id required' });
           }
+          const updateMediaError = mediaUrlsError(media_urls);
+          if (updateMediaError) return res.status(400).json({ success: false, error: updateMediaError });
 
           // Verify ownership or admin status
           const { data: post } = await getSupabase()
@@ -367,9 +405,20 @@ export default async function handler(req, res) {
                   const supabaseStorageUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
                   const BUCKET = 'social-media';
                   const publicPrefix = `${supabaseStorageUrl}/storage/v1/object/public/${BUCKET}/`;
+                  // ONLY objects in the post author's own folder are removed
+                  // (2026-12-10, same rule as pages/api/posts/delete.js).
+                  // media_urls is whatever was sent when the post was written,
+                  // and nothing there checks whose object a URL names. A page
+                  // post naming another account's photo or video, then
+                  // deleted, had that object removed here by the service
+                  // role. Uploads are always stored under the uploader's
+                  // account id (<folder>/<account id>/<file>), so that folder
+                  // is the ownership test. A page owner removing a member's
+                  // post removes that member's own objects, nobody else's.
                   const storagePaths = post.media_urls
                       .filter(url => typeof url === 'string' && url.startsWith(publicPrefix))
-                      .map(url => url.slice(publicPrefix.length).split('?')[0]);
+                      .map(url => url.slice(publicPrefix.length).split('?')[0].split('#')[0])
+                      .filter(path => isOwnedStoragePath(path, post.author_id));
                   if (storagePaths.length > 0) {
                       const { error: storageErr } = await getSupabase().storage.from(BUCKET).remove(storagePaths);
                       if (storageErr) console.warn('[PagePosts DELETE] Storage cleanup failure:', storageErr.message);

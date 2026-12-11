@@ -48,8 +48,7 @@ import {
   resolveDiamondPackage,
 } from '../../../src/lib/store/diamondPackageCatalog.mjs';
 const {
-  requireEmailVerified,
-  requireEmailVerifiedByUserId,
+  requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
 const {
   isPrintfulReady,
@@ -1718,10 +1717,8 @@ export default async function handler(req, res) {
         });
       }
 
-      let emailGate = requireEmailVerified(user);
-      if (!emailGate.ok && typeof user.email_confirmed_at === 'undefined') {
-        emailGate = await requireEmailVerifiedByUserId(getSupabase(), user.id);
-      }
+      // Mailbox proof, not just Auth's confirmed flag (emailVerifiedGate, F2.1).
+      const emailGate = await requireEmailVerifiedFor(getSupabase(), user);
       if (!emailGate.ok) return res.status(emailGate.status).json(emailGate.body);
 
       const bodyBytes = Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8');

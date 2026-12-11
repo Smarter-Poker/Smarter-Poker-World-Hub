@@ -17,6 +17,7 @@ import {
     projectTrainingLevelHistory,
     projectTrainingSessionEvidence,
 } from '../../../src/lib/training/sessionEvidence.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
       if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
       if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -62,7 +64,7 @@ export default async function handler(req, res) {
           // ●●● PHASE 15: Session detail mode — return full hand_history for replay ●●●
           if (sessionId) {
               const { data: session, error: detailErr } = await runTrainingPersistenceQuery(
-                  () => getSupabase()
+                  () => callerSupabase(req)
                       .from('training_sessions')
                       .select(`id, game_id, game_name, gtow_score, score_scale, hands_played, total_ev_loss, mistake_count, accuracy, correct_count, best_streak, level_passed, level, hand_history, position_stats, classification_counts, avg_ev_loss_per_hand, avg_ev_loss_per_mistake, avg_frequency_diff, trainer_config, attempt_id, created_at, ${VERIFIED_ATTEMPT_SELECT}`)
                       .eq('user_id', user.id)
@@ -100,7 +102,7 @@ export default async function handler(req, res) {
 
           // Try training_sessions first (rich data — select only frontend-consumed columns)
           const buildSessionQuery = () => {
-              let query = getSupabase()
+              let query = callerSupabase(req)
                   .from('training_sessions')
                   .select(`id, game_id, game_name, gtow_score, score_scale, hands_played, total_ev_loss, mistake_count, accuracy, correct_count, best_streak, level_passed, level, hand_history, position_stats, classification_counts, attempt_id, created_at, ${VERIFIED_ATTEMPT_SELECT}`)
                   .eq('user_id', user.id)
@@ -134,7 +136,7 @@ export default async function handler(req, res) {
               if (!includeAnswers) return undefined;
               try {
                   const { data: answerRows } = await runTrainingPersistenceQuery(
-                      () => getSupabase()
+                      () => callerSupabase(req)
                           .from('training_answers')
                           .select('id, game_id, question_id, answer_id, is_correct, hero_position, villain_position, street, classification, ev_loss, ev_loss_measured, spot_type, evidence_metadata, answered_at')
                           .eq('user_id', user.id)
@@ -169,7 +171,7 @@ export default async function handler(req, res) {
 
           // Fallback to training_level_history
           const buildHistoryQuery = () => {
-              let query = getSupabase()
+              let query = callerSupabase(req)
                   .from('training_level_history')
                   // completed_at is aliased to keep the public response shape.
                   .select('id, game_id, accuracy_percentage, questions_answered, questions_correct, best_streak, passed, level, created_at:completed_at')

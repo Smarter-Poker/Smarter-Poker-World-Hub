@@ -28,7 +28,7 @@ export function SearchBar({
                     type="text"
                     value={value}
                     onChange={e => { onChange(e.target.value); onSearchUser?.(e.target.value); }}
-                    placeholder={composing ? "Type a name to start chatting..." : "Search Messenger"}
+                    placeholder={composing ? "Type A Name To Start Chatting..." : "Search Messenger"}
                     style={{
                         flex: 1,
                         border: 'none',
@@ -70,10 +70,12 @@ export function SearchBar({
                             onMouseEnter={e => e.currentTarget.style.background = C.hoverBg}
                             onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                         >
-                            <Avatar src={user.avatar_url} name={user.username} size={40} theme={C} />
+                            <Avatar src={user.avatar_url} name={user.display_name || user.username} size={40} theme={C} />
                             <div>
-                                <div style={{ fontWeight: 500 }}>{user.username}</div>
-                                {user.display_name && user.display_name !== user.username && <div style={{ fontSize: 13, color: C.textSec }}>{user.display_name}</div>}
+                                <div style={{ fontWeight: 500 }}>{user.display_name || user.username}</div>
+                                {user.username && user.display_name && user.display_name !== user.username && (
+                                    <div style={{ fontSize: 13, color: C.textSec }}>@{user.username}</div>
+                                )}
                             </div>
                         </div>
                     ))}

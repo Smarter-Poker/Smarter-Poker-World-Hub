@@ -1,0 +1,576 @@
+/**
+ * WAVE 16 PERMANENT MASTER HARDENING LAWS
+ * -----------------------------------------------------------------------------
+ * Locks down every Wave 16 root-cause contract across:
+ *   Law 1: 100% Pre-Serve Q&A Validation Fortress, PreflopCharts & chartHandMix
+ *   Law 2: Wave 16 Core Engine Math & CurriculumLite Parity
+ *   Law 3: Wave 16 API Security, ETag/304, Cache, OG Cards & Schema Laws
+ *   Law 4: Arena Lazy-Load Perf, Glossary, EQR, Exploit & Forensic Reports
+ *   Law 5: Training Hub & 10 Flagship Pages Wave 16 Wiring Laws
+ *   Law 6: Zero Em/En Dashes, Zero Banned Colors, Live E2E Shell Guard & TS Contracts
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const absPath = (rel) => path.join(ROOT, rel);
+const readText = (rel) => fs.readFileSync(absPath(rel), 'utf8');
+
+const BANNED_HEX_PARTS = [
+  '7c3aed',
+  'a855f7',
+  '8b5cf6',
+  'c084fc',
+  'd946ef',
+  'ec4899',
+  'fbbf24',
+  'f59e0b',
+  'eab308',
+  'd97706',
+];
+const BANNED_COLOR_RE = new RegExp(`#(?:${BANNED_HEX_PARTS.join('|')})\\b`, 'i');
+
+function makeValidFlopQuestion(overrides = {}) {
+  const baseScenario = {
+    street: 'flop',
+    heroPosition: 'BTN',
+    villainPosition: 'BB',
+    heroHand: 'AsKh',
+    board: 'Ks 7d 2c',
+    pot: 6.5,
+    stackDepth: 100,
+    facingBet: 0,
+  };
+  const mergedScenario = overrides.scenario
+    ? { ...baseScenario, ...overrides.scenario }
+    : baseScenario;
+  const base = {
+    id: 'wave16-valid-flop-001',
+    gameId: 'cash-002',
+    question: 'Hero holds As Kh on the BTN facing a BB check on Ks 7d 2c flop. What is the optimal action?',
+    explanation: 'Top pair top kicker on a dry King-high flop bets small frequently for thin value and protection.',
+    correctAnswer: 'b33',
+    options: [
+      { id: 'x', text: 'Check' },
+      { id: 'b33', text: 'Bet 33% Pot' },
+      { id: 'b75', text: 'Bet 75% Pot' },
+      { id: 'b125', text: 'Bet 125% Pot' },
+    ],
+    gtoFrequencies: { x: 25, b33: 55, b75: 15, b125: 5 },
+    heroCards: ['As', 'Kh'],
+    board: ['Ks', '7d', '2c'],
+    scenario: mergedScenario,
+  };
+  return { ...base, ...overrides, scenario: mergedScenario };
+}
+
+test('Law 1: 100% Pre-Serve Q&A Validation Fortress, PreflopCharts & chartHandMix parity', async () => {
+  const { validateQuestionBeforePublicServe } = await import('../src/lib/training/questionContract.mjs');
+  const { getHandAction } = await import('../src/lib/sandbox/PreflopCharts.js');
+  const { chartHandMix } = await import('../src/lib/training/chartHandMix.mjs');
+
+  // Baseline valid question passes cleanly
+  const validRes = validateQuestionBeforePublicServe(makeValidFlopQuestion());
+  assert.equal(validRes.valid, true, `Baseline valid flop question must pass: ${validRes.issues.join(' | ')}`);
+
+  // Class 1: Duplicate hero/board cards
+  const dupHeroBoard = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    heroCards: ['Ks', 'Ah'],
+    board: ['Ks', '7d', '2c'],
+    scenario: { heroHand: 'KsAh', board: 'Ks 7d 2c' },
+  }));
+  assert.equal(dupHeroBoard.valid, false, 'Duplicate hero/board card must be rejected');
+
+  // Class 2: Case and Unicode suit duplicates
+  const dupHeroCaseUnicode = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    heroCards: ['A\u2660', 'as'],
+    scenario: { heroHand: 'AsAs' },
+  }));
+  assert.equal(dupHeroCaseUnicode.valid, false, 'Case/Unicode duplicate inside heroCards must be rejected');
+
+  const dupCrossUnicode = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    heroCards: ['ks', 'Ah'],
+    board: ['K\u2660', '7d', '2c'],
+    scenario: { heroHand: 'KsAh', board: 'Ks 7d 2c' },
+  }));
+  assert.equal(dupCrossUnicode.valid, false, 'Case/Unicode collision between hero and board must be rejected');
+
+  // Class 3: Wrong street board length
+  const flopFourCards = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    board: ['Ks', '7d', '2c', 'Jh'],
+    scenario: { street: 'flop', board: 'Ks 7d 2c Jh' },
+  }));
+  assert.equal(flopFourCards.valid, false, 'Flop with 4 board cards must be rejected');
+
+  const turnThreeCards = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    board: ['Ks', '7d', '2c'],
+    scenario: { street: 'turn', board: 'Ks 7d 2c' },
+  }));
+  assert.equal(turnThreeCards.valid, false, 'Turn with 3 board cards must be rejected');
+
+  const preflopWithBoard = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    board: ['Ks', '7d', '2c'],
+    scenario: { street: 'preflop', board: 'Ks 7d 2c' },
+  }));
+  assert.equal(preflopWithBoard.valid, false, 'Preflop with board cards must be rejected');
+
+  // Class 4: correctAnswer != gtoFrequencies argmax
+  const argmaxMismatch = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    gtoFrequencies: { x: 20, b33: 65, b75: 10, b125: 5 },
+    correctAnswer: 'x',
+  }));
+  assert.equal(argmaxMismatch.valid, false, 'correctAnswer disagreeing with gtoFrequencies argmax must be rejected');
+
+  // Class 5: Illegal check facing bet / fold with free check
+  const checkFacingBet = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    question: 'Hero holds As Kh on the BTN facing a BB bet of 4 BB on Ks 7d 2c flop. What is the optimal action?',
+    correctAnswer: 'c',
+    options: [
+      { id: 'f', text: 'Fold' },
+      { id: 'x', text: 'Check' },
+      { id: 'c', text: 'Call 4 BB' },
+      { id: 'r', text: 'Raise to 12 BB' },
+    ],
+    gtoFrequencies: { f: 5, x: 10, c: 65, r: 20 },
+    scenario: { facingBet: 4 },
+  }));
+  assert.equal(checkFacingBet.valid, false, 'Check option while facing a bet must be rejected');
+
+  const foldFreeCheck = validateQuestionBeforePublicServe({
+    id: 'wave16-free-check-fold',
+    gameId: 'cash-001',
+    question: 'Hero holds 7s 2d in the BB after SB limps and faces no raise. What is the optimal action?',
+    explanation: 'Checking is free in the Big Blind when facing no raise.',
+    correctAnswer: 'f',
+    options: [
+      { id: 'f', text: 'Fold' },
+      { id: 'x', text: 'Check' },
+      { id: 'r3', text: 'Raise to 3 BB' },
+      { id: 'r5', text: 'Raise to 5 BB' },
+    ],
+    gtoFrequencies: { f: 60, x: 30, r3: 10, r5: 0 },
+    heroCards: ['7s', '2d'],
+    board: [],
+    scenario: {
+      street: 'preflop',
+      heroPosition: 'BB',
+      villainPosition: 'SB',
+      heroHand: '7s2d',
+      board: '',
+      pot: 2,
+      stackDepth: 100,
+      facingBet: 0,
+    },
+  });
+  assert.equal(foldFreeCheck.valid, false, 'Recommending Fold with free check available must be rejected');
+
+  // Class 6: NaN / out-of-range / sum-drifted frequencies
+  const nanFreq = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    gtoFrequencies: { x: Number.NaN, b33: 100, b75: 0, b125: 0 },
+  }));
+  assert.equal(nanFreq.valid, false, 'NaN frequency must be rejected');
+
+  const outOfRangeFreq = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    gtoFrequencies: { x: -5, b33: 105, b75: 0, b125: 0 },
+  }));
+  assert.equal(outOfRangeFreq.valid, false, 'Out-of-range frequency must be rejected');
+
+  const sumDriftedFreq = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    gtoFrequencies: { x: 10, b33: 50, b75: 5, b125: 5 },
+  }));
+  assert.equal(sumDriftedFreq.valid, false, 'Sum-drifted gtoFrequencies (70 != 100) must be rejected');
+
+  // Class 7: Blank / [object Object] prompt or missing explanation
+  const corruptPrompt = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    question: '[object Object]',
+  }));
+  assert.equal(corruptPrompt.valid, false, '[object Object] prompt must be rejected');
+
+  const blankPrompt = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    question: '   ',
+  }));
+  assert.equal(blankPrompt.valid, false, 'Blank prompt must be rejected');
+
+  const noExplanationQ = makeValidFlopQuestion();
+  delete noExplanationQ.explanation;
+  const missingExpl = validateQuestionBeforePublicServe(noExplanationQ);
+  assert.equal(missingExpl.valid, false, 'Missing explanation must be rejected before public serve');
+
+  // Class 8: Top-level vs scenario contradiction
+  const boardContradiction = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    board: ['Ks', '7d', '2c'],
+    scenario: { board: 'Qh 8d 3c' },
+  }));
+  assert.equal(boardContradiction.valid, false, 'Top-level board contradicting scenario.board must be rejected');
+
+  const handContradiction = validateQuestionBeforePublicServe(makeValidFlopQuestion({
+    heroCards: ['As', 'Kh'],
+    scenario: { heroHand: 'QdQc' },
+  }));
+  assert.equal(handContradiction.valid, false, 'Top-level heroCards contradicting scenario.heroHand must be rejected');
+
+  // PreflopCharts sanity invariants
+  assert.deepEqual(getHandAction('AA', 'HJ', 'rfi'), { action: 'raise', inRange: true }, 'AA on HJ must raise');
+  assert.deepEqual(getHandAction('55', 'MP', 'rfi'), { action: 'raise', inRange: true }, '55 on MP must raise');
+  assert.deepEqual(getHandAction('K2s', 'SB', 'rfi'), { action: 'raise', inRange: true }, 'K2s on SB must raise');
+
+  // chartHandMix shove key parity
+  assert.deepEqual(
+    chartHandMix({ shove: 0.75, fold: 0.25 }, false),
+    chartHandMix({ push: 0.75, fold: 0.25 }, false),
+    'chartHandMix must treat shove and push identically',
+  );
+  assert.deepEqual(
+    chartHandMix({ shove: 1 }, false),
+    { play: 1, fold: 0 },
+    'chartHandMix single-sided shove=1 must resolve to play=1, fold=0',
+  );
+});
+
+test('Law 2: Wave 16 Core Engine & Math Laws + curriculumLite parity', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+  const lite = await import('../src/lib/training/curriculumLite.mjs');
+  const w13 = await import('../src/lib/training/wave13Engines.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+
+  // 2a. computeRangeAdvantageAndEQR
+  const ipMetrics = core.computeRangeAdvantageAndEQR({
+    oopEquityPct: 42,
+    ipEquityPct: 58,
+    oopNutSharePct: 35,
+    ipNutSharePct: 65,
+    heroPosition: 'BTN',
+    street: 'flop',
+    isInPosition: true,
+  });
+  const oopMetrics = core.computeRangeAdvantageAndEQR({
+    oopEquityPct: 42,
+    ipEquityPct: 58,
+    oopNutSharePct: 35,
+    ipNutSharePct: 65,
+    heroPosition: 'BB',
+    street: 'flop',
+    isInPosition: false,
+  });
+  assert.equal(ipMetrics.rangeAdvantageLeader, 'IP');
+  assert.equal(ipMetrics.nutAdvantageLeader, 'IP');
+  assert.ok(Number.isFinite(ipMetrics.heroEqrPct) && Number.isFinite(oopMetrics.heroEqrPct));
+  assert.ok(ipMetrics.heroEqrPct > oopMetrics.heroEqrPct, 'IP with range & nut lead must realize higher EQR than OOP');
+  assert.doesNotMatch(ipMetrics.summary, /[\u2014\u2013]/, 'Range advantage summary must contain zero em/en dashes');
+
+  // 2b. parseLivePokerNaturalLanguage
+  const parsed = core.parseLivePokerNaturalLanguage(
+    'Live 2/5 100bb effective. BTN opens 2.5bb, hero in SB 3-bets As Ks to 10bb, BTN calls. Flop Qs 7s 2d, hero c-bets 6bb.',
+  );
+  assert.equal(parsed.ok, true, 'Valid live NL hand description must parse cleanly');
+  assert.equal(parsed.street, 'flop');
+  assert.equal(parsed.board.length, 3);
+  assert.match(String(parsed.spotLabHref || ''), /^\/hub\/training\/spot-lab\?/);
+  assert.match(String(parsed.arenaHref || ''), /^\/hub\/training\/arena\//);
+
+  // 2c. buildSpoilerFreeDailyShareText (zero em dashes, zero en dashes, zero emojis)
+  const sharePerfect = core.buildSpoilerFreeDailyShareText({
+    dailyId: '2026-12-11',
+    streak: 14,
+    isCorrect: true,
+    evLossBb: 0,
+    accuracyPct: 100,
+  });
+  assert.ok(typeof sharePerfect === 'string' && sharePerfect.length > 20);
+  assert.doesNotMatch(sharePerfect, /[\u2014\u2013]/, 'Daily share text must contain zero em/en dashes');
+  assert.doesNotMatch(sharePerfect, /\p{Extended_Pictographic}/u, 'Daily share text must contain zero emojis');
+  assert.match(sharePerfect, /\[PERFECT\]/);
+
+  // 2d. buildExploitArchetypeDelta
+  for (const archetypeId of ['live_1_2_station', 'overfolding_nit', 'underbluffing_river_reg', 'hyper_lag_3bettor']) {
+    const delta = core.buildExploitArchetypeDelta({
+      archetypeId,
+      gtoFrequencies: { Check: 35, 'Bet 50%': 45, Call: 15, Fold: 5 },
+      street: 'river',
+      heroAction: 'Bet 50%',
+    });
+    assert.equal(delta.archetype.id, archetypeId);
+    assert.ok(Number.isFinite(delta.gtoFreqPct) && Number.isFinite(delta.exploitFreqPct));
+    assert.ok(Number.isFinite(delta.estimatedEvGainBb) && delta.estimatedEvGainBb >= 0);
+    assert.ok(typeof delta.coachingNote === 'string' && delta.coachingNote.length > 10);
+    assert.doesNotMatch(delta.coachingNote, /[\u2014\u2013]/);
+  }
+
+  // 2e. computeSolverCoverageGaps
+  const gaps = core.computeSolverCoverageGaps([
+    { gameType: 'cash_6max', stackDepth: 100, street: 'flop', count: 500 },
+    { gameType: 'cash_6max', stackDepth: 40, street: 'river', count: 12 },
+    { gameType: 'mtt_9max', stackDepth: 25, street: 'turn', count: 40 },
+  ]);
+  assert.equal(gaps.totalSpots, 552);
+  assert.equal(gaps.sparseBuckets[0].count, 12, 'Lowest-count bucket must appear first in sparseBuckets');
+  assert.ok(gaps.sparseBuckets[0].deficit > 0);
+
+  // 2f. extractPokerGlossaryTerms
+  const terms = core.extractPokerGlossaryTerms('Check your SPR and ICM pressure before firing a river C-Bet for EV.');
+  assert.ok(Array.isArray(terms) && terms.length >= 2, 'Glossary extractor must recognize canonical poker terms');
+  for (const entry of terms) {
+    assert.ok(entry.term && entry.slug && (entry.shortDef || entry.definition));
+  }
+
+  // 2g. normalizeUserPreferences
+  const normPrefs = core.normalizeUserPreferences({
+    textScale: 9.9,
+    feltTheme: 'invalid_theme',
+    displayMode: 'bogus',
+    audioCoaching: true,
+    customHotkeys: { fold: 'F', nextHand: 'Enter' },
+  });
+  assert.equal(normPrefs.textScale, 1.35, 'textScale must clamp to max 1.35');
+  assert.equal(normPrefs.feltTheme, 'obsidian', 'Invalid feltTheme must fall back to obsidian');
+  assert.equal(normPrefs.displayMode, 'bb', 'Invalid displayMode must fall back to bb');
+  assert.equal(normPrefs.audioCoaching, true);
+  assert.equal(normPrefs.customHotkeys.fold, 'F');
+
+  // 2h. buildForensicSpotReportBundle (PII/token sanitization)
+  const bundle = core.buildForensicSpotReportBundle({
+    question: makeValidFlopQuestion(),
+    attemptId: 'att-123',
+    snapshotKey: 'snap-456',
+    commitSha: 'abcdef1234567890',
+    viewport: { width: 375, height: 812, dpr: 2 },
+    trainerConfig: { difficulty: 'hard', accessToken: 'secret-jwt-value', authorization: 'Bearer supersecret' },
+    actionTimeline: [{ street: 'flop', action: 'b33' }],
+  });
+  assert.equal(bundle.schemaVersion, 'wave16.forensic.v1');
+  assert.equal(bundle.attemptId, 'att-123');
+  assert.equal(bundle.viewport.width, 375);
+  assert.doesNotMatch(JSON.stringify(bundle), /secret-jwt-value|supersecret/, 'Forensic bundle must strip sensitive auth fields');
+
+  // 2i. curriculumLite.mjs parity with wave13Engines.mjs & canonical TRAINING_LIBRARY IDs
+  const validGameIds = new Set(TRAINING_LIBRARY.map((g) => g.id));
+  const emptyLite = lite.buildAdaptiveStudyCurriculum({ leaks: [], sm2Queue: [], recentSessions: [] });
+  const emptyW13 = w13.buildAdaptiveStudyCurriculum({ leaks: [], sm2Queue: [], recentSessions: [] });
+  assert.deepEqual(
+    (emptyLite.blocks || []).map((b) => b.gameId),
+    (emptyW13.blocks || []).map((b) => b.gameId),
+    'curriculumLite empty curriculum must match wave13Engines parity',
+  );
+
+  const leakInput = {
+    leaks: [
+      { title: 'River Bluff-Catching Leak', street: 'river', accuracyPct: 48, evLossBb: 0.72 },
+      { title: 'Turn Barrel Defense', street: 'turn', accuracyPct: 55, evLossBb: 0.44 },
+    ],
+    sm2Queue: [{ spotId: 's1' }, { spotId: 's2' }],
+    recentSessions: [{ gameId: 'cash-002', accuracyPct: 64 }],
+    targetMinutes: 20,
+  };
+  const leakLite = lite.buildAdaptiveStudyCurriculum(leakInput);
+  const leakW13 = w13.buildAdaptiveStudyCurriculum(leakInput);
+  assert.deepEqual(
+    (leakLite.blocks || []).map((b) => b.gameId),
+    (leakW13.blocks || []).map((b) => b.gameId),
+    'curriculumLite leak curriculum must match wave13Engines parity',
+  );
+  for (const block of [...(emptyLite.blocks || []), ...(leakLite.blocks || [])]) {
+    assert.ok(validGameIds.has(block.gameId), `curriculumLite emitted non-canonical gameId: ${block.gameId}`);
+  }
+});
+
+test('Law 3: Wave 16 API Security, ETag/304, Cache, OG Cards & Schema Laws', () => {
+  const wave16ApiRoutes = [
+    'pages/api/training/preferences.js',
+    'pages/api/training/range-library.js',
+    'pages/api/training/coach-assignments.js',
+    'pages/api/training/ops-funnel.js',
+    'pages/api/training/health.js',
+    'pages/api/training/browse-solutions.js',
+    'pages/api/training/batch-preload.js',
+    'pages/api/og/training-daily-card.js',
+    'pages/api/og/training-diagnostic-card.js',
+  ];
+
+  const authRoutes = new Set([
+    'pages/api/training/preferences.js',
+    'pages/api/training/range-library.js',
+    'pages/api/training/coach-assignments.js',
+    'pages/api/training/ops-funnel.js',
+  ]);
+
+  for (const rel of wave16ApiRoutes) {
+    assert.ok(fs.existsSync(absPath(rel)), `Missing Wave 16 API route: ${rel}`);
+    const src = readText(rel);
+
+    assert.doesNotMatch(
+      src,
+      /\.auth\.getUser\(/,
+      `${rel} must use getServerUserWithFallback instead of raw supabase.auth.getUser()`,
+    );
+    assert.doesNotMatch(
+      src,
+      /\.single\(\)/,
+      `${rel} must never use .single() (use .maybeSingle())`,
+    );
+    assert.doesNotMatch(
+      src,
+      /\.select\(\s*['"]\*['"]\s*\)/,
+      `${rel} must never use .select('*') (specify explicit columns)`,
+    );
+    assert.doesNotMatch(
+      src,
+      /import\(\s*['"][^'"]*trainingApiUtils/,
+      `${rel} must never dynamically import trainingApiUtils (breaks webpack server chunking)`,
+    );
+    assert.match(src, /withTiming\(\s*res\s*\)/, `${rel} must call withTiming(res)`);
+    assert.match(src, /applyRateLimit\(/, `${rel} must enforce applyRateLimit`);
+
+    if (/\.status\(\s*405\s*\)/.test(src)) {
+      assert.match(
+        src,
+        /setHeader\(\s*['"]Allow['"]/,
+        `${rel} returns 405 and must set RFC 9110 Allow header`,
+      );
+    }
+
+    if (authRoutes.has(rel)) {
+      assert.match(src, /getServerUserWithFallback/, `${rel} must authenticate with getServerUserWithFallback`);
+      assert.match(src, /private,\s*no-store/i, `${rel} must set Cache-Control: private, no-store`);
+      assert.match(src, /Vary['"]\s*,\s*['"]Authorization['"]/i, `${rel} must set Vary: Authorization`);
+    }
+  }
+
+  // browse-solutions.js ETag + 304 conditional caching
+  const browseSrc = readText('pages/api/training/browse-solutions.js');
+  assert.match(browseSrc, /ETag/i, 'browse-solutions.js must emit ETag header');
+  assert.match(browseSrc, /304/, 'browse-solutions.js must support 304 Not Modified responses');
+
+  // health.js solver coverage gap telemetry
+  const healthSrc = readText('pages/api/training/health.js');
+  assert.match(healthSrc, /coverageGaps/, 'health.js must expose coverageGaps telemetry');
+
+  // OG SVG card endpoints
+  for (const ogRel of ['pages/api/og/training-daily-card.js', 'pages/api/og/training-diagnostic-card.js']) {
+    const ogSrc = readText(ogRel);
+    assert.match(ogSrc, /image\/svg\+xml/, `${ogRel} must serve Content-Type image/svg+xml`);
+    assert.match(ogSrc, /<svg/, `${ogRel} must render SVG markup`);
+  }
+});
+
+test('Law 4: Wave 16 Arena Perf, Glossary, EQR, Exploit & Forensic Report Laws', () => {
+  const udt = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  const report = readText('src/components/training/TrainingQuestionReport.jsx');
+
+  // Lazy-loading heavy Arena overlays via next/dynamic
+  assert.match(udt, /const\s+RangeGrid\s*=\s*dynamic\(/, 'UniversalDynamicTable must lazy-load RangeGrid via dynamic(');
+  assert.match(udt, /const\s+AnsweredChartRange\s*=\s*dynamic\(/, 'UniversalDynamicTable must lazy-load AnsweredChartRange via dynamic(');
+  assert.match(udt, /const\s+TrainingQuestionReport\s*=\s*dynamic\(/, 'UniversalDynamicTable must lazy-load TrainingQuestionReport via dynamic(');
+
+  // Wave 16 Arena component wiring
+  assert.match(udt, /ArenaGlossaryText/, 'UniversalDynamicTable must wire ArenaGlossaryText');
+  assert.match(udt, /ArenaRangeAdvantageBar/, 'UniversalDynamicTable must wire ArenaRangeAdvantageBar');
+  assert.match(udt, /ArenaPvpLiveHud/, 'UniversalDynamicTable must wire ArenaPvpLiveHud');
+
+  // Wave 16 Arena accessibility, voice & exploit markers
+  assert.match(udt, /data-arena-text-scale-toggle/, 'UniversalDynamicTable must render data-arena-text-scale-toggle');
+  assert.match(udt, /data-arena-voice-toggle/, 'UniversalDynamicTable must render data-arena-voice-toggle');
+  assert.match(udt, /data-arena-exploit-banner/, 'UniversalDynamicTable must render data-arena-exploit-banner');
+
+  // Forensic report bundle wiring
+  assert.match(report, /buildForensicSpotReportBundle/, 'TrainingQuestionReport must wire buildForensicSpotReportBundle');
+});
+
+test('Law 5: Wave 16 Training Hub & Flagship Pages Wiring Laws', () => {
+  const hubSrc = readText('pages/hub/training.js');
+  assert.match(hubSrc, /curriculumLite\.mjs/, 'pages/hub/training.js must import lightweight curriculumLite.mjs');
+  assert.doesNotMatch(
+    hubSrc,
+    /import\s+[^;]*from\s+['"][^'"]*wave13Engines\.mjs['"]/,
+    'pages/hub/training.js must not statically import heavy wave13Engines.mjs',
+  );
+  assert.match(hubSrc, /data-training-daily-warmup/, 'pages/hub/training.js must render data-training-daily-warmup');
+
+  const pageMarkerChecks = [
+    ['pages/hub/training/spot-lab.js', [/data-runout-texture-filters/, /data-spot-lab-eqr-strip/]],
+    ['pages/hub/training/diagnostic.js', [/data-diagnostic-pos-street-heatmap/, /data-diagnostic-share-card/]],
+    ['pages/hub/training/daily-challenge.js', [/data-daily-spoiler-free-share/, /data-earned-streak-shield/]],
+    ['pages/hub/training/range-builder.js', [/data-personal-range-library/]],
+    ['pages/hub/training/hand-history-upload.js', [/data-live-nl-spot-entry/]],
+    ['pages/hub/training/pvp-lobby.js', [/data-pvp-anti-stall-clock/, /data-pvp-auto-match/, /data-pvp-postmatch-replay/]],
+    ['pages/hub/training/study-group.js', [/coach-assignments/]],
+    ['pages/hub/training/custom-solve.js', [/data-duplicate-spot-hint/, /data-custom-solve-realtime/]],
+    ['pages/hub/training/gto-preloader.js', [/data-offline-autosync-banner/, /data-offline-daily-warmup/, /data-offline-storage-meter/]],
+    ['pages/hub/training/session-dashboard.js', [/ops-funnel/]],
+  ];
+
+  for (const [rel, patterns] of pageMarkerChecks) {
+    assert.ok(fs.existsSync(absPath(rel)), `Missing Training flagship page: ${rel}`);
+    const src = readText(rel);
+    for (const pattern of patterns) {
+      assert.match(src, pattern, `${rel} must contain Wave 16 contract marker ${pattern}`);
+    }
+  }
+});
+
+test('Law 6: Zero Em/En Dashes, Zero Banned Colors, Live E2E Shell Guard & TS Contracts', () => {
+  // Always present (survives .vercelignore)
+  assert.ok(fs.existsSync(absPath('src/lib/training/wave16Contracts.d.ts')), 'wave16Contracts.d.ts must exist');
+  assert.ok(readText('src/lib/training/wave16Contracts.d.ts').trim().length > 100, 'wave16Contracts.d.ts must define Wave 16 contracts');
+
+  assert.ok(
+    fs.existsSync(absPath('scripts/check-training-performance-budget.mjs')),
+    'scripts/check-training-performance-budget.mjs must exist',
+  );
+  const budgetSrc = readText('scripts/check-training-performance-budget.mjs');
+  assert.match(budgetSrc, /\/hub\/training['"]:\s*850_000/);
+  assert.match(budgetSrc, /\/hub\/training\/arena\/\[gameId\]['"]:\s*950_000/);
+
+  // E2E files are excluded from Vercel upload by .vercelignore; enforce in full repo / CI checkouts.
+  const hasFullE2eCheckout = fs.existsSync(absPath('e2e/mobile-budget.spec.ts'));
+  if (hasFullE2eCheckout) {
+    const pushfoldLive = readText('e2e/training-pushfold-live.spec.ts');
+    assert.match(
+      pushfoldLive,
+      /\/api\/rewards\/daily-login/,
+      'e2e/training-pushfold-live.spec.ts must allowlist /api/rewards/daily-login in non-training shell background guard',
+    );
+    assert.ok(
+      fs.existsSync(absPath('e2e/training-wave16-mobile-and-flows.spec.ts')),
+      'e2e/training-wave16-mobile-and-flows.spec.ts must exist',
+    );
+  }
+
+  // scripts/ci/* is excluded from Vercel upload by .vercelignore; enforce in full repo / CI checkouts.
+  const hasFullScriptsCi = fs.existsSync(absPath('scripts/ci/check-vercelignore-parity.mjs'));
+  if (hasFullScriptsCi) {
+    assert.ok(
+      fs.existsSync(absPath('scripts/ci/training-post-deploy-canary.mjs')),
+      'scripts/ci/training-post-deploy-canary.mjs must exist',
+    );
+  }
+
+  // Zero em dashes, zero en dashes, and zero banned colors across ALL new Wave 16 files
+  const newWave16Files = [
+    'src/lib/training/wave16Core.mjs',
+    'src/lib/training/curriculumLite.mjs',
+    'src/lib/training/wave16Contracts.d.ts',
+    'src/components/training/games/ArenaGlossaryText.jsx',
+    'src/components/training/games/ArenaRangeAdvantageBar.jsx',
+    'src/components/training/games/ArenaPvpLiveHud.jsx',
+    'pages/api/training/preferences.js',
+    'pages/api/training/range-library.js',
+    'pages/api/training/coach-assignments.js',
+    'pages/api/training/ops-funnel.js',
+    'pages/api/og/training-daily-card.js',
+    'pages/api/og/training-diagnostic-card.js',
+    'scripts/check-training-performance-budget.mjs',
+    ...(hasFullScriptsCi ? ['scripts/ci/training-post-deploy-canary.mjs'] : []),
+    ...(hasFullE2eCheckout ? ['e2e/training-wave16-mobile-and-flows.spec.ts'] : []),
+  ];
+
+  for (const rel of newWave16Files) {
+    assert.ok(fs.existsSync(absPath(rel)), `Expected new Wave 16 file to exist: ${rel}`);
+    const src = readText(rel);
+    assert.doesNotMatch(src, /\u2014/, `${rel} must contain ZERO em dashes`);
+    assert.doesNotMatch(src, /\u2013/, `${rel} must contain ZERO en dashes`);
+    assert.doesNotMatch(src, BANNED_COLOR_RE, `${rel} must contain ZERO banned gold/amber/purple/pink hex colors`);
+  }
+});

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { heroPositionOf, streetOf } from '../../../lib/training/handHistoryEntry';
 import { CLASSIFICATION_CONFIG, MOVE_CLASSIFICATIONS } from '../../../hooks/useGTOWScore';
@@ -397,6 +397,27 @@ export function DrillFilters({
 }) {
   const [positions, setPositions] = useState(['all']);
   const [streets, setStreets] = useState(['all']);
+  const previousFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!show || typeof window === 'undefined') return undefined;
+    previousFocusRef.current = document.activeElement;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && typeof onClose === 'function') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+        prev.focus();
+      }
+    };
+  }, [show, onClose]);
 
   if (!show) return null;
 
@@ -419,9 +440,17 @@ export function DrillFilters({
 
   return (
     <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Drill Filters"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && typeof onClose === 'function') {
+          onClose();
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,

@@ -14,7 +14,8 @@ import {
   FIVE_PILLARS,
   getLessonMetaById,
 } from '../../content/academy/curriculum.js';
-import { ACADEMY_PREFS_KEY, loadAcademyPrefs } from './academyPrefs.js';
+import { loadAcademyPrefs, safeGetItem } from './academyPrefs.js';
+import { FIRST_LESSON_HREF, FIRST_LESSON_ID, lessonIdForTopic } from '../../content/academy/lessonRegistry.mjs';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const REFRESH_THRESHOLD_DAYS = 14;
@@ -23,73 +24,124 @@ const LESSON_ID_PATTERN = /^lesson-[1-5]-[1-4]-[1-5]$/;
 const COURSE_BY_ID = new Map(ALL_COURSES.map((c) => [c.id, c]));
 const PHASE_NUMBER_BY_ID = new Map(ACADEMY_PHASES.map((p) => [p.id, p.number]));
 
+// Each lab's review lesson is named by topic (lessonRegistry.mjs).
 const LAB_REMEDIAL_MAP = Object.freeze({
   'showdown-judge': {
     title: 'Showdown Hand-Reading Slips',
     habit: 'You Are Misreading Best Five-Card Combinations Or Kicker Tie-Breakers At Showdown.',
-    lessonId: 'lesson-1-2-4',
+    lessonTopic: 'break-a-tie',
   },
   'table-flow': {
     title: 'Action Order And Street Flow Hesitation',
     habit: 'You Are Losing Track Of Clockwise Preflop Versus Postflop Action Order.',
-    lessonId: 'lesson-1-3-2',
+    lessonTopic: 'whose-turn-is-it',
   },
   'position-radar': {
     title: 'Positional Awareness Leak',
     habit: 'You Are Treating Early Seats Like Late Seats Instead Of Tightening Out Of Position.',
-    lessonId: 'lesson-1-4-3',
+    lessonTopic: 'why-acting-last-helps',
   },
   'chip-stack-speed': {
     title: 'Stack Depth And Big-Blind Sizing Drift',
     habit: 'You Are Counting Raw Chips Instead Of Anchoring Decisions To Effective Big Blinds.',
-    lessonId: 'lesson-1-1-3',
+    lessonTopic: 'count-your-chips',
   },
   'lingo-decoder': {
     title: 'Table Vocabulary Gaps',
     habit: 'Unfamiliar Poker Shorthand Is Slowing Down Your In-Hand Decision Reading.',
-    lessonId: 'lesson-2-1-2',
+    lessonTopic: 'name-the-first-bets',
   },
   'floor-ruling': {
     title: 'Live Casino Rule And Etiquette Risk',
     habit: 'Silent Chip Motions Or Unclear Verbal Declarations Risk Costly Floor Rulings.',
-    lessonId: 'lesson-2-2-1',
+    lessonTopic: 'call-with-one-chip',
   },
   'hand-matrix': {
     title: 'Preflop Range Discipline Leak',
     habit: 'You Are Entering Too Many Marginal Offsuit Hands From Tight Early Positions.',
-    lessonId: 'lesson-3-2-1',
+    lessonTopic: 'be-first-to-raise',
   },
   'pot-odds-outs': {
     title: 'Direct Pot Odds Miscalculation',
     habit: 'You Are Calling Draws Without Comparing Required Pot Odds Against Clean Outs.',
-    lessonId: 'lesson-3-4-2',
+    lessonTopic: 'estimate-a-draw',
   },
   'board-texture': {
     title: 'Board Texture And Sizing Mismatch',
     habit: 'You Are Using One Static Bet Size Across Both Dry Rainbow And Wet Coordinated Boards.',
-    lessonId: 'lesson-4-1-2',
+    lessonTopic: 'read-the-flop',
   },
   'felt-lab': {
     title: 'Multi-Street Felt Lab Decision Leak',
     habit: 'Your Turn And River Decisions Are Drifting Away From Your Flop Plan.',
-    lessonId: 'lesson-4-3-1',
+    lessonTopic: 'read-the-turn-card',
   },
   'plo-variant-trap': {
     title: 'PLO Exactly-Two Card Rule Trap',
     habit: 'You Are Evaluating Omaha Hands Using Holdem Single-Card Flush Or Board-Trips Shortcuts.',
-    lessonId: 'lesson-5-4-5',
+    lessonTopic: 'before-your-first-visit',
   },
   'villain-story': {
     title: 'Opponent Line-Reading Blind Spot',
     habit: 'You Are Focusing Only On Your Two Cards Instead Of Checking Whether Villain Story Fits.',
-    lessonId: 'lesson-5-1-2',
+    lessonTopic: 'frequent-callers',
   },
 });
+
+function chicagoDateString(dateOrMs = Date.now()) {
+  const d = dateOrMs instanceof Date ? dateOrMs : new Date(Number(dateOrMs));
+  if (Number.isNaN(d.getTime())) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chicago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+function toChicagoCalendarDate(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const ms = Date.parse(trimmed);
+    if (Number.isFinite(ms) && ms > 0) return chicagoDateString(ms);
+    return null;
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return chicagoDateString(value);
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return chicagoDateString(value);
+  }
+  return null;
+}
+
+function diffChicagoCalendarDays(fromDateStr, toDateStr) {
+  if (!fromDateStr || !toDateStr) return 0;
+  const fromNoonUtc = Date.parse(`${fromDateStr}T12:00:00Z`);
+  const toNoonUtc = Date.parse(`${toDateStr}T12:00:00Z`);
+  if (!Number.isFinite(fromNoonUtc) || !Number.isFinite(toNoonUtc)) return 0;
+  return Math.max(0, Math.round((toNoonUtc - fromNoonUtc) / MS_PER_DAY));
+}
 
 function parseTimestampMs(value) {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
   if (typeof value === 'string' && value.trim()) {
-    const ms = Date.parse(value.trim());
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const noonUtc = Date.parse(`${trimmed}T12:00:00Z`);
+      return Number.isFinite(noonUtc) ? noonUtc : null;
+    }
+    const ms = Date.parse(trimmed);
     if (Number.isFinite(ms) && ms > 0) return ms;
   }
   return null;
@@ -100,7 +152,7 @@ function buildLessonHref(lessonId) {
   if (meta) {
     return `/hub/training/academy/${meta.phaseId}/${meta.courseId}?lesson=${meta.id}`;
   }
-  return '/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1';
+  return FIRST_LESSON_HREF;
 }
 
 function extractPhaseNumberFromTarget(targetId) {
@@ -125,11 +177,8 @@ function humanizeConceptTag(tag) {
 }
 
 function safeReadLocalJson(key, fallback) {
-  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
-    return fallback;
-  }
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = safeGetItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     return parsed ?? fallback;
@@ -160,7 +209,10 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
       ? progress.bestScoresByTarget
       : {};
   const dueReviews = Array.isArray(progress?.dueReviews) ? progress.dueReviews : [];
-  const enrollmentLastMs = parseTimestampMs(progress?.enrollment?.lastActivityDate);
+  const enrollmentLastDate = toChicagoCalendarDate(
+    progress?.enrollment?.lastActivityDate || progress?.lastActivityDate
+  );
+  const todayChicagoDate = chicagoDateString(safeNow);
 
   return FIVE_PILLARS.map((pillar) => {
     const phaseNum = PHASE_NUMBER_BY_ID.get(pillar.phaseId) || 1;
@@ -176,27 +228,32 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
     const scorePct = Math.max(0, Math.min(100, Math.round(Number(rawScore) || 0)));
 
     let lastActivityMs = null;
+    let lastActivityChicagoDate = null;
 
     for (const attempt of recentAttempts) {
       if (extractPhaseNumberFromTarget(attempt?.targetId) === phaseNum) {
-        const ts = parseTimestampMs(attempt?.gradedAt || attempt?.graded_at);
+        const rawGradedAt = attempt?.gradedAt || attempt?.graded_at;
+        const ts = parseTimestampMs(rawGradedAt);
         if (ts && (!lastActivityMs || ts > lastActivityMs)) {
           lastActivityMs = ts;
+          lastActivityChicagoDate = toChicagoCalendarDate(rawGradedAt);
         }
       }
     }
 
     for (const [targetId, entry] of Object.entries(bestScores)) {
       if (extractPhaseNumberFromTarget(targetId) === phaseNum) {
-        const ts = parseTimestampMs(entry?.gradedAt || entry?.graded_at);
+        const rawGradedAt = entry?.gradedAt || entry?.graded_at;
+        const ts = parseTimestampMs(rawGradedAt);
         if (ts && (!lastActivityMs || ts > lastActivityMs)) {
           lastActivityMs = ts;
+          lastActivityChicagoDate = toChicagoCalendarDate(rawGradedAt);
         }
       }
     }
 
-    if (!lastActivityMs && scorePct > 0 && enrollmentLastMs) {
-      lastActivityMs = enrollmentLastMs;
+    if (!lastActivityChicagoDate && scorePct > 0 && enrollmentLastDate) {
+      lastActivityChicagoDate = enrollmentLastDate;
     }
 
     const dueReviewCount = dueReviews.filter((item) => {
@@ -204,15 +261,15 @@ export function computePillarFreshness(progress, nowMs = Date.now()) {
       return typeof lessonId === 'string' && lessonId.startsWith(phasePrefix);
     }).length;
 
-    const hasProgress = scorePct > 0 || phaseCompletedCount > 0 || Boolean(lastActivityMs);
+    const hasProgress =
+      scorePct > 0 || phaseCompletedCount > 0 || Boolean(lastActivityChicagoDate);
 
     let daysSinceActivity = null;
     let freshnessPct = 0;
     if (hasProgress) {
-      daysSinceActivity =
-        lastActivityMs !== null
-          ? Math.max(0, Math.floor((safeNow - lastActivityMs) / MS_PER_DAY))
-          : 0;
+      daysSinceActivity = lastActivityChicagoDate
+        ? diffChicagoCalendarDays(lastActivityChicagoDate, todayChicagoDate)
+        : 0;
       const decayDays = Math.max(0, daysSinceActivity - 3);
       const timeDecay = Math.round(decayDays * 3.5);
       const duePenalty = dueReviewCount * 8;
@@ -383,7 +440,7 @@ export function diagnoseBehavioralLeaks(progress) {
       habitDescription: meta
         ? meta.habit
         : `Lab Accuracy Currently Sits At ${Math.round(acc)}%, Showing Repeatable Execution Mistakes Under Drill Conditions.`,
-      reviewHref: buildLessonHref(meta?.lessonId || 'lesson-1-1-1'),
+      reviewHref: buildLessonHref(lessonIdForTopic(meta?.lessonTopic) || FIRST_LESSON_ID),
       source: 'lab',
       evidenceCount: Math.round(acc),
       _weight: weight,
@@ -450,8 +507,13 @@ export function buildAcademyStudyDataExport(progress = null) {
   const rawLab = progress?.labSummary && typeof progress.labSummary === 'object'
     ? progress.labSummary
     : {};
+  const resolvedTotalLabRuns = Number(rawLab.totalLabRuns ?? rawLab.totalRuns ?? 0);
+  const safeTotalRuns = Number.isFinite(resolvedTotalLabRuns)
+    ? Math.max(0, Math.floor(resolvedTotalLabRuns))
+    : 0;
   const labSummary = {
-    totalRuns: Number(rawLab.totalRuns || 0),
+    totalLabRuns: safeTotalRuns,
+    totalRuns: safeTotalRuns,
     feltLabTiersCleared: Array.isArray(rawLab.feltLabTiersCleared)
       ? rawLab.feltLabTiersCleared.filter((t) => Number.isFinite(Number(t))).map(Number)
       : [],
@@ -462,8 +524,7 @@ export function buildAcademyStudyDataExport(progress = null) {
   const rawNotes = safeReadLocalJson('sp_academy_lesson_notes_v1', []);
   const rawBookmarks = safeReadLocalJson('sp_academy_bookmarks_v1', []);
   const rawLingoMastered = safeReadLocalJson('sp_academy_lingo_mastered_v1', []);
-  const rawPrefs = safeReadLocalJson(ACADEMY_PREFS_KEY, null);
-  const prefs = rawPrefs ? loadAcademyPrefs() : loadAcademyPrefs();
+  const prefs = loadAcademyPrefs();
 
   return {
     schemaVersion: 'sp-academy-export-v1',

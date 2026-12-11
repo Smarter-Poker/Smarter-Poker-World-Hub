@@ -44,6 +44,7 @@ export default function MessengerDock({ services }) {
     if (!continuityOwner.current) continuityOwner.current = createDockContinuityOwner({ getIdentity: () => identity.current, notify: continuityChanged });
     const interactions = useRef(new Map());
     const resolutions = useRef(new Map());
+    const resolveGates = useRef(new Map());
     const [bottom, setBottom] = useState(76);
     const chatsRef = useRef(chats);
     chatsRef.current = chats;
@@ -58,8 +59,10 @@ export default function MessengerDock({ services }) {
     const lastTimes = useRef(new Map());
     const layout = dockLayout(chats, viewport, inbox);
 
-    const resolve = useCallback(async (id, incoming = false) => {
+    const performResolve = useCallback(async (id, incoming = false) => {
         if (!dockId(id) || !identity.current) return;
+        const isExpanded = () => dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id);
+        if (incoming === true && (!automatic.current || isExpanded())) return;
         const actor = identity.current;
         const epoch = generation.current;
         if (!incoming) interactions.current.set(id, (interactions.current.get(id) || 0) + 1);
@@ -67,6 +70,13 @@ export default function MessengerDock({ services }) {
         const resolution = (resolutions.current.get(id) || 0) + 1;
         resolutions.current.set(id, resolution);
         try {
+            if (incoming === true) {
+                const prefs = await preferences.current;
+                if (identity.current !== actor || generation.current !== epoch || (interactions.current.get(id) || 0) !== interaction || !isDockResolutionCurrent(incoming, resolution, resolutions.current.get(id))) return;
+                // Automatic opening respects both the account setting and dock
+                // toggle BEFORE spending a workspace=resolve server round-trip.
+                if (!automatic.current || prefs?.notifications === false || isExpanded()) return;
+            }
             const data = await inboxRequest({ workspace: 'resolve', conversationId: id });
             if (identity.current !== actor || generation.current !== epoch || (interactions.current.get(id) || 0) !== interaction || !isDockResolutionCurrent(incoming, resolution, resolutions.current.get(id)) || data.conversation?.id !== id) return;
             const prefs = await preferences.current;
@@ -78,7 +88,7 @@ export default function MessengerDock({ services }) {
             const conversation = { ...data.conversation, dockWorkspace: { workspace: data.clubId ? 'club' : 'social', clubId: data.clubId, folder: data.folder } };
             if (incoming) {
                 dispatch({ type: 'refresh', conversation });
-                const visible = dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id);
+                const visible = isExpanded();
                 if (!visible) previewAction({ type: 'receive', conversation });
                 return;
             }
@@ -89,6 +99,29 @@ export default function MessengerDock({ services }) {
             if (identity.current !== actor || generation.current !== epoch) return;
             if (!incoming) setError(dockFailureText(failure));
         }
+    }, []);
+    const performResolveRef = useRef(performResolve);
+    performResolveRef.current = performResolve;
+    const resolve = useCallback((id, incoming = false) => {
+        if (!dockId(id) || !identity.current) return Promise.resolve();
+        if (incoming !== true) return performResolveRef.current(id, false);
+        if (!automatic.current) return Promise.resolve();
+        if (dockLayout(chatsRef.current, viewportRef.current).expanded.some(chat => chat.id === id)) return Promise.resolve();
+        let convGate = resolveGates.current.get(id);
+        if (!convGate) {
+            if (resolveGates.current.size >= 128) {
+                for (const [oldId, oldGate] of resolveGates.current) {
+                    if (!oldGate.pending.running && !oldGate.pending.queued && !oldGate.pending.deferred) {
+                        resolveGates.current.delete(oldId);
+                        break;
+                    }
+                }
+            }
+            convGate = createRefreshGate(() => performResolveRef.current(id, true), { isHidden: documentIsHidden });
+            resolveGates.current.set(id, convGate);
+        }
+        convGate.request();
+        return Promise.resolve();
     }, []);
 
     const refresh = useCallback(async (catchUp = false) => {
@@ -135,7 +168,7 @@ export default function MessengerDock({ services }) {
             for (const chat of chatsRef.current) dispatch({ type: 'close', id: chat.id });
             setConversations([]); setInbox(false); setError(''); setInboxError('');
             previewAction({ type: 'clear' });
-            seen.current.clear(); lastTimes.current.clear(); interactions.current.clear(); resolutions.current.clear();
+            seen.current.clear(); lastTimes.current.clear(); interactions.current.clear(); resolutions.current.clear(); resolveGates.current.clear();
             loadedActor.current = null; setHydrated(null);
             startedAt.current = Date.now();
             preferences.current = user?.id ? getPreferences(user.id).catch(() => ({ notifications: false })) : null;
@@ -207,6 +240,7 @@ export default function MessengerDock({ services }) {
                 const now = Date.now();
                 if (now - lastWakeRefreshAt < 1000) return;
                 if (gate.current.wake(event?.type === 'visibilitychange') !== 'idle') lastWakeRefreshAt = now;
+                for (const convGate of resolveGates.current.values()) convGate.wake(false);
             }
         };
         const online = () => requestRefresh(true);

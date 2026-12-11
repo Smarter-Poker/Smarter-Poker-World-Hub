@@ -41,7 +41,18 @@ export default async function handler(req, res) {
       });
     }
 
-    const stackDepth = req.query.stackDepth ? Number.parseInt(req.query.stackDepth, 10) : null;
+    let stackDepth = null;
+    if (req.query.stackDepth !== undefined && req.query.stackDepth !== '') {
+      const rawStack = String(req.query.stackDepth).trim();
+      const parsedStack = Number(rawStack);
+      if (!/^\d+$/.test(rawStack) || !Number.isInteger(parsedStack) || parsedStack < 2 || parsedStack > 40) {
+        return res.status(400).json({
+          success: false,
+          error: 'stackDepth must be an integer between 2 and 40',
+        });
+      }
+      stackDepth = parsedStack;
+    }
     const heroPosition = sanitizeParam(req.query.heroPosition, 16) || null;
     const villainAction = sanitizeParam(req.query.villainAction, 32) || null;
 
@@ -66,6 +77,7 @@ export default async function handler(req, res) {
       return res.status(503).json({ success: false, error: 'Chart library temporarily unavailable' });
     }
 
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json({
       success: true,

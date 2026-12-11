@@ -8,11 +8,19 @@
  * graduation diploma or Phase Boss / Felt Lab Champion milestone social card via
  * @vercel/og (Satori).
  *
+ * Graduation diplomas with a valid certificate code read the verified record
+ * (GET /api/training/academy/certificate?code=) on the server, so the name,
+ * date, capstone score, courses passed, perfect exams and Academy Diamonds
+ * printed on the image come from the database, not from URL parameters. When
+ * that read fails the image uses the parameters and prints no counts.
+ *
  * House style: #SMARTERDESIGN (square metallic geometry, navy/chrome/cyan/emerald,
  * zero banned gold/amber/purple hexes, zero em/en dashes, every element display:'flex').
  */
 import { ImageResponse } from '@vercel/og';
 import { getCourseById, getPhaseById } from '../../../src/content/academy/curriculum.js';
+import { DUEL_CODE_RE, normalizeDuelCode } from '../../../src/lib/academy/duelContract.mjs';
+import { fetchSharedCertificateView, fetchVerifiedCertificateStats } from '../../../src/lib/academy/certificateStats.mjs';
 
 export const config = { runtime: 'edge' };
 
@@ -66,8 +74,6 @@ function cleanText(raw, maxLen, fallback) {
   return cleaned || fallback;
 }
 
-const SIGNED_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
-
 export function sanitizeCertificateCode(raw) {
   const cleaned = String(raw ?? '')
     .toUpperCase()
@@ -94,9 +100,7 @@ export default async function handler(req) {
         : total;
       const creatorParam = url.searchParams.get('creator') || url.searchParams.get('name');
       const challengerName = cleanText(creatorParam, 32, 'Academy Challenger');
-      const duelCode = SIGNED_DUEL_CODE_RE.test(duelParam)
-        ? sanitizeCertificateCode(duelParam)
-        : '';
+      const duelCode = DUEL_CODE_RE.test(duelParam) ? normalizeDuelCode(duelParam) : '';
       const duelSeed = cleanText(url.searchParams.get('seed'), 18, '').toUpperCase();
       const modeBadge = duelMode === 'floor' ? 'TDA FLOOR DUEL' : 'SHOWDOWN JUDGE DUEL';
 
@@ -617,17 +621,45 @@ export default async function handler(req) {
 
     const milestoneKey = String(url.searchParams.get('milestone') || '').trim().toLowerCase();
     const milestone = MILESTONE_META[milestoneKey] || null;
-    const code = sanitizeCertificateCode(url.searchParams.get('code'));
-    const graduateName = cleanText(url.searchParams.get('name'), 36, 'Academy Player');
-    const dateLabel = cleanText(url.searchParams.get('date'), 24, 'Verified Milestone');
-    const trackLabel = cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
+    // A share link (?share=<token>) prints only what the graduate chose to
+    // show: their chosen name or none, the date and the public counts. No
+    // code, no profile name, and no URL parameter is trusted for any of it.
+    const shareToken = milestone ? '' : String(url.searchParams.get('share') || '').trim();
+    const shared = shareToken
+      ? await fetchSharedCertificateView(url.origin, shareToken, { fetchFn: globalThis.fetch })
+      : null;
+    const code = shared ? '' : sanitizeCertificateCode(url.searchParams.get('code'));
+    const verified = milestone
+      ? null
+      : shared
+        ? { ...shared, recipientName: shared.displayName || 'Academy Graduate' }
+        : await fetchVerifiedCertificateStats(url.origin, code, { fetchFn: globalThis.fetch });
+    const graduateName = shared
+      ? cleanText(verified.recipientName, 40, 'Academy Graduate')
+      : cleanText(verified?.recipientName || url.searchParams.get('name'), 36, 'Academy Player');
+    const dateLabel = cleanText(
+      verified?.graduatedAt ? verified.graduatedAt.slice(0, 10) : url.searchParams.get('date'),
+      24,
+      'Verified Milestone'
+    );
+    const trackLabel = shared ? 'Zero-To-Hero Course 1' : cleanText(url.searchParams.get('track'), 28, 'Zero-To-Hero 30-Day Track');
     const rawScoreParam = url.searchParams.get('score');
     const parsedScore =
       rawScoreParam !== null && rawScoreParam.trim() !== '' ? Number(rawScoreParam) : NaN;
     const scorePct =
-      Number.isFinite(parsedScore) && parsedScore >= 0 && parsedScore <= 100
-        ? Math.round(parsedScore)
-        : null;
+      verified && verified.capstoneScorePct != null
+        ? verified.capstoneScorePct
+        : Number.isFinite(parsedScore) && parsedScore >= 0 && parsedScore <= 100
+          ? Math.round(parsedScore)
+          : null;
+    const verifiedStats = verified
+      ? [
+          { label: 'CAPSTONE SCORE', value: scorePct != null ? `${scorePct}%` : 'Passed' },
+          { label: 'COURSES PASSED', value: String(verified.coursesPassedCount) },
+          { label: 'PERFECT EXAMS', value: String(verified.perfectExamCount) },
+          { label: 'ACADEMY DIAMONDS', value: String(verified.academyDiamondsEarned) },
+        ]
+      : null;
     const scoreLabel = scorePct !== null ? `${scorePct}% Score` : null;
 
     const headerTitle = milestone ? milestone.title : 'ZERO-TO-HERO POKER DIPLOMA';
@@ -771,7 +803,31 @@ export default async function handler(req) {
             </div>
           </div>
 
-          {/* 5 Mastery Pillars Strip */}
+          {/* Server-Verified Achievement Strip (diploma with a verified code) */}
+          {verifiedStats ? (
+            <div style={{ display: 'flex', gap: '12px', width: '100%' }}>
+              {verifiedStats.map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flex: 1,
+                    padding: '10px 14px',
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                    border: '1px solid rgba(74, 222, 128, 0.4)',
+                  }}
+                >
+                  <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
+                    {stat.label}
+                  </div>
+                  <div style={{ display: 'flex', fontSize: '24px', color: '#4ADE80', fontWeight: 900 }}>
+                    {stat.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div
             style={{
               display: 'flex',
@@ -803,6 +859,7 @@ export default async function handler(req) {
               </div>
             ))}
           </div>
+          )}
 
           {/* Footer Verification Bar */}
           <div
@@ -816,10 +873,10 @@ export default async function handler(req) {
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <div style={{ display: 'flex', fontSize: '12px', color: '#94A3B8', fontWeight: 700 }}>
-                {milestone ? 'MILESTONE RESULT' : 'VERIFICATION CODE'}
+                {milestone ? 'MILESTONE RESULT' : shared ? 'ISSUED BY' : 'VERIFICATION CODE'}
               </div>
               <div style={{ display: 'flex', fontSize: '20px', color: '#00D4FF', fontWeight: 900 }}>
-                {milestone ? scoreLabel || 'Verified Pass' : code}
+                {milestone ? scoreLabel || 'Verified Pass' : shared ? 'Smarter.Poker' : code}
               </div>
             </div>
 
@@ -847,7 +904,12 @@ export default async function handler(req) {
         width: 1200,
         height: 630,
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+          // A share image whose record could not be read just now carries no
+          // name and no counts. It is kept for a minute, not a day, so one
+          // slow read does not become the link's preview until tomorrow.
+          'Cache-Control': shareToken && !shared
+            ? 'public, max-age=60, s-maxage=60'
+            : 'public, max-age=3600, s-maxage=86400',
         },
       }
     );

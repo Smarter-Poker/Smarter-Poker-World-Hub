@@ -52,8 +52,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import {
     enablePush, isWebPushSupported, notificationPermission,
-    hasLocalSubscription, isIos, isIosStandalonePwa, isOptedOut,
+    hasLocalSubscription, isIos, isIosStandalonePwa, isOptedOut, thisDeviceServerEnrolled,
 } from '../../lib/push-client';
+import { supabase } from '../../lib/supabase';
 import {
     decideNudge, readNudgeState, writeLedger, recordShown, recordDismissed,
     NUDGE_EVENT, takePendingNudge,
@@ -118,6 +119,11 @@ const COPY = {
         title: 'Get Your Messages On This Device',
         body: 'Turn On Notifications And We Will Tell You The Moment Someone Messages You, Even When Smarter Poker Is Closed. You Can Change This Any Time In Settings.',
     },
+    device_stopped: {
+        title: 'Notifications Stopped On This Device',
+        body: 'This Device Stopped Receiving Smarter Poker Notifications. Turn Them Back On So You Never Miss A Seat, A Message, A Join Request Or A Prize.',
+        action: 'Turn Back On',
+    },
     club_joined: {
         title: 'Stay In Touch With Your Club',
         body: 'Turn On Notifications And We Will Tell You When A Seat Opens, A Tournament You Registered For Starts, Or Your Club Messages You.',
@@ -176,7 +182,11 @@ export default function FirstRunNotificationPrompt({ userId }) {
         if (!isWebPushSupported()) {
             device = { ...device, supported: false, iosNeedsInstall: isIos() && !isIosStandalonePwa() };
         } else if (permission === 'granted') {
-            device.subscribed = await hasLocalSubscription();
+            // A device the server retired still holds its local subscription,
+            // so for 'device_stopped' only a server enrollment counts as on.
+            device.subscribed = requested === 'device_stopped'
+                ? (await thisDeviceServerEnrolled(supabase)) === true
+                : await hasLocalSubscription();
         }
         if (!mounted.current || openRef.current) return;
 
@@ -351,7 +361,7 @@ export default function FirstRunNotificationPrompt({ userId }) {
                                 Not Now
                             </button>
                             <button type="button" onClick={handleEnable} style={btnPrimary} disabled={busy}>
-                                {busy ? 'Enabling...' : 'Enable'}
+                                {busy ? 'Enabling...' : (copy.action || 'Enable')}
                             </button>
                         </div>
                     </>

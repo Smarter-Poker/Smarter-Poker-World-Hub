@@ -44,14 +44,14 @@ jobs:
       && github.event.deployment_status.environment_url != ''
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # deployment_status defaults to the repository default branch. Test
           # the exact commit Vercel deployed, not whatever main contains now.
           ref: ${{ github.event.deployment.sha }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
           cache: 'npm'
@@ -65,7 +65,7 @@ jobs:
       # disk, and that keeps the OS-dependency half of --with-deps honest
       # instead of trusting a cache to have provided it.
       - name: Restore Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -76,6 +76,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund --prefer-offline
           npx playwright install --with-deps chromium
+
+      - name: Validate preview destination before sending its protection credential
+        env:
+          PREVIEW_URL: ${{ github.event.deployment_status.environment_url }}
+        run: node --input-type=module -e "import { trustedSignupPreviewOrigin } from './scripts/preview-signup-origin.mjs'; trustedSignupPreviewOrigin(process.env.PREVIEW_URL)"
 
       - name: Health probe — must NOT return degraded
         env:
@@ -117,20 +122,6 @@ jobs:
           # Service-role key allows the test to clean up after itself
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          # THE APIKEY THE SIGNUP CALL SENDS. signup-real.spec.ts:121-124 posts
-          # to <supabase>/auth/v1/signup and takes its `apikey` header from
-          #   page.evaluate(... __NEXT_DATA__.runtimeConfig ...)
-          #     || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-          # The page lookup returns undefined (publicRuntimeConfig is not
-          # exposed there), and this variable was never passed - so apikey was
-          # undefined and Supabase answered
-          #   401 {"message":"No API key found in request"}
-          # on EVERY run. The gate has therefore been red for a configuration
-          # reason, not a real one, which is worse than having no gate: it
-          # exists to catch the 9-day silent signup outage described at the top
-          # of this file, and a check that always fails is a check nobody reads.
-          # The secret already exists and e2e-tests.yml already passes it.
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           # Bypass Vercel deployment protection on preview URLs so
           # Playwright can reach /auth/signup, /auth/login, etc.
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -141,7 +132,7 @@ jobs:
 
       - name: Comment on PR with result
         if: failure()
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const sha = context.payload.deployment.sha;
@@ -170,10 +161,10 @@ jobs:
       && contains(github.event.deployment_status.environment, 'Production')
       && github.event.deployment_status.environment_url != ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.deployment.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.12.0'
       - name: Verify production marketplace routes and checkout dependencies

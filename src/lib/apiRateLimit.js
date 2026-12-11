@@ -9,7 +9,7 @@
  */
 
 // Re-export the rateLimit function from the shared package but with our fixed applyRateLimit
-import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit';
+import { LIMITS } from '@smarter-poker/commander-shared/lib/apiRateLimit.js';
 export { LIMITS };
 
 const store = new Map();
@@ -62,14 +62,59 @@ function bumpBucket(key, now, windowMs) {
     return entry;
 }
 
+// ── Internal SSR loopback token (security review F6.2, 2026-12-08) ──────────
+// A server-rendered page that calls this app's own API must not be throttled.
+// The token that proves such a call used to be the first 32 characters of the
+// service-role key, base64 encoded, sent as a request header. Nothing is
+// derived from the service-role key any more. The token is
+//   HMAC-SHA256(key = INTERNAL_SSR_TOKEN, or CRON_SECRET when that is unset,
+//               message = INTERNAL_SSR_TOKEN_LABEL), hex
+// so the header carries no part of either secret. INTERNAL_SSR_TOKEN is an
+// optional dedicated secret; CRON_SECRET is already set in every environment,
+// so no new variable is needed for this to work. With neither set there is no
+// bypass and the call is rate limited like any other (the safe failure).
+// src/lib/poker-near-me/seriesSeo.mjs builds the same value with Web Crypto
+// and sends it only to this app's own fixed origin.
+export const INTERNAL_SSR_TOKEN_LABEL = 'sp-internal-ssr:v1';
+
+// node:crypto is reached at call time, not imported: a page that imports an
+// API route's helper for getServerSideProps (pages/hub/poker-tours.js does)
+// puts this file in the browser build graph, where a node: import fails the
+// build (server-only-modules-stay-out-of-page-components.law.test.mjs).
+// Where the runtime cannot supply it there is no bypass, which is the safe side.
+function nodeCrypto() {
+    try {
+        return globalThis.process?.getBuiltinModule?.('node:crypto') || null;
+    } catch {
+        return null;
+    }
+}
+
+let internalSsrTokenCache = { secret: null, token: null };
+function expectedInternalSsrToken(crypto) {
+    const secret = process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET || '';
+    if (secret.length < 16) return null; // an unset or trivially short secret grants nothing
+    if (internalSsrTokenCache.secret !== secret) {
+        internalSsrTokenCache = {
+            secret,
+            token: crypto.createHmac('sha256', secret).update(INTERNAL_SSR_TOKEN_LABEL).digest('hex'),
+        };
+    }
+    return internalSsrTokenCache.token;
+}
+
 function isInternalSsrRequest(req) {
     const userAgent = req?.headers?.['user-agent'];
     if (userAgent !== 'sp-ssr') return false;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!serviceKey) return false;
-    const expectedToken = Buffer.from(serviceKey.slice(0, 32)).toString('base64');
     const providedToken = req?.headers?.['x-sp-internal-ssr'];
-    return providedToken === expectedToken;
+    if (typeof providedToken !== 'string' || !providedToken) return false;
+    const crypto = nodeCrypto();
+    if (!crypto) return false;
+    const expectedToken = expectedInternalSsrToken(crypto);
+    if (!expectedToken) return false;
+    const provided = Buffer.from(providedToken);
+    const expected = Buffer.from(expectedToken);
+    return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
 }
 
 // Headroom multiplier for the IP bucket when a Bearer token is present, so
@@ -137,6 +182,7 @@ export function applyRateLimit(req, res, opts = {}) {
     const result = rateLimit(req, opts);
     Object.entries(result.headers || {}).forEach(([k, v]) => res.setHeader(k, v));
     if (!result.ok) {
+        res.setHeader('Cache-Control', 'private, no-store');
         if (result.retryAfter) res.setHeader('Retry-After', String(result.retryAfter));
         res.status(429).json({
             success: false,
@@ -173,4 +219,53 @@ export async function applyDurableRateLimit(supabase, res, {
         return false;
     }
     return true;
+}
+
+// ── Durable cap for writes that take signed-out callers (2026-12-10, WH-D6) ──
+// The in-memory buckets above live in one serverless instance: a new instance
+// starts every caller at zero, so on their own they do not bound how many rows
+// a signed-out caller can add to a first-party table. These two helpers put
+// the same durable counter the paid routes use (check_rate_limit_strict) in
+// front of such a write, without answering for the route: the caller decides
+// what "over the cap" looks like (for telemetry: the row is not recorded and
+// the page is not sent an error).
+
+/**
+ * A stable, non-reversible name for the network address a request came from,
+ * for use inside a durable rate-limit key. The address itself is never stored:
+ * the key carries an HMAC of it under a server secret (INTERNAL_SSR_TOKEN, or
+ * CRON_SECRET), so a reader of rate_limit_buckets cannot list addresses.
+ * Returns null when no secret of usable length is set or the runtime has no
+ * node:crypto; callers treat null as "cannot count", which is the refusing side.
+ */
+export function durableCallerKey(req) {
+    const crypto = nodeCrypto();
+    const secret = process.env.INTERNAL_SSR_TOKEN || process.env.CRON_SECRET || '';
+    if (!crypto || secret.length < 16) return null;
+    const address = getIpIdentifier(req);
+    return 'a:' + crypto.createHmac('sha256', secret).update('sp-durable-caller:v1:' + address).digest('hex').slice(0, 32);
+}
+
+/**
+ * Count one hit against a durable key. True only when the database counted the
+ * hit and it is inside the cap. Every other outcome (no client, no key, a
+ * database error, a thrown call, over the cap) is false. Never writes to res.
+ */
+export async function durableRateLimitAllows(supabase, { key, max = 30, windowSeconds = 60 } = {}) {
+    if (!supabase || !key) return false;
+    try {
+        const { data, error } = await supabase.rpc('check_rate_limit_strict', {
+            p_key: String(key).slice(0, 240),
+            p_limit: Math.max(1, Math.trunc(max)),
+            p_window_seconds: Math.max(1, Math.trunc(windowSeconds)),
+        });
+        if (error) {
+            console.warn('[RateLimit] Durable authority failed closed:', error.message);
+            return false;
+        }
+        return data === true;
+    } catch (err) {
+        console.warn('[RateLimit] Durable authority failed closed:', err?.message || err);
+        return false;
+    }
 }

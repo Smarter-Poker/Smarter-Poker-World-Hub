@@ -18,7 +18,7 @@ import {
   recordTrainingQuestionsServedForAttempt,
   trainingQuestionCampaignEligibility,
   TrainingAttemptDeliveryError,
-} from '../src/lib/training/trainingAttemptDelivery.mjs';
+} from '../tests/helpers/trainingAttemptProtocolFixture.mjs';
 import { trainingQuestionDigest } from '../src/lib/training/gradingReceipt.mjs';
 import { sealCanonicalTrainingQuestion } from '../tests/helpers/canonicalTrainingPolicyFixture.mjs';
 
@@ -792,11 +792,16 @@ test('single-hand recovery reconstructs the registered manifest hand without a m
   });
   const calls = [];
   const query = (result) => {
+    let collection = false;
     const builder = {
       select() { return builder; },
       eq() { return builder; },
+      gte() { collection = true; return builder; },
+      lte() { return builder; },
+      order() { return builder; },
+      in() { collection = true; return builder; },
       maybeSingle() { return builder; },
-      abortSignal() { return Promise.resolve(result); },
+      abortSignal() { return Promise.resolve(collection ? { ...result, data: [result.data] } : result); },
     };
     return builder;
   };
@@ -934,11 +939,16 @@ test('single-hand recovery rejects digest-valid snapshots with forged determinis
 
   for (const corruptedSnapshot of corruptions) {
     const query = (result) => {
+    let collection = false;
       const builder = {
         select() { return builder; },
         eq() { return builder; },
+      gte() { collection = true; return builder; },
+      lte() { return builder; },
+      order() { return builder; },
+      in() { collection = true; return builder; },
         maybeSingle() { return builder; },
-        abortSignal() { return Promise.resolve(result); },
+        abortSignal() { return Promise.resolve(collection ? { ...result, data: [result.data] } : result); },
       };
       return builder;
     };

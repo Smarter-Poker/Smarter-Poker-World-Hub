@@ -118,6 +118,9 @@ export function describePendingDestination(nextPath) {
     if (pathname === '/learn' || pathname.startsWith('/learn/')) {
         return 'Your GTO Strategy Drill';
     }
+    if (pathname === '/hub/training/academy' || pathname.startsWith('/hub/training/academy/') || pathname === '/hub/poker-academy') {
+        return 'Your Free Poker Academy';
+    }
     if (pathname === '/hub/training' || pathname.startsWith('/hub/training/')) {
         return 'Your 107 GTO Training Games';
     }
@@ -632,8 +635,7 @@ export default function VerifyPhonePage() {
                 }
                 onPhoneChange={(event) => { setPhone(event.target.value); setError(''); }}
                 onCodeChange={(event) => {
-                    const maxLen = channel === 'whatsapp' ? 6 : 4;
-                    setCode(event.target.value.replace(/\D/g, '').slice(0, maxLen));
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
                     setError('');
                 }}
                 changePhone={() => { if (!busy) { clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}

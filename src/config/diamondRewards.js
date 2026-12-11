@@ -371,6 +371,105 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/grade after verified >=85% pass on capstone exam.',
   },
 
+  academy_course_complete: {
+    key: 'academy_course_complete',
+    label: 'Poker Academy Course Quiz Passed',
+    description: 'Pass a Zero-to-Hero Poker Academy course quiz for the first time. Each of the 20 courses pays once.',
+    diamonds: 5,
+    maxPerDay: 20,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BookOpenCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified >=80% course quiz pass; the reference academy_course_complete:<course>:<user> pays each course once.',
+  },
+
+  academy_perfect_score: {
+    key: 'academy_perfect_score',
+    label: 'Poker Academy Perfect Exam',
+    description: 'Answer every question correctly on a Poker Academy phase exam or the graduation capstone. Each exam pays once.',
+    diamonds: 10,
+    maxPerDay: 6,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BadgeCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/grade after a verified 100% phase exam or capstone; the reference academy_perfect_score:<exam>:<user> pays each exam once.',
+  },
+
+  // Installed in diamond_reward_catalog on 2026-12-08 by the Poker Academy
+  // lane (Felt Lab Champion and Course 2). Values are the catalog rows as
+  // read from production; award_diamonds_v2 reads the catalog.
+  academy_felt_lab_champion: {
+    key: 'academy_felt_lab_champion',
+    label: 'Poker Academy Felt Lab Champion',
+    description: 'Pass a server-graded Felt Lab Champion Run: 12 of 15 spots right with no coaching between them. Paid once, ever.',
+    diamonds: 25,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'Trophy',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/felt-champion-run after it rebuilds and grades a signed Champion Run (>=12 of 15); the receipt record_academy_felt_lab_champion re-checks the stored graded run and the reference academy_felt_lab_champion:<user> pays once.',
+  },
+
+  academy_course2_unit_complete: {
+    key: 'academy_course2_unit_complete',
+    label: 'Poker Academy Course 2 Unit Quiz Passed',
+    description: 'Pass a Poker Academy Course 2 unit quiz for the first time. Each of the 4 units pays once. Course 2 opens after Course 1 graduation.',
+    diamonds: 5,
+    maxPerDay: 4,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'BookOpenCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/course2 after a verified >=80% unit quiz pass by a Course 1 graduate; the reference academy_course2_unit_complete:<unit>:<user> pays each unit once.',
+  },
+
+  academy_course2_final_complete: {
+    key: 'academy_course2_final_complete',
+    label: 'Poker Academy Course 2 Final Exam Passed',
+    description: 'Pass the Poker Academy Course 2 final exam (Days 31-60, From First Session To Winning Player).',
+    diamonds: 50,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: true,
+    icon: 'Trophy',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/course2 after a verified >=85% Course 2 final exam pass; the reference academy_course2_final_complete:c2-final:<user> pays once.',
+  },
+
+  // Installed in diamond_reward_catalog on 2026-12-11 (First Week At The
+  // Tables). Seven days at 5 = 35 Diamonds at most per learner.
+  academy_first_week_day: {
+    key: 'academy_first_week_day',
+    label: 'Poker Academy First Week At The Tables',
+    description: 'Complete a day of the 7-day First Week At The Tables plan after graduating Course 1: do the goal and review the hand. Each of the 7 days pays once, one day per calendar day.',
+    diamonds: 5,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'CalendarCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/first-week to a Course 1 graduate with saved limits after the day row is stored (days in order, one per Chicago date); the reference academy_first_week_day:day-<n>:<user> pays each day once.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────

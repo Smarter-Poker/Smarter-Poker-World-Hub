@@ -465,7 +465,12 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
     for (const rawUrl of urls) {
       const clean = rawUrl.replace(/[.,;:)]+$/, '');
       const urlPath = clean.replace('https://smarter.poker', '').replace(/\.md$/, '');
-      if (urlPath.startsWith('/compare/') && urlPath !== '/compare' && urlPath !== '/compare/decision-matrix') {
+      if (
+        urlPath.startsWith('/compare/') &&
+        urlPath !== '/compare' &&
+        urlPath !== '/compare/decision-matrix' &&
+        urlPath !== '/compare/free-poker-academy-vs-paid-poker-courses'
+      ) {
         const s = urlPath.replace('/compare/', '');
         assert.ok(compareSlugs.has(s), `[${rel}] broken /compare/ slug: ${clean}`);
       } else if (
@@ -526,7 +531,11 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/learn/hud-stats' &&
         !urlPath.startsWith('/learn/hud-stats/') &&
         urlPath !== '/learn/poker-myths-debunked' &&
-        urlPath !== '/learn/format-migration-guide'
+        urlPath !== '/learn/format-migration-guide' &&
+        urlPath !== '/learn/best-poker-players-of-all-time' &&
+        urlPath !== '/learn/most-wsop-bracelets' &&
+        urlPath !== '/learn/best-cash-game-poker-players' &&
+        urlPath !== '/learn/best-tournament-poker-players'
       ) {
         const s = urlPath.replace('/learn/', '');
         assert.ok(lessonSlugs.has(s), `[${rel}] broken /learn/ lesson slug: ${clean}`);

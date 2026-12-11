@@ -15,6 +15,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { enrichOperationalResolution } from '../../../src/lib/notifications/operationalResolution.mjs';
+import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
 
@@ -450,7 +451,11 @@ export default async function handler(req, res) {
 
         });
 
-        const enriched = await enrichOperationalResolution(supabase, enrichedRows, userId);
+        // Join notices carry the membership's CURRENT state so the list can
+        // offer Approve / Deny only while the request is still open
+        // (src/lib/notifications/clubJoinNotice.mjs).
+        const enriched = await enrichClubJoinNotices(supabase,
+            await enrichOperationalResolution(supabase, enrichedRows, userId), userId);
 
         // BUG-FIX: notifications table uses is_read as canonical; read is an alias
         // that may not be populated on all rows. Check both to avoid under-counting.

@@ -38,6 +38,9 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import useAccessibleDialog from '../../src/hooks/useAccessibleDialog';
 import PrintScheduleButton from '../../src/components/poker-near-me/PrintScheduleButton';
 import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineBanner';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
+import useDistanceUnit from '../../src/hooks/useDistanceUnit';
+import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -248,6 +251,7 @@ async function fetchCalendarData(url) {
 
 /* ───── Event Card Component ───── */
 const EventCard = memo(function EventCard({ event, todayKey }) {
+  const distanceUnit = useDistanceUnit();
   const sourceLabel = SOURCE_LABELS[event.source] || SOURCE_LABELS.daily;
   const dateIsToday = event.event_date === todayKey;
 
@@ -326,7 +330,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           )}
           {event.distance_mi != null && (
             <span className="ev-meta-item ev-distance">
-              {event.distance_mi < 1 ? '<1' : Math.round(event.distance_mi)} Mi
+              {formatDistance(event.distance_mi, distanceUnit) || `${event.distance_mi < 1 ? '<1' : Math.round(event.distance_mi)} mi`}
             </span>
           )}
           {event.recurrence_label && (
@@ -564,6 +568,7 @@ export async function getServerSideProps(context) {
 
 /* ───── Main Page Component ───── */
 export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
+  const distanceUnit = useDistanceUnit();
   const router = useRouter();
   const initialDate = useMemo(() => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(initialDateKey || '');
@@ -971,6 +976,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Live%20Poker%20Events%20Calendar&statLabel=EVENTS&statValue=DAILY%20%2B%20SERIES"
         jsonLd={EVENTS_SCHEMA}
       />
+      <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={1} onMenuClick={() => setMenuOpen(true)} onBackClick={() => {
         router.back();
       }} />
@@ -984,7 +990,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
         bottomLinks={menuConfig.bottomLinks}
       />
 
-      <main className="ec-page" data-pnm-secondary-foundation="interaction-v1">
+      <main id="main-content" className="ec-page" data-pnm-secondary-foundation="interaction-v1">
         <div className="ec-space-bg" />
         <div className="ec-space-overlay" />
 
@@ -1188,7 +1194,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 onChange={e => setDistance(e.target.value)}
                 id="ec-distance"
               >
-                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
+                {DISTANCE_OPTIONS.map(d => <option key={d.key} value={d.key}>{d.key === 'any' ? d.label : (formatRadiusOption(Number(d.key), distanceUnit) || d.label)}</option>)}
               </select>
             </div>
           )}

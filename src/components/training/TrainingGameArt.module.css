@@ -14,3 +14,14 @@
   line-height: 0;
   pointer-events: none;
 }
+
+/* Match the original scene crop so the printed faces stay on the chips. */
+.chipInlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}

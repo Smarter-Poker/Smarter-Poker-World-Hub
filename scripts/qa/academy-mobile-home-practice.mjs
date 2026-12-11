@@ -59,7 +59,7 @@ export async function auditAcademyHomePractice({ page, baseURL, report, saveEvid
     const date = new Date(midnight + (offset + 0.5) * 86400000);
     if (offset) await page.clock.setFixedTime(date);
     await page.goto(baseURL + '/hub/poker-academy', {waitUntil: 'domcontentloaded', timeout: 60000});
-    await page.getByText('Practice Hands & Games', {exact:true}).tap();
+    await page.getByRole('navigation', { name: 'Poker Academy', exact: true }).getByRole('link', { name: 'Practice', exact: true }).tap();
     if (offset === 0) {
       const intro = page.getByRole('region', { name: 'Test Your Poker Instinct' });
       assert.equal(await intro.locator('[data-arena-table]').count(), 0);

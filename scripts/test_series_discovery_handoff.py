@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Exercise the discovery database-to-master handoff without network or writes."""
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 import json
 import os
 import tempfile
@@ -12,6 +16,73 @@ os.environ["SUPABASE_KEY"] = "offline-handoff-test-no-authority"
 
 import scrape_poker_series_discovery as discovery
 import poker_series_scraper as scraper
+
+
+class DiscoveryConnectionDeadlineTests(unittest.TestCase):
+    def _assert_finished_connect_cannot_be_killed(self, failed):
+        import sys, types
+        fetchers = types.ModuleType("scrapling.fetchers")
+        fetchers.StealthySession = mock.Mock()
+        if failed:
+            fetchers.StealthySession.return_value.start.side_effect = TimeoutError()
+        timers = []
+
+        class _DispatchedTimer:
+            def __init__(self, interval, function, args=()):
+                self.function, self.args = function, args
+                self.cancelled = False
+                timers.append(self)
+            def start(self):
+                pass
+            def cancel(self):
+                self.cancelled = True
+
+        manager = discovery.SeriesSessionManager()
+        with (
+            mock.patch.dict(sys.modules, {"scrapling": types.ModuleType("scrapling"),
+                                          "scrapling.fetchers": fetchers}),
+            mock.patch.object(discovery, "_kill_zombie_browsers"),
+            mock.patch.object(discovery, "network_available", return_value=True),
+            mock.patch.object(discovery.threading, "Timer", _DispatchedTimer),
+            mock.patch.object(discovery, "_hard_kill_on_hang") as hard_kill,
+        ):
+            self.assertEqual(manager.connect(), not failed)
+            self.assertEqual(len(timers), 1)
+            self.assertTrue(timers[0].cancelled)
+            # A callback already dispatched by Timer can resume after cancel.
+            timers[0].function(*timers[0].args)
+            hard_kill.assert_not_called()
+
+    def test_completed_connect_retires_an_already_dispatched_deadline(self):
+        self._assert_finished_connect_cannot_be_killed(failed=False)
+
+    def test_failed_connect_retires_an_already_dispatched_deadline(self):
+        self._assert_finished_connect_cannot_be_killed(failed=True)
+
+    def test_a_stalled_connect_still_exits_at_its_real_hard_deadline(self):
+        import subprocess, sys, textwrap
+        child = textwrap.dedent("""
+            import sys, threading, types
+            from unittest import mock
+            import test_series_discovery_handoff
+            discovery = test_series_discovery_handoff.discovery
+            fetchers = types.ModuleType("scrapling.fetchers")
+            fetchers.StealthySession = mock.Mock()
+            fetchers.StealthySession.return_value.start.side_effect = lambda: threading.Event().wait(30)
+            sys.modules["scrapling"] = types.ModuleType("scrapling")
+            sys.modules["scrapling.fetchers"] = fetchers
+            discovery._kill_zombie_browsers = lambda: None
+            discovery.network_available = lambda: True
+            discovery.CONNECT_TIMEOUT_SECONDS = 0.05
+            discovery.SeriesSessionManager().connect()
+            raise AssertionError("a stalled connect returned")
+        """)
+        result = subprocess.run(
+            [sys.executable, "-c", child], cwd=Path(discovery.__file__).parent,
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("connect() hung >0.05s", result.stdout + result.stderr)
 
 
 class DiscoverySourceHandoffTests(unittest.TestCase):

@@ -13,9 +13,12 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import sharp from 'sharp';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
 // Increase timeout for AI generation
+// [2026-12-10, W1-E] Text that reaches the image prompt is bounded: it was
+// taken at any length and pasted into the prompt whole.
+export const AVATAR_PROMPT_MAX = 500;
 export const config = {
     maxDuration: 60, // 60 second timeout for Vercel
 };
@@ -144,6 +147,10 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
       /* removed duplicate authUser */
       if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
+      // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+      // per instance; this durable per-account cap is what bounds the cost.
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:min:${authUser.id}`, max: 3, windowSeconds: 60 }))) return;
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:day:${authUser.id}`, max: 20, windowSeconds: 86400 }))) return;
 
       try {
           const { prompt, userId: _clientUserId } = req.body;
@@ -151,6 +158,9 @@ export default async function handler(req, res) {
 
           if (!prompt) {
               return res.status(400).json({ success: false, error: 'Prompt is required' });
+          }
+          if (typeof prompt !== 'string' || prompt.length > AVATAR_PROMPT_MAX) {
+              return res.status(400).json({ success: false, error: `Prompt must be text of at most ${AVATAR_PROMPT_MAX} characters` });
           }
 
 
@@ -210,7 +220,7 @@ export default async function handler(req, res) {
               .from('custom-avatars')
               .upload(storagePath, transparentBuffer, {
                   contentType: 'image/png',
-                  cacheControl: '3600',
+                  cacheControl: '31536000',
                   upsert: true
               });
 

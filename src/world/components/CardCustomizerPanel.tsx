@@ -19,6 +19,7 @@ const CARD_EMOJI: Record<string, string> = {
     'social-media': '💬',
     'trivia': '🧠',
     'training': '🎓',
+    'poker-academy': '🎓',
     'news': '📰',
     'personal-assistant': '🤖',
     'preflop-charts': '📊',

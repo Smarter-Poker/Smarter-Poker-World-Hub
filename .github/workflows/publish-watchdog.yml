@@ -107,7 +107,7 @@ jobs:
       # 366MB / 15,275 commits; plain fetch-depth: 0 (what Club Arena does)
       # 103s. Full commit history at shallow-clone speed - the blobs of old
       # revisions are the expensive part, and nothing here reads them.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           fetch-depth: 0
@@ -116,7 +116,7 @@ jobs:
       - name: Mint a GitHub App installation token
         id: app-token
         if: vars.AUTOPILOT_APP_ID != ''
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ vars.AUTOPILOT_APP_ID }}
           private-key: ${{ secrets.AUTOPILOT_APP_PRIVATE_KEY }}
@@ -328,7 +328,7 @@ jobs:
         id: estate-token
         if: always() && vars.AUTOPILOT_APP_ID != ''
         continue-on-error: true
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1.12.0
         with:
           app-id: ${{ vars.AUTOPILOT_APP_ID }}
           private-key: ${{ secrets.AUTOPILOT_APP_PRIVATE_KEY }}

@@ -647,6 +647,709 @@ export async function runPhase6ForensicClsUiCanary({
   return { ok: passed === results.length, passed, total: results.length, results };
 }
 
+/**
+ * Phase 7 GSC Dec 7 4xx/404 Resolution & Poker Academy SEO/GEO/AEO Canary (checks 31-34)
+ *  31. Retired YouTube watch URLs (ux9TpSubTbU, 1ZhDk_dOCd8) & literal ?t={seek_to_second_number}
+ *      emit 308 permanent redirects (zero 404/4xx) and are excluded from /sitemap-videos.xml
+ *  32. Literal [param] traps (%5Bslug%5D, %5Bstate%5D), legacy /research/* 404 slugs, and retired reel
+ *      40b386e3-2af2-4f67-aa22-ff7791827b6d emit 308 permanent redirects
+ *  33. /hub/poker-academy & /hub/training/academy/felt-lab emit public Cache-Control, Vary: Accept,
+ *      rich Course + Free Offer + SpeakableSpecification + FAQPage JSON-LD, all 20 SSR course links,
+ *      and tailored /api/og/tool-card og:image
+ *  34. /hub/poker-academy.md & /hub/training/academy/phase-1/course-1-1.md serve text/markdown with
+ *      X-Robots-Tag: noindex, follow and Link: <canonical>; rel="canonical", and AI discovery feeds
+ *      (llms.txt, /api/ai/facts, /knowledge-graph.jsonld, /api/ai/rag-chunks?category=poker-academy)
+ *      all publish https://smarter.poker/hub/poker-academy
+ */
+export async function runPhase7Gsc4xxAndPokerAcademyCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const base = origin.replace(/\/+$/, '');
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok: Boolean(ok), detail });
+
+  // 31. Retired YouTube watch 308 redirects + literal seek template redirect + sitemap exclusion
+  {
+    const redirectProbes = [
+      '/hub/video-library/watch/ux9TpSubTbU/don-t-wait-for-it-to-take-off',
+      '/hub/video-library/watch/1ZhDk_dOCd8/barry-greenstein-vs-tom-dwan-epic',
+      '/hub/video-library/watch/F8eRxivgaZM?t=%7Bseek_to_second_number%7D',
+    ];
+    let redirOk = true;
+    const parts = [];
+    for (const p of redirectProbes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const ok = (r.status === 308 || r.status === 301 || r.status === 307) && Boolean(loc);
+      if (!ok) redirOk = false;
+      parts.push(`${p.slice(0, 42)}:${r.status}->${loc}`);
+    }
+    const smRes = await fetchImpl(`${base}/sitemap-videos.xml`);
+    const smXml = await smRes.text();
+    const smClean =
+      smRes.status === 200 &&
+      !smXml.includes('/watch/ux9TpSubTbU') &&
+      !smXml.includes('/watch/1ZhDk_dOCd8');
+    record(
+      'phase7-retired-watch-and-seek-redirects',
+      redirOk && smClean,
+      `${parts.join(' | ')} | smClean=${smClean}`,
+    );
+  }
+
+  // 32. Literal [param], legacy /research/*, and retired reel permanent redirects (zero self-redirect loops + 200 landing)
+  {
+    const probes = [
+      '/learn/board-textures/%5Bslug%5D',
+      '/hub/poker-near-me/in/%5Bstate%5D',
+      '/hub/training/academy/%5BphaseId%5D/%5BcourseId%5D',
+      '/research/tournament-blind-structure-pace-and-m-ratio-study',
+      '/hub/reels?id=40b386e3-2af2-4f67-aa22-ff7791827b6d',
+    ];
+    let allOk = true;
+    const parts = [];
+    for (const p of probes) {
+      const r = await fetchImpl(`${base}${p}`, { redirect: 'manual' });
+      const loc = r.headers.get('location') || '';
+      const isSelfRedirect = loc === p || loc === `${base}${p}`;
+      let landedOk = false;
+      if (loc && !isSelfRedirect) {
+        const targetUrl = loc.startsWith('http') ? loc : `${base}${loc}`;
+        const landed = await fetchImpl(targetUrl);
+        landedOk = landed.status === 200;
+      }
+      const ok = (r.status === 308 || r.status === 301) && Boolean(loc) && !isSelfRedirect && landedOk;
+      if (!ok) allOk = false;
+      parts.push(`${p}:${r.status}->${loc}(200=${landedOk})`);
+    }
+    record('phase7-literal-param-and-research-redirects', allOk, parts.join(' | '));
+  }
+
+  // 33. /hub/poker-academy & /hub/training/academy/felt-lab SSR SEO/GEO/AEO + Cache-Control
+  {
+    const [ra, rf] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy`),
+      fetchImpl(`${base}/hub/training/academy/felt-lab`),
+    ]);
+    const [ha, hf] = await Promise.all([ra.text(), rf.text()]);
+    const cc = ra.headers.get('cache-control') || '';
+    const vary = ra.headers.get('vary') || '';
+    const hasCourseOffer =
+      /"@type"\s*:\s*"Course"/.test(ha) &&
+      /"price"\s*:\s*"0"/.test(ha) &&
+      /"@type"\s*:\s*"SpeakableSpecification"/.test(ha) &&
+      /"@type"\s*:\s*"FAQPage"/.test(ha);
+    const hasSsrSection = ha.includes('data-academy-seo-geo-aeo="true"');
+    const courseLinkMatches = new Set(
+      [...ha.matchAll(/\/hub\/training\/academy\/phase-[1-5]\/course-[1-5]-[1-4]/g)].map((m) => m[0]),
+    );
+    const hasOg = ha.includes('/api/og/tool-card') && hf.includes('/api/og/tool-card');
+    const ok =
+      ra.status === 200 &&
+      rf.status === 200 &&
+      cc.includes('public') &&
+      !cc.includes('no-store') &&
+      /accept/i.test(vary) &&
+      hasCourseOffer &&
+      hasSsrSection &&
+      courseLinkMatches.size === 20 &&
+      hasOg;
+    record(
+      'phase7-poker-academy-seo-geo-aeo-ssr',
+      ok,
+      `status=${ra.status}/${rf.status} cc=${cc} courseLinks=${courseLinkMatches.size}/20 schema=${hasCourseOffer} ssr=${hasSsrSection} og=${hasOg}`,
+    );
+  }
+
+  // 34. /hub/poker-academy.md canonical Link header + AI discovery feeds
+  {
+    const [rmd, rcmd, rllms, rfacts, rkg, rrag] = await Promise.all([
+      fetchImpl(`${base}/hub/poker-academy.md`),
+      fetchImpl(`${base}/hub/training/academy/phase-1/course-1-1.md`),
+      fetchImpl(`${base}/llms.txt`),
+      fetchImpl(`${base}/api/ai/facts`),
+      fetchImpl(`${base}/knowledge-graph.jsonld`),
+      fetchImpl(`${base}/api/ai/rag-chunks?category=poker-academy`),
+    ]);
+    const [mdText, cmdText, llmsText, factsJson, kgText, ragJson] = await Promise.all([
+      rmd.text(),
+      rcmd.text(),
+      rllms.text(),
+      rfacts.json(),
+      rkg.text(),
+      rrag.json(),
+    ]);
+    const mdCt = rmd.headers.get('content-type') || '';
+    const mdLink = rmd.headers.get('link') || '';
+    const mdRobots = rmd.headers.get('x-robots-tag') || '';
+    const mdOk =
+      rmd.status === 200 &&
+      rcmd.status === 200 &&
+      mdCt.includes('text/markdown') &&
+      mdLink.includes('<https://smarter.poker/hub/poker-academy>; rel="canonical"') &&
+      mdRobots.includes('noindex') &&
+      mdText.includes('Zero-To-Hero Poker Academy') &&
+      cmdText.includes('Course 1.1');
+    const aiOk =
+      llmsText.includes('https://smarter.poker/hub/poker-academy.md') &&
+      factsJson?.pokerAcademyUrl === 'https://smarter.poker/hub/poker-academy' &&
+      kgText.includes('https://smarter.poker/hub/poker-academy#course') &&
+      Array.isArray(ragJson?.chunks) &&
+      ragJson.chunks.length === 6;
+    record(
+      'phase7-poker-academy-markdown-and-ai-feeds',
+      mdOk && aiOk,
+      `mdOk=${mdOk} link=${mdLink} aiOk=${aiOk} ragAcademyChunks=${ragJson?.chunks?.length || 0}`,
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
+export async function runPhase8Wave22FortressCanary({
+  origin = 'https://smarter.poker',
+  fetchImpl = fetch,
+} = {}) {
+  const results = [];
+  const record = (id, ok, detail) => results.push({ id, ok, detail });
+
+  // 35. /hub/poker-academy slimmed HTML (<220KB, down >100KB from 320KB) + UTC VideoObject uploadDate + Quiz + Credential + /sitemap-videos.xml 54 clips
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const vsRes = await fetchImpl(`${origin}/sitemap-videos.xml`, {
+      headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+    });
+    const vsXml = await vsRes.text();
+    const ok =
+      res.status === 200 &&
+      bytes < 220000 &&
+      /202\d-\d\d-\d\dT\d\d:\d\d:\d\dZ/.test(html) &&
+      html.includes('"@type":"Quiz"') &&
+      html.includes('EducationalOccupationalCredential') &&
+      vsRes.status === 200 &&
+      vsXml.includes('/academy/clips/deal-to-pot.mp4');
+    record(
+      'phase8-academy-slim-html-quiz-credential-and-video-sitemap',
+      ok,
+      `status=${res.status} bytes=${bytes} videoSitemap=${vsRes.status} hasClipMp4=${vsXml.includes('/academy/clips/deal-to-pot.mp4')}`,
+    );
+  }
+
+  // 36. Bilingual Poker Lingo Hub (/hub/poker-academy/lingo + .md mirror + real .es.vtt Spanish track)
+  {
+    const [htmlRes, mdRes, vttRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/poker-academy/lingo.md`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/academy/clips/deal-to-pot.es.vtt`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const html = await htmlRes.text();
+    const md = await mdRes.text();
+    const vtt = await vttRes.text();
+    const ok =
+      htmlRes.status === 200 &&
+      html.includes('DefinedTermSet') &&
+      html.includes('hrefLang="es"') &&
+      mdRes.status === 200 &&
+      md.includes('-Term Poker Lingo Lexicon') &&
+      vttRes.status === 200 &&
+      vtt.startsWith('WEBVTT');
+    record(
+      'phase8-bilingual-lingo-hub-and-spanish-vtt',
+      ok,
+      `html=${htmlRes.status} md=${mdRes.status} esVtt=${vttRes.status}`,
+    );
+  }
+
+  // 37. Individual Course AEO/FAQ/Speakable SSR + Retired Series /hub/series/5001340 -> /hub/poker-series 308
+  {
+    const [courseRes, seriesRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/series/5001340`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const courseHtml = await courseRes.text();
+    const seriesLoc = seriesRes.headers.get('location') || '';
+    const ok =
+      courseRes.status === 200 &&
+      courseHtml.includes('id="course-aeo-summary"') &&
+      courseHtml.includes('SpeakableSpecification') &&
+      courseHtml.includes('"@type":"FAQPage"') &&
+      (seriesRes.status === 308 || seriesRes.status === 301) &&
+      seriesLoc.includes('/hub/poker-series');
+    record(
+      'phase8-course-aeo-ssr-and-retired-series-308',
+      ok,
+      `course=${courseRes.status} series=${seriesRes.status} loc=${seriesLoc}`,
+    );
+  }
+
+  // 38. AI Tool Endpoint (/api/ai/poker-academy) + Compare Flagship + Embeddable Spot Widget
+  {
+    const [aiRes, cmpRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?q=pot+odds`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/8.0' },
+      }),
+    ]);
+    const aiJson = aiRes.status === 200 ? await aiRes.json() : null;
+    const cmpHtml = await cmpRes.text();
+    const embHtml = await embRes.text();
+    const ok =
+      aiRes.status === 200 &&
+      aiJson?.ok === true &&
+      Array.isArray(aiJson?.matchedCourses) &&
+      aiJson.matchedCourses.length >= 1 &&
+      cmpRes.status === 200 &&
+      cmpHtml.includes('Free Poker Academy Vs Paid Poker Courses') &&
+      embRes.status === 200 &&
+      embHtml.includes('Smarter.Poker Free Poker Academy');
+    record(
+      'phase8-ai-academy-endpoint-compare-and-embed',
+      ok,
+      `ai=${aiRes.status} matched=${aiJson?.matchedCourses?.length || 0} compare=${cmpRes.status} embed=${embRes.status}`,
+    );
+  }
+
+  // 39. Phase 9: Vanity 308 redirects (/poker-academy, /academy, /free-poker-course, /learn/texas-holdem, /poker-lingo)
+  {
+    const checks = [
+      ['/poker-academy', '/hub/poker-academy'],
+      ['/academy', '/hub/poker-academy'],
+      ['/free-poker-course', '/hub/poker-academy'],
+      ['/learn/texas-holdem', '/rules/texas-holdem'],
+      ['/poker-lingo', '/hub/poker-academy/lingo'],
+    ];
+    const settled = await Promise.all(
+      checks.map(async ([src, expectedDest]) => {
+        const res = await fetchImpl(`${origin}${src}`, {
+          redirect: 'manual',
+          headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+        });
+        const loc = res.headers.get('location') || '';
+        return {
+          src,
+          status: res.status,
+          loc,
+          ok: (res.status === 308 || res.status === 301) && loc.includes(expectedDest),
+        };
+      }),
+    );
+    const ok = settled.every((r) => r.ok);
+    record(
+      'phase9-vanity-308-redirects',
+      ok,
+      settled.map((r) => `${r.src}:${r.status}->${r.loc}`).join(' | '),
+    );
+  }
+
+  // 40. Phase 9: /compare/free-poker-academy-vs-paid-poker-courses.md Markdown mirror
+  {
+    const res = await fetchImpl(`${origin}/compare/free-poker-academy-vs-paid-poker-courses.md`, {
+      headers: { 'user-agent': 'ChatGPT-User/1.0' },
+    });
+    const body = await res.text();
+    const ct = res.headers.get('content-type') || '';
+    const xr = res.headers.get('x-robots-tag') || '';
+    const ok =
+      res.status === 200 &&
+      ct.includes('text/markdown') &&
+      xr.toLowerCase().includes('noindex') &&
+      body.includes('Free Poker Academy Vs Paid Poker Courses');
+    record(
+      'phase9-compare-academy-markdown-mirror',
+      ok,
+      `status=${res.status} ct=${ct.split(';')[0]} xr=${xr}`,
+    );
+  }
+
+  // 41. Phase 9/10: Slimmed /hub/poker-academy/lingo (<225KB, down ~40KB from 255.6KB) + Trilingual Audio + hreflang="pt"
+  {
+    const res = await fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const html = await res.text();
+    const bytes = Buffer.byteLength(html, 'utf8');
+    const hasHreflangPt = html.includes('hrefLang="pt"') || html.includes('hreflang="pt"');
+    const hasSpeechAudio = html.includes('data-speech-audio="enabled"');
+    const ok = res.status === 200 && bytes < 225000 && hasHreflangPt && hasSpeechAudio;
+    record(
+      'phase9-lingo-slim-html-and-audio',
+      ok,
+      `status=${res.status} bytes=${bytes} hasAudio=${hasSpeechAudio}`,
+    );
+  }
+
+  // 42. Phase 9: Felt Lab AEO/FAQ/Speakable + Clamped Meta Description + Embed 5-Spot Widget
+  {
+    const [feltRes, embRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/embed/poker-academy-spot`, {
+        headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' },
+      }),
+    ]);
+    const feltHtml = await feltRes.text();
+    const embHtml = await embRes.text();
+    const descMatch = feltHtml.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i);
+    const descLen = descMatch ? descMatch[1].length : 0;
+    const ok =
+      feltRes.status === 200 &&
+      descLen > 80 &&
+      descLen <= 160 &&
+      feltHtml.includes('id="felt-lab-aeo-summary"') &&
+      feltHtml.includes('"@type":"FAQPage"') &&
+      feltHtml.includes('SpeakableSpecification') &&
+      embRes.status === 200 &&
+      embHtml.includes('Copy Free Embed Code') &&
+      embHtml.includes('Spot 5');
+    record(
+      'phase9-felt-lab-aeo-and-5spot-embed',
+      ok,
+      `felt=${feltRes.status} descLen=${descLen} embed=${embRes.status} hasSpot5=${embHtml.includes('Spot 5')}`,
+    );
+  }
+
+  // 43. Phase 9: AI Feed Parity (llms-full.txt, ai-facts.json, knowledge-graph) + Hub Edge Caching
+  {
+    const [llmsRes, factsRes, kgRes, vidRes, lobbyRes] = await Promise.all([
+      fetchImpl(`${origin}/llms-full.txt`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/.well-known/ai-facts.json`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/api/ai/knowledge-graph`, { headers: { 'user-agent': 'ChatGPT-User/1.0' } }),
+      fetchImpl(`${origin}/hub/video-library`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+      fetchImpl(`${origin}/hub/poker-near-me/lobby`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/9.0' } }),
+    ]);
+    const llms = await llmsRes.text();
+    const facts = await factsRes.text();
+    const kg = await kgRes.text();
+    const vidCc = vidRes.headers.get('cache-control') || '';
+    const lobbyCc = lobbyRes.headers.get('cache-control') || '';
+    const ok =
+      llmsRes.status === 200 &&
+      llms.includes('/hub/poker-academy/lingo') &&
+      llms.includes('/api/ai/poker-academy') &&
+      factsRes.status === 200 &&
+      facts.includes('pokerAcademyLingoUrl') &&
+      facts.includes('/api/ai/poker-academy') &&
+      kgRes.status === 200 &&
+      kg.includes('/hub/poker-academy/lingo') &&
+      kg.includes('/api/ai/poker-academy') &&
+      vidRes.status === 200 &&
+      vidCc.includes('public') &&
+      lobbyRes.status === 200 &&
+      lobbyCc.includes('public');
+    record(
+      'phase9-ai-feed-parity-and-hub-edge-cache',
+      ok,
+      `llms=${llmsRes.status} facts=${factsRes.status} kg=${kgRes.status} vidCc=${vidCc.slice(0, 20)} lobbyCc=${lobbyCc.slice(0, 20)}`,
+    );
+  }
+
+  // 44. Phase 10: Academy Exam noindex + Course HTTP Link Markdown alternate discovery
+  {
+    const [examRes, courseRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/academy/exam/course-1-1`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/phase-1/course-1-1`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const examHtml = await examRes.text();
+    const courseLink = courseRes.headers.get('link') || '';
+    const ok =
+      examRes.status === 200 &&
+      examHtml.toLowerCase().includes('noindex') &&
+      courseRes.status === 200 &&
+      courseLink.includes('/hub/training/academy/phase-1/course-1-1.md') &&
+      courseLink.includes('type="text/markdown"');
+    record(
+      'phase10-exam-noindex-and-course-md-link-header',
+      ok,
+      `examNoindex=${examHtml.toLowerCase().includes('noindex')} courseLinkOk=${courseLink.includes('.md')}`,
+    );
+  }
+
+  // 45. Phase 10: Lingo & Felt Lab HTTP Link Markdown alternate discovery headers
+  {
+    const [lingoRes, feltRes] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lingo`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+      fetchImpl(`${origin}/hub/training/academy/felt-lab`, {
+        headers: { 'user-agent': 'ChatGPT-User/1.0' },
+      }),
+    ]);
+    const lingoLink = lingoRes.headers.get('link') || '';
+    const feltLink = feltRes.headers.get('link') || '';
+    const ok =
+      lingoRes.status === 200 &&
+      lingoLink.includes('/hub/poker-academy/lingo.md') &&
+      feltRes.status === 200 &&
+      feltLink.includes('/hub/training/academy/felt-lab.md');
+    record(
+      'phase10-lingo-and-felt-lab-md-link-headers',
+      ok,
+      `lingoLinkOk=${lingoLink.includes('lingo.md')} feltLinkOk=${feltLink.includes('felt-lab.md')}`,
+    );
+  }
+
+  // 46. Phase 11: High-contrast Google SERP favicon.svg + 48x48 PNG wired on homepage
+  {
+    const [homeRes, svgRes, pngRes] = await Promise.all([
+      fetchImpl(`${origin}/`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/favicon.svg`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+      fetchImpl(`${origin}/icons/smarter-serp-48.png`, { headers: { 'user-agent': 'SmarterPoker-SEOCanary/11.0' } }),
+    ]);
+    const homeHtml = await homeRes.text();
+    const ok =
+      homeRes.status === 200 &&
+      homeHtml.includes('/favicon.svg') &&
+      homeHtml.includes('/icons/smarter-serp-48.png') &&
+      svgRes.status === 200 &&
+      pngRes.status === 200;
+    record(
+      'phase11-high-contrast-serp-favicon',
+      ok,
+      `home=${homeRes.status} svg=${svgRes.status} png48=${pngRes.status}`,
+    );
+  }
+
+  // 47. Phase 11: 2027 Tournament Series Schedule Hubs (/poker-series/2027 + RunGood 2027 + EventSeries/FAQPage JSON-LD)
+  {
+    const [idxRes, rgRes] = await Promise.all([
+      fetchImpl(`${origin}/poker-series/2027`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+      fetchImpl(`${origin}/poker-series/2027/rungood-poker-series-2027-schedule`, {
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const idxHtml = await idxRes.text();
+    const rgHtml = await rgRes.text();
+    const ok =
+      idxRes.status === 200 &&
+      idxHtml.includes('2027 Poker Tournament Series Schedules') &&
+      rgRes.status === 200 &&
+      rgHtml.includes('RunGood Poker Series 2027 Schedule') &&
+      rgHtml.includes('"@type":"EventSeries"') &&
+      rgHtml.includes('"@type":"FAQPage"');
+    record(
+      'phase11-2027-tournament-series-schedules',
+      ok,
+      `index=${idxRes.status} rungood2027=${rgRes.status}`,
+    );
+  }
+
+  // 48. Phase 12: Retired/curated YouTube watch URLs permanently 308 -> /hub/video-library (malformed IDs still 404)
+  {
+    const retiredPaths = [
+      '/hub/video-library/watch/98DLrmoYZ1g/bizarre-bluff-from-japanese-pro',
+      '/hub/video-library/watch/AJNxAdeVgHc/karl-anthony-towns-joins-elite-nba-history-with-16th-straight-double-double',
+      '/hub/video-library/watch/in3yV_w6kxM/48-000-pot-with-pocket-aces',
+    ];
+    const [retiredResults, malformedRes] = await Promise.all([
+      Promise.all(
+        retiredPaths.map(async (p) => {
+          const r = await fetchImpl(`${origin}${p}`, {
+            redirect: 'manual',
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+          });
+          const loc = r.headers.get('location') || '';
+          return { p, status: r.status, ok: (r.status === 308 || r.status === 301) && loc.includes('/hub/video-library') };
+        }),
+      ),
+      fetchImpl(`${origin}/hub/video-library/watch/not-a-valid-yt-id`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const ok = retiredResults.every((r) => r.ok) && malformedRes.status === 404;
+    record(
+      'phase12-retired-watch-308-and-malformed-404',
+      ok,
+      `${retiredResults.map((r) => r.status).join(',')}|malformed=${malformedRes.status}`,
+    );
+  }
+
+  // 49. Phase 13: 20 public Academy lessons in AI feeds + edge Cache-Control + vanity 308 redirects
+  {
+    const [rAi, rLlms, rLessons, rCoursesRedir] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?mode=lessons`),
+      fetchImpl(`${origin}/llms.txt`),
+      fetchImpl(`${origin}/hub/poker-academy/lessons`),
+      fetchImpl(`${origin}/hub/poker-academy/courses`, { redirect: 'manual' }),
+    ]);
+    const aiJson = rAi.status === 200 ? await rAi.json() : {};
+    const llmsText = rLlms.status === 200 ? await rLlms.text() : '';
+    const lessonsCc = rLessons.headers.get('cache-control') || '';
+    const redirLoc = rCoursesRedir.headers.get('location') || '';
+    const ok =
+      rAi.status === 200 &&
+      Number(aiJson.totalPublicLessons) >= 20 &&
+      llmsText.includes('/hub/poker-academy/lessons') &&
+      llmsText.includes('/poker-series/2027') &&
+      rLessons.status === 200 &&
+      lessonsCc.includes('public') &&
+      !lessonsCc.includes('no-cache') &&
+      (rCoursesRedir.status === 308 || rCoursesRedir.status === 301) &&
+      redirLoc.includes('/hub/poker-academy');
+    record(
+      'phase13-academy-lessons-ai-and-edge-cache',
+      ok,
+      `aiLessons=${aiJson.totalPublicLessons || 0} llmsLessons=${llmsText.includes('/hub/poker-academy/lessons')} lessonsCc=${lessonsCc} coursesRedir=${rCoursesRedir.status}->${redirLoc}`,
+    );
+  }
+
+  // 50. Phase 13: Zero remaining sitemap JSON-LD gaps + CTR-optimized player profile description & edge cache
+  {
+    const [rDiag, rCmp, rPa, rPlayer] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/diagnostic`),
+      fetchImpl(`${origin}/hub/poker-near-me/compare`),
+      fetchImpl(`${origin}/hub/personal-assistant`),
+      fetchImpl(`${origin}/hub/video-library/players/daniel-negreanu`),
+    ]);
+    const [hDiag, hCmp, hPa, hPlayer] = await Promise.all([
+      rDiag.text(),
+      rCmp.text(),
+      rPa.text(),
+      rPlayer.text(),
+    ]);
+    const diagLd = /application\/ld\+json/i.test(hDiag);
+    const cmpLd = /application\/ld\+json/i.test(hCmp);
+    const paLd = /application\/ld\+json/i.test(hPa);
+    const playerDesc = (hPlayer.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || hPlayer.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) || [])[1] || '';
+    const playerCc = rPlayer.headers.get('cache-control') || '';
+    const ok =
+      rDiag.status === 200 && diagLd &&
+      rCmp.status === 200 && cmpLd &&
+      rPa.status === 200 && paLd &&
+      rPlayer.status === 200 && playerDesc.length >= 120 &&
+      playerCc.includes('public') && !playerCc.includes('no-cache');
+    record(
+      'phase13-zero-schema-gaps-and-player-ctr',
+      ok,
+      `ld=${diagLd}/${cmpLd}/${paLd} playerDescLen=${playerDesc.length} playerCc=${playerCc}`,
+    );
+  }
+
+  // 51. Phase 14: Best Poker Players Of All Time hub + rich schema + player OG card
+  {
+    const [rBest, rPlayer] = await Promise.all([
+      fetchImpl(`${origin}/learn/best-poker-players-of-all-time`),
+      fetchImpl(`${origin}/hub/video-library/players/daniel-negreanu`),
+    ]);
+    const [hBest, hPlayer] = await Promise.all([rBest.text(), rPlayer.text()]);
+    const ok =
+      rBest.status === 200 &&
+      /"@type"\s*:\s*"ItemList"/.test(hBest) &&
+      /"@type"\s*:\s*"FAQPage"/.test(hBest) &&
+      hBest.includes('Phil Ivey') &&
+      rPlayer.status === 200 &&
+      hPlayer.includes('/api/og/tool-card');
+    record(
+      'phase14-best-players-hub-and-player-og',
+      ok,
+      `best=${rBest.status} itemList=${/"@type"\s*:\s*"ItemList"/.test(hBest)} playerOg=${hPlayer.includes('/api/og/tool-card')}`,
+    );
+  }
+
+  // 52. Phase 14: Academy public lessons .md Markdown mirrors + alternate link tags
+  {
+    const [rDirMd, rLessonMd] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lessons.md`),
+      fetchImpl(`${origin}/hub/poker-academy/lessons/spot-a-pair.md`),
+    ]);
+    const [dirText, lessonText] = await Promise.all([rDirMd.text(), rLessonMd.text()]);
+    const dirCt = rDirMd.headers.get('content-type') || '';
+    const lessonCt = rLessonMd.headers.get('content-type') || '';
+    const ok =
+      rDirMd.status === 200 &&
+      dirCt.includes('text/markdown') &&
+      dirText.includes('How To Play Poker') &&
+      rLessonMd.status === 200 &&
+      lessonCt.includes('text/markdown') &&
+      lessonText.includes('Poker Hand Rankings');
+    record(
+      'phase14-academy-lessons-markdown-mirrors',
+      ok,
+      `dir=${rDirMd.status}(${dirCt.slice(0, 18)}) lesson=${rLessonMd.status}(${lessonCt.slice(0, 18)})`,
+    );
+  }
+
+  // 53. Phase 14: Zero thin meta descriptions on glossary, roadmaps, hands, and final-table-sim
+  {
+    const probes = [
+      '/glossary/overbet',
+      '/glossary/4-bet',
+      '/learn/roadmaps/weekend-mtt-player-to-circuit-grinder',
+      '/hub/training/final-table-sim',
+    ];
+    const lens = await Promise.all(
+      probes.map(async (p) => {
+        const r = await fetchImpl(`${origin}${p}`);
+        const h = r.status === 200 ? await r.text() : '';
+        const d = (h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || h.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) || [])[1] || '';
+        return { p, s: r.status, len: d.length };
+      }),
+    );
+    const ok = lens.every((x) => x.s === 200 && x.len >= 110);
+    record(
+      'phase14-zero-thin-meta-descriptions',
+      ok,
+      lens.map((x) => `${x.p}:${x.len}`).join(' | '),
+    );
+  }
+
+  // 54. Phase 15: Complete Best Poker Players cluster (WSOP bracelets, cash game greats, tournament greats)
+  {
+    const cluster = [
+      '/learn/most-wsop-bracelets',
+      '/learn/best-cash-game-poker-players',
+      '/learn/best-tournament-poker-players',
+    ];
+    const resList = await Promise.all(
+      cluster.map(async (p) => {
+        const r = await fetchImpl(`${origin}${p}`);
+        const h = r.status === 200 ? await r.text() : '';
+        return { p, s: r.status, ld: /"@type"\s*:\s*"ItemList"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h) };
+      }),
+    );
+    const ok = resList.every((x) => x.s === 200 && x.ld);
+    record(
+      'phase15-best-players-cluster-pages',
+      ok,
+      resList.map((x) => `${x.p}:${x.s}(ld=${x.ld})`).join(' | '),
+    );
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  return { ok: passed === results.length, passed, total: results.length, results };
+}
+
 const isCli =
   typeof process !== 'undefined' &&
   process.argv[1] &&
@@ -665,16 +1368,27 @@ if (isCli) {
     runPhase4GscSitemapCanary({ origin }),
     runPhase5IndexationCanary({ origin }),
     runPhase6ForensicClsUiCanary({ origin }),
+    runPhase7Gsc4xxAndPokerAcademyCanary({ origin }),
+    runPhase8Wave22FortressCanary({ origin }),
   ])
-    .then(([p1, p2, p3, p4, p5, p6]) => {
-      const all = [...p1.results, ...p2.results, ...p3.results, ...p4.results, ...p5.results, ...p6.results];
+    .then(([p1, p2, p3, p4, p5, p6, p7, p8]) => {
+      const all = [
+        ...p1.results,
+        ...p2.results,
+        ...p3.results,
+        ...p4.results,
+        ...p5.results,
+        ...p6.results,
+        ...p7.results,
+        ...p8.results,
+      ];
       for (const r of all) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} | ${r.id} | ${r.detail}`);
       }
-      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed;
-      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total;
+      const passed = p1.passed + p2.passed + p3.passed + p4.passed + p5.passed + p6.passed + p7.passed + p8.passed;
+      const total = p1.total + p2.total + p3.total + p4.total + p5.total + p6.total + p7.total + p8.total;
       console.log(`\nCANARY SUMMARY: ${passed}/${total} PASSED`);
-      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok) process.exit(1);
+      if (!p1.ok || !p2.ok || !p3.ok || !p4.ok || !p5.ok || !p6.ok || !p7.ok || !p8.ok) process.exit(1);
     })
     .catch((err) => {
       console.error(err);

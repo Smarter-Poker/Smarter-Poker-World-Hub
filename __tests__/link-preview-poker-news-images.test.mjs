@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import * as previewGuard from '../src/lib/security/linkPreviewFetch.mjs';
 
 const source = readFileSync(new URL('../pages/api/link-preview/index.js', import.meta.url), 'utf8');
+
+const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
 
 function loadKnownPublisherReader(fetch) {
   const transformed = source
@@ -25,6 +28,10 @@ function loadKnownPublisherReader(fetch) {
     applyRateLimit() { return true; },
     LIMITS: { read: {} },
     reportApiError() {},
+    // The route's SSRF guard (2026-12-08) is the real one; only DNS and fetch
+    // are supplied, so every publisher name here resolves to a public address.
+    assertPreviewUrl: (raw) => previewGuard.assertPreviewUrl(raw, { lookup: publicLookup }),
+    fetchPreviewPage: (raw, options) => previewGuard.fetchPreviewPage(raw, { ...options, lookup: publicLookup, fetchImpl: fetch }),
   };
   context.globalThis = context;
   vm.runInNewContext(`${transformed}\nglobalThis.__read = fetchKnownPokerArticleMetadata; globalThis.__payload = fetchKnownPublisherPayload; globalThis.__handler = handler;`, context);

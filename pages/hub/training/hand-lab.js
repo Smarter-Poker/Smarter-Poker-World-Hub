@@ -198,12 +198,12 @@ export default function HandLabV2() {
       headers.Authorization = `Bearer ${token}`;
     }
     const request = hasValidPick
-      ? fetch('/api/news/spot-vote', {
+      ? authedFetch('/api/news/spot-vote', {
           method: 'POST',
           headers,
           body: JSON.stringify({ spot: matchedSpot.slug, pick: normalizedPick }),
         })
-      : fetch(`/api/news/spot-vote?spot=${encodeURIComponent(matchedSpot.slug)}`, { headers });
+      : authedFetch(`/api/news/spot-vote?spot=${encodeURIComponent(matchedSpot.slug)}`, { headers });
     request
       .then(async (res) => ({ ok: res.ok, body: await res.json().catch(() => null) }))
       .then(({ ok, body }) => {
@@ -291,7 +291,7 @@ export default function HandLabV2() {
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
-      const res = await fetch('/api/news/spot-vote', {
+      const res = await authedFetch('/api/news/spot-vote', {
         method: 'POST',
         headers,
         body: JSON.stringify({ spot: spotSlug, pick: optKey }),

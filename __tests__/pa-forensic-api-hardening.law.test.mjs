@@ -56,6 +56,9 @@ function createInstrumentedSupabase({
   tableSeatsRows = [],
   tableErrors = {},
   throwTables = {},
+  // The one row of public.ca_hand_alias_secret (Club Arena 20261208201041),
+  // as production holds it once that migration is installed.
+  aliasSecretRows = [{ id: true, secret: '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b' }],
 } = {}) {
   const savedRows = initialSavedRows.map((r) => structuredClone(r));
   const queryLog = [];
@@ -109,6 +112,7 @@ function createInstrumentedSupabase({
       if (tableName === 'hand_histories') return savedRows;
       if (tableName === 'poker_sessions') return pokerSessionsRows;
       if (tableName === 'table_seats') return tableSeatsRows;
+      if (tableName === 'ca_hand_alias_secret') return aliasSecretRows;
       return [];
     };
 
@@ -863,4 +867,87 @@ test('LAW 8: legacy revision: 0 rows recover cleanly on PATCH without 409 deadlo
   // Verify Next.js API route exports bodyParser.sizeLimit = '64kb'
   const apiRouteSrc = read('pages/api/poker/saved-hands.js');
   assert.match(apiRouteSrc, /export\s+const\s+config\s*=\s*\{\s*api:\s*\{\s*bodyParser:\s*\{\s*sizeLimit:\s*['"]64kb['"]\s*,?\s*\}\s*,?\s*\}\s*,?\s*\}/);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LAW 9 (2026-12-08, security review F4.3): a saved copy of a hand from an
+// anonymous table carries every other seat aliased by the
+// hand_history_for_viewer rule (src/lib/club-arena/handHistoryForViewer.mjs),
+// never another seat's real account id or name. The route reads hand_history
+// with the service role, which RLS does not narrow.
+// ═══════════════════════════════════════════════════════════════════════════
+function anonymousTableHandRow() {
+  return {
+    id: HAND_UUID,
+    hand_number: 77,
+    table_id: TABLE_UUID,
+    game_variant: 'nlh',
+    small_blind: 1,
+    big_blind: 2,
+    pot_size: 12,
+    players: [
+      { userId: HERO_ID, username: 'RealHero', seat: 1, stack: 100 },
+      { userId: VILLAIN_SHOWN_ID, username: 'RealVillainName', seat: 5, stack: 100, avatar_url: 'https://example.invalid/v.png' },
+    ],
+    actions: [
+      { userId: VILLAIN_SHOWN_ID, seat: 5, action: 'raise', amount: 6, stage: 'preflop' },
+      { userId: HERO_ID, seat: 1, action: 'call', amount: 6, stage: 'preflop' },
+    ],
+    winners: [{ userId: VILLAIN_SHOWN_ID, amount: 12 }],
+    hole_cards: { [VILLAIN_SHOWN_ID]: [{ rank: 'Q', suit: 'd' }, { rank: 'Q', suit: 'c' }] },
+    summary: null,
+    created_at: '2026-12-08T11:00:00.000Z',
+  };
+}
+
+test('LAW 9 (restricted): saving a hand from an anonymous table stores no other seat\'s account id or name', async () => {
+  const sb = createInstrumentedSupabase({
+    handHistoryRows: [anonymousTableHandRow()],
+    tablesRows: [{ id: TABLE_UUID, name: 'Anonymous Table', club_id: CLUB_UUID, is_anonymous: true }],
+  });
+  const res = await callHandler({
+    method: 'POST',
+    body: { source: 'club-arena', handId: HAND_UUID },
+    userId: HERO_ID,
+    supabase: sb,
+  });
+  assert.equal(res.statusCode, 201);
+  const stored = JSON.stringify(sb.savedRows[0]);
+  assert.ok(!stored.includes(VILLAIN_SHOWN_ID), 'another seat\'s real account id must not be saved');
+  assert.ok(!stored.includes('RealVillainName'), 'another seat\'s real name must not be saved');
+  assert.ok(!stored.includes('example.invalid'), 'another seat\'s picture must not be saved');
+  const body = JSON.stringify(res.body);
+  assert.ok(!body.includes(VILLAIN_SHOWN_ID) && !body.includes('RealVillainName'), 'nor returned');
+});
+
+test('LAW 9 (restricted): with no alias secret an anonymous hand is refused, never saved with real ids', async () => {
+  const sb = createInstrumentedSupabase({
+    handHistoryRows: [anonymousTableHandRow()],
+    tablesRows: [{ id: TABLE_UUID, name: 'Anonymous Table', club_id: CLUB_UUID, is_anonymous: true }],
+    aliasSecretRows: [],
+  });
+  const res = await callHandler({
+    method: 'POST',
+    body: { source: 'club-arena', handId: HAND_UUID },
+    userId: HERO_ID,
+    supabase: sb,
+  });
+  assert.equal(res.statusCode, 404);
+  assert.equal(sb.savedRows.length, 0);
+});
+
+test('LAW 9 (legitimate): a hand from an ordinary table is saved with its stored opponent ids', async () => {
+  const sb = createInstrumentedSupabase({
+    handHistoryRows: [anonymousTableHandRow()],
+    tablesRows: [{ id: TABLE_UUID, name: 'Open Table', club_id: CLUB_UUID, is_anonymous: false }],
+  });
+  const res = await callHandler({
+    method: 'POST',
+    body: { source: 'club-arena', handId: HAND_UUID },
+    userId: HERO_ID,
+    supabase: sb,
+  });
+  assert.equal(res.statusCode, 201);
+  assert.ok(JSON.stringify(sb.savedRows[0]).includes('RealVillainName') || JSON.stringify(sb.savedRows[0]).includes(VILLAIN_SHOWN_ID),
+    'an ordinary hand is saved exactly as before');
 });

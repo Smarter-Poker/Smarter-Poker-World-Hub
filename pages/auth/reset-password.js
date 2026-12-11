@@ -11,7 +11,7 @@
      2. Supabase sends email → link points to /auth/callback
      3. /auth/callback verifies the recovery code/token and forwards here
      4. We confirm the session is active and let the user pick a new password
-     5. updateUser → redirect to /hub
+     5. updateUser → notice to the account address → redirect to /hub
 
    Hardening:
      - Reuses validatePassword from src/lib/passwordStrength (HIBP + entropy).
@@ -77,6 +77,19 @@ export default function ResetPasswordPage() {
         try {
             const { error: updErr } = await supabase.auth.updateUser({ password });
             if (updErr) throw updErr;
+            // Tell the account's own address (2026-12-08, F2.13). Best effort:
+            // the password is already saved and a notice never blocks it.
+            try {
+                const token = getAuthToken();
+                if (token) {
+                    await fetch('/api/auth/password-changed-notice', {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` },
+                    });
+                }
+            } catch (noticeErr) {
+                console.warn('[reset-password] change notice not sent:', noticeErr);
+            }
             setPhase('success');
             setTimeout(() => router.replace('/hub'), 1500);
         } catch (err) {

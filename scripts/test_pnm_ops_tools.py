@@ -1,3 +1,7 @@
+import os as _os, sys as _sys  # every scripts/test_*.py stays off the network
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import offline_test_network  # noqa: E402
+offline_test_network.install()
 import unittest
 import sys
 from pathlib import Path
@@ -71,6 +75,14 @@ class PnmLiveCanaryTests(unittest.TestCase):
                     return 200, {"etag": 'W/"ec-compact"'}, {"success": True, "events": [{"event_name": "Daily NLH"}], "meta": {"degraded": False}}
                 if url.endswith("/poker-series/guides"):
                     return 200, {"content-type": "text/html"}, "<!doctype html><html><title>Poker Series Guides</title></html>"
+                if "/api/og/passport-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/og/compare-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/api/og/plan-card" in url:
+                    return 200, {"content-type": "image/png"}, b"\x89PNG"
+                if "/hub/poker-near-me/compare?format=md" in url:
+                    return 200, {"content-type": "text/markdown; charset=utf-8"}, "# Compare US Poker Rooms Side By Side\n"
                 if "/api/poker/checkins" in url:
                     return 200, {}, {"success": True, "checkins": [{"id": 1, "user_name": "Alice"}]}
                 if "/api/poker/follow" in url:
@@ -104,6 +116,46 @@ class PnmLiveCanaryTests(unittest.TestCase):
 
         drop_report = canary.evaluate_canary_checks(fetch_fn=make_fetcher(drop_nv=True))
         self.assertFalse(drop_report["ok"])
+
+    def test_statistical_scraper_drift_guard_catches_drops_and_null_buyins(self):
+        import pnm_scraper_drift_guard as drift
+
+        clean = drift.evaluate_tournament_drift(
+            {"NV": 100, "TX": 85},
+            {"NV": 108, "TX": 89},
+            [{"buy_in": "$100"}, {"buy_in": "$1,200"}, {"buy_in": 150}],
+            min_baseline_for_drop=0,
+            current_linked_live_venues=400,
+            baseline_linked_live_venues=410,
+        )
+        self.assertTrue(clean["ok"])
+
+        broken = drift.evaluate_tournament_drift(
+            {"NV": 40, "TX": 85},
+            {"NV": 108, "TX": 89},
+            [{"buy_in": None}, {"buy_in": "TBD"}, {"buy_in": float("nan")}, "bad-row", {"buy_in": 100}],
+            current_linked_live_venues=200,
+            baseline_linked_live_venues=410,
+        )
+        self.assertFalse(broken["ok"])
+        kinds = {a["kind"] for a in broken["anomalies"]}
+        self.assertIn("state_count_drop", kinds)
+        self.assertIn("null_buyin_spike", kinds)
+        self.assertIn("live_venues_drop", kinds)
+
+    def test_live_canary_fails_closed_on_missing_ct_or_empty_plo(self):
+        def bad_fetch(url):
+            if "/api/og/compare-card" in url or "/api/og/passport-card" in url:
+                return 200, {}, ""
+            if "/api/poker/live-tables?game=PLO" in url:
+                return 200, {}, {"venues": []}
+            return 500, {}, {}
+
+        report = canary.evaluate_canary_checks(fetch_fn=bad_fetch)
+        by_name = {c["name"]: c["ok"] for c in report["checks"]}
+        self.assertFalse(by_name["compare_og_card"])
+        self.assertFalse(by_name["passport_og_card"])
+        self.assertFalse(by_name["live_tables_plo_filter"])
 
 
 if __name__ == "__main__":

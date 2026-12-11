@@ -8,6 +8,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31RangeMatrix } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -88,31 +89,8 @@ function summarizeRole(rows) {
   return { byRole, boardSamples };
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 export default async function handler(req, res) {
-  attachServerTiming(res);
+  withTiming(res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -122,6 +100,7 @@ export default async function handler(req, res) {
   try {
     if (_cachedPayload && Date.now() - _cachedAt < CACHE_TTL_MS) {
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       return res.status(200).json(_cachedPayload);
     }
 
@@ -143,8 +122,9 @@ export default async function handler(req, res) {
         .limit(220),
     ]);
 
-    if (rakedRes.error) {
-      reportApiError(rakedRes.error, req);
+    if (rakedRes.error || zeroRes.error) {
+      reportApiError(rakedRes.error || zeroRes.error, req);
+      res.setHeader('Cache-Control', 'no-store');
       return res.status(503).json({ success: false, error: 'Rake solver database temporarily unavailable' });
     }
 
@@ -226,6 +206,7 @@ export default async function handler(req, res) {
     _cachedPayload = payload;
     _cachedAt = Date.now();
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

@@ -8,7 +8,8 @@
  * Routes (mounted at /api/venues):
  *   POST /checkin           — record a venue checkin (12h dedup window)
  *   POST /record-geofence   — geofence ping → push notification (12h cooldown)
- *   POST /reviews           — submit review (requires checkin), awards 50 diamonds
+ *   POST /reviews           — submit review (requires checkin); the venue_review
+ *                             reward is paid by award_diamonds_v2 (catalog amount)
  *
  * Replaces:
  *   pages/api/venues/checkin.js          (64 LOC)
@@ -33,6 +34,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { notifyVenueAlert } from '../../../src/lib/notify';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGrokClient } from '../../../src/lib/grokClient';
+import { moderateReviewText, REVIEW_MODERATION_MAX as REVIEW_BODY_MAX } from '../../../src/lib/ai/reviewModeration.mjs';
+import { safeAward } from '../../../src/lib/rewards/awardGuard';
 const { getServerUserWithFallback } = require('../../../src/lib/serverAuth');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -49,7 +52,14 @@ const safeBody = (v) => {
 // one-character review, minting 150,000 diamonds — twice a day, because the
 // dedup window is 12h per venue.
 const CHECKIN_MAX_DISTANCE_M = 1000;   // generous vs the 200-500m geofence radii
-const REVIEW_REWARDS_PER_DAY = 3;      // diamond-earning reviews per user per 24h
+// The review reward is the catalog's `venue_review` action, paid by
+// award_diamonds_v2 (2026-12-10, route audit WH-D4). Until then this route paid
+// a fixed 50 through the legacy balance function with NO reference id: outside
+// the per-action limit, the once-per-venue rule and the daily and monthly
+// caps, twice the catalog amount, up to three times a day, for a flagged
+// review too, and on top of what /api/rewards/venue-review pays for the same
+// review. The amount and every cap now live in one place.
+const REVIEW_ACTION_KEY = 'venue_review';
 
 /** Haversine distance in metres. */
 function distanceMeters(lat1, lng1, lat2, lng2) {
@@ -295,6 +305,11 @@ app.post('/reviews', async (c) => {
     // column, so the old insert failed with 42703 and the review was never stored.
     // Any client-supplied title is folded into the review body instead.
     const reviewBody = [title, text].filter(v => v && String(v).trim()).join('\n\n').trim();
+    // Bounded like /api/poker/reviews (2026-12-10, W1-E): it was stored and
+    // sent to the moderation model at any length.
+    if (reviewBody.length > REVIEW_BODY_MAX) {
+      return c.json({ success: false, error: `Review must be at most ${REVIEW_BODY_MAX} characters` }, 400);
+    }
 
     let reviewerName = 'Anonymous';
     try {
@@ -311,36 +326,18 @@ app.post('/reviews', async (c) => {
       return c.json({ success: false, error: 'rating must be an integer between 1 and 5' }, 400);
     }
 
-    // Same Grok auto-triage /api/poker/reviews applies. Reviews written on this
-    // path used to bypass moderation and the is_flagged column entirely, so a
-    // farmed 5-star review landed straight in the public feed.
+    // Same Grok auto-triage /api/poker/reviews applies, through the same
+    // helper (2026-12-10, W1-E: the review is fenced as untrusted data and
+    // only a clear PASS passes). Reviews written on this path used to bypass
+    // moderation and the is_flagged column entirely, so a farmed 5-star
+    // review landed straight in the public feed.
     let is_flagged = false;
     let flag_reason = null;
     if (reviewBody && process.env.XAI_API_KEY) {
-      try {
-        const grok = getGrokClient();
-        const aiResult = await grok.chat.completions.create({
-          model: 'gpt-4o',  // maps to grok-3 via grokClient
-          messages: [{
-            role: 'system',
-            content: 'You are an automated moderation system. Analyze this poker venue user review. If it contains hate speech, extreme profanity, discrimination, or spam, respond with ONLY the word "FLAG". If acceptable, respond with ONLY "PASS".'
-          }, {
-            role: 'user',
-            content: reviewBody
-          }],
-          temperature: 0,
-          max_tokens: 10
-        });
-        if (aiResult.choices?.[0]?.message?.content?.trim() === 'FLAG') {
-          is_flagged = true;
-          flag_reason = 'AI auto-flagged for toxicity';
-        }
-      } catch (aiErr) {
-        console.warn('[Moderation AI] error:', aiErr);
-      }
+      ({ is_flagged, flag_reason } = await moderateReviewText(getGrokClient(), reviewBody));
     }
 
-    const { error: reviewErr } = await adminSupabase
+    const { data: savedReview, error: reviewErr } = await adminSupabase
       .from('venue_reviews')
       .insert({
         user_id: userId,
@@ -354,7 +351,9 @@ app.post('/reviews', async (c) => {
         is_flagged,
         flag_reason,
         created_at: new Date().toISOString(),
-      });
+      })
+      .select('id')
+      .maybeSingle();
 
     if (reviewErr) {
       console.warn('[Venue Reviews] Insert error:', reviewErr);
@@ -388,49 +387,47 @@ app.post('/reviews', async (c) => {
       if (venueRow?.name) venueName = venueRow.name;
     }
 
-    // Daily reward cap. The review itself is always saved; only the diamond
-    // award is rate-limited, so a genuine reviewer is never blocked from
-    // writing but a script cannot mint diamonds venue by venue.
-    let rewardsToday = 0;
-    try {
-      const { count } = await adminSupabase
-        .from('venue_reviews')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
-      rewardsToday = count || 0;
-    } catch (capErr) {
-      console.warn('[Venue Reviews] Daily cap lookup failed - treating as at cap:', capErr?.message || capErr);
-      rewardsToday = REVIEW_REWARDS_PER_DAY;
+    // A review the moderation step flagged is saved for review and earns
+    // nothing, as on /api/rewards/venue-review.
+    if (is_flagged) {
+      return c.json({ success: true, message: 'Review saved.', diamonds_awarded: 0 });
     }
 
-    // The review just inserted is included in the count above, so the Nth
-    // review of the day is the last one that earns.
-    if (rewardsToday > REVIEW_REWARDS_PER_DAY) {
-      return c.json({
-        success: true,
-        message: 'Review saved. Daily review reward limit reached.',
-        diamonds_awarded: 0,
-      });
-    }
-
-    // Atomic award + ledger entry in one statement (the old read-modify-write on
-    // profiles.diamonds lost concurrent updates).
-    const { error: awardErr } = await adminSupabase.rpc('add_diamonds_to_balance', {
+    // The reward. award_diamonds_v2 owns the amount, the per-day limit, the
+    // daily and monthly caps and the ledger row. The reference id is the one
+    // /api/rewards/venue-review uses, so a venue pays one account once, through
+    // whichever door asks first. The review itself is always saved: a refused
+    // or failed award never blocks a genuine reviewer from writing.
+    const venueKey = String(venue_id);
+    const award = await safeAward(adminSupabase, {
       p_user_id: userId,
-      p_amount: 50,
-      p_type: 'venue_review',
-      p_description: `Venue Review for ${venueName}`,
-      p_reference_id: null,
+      p_action_key: REVIEW_ACTION_KEY,
+      p_reference_id: `${REVIEW_ACTION_KEY}_${userId}_${venueKey}`,
+      p_target_id: venueKey,
+      p_metadata: {
+        venue_id: venueKey,
+        venue_name: venueName,
+        review_id: savedReview?.id || null,
+        verified_by: 'venue_check_in',
+      },
     });
 
-    if (awardErr) {
+    if (!award.ok) {
       // Non-fatal: the review is already saved. Log so the award can be reconciled.
-      console.warn('[Venue Reviews] Diamond award failed (review saved):', awardErr.message || awardErr);
+      console.warn('[Venue Reviews] Diamond award failed (review saved):', award.error?.message || award.error);
       return c.json({ success: true, message: 'Review saved. Diamond award pending.', diamonds_awarded: 0 });
     }
 
-    return c.json({ success: true, message: 'Review saved, 50 diamonds awarded!' });
+    const awarded = award.data?.success === true ? Number(award.data.awarded || 0) : 0;
+    if (awarded > 0) {
+      return c.json({ success: true, message: `Review saved, ${awarded} diamonds awarded!`, diamonds_awarded: awarded });
+    }
+    return c.json({
+      success: true,
+      message: 'Review saved.',
+      diamonds_awarded: 0,
+      reason: award.data?.reason || 'not_awarded',
+    });
   } catch (err) {
     console.warn('[venues/reviews] Error:', err);
     return c.json({ success: false, error: 'Internal server error' }, 500);

@@ -194,6 +194,15 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'training-wave11-wave12',
     'training-postgres-parity-fuzz',
     'training-wave13-wave14',
+    'training-wave15-hardening.law',
+    'training-question-review',
+    'training-question-presentation',
+    'training-reviewed-hand-flow',
+    'training-guided-hand-boundaries',
+    'training-pio-recorded-stacks',
+    'training-standalone-concept-delivery',
+    'training-batch-preload-level-is-the-unlocked-level-wh-e1',
+    'training-wave16-master.law',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(
@@ -232,6 +241,10 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     '/e2e/03-training-gto.spec.ts',
     '/tests/helpers/canonicalTrainingPolicyFixture.mjs',
     '/tests/helpers/trainingBatchPreloadHarness.mjs',
+    '/tests/helpers/pioV31RecordedTableFixture.mjs',
+    '/tests/helpers/trainingAttemptProtocolFixture.mjs',
+    '/tests/helpers/trainingEditorialProtocolFixture.mjs',
+    '/tests/helpers/trainingReceiptProtocolFixture.mjs',
   ];
   const deploymentReincludes = vercelIgnore
     .split(/\r?\n/)
@@ -270,7 +283,11 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'the required authority gate must fail closed on a non-reproducible npm ci failure',
   );
   assert.equal(
-    (safetyGate.match(/run: npm run test:training:phase6-authority/g) || []).length,
+    (
+      safetyGate.match(
+        /run: (?:node scripts\/run-build-tests-clean-env\.mjs -- )?npm run test:training:phase6-authority/g,
+      ) || []
+    ).length,
     1,
     'the required PR safety context must run the authority suite exactly once',
   );

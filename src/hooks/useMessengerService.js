@@ -11,6 +11,7 @@ import { messengerDisplayName } from '../lib/messengerDisplayName.mjs';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { eventBus, EventType } from '../engine/EventBus';
 import { supabase } from '../lib/supabase';
+import { MESSENGER_MEDIA_BUCKET, messengerMediaObjectPath, resolveMessengerMediaSrc } from '../lib/messenger/privateMessengerMedia.mjs';
 
 // Shared singleton getter (SSG-safe).
 //
@@ -808,28 +809,29 @@ export function useMessengerService({ conversationId, currentUser, messengerType
     // ═══════════════════════════════════════════════════════════
     // P12-13: Media Upload to Supabase Storage
     // ═══════════════════════════════════════════════════════════
-    const uploadMedia = useCallback(async (file) => {
+    // 2026-12-10: a messenger attachment goes to the PRIVATE messenger_media
+    // bucket under its conversation, never to a public bucket. This used to
+    // write `uploads/messenger/<user>/...` and return a public URL, so a
+    // dropped file in a private conversation was readable by anyone holding
+    // the link for ever. Returns the object path; readers sign it
+    // (src/lib/messenger/privateMessengerMedia.mjs).
+    const uploadMedia = useCallback(async (file, conversationId) => {
         const supabase = getSupabase();
         if (!supabase || !file || !currentUser?.id) return null;
         try {
-            const ext = file.name?.split('.').pop() || 'bin';
-            const path = `messenger/${currentUser.id}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+            const path = messengerMediaObjectPath(conversationId, file.name);
+            if (!path) return null;
 
-            const { data, error } = await supabase.storage
-                .from('uploads')
+            const { error } = await supabase.storage
+                .from(MESSENGER_MEDIA_BUCKET)
                 .upload(path, file, {
-                    cacheControl: '3600',
+                    cacheControl: '31536000',
                     contentType: file.type,
                     upsert: false,
                 });
 
             if (error) throw error;
-
-            const { data: urlData } = supabase.storage
-                .from('uploads')
-                .getPublicUrl(path);
-
-            return urlData?.publicUrl || null;
+            return path;
         } catch (e) {
             console.warn('[Upload] Failed:', e);
             return null;
@@ -2484,7 +2486,10 @@ ${messages.map(m =>
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) return { text: null, error: 'Speech recognition not supported in this browser' };
         try {
-            const response = await fetch(audioUrl);
+            // A voice note is a private messenger_media path: sign it first.
+            const src = await resolveMessengerMediaSrc(getSupabase(), audioUrl);
+            if (!src) return { text: null, error: 'Voice message unavailable' };
+            const response = await fetch(src);
             const blob = await response.blob();
             const audioContext = new (window.AudioContext || window.webkitAudioContext)();
             const arrayBuffer = await blob.arrayBuffer();

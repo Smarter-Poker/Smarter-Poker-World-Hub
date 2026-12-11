@@ -32,10 +32,24 @@ start_url = sys.argv[1] if len(sys.argv) > 1 else 'https://mail.google.com'
 
 # ── PROXY ──
 session_id = uuid.uuid4().hex[:8]
+def _require_env(name):
+    value = os.environ.get(name, '').strip()
+    if not value:
+        sys.exit(
+            f"Missing required environment variable {name}. "
+            "Set GEONODE_PROXY_USERNAME and GEONODE_PROXY_PASSWORD "
+            "(the residential proxy account) before running this script."
+        )
+    return value
+
+
+# The proxy account is read from the environment and is never printed.
+_proxy_username = _require_env('GEONODE_PROXY_USERNAME')
+_proxy_password = _require_env('GEONODE_PROXY_PASSWORD')
 proxy_dict = {
     'server': 'http://us.proxy.geonode.io:10000',
-    'username': f'geonode_H9vRsHHED8-type-residential-country-us-lifetime-10-session-{session_id}',
-    'password': 'ac5d0ee2-8e04-4d56-8445-8a7ea8f31801',
+    'username': f'{_proxy_username}-type-residential-country-us-lifetime-10-session-{session_id}',
+    'password': _proxy_password,
 }
 
 print(f"🌐 Proxy Browser — everything goes through residential IP")

@@ -13,8 +13,10 @@ export const TRAVEL_HUB_PRESETS = Object.freeze([
   { id: 'houston', label: 'Houston', city: 'Houston', state: 'TX', lat: 29.7604, lng: -95.3698, radius: 50 },
   { id: 'dallas', label: 'Dallas / DFW', city: 'Dallas', state: 'TX', lat: 32.7767, lng: -96.797, radius: 50 },
   { id: 'los-angeles', label: 'Los Angeles', city: 'Commerce', state: 'CA', lat: 34.0006, lng: -118.1598, radius: 50 },
-  { id: 'atlantic-city', label: 'Atlantic City', city: 'Atlantic City', state: 'NJ', lat: 39.3643, lng: -74.4229, radius: 50 },
-  { id: 'phoenix', label: 'Phoenix', city: 'Scottsdale', state: 'AZ', lat: 33.5419, lng: -111.8898, radius: 50 },
+  { id: 'atlantic-city', label: 'Atlantic City', city: 'Atlantic City', state: 'NJ', lat: 39.3643, lng: -74.4229, radius: 50, country: 'US', currency: 'USD', defaultUnit: 'mi' },
+  { id: 'phoenix', label: 'Phoenix', city: 'Scottsdale', state: 'AZ', lat: 33.5419, lng: -111.8898, radius: 50, country: 'US', currency: 'USD', defaultUnit: 'mi' },
+  { id: 'montreal', label: 'Montreal (Playground)', city: 'Kahnawake', state: 'QC', lat: 45.3947, lng: -73.6819, radius: 50, country: 'CA', currency: 'CAD', defaultUnit: 'km' },
+  { id: 'london', label: 'London', city: 'London', state: 'UK', lat: 51.5112, lng: -0.1303, radius: 50, country: 'GB', currency: 'GBP', defaultUnit: 'km' },
 ]);
 
 export function readSavedHomeMarket() {

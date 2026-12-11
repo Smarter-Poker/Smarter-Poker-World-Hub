@@ -12,10 +12,15 @@ import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Compass, ExternalLink, Lock, Play, Wrench } from 'lucide-react';
 import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
+import PlayLimitsFirstLink from './PlayLimitsFirstLink';
 import {
   buildDiamondArenaFirstTwentyHref,
+  buildPhasePracticeSessionHref,
   prepareClubArenaGraduationHandoff,
 } from '../../../lib/academy/graduationHandoff.mjs';
+import Course2EntryCard from './Course2EntryCard';
+
+const PRACTICE_SESSION_PHASES = [1, 2, 3, 4];
 
 const DEFAULT_ROADMAPS = {
   live_cash: {
@@ -209,6 +214,9 @@ export default function PostGraduationRoadmapCard({
   goalTrack = 'live_cash',
   isGraduated = false,
   certificate = null,
+  course2 = null,
+  // True once the graduate has saved Play Within Your Limits (progress.playLimits).
+  limitsSaved = false,
 }) {
   const [prefs] = useAcademyPrefs();
   const arenaTheme = useClubArenaTableTheme('NLH');
@@ -302,35 +310,76 @@ export default function PostGraduationRoadmapCard({
             </span>
           </span>
 
-          <Link
-            href={firstTwentyHref}
-            onClick={() =>
-              prepareClubArenaGraduationHandoff({
-                certificate: certificate || { goalTrack },
-                prefs,
-                arenaTheme,
-              })
-            }
-            style={{
-              minHeight: 44,
-              padding: '0 14px',
-              borderRadius: 6,
-              border: '1px solid rgba(74, 222, 128, 0.45)',
-              background: 'rgba(74, 222, 128, 0.14)',
-              color: '#86EFAC',
-              fontSize: 12.5,
-              fontWeight: 800,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            <span>Play Guided First 20 Hands In Club Arena</span>
-            <ExternalLink size={14} aria-hidden="true" />
-          </Link>
+          {isGraduated && !limitsSaved ? (
+            <PlayLimitsFirstLink />
+          ) : isGraduated ? (
+            <a
+              href={firstTwentyHref}
+              onClick={() =>
+                prepareClubArenaGraduationHandoff({
+                  certificate: certificate || { goalTrack },
+                  prefs,
+                  arenaTheme,
+                })
+              }
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(74, 222, 128, 0.45)',
+                background: 'rgba(74, 222, 128, 0.14)',
+                color: '#86EFAC',
+                fontSize: 12.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>Play Guided First 20 Hands In Club Arena</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          ) : (
+            <Link
+              href="/hub/poker-academy"
+              style={{
+                minHeight: 44,
+                padding: '0 14px',
+                borderRadius: 6,
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                background: 'rgba(15, 23, 42, 0.85)',
+                color: '#CBD5E1',
+                fontSize: 12.5,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Lock size={14} aria-hidden="true" />
+              <span>Unlock First 20 Hands At Day 30 Graduation</span>
+            </Link>
+          )}
         </div>
+        {isGraduated && (
+          <nav aria-label="Phase Practice Sessions" data-phase-practice-replays="" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {PRACTICE_SESSION_PHASES.map((phase) => (
+              <Link
+                key={phase}
+                href={buildPhasePracticeSessionHref(phase)}
+                style={{ minHeight: 44, padding: '0 12px', borderRadius: 6, border: '1px solid rgba(56, 189, 248, 0.4)', color: '#BAE6FD', fontSize: 12.5, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+              >
+                {`Replay Phase ${phase} Practice Hands`}
+              </Link>
+            ))}
+          </nav>
+        )}
       </div>
+
+      {/* Days 31-60 are taught as real lessons in Course 2; the weekly drills below support it. */}
+      <Course2EntryCard graduated={Boolean(course2?.graduated ?? isGraduated)} summary={course2} compact />
 
       <div
         style={{

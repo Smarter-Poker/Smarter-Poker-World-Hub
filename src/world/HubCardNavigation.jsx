@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getPortalFrameUrl, portalFrameBorder } from './portalFrame.js';
 import styles from './HubCardNavigation.module.css';
 
 // The same filtered cards and real navigation handler as the spatial carousel.
 // This carousel fills its assigned area; WorldHub owns header/rail clearance.
-export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange }) {
+export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange, portalLayout = false }) {
     const [activeId, setActiveId] = useState(() => orbs[0]?.id ?? null);
     const cardRefs = useRef(new Map());
     const focusAfterMove = useRef(false);
@@ -11,6 +12,7 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange 
     const suppressClick = useRef(false);
     const activeIndex = Math.max(0, orbs.findIndex(orb => orb.id === activeId));
     const activeOrb = orbs[activeIndex];
+    const frameUrl = getPortalFrameUrl(orbs, portalLayout);
 
     useEffect(() => {
         if (typeof onActiveIndexChange === 'function') onActiveIndexChange(activeIndex);
@@ -100,6 +102,7 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange 
         >
             <div
                 className={styles.stage}
+                data-hub-portals={portalLayout || undefined}
                 data-hub-card-stage
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
@@ -122,19 +125,25 @@ export function HubCardNavigation({ orbs = [], onOrbSelect, onActiveIndexChange 
                             type="button"
                             aria-label={orb.label}
                             aria-current={isActive ? 'true' : undefined}
-                            tabIndex={isActive ? 0 : -1}
+                            tabIndex={isActive || portalLayout ? 0 : -1}
                             hidden={!isVisible}
                             data-hub-card={orb.id}
                             data-hub-offset={offset}
                             data-active={isActive ? 'true' : undefined}
-                            className={styles.card}
-                            style={{ '--offset': offset, '--depth': depth, '--scale': 1 - depth * 0.18, zIndex: 10 - depth }}
-                            onClick={() => isActive ? onOrbSelect?.(orb.id) : showCard(index)}
+                            // The shared touch press animation replaces transform;
+                            // this button uses transform for its actual hit position.
+                            className={`${styles.card} sp-no-press`}
+                            style={{ '--offset': offset, '--depth': portalLayout ? 0 : depth, '--scale': portalLayout ? 1 : 1 - depth * 0.18, zIndex: 10 - depth }}
+                            onClick={() => (portalLayout || isActive) ? onOrbSelect?.(orb.id) : showCard(index)}
                         >
                             {orb.imageUrl ? (
                                 <img src={orb.imageUrl} alt="" draggable={false} width={1024} height={1536} />
                             ) : (
                                 <span className={styles.missingArt} style={{ background: orb.color }}>{orb.label}</span>
+                            )}
+                            {frameUrl && orb.id !== 'club-arena' && (
+                                <span aria-hidden="true" data-hub-portal-frame className={styles.portalFrame}
+                                    style={{ ...portalFrameBorder, borderImageSource: `url("${frameUrl}")` }} />
                             )}
                         </button>
                     );

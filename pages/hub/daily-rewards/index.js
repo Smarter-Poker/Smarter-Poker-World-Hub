@@ -593,9 +593,9 @@ export default function DailyPassport() {
             <Link className={styles.primary} href={guide}>
               Explore All Daily Rewards
             </Link>
-            <Link className={styles.secondary} href="/hub/club-arena">
+            <a className={styles.secondary} href="/hub/club-arena">
               Open Club Arena
-            </Link>
+            </a>
           </nav>
         </div>
         {detail && (

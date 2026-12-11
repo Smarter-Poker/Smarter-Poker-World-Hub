@@ -44,6 +44,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -55,11 +56,11 @@ function getSupabase() {
 
 async function authorize(req) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 

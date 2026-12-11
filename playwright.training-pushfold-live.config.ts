@@ -12,8 +12,15 @@ import { defineConfig, devices } from '@playwright/test';
  * sign-in is the shared e2e/00-auth.setup.ts (TEST_USER_EMAIL, the platform
  * service account; it refuses to guess an account). No trace or video: they
  * would carry the session.
+ * TRAINING_CONCEPTS_ONLY=1 instead selects one Cooler Cage concept check;
+ * the full and Safari scrolling modes retain their existing selections.
  */
 const verifySafariScroll = process.env.TRAINING_SCROLL_WEBKIT === '1';
+const verifyConceptsOnly = process.env.TRAINING_CONCEPTS_ONLY === '1';
+const conceptTitle = /psy-003: reviewed Cooler Cage concepts save one answer and advance once$/;
+if (verifyConceptsOnly && verifySafariScroll) {
+  throw new Error('Select either concepts-only or scrolling-only verification, not both.');
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -39,7 +46,8 @@ export default defineConfig({
     {
       name: 'training-pushfold-live-mobile-375',
       testMatch: /training-pushfold-live\.spec\.ts$/,
-      grep: verifySafariScroll ? /mtt-001:/ : undefined,
+      grep: verifyConceptsOnly ? conceptTitle : verifySafariScroll ? /mtt-001:/ : undefined,
+      grepInvert: verifyConceptsOnly ? undefined : conceptTitle,
       use: {
         ...(verifySafariScroll ? devices['iPhone 13'] : devices['Pixel 5']),
         viewport: { width: 375, height: 812 },

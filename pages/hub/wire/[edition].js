@@ -901,9 +901,9 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                             <Link href="/tools" style={{ color: '#60a5fa', textDecoration: 'none', fontWeight: 700 }}>
                                 42 Poker Tools
                             </Link>
-                            <Link href="/hub/club-arena/" style={{ color: '#ffffff', textDecoration: 'none', fontWeight: 700 }}>
+                            <a href="/hub/club-arena" style={{ color: '#ffffff', textDecoration: 'none', fontWeight: 700 }}>
                                 Club Arena
-                            </Link>
+                            </a>
                         </div>
                     </nav>
 
@@ -1675,7 +1675,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                     {t.guaranteeLabel ? ` - ${t.guaranteeLabel}` : ''}
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                                                    <Link
+                                                    <a
                                                         href="/hub/club-arena/?join=25450"
                                                         style={{
                                                             display: 'inline-block',
@@ -1689,7 +1689,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                                         }}
                                                     >
                                                         Join Club 25450
-                                                    </Link>
+                                                    </a>
                                                     <a
                                                         href={`/api/news/calendar-ics?tid=${encodeURIComponent(t.id)}`}
                                                         style={{
@@ -1757,7 +1757,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                             >
                                 Launch ICM Tool
                             </Link>
-                            <Link
+                            <a
                                 href="/hub/club-arena/?join=25450"
                                 style={{
                                     display: 'inline-block',
@@ -1771,7 +1771,7 @@ export default function WeeklyWireEditionPage({ issue, kingsSchedule = [] }) {
                                 }}
                             >
                                 Enter Club Arena
-                            </Link>
+                            </a>
                         </div>
                     </section>
 

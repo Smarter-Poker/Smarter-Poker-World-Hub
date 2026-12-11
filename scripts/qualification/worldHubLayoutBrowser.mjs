@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import babel from '@babel/core';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -35,19 +36,38 @@ const events = {
   off(name, fn) { callbacks.get(name)?.delete(fn); },
   emit(name, ...args) { callbacks.get(name)?.forEach(fn => fn(...args)); },
 };
-const router = {
-  events, isReady: true, isFallback: false,
-  pathname: location.pathname, asPath: location.pathname + location.search,
-  async push(url) {
-    events.emit('routeChangeStart', url, { shallow: false });
-    history.pushState({}, '', url);
-    router.pathname = url.split(/[?#]/)[0]; router.asPath = url;
-    renders.forEach(fn => fn());
-    events.emit('routeChangeComplete', url, { shallow: false });
-    return true;
-  },
+const toHref = input => {
+  if (typeof input === 'string') return input;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input.query || {})) {
+    if (value != null) for (const item of [].concat(value)) params.append(key, item);
+  }
+  return input.pathname + (params.size ? '?' + params.toString() : '');
 };
-router.replace = router.push;
+const router = { events, isReady: true, isFallback: false };
+function syncLocation() {
+  router.pathname = location.pathname;
+  router.asPath = location.pathname + location.search + location.hash;
+  const params = new URLSearchParams(location.search);
+  router.query = Object.fromEntries([...params.keys()].map(key => {
+    const values = params.getAll(key);
+    return [key, values.length === 1 ? values[0] : values];
+  }));
+  renders.forEach(fn => fn());
+}
+function navigate(method, input, as, options = {}) {
+  const url = toHref(as || input);
+  events.emit('routeChangeStart', url, options);
+  history[method]({}, '', url);
+  syncLocation();
+  events.emit('routeChangeComplete', url, options);
+  return Promise.resolve(true);
+}
+router.push = (...args) => navigate('pushState', ...args);
+router.replace = (...args) => navigate('replaceState', ...args);
+router.back = () => history.back();
+window.addEventListener('popstate', () => { syncLocation(); events.emit('routeChangeComplete', router.asPath, { shallow: true }); });
+syncLocation();
 window.__navigateHubFixture = router.push;
 export function useRouter() {
   useSyncExternalStore(fn => { renders.add(fn); return () => renders.delete(fn); }, () => router.asPath);
@@ -97,6 +117,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { useRouter } from 'next/router';
+import { getHubSectionBackFallback } from ${JSON.stringify(join(root, 'src/orbs/manifest/hubCardSections.js'))};
 import WorldHub from ${JSON.stringify(join(root, 'src/world/WorldHub.tsx'))};
 import WorldHubVisitTracker from ${JSON.stringify(join(root, 'src/world/WorldHubVisitTracker.jsx'))};
 import ApprovedHeaderSurface from ${JSON.stringify(join(root, 'src/components/ui/ApprovedHeaderSurface.jsx'))};
@@ -111,7 +132,7 @@ function App() {
     return () => observer.disconnect();
   }, []);
   return <><WorldHubVisitTracker /><header ref={header} data-layout-test-header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1000 }}>
-    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onHub={() => router.push('/hub')} />
+    <ApprovedHeaderSurface menuProps={{ 'aria-label': 'Open Hub Menu' }} onBack={getHubSectionBackFallback(router) || (() => router.back())} onHub={() => router.push('/hub')} />
   </header><GuestConversionBar />{router.pathname === '/hub' ? <WorldHub /> : <main data-fixture-world={router.pathname} />}</>;
 }
 window.__hubProjectedCards = () => {
@@ -122,7 +143,7 @@ window.__hubProjectedCards = () => {
   const cards = [];
   state.scene.traverse(mesh => {
     const src = mesh.material?.map?.image?.src;
-    if (!mesh.isMesh || !src?.includes('/cards/')) return;
+    if (!mesh.isMesh || mesh.userData.hubPortalFrame || !src?.includes('/cards/')) return;
     const corners = [[-.5,-.75],[-.5,.75],[.5,-.75],[.5,.75]].map(([x,y]) => {
       const point = mesh.localToWorld(new THREE.Vector3(x,y,0)).project(state.camera);
       return { x: canvas.x + (point.x + 1) * canvas.width / 2, y: canvas.y + (1 - point.y) * canvas.height / 2 };
@@ -133,8 +154,78 @@ window.__hubProjectedCards = () => {
   });
   return cards.sort((a,b) => a.cx-b.cx);
 };
+window.__hubLandingCards = renderer => {
+  if (renderer === 'webgl') return window.__hubProjectedCards();
+  return [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => {
+    const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+    return { src: new URL(node.querySelector('img').src).pathname, left, right, top, bottom, width, height, cx: (left + right) / 2 };
+  }).sort((a, b) => a.cx - b.cx);
+};
 createRoot(document.getElementById('__next')).render(<App />);
 `;
+
+async function checkStationaryLanding(page, renderer) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const samples = await page.evaluate(async activeRenderer => {
+    const measure = () => window.__hubLandingCards(activeRenderer);
+    const samples = [measure()];
+    // Sample separated animation frames; a single screenshot cannot detect a slow bob.
+    for (const delay of [350, 750, 1400]) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      await new Promise(requestAnimationFrame);
+      samples.push(measure());
+    }
+    return samples;
+  }, renderer);
+  assert.equal(samples[0].length, 3);
+  for (const sample of samples.slice(1)) {
+    assert.deepEqual(sample.map(card => card.src), samples[0].map(card => card.src));
+    sample.forEach((card, index) => {
+      for (const edge of ['left', 'right', 'top', 'bottom']) {
+        const drift = Math.abs(card[edge] - samples[0][index][edge]);
+        assert.ok(drift <= 0.1, card.src + ' moved ' + drift + ' CSS pixels at ' + edge);
+      }
+    });
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
+async function checkLandingFrames(page, renderer) {
+  const cards = await page.evaluate(activeRenderer => window.__hubLandingCards(activeRenderer), renderer);
+  const screenshot = await page.screenshot();
+  // Normalize the three fully visible desktop posters before comparing their rendered edges.
+  // The slight blur absorbs subpixel rounding and WebGL antialiasing at fractional card positions.
+  const width = 192, height = 288;
+  const images = await Promise.all(cards.map(card => {
+    const left = Math.round(card.left), top = Math.round(card.top);
+    return sharp(screenshot)
+      .extract({ left, top, width: Math.round(card.right) - left, height: Math.round(card.bottom) - top })
+      .resize(width, height, { fit: 'fill' }).blur(2).removeAlpha().raw().toBuffer();
+  }));
+  const regions = [
+    { name: 'left', x: 0, y: 15, width: 6, height: height - 30 },
+    { name: 'right', x: width - 6, y: 15, width: 6, height: height - 30 },
+    { name: 'top', x: 15, y: 0, width: width - 30, height: 6 },
+    { name: 'bottom', x: 15, y: height - 6, width: width - 30, height: 6 },
+    { name: 'interior', x: width / 4, y: height / 4, width: width / 2, height: height / 2 },
+  ];
+  const arena = images[1];
+  for (const index of [0, 2]) {
+    for (const region of regions) {
+      let sum = 0;
+      for (let y = region.y; y < region.y + region.height; y++) {
+        for (let x = region.x; x < region.x + region.width; x++) {
+          const offset = (y * width + x) * 3;
+          for (let c = 0; c < 3; c++) sum += Math.abs(images[index][offset + c] - arena[offset + c]);
+        }
+      }
+      const difference = sum / (region.width * region.height * 3);
+      const message = cards[index].src + ' ' + region.name + ' difference from Arena: ' + difference;
+      if (region.name === 'interior') assert.ok(difference > 12, message);
+      else assert.ok(difference < 20, message);
+    }
+  }
+}
 
 let server;
 let browser;
@@ -182,7 +273,7 @@ try {
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--enable-unsafe-swiftshader'] });
   const results = [];
   const defaults = ['personal-assistant', 'news', 'poker-near-me', 'video-library'];
-  const initial = ['poker-tools', 'training', 'poker-arena', 'social-media', 'bankroll-manager'];
+  const initial = ['hub-media-portal', 'poker-arena', 'hub-training-portal'];
   const viewports = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1440, height: 900 }, { width: 844, height: 390 }];
   const bannerViewports = [{ width: 1440, height: 900 }, { width: 375, height: 667 }, { width: 844, height: 390 }];
   const scenarios = ['fallback', 'webgl'].flatMap(renderer => viewports.map(viewport => ({ renderer, viewport, bannerVisible: false })))
@@ -214,7 +305,7 @@ try {
     await recent.waitFor({ state: 'visible' });
     await page.waitForFunction(() => [...document.querySelectorAll('[data-hub-recent-worlds] img')].every(img => img.complete && img.naturalWidth === 1024));
     assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
-    if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 5);
+    if (renderer === 'webgl') await page.waitForFunction(() => window.__hubProjectedCards().length === 3);
     else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
     if (initialViewport !== viewport) {
       await page.setViewportSize(viewport);
@@ -255,8 +346,7 @@ try {
           }),
           documentWidth: document.documentElement.scrollWidth,
         };
-        const mainCards = activeRenderer === 'webgl' ? window.__hubProjectedCards()
-          : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => { const r = node.getBoundingClientRect(); return { src: node.querySelector('img').getAttribute('src').split('?')[0], left: r.left, right: r.right, top: r.top, bottom: r.bottom, width:r.width, height:r.height, cx:r.x+r.width/2 }; }).sort((a,b)=>a.cx-b.cx);
+        const mainCards = window.__hubLandingCards(activeRenderer);
         return { geometry, mainCards };
       }, renderer);
       lastMeasurement = { renderer, viewport, geometry, mainCards };
@@ -282,12 +372,16 @@ try {
         if (i) { assert.ok(card.x > geometry.cards[i-1].right, 'recent cards have a gap'); assert.ok(Math.abs(card.y-geometry.cards[0].y) < 1, 'single horizontal row'); }
       }
       assert.deepEqual(mainCards.map(card => card.src.split('/').pop().replace('.webp','')), initial);
-      const arena = mainCards[2];
+      const arena = mainCards[1];
+      for (const card of mainCards) {
+        assert.ok(Math.abs(card.width / arena.width - 1) < .05, 'three equal-width entrances');
+        assert.ok(Math.abs(card.height / arena.height - 1) < .05, 'three equal-height entrances');
+        assert.ok(card.top >= geometry.stage.y - 1 && card.bottom <= geometry.stage.bottom + 1, 'complete entrance height stays inside the stage');
+      }
       assert.ok(Math.abs(arena.cx - viewport.width / 2) < 3, 'Arena is centered');
-      assert.ok(arena.top >= geometry.stage.y - 1 && arena.bottom <= geometry.stage.bottom + 1, 'Arena is fully within its stage');
       assert.ok(arena.top >= Math.max(geometry.header.bottom, geometry.banner?.bottom || 0), 'Arena clears both the original header and guest banner');
       assert.ok(arena.width > geometry.cards[0].width, 'main card remains larger than recents');
-      assert.ok(mainCards[1].right > 20 && mainCards[3].left < viewport.width - 20, 'both neighboring cards remain visible');
+      assert.ok(mainCards[0].right > 20 && mainCards[2].left < viewport.width - 20, 'both neighboring cards remain visible');
       if (renderer === 'fallback') {
         assert.equal(geometry.controls.length, 2, 'both fallback arrow controls remain available');
         for (const control of geometry.controls) {
@@ -309,7 +403,7 @@ try {
       await page.locator('[data-fixture-world="/hub/news"]').waitFor({ state: 'attached' });
       await page.evaluate(() => window.__navigateHubFixture('/hub'));
       await recent.waitFor({ state: 'visible' });
-      if (renderer === 'webgl') await page.waitForFunction(() => window.__hubThree?.gl.domElement.isConnected && window.__hubProjectedCards().length === 5);
+      if (renderer === 'webgl') await page.waitForFunction(() => window.__hubThree?.gl.domElement.isConnected && window.__hubProjectedCards().length === 3);
       else await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
       await captureLayout(activeCase, true);
       activeCase = casePrefix + '-banner-dismissed';
@@ -320,6 +414,127 @@ try {
       await captureLayout(activeCase, false);
     }
 
+    if ((viewport.width === 390 || viewport.width === 1440) && !bannerVisible) {
+      activeCase = casePrefix + '-stationary-landing';
+      await checkStationaryLanding(page, renderer);
+      if (viewport.width === 1440) await checkLandingFrames(page, renderer);
+      results.push({ case: activeCase, scenario: 'stationary cards under ordinary motion preferences', status: 'passed' });
+      activeCase = casePrefix + '-world-directories';
+      const inventories = {
+        media: ['social-media', 'news', 'video-library', 'trivia', 'marketplace'],
+        training: ['training', 'personal-assistant', 'poker-tools', 'bankroll-manager', 'poker-academy', 'preflop-charts', 'toke-tracker', 'club-commander', 'poker-near-me'],
+      };
+      const stage = page.locator('[data-hub-carousel-stage]');
+      const homeStageTop = (await stage.boundingBox()).y;
+      const header = page.locator('[data-layout-test-header]');
+      const openCard = async (id, imageName = id) => {
+        let point;
+        if (renderer === 'webgl') {
+          await page.waitForFunction(name => window.__hubProjectedCards().some(card => card.src === '/cards/' + name + '.webp'), imageName);
+          const card = await page.evaluate(name => window.__hubProjectedCards().find(card => card.src === '/cards/' + name + '.webp'), imageName);
+          point = { x: (Math.max(0, card.left) + Math.min(viewport.width, card.right)) / 2, y: (card.top + card.bottom) / 2 };
+        } else {
+          const box = await stage.locator('[data-hub-card="' + id + '"]').boundingBox();
+          assert.ok(box, id + ' is visible');
+          point = { x: (Math.max(0, box.x) + Math.min(viewport.width, box.x + box.width)) / 2, y: box.y + box.height / 2 };
+        }
+        if (viewport.width === 390) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
+      };
+      for (const [section, ids] of Object.entries(inventories)) {
+        activeCase = casePrefix + '-open-' + section;
+        await openCard('hub-' + section + '-portal');
+        await page.waitForURL(url => url.pathname === '/hub' && url.searchParams.get('section') === section);
+        const group = page.locator('[data-hub-section="' + section + '"]');
+        await group.waitFor();
+        const sectionTitle = section === 'media' ? 'Social Media, News & Videos' : 'Training Games, Tools & More';
+        assert.equal(await group.getAttribute('aria-label'), sectionTitle, 'the carousel keeps its accessible section name');
+        assert.equal(await page.getByRole('navigation', { name: 'World Hub section', exact: true }).count(), 0);
+        assert.equal(await page.getByRole('link', { name: /World Hub/i }).count(), 0);
+        assert.equal(await page.getByRole('heading', { name: sectionTitle, exact: true }).count(), 0);
+        assert.ok(Math.abs((await group.boundingBox()).y - homeStageTop) <= 1, 'the removed section header leaves no gap above the carousel');
+        if (renderer === 'fallback') {
+          assert.deepEqual(await group.locator('[data-hub-card]').evaluateAll(cards => cards.map(card => card.dataset.hubCard)), ids);
+        } else {
+          const expectedLabels = section === 'media'
+            ? ['Social Media', 'News', 'Video Library', 'Trivia', 'Marketplace']
+            : ['Training', 'Personal Assistant', 'Odds Calculator', 'Bankroll Manager', 'Poker Academy', 'Preflop Charts', 'Toke Tracker', 'Club Commander', 'Poker Near Me'];
+          const options = group.getByRole('navigation', { name: 'World Hub destinations' }).getByRole('button');
+          assert.deepEqual(await options.allTextContents(), expectedLabels);
+        }
+        if (section === 'training') {
+          activeCase = casePrefix + '-training-neighbors';
+          const renderedWindow = async center => {
+            const cards = await page.waitForFunction(({ renderer, center }) => {
+              const cards = renderer === 'webgl'
+                ? window.__hubProjectedCards().map(card => ({ ...card, id: card.src.split('/').pop().replace('.webp', '') }))
+                : [...document.querySelectorAll('[data-hub-card]:not([hidden])')].map(node => {
+                  const { left, right, top, bottom } = node.getBoundingClientRect();
+                  return { id: node.dataset.hubCard, left, right, top, bottom, cx: (left + right) / 2 };
+                }).sort((a, b) => a.cx - b.cx);
+              return cards.length === 5 && cards[2].id === center && Math.abs(cards[2].cx - innerWidth / 2) < 3 ? cards : false;
+            }, { renderer, center });
+            return cards.jsonValue();
+          };
+          const opening = await renderedWindow('training');
+          assert.deepEqual(opening.map(card => card.id), ['club-commander', 'poker-near-me', 'training', 'personal-assistant', 'poker-tools']);
+          // Click the visible part of the first right neighbor outside the center card.
+          const assistant = opening[3];
+          const x = (Math.max(opening[2].right, assistant.left) + Math.min(viewport.width, assistant.right)) / 2;
+          await page.mouse.click(x, (assistant.top + assistant.bottom) / 2);
+          const afterMove = await renderedWindow('personal-assistant');
+          assert.deepEqual(afterMove.map(card => card.id), ['poker-near-me', 'training', 'personal-assistant', 'poker-tools', 'bankroll-manager']);
+        }
+        assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults, 'a group visit does not enter the original recent row');
+        activeCase = casePrefix + '-reload-' + section;
+        await page.reload();
+        await group.waitFor();
+        activeCase = casePrefix + '-open-' + ids[0];
+        await openCard(ids[0]);
+        await page.waitForURL(url => url.pathname === '/hub/' + ids[0]);
+        await page.goBack();
+        await group.waitFor();
+        assert.equal(await recent.locator('[data-world-id]').first().getAttribute('data-world-id'), ids[0]);
+        await header.getByRole('button', { name: 'Go Back', exact: true }).click();
+        await page.locator('[data-hub-section="home"]').waitFor();
+        await page.evaluate(() => localStorage.removeItem('hub-vanguard-recent-worlds:v1:guest'));
+        await page.reload();
+        await recent.waitFor();
+      }
+      if (renderer === 'webgl' && viewport.width === 1440) {
+        activeCase = casePrefix + '-keyboard-portal';
+        const nav = page.getByRole('navigation', { name: 'World Hub destinations' });
+        const training = nav.getByRole('button', { name: 'Training Games, Tools & More' });
+        await training.focus();
+        assert.equal(await training.evaluate(button => document.activeElement === button), true);
+        await page.keyboard.press('Enter');
+        await page.locator('[data-hub-section="training"]').waitFor();
+      }
+      for (const section of Object.keys(inventories)) {
+        activeCase = casePrefix + '-direct-' + section + '-global-hub';
+        await page.goto(origin + '/hub?section=' + section);
+        await page.locator('[data-hub-section="' + section + '"]').waitFor();
+        await header.getByRole('button', { name: 'Go To The Hub', exact: true }).click();
+        await page.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
+        await page.locator('[data-hub-section="home"]').waitFor();
+        activeCase = casePrefix + '-new-tab-' + section + '-global-back';
+        const freshPage = await context.newPage();
+        await freshPage.goto(origin + '/hub?section=' + section);
+        await freshPage.locator('[data-hub-section="' + section + '"]').waitFor();
+        await freshPage.getByRole('button', { name: 'Go Back', exact: true }).click();
+        await freshPage.waitForURL(url => url.pathname === '/hub' && !url.searchParams.has('section'));
+        await freshPage.locator('[data-hub-section="home"]').waitFor();
+        await freshPage.close();
+      }
+      activeCase = casePrefix + '-direct-arena';
+      await openCard('club-arena', 'poker-arena');
+      await page.waitForURL(url => url.pathname === '/hub/club-arena');
+      await page.goBack();
+      await page.locator('[data-hub-section="home"]').waitFor();
+      assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), defaults);
+      assert.deepEqual(errors, []);
+      results.push({ case: casePrefix + '-world-directories', scenario: 'single-tap portals, five media and nine training destinations, section layout, global Back and Hub controls, recent visits, reload and direct Arena', status: 'passed' });
+    }
     if (renderer === 'fallback' && viewport.width === 390 && !bannerVisible) {
       await recent.locator('[data-world-id="news"]').click();
       await page.locator('[data-fixture-world="/hub/news"]').waitFor({ state: 'attached' });
@@ -336,7 +551,7 @@ try {
       assert.deepEqual(await recent.locator('[data-world-id]').evaluateAll(nodes => nodes.map(node => node.dataset.worldId)), expected);
       await page.locator('[data-hub-card="club-arena"]').focus();
       await page.keyboard.press('ArrowRight');
-      await page.locator('[data-hub-card="social-media"][data-active="true"]').waitFor();
+      await page.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
       await page.keyboard.press('Home');
       await page.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
       results.push({ scenario: 'actual rail click, completed-route recency, deduplication, Arena exclusion, reload persistence and keyboard order', status: 'passed' });
@@ -378,7 +593,7 @@ try {
   const next = compactControls.find(control => control.label === 'Next world');
   const previous = compactControls.find(control => control.label === 'Previous world');
   await compactPage.mouse.click(next.x, next.y);
-  await compactPage.locator('[data-hub-card="social-media"][data-active="true"]').waitFor();
+  await compactPage.locator('[data-hub-card="hub-training-portal"][data-active="true"]').waitFor();
   await compactPage.mouse.click(previous.x, previous.y);
   await compactPage.locator('[data-hub-card="club-arena"][data-active="true"]').waitFor();
   assert.deepEqual(compactErrors, []);

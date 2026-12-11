@@ -1,3 +1,5 @@
+import * as editorialProtocolFixture from '../tests/helpers/trainingEditorialProtocolFixture.mjs';
+import * as actualQuestionReviewGate from '../src/lib/training/questionReviewGate.mjs';
 import { revealedTrainingContinuation } from '../src/lib/training/decisionCoaching.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -514,6 +516,7 @@ async function callResume({
   user = { id: USER_ID },
   auditError,
   snapshotValid = true,
+  reviewGate = null,
 } = {}) {
   const filters = [];
   const signatures = [];
@@ -531,6 +534,9 @@ async function callResume({
     '../../../src/lib/supabaseServerClient': { createClient: () => ({ from: () => query }) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
     '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
+    // Editorial gating is exercised by training-question-review.test.mjs;
+    // this fixture isolates the existing source/persistence protocol.
+    '../../../src/lib/training/questionReviewGate.mjs': reviewGate || editorialProtocolFixture,
     '../../../src/lib/training/gradingReceipt.mjs': {
       prepareTrainingQuestionForDelivery(input) {
         signatures.push(input);
@@ -759,4 +765,30 @@ test('a broken link or an unresolved older child never advances to a later hand'
     assert.equal(signatures.length, 0);
     assert.equal(audits.length, 0);
   }
+});
+
+
+test('resume with the real editorial gate refuses unreviewed saved snapshots before signing or auditing', async () => {
+  const outcome = await callResume({ reviewGate: actualQuestionReviewGate });
+  assert.equal(outcome.response.statusCode, 422);
+  assert.equal(outcome.response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.deepEqual(outcome.signatures, []);
+  assert.deepEqual(outcome.audits, []);
+});
+
+
+test('resume rechecks whole-round variety before any unanswered receipt is signed', async () => {
+  const attempt = savedAttempt();
+  for (const { snapshot } of attempt.hands) {
+    snapshot.question_data.question = 'Repeated fixture concept';
+    snapshot.question_data.scenario = { isConceptQuestion: true };
+  }
+  const outcome = await callResume({ attempt, reviewGate: {
+    ...editorialProtocolFixture,
+    trainingRoundReviewEligibility: actualQuestionReviewGate.trainingRoundReviewEligibility,
+  } });
+  assert.equal(outcome.response.statusCode, 422);
+  assert.equal(outcome.response.body.code, 'TRAINING_QUESTION_REVIEW_REQUIRED');
+  assert.deepEqual(outcome.signatures, []);
+  assert.deepEqual(outcome.audits, []);
 });

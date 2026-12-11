@@ -36,11 +36,22 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * findable by its id. fn_close_account now also deletes the rows that point
  * at pictures (Club Arena migration 20260929070440), and this handler removes
  * the files: see theirPictures below.
+ *
+ * [2026-12-08] A BEARER TOKEN ALONE COULD CLOSE THE ACCOUNT (review finding
+ * F2.13). Without a second factor enrolled, any session (a borrowed device,
+ * a copied token) closed the account with no fresh proof and nobody was
+ * told. Now: with a factor, a second-factor confirmation within five minutes
+ * (unchanged); without one, a sign-in within RECENT_SIGN_IN_MAX_AGE_SEC (the
+ * session's `amr` timestamp, see src/lib/recentSignIn.mjs). A factor record
+ * that cannot be read is 503, never "no factor". After the closure, the
+ * account's own address (read from Auth before it is obfuscated) is told.
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { rateLimit } from '../../../src/lib/apiRateLimit';
 import { requireRecentMfa } from '../../../src/lib/mfaGate';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { recentSignIn, bearerTokenOf } from '../../../src/lib/recentSignIn.mjs';
+import { sendTransactionalEmail, isDeliverableAddress } from '../../../src/lib/email/transactionalEmail.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -185,15 +196,21 @@ export default async function handler(req, res) {
       // can't be allowed to trigger it - require a fresh (within-5-min)
       // second-factor confirmation.
       //
-      // If the user has no MFA enrolled at all, the rate limit is the gate
-      // (they can still close, just more slowly). This prevents soft-locking
-      // accounts that never enrolled a second factor.
+      // [2026-12-08] Without a factor enrolled the caller must have signed in
+      // recently (F2.13): a bearer token alone no longer closes an account.
       {
-          const { data: factor } = await getSupabase()
+          const { data: factor, error: factorErr } = await getSupabase()
               .from('user_mfa_factors')
               .select('enabled')
               .eq('user_id', user.id)
               .maybeSingle();
+          if (factorErr) {
+              console.warn('[delete-account] factor read failed:', factorErr.message);
+              return res.status(503).json({
+                  success: false,
+                  error: 'We could not confirm your sign-in right now. Nothing was changed. Please try again.',
+              });
+          }
           if (factor?.enabled) {
               const gate = await requireRecentMfa(req, getSupabase(), user);
               if (!gate.ok) {
@@ -204,10 +221,28 @@ export default async function handler(req, res) {
                       maxAgeSec: gate.maxAgeSec,
                   });
               }
+          } else {
+              const recent = recentSignIn(bearerTokenOf(req), { userId: user.id });
+              if (!recent.ok) {
+                  return res.status(403).json({
+                      success: false,
+                      error: `For your safety, sign out and sign in again, then close your account within ${Math.round(recent.maxAgeSec / 60)} minutes.`,
+                      requiresReauth: true,
+                      maxAgeSec: recent.maxAgeSec,
+                  });
+              }
           }
       }
 
       const userId = user.id;
+
+      // The address to tell, read from Auth now: the soft delete below
+      // obfuscates it. Unreadable only costs the notice, never the closure.
+      let noticeEmail = '';
+      try {
+          const { data: authRecord } = await getSupabase().auth.admin.getUserById(userId);
+          noticeEmail = authRecord?.user?.email || '';
+      } catch (_readError) { console.warn('[delete-account] notice address unreadable'); }
 
       // ── 1. The database closes the account, in one transaction ──
       const { data: closed, error: closeErr } = await getSupabase().rpc('fn_close_account', {
@@ -304,6 +339,24 @@ export default async function handler(req, res) {
               }
           } catch (markErr) {
               console.warn('[delete-account] fn_mark_gdpr_completed threw; request stays anonymized:', closed.request_id, markErr?.message || markErr);
+          }
+      }
+
+      // ── 5. Tell the account's own address ──
+      // Best effort: the closure is done and is not undone by a notice that
+      // cannot be sent.
+      if (noticeEmail && isDeliverableAddress(noticeEmail)) {
+          try {
+              const line = 'Your Smarter.Poker account was closed and your personal data removed. If this was not you, contact support@smarter.poker right away.';
+              await sendTransactionalEmail({
+                  to: noticeEmail,
+                  subject: 'Your Smarter.Poker Account Was Closed',
+                  text: line,
+                  html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;">${line}</p>`,
+                  idempotencyKey: `account-closed:${String(userId).toLowerCase()}`,
+              });
+          } catch (noticeErr) {
+              console.warn('[delete-account] closure notice failed:', noticeErr?.message || noticeErr);
           }
       }
 

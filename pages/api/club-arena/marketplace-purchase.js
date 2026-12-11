@@ -19,8 +19,7 @@ const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 const { beginIdempotent } = require('../../../src/lib/club-arena/durableIdempotency');
 const { logAudit, extractIP } = require('../../../src/lib/club-arena/auditLogger');
 const {
-  requireEmailVerified,
-  requireEmailVerifiedByUserId,
+  requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
 const { isUUID } = require('../../../src/lib/club-arena/validate');
 const { isDeliverableShopItem } = require('../../../src/lib/club-arena/shopItemRules');
@@ -92,10 +91,8 @@ export default async function handler(req, res) {
         requestId,
       });
 
-    let emailGate = requireEmailVerified(user);
-    if (!emailGate.ok && typeof user.email_confirmed_at === 'undefined') {
-      emailGate = await requireEmailVerifiedByUserId(supabase, user.id);
-    }
+    // Mailbox proof, not just Auth's confirmed flag (emailVerifiedGate, F2.1).
+    const emailGate = await requireEmailVerifiedFor(supabase, user);
     if (!emailGate.ok) return sendBoundFailure(emailGate.status, emailGate.body);
 
     const allowed = new Set(['clubId', 'itemId', 'expectedPrice']);

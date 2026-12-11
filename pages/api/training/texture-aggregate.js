@@ -69,33 +69,9 @@ function classifyRunoutShift(board) {
   return 'Blank / Brick';
 }
 
-function attachServerTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
-  }
-  if (typeof res.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-  }
-}
-
 export default async function handler(req, res) {
   try {
     withTiming(res);
-    attachServerTiming(res);
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -141,6 +117,7 @@ export default async function handler(req, res) {
         .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
         .eq('game_type', gameType)
         .eq('quality_status', 'validated')
+        .order('scenario_hash', { ascending: true })
         .limit(350);
 
       if (error) {
@@ -197,9 +174,13 @@ export default async function handler(req, res) {
       runoutRanks: finalize(byRunoutRank).sort((a, b) => (RANK_VAL[b.key] ?? 0) - (RANK_VAL[a.key] ?? 0)),
     };
 
-    _cache.set(gameType, { at: Date.now(), payload });
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
+    if (analyzedNodes > 0) {
+      _cache.set(gameType, { at: Date.now(), payload });
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    } else {
+      res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+    }
+    if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
     reportApiError(err, req);

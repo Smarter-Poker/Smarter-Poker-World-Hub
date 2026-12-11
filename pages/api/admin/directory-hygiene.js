@@ -6,6 +6,7 @@
  * Flags coordinate collisions (< 0.15 mi), stale schedules (> 30d), broken URLs,
  * and missing operating hours/phone/games/stakes across listed poker venues.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -51,7 +52,7 @@ async function requirePlatformAdmin(req, res, supabase) {
   return user;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -85,3 +86,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ success: false, error: 'Unable to compute directory hygiene report' });
   }
 }
+
+export default withAdminSecondFactor(handler);

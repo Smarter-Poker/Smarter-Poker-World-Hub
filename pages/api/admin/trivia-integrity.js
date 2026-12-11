@@ -7,6 +7,7 @@
  * public.trivia_integrity_review_queue_v1. Never leaks answer keys.
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -54,7 +55,7 @@ function parseLimit(raw) {
     return Math.min(200, parsed);
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
@@ -99,3 +100,7 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+// adminSession 'handler': this route authorises its own callers. requireTriviaOperator (trivia_operator_context_v1): trivia operators are not platform admins.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

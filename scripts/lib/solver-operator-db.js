@@ -76,6 +76,7 @@ function createSolverOperatorPool({ statementTimeout = 30_000, max = 2 } = {}) {
             ...(ca ? { ca } : {}),
         },
         max,
+        idleTimeoutMillis: 30_000,
         connectionTimeoutMillis: 15_000,
         statement_timeout: statementTimeout,
         options: '-c default_transaction_read_only=on',

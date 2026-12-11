@@ -27,12 +27,12 @@
    cookie it issued.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
-import { verifyTrustedDevice } from '../../../../src/lib/mfaGate';
+import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
+import { verifyTrustedDevice, signMfaProofToken } from '../../../../src/lib/mfaGate';
 
 let _supabase = null;
 function getSupabase() {
@@ -46,11 +46,6 @@ function getSupabase() {
 
 const MFA_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 
-function signMfaToken(userId, issuedAt, secret) {
-    const payload = `${userId}.${issuedAt}`;
-    const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return `${payload}.${hmac}`;
-}
 
 export default async function handler(req, res) {
   try {
@@ -73,17 +68,18 @@ export default async function handler(req, res) {
     // ── Is there a factor at all? ───────────────────────────────────────
     const { data: factor, error: factorError } = await supabase
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, proof_epoch')
         .eq('user_id', user.id)
         .maybeSingle();
 
     if (factorError) {
-        // Fail OPEN on a lookup hiccup: this route only decides whether to
-        // *prompt*. Every server-side gate still enforces independently via
-        // mfaGate, so a false "not enrolled" here cannot grant access to
-        // anything — it would just skip a prompt the API would then demand.
+        // [2026-12-10] "Could not tell" is not "no second factor". This used
+        // to answer 200 { mfaEnabled: false }, a false statement the settings
+        // card then showed as "off". It now answers 503. The login page treats
+        // any non-200 as "do not prompt" and lets the player in, as before;
+        // every server-side gate still enforces independently via mfaGate.
         console.warn('[mfa/check-trusted] Factor lookup failed:', factorError.message);
-        return res.status(200).json({ mfaEnabled: false, trusted: false, degraded: true });
+        return res.status(503).json({ error: 'Second Factor Could Not Be Checked. Try Again', code: 'mfa_unavailable' });
     }
 
     const mfaEnabled = factor?.enabled === true;
@@ -96,12 +92,16 @@ export default async function handler(req, res) {
     if (!trusted.ok) {
         return res.status(200).json({ mfaEnabled: true, trusted: false, reason: trusted.reason });
     }
+    // [2026-12-10, F2.12] A trusted device signed before the factor's proof
+    // epoch was last raised (password change, re-enrolment, factor moved) is
+    // void, and must not mint a fresh session at the new epoch.
+    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
+    if (!(trusted.epoch >= proofEpoch)) {
+        return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify' });
+    }
 
     // ── Trusted. Mint a fresh 12h session cookie. ───────────────────────
-    const secret =
-        process.env.MFA_SESSION_SECRET ||
-        process.env.SUPABASE_JWT_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const secret = resolveMfaSigningSecret(process.env)?.secret || null;
 
     if (!secret) {
         console.warn('[mfa/check-trusted] MFA_SESSION_SECRET not configured');
@@ -111,7 +111,7 @@ export default async function handler(req, res) {
     const issuedAt = Date.now();
     res.setHeader(
         'Set-Cookie',
-        `mfa_session=${signMfaToken(user.id, issuedAt, secret)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
+        `mfa_session=${signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
     );
 
     return res.status(200).json({

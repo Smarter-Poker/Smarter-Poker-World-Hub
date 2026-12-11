@@ -22,6 +22,28 @@ node_modules/
 /.npm-cache-temp/
 /.p3-shots/
 /solver-evidence/
+# Academy media production scripts (video renders, voice recordings) run in
+# GitHub Actions only; nothing in the app or build:vercel reads them.
+/scripts/academy-video/
+# CI-only checkers (2026-12-10, W3-C): nothing build:vercel or the app imports
+# lives here (check-vercelignore-parity walks the build graph and refuses an
+# exclusion it needs). 177 files the deployment never reads, which keeps the
+# upload under the 14,000-file ceiling.
+/scripts/ci/*
+!/scripts/ci/check-migrations-applied.mjs
+!/scripts/ci/check-explicit-table-access.mjs
+!/scripts/ci/lib/
+# Read (not imported) by build:vercel tests: diamond-store-phase-22 and
+# training-poker-academy.law assert on these files' text or existence.
+!/scripts/ci/check-title-case.mjs
+!/scripts/ci/academy-live-smoke.mjs
+!/scripts/ci/check-academy-bundle-budget.mjs
+# Run by build-safety-gate's Vercel Build Parity job AFTER it applies this
+# file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
+!/scripts/ci/measure-build-memory.py
+/scripts/academy-voice/
+/scripts/upload-academy-clips-to-storage.mjs
+/scripts/verify-academy-felt-mobile.mjs
 
 # ── DATA SCRAPING OUTPUT (11k+ files — scraper logs only) ─────
 # These subdirs contain scraper logs/evidence NOT imported by code
@@ -98,6 +120,10 @@ _legacy_sql/
 /tests/helpers/*
 !/tests/helpers/canonicalTrainingPolicyFixture.mjs
 !/tests/helpers/trainingBatchPreloadHarness.mjs
+!/tests/helpers/pioV31RecordedTableFixture.mjs
+!/tests/helpers/trainingAttemptProtocolFixture.mjs
+!/tests/helpers/trainingEditorialProtocolFixture.mjs
+!/tests/helpers/trainingReceiptProtocolFixture.mjs
 /e2e/*
 !/e2e/03-training-gto.spec.ts
 !/e2e/05-diamond-store.spec.ts
@@ -108,6 +134,22 @@ _legacy_sql/
 # every tracked Node contract test so new gate members cannot disappear from a
 # direct Vercel CLI upload while remaining present in Git and local CI.
 !/__tests__/*.test.mjs
+# 2026-12-07: main sat at 13,998 of the 14,000-file ceiling, so the next pull
+# request to add three files was refused whatever it changed. 1,480 tests were
+# uploaded and build:vercel runs 205. These families have no member in
+# build:vercel; GitHub runs them. check-vercelignore-parity.mjs refuses a
+# build test that lands here.
+/__tests__/trivia-*.test.mjs
+/__tests__/horses-*.test.mjs
+/__tests__/video-*.test.mjs
+/__tests__/pnm-*.test.mjs
+/__tests__/bankroll-*.test.mjs
+/__tests__/poker-*.test.mjs
+/__tests__/messenger-*.test.mjs
+/__tests__/gsc-*.test.mjs
+/__tests__/reels-*.test.mjs
+/__tests__/otc-*.test.mjs
+/__tests__/social-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
@@ -200,7 +242,14 @@ _legacy_sql/
 /logs/
 
 # ── Documentation ─────────────────────────────────────────────
-/docs/
+/docs/*
+# The Training build gate exercises the actual reviewed concept packets.
+# Keep this single source record without uploading the remaining documentation.
+!/docs/training/
+/docs/training/*
+!/docs/training/reviews/
+/docs/training/reviews/*
+!/docs/training/reviews/2026-12-09-cooler-cage.json
 
 # ── Heavy asset directories not needed by Next.js runtime ─────
 /pokerbrain-assets/
@@ -210,6 +259,14 @@ _legacy_sql/
 /scripts/horse-solver-v31/
 /scripts/qualification/
 /scripts/trivia-art/
+# Offline Python tooling that measured the trainer table against its design
+# template. Nothing at build or run time reads it.
+/scripts/table-reference/
+# One-off scratch queries and scraper probes at the repo root. Nothing at
+# build or run time reads them (no-credential-literals reads the one kept).
+/scratch-*.js
+!/scratch-create-support.js
+/test-cardplayer-*.py
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
@@ -223,3 +280,6 @@ _legacy_sql/
 !/__tests__/vip-one-first-month-per-card.test.mjs
 !/__tests__/vip-comeback-price.test.mjs
 !/__tests__/vip-phone-offer-first.test.mjs
+!/__tests__/reward-integrity.test.mjs
+!/__tests__/reward-integrity-api.test.mjs
+!/__tests__/reward-integrity-ui.test.mjs

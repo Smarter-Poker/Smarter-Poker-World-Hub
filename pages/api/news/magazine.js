@@ -3,7 +3,7 @@
  *
  * Public GET:
  *   - `?list=1`                          -> Published issues list (`status = 'published'`)
- *   - `?issue=latest|<slug>|<number>`    -> Single published issue + normalized 44-page manifest
+ *   - `?issue=latest|<slug>|<number>`    -> Single published issue + normalized 48-page manifest
  *   - Admin/Cron with `?includeReview=1` -> Includes `accumulating`/`review` issues + `vaultSummary`
  *   - Cron `GET ?action=monthly_draft`   -> 1st-of-month OpenClaw autopilot: harvest + compile the month
  *                                           just ended into a private `review` draft, run the quality gate
@@ -11,7 +11,7 @@
  *
  * Admin / Cron POST:
  *   - `action: 'harvest'`                -> Harvests current/target `issuePeriod` vault
- *   - `action: 'compile'`                -> Compiles 44-page Card Player manifest into `review`
+ *   - `action: 'compile'`                -> Compiles 48-page Card Player manifest into `review`
  *   - `action: 'publish'`                -> Publishes online, pings IndexNow, inserts Bell notifications,
  *                                           and optionally dispatches Cover-Reveal email once atomically
  *   - `action: 'monthly_draft'`          -> Harvests + compiles `previousIssuePeriod()` into a gated draft
@@ -50,6 +50,7 @@ import {
 } from '../../../src/lib/magazine/magazineCompiler.mjs';
 import { renderMonthlyMagazineCoverEmail } from '../../../src/lib/magazine/magazineEmailRenderer.mjs';
 import { auditMagazineManifest } from '../../../src/lib/magazine/magazineQualityGate.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -178,11 +179,11 @@ export function verifyMagazineTestHmac(req, testEmail = '') {
 
 async function authorizeAdminOrCron(req, sbClient = null) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 

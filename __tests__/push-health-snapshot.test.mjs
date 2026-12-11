@@ -29,6 +29,7 @@ function routeFixture() {
   if(name.endsWith('serverAuth'))return {getServerUserWithFallback:async()=>({user})};
   if(name.endsWith('push/web-push'))return {isPushConfigured:()=>true,vapidConfig:()=>({publicKey:process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || ''})};
   if(name.endsWith('pushHealthSnapshot.mjs'))return {isPushHealthSnapshot};
+  if(name.endsWith('adminSecondFactor.js'))return { withAdminSecondFactor: (handler) => handler };
   if(name.endsWith('apiRateLimit'))return {applyRateLimit:()=>true};throw Error(name);
  });
  return {calls,set(values){if('user'in values)user=values.user;if('error'in values)rpcError=values.error;if('data'in values)rpcData=values.data;if('throwRpc'in values)throwRpc=values.throwRpc;},async run(method='GET'){

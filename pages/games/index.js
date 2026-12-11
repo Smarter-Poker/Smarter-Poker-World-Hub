@@ -163,7 +163,7 @@ export default function PokerGamesIndexPage() {
         <section aria-label="Poker Variants Quick Reference" style={styles.heroPlate}>
           <div style={styles.badgeRow}>
             <span style={styles.cyanBadge}>HOLD&apos;EM · PLO · STUD · LOWBALL · MIXED</span>
-            <a href="/games.md" style={styles.mdBadge}>
+            <a href="/games.md" rel="nofollow" style={styles.mdBadge}>
               RAW MARKDOWN (/GAMES.MD)
             </a>
           </div>

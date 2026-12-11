@@ -254,6 +254,11 @@ export default function TrainerConfigModal({ isOpen, onClose, onStart, currentGa
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                onClick={(e) => {
+                    if (e.target === e.currentTarget && typeof onClose === 'function') {
+                        onClose();
+                    }
+                }}
                 style={styles.overlay}
             >
                 <motion.div

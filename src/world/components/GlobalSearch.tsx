@@ -21,6 +21,7 @@ function resolveOrbRoute(orbId: string): { route: string; hardNav?: boolean } {
     if (orbId === 'club-arena') return { route: '/hub/club-arena', hardNav: true };
     if (orbId === 'poker-near-me') return { route: '/hub/poker-near-me/lobby' };
     if (orbId === 'toke-tracker') return { route: '/hub/toke-tracker' };
+    if (orbId === 'poker-academy') return { route: '/hub/poker-academy' };
     return { route: `/hub/${orbId}` };
 }
 
@@ -153,6 +154,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
             { id: 'hub-social-media', label: 'Social Media', subtitle: 'World Hub', route: '/hub/social-media' },
             { id: 'hub-club-arena', label: 'Poker Arena', subtitle: 'World Hub', route: '/hub/club-arena', hardNav: true },
             { id: 'hub-training', label: 'GTO Training', subtitle: 'World Hub', route: '/hub/training' },
+            { id: 'hub-poker-academy', label: 'Poker Academy', subtitle: 'World Hub', route: '/hub/poker-academy' },
             { id: 'hub-news', label: 'News & Strategy', subtitle: 'World Hub', route: '/hub/news' },
             { id: 'hub-poker-near-me', label: 'Poker Near Me', subtitle: 'World Hub', route: '/hub/poker-near-me/lobby' },
         ].filter((item) => item.label.toLowerCase().includes(q));

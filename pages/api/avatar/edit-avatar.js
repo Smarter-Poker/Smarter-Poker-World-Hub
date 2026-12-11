@@ -12,8 +12,11 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import sharp from 'sharp';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
+// [2026-12-10, W1-E] Text that reaches the image prompt is bounded: it was
+// taken at any length and pasted into the prompt whole.
+export const AVATAR_PROMPT_MAX = 500;
 export const config = {
     maxDuration: 60, // 60 second timeout for Vercel
 };
@@ -119,6 +122,10 @@ export default async function handler(req, res) {
           const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
           if (authErr || !authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
           if (req.body) req.body.userId = authUser.id;
+          // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+          // per instance; this durable per-account cap is what bounds the cost.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:min:${authUser.id}`, max: 3, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `avatar-image-model:day:${authUser.id}`, max: 20, windowSeconds: 86400 }))) return;
       }
       if (req.method !== 'POST') {
           return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -137,6 +144,11 @@ export default async function handler(req, res) {
 
           // Get the original prompt to preserve the character
           const { originalPrompt } = req.body;
+          if (typeof editPrompt !== 'string' || editPrompt.length > AVATAR_PROMPT_MAX
+              || (originalPrompt !== undefined && originalPrompt !== null
+                  && (typeof originalPrompt !== 'string' || originalPrompt.length > AVATAR_PROMPT_MAX))) {
+              return res.status(400).json({ success: false, error: `Prompts must be text of at most ${AVATAR_PROMPT_MAX} characters` });
+          }
 
 
           // Download the original image and convert to base64
@@ -184,7 +196,7 @@ export default async function handler(req, res) {
               .from('custom-avatars')
               .upload(storagePath, transparentBuffer, {
                   contentType: 'image/png',
-                  cacheControl: '3600',
+                  cacheControl: '31536000',
                   upsert: true
               });
 
@@ -242,8 +254,7 @@ export default async function handler(req, res) {
           });
           return res.status(500).json({
               success: false,
-              error: error.message || 'Failed to edit avatar',
-              details: error.response?.data || error.toString()
+              error: 'Failed to edit avatar'
           });
       }
 

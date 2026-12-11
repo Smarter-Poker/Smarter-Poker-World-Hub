@@ -13,6 +13,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -132,7 +133,7 @@ async function resolveAdminAccess(req, supabase) {
     }
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   try {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET, POST');
@@ -351,3 +352,7 @@ export default async function handler(req, res) {
       if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
   }
 }
+
+// adminSession 'handler': this route authorises its own callers. resolveAdminAccess: platform admin, trivia operator or the machine secret.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

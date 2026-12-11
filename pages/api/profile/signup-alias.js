@@ -1,0 +1,25 @@
+import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { SIGNUP_ALIAS_HINT, SIGNUP_ALIAS_PATTERN, signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
+
+export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
+    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    const alias = req.body?.pokerAlias;
+    if (typeof alias !== 'string' || !SIGNUP_ALIAS_PATTERN.test(alias)) return res.status(400).json({ error: SIGNUP_ALIAS_HINT });
+    try {
+        const db = getSupabaseAdmin();
+        let accountId = null;
+        if (req.headers.authorization) {
+            const { user, error, status } = await getServerUserWithFallback(req, db);
+            if (status === 503 || error || !user) return res.status(status === 503 ? 503 : 401).json({ error: 'Your Session Could Not Be Checked.' });
+            accountId = user.id;
+        }
+        const available = await signupAliasAvailable(db, alias, accountId);
+        return res.status(200).json({ available });
+    } catch {
+        return res.status(503).json({ error: 'Availability Could Not Be Checked.' });
+    }
+}

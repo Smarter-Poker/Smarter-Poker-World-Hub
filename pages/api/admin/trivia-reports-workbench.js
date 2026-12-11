@@ -7,6 +7,7 @@
  * authoritative RPCs `trivia_question_report_queue_v1` and
  * `trivia_triage_question_report_v1`.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
@@ -29,7 +30,7 @@ function serviceClient() {
     return cachedClient;
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Allow', 'GET, POST');
 
@@ -99,6 +100,11 @@ export default async function handler(req, res) {
             });
         }
 
+        // The gate takes the service client and answers { ok, status, reason };
+        // it does not write the response. Until 2026-12-10 this passed `res`
+        // as the client and tested `!mfa`, which an answer object never is, so
+        // the gate could not refuse (the route's wrapper still required a
+        // proof on writes).
         const mfaGate = await requireMfaEnrolled(req, client, operator.user);
         if (!mfaGate?.ok) {
             return res.status(mfaGate?.status || 403).json({
@@ -151,3 +157,7 @@ export default async function handler(req, res) {
         return undefined;
     }
 }
+
+// adminSession 'handler': this route authorises its own callers. requireTriviaOperator: platform admin or trivia operator.
+// Listed in __tests__/admin-wrapper-requires-the-admin-role.law.test.mjs.
+export default withAdminSecondFactor(handler, { adminSession: 'handler' });

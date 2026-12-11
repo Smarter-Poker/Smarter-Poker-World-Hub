@@ -7,6 +7,7 @@
  * + MFA enrollment for mutations. Closes linked live_help_tickets row on resolution.
  * Never cached in shared storage.
  */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { requireMfaEnrolled } from '../../../src/lib/mfaGate';
@@ -96,7 +97,7 @@ function sanitizeVenuePatch(raw) {
   return { patch: Object.keys(out).length > 0 ? out : null, invalid };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (!['GET', 'PATCH'].includes(req.method)) {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -227,3 +228,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ success: false, error: 'Venue report triage error' });
   }
 }
+
+export default withAdminSecondFactor(handler);

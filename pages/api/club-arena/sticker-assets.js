@@ -36,6 +36,7 @@ export default async function handler(req, res) {
 
           if (error) throw error;
 
+          res.setHeader('Cache-Control', 'private, max-age=300, stale-while-revalidate=3600');
           return res.status(200).json({ stickers: stickers || [] });
       } catch (err) {
           console.warn('[sticker-assets]', err);

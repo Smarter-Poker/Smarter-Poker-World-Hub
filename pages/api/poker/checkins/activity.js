@@ -86,6 +86,7 @@ export default async function handler(req, res) {
         });
         const maxCount = Math.max(...tally.days.map(d => d.count), 1);
 
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
         return res.status(200).json({
             success: true,
             days: tally.days,

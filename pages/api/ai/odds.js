@@ -10,6 +10,7 @@ import { calculateEquity } from '../../../src/lib/poker/pokerOddsEngine.js';
 import { normalizeCardGroup } from '../../../src/lib/mcp/mcpServer.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
+const ODDS_MAX_HANDS = 10;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -29,7 +30,14 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
 
   try {
-    const params = req.method === 'GET' ? req.query : (req.body || {});
+    let params = req.method === 'GET' ? req.query : (req.body || {});
+    if (typeof params === 'string') {
+      try { params = JSON.parse(params) || {}; } catch { params = null; }
+    }
+    if (!params || typeof params !== 'object' || Array.isArray(params)) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(400).json({ success: false, error: 'The request body must be a JSON object.' });
+    }
     const game = String(params.game || 'nlhe').toLowerCase();
 
     // Parse hands
@@ -49,6 +57,15 @@ export default async function handler(req, res) {
       });
     }
 
+    // Signed-out callers reach this route and every extra hand is simulated
+    // on each runout: a table seats ten, so ten hands is the bound
+    // (2026-12-10, lane WH-D5).
+    if (rawHands.length > ODDS_MAX_HANDS) {
+      return res.status(400).json({
+        success: false,
+        error: `Too many hands: provide at most ${ODDS_MAX_HANDS}.`,
+      });
+    }
     const hands = rawHands.map(normalizeCardGroup).filter((h) => h.length > 0);
     if (hands.length === 0) {
       return res.status(400).json({
@@ -82,9 +99,14 @@ export default async function handler(req, res) {
       citation: `Calculated by Smarter.Poker Free Odds Engine (${SITE_ORIGIN}/tools/poker-odds-calculator)`,
     });
   } catch (err) {
-    return res.status(err instanceof RangeError ? 400 : 500).json({
+    // A fixed sentence. The engine's own error text (which names its internals
+    // and echoes caller input) is logged, not published, and a failed answer is
+    // not stored by a shared cache (2026-12-10, WH-D6).
+    console.warn('[ai/odds] calculation failed:', err?.message || err);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({
       success: false,
-      error: `Odds calculation error: ${err.message}`,
+      error: 'The odds could not be calculated from these hands and board. Check the card notation, for example hands=AhKd,QcQd and board=JhTs2c.',
     });
   }
 }

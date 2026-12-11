@@ -9,7 +9,6 @@
 // TRAIN-CSS-TOKENS-BATCH5-5 - hex sweep batch 5: literals routed to --sp-* tokens
 // TRAIN-CSS-TOKENS-BATCH6-2 - hex sweep batch 6: extended palette literals routed
 // TRAIN-CHALLENGES-A11Y-1 - semantic SVG icons and accessible challenge plates
-import Head from 'next/head';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
@@ -178,9 +177,11 @@ export default function ChallengesPage() {
   return (
     <>
       <PageTransition>
-        <Head>
-          <title>Goals - Smarter.Poker</title>
-        </Head>
+        <SEOHead
+          title="Daily Training Challenges"
+          description="Daily GTO Training Challenges On Smarter.Poker: A Short Set Of Hands Chosen From The Spots You Have Been Getting Wrong, Scored Against A Solver Baseline. Free To Play, And Nothing In It Is A Wager."
+          canonical="/hub/training/challenges"
+        />
 
         <div className={casinoStyles.shell}>
           <UniversalHeader pageDepth={2} />

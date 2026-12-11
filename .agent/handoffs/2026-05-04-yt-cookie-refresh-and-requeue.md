@@ -51,7 +51,7 @@ YouTube detects the Hetzner datacenter IP and demands authenticated cookies befo
 
 ```bash
 # Resolve the host IP via Hetzner API (token in .env.local under HETZNER_API_TOKEN — see Dan's prior credential paste)
-HETZNER_TOKEN="vBhJ95aeev1eC5nf4DIeOrCFs0ePxpbDn9MRhTBm5A5JaFo2AipTuGYufhd3irEP"
+HETZNER_TOKEN="${HETZNER_API_TOKEN:?set HETZNER_API_TOKEN in the environment}"
 HETZNER_HOST=$(curl -s -H "Authorization: Bearer $HETZNER_TOKEN" \
   https://api.hetzner.cloud/v1/servers \
   | jq -r '.servers[] | select(.name | contains("smarter") or contains("openclaw") or contains("transcode")) | .public_net.ipv4.ip' \

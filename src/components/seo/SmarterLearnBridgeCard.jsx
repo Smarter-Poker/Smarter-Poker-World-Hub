@@ -223,6 +223,34 @@ export default function SmarterLearnBridgeCard({
         >
           {savedNotice ? 'Saved To Study Deck' : 'Save Guide To Cloud Free'}
         </button>
+
+        {bridge.academyCourse && (
+          <Link
+            href={bridge.academyCourse.href}
+            data-testid="learn-bridge-academy-cta"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: 44,
+              padding: '10px 16px',
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(74, 222, 128, 0.45)',
+              borderRadius: 0,
+              color: '#86efac',
+              fontSize: 13.5,
+              fontWeight: 700,
+              lineHeight: 1.25,
+              textAlign: 'center',
+              textDecoration: 'none',
+              whiteSpace: 'normal',
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+            }}
+          >
+            {bridge.academyCourse.label}
+          </Link>
+        )}
       </div>
 
       <div

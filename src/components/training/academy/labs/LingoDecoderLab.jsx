@@ -1,3 +1,5 @@
+import { labBestKey } from '../../../../lib/academy/learnerPractice.mjs';
+import { getAuthUser } from '../../../../lib/authUtils';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     MessageSquare,
@@ -21,7 +23,7 @@ import { ACADEMY_LINGO } from '../../../../content/academy/lingo';
 import { reportAcademyLabRun } from './reportAcademyLabRun';
 import { countLabel } from '../../../../lib/format/countLabel.mjs';
 import { useClubArenaTableTheme } from '../../../../lib/academy/useClubArenaTableTheme';
-import { useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
+import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../../lib/academy/academyPrefs';
 
 /**
  * LingoDecoderLab - Lab 4: Poker Lingo Decoder & Hand Notation Builder
@@ -42,7 +44,7 @@ const LINGO_SCENARIOS = [
                 prompt: 'What does "BTN 3-bets" mean here?',
                 options: [
                     'The Button re-raises the Cutoff\'s opening raise',
-                    'The Button bets $3 on the flop',
+                    'The Button bets 3 Chips on the flop',
                     'Three players call the blinds',
                     'The Button goes all-in preflop',
                 ],
@@ -221,7 +223,7 @@ const LINGO_SCENARIOS = [
                 options: [
                     'Moves all-in with a strong hand hoping to get called by worse hands',
                     'Moves all-in with zero equity hoping to force a fold',
-                    'Min-bets $2 to see a cheap showdown',
+                    'Min-bets 2 Chips to see a cheap showdown',
                     'Folds a strong hand face-up',
                 ],
                 answer: 'Moves all-in with a strong hand hoping to get called by worse hands',
@@ -370,7 +372,7 @@ function dealLingoBlitzQuestion(recentSlugs = []) {
     };
 }
 
-export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
+export function LingoDecoderLab({ onComplete, soundEnabled = true, scoreOwner = null }) {
     const haptic = useHaptics();
     const arenaTheme = useClubArenaTableTheme();
     const [prefs] = useAcademyPrefs();
@@ -420,7 +422,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
     useEffect(() => {
         if (typeof window === 'undefined') return;
         try {
-            const saved = Number(localStorage.getItem(PERSONAL_BEST_STORAGE_KEY) || 0);
+            const saved = Number(localStorage.getItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner)) || 0);
             if (Number.isFinite(saved) && saved > 0) {
                 setPersonalBestStreak(saved);
             }
@@ -598,7 +600,9 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
             if (nextBest > personalBestStreak) {
                 setPersonalBestStreak(nextBest);
                 try {
-                    localStorage.setItem(PERSONAL_BEST_STORAGE_KEY, String(nextBest));
+                    if ((getAuthUser()?.id || null) === scoreOwner) {
+                      localStorage.setItem(labBestKey(PERSONAL_BEST_STORAGE_KEY, scoreOwner), String(nextBest));
+                    }
                 } catch (_) {
                     // ignore
                 }
@@ -788,7 +792,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                 }
                 .ld-subtitle {
                     margin: 2px 0 0;
-                    font-size: 0.8rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     color: var(--sp-text-tertiary, #94A3B8);
                 }
                 .ld-stat-pill {
@@ -799,7 +803,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border-radius: 6px;
                     background: var(--sp-surface-1, #111A2E);
                     border: 1px solid var(--sp-border, #283654);
-                    font-size: 0.78rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     color: #CBD5E1;
                 }
@@ -833,7 +837,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #CBD5E1;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 700;
                     cursor: pointer;
                     display: inline-flex;
@@ -856,7 +860,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     background: rgba(74, 222, 128, 0.12);
                     border: 1px solid rgba(74, 222, 128, 0.4);
                     color: #4ADE80;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 600;
                 }
                 .ld-quote-box {
@@ -886,7 +890,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F8FAFC;
-                    font-size: 0.86rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 600;
                     text-align: left;
                     cursor: pointer;
@@ -915,7 +919,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     border-radius: 8px;
                     padding: 12px 14px;
-                    font-size: 0.85rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     line-height: 1.5;
                     color: #CBD5E1;
                 }
@@ -926,7 +930,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     background: rgba(0, 212, 255, 0.08);
                     border: 1px solid rgba(0, 212, 255, 0.3);
                     color: #BAE6FD;
-                    font-size: 0.84rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     line-height: 1.5;
                 }
                 .ld-next-btn {
@@ -936,7 +940,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border: none;
                     background: linear-gradient(135deg, #00D4FF 0%, #3B82F6 100%);
                     color: #040D18;
-                    font-size: 0.9rem;
+                    font-size: var(--academy-copy, 1.125rem);
                     font-weight: 800;
                     cursor: pointer;
                     display: inline-flex;
@@ -988,7 +992,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     border: 1px solid var(--sp-border, #283654);
                     background: var(--sp-surface-1, #111A2E);
                     color: #F8FAFC;
-                    font-size: 0.92rem;
+                    font-size: var(--academy-detail, 1rem);
                     font-weight: 800;
                     cursor: pointer;
                 }
@@ -1006,6 +1010,12 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                     grid-template-columns: repeat(3, 1fr);
                     gap: 8px;
                     margin-bottom: 12px;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .ld-lab *, .ld-lab *::before, .ld-lab *::after {
+                        transition: none !important;
+                        animation: none !important;
+                    }
                 }
             ` }} />
 
@@ -1035,7 +1045,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                             </span>
                             <span className="ld-stat-pill">
                                 <Award size={14} color="#4ADE80" />
-                                Best {personalBestStreak}
+                                {scoreOwner ? 'Personal Best' : 'Device Best'} {personalBestStreak}
                             </span>
                         </>
                     ) : (
@@ -1111,7 +1121,7 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                         background: '#06101F',
                         border: '1px solid rgba(148, 163, 184, 0.28)',
                         color: '#94A3B8',
-                        fontSize: 12,
+                        fontSize: 'var(--academy-detail, 1rem)',
                         fontWeight: 700,
                     }}
                 >
@@ -1246,6 +1256,8 @@ export function LingoDecoderLab({ onComplete, soundEnabled = true }) {
                                     size="large"
                                     animate="none"
                                     fourColorDeck={prefs.fourColorDeck}
+                                    colorBlind={Boolean(prefs.colorBlindDeck)}
+                                    deckStyle={resolveAcademyDeckStyle(prefs)}
                                     cardBackUrl={arenaTheme?.cardBackUrl}
                                     highlighted={notationSubmitted && builtNotation === currentHand.target}
                                 />

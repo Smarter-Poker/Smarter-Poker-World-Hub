@@ -12,7 +12,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -28,25 +28,32 @@ function getSupabase() {
 }
 export default async function handler(req, res) {
     try {
-      withTiming(res);
-        // Rate limit write operations
-        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-            if (!applyRateLimit(req, res, LIMITS.write)) return;
+        withTiming(res);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Vary', 'Authorization');
+
+        if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
+            res.setHeader('Allow', 'GET, POST, DELETE');
+            return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
+
+        // Rate limit both read and write operations
+        if (!applyRateLimit(req, res, ['POST', 'DELETE'].includes(req.method) ? LIMITS.write : LIMITS.read)) return;
 
         // Auth check — JWT only (no x-user-id fallback — prevents IDOR)
         const authHeader = req.headers.authorization;
         let userId = null;
 
         if (authHeader?.startsWith('Bearer ')) {
-            const token = authHeader.substring(7);
-            // 2026-07-19 AUDIT FIX: previous code referenced an undeclared
-            // `error` variable here — every authenticated request threw a
-            // ReferenceError and the endpoint 500'd unconditionally.
-            const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
-            const user = authData?.user;
-            if (!authErr && user) userId = user.id;
+            const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+            if (authStatus === 503) {
+                return res.status(503).json({
+                    success: false,
+                    error: 'Authentication service is temporarily unavailable',
+                    retryable: true,
+                });
+            }
+            if (!authErr && authUser) userId = authUser.id;
         }
 
         if (!userId) {
@@ -55,8 +62,6 @@ export default async function handler(req, res) {
 
         // ●●● GET: Retrieve user's bookmarks ●●●●●●●●●●●●●●●●●●●●●●●●●●
         if (req.method === 'GET') {
-            res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
-            res.setHeader('Vary', 'Authorization');
             const { data: bookmarks, error } = await getSupabase()
                 .from('solution_bookmarks')
                 .select('id, spot_id, scenario_hash, notes, created_at')
@@ -77,6 +82,36 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, bookmarks: bookmarks || [] });
         }
 
+        // ●●● DELETE: Remove a bookmark directly ●●●●●●●●●●●●●●●●●●●●●
+        if (req.method === 'DELETE') {
+            const scenarioHash = sanitizeIdentifier(req.body?.scenarioHash || req.query?.scenarioHash, 256);
+            if (!scenarioHash) {
+                return res.status(400).json({ success: false, error: 'scenarioHash is required' });
+            }
+            const { data: deleted, error: deleteErr } = await getSupabase()
+                .from('solution_bookmarks')
+                .delete()
+                .eq('user_id', userId)
+                .eq('scenario_hash', scenarioHash)
+                .select('id');
+
+            if (deleteErr) {
+                console.warn('[BookmarkSolution] Delete error:', deleteErr);
+                return res.status(503).json({
+                    success: false,
+                    error: 'Bookmark removal failed. Please retry.',
+                    code: 'TRAINING_BOOKMARK_PERSISTENCE_UNAVAILABLE',
+                    retryable: true,
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                action: 'deleted',
+                deletedCount: Array.isArray(deleted) ? deleted.length : 0,
+            });
+        }
+
         // ●●● POST: Save or delete a bookmark ●●●●●●●●●●●●●●●●●●●●●●●●●
         if (req.method === 'POST') {
             // Body size guard — only accepts spotId, scenarioHash, action, notes
@@ -86,11 +121,14 @@ export default async function handler(req, res) {
             }
 
             const action = sanitizeParam(req.body?.action, 16);
-            const scenarioHash = sanitizeParam(req.body?.scenarioHash, 256);
-            const spotId = req.body?.spotId == null ? null : sanitizeParam(req.body.spotId, 180);
-            const notes = req.body?.notes == null
-                ? null
-                : String(req.body.notes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim().slice(0, 2000);
+            const scenarioHash = sanitizeIdentifier(req.body?.scenarioHash, 256);
+            const spotId = req.body?.spotId == null ? null : sanitizeIdentifier(req.body.spotId, 180);
+            const hasNotesField = Object.prototype.hasOwnProperty.call(req.body || {}, 'notes');
+            const notes = !hasNotesField
+                ? undefined
+                : req.body.notes == null
+                    ? null
+                    : String(req.body.notes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim().slice(0, 2000);
 
             if (!action || !scenarioHash) {
                 return res.status(400).json({ success: false, error: 'action and scenarioHash are required' });
@@ -117,8 +155,8 @@ export default async function handler(req, res) {
                 }
 
                 if (existing) {
-                    // Update notes if provided
-                    if (notes !== undefined) {
+                    // Only update notes when the caller explicitly passed a `notes` field
+                    if (hasNotesField && notes !== undefined) {
                         const { data: updated, error: updateError } = await getSupabase()
                           .from('solution_bookmarks')
                           .update({ notes })
@@ -191,7 +229,8 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: 'Invalid action' });
         }
 
-        return res.status(405).json({ success: false, error: 'GET or POST only' });
+        res.setHeader('Allow', 'GET, POST, DELETE');
+        return res.status(405).json({ success: false, error: 'Method not allowed' });
 
     } catch (err) {
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }

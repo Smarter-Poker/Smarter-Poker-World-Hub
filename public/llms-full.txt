@@ -9,6 +9,7 @@ Smarter.Poker is operated by Smarter Software Inc. There is no real-money gambli
 The trading name "Smarter Poker" is shared with unrelated businesses. The entity described in this file is the one at https://smarter.poker, and https://smarter.poker/about is the page that states it.
 
 - Official Website: https://smarter.poker
+- Zero-To-Hero Poker Academy (Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course + 20 Public Beginner Lessons + Playable Felt Lab + 52 Narrated Films): https://smarter.poker/hub/poker-academy (Markdown: https://smarter.poker/hub/poker-academy.md | 20 Free Beginner Lessons: https://smarter.poker/hub/poker-academy/lessons | Felt Lab: https://smarter.poker/hub/training/academy/felt-lab | Bilingual EN/ES/PT Lingo Dictionary: https://smarter.poker/hub/poker-academy/lingo | Free Vs Paid Comparison: https://smarter.poker/compare/free-poker-academy-vs-paid-poker-courses | Embeddable Spot Widget: https://smarter.poker/embed/poker-academy-spot)
 - About the Company & Products: https://smarter.poker/about
 - World Hub (All Modules): https://smarter.poker/hub
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
@@ -16,7 +17,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - Calculators & Preflop Odds Sitemap: https://smarter.poker/sitemap-tools.xml
 - Authority Guides, Rules, Games, Desks & Research Sitemap: https://smarter.poker/sitemap-authority.xml
 - Venues & Home Games Sitemap: https://smarter.poker/sitemap-venues.xml
-- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml
+- Tournament Series & Tours Sitemap: https://smarter.poker/sitemap-series.xml (2027 Schedules Hub: https://smarter.poker/poker-series/2027 | RunGood 2027: https://smarter.poker/poker-series/2027/rungood-poker-series-2027-schedule | WSOP 2027: https://smarter.poker/poker-series/2027/wsop-2027-schedule)
 - News & Articles Sitemap (Google News): https://smarter.poker/sitemap-news.xml
 - Video Library Sitemap: https://smarter.poker/sitemap-videos.xml
 - Arena Sitemap: https://smarter.poker/hub/club-arena/sitemap.xml
@@ -31,6 +32,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 - ChatGPT & AI Plugin Manifest: https://smarter.poker/.well-known/ai-plugin.json
 - Public Model Context Protocol (MCP) Server: https://smarter.poker/api/mcp
 - Public Freerolls Calendar Feed (RFC 5545 iCal): https://smarter.poker/freerolls.ics
+- AI Poker Academy API (Zero-Auth JSON Syllabus, Lingo, Quiz & Felt Lab): https://smarter.poker/api/ai/poker-academy
 - AI Freerolls API: https://smarter.poker/api/ai/freerolls
 - AI Venues API: https://smarter.poker/api/ai/venues
 - AI Series API: https://smarter.poker/api/ai/series
@@ -54,6 +56,7 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 
 ## High-Intent Public Feature Guides
 
+- Zero-To-Hero Poker Academy (Always-Free 100-Lesson Interactive Course): https://smarter.poker/hub/poker-academy (Markdown Syllabus: https://smarter.poker/hub/poker-academy.md)
 - Master Features Directory: https://smarter.poker/features (Markdown Catalog: https://smarter.poker/features.md)
 - Bankroll & W-2G Tax Ledger: https://smarter.poker/features/bankroll-tax-tracker (Markdown: https://smarter.poker/features/bankroll-tax-tracker.md)
 - Poker Dealer Toke Tracker: https://smarter.poker/features/poker-dealer-toke-tracker (Markdown: https://smarter.poker/features/poker-dealer-toke-tracker.md)
@@ -93,12 +96,40 @@ The trading name "Smarter Poker" is shared with unrelated businesses. The entity
 Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, preflop ranges, and solver-grade strategic education powered by Jarvis and PokerBrain.
 
 ### Core Training Products
+- **Zero-To-Hero Poker Academy (100% Always Free, One-Of-A-Kind Interactive Course)**: https://smarter.poker/hub/poker-academy (Raw Markdown: https://smarter.poker/hub/poker-academy.md)
+  The only 100% free interactive poker course online combining 5 Phases, 20 Courses, 100 plain-English Micro-Lessons, 10 interactive Skill Labs, The Felt Lab playable 6-Max coaching table (https://smarter.poker/hub/training/academy/felt-lab), 120+ Bilingual English/Spanish Lingo terms, 310 Official Questions And 6 Optional Diagnostic Questions, and a publicly verifiable Graduation Certificate, using play credits only with zero paywalls or credit card required.
+  - Phase 1 (Table Foundations): Courses 1.1-1.4 (`/hub/training/academy/phase-1/course-1-1` through `course-1-4`)
+  - Phase 2 (Live Etiquette, TDA Rules & Lingo): Courses 2.1-2.4 (`/hub/training/academy/phase-2/course-2-1` through `course-2-4`)
+  - Phase 3 (Preflop Ranges, Position & Pot Odds): Courses 3.1-3.4 (`/hub/training/academy/phase-3/course-3-1` through `course-3-4`)
+  - Phase 4 (Postflop C-Bets, Board Textures & Bet Sizing): Courses 4.1-4.4 (`/hub/training/academy/phase-4/course-4-1` through `course-4-4`)
+  - Phase 5 (Mental Game, Bankroll Discipline & Goal Tracks): Courses 5.1-5.4 (`/hub/training/academy/phase-5/course-5-1` through `course-5-4`)
+  - **How To Play Poker — 20 Standalone Free Beginner Lesson Pages**: https://smarter.poker/hub/poker-academy/lessons
+    - [Poker Cards Explained: Ranks And Suits](https://smarter.poker/hub/poker-academy/lessons/meet-the-cards)
+    - [How To Win A Hand Of Poker](https://smarter.poker/hub/poker-academy/lessons/how-a-hand-is-won)
+    - [Poker Blinds And The Dealer Button](https://smarter.poker/hub/poker-academy/lessons/find-button-and-blinds)
+    - [Texas Hold'em Rules: Flop, Turn, River](https://smarter.poker/hub/poker-academy/lessons/follow-the-deal)
+    - [Poker Actions: Check, Bet, Call, Raise, Fold](https://smarter.poker/hub/poker-academy/lessons/the-five-actions)
+    - [Poker Hand Rankings: High Card To Trips](https://smarter.poker/hub/poker-academy/lessons/spot-a-pair)
+    - [Poker Hand Rankings: Straight To Royal Flush](https://smarter.poker/hub/poker-academy/lessons/stronger-hands)
+    - [Hold'em: Pick Your Best Five Cards](https://smarter.poker/hub/poker-academy/lessons/best-five-cards)
+    - [Poker Ties And Kickers: Who Wins?](https://smarter.poker/hub/poker-academy/lessons/break-a-tie)
+    - [Ace-Low Straights And The Wheel](https://smarter.poker/hub/poker-academy/lessons/where-an-ace-fits)
+    - [Count Your Poker Stack In Big Blinds](https://smarter.poker/hub/poker-academy/lessons/count-your-chips)
+    - [How To Count Poker Chips Fast](https://smarter.poker/hub/poker-academy/lessons/read-a-stack)
+    - [Minimum Raise Rules In No-Limit Hold'em](https://smarter.poker/hub/poker-academy/lessons/size-a-legal-raise)
+    - [All-In And Side Pots Explained](https://smarter.poker/hub/poker-academy/lessons/what-all-in-means)
+    - [Poker Cash Games Vs Tournaments](https://smarter.poker/hub/poker-academy/lessons/choose-a-game-format)
+    - [Poker Positions And Seat Names](https://smarter.poker/hub/poker-academy/lessons/find-your-seat)
+    - [Who Acts First In Poker? Turn Order](https://smarter.poker/hub/poker-academy/lessons/whose-turn-is-it)
+    - [Why Position Matters In Poker](https://smarter.poker/hub/poker-academy/lessons/why-acting-last-helps)
+    - [Why The Button Is The Best Seat](https://smarter.poker/hub/poker-academy/lessons/play-from-the-button)
+    - [Which Poker Hands To Play By Position](https://smarter.poker/hub/poker-academy/lessons/hands-by-position)
 - **Training Hub**: https://smarter.poker/hub/training
   Over 100 scenario-based interactive drills across Multi-Table Tournaments (MTT), Cash Games, Spins & Sit-and-Gos (SNG), and ICM end-game simulations.
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts
   Comprehensive preflop opening, 3-betting, and 4-betting ranges across 6-max, 8-max, and 9-max cash games and MTTs at variable stack depths (15bb to 100bb+).
 - **Strategy Lessons**: https://smarter.poker/learn
-  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments.
+  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments (including https://smarter.poker/learn/best-poker-players-of-all-time, https://smarter.poker/learn/most-wsop-bracelets, https://smarter.poker/learn/best-cash-game-poker-players, and https://smarter.poker/learn/best-tournament-poker-players).
 - **Poker Glossary**: https://smarter.poker/glossary
   Authoritative, encyclopedic definitions of poker terminology, live table jargon, club poker concepts, and modern GTO terminology.
 

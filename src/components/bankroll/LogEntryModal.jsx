@@ -344,10 +344,13 @@ function LogEntryModal({ userId, locations, trips, editEntry, defaultCategory, d
     if (defaultPrefillData) {
       setFormData((prev) => ({
         ...prev,
+        poker_venue_id: prev.poker_venue_id || defaultPrefillData.poker_venue_id || null,
         location_name: prev.location_name || defaultPrefillData.vendor || '',
         gross_in: prev.gross_in || (defaultPrefillData.amount != null ? String(defaultPrefillData.amount) : ''),
         buy_in_amount: prev.buy_in_amount || (defaultPrefillData.amount != null ? String(defaultPrefillData.amount) : ''),
         notes: prev.notes || defaultPrefillData.description || '',
+        game_type: prev.game_type || defaultPrefillData.game_type || '',
+        stakes: prev.stakes || defaultPrefillData.stakes || '',
       }));
     }
   }, [defaultCategory, defaultPrefillData, isEditMode, live]);

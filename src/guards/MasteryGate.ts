@@ -89,7 +89,11 @@ export class MasteryGate {
     private readonly userMasteryState: Map<string, UserMasteryState>;
 
     constructor(options: { secretKey?: string } = {}) {
-        this.secretKey = options.secretKey || process.env.MASTERY_SEAL_SECRET || 'gto-mastery-gate-sovereign-2026';
+        // No built-in fallback: a signing key that ships in the source signs
+        // nothing. Unset means this gate cannot be constructed.
+        const secretKey = options.secretKey || process.env.MASTERY_SEAL_SECRET;
+        if (!secretKey) throw new Error('MASTERY_SEAL_SECRET is not configured');
+        this.secretKey = secretKey;
         this.tokenCache = new Map();
         this.userMasteryState = new Map();
 
@@ -260,7 +264,13 @@ export class MasteryGate {
             const [payloadBase64, signature] = token.split('.');
             if (!payloadBase64 || !signature) return { valid: false, status: 'DENIED_INVALID_TOKEN' };
 
-            if (signature !== this.signPayload(payloadBase64)) return { valid: false, status: 'DENIED_INVALID_TOKEN' };
+            // Constant time: a `!==` on the signature tells a forger how many
+            // leading characters of a guess were right.
+            const presented = Buffer.from(signature);
+            const expected = Buffer.from(this.signPayload(payloadBase64));
+            if (presented.length !== expected.length || !crypto.timingSafeEqual(presented, expected)) {
+                return { valid: false, status: 'DENIED_INVALID_TOKEN' };
+            }
 
             const payload: MasteryTokenPayload = JSON.parse(Buffer.from(payloadBase64, 'base64url').toString());
             if (Date.now() > payload.expiresAt) return { valid: false, status: 'DENIED_TOKEN_EXPIRED' };

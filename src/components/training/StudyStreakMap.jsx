@@ -49,22 +49,27 @@ export default function StudyStreakMap({ sessionHistory = [] }) {
             gridDays.push({ date: d, count });
         }
 
-        // Streak calc (working backwards from today)
-        for (let i = gridDays.length - 1; i >= 0; i--) {
+        // Compute best streak across the full grid window
+        for (let i = 0; i < gridDays.length; i++) {
             if (gridDays[i].count > 0) {
                 tempStreak++;
-                if (i === gridDays.length - 1 || currentS > 0) currentS = tempStreak;
                 if (tempStreak > bestS) bestS = tempStreak;
             } else {
-                if (i === gridDays.length - 1) {
-                    // Today is 0, check yesterday. If yesterday is 0, current streak is 0.
-                    if (gridDays.length > 1 && gridDays[gridDays.length - 2].count === 0) {
-                        currentS = 0;
-                    } else if (gridDays.length > 1 && gridDays[gridDays.length - 2].count > 0) {
-                        currentS = tempStreak; // Streak is alive if played yesterday
-                    }
-                }
                 tempStreak = 0;
+            }
+        }
+
+        // Compute active streak in its own backward loop starting at today if active,
+        // otherwise yesterday (so yesterday-active streaks stay alive) and breaking on the first 0-count day
+        const lastIdx = gridDays.length - 1;
+        if (lastIdx >= 0) {
+            const startIdx = gridDays[lastIdx].count > 0 ? lastIdx : lastIdx - 1;
+            for (let i = startIdx; i >= 0; i--) {
+                if (gridDays[i].count > 0) {
+                    currentS++;
+                } else {
+                    break;
+                }
             }
         }
 

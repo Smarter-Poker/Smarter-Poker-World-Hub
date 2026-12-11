@@ -8,6 +8,7 @@ export default function handler(req, res) {
 
   try {
     const avatars = getAll();
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
     res.status(200).json(avatars);
   } catch (error) {
     console.error('[Avatar API] Error fetching library:', error);

@@ -17,6 +17,7 @@
  * ===========================================================================
  */
 
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
 import styles from './AcademyCourse.module.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -63,6 +64,7 @@ import {
 } from '../../../lib/academy/studyNotesSync';
 import {
   getSuitPalette,
+  resolveAcademyDeckStyle,
   useAcademyPrefs,
 } from '../../../lib/academy/academyPrefs';
 import {
@@ -91,6 +93,7 @@ import {
   TOP_FIVE_TDA,
   TRICKY_SHOWDOWNS,
 } from './cheatSheetData';
+import { cardAccessibleName } from './cardAccessibleName.mjs';
 
 export { computeExactHoldemEquity, resolveShowdown };
 // Duplicate-card prevention (`isUsedElsewhere`) is enforced inside lazy CheatSheetEquityTab.jsx.
@@ -159,27 +162,37 @@ const DEFAULT_HOME_GAME_PRINT_CONFIG = Object.freeze({
   colorUpNote: 'Color up 25 chips after Level 4 during a 10-minute break.',
 });
 
-function SuitAwareHand({ text, fourColor }) {
+function SuitAwareHand({ text, fourColor, colorBlind = false }) {
   const tokens = String(text || '').split(/\s+/).filter(Boolean);
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 5, fontVariantNumeric: 'tabular-nums', fontSize: 12, fontWeight: 800 }}>
       {tokens.map((tok, idx) => {
         const suitChar = tok.slice(-1);
         const rankPart = tok.slice(0, -1);
-        const palette = getSuitPalette(suitChar, fourColor, false);
+        const palette = getSuitPalette(suitChar, fourColor, false, colorBlind);
         return (
           <span
             key={`${tok}-${idx}`}
+            role="img"
+            aria-label={cardAccessibleName(tok)}
             style={{
               padding: '1px 5px',
               borderRadius: 4,
               background: palette.bg,
               border: `1px solid ${palette.border}`,
               color: palette.fg,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
             }}
           >
-            {rankPart}
-            {palette.symbol}
+            <span aria-hidden="true">
+              {rankPart}
+              {palette.symbol}
+            </span>
+            {colorBlind && palette.badge && (
+              <span aria-hidden="true" style={{ fontSize: 12, fontWeight: 900 }}>[{palette.badge}]</span>
+            )}
           </span>
         );
       })}
@@ -356,6 +369,13 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
     if (!isOpen) return undefined;
     previousFocusRef.current =
       typeof document !== 'undefined' ? document.activeElement : null;
+    const prevBodyOverflow =
+      typeof document !== 'undefined' && document.body
+        ? document.body.style.overflow
+        : '';
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.style.overflow = 'hidden';
+    }
     let rafId = null;
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       rafId = window.requestAnimationFrame(() => {
@@ -365,6 +385,9 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
       dialogRef.current?.focus?.({ preventScroll: true });
     }
     return () => {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.style.overflow = prevBodyOverflow;
+      }
       if (rafId !== null && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
         window.cancelAnimationFrame(rafId);
       }
@@ -485,6 +508,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
       } catch {}
     }
     persistAcademyStudyNotes({
+      deletedBookmarkIds: [id],
       bookmarks: next,
       notes: lessonNotes,
       authedFetchFn: authedFetch,
@@ -502,6 +526,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
       } catch {}
     }
     persistAcademyStudyNotes({
+      deletedNoteIds: [id],
       bookmarks,
       notes: next,
       authedFetchFn: authedFetch,
@@ -673,7 +698,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
 
   const drawerNode = (
     <div
-      className="sp-cheat-sheet-backdrop"
+      className={`sp-cheat-sheet-backdrop ${WORLD_COPY_SCOPE_CLASS}`}
       role="presentation"
       style={{
         position: 'fixed',
@@ -917,7 +942,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                   {lessonNotes.slice(0, 8).map((note) => (
                     <div key={`ps-note-${note.id}`} style={{ borderBottom: '1px dotted #CBD5E1', paddingBottom: 4 }}>
                       <strong>{note.headline || 'Academy Lesson'}</strong>
-                      <div>{note.text}</div>
+                      <div data-user-content="true">{note.text}</div>
                     </div>
                   ))}
                 </div>
@@ -999,33 +1024,56 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookMarked size={18} color="#00D4FF" aria-hidden="true" />
-            <strong id="cheat-sheet-drawer-title" style={{ fontSize: 16 }}>
+            <h2 id="cheat-sheet-drawer-title" style={{ margin: 0, fontSize: 16, fontWeight: 800, lineHeight: 1.3 }}>
               Pocket Cheat Sheet
-            </strong>
+            </h2>
           </div>
-          <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <div className="sp-no-print" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }} data-deck-style={resolveAcademyDeckStyle(prefs)}>
             <button
               type="button"
-              aria-pressed={prefs.fourColorDeck}
-              onClick={() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck })}
+              aria-pressed={Boolean(prefs.fourColorDeck && !prefs.colorBlindDeck)}
+              onClick={() => updatePrefs({ fourColorDeck: !prefs.fourColorDeck, colorBlindDeck: false })}
               title="Toggle 4-Color Suit Deck (Blue Diamonds, Green Clubs)"
               style={{
                 minHeight: 44,
                 padding: '0 10px',
                 borderRadius: 6,
-                border: prefs.fourColorDeck
+                border: prefs.fourColorDeck && !prefs.colorBlindDeck
                   ? '1px solid #4ADE80'
                   : '1px solid rgba(148, 163, 184, 0.28)',
-                background: prefs.fourColorDeck
+                background: prefs.fourColorDeck && !prefs.colorBlindDeck
                   ? 'rgba(74, 222, 128, 0.14)'
                   : 'rgba(255,255,255,0.04)',
-                color: prefs.fourColorDeck ? '#86EFAC' : '#CBD5E1',
+                color: prefs.fourColorDeck && !prefs.colorBlindDeck ? '#86EFAC' : '#CBD5E1',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              {prefs.fourColorDeck ? '4-Color Deck: On' : '4-Color Deck'}
+              {prefs.fourColorDeck && !prefs.colorBlindDeck ? '4-Color Deck: On' : '4-Color Deck'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={Boolean(prefs.colorBlindDeck)}
+              onClick={() => updatePrefs({ colorBlindDeck: !prefs.colorBlindDeck })}
+              title="Toggle Color-Blind Safe Suit Badges ([S], [H], [D], [C])"
+              style={{
+                minHeight: 44,
+                padding: '0 10px',
+                borderRadius: 6,
+                border: prefs.colorBlindDeck
+                  ? '1px solid #00D4FF'
+                  : '1px solid rgba(148, 163, 184, 0.28)',
+                background: prefs.colorBlindDeck
+                  ? 'rgba(0, 212, 255, 0.14)'
+                  : 'rgba(255,255,255,0.04)',
+                color: prefs.colorBlindDeck ? '#00D4FF' : '#CBD5E1',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {prefs.colorBlindDeck ? 'CVD Safe: On' : 'CVD Safe'}
             </button>
             <button
               type="button"
@@ -1041,6 +1089,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 6,
                 cursor: 'pointer',
               }}
@@ -1048,11 +1097,32 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
               <Printer size={14} aria-hidden="true" />
               <span>Print Pocket Cheat Card</span>
             </button>
+            <Link
+              href="/hub/training/academy/first-session-card"
+              style={{
+                minHeight: 44,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: '1px solid rgba(0, 212, 255, 0.35)',
+                background: 'rgba(0, 212, 255, 0.12)',
+                color: '#BAE6FD',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                textDecoration: 'none',
+              }}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span>Print Your First Session Card</span>
+            </Link>
             <button
               type="button"
               onClick={handlePrintPersonalStudyPacket}
               style={{
-                minHeight: 40,
+                minHeight: 44,
                 padding: '0 12px',
                 borderRadius: 6,
                 border: '1px solid rgba(74, 222, 128, 0.38)',
@@ -1199,8 +1269,8 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                         title={meta?.label || code.toUpperCase()}
                         onClick={() => handleSelectLingoLang(code)}
                         style={{
-                          minWidth: 38,
-                          minHeight: 32,
+                          minWidth: 44,
+                          minHeight: 44,
                           padding: '0 9px',
                           borderRadius: 5,
                           border: active
@@ -1297,7 +1367,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                           </span>
                         )}
                       </div>
-                      <SuitAwareHand text={h.example} fourColor={prefs.fourColorDeck} />
+                      <SuitAwareHand text={h.example} fourColor={prefs.fourColorDeck} colorBlind={Boolean(prefs.colorBlindDeck)} />
                     </div>
                     {isHidden ? (
                       <div style={{ marginTop: 6 }}>
@@ -1338,11 +1408,19 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
           )}
 
           {tab === 'showdown' && (
-            <CheatSheetEquityTab mode="showdown" fourColorDeck={prefs.fourColorDeck} />
+            <CheatSheetEquityTab
+              mode="showdown"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={Boolean(prefs.colorBlindDeck)}
+            />
           )}
 
           {tab === 'equity' && (
-            <CheatSheetEquityTab mode="equity" fourColorDeck={prefs.fourColorDeck} />
+            <CheatSheetEquityTab
+              mode="equity"
+              fourColorDeck={prefs.fourColorDeck}
+              colorBlindDeck={Boolean(prefs.colorBlindDeck)}
+            />
           )}
 
           {tab === 'positions' && (
@@ -1480,78 +1558,80 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                 <h3 style={{ margin: '0 0 8px', fontSize: 14, color: '#38BDF8' }}>
                   Outs &amp; Rule Of 4 And 2 Vs. Exact Odds
                 </h3>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.2)', textAlign: 'left', color: '#94A3B8' }}>
-                      <th style={{ padding: '6px 4px' }}>Draw</th>
-                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Outs</th>
-                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Flop (X4 / Exact)</th>
-                      <th style={{ padding: '6px 4px', textAlign: 'right' }}>Turn (X2 / Exact)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {OUTS_ROWS.map((r) => {
-                      const flopKey = `outs-flop-${r.draw}`;
-                      const turnKey = `outs-turn-${r.draw}`;
-                      const hideFlop = quizMode && !revealedKeys.has(flopKey);
-                      const hideTurn = quizMode && !revealedKeys.has(turnKey);
-                      return (
-                        <tr key={r.draw} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
-                          <td style={{ padding: '7px 4px' }}>{r.draw}</td>
-                          <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700 }}>{r.outs}</td>
-                          <td style={{ padding: '7px 4px', textAlign: 'right', color: '#00D4FF' }}>
-                            {hideFlop ? (
-                              <button
-                                type="button"
-                                onClick={() => handleRevealAnswer(flopKey)}
-                                aria-label={`Reveal flop hit percentage for ${r.draw}`}
-                                style={{
-                                  minHeight: 44,
-                                  padding: '3px 8px',
-                                  borderRadius: 6,
-                                  border: '1px solid rgba(0, 212, 255, 0.35)',
-                                  background: '#06101F',
-                                  color: '#BAE6FD',
-                                  fontSize: 12,
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                Tap To Reveal
-                              </button>
-                            ) : (
-                              `${r.outs * 4}% / ${pct(hitByRiver(r.outs), 1)}`
-                            )}
-                          </td>
-                          <td style={{ padding: '7px 4px', textAlign: 'right', color: '#CBD5E1' }}>
-                            {hideTurn ? (
-                              <button
-                                type="button"
-                                onClick={() => handleRevealAnswer(turnKey)}
-                                aria-label={`Reveal turn hit percentage for ${r.draw}`}
-                                style={{
-                                  minHeight: 44,
-                                  padding: '3px 8px',
-                                  borderRadius: 6,
-                                  border: '1px solid rgba(0, 212, 255, 0.35)',
-                                  background: '#06101F',
-                                  color: '#BAE6FD',
-                                  fontSize: 12,
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                Tap To Reveal
-                              </button>
-                            ) : (
-                              `${r.outs * 2}% / ${pct(hitOnRiver(r.outs), 1)}`
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                  <table style={{ width: '100%', minWidth: 340, borderCollapse: 'collapse', fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid rgba(148,163,184,0.2)', textAlign: 'left', color: '#94A3B8' }}>
+                        <th style={{ padding: '6px 4px' }}>Draw</th>
+                        <th style={{ padding: '6px 4px', textAlign: 'right' }}>Outs</th>
+                        <th style={{ padding: '6px 4px', textAlign: 'right' }}>Flop (X4 / Exact)</th>
+                        <th style={{ padding: '6px 4px', textAlign: 'right' }}>Turn (X2 / Exact)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {OUTS_ROWS.map((r) => {
+                        const flopKey = `outs-flop-${r.draw}`;
+                        const turnKey = `outs-turn-${r.draw}`;
+                        const hideFlop = quizMode && !revealedKeys.has(flopKey);
+                        const hideTurn = quizMode && !revealedKeys.has(turnKey);
+                        return (
+                          <tr key={r.draw} style={{ borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                            <td style={{ padding: '7px 4px' }}>{r.draw}</td>
+                            <td style={{ padding: '7px 4px', textAlign: 'right', fontWeight: 700 }}>{r.outs}</td>
+                            <td style={{ padding: '7px 4px', textAlign: 'right', color: '#00D4FF' }}>
+                              {hideFlop ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevealAnswer(flopKey)}
+                                  aria-label={`Reveal flop hit percentage for ${r.draw}`}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: '3px 8px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(0, 212, 255, 0.35)',
+                                    background: '#06101F',
+                                    color: '#BAE6FD',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Tap To Reveal
+                                </button>
+                              ) : (
+                                `${r.outs * 4}% / ${pct(hitByRiver(r.outs), 1)}`
+                              )}
+                            </td>
+                            <td style={{ padding: '7px 4px', textAlign: 'right', color: '#CBD5E1' }}>
+                              {hideTurn ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevealAnswer(turnKey)}
+                                  aria-label={`Reveal turn hit percentage for ${r.draw}`}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: '3px 8px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(0, 212, 255, 0.35)',
+                                    background: '#06101F',
+                                    color: '#BAE6FD',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Tap To Reveal
+                                </button>
+                              ) : (
+                                `${r.outs * 2}% / ${pct(hitOnRiver(r.outs), 1)}`
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -1827,7 +1907,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                               <span>Delete</span>
                             </button>
                           </div>
-                          <div style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{note.text}</div>
+                          <div data-user-content="true" style={{ fontSize: 13, color: '#E2E8F0', lineHeight: 1.55 }}>{note.text}</div>
                         </div>
                       ))}
                     </div>
@@ -1869,7 +1949,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                         background: '#040D18',
                         border: '1px solid rgba(0, 212, 255, 0.35)',
                         color: '#F8FAFC',
-                        fontSize: 13,
+                        fontSize: 16,
                         fontWeight: 700,
                       }}
                     >
@@ -1896,7 +1976,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                         background: '#040D18',
                         border: '1px solid rgba(56, 189, 248, 0.35)',
                         color: '#F8FAFC',
-                        fontSize: 13,
+                        fontSize: 16,
                         fontWeight: 700,
                       }}
                     >
@@ -2020,7 +2100,7 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
                       <strong style={{ color: '#F8FAFC' }}>
                         #{h.rank} {h.name}
                       </strong>
-                      <SuitAwareHand text={h.example} fourColor={prefs.fourColorDeck} />
+                      <SuitAwareHand text={h.example} fourColor={prefs.fourColorDeck} colorBlind={Boolean(prefs.colorBlindDeck)} />
                     </div>
                   ))}
                 </div>
@@ -2074,7 +2154,11 @@ export default function CheatSheetDrawer({ isOpen, onClose, progress = null }) {
               </div>
 
               {/* Lazy-Loaded 3-Player Side-Pot Splitter */}
-              <CheatSheetEquityTab mode="sidepot" fourColorDeck={prefs.fourColorDeck} />
+              <CheatSheetEquityTab
+                mode="sidepot"
+                fourColorDeck={prefs.fourColorDeck}
+                colorBlindDeck={Boolean(prefs.colorBlindDeck)}
+              />
 
               {/* Contextual Home Games Ecosystem Bridge */}
               <div

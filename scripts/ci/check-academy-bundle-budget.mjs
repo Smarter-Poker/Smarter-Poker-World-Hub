@@ -43,11 +43,56 @@ const pages = manifest.pages || {};
 const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 
 // Protective raw JS byte budgets (page-specific chunks excluding shared /_app)
+// 2026-12-09: the course reader rose to 314 KB, the Felt Lab to 256 KB and the
+// certificate page to 281 KB with the lesson registry (every Academy page now
+// resolves lessons by topic), the Spanish course toggle and interface text,
+// the course test-out and the per-lesson practice tools. The Felt Lab was
+// first cut back by 22 KB (the phase practice hands and Academy device
+// preferences now load only when a practice session opens), and the
+// ceilings were raised by the measured remainder plus about 5 KB, not more.
+// 2026-12-10: the course reader rose to 347 KB with an interactive activity
+// on every teaching page (the generator, its hand evaluator and the activity
+// component, all needed offline) and the shared lesson video player. The
+// authored activity library was moved out of the bundle first (it had taken
+// the page to 1,062 KB; each lesson's activities now load as a small JSON
+// file). The exam page rose to 317 KB with server-issued attempts and the
+// language-switch guard, and the certificate page to 286 KB through the shared
+// Academy chunk. Ceilings were raised by the measured remainder plus about
+// 5 KB, as before.
+// 2026-12-11: the course reader rose to 354.3 KB with the read-along marks,
+// the Text Size setting, card names that say where each card sits and Ask
+// About This Page. Ask About This Page, the read-along highlighter and the
+// next-page prefetch were moved out of the first load first (352.4 KB
+// measured after), so the ceiling rises by that 0.4 KB plus about 3 KB.
+// 2026-12-11 (PR #3900): the fourteen re-made Course 1 clips add about 2 KB to
+// the course page (352.3 KB measured on their own): their transcripts, which must equal their
+// captions, are about 1.7 KB longer than the old ones in lessonVideos.json and
+// academyBonusVideos.json, which the inline video button bundles, plus the
+// English-only caption list. Together with the change above they stay inside
+// the 356 KB ceiling.
+// 2026-12-11 (PR #3937): every Course 1 clip is now rendered in-house, so each
+// of the 68 clips carries its render's cache revision (clipRevisions.mjs, about
+// 2.5 KB) and the English-only caption list names 43 clips. The course page
+// measured 358.6 KB and the exam page 322.3 KB (0.3 KB over) in CI; the
+// ceilings rise to the measurement plus about 1.5 KB.
+// 2026-12-11 (PR #3935): the course reader fell from 355.9 KB to 306.3 KB,
+// both measured by this check in CI that day (355.9 KB on the pull requests
+// #3912 and #3923 before this change, 306.3 KB on #3935 with it). The page
+// activities (the activity component, the generator with its hand evaluator
+// and the activity index) and the glossary highlighter now load after the page
+// instead of with it; the offline chapter manifest still lists their chunks.
+// #3937 (above) adds about 2.7 KB to this page, so with both the page is
+// about 309 KB. The ceiling is lowered from 360 KB to 314 KB, that size plus
+// about 4 KB, so the saving cannot be spent without this check failing.
 const ROUTE_BUDGETS_KB = [
   { route: '/hub/training/academy', maxPageOnlyKb: 420 },
-  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 300 },
-  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 250 },
-  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 345 },
+  { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 314 },
+  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
+  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 324 },
+  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 291 },
+  { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
+  { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];
 
 let failed = false;

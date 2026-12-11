@@ -45,11 +45,23 @@ function mulberry32(seed) {
 
 // ●● Card Utilities ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
+/** Normalize a card string (e.g., "as" or "KH") into canonical rank+suit ("As", "Kh") */
+export function normalizeCard(card) {
+    if (typeof card !== 'string') return null;
+    const trimmed = card.trim();
+    if (trimmed.length < 2) return null;
+    const rank = trimmed[0].toUpperCase();
+    const suit = trimmed[1].toLowerCase();
+    if (!RANK_VALUES[rank] || !SUITS.includes(suit)) return null;
+    return `${rank}${suit}`;
+}
+
 /** Parse a card string into { rank, suit, value } */
 export function parseCard(card) {
-    if (!card || card.length < 2) return null;
-    const rank = card[0];
-    const suit = card[1];
+    const normalized = normalizeCard(card);
+    if (!normalized) return null;
+    const rank = normalized[0];
+    const suit = normalized[1];
     return {
         rank,
         suit,
@@ -103,7 +115,9 @@ export class DeckEngine {
     constructor(options = {}) {
         this.seed = options.seed || Date.now();
         this.rng = mulberry32(this.seed);
-        this.deadCards = new Set((options.deadCards || []).map(c => c.toUpperCase ? c : c));
+        this.deadCards = new Set(
+            (options.deadCards || []).map(normalizeCard).filter(Boolean)
+        );
         this.dealt = [];
         this.deck = this._buildDeck();
         this._shuffle();
@@ -177,8 +191,14 @@ export class DeckEngine {
 
     /** Add dead cards and rebuild deck while preserving already-dealt cards as dead */
     addDeadCards(cards) {
-        for (const c of cards || []) this.deadCards.add(c);
-        for (const dealtCard of this.dealt || []) this.deadCards.add(dealtCard);
+        for (const c of cards || []) {
+            const norm = normalizeCard(c);
+            if (norm) this.deadCards.add(norm);
+        }
+        for (const dealtCard of this.dealt || []) {
+            const norm = normalizeCard(dealtCard);
+            if (norm) this.deadCards.add(norm);
+        }
         this.deck = this._buildDeck();
         this._shuffle();
     }

@@ -10,8 +10,7 @@
  */
 
 import React from 'react';
-import BankrollImageHeader from '../../../src/components/bankroll/BankrollImageHeader';
-import AcademyCourseNav from '../../../src/components/training/academy/AcademyCourseNav';
+import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import styles from '../../../src/components/training/academy/AcademyRoadmaps.module.css';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -58,13 +57,6 @@ export async function getStaticProps({ params }) {
 }
 
 export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) {
-  const trackArtwork = {
-    'beginner-to-beating-1-3-live': 'training-category-cash',
-    '1-3-regular-to-2-5-and-5-10-pro': 'training-category-advanced',
-    'weekend-mtt-player-to-circuit-grinder': 'training-category-mtt',
-    'nlh-player-to-pot-limit-omaha-specialist': 'training-hand-comparison',
-    'home-game-host-to-club-commander-director': 'training-table-wizard',
-  };
   const canonicalPath = roadmapPath(roadmap.slug);
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
 
@@ -123,11 +115,18 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
     },
   ];
 
+  const roadmapMetaDesc = (() => {
+    const base = String(roadmap.summary || '').trim();
+    if (base.length >= 115) return base;
+    const combined = `${base} Follow free GTO drills, bankroll milestones, and Poker Academy lessons on Smarter.Poker.`;
+    return combined.length <= 160 ? combined : `${combined.slice(0, 157).replace(/\s+\S*$/, '')}...`;
+  })();
+
   return (
     <div className={`smarterdesign ${styles.page}`}>
       <SEOHead
         title={roadmap.title}
-        description={roadmap.summary}
+        description={roadmapMetaDesc}
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />
@@ -135,10 +134,9 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
       <UniversalHeader pageDepth={3} />
 
       <main className={styles.main}>
-        <AcademyCourseNav current="roadmaps" compact />
-        <div className={styles.links}><Link className="sd-button" href={ROADMAPS_BASE_PATH}>All Roadmaps</Link></div>
-        <BankrollImageHeader art={trackArtwork[roadmap.slug]} title={roadmap.name}
+        <AcademyShellHeader activeTab="study" pageTitle={roadmap.name}
           helpContent={<p>Open A Milestone To See The Actions For That Stage. You Can Revisit Earlier Stages At Any Time.</p>} />
+        <div className={styles.links}><Link className="sd-button" href={ROADMAPS_BASE_PATH}>All Roadmaps</Link></div>
         <section>
           <p>{roadmap.duration} · {roadmap.startingPoint}</p>
           <p>{roadmap.summary}</p>

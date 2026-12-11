@@ -12,6 +12,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { assertPreviewUrl, fetchPreviewPage } from '../../../src/lib/security/linkPreviewFetch.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -28,8 +29,7 @@ function getSupabase() {
 const previewCache = new Map();
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-// Max concurrent fetches to prevent abuse
-const MAX_CONTENT_LENGTH = 500 * 1024; // 500KB max HTML to parse
+const FETCH_TIMEOUT_MS = 5000; // one deadline across every hop and the body
 
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
@@ -38,7 +38,7 @@ export default async function handler(req, res) {
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-    const { url } = req.body;
+    const { url } = req.body || {};
 
     if (!url || typeof url !== 'string') {
         return res.status(400).json({ success: false, error: 'URL is required' });
@@ -62,20 +62,17 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
     if (authErr || !authData?.user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
-    // Block internal/private IPs — hardened SSRF protection
-    const hostname = parsedUrl.hostname.toLowerCase();
-    const isPrivate =
-        hostname === 'localhost' ||
-        hostname === '0.0.0.0' ||
-        hostname === '::1' ||
-        hostname === '127.0.0.1' ||
-        hostname.startsWith('169.254.') ||  // AWS/GCP metadata service — critical SSRF vector
-        hostname.startsWith('192.168.') ||
-        hostname.startsWith('10.') ||
-        // 172.16.0.0/12 only (172.16–172.31), not all of 172.x.x.x
-        /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
-    if (isPrivate) {
-        return res.status(400).json({ success: false, error: 'Private URLs not allowed' });
+    // SSRF (security review F6.6 follow-up, 2026-12-09). This route used to
+    // judge the URL on the TEXT of its host (no DNS, no IPv6, no IPv4-mapped
+    // or decimal spellings) and re-checked redirects the same way, so a
+    // public name resolving to 10/8 or the metadata address, or a redirect to
+    // one, was fetched. It now goes through the same guard as
+    // /api/link-preview: shape check, DNS-resolved address check on the first
+    // URL and on every redirect hop, a hop limit, one deadline, an HTML-only
+    // answer and a byte cap. "Could not tell" is refused.
+    const allowed = await assertPreviewUrl(url);
+    if (!allowed) {
+        return res.status(400).json({ success: false, error: 'This URL is not allowed' });
     }
 
     // Check cache
@@ -85,95 +82,31 @@ export default async function handler(req, res) {
     }
 
     try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 5000); // 5s timeout
-
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'SmarterPoker-LinkPreview/1.0 (bot; +https://smarter.poker)',
-                'Accept': 'text/html',
-            },
-            signal: controller.signal,
-            // SSRF: Do NOT follow redirects blindly — a public URL could redirect to a private IP.
-            // We handle redirects manually and re-validate each hop against the private IP blocklist.
-            redirect: 'manual',
-        });
-
-        clearTimeout(timeout);
-
-        // Manual redirect handling — re-validate each hop against SSRF blocklist
-        // (redirect:'manual' stops at the first redirect, so we follow manually)
-        let finalResponse = response;
-        const MAX_REDIRECTS = 5;
-        let redirectCount = 0;
-        while ([301, 302, 303, 307, 308].includes(finalResponse.status) && redirectCount < MAX_REDIRECTS) {
-            const location = finalResponse.headers.get('location');
-            if (!location) break;
-            let redirectUrl;
-            try {
-                redirectUrl = new URL(location, url);
-            } catch {
-                return res.json({ success: false, error: 'Invalid redirect URL' });
-            }
-            if (!['http:', 'https:'].includes(redirectUrl.protocol)) {
-                return res.json({ success: false, error: 'Redirect to non-HTTP URL blocked' });
-            }
-            const rHost = redirectUrl.hostname.toLowerCase();
-            const isRedirectPrivate =
-                rHost === 'localhost' || rHost === '0.0.0.0' || rHost === '::1' || rHost === '127.0.0.1' ||
-                rHost.startsWith('169.254.') || rHost.startsWith('192.168.') || rHost.startsWith('10.') ||
-                /^172\.(1[6-9]|2\d|3[01])\./.test(rHost);
-            if (isRedirectPrivate) {
-                return res.json({ success: false, error: 'Redirect to private URL blocked' });
-            }
-            const redirController = new AbortController();
-            const redirTimeout = setTimeout(() => redirController.abort(), 5000);
-            finalResponse = await fetch(redirectUrl.href, {
-                headers: { 'User-Agent': 'SmarterPoker-LinkPreview/1.0 (bot; +https://smarter.poker)', 'Accept': 'text/html' },
-                signal: redirController.signal,
-                redirect: 'manual',
+        let page;
+        try {
+            page = await fetchPreviewPage(url, {
+                headers: {
+                    'User-Agent': 'SmarterPoker-LinkPreview/1.0 (bot; +https://smarter.poker)',
+                    'Accept': 'text/html',
+                },
+                // Body cap: the guard's PREVIEW_MAX_BYTES, as /api/link-preview.
+                timeoutMs: FETCH_TIMEOUT_MS,
             });
-            clearTimeout(redirTimeout);
-            redirectCount++;
-        }
-
-        if (!finalResponse.ok) {
-            return res.json({ success: false, error: `HTTP ${finalResponse.status}` });
-        }
-
-        const contentType = finalResponse.headers.get('content-type') || '';
-        if (!contentType.includes('text/html')) {
-            return res.json({ success: false, error: 'Not an HTML page' });
-        }
-
-        // Guard against large responses — reject if server declares >500KB upfront
-        const declaredLength = parseInt(finalResponse.headers.get('content-length') || '0', 10);
-        if (declaredLength > MAX_CONTENT_LENGTH) {
-            return res.json({ success: false, error: 'Page too large for preview' });
-        }
-
-        // Stream body and stop reading after MAX_CONTENT_LENGTH bytes.
-        // Using response.text() materializes the ENTIRE body before we slice —
-        // a 50MB+ response would OOM the serverless function.
-        let limitedHtml = '';
-        const reader = finalResponse.body?.getReader();
-        if (reader) {
-            const decoder = new TextDecoder();
-            let bytesRead = 0;
-            while (bytesRead < MAX_CONTENT_LENGTH) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                bytesRead += value.byteLength;
-                limitedHtml += decoder.decode(value, { stream: true });
-                if (bytesRead >= MAX_CONTENT_LENGTH) {
-                    reader.cancel();
-                    break;
-                }
+        } catch (fetchErr) {
+            const code = fetchErr?.code;
+            if (code === 'BLOCKED_URL' || code === 'BLOCKED_REDIRECT' || code === 'BAD_REDIRECT') {
+                return res.status(400).json({ success: false, error: 'This URL is not allowed' });
             }
-        } else {
-            // Fallback for environments where ReadableStream isn't available
-            limitedHtml = (await finalResponse.text()).slice(0, MAX_CONTENT_LENGTH);
+            if (code === 'TOO_MANY_REDIRECTS') return res.json({ success: false, error: 'Too many redirects' });
+            if (code === 'NOT_HTML') return res.json({ success: false, error: 'Not an HTML page' });
+            if (code === 'BODY_TOO_LARGE') return res.json({ success: false, error: 'Page too large for preview' });
+            throw fetchErr;
         }
+
+        if (!page.ok) {
+            return res.json({ success: false, error: `HTTP ${page.status}` });
+        }
+        const limitedHtml = page.text;
 
         // Parse OG meta tags
         const preview = parseOGMeta(limitedHtml, parsedUrl);

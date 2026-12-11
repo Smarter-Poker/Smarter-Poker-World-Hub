@@ -1,6 +1,7 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { publicLeaderboardEntries } from '../../../../src/lib/poker-near-me/checkinLeaderboard.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -100,29 +101,18 @@ export default async function handler(req, res) {
         // Sort by longest streak descending
         leaders.sort((a, b) => b.longestStreak - a.longestStreak || b.totalDays - a.totalDays);
 
-        // Fetch profile pics
-        const topLeaders = leaders.slice(0, 10);
-        const userIds = topLeaders.map(l => l.user_id);
-        if (userIds.length > 0) {
-            const { data: profiles } = await getSupabase()
-                .from('profiles')
-                .select('id, username, avatar_url, display_name')
-                .in('id', userIds);
-            if (profiles) {
-                const profileMap = {};
-                for (const p of profiles) profileMap[p.id] = p;
-                for (const l of topLeaders) {
-                    const p = profileMap[l.user_id];
-                    if (p) {
-                        l.username = p.username || null;
-                        l.avatar_url = p.avatar_url || null;
-                        // `full_name` key kept for existing consumers; it carries the public
-                        // display name, never the owner-only legal name.
-                        l.full_name = p.display_name || p.username || l.user_name;
-                    }
-                }
-            }
-        }
+        // NO ACCOUNT IDS AND NO NAMES IN A SIGNED-OUT, SHARED-CACHE ANSWER
+        // (2026-12-10, WH-D6): the same rule as the global and venue check-in
+        // leaderboards (src/lib/poker-near-me/checkinLeaderboard.mjs). The
+        // streak figures stay; who holds them is not published.
+        const ranked = leaders.slice(0, 10);
+        const topLeaders = publicLeaderboardEntries(
+            ranked.map((l) => ({ user_id: l.user_id, user_name: l.user_name, count: l.totalDays })),
+        ).map((entry, index) => ({
+            ...entry,
+            longestStreak: ranked[index].longestStreak,
+            totalDays: ranked[index].totalDays,
+        }));
 
         return res.status(200).json({ success: true, leaders: topLeaders, truncated });
     } catch (err) {

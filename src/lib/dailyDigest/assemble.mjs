@@ -1,5 +1,5 @@
 /** Builds everything the daily digest email needs for one Central day. */
-import { buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
+import { ATTENTION_STATUS_LABELS, buildHtml, buildSubject, buildText, fmtChips, promoViolationTitle } from './render.mjs';
 import { providerSpend, viewUrlFor } from './delivery.mjs';
 import { SMS_ERROR_LABELS } from '../sms/smsErrorLabels.mjs';
 
@@ -52,6 +52,18 @@ export async function loadPlayerTotals(sb, day, retry = {}) {
 export async function loadSpinsSpend(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_spins_spend', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+/**
+ * Trivia (fn_sp_digest_trivia, Dan 2026-12-06): the evening's Nightly with every
+ * real player's run, no-show outcomes, how reminders reached players, 1v1
+ * matches and the Trivia treasury. A failure never stops the digest.
+ */
+export async function loadTrivia(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_trivia', { p_day: day }, retry);
         return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
@@ -195,6 +207,125 @@ export async function loadSignups(sb, day, retry = {}) {
 }
 
 /**
+ * Club Commander saves the database rejected that day (2026-12-06). Commander
+ * records every best-effort write that fails in commander_system_log with
+ * action 'write_failed' (its noteWrite guard). Before that guard a rejected
+ * save only reached a server log nobody read, which is how twelve broken
+ * actions went unnoticed. Grouped by the write that failed.
+ */
+export async function loadCommanderFailedSaves(sb, day) {
+    try {
+        const from = `${day}T00:00:00.000Z`;
+        const to = new Date(Date.parse(from) + 86400000).toISOString();
+        const { data, error } = await sb.from('commander_system_log').select('venue_id, details, created_at')
+            .eq('action', 'write_failed').gte('created_at', from).lt('created_at', to).limit(5000);
+        if (error) return { day, error: error.message };
+        const byLabel = {};
+        const venues = new Set();
+        for (const r of data || []) {
+            const label = String(r?.details?.label || 'unknown');
+            byLabel[label] = (byLabel[label] || 0) + 1;
+            if (r.venue_id != null) venues.add(r.venue_id);
+        }
+        const top = Object.entries(byLabel).sort((a, b) => b[1] - a[1]).map(([label, count]) => ({ label, count }));
+        return { day, total: (data || []).length, venue_count: venues.size, top };
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export function commanderFailedSavesTitle(f) {
+    const n = Number(f?.total) || 0;
+    const names = (f?.top || []).slice(0, 3).map((t) => `${t.label} x${t.count}`);
+    return `Club Commander: ${n} save${n === 1 ? '' : 's'} failed${names.length ? ` (${names.join('; ')}${(f.top || []).length > 3 ? '; more' : ''})` : ''}`;
+}
+
+/**
+ * Read-only lifecycle review. An inactive clock cannot establish an event's
+ * outcome, and a settings edit is not an opening timestamp. Report:
+ *   - a tournament still marked live with no clock activity for twelve hours
+ *     (nothing ever finishes an event by itself);
+ *   - a room open twenty hours after its recorded opening, or an open room
+ *     without a valid opening record; retain its business date for review;
+ *   - seats still held in a room with no game running and no session open
+ *     (they are refused as "taken" when the table reopens).
+ */
+export async function loadCommanderRoomHealth(sb, nowMs = Date.now()) {
+    try {
+        const [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes] = await Promise.all([
+            sb.from('commander_tournaments').select('id, venue_id, name, status, settings, actual_start, scheduled_start')
+                .in('status', ['running', 'paused', 'final_table']).limit(2000),
+            // The explicit boolean owns room state. A legacy alias can only
+            // fill a null flag; stale aliases must not reopen a closed room.
+            sb.from('commander_venue_settings').select('venue_id, room_open, desk_customization')
+                .or('room_open.eq.true,and(room_open.is.null,desk_customization->tc_config->>room_status.ilike.open)').limit(2000),
+            sb.from('commander_table_seats').select('venue_id').neq('status', 'empty').limit(5000),
+            sb.from('commander_games').select('venue_id').in('status', ['running', 'breaking']).limit(5000),
+            sb.from('commander_table_sessions').select('venue_id').in('status', ['active', 'paused', 'meal_break']).limit(5000),
+        ]);
+        const failed = [eventsRes, daysRes, seatsRes, gamesRes, sessionsRes].find((r) => r.error);
+        if (failed) return { error: failed.error.message };
+
+        const idleSince = (t) => {
+            const c = t?.settings?.clock_state || {};
+            const stamps = [c.levelStartedAt, c.pausedAt, t.actual_start, t.scheduled_start].map((v) => Date.parse(v || '')).filter(Number.isFinite);
+            return stamps.length ? Math.max(...stamps) : 0;
+        };
+        const unfinished = (eventsRes.data || []).filter((t) => nowMs - idleSince(t) >= 12 * 3600000)
+            .map((t) => ({ venue_id: t.venue_id, name: t.name || 'Tournament' }));
+        const validDate = (value) => {
+            if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+            const at = Date.parse(`${value}T00:00:00Z`);
+            return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value;
+        };
+        const openDaysOverdue = [];
+        const openDaysUnknown = [];
+        for (const d of daysRes.data || []) {
+            const record = d.desk_customization?.tc_config?.last_open_day;
+            const openedAt = typeof record?.opened_at === 'string' ? record.opened_at : null;
+            const businessDate = typeof record?.business_date === 'string' ? record.business_date : null;
+            const at = openedAt && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(openedAt)
+                && validDate(openedAt.slice(0, 10)) ? Date.parse(openedAt) : NaN;
+            const detail = { venue_id: d.venue_id, opened_at: openedAt, business_date: businessDate };
+            let reason = null;
+            if (!record || typeof record !== 'object' || Array.isArray(record)) reason = 'missing_opening_record';
+            else if (!Number.isFinite(at)) reason = 'invalid_opened_at';
+            else if (at > nowMs) reason = 'future_opened_at';
+            else if (!validDate(businessDate)) reason = 'invalid_business_date';
+            if (reason) openDaysUnknown.push({ ...detail, reason });
+            else if (nowMs - at >= 20 * 3600000) openDaysOverdue.push(detail);
+        }
+        const liveVenues = new Set([...(gamesRes.data || []), ...(sessionsRes.data || [])].map((r) => r.venue_id));
+        const strandedByVenue = {};
+        for (const r of seatsRes.data || []) {
+            if (liveVenues.has(r.venue_id)) continue;
+            strandedByVenue[r.venue_id] = (strandedByVenue[r.venue_id] || 0) + 1;
+        }
+        const strandedSeats = Object.values(strandedByVenue).reduce((a, b) => a + b, 0);
+        return {
+            unfinished_events: unfinished,
+            days_left_open: openDaysOverdue.map((d) => d.venue_id),
+            open_days_overdue: openDaysOverdue,
+            open_days_unknown: openDaysUnknown,
+            stranded_seats: strandedSeats,
+            stranded_seat_venues: Object.keys(strandedByVenue).map(Number),
+            total: unfinished.length + openDaysOverdue.length + openDaysUnknown.length + (strandedSeats > 0 ? 1 : 0),
+        };
+    } catch (err) { return { error: String(err?.message || err) }; }
+}
+
+export function commanderRoomHealthTitle(h) {
+    const parts = [];
+    const ev = (h?.unfinished_events || []).length;
+    const days = (h?.days_left_open || []).length;
+    const unknownDays = (h?.open_days_unknown || []).length;
+    const seats = Number(h?.stranded_seats) || 0;
+    if (ev) parts.push(`${ev} event${ev === 1 ? ' needs' : 's need'} result review`);
+    if (days) parts.push(`${days} room${days === 1 ? '' : 's'} open over 20 hours`);
+    if (unknownDays) parts.push(`${unknownDays} open room${unknownDays === 1 ? ' has' : 's have'} no valid opening record`);
+    if (seats) parts.push(`${seats} seat${seats === 1 ? '' : 's'} held in closed rooms`);
+    return `Club Commander rooms: ${parts.join('; ')}`;
+}
+
+/**
  * Texts the carrier did not deliver that day (Dan, 2026-11-05). "Sent" only
  * ever meant Twilio accepted a text; the carrier's final result lands in
  * sms_delivery_receipts through /api/webhooks/twilio-status. Grouped by
@@ -259,6 +390,7 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         const ids = originalEventIds(source.event_ids);
         const groupIds = originalEventIds(group?.event_ids);
         if (!ids || !groupIds || JSON.stringify(ids) !== JSON.stringify(groupIds)
+            || (source.expected_count != null && source.expected_count !== ids.length)
             || group.total !== ids.length || !Array.isArray(group.proofs)) return null;
         if (ids.some((id) => seenIds.has(id))) return null;
         ids.forEach((id) => seenIds.add(id));
@@ -266,10 +398,28 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         if (!proofIds || JSON.stringify(ids) !== JSON.stringify(proofIds)) return null;
         let reviewed = 0;
         let verified = 0;
+        let recovered = 0;
+        let synthetic = 0;
+        let reviewedSynthetic = 0;
+        const syntheticReviews = new Set();
         const fixes = new Set();
         for (const row of group.proofs) {
             if (typeof row.reviewed !== 'boolean' || typeof row.verified !== 'boolean') return null;
             if (row.reviewed) reviewed++;
+            if (row.kind === 'synthetic_drill') {
+                // The canonical proof owns this classification. Alert names
+                // alone never establish that an outage was an intentional test.
+                if (row.verified || row.recovered === true) return null;
+                synthetic++;
+                if (row.reviewed) {
+                    if (typeof row.reference !== 'string' || !row.reference.trim()) return null;
+                    reviewedSynthetic++;
+                    syntheticReviews.add(row.reference);
+                }
+                continue;
+            }
+            if (row.recovered === true && !row.reviewed && !row.verified
+                && typeof row.recovery === 'string' && row.recovery.trim()) recovered++;
             if (row.verified) {
                 if (!row.reviewed || typeof row.kind !== 'string' || !row.kind.trim()
                     || typeof row.reference !== 'string' || !row.reference.trim()) return null;
@@ -280,7 +430,14 @@ export function canonicalAlertFixes(sourceEvents, proof) {
         if (group.reviewed !== reviewed || group.verified !== verified || !Array.isArray(group.fixes)
             || group.fixes.some((fix) => typeof fix !== 'string')
             || JSON.stringify([...fixes].sort()) !== JSON.stringify([...new Set(group.fixes)].sort())) return null;
-        result.push({ alertname: source.alertname, total: ids.length, verified, fixes: [...fixes] });
+        const counts = { alertname: source.alertname, total: ids.length, verified, fixes: [...fixes] };
+        if (recovered) counts.recovered = recovered;
+        if (synthetic) {
+            counts.synthetic = synthetic;
+            counts.reviewed_synthetic = reviewedSynthetic;
+            counts.synthetic_reviews = [...syntheticReviews];
+        }
+        result.push(counts);
     }
     return result;
 }
@@ -438,9 +595,9 @@ export function pushAttention(digest, item) {
     digest.attention = Array.isArray(digest.attention) ? digest.attention : [];
     digest.attention.push(item);
     if (!digest.attention_status || typeof digest.attention_status !== 'object') {
-        digest.attention_status = { fixed: 0, in_progress: 0, not_picked_up: 0, tracked: 0 };
+        digest.attention_status = Object.fromEntries(Object.keys(ATTENTION_STATUS_LABELS).map((status) => [status, 0]));
     }
-    const bucket = ['fixed', 'in_progress', 'not_picked_up', 'tracked'].includes(item.status)
+    const bucket = Object.hasOwn(ATTENTION_STATUS_LABELS, item.status)
         ? item.status
         : 'not_picked_up';
     digest.attention_status[bucket] = Number(digest.attention_status[bucket] || 0) + 1;
@@ -530,6 +687,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const dailyResults = await loadDailyResults(sb, day, withBudget);
     const promoChips = await loadPromoChips(sb, day, withBudget);
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
+    const trivia = await loadTrivia(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -537,6 +695,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.free_buy_funding = freeBuyFunding;
     if (digest) digest.house_figures = houseFigures;
     if (digest) digest.daily_results = dailyResults;
+    if (digest) digest.trivia = trivia;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {
@@ -589,6 +748,30 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
             status: 'not_picked_up',
             title: undeliveredTextsTitle(undelivered),
             detail: undelivered,
+            dispatch: false,
+        });
+    }
+    const commanderFailedSaves = await loadCommanderFailedSaves(sb, day);
+    if (digest) digest.commander_failed_saves = commanderFailedSaves;
+    if (digest && commanderFailedSaves && !commanderFailedSaves.error && commanderFailedSaves.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_saves_failed',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderFailedSavesTitle(commanderFailedSaves),
+            detail: commanderFailedSaves,
+            dispatch: false,
+        });
+    }
+    const commanderRoomHealth = await loadCommanderRoomHealth(sb);
+    if (digest) digest.commander_room_health = commanderRoomHealth;
+    if (digest && commanderRoomHealth && !commanderRoomHealth.error && commanderRoomHealth.total > 0) {
+        pushAttention(digest, {
+            rule: 'commander_room_health',
+            severity: 'warning',
+            status: 'not_picked_up',
+            title: commanderRoomHealthTitle(commanderRoomHealth),
+            detail: commanderRoomHealth,
             dispatch: false,
         });
     }

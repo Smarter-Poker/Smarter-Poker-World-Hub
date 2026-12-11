@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const grok = getGrokClient();
@@ -53,6 +53,10 @@ export default async function handler(req, res) {
     const authData = { user: authUser };
       const _authUser = authData?.user;
       if (authErr || !_authUser) return res.status(401).json({ error: 'Invalid token' });
+      // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+      // per instance; this durable per-account cap is what bounds the cost.
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `dealer-reference-model:min:${_authUser.id}`, max: 10, windowSeconds: 60 }))) return;
+      if (!(await applyDurableRateLimit(getSupabase(), res, { key: `dealer-reference-model:day:${_authUser.id}`, max: 200, windowSeconds: 86400 }))) return;
 
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const { query } = body;

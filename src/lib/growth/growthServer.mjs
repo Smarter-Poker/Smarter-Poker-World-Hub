@@ -11,7 +11,6 @@ import {
     normalizeArenaInviteCode,
     shareUrlFor,
     REFERRAL_BONUS_CHIPS,
-    REFERRER_DAILY_CAP,
 } from './arenaReferral.mjs';
 
 function storageMissing(error) {
@@ -74,7 +73,6 @@ export async function bindArenaInvite(supabase, { userId, code, metadata, access
     const { data, error } = await supabase.rpc('fn_growth_bind_arena_invite', {
         p_referee: userId,
         p_code: normalized,
-        p_daily_cap: REFERRER_DAILY_CAP,
     });
     if (error) {
         if (storageMissing(error)) return unavailable(error);
@@ -113,7 +111,6 @@ export async function referralCard(supabase, userId, origin) {
                     successfulInvites: 0,
                     pendingInvites: 0,
                     bonusChips: REFERRAL_BONUS_CHIPS,
-                    dailyCap: REFERRER_DAILY_CAP,
                 },
             };
         }
@@ -132,7 +129,6 @@ export async function referralCard(supabase, userId, origin) {
             successfulInvites: Number(row.successful_invites) || 0,
             pendingInvites: Number(row.pending_invites) || 0,
             bonusChips: REFERRAL_BONUS_CHIPS,
-            dailyCap: REFERRER_DAILY_CAP,
         },
     };
 }

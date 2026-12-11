@@ -372,7 +372,7 @@ function ResearchIndexPage() {
                 <a href={`/api/seo/research-chart?slug=${encodeURIComponent(r.slug)}`} style={{ color: '#10b981', textDecoration: 'none' }}>
                   View Vector SVG Chart
                 </a>
-                <a href={`${researchPath(r.slug)}.md`} style={{ color: '#94a3b8', textDecoration: 'none' }}>
+                <a href={`${researchPath(r.slug)}.md`} rel="nofollow" style={{ color: '#94a3b8', textDecoration: 'none' }}>
                   View Raw Markdown (.Md)
                 </a>
               </div>

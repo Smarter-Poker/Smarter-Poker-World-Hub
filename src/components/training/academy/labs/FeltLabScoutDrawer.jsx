@@ -46,10 +46,10 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <Eye size={15} color={player.accent || '#00D4FF'} aria-hidden="true" />
-          <strong style={{ fontSize: 15, color: '#F8FAFC' }}>{player.name}</strong>
+          <strong style={{ fontSize: 'var(--academy-copy, 1.125rem)', color: '#F8FAFC' }}>{player.name}</strong>
           <span
             style={{
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 800,
               padding: '3px 8px',
               borderRadius: 6,
@@ -63,7 +63,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
           {player.style && (
             <span
               style={{
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 700,
                 padding: '3px 8px',
                 borderRadius: 6,
@@ -78,7 +78,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
           {isCurrentVillain && (
             <span
               style={{
-                fontSize: 12,
+                fontSize: 'var(--academy-detail, 1rem)',
                 fontWeight: 800,
                 padding: '3px 8px',
                 borderRadius: 6,
@@ -104,7 +104,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
             border: '1px solid rgba(148, 163, 184, 0.35)',
             background: '#0B1220',
             color: '#CBD5E1',
-            fontSize: 12,
+            fontSize: 'var(--academy-detail, 1rem)',
             fontWeight: 700,
             cursor: 'pointer',
             display: 'inline-flex',
@@ -132,7 +132,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
         >
           <span
             style={{
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 800,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
@@ -144,7 +144,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
           <strong style={{ fontSize: 16, fontWeight: 900, color: player.accent || '#38BDF8' }}>
             {player.vpipPfr}
           </strong>
-          <span style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.45 }}>{player.note}</span>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#CBD5E1', lineHeight: 1.45 }}>{player.note}</span>
         </div>
 
         <div
@@ -160,7 +160,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
         >
           <span
             style={{
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 800,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
@@ -169,7 +169,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
           >
             #1 Leak To Exploit
           </span>
-          <span style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#E2E8F0', lineHeight: 1.45 }}>
             {player.topLeak}
           </span>
         </div>
@@ -187,7 +187,7 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
         >
           <span
             style={{
-              fontSize: 12,
+              fontSize: 'var(--academy-detail, 1rem)',
               fontWeight: 800,
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
@@ -196,13 +196,13 @@ export default function FeltLabScoutDrawer({ player, isCurrentVillain = false, o
           >
             Exact Counter-Play Adjustment
           </span>
-          <span style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>
+          <span style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#E2E8F0', lineHeight: 1.45 }}>
             {player.counterPlay}
           </span>
         </div>
       </div>
 
-      <div style={{ fontSize: 12, color: '#94A3B8' }}>
+      <div style={{ fontSize: 'var(--academy-detail, 1rem)', color: '#94A3B8' }}>
         Press Esc To Close · Scouting Opponents Does Not Affect Your Hand Score
       </div>
     </div>

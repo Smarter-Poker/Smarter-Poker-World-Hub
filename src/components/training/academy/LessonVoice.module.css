@@ -1,0 +1,68 @@
+/* The page voice bar (LessonVoiceBar.jsx): Listen / Pause, Auto-Read, speed,
+   a thin progress line and a quiet live status. #SMARTERDESIGN inks only. */
+.bar {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 0 8px;
+  font-family: Inter, system-ui, sans-serif;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #4f7590;
+  border-radius: 6px;
+  background: #0a1b29;
+  color: #bdd0e2;
+  font: 700 .86rem/1.2 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.controls .listen {
+  flex: 1 1 128px;
+  max-width: 220px;
+  border-color: #70cfff;
+  color: #f4f8ff;
+  background: linear-gradient(#1981ec, #0c55c0 26%, #07377e 76%, #125bba);
+}
+.controls button[aria-pressed='true'].option {
+  border-color: #86daff;
+  color: #f4f8ff;
+  background: #0b3a66;
+}
+.controls button:focus-visible { outline: 3px solid #97e1ff; outline-offset: 2px; }
+.track {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #1c3447;
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: #74dfff;
+  transition: transform .25s linear;
+}
+.status {
+  min-height: 1.2em;
+  margin: 0;
+  color: #9fbacc;
+  font-size: .78rem;
+  line-height: 1.3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+}

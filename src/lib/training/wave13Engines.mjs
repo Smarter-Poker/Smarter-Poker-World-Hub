@@ -17,6 +17,10 @@
  *  8. Multi-Street Seeded PioSOLVER Bot Engine (`buildMultiStreetBotAction`)
  */
 
+import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
+
+const CANONICAL_GAME_IDS = new Set(TRAINING_LIBRARY.map((g) => g.id));
+
 const RANKS_ASC = '23456789TJQKA';
 const RANKS_DESC = 'AKQJT98765432';
 const SUITS = ['s', 'h', 'd', 'c'];
@@ -161,7 +165,7 @@ function normalizeHandClass(raw) {
   const i1 = rankIdxDesc(r1);
   const i2 = rankIdxDesc(r2);
   if (i1 < 0 || i2 < 0) return null;
-  if (i1 === i2) return `${r1}${r2}`;
+  if (i1 === i2) return s.length === 2 ? `${r1}${r2}` : null;
   const high = i1 < i2 ? r1 : r2;
   const low = i1 < i2 ? r2 : r1;
   const suffix = s[2] ? s[2].toLowerCase() : '';
@@ -380,13 +384,10 @@ export function buildCounterfactualWhyNot({
   const isSameAction = resolvedChosenId.toLowerCase() === resolvedBestId.toLowerCase();
   const chosenEvRaw = lookupCaseInsensitive(actionEVs, resolvedChosenId);
   const bestEvRaw = lookupCaseInsensitive(actionEVs, resolvedBestId);
-  let evDeltaBb = 0;
-  if (!isSameAction) {
-    if (Number.isFinite(Number(chosenEvRaw)) && Number.isFinite(Number(bestEvRaw))) {
-      evDeltaBb = roundTo(Math.max(0, Number(bestEvRaw) - Number(chosenEvRaw)), 2);
-    } else if (bestFreqPct > chosenFreqPct) {
-      evDeltaBb = roundTo(((bestFreqPct - chosenFreqPct) / 100) * 0.65, 2);
-    }
+  const hasFiniteEv = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+  let evDeltaBb = null;
+  if (hasFiniteEv(chosenEvRaw) && hasFiniteEv(bestEvRaw)) {
+    evDeltaBb = isSameAction ? 0 : roundTo(Math.max(0, Number(bestEvRaw) - Number(chosenEvRaw)), 2);
   }
 
   // Exact suit blocker / unblocker analysis
@@ -598,7 +599,9 @@ export function buildCounterfactualWhyNot({
 
   const headline = isSameAction
     ? sanitizeUiText(`Optimal Play: ${bestLabel} (${bestFreqPct.toFixed(1)}% Solver Frequency)`)
-    : sanitizeUiText(`Why Not ${chosenLabel}: ${bestLabel} Leads By +${evDeltaBb.toFixed(2)} BB`);
+    : evDeltaBb !== null
+      ? sanitizeUiText(`Why Not ${chosenLabel}: ${bestLabel} Leads By +${evDeltaBb.toFixed(2)} BB`)
+      : sanitizeUiText(`Why Not ${chosenLabel}: ${bestLabel} Leads At ${bestFreqPct.toFixed(1)}% Solver Frequency`);
 
   let whyNotSummary = '';
   if (isSameAction) {
@@ -606,7 +609,9 @@ export function buildCounterfactualWhyNot({
       ? `${bestLabel} aligns with the solver baseline at ${bestFreqPct.toFixed(1)}% frequency. Key card removal: ${topBlocker.label}.`
       : `${bestLabel} matches the highest-EV solver frequency (${bestFreqPct.toFixed(1)}%) in this configuration.`;
   } else {
-    const freqText = `${bestLabel} is played ${bestFreqPct.toFixed(1)}% versus ${chosenFreqPct.toFixed(1)}% for ${chosenLabel}, saving ${evDeltaBb.toFixed(2)} BB in expectation.`;
+    const freqText = evDeltaBb !== null
+      ? `${bestLabel} is played ${bestFreqPct.toFixed(1)}% versus ${chosenFreqPct.toFixed(1)}% for ${chosenLabel}, saving ${evDeltaBb.toFixed(2)} BB in expectation.`
+      : `${bestLabel} is played ${bestFreqPct.toFixed(1)}% versus ${chosenFreqPct.toFixed(1)}% for ${chosenLabel} in the solver mix.`;
     const blockerText = topBlocker
       ? ` Card removal note: ${topBlocker.label} shifts villain value-to-bluff ratios (Blocker Score ${blockerScore}/100).`
       : ` Blocker Score ${blockerScore}/100 favors the solver baseline.`;
@@ -745,12 +750,14 @@ function estimateHandBoardEquity(handClass, boardCards, role) {
       equity = 16 + overcards * 10 + (p.r1 / 12) * 10 + (p.r2 / 12) * 4;
     }
 
-    // Flush / flush draw equity boost for suited hands
+    // Flush / flush draw equity boost for suited hands (combo-weighted across all 4 suits)
     if (p.isSuited) {
       if (maxBoardSuitCount >= 3) {
-        equity = Math.max(equity, 85 + (p.r1 / 12) * 11);
+        const flushEq = Math.max(equity, 85 + (p.r1 / 12) * 11);
+        equity = 0.25 * flushEq + 0.75 * equity;
       } else if (maxBoardSuitCount === 2) {
-        equity = Math.min(92, equity + 18 + (p.r1 / 12) * 5);
+        const flushDrawEq = Math.min(92, equity + 18 + (p.r1 / 12) * 5);
+        equity = 0.25 * flushDrawEq + 0.75 * equity;
       } else {
         equity += 3; // Backdoor flush equity
       }
@@ -979,15 +986,18 @@ function expandRangePattern(pattern) {
     const r2 = rankIdxDesc(right[1]);
     if (l1 < 0 || l2 < 0 || r1 < 0 || r2 < 0) return null;
 
-    // Pair dash: JJ-77 or 77-JJ
-    if (l1 === l2 && r1 === r2 && left.length === 2 && right.length === 2) {
-      const start = Math.min(l1, r1);
-      const end = Math.max(l1, r1);
-      const out = [];
-      for (let i = start; i <= end; i += 1) {
-        out.push(`${RANKS_DESC[i]}${RANKS_DESC[i]}`);
+    // Pair dash: JJ-77 or 77-JJ (reject suit suffixes like AAs-KKs, JJo-88o)
+    if (l1 === l2 || r1 === r2) {
+      if (l1 === l2 && r1 === r2 && left.length === 2 && right.length === 2) {
+        const start = Math.min(l1, r1);
+        const end = Math.max(l1, r1);
+        const out = [];
+        for (let i = start; i <= end; i += 1) {
+          out.push(`${RANKS_DESC[i]}${RANKS_DESC[i]}`);
+        }
+        return out;
       }
-      return out;
+      return null;
     }
 
     // Non-pair dash
@@ -1043,7 +1053,8 @@ function expandRangePattern(pattern) {
     const i2 = rankIdxDesc(base[1]);
     if (i1 < 0 || i2 < 0) return null;
 
-    if (i1 === i2 && base.length === 2) {
+    if (i1 === i2) {
+      if (base.length !== 2) return null;
       const out = [];
       for (let i = 0; i <= i1; i += 1) {
         out.push(`${RANKS_DESC[i]}${RANKS_DESC[i]}`);
@@ -1142,17 +1153,28 @@ export function parseSolverRangeString(rangeText) {
       }
     }
   } else if (typeof rangeText === 'string' && rangeText.trim()) {
-    // Handle Flopzilla bracket weights like [75]AKo,KQo[/75]
-    let working = rangeText.trim();
+    // Tokenize Flopzilla [w]...[/w] and plain tokens in original left-to-right source order
+    const working = rangeText.trim();
     const bracketRegex = /\[(\d+(?:\.\d+)?)\]([\s\S]*?)\[\/\1\]/g;
     const extractedChunks = [];
-    working = working.replace(bracketRegex, (_match, wStr, inner) => {
-      const wVal = clamp(Number(wStr), 0, 100);
-      extractedChunks.push({ text: inner, defaultWeight: wVal });
-      return ' ';
-    });
-    if (working.trim()) {
-      extractedChunks.push({ text: working, defaultWeight: 100 });
+    let lastIndex = 0;
+    let match;
+    while ((match = bracketRegex.exec(working)) !== null) {
+      if (match.index > lastIndex) {
+        const plainBefore = working.slice(lastIndex, match.index).trim();
+        if (plainBefore) {
+          extractedChunks.push({ text: plainBefore, defaultWeight: 100 });
+        }
+      }
+      const wVal = clamp(Number(match[1]), 0, 100);
+      extractedChunks.push({ text: match[2], defaultWeight: wVal });
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex < working.length) {
+      const plainAfter = working.slice(lastIndex).trim();
+      if (plainAfter) {
+        extractedChunks.push({ text: plainAfter, defaultWeight: 100 });
+      }
     }
 
     for (const chunk of extractedChunks) {
@@ -1250,6 +1272,16 @@ function extractWeightMapFromGrid(gridData) {
   return out;
 }
 
+function formatUnitWeight(pctWeight) {
+  const unit = +(pctWeight / 100).toFixed(4);
+  if (unit <= 0) return '0.00';
+  const fixed2 = (pctWeight / 100).toFixed(2);
+  if (Number(fixed2) > 0 && Math.abs(Number(fixed2) - unit) < 1e-6) {
+    return fixed2;
+  }
+  return String(unit);
+}
+
 function compressFlopzillaTokens(weights) {
   const fullPairs = [];
   const partialTokens = [];
@@ -1260,7 +1292,7 @@ function compressFlopzillaTokens(weights) {
     const h = `${RANKS_DESC[i]}${RANKS_DESC[i]}`;
     const w = weights[h] || 0;
     if (w >= 99.5) fullPairs.push(i);
-    else if (w > 0) partialTokens.push(`${h}:${(w / 100).toFixed(2)}`);
+    else if (w > 0) partialTokens.push(`${h}:${formatUnitWeight(w)}`);
   }
 
   // Non-pairs grouped by suitedness & high rank
@@ -1271,7 +1303,7 @@ function compressFlopzillaTokens(weights) {
         const h = `${RANKS_DESC[high]}${RANKS_DESC[low]}${suf}`;
         const w = weights[h] || 0;
         if (w >= 99.5) lows.push(low);
-        else if (w > 0) partialTokens.push(`${h}:${(w / 100).toFixed(2)}`);
+        else if (w > 0) partialTokens.push(`${h}:${formatUnitWeight(w)}`);
       }
       if (lows.length > 0) fullByGroup[suf][high] = lows;
     }
@@ -1359,14 +1391,14 @@ export function formatSolverRangeString(gridData, format = 'pio') {
   if (fmt === 'simple') {
     return orderedHands
       .filter((h) => weights[h] > 0)
-      .map((h) => `${h}:${roundTo(weights[h], 1)}`)
+      .map((h) => `${h}:${roundTo(weights[h], 2)}%`)
       .join(', ');
   }
 
-  // Default: PioSOLVER format `AA:1.00,KK:0.75,AKs:0.50`
+  // Default: PioSOLVER format `AA:1.00,KK:0.75,AKs:0.50` (up to 4 decimals for fine weights)
   return orderedHands
     .filter((h) => weights[h] > 0)
-    .map((h) => `${h}:${(weights[h] / 100).toFixed(2)}`)
+    .map((h) => `${h}:${formatUnitWeight(weights[h])}`)
     .join(',');
 }
 
@@ -1422,7 +1454,9 @@ export function exportFlashcardsToAnkiTsv(cards = []) {
             ?? [
               actionLead ? `Solver Best: ${actionLead}` : '',
               card.chosenAction ? `Chosen: ${card.chosenAction}` : '',
-              Number.isFinite(Number(card.evLossBb)) ? `EV Loss: ${Number(card.evLossBb).toFixed(2)} BB` : '',
+              card.evLossBb !== null && card.evLossBb !== undefined && card.evLossBb !== '' && Number.isFinite(Number(card.evLossBb))
+                ? `EV Loss: ${Number(card.evLossBb).toFixed(2)} BB`
+                : '',
               card.notes || '',
             ].filter(Boolean).join(' | '))
       );
@@ -1567,6 +1601,10 @@ function getTierShiftForPreset(presetId, tier) {
   }
 }
 
+const STRATEGY_CELL_METADATA_KEYS = new Set([
+  'weight', 'combos', 'ev', 'evBb', 'reach', 'row', 'col', 'frequency', 'frequencies', 'hand', 'handClass',
+]);
+
 function adjustStrategyCell(cell, handClass, presetId, isUnitScale) {
   const tier = classifyHandTier(handClass);
   const { aggroDelta, callDelta, foldDelta } = getTierShiftForPreset(presetId, tier);
@@ -1584,16 +1622,25 @@ function adjustStrategyCell(cell, handClass, presetId, isUnitScale) {
     return { value: cell, shiftPct: 0 };
   }
 
+  // Nested `frequencies` strategy object (e.g. Spot Lab cells with combos/evBb/reach metadata)
+  if (cell.frequencies && typeof cell.frequencies === 'object' && !Array.isArray(cell.frequencies)) {
+    const inner = adjustStrategyCell(cell.frequencies, handClass, presetId, isUnitScale);
+    return {
+      value: { ...cell, frequencies: inner.value },
+      shiftPct: inner.shiftPct,
+    };
+  }
+
   // Multi-action strategy object cell
   const next = { ...cell };
   const actionKeys = Object.keys(cell).filter((k) => (
     typeof cell[k] === 'number'
     && Number.isFinite(cell[k])
-    && !['weight', 'combos', 'ev', 'row', 'col'].includes(k)
+    && !STRATEGY_CELL_METADATA_KEYS.has(k)
   ));
 
   if (actionKeys.length === 0) {
-    if (typeof cell.frequency === 'number') {
+    if (typeof cell.frequency === 'number' && Number.isFinite(cell.frequency)) {
       const shifted = clamp(cell.frequency + aggroDelta * scaleFactor, 0, maxBound);
       next.frequency = roundTo(shifted, isUnitScale ? 3 : 1);
       return { value: next, shiftPct: Math.abs(shifted - cell.frequency) * (isUnitScale ? 100 : 1) };
@@ -1611,11 +1658,20 @@ function adjustStrategyCell(cell, handClass, presetId, isUnitScale) {
   for (const k of actionKeys) {
     const lk = k.toLowerCase();
     let delta = 0;
-    if (lk.includes('bet') || lk.includes('raise') || lk.includes('shove') || lk.includes('allin') || lk.includes('agg')) {
+    if (
+      lk.includes('bet')
+      || lk.includes('raise')
+      || lk.includes('shove')
+      || lk.includes('allin')
+      || lk.includes('agg')
+      || /^b\d+/.test(lk)
+      || /^r\d+/.test(lk)
+      || /^a(?:llin)?$/.test(lk)
+    ) {
       delta = aggroDelta;
-    } else if (lk.includes('call') || lk.includes('check')) {
+    } else if (lk.includes('call') || lk.includes('check') || /^c$/.test(lk) || /^x$/.test(lk)) {
       delta = callDelta;
-    } else if (lk.includes('fold')) {
+    } else if (lk.includes('fold') || /^f$/.test(lk)) {
       delta = foldDelta;
     }
     rawAdjusted[k] = Math.max(0, cell[k] + delta * cellFactor);
@@ -1687,7 +1743,7 @@ export function applyPopulationExploitOverlay(baseGrid, presetId) {
 
     const avgShiftPct = cellCount > 0 ? roundTo(shiftSum / cellCount, 1) : 0;
     const shiftFactor = clamp(avgShiftPct / 12, 0.35, 1.45);
-    const estimatedEvGainBb100 = roundTo(preset.evGainBaseBb100 * shiftFactor, 1);
+    const estimatedEvGainBb100 = avgShiftPct === 0 ? 0 : roundTo(preset.evGainBaseBb100 * shiftFactor, 1);
 
     return {
       preset,
@@ -1713,7 +1769,7 @@ export function applyPopulationExploitOverlay(baseGrid, presetId) {
 
   const avgShiftPct = cellCount > 0 ? roundTo(shiftSum / cellCount, 1) : 0;
   const shiftFactor = clamp(avgShiftPct / 12, 0.35, 1.45);
-  const estimatedEvGainBb100 = roundTo(preset.evGainBaseBb100 * shiftFactor, 1);
+  const estimatedEvGainBb100 = avgShiftPct === 0 ? 0 : roundTo(preset.evGainBaseBb100 * shiftFactor, 1);
 
   return {
     preset,
@@ -1813,11 +1869,28 @@ export function buildAdaptiveStudyCurriculum({
 
   const candidates = [];
 
+  const resolveCanonicalGameId = (rawId, context = {}, defaultFallback = 'cash-002') => {
+    const candidate = String(rawId || '').trim();
+    if (candidate && CANONICAL_GAME_IDS.has(candidate)) return candidate;
+    const street = String(context.street || '').toLowerCase();
+    const label = String(context.title || context.category || context.label || '').toLowerCase();
+    if (/mtt|icm|tournament|push|shove|bubble|squeeze/.test(label)) {
+      if (/squeeze/.test(label)) return 'mtt-010';
+      if (/icm|bubble|final/.test(label)) return 'mtt-002';
+      return 'mtt-001';
+    }
+    if (street === 'river' || /river|bluff.?catch/.test(label)) return 'cash-012';
+    if (street === 'turn' || /turn|barrel|defense/.test(label)) return 'cash-003';
+    if (street === 'preflop' || /preflop|3-?bet/.test(label)) return 'cash-007';
+    if (/mix/.test(label)) return 'cash-021';
+    return CANONICAL_GAME_IDS.has(defaultFallback) ? defaultFallback : 'cash-002';
+  };
+
   // 1. Club Arena real-hand leaks (highest priority)
   for (let i = 0; i < safeClubLeaks.length; i += 1) {
     const item = safeClubLeaks[i];
     if (!item || typeof item !== 'object') continue;
-    const gameId = String(item.gameId || item.recommendedGameId || 'cash-postflop-leaks');
+    const gameId = resolveCanonicalGameId(item.gameId || item.recommendedGameId, item, 'cash-003');
     const acc = Number.isFinite(Number(item.accuracyPct))
       ? Number(item.accuracyPct)
       : (sessionAccByGame[gameId] ?? 58);
@@ -1837,7 +1910,7 @@ export function buildAdaptiveStudyCurriculum({
   const dueSm2 = safeSm2.filter((c) => c && c.isDue !== false);
   const sm2ByGame = {};
   for (const card of dueSm2) {
-    const gid = String(card.gameId || 'sm2-leak-review');
+    const gid = resolveCanonicalGameId(card.gameId, card, 'cash-003');
     if (!sm2ByGame[gid]) sm2ByGame[gid] = { count: 0, maxEvLoss: 0, street: card.street || '' };
     sm2ByGame[gid].count += 1;
     sm2ByGame[gid].maxEvLoss = Math.max(sm2ByGame[gid].maxEvLoss, Number(card.maxEvLossBb || 0));
@@ -1862,7 +1935,7 @@ export function buildAdaptiveStudyCurriculum({
   for (let i = 0; i < safeLeaks.length; i += 1) {
     const leak = safeLeaks[i];
     if (!leak || typeof leak !== 'object') continue;
-    const gameId = String(leak.gameId || `arena-leak-${i + 1}`);
+    const gameId = resolveCanonicalGameId(leak.gameId, leak, 'cash-003');
     const acc = Number.isFinite(Number(leak.accuracyPct ?? leak.accuracy))
       ? Number(leak.accuracyPct ?? leak.accuracy)
       : (sessionAccByGame[gameId] ?? 62);
@@ -1884,7 +1957,7 @@ export function buildAdaptiveStudyCurriculum({
       {
         id: 'foundation-1',
         title: 'BTN Vs BB Flop C-Bet Fundamentals',
-        gameId: 'cash-btn-vs-bb-flop',
+        gameId: 'cash-002',
         accuracyPct: avgRecentAcc,
         priorityScore: 55,
         priorityReason: 'Core Solver Calibration Across High-Frequency Flop Textures',
@@ -1893,7 +1966,7 @@ export function buildAdaptiveStudyCurriculum({
       {
         id: 'foundation-2',
         title: 'Turn Barrel And River Bluff-Catching Drill',
-        gameId: 'cash-turn-river-defense',
+        gameId: 'cash-012',
         accuracyPct: avgRecentAcc,
         priorityScore: 45,
         priorityReason: 'Multi-Street Range Protection And Polarized River Defense',
@@ -1904,7 +1977,7 @@ export function buildAdaptiveStudyCurriculum({
     candidates.push({
       id: 'mastery-consolidation',
       title: 'Mixed-Strategy Mastery Consolidation',
-      gameId: 'gto-mixed-mastery',
+      gameId: 'cash-021',
       accuracyPct: Math.min(95, avgRecentAcc + 8),
       priorityScore: 40,
       priorityReason: 'Lock In High-Frequency Solver Lines Across Streets',
@@ -1991,8 +2064,11 @@ export function detectSessionFatigue(handHistory = []) {
   const handsAnalyzed = valid.length;
 
   const extractEvLoss = (h) => {
-    const n = Number(h.evLossBb ?? h.ev_loss);
-    if (Number.isFinite(n)) return Math.max(0, n);
+    const raw = h.evLossBb !== undefined ? h.evLossBb : h.ev_loss;
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const n = Number(raw);
+      if (Number.isFinite(n)) return Math.max(0, n);
+    }
     return h.isCorrect === false ? 0.35 : 0;
   };
 
@@ -2103,30 +2179,33 @@ function parseHeroActionInput(heroAction, potBb, stackBb, pendingBetBb) {
   const rawLabel = typeof heroAction === 'object' && heroAction !== null
     ? String(heroAction.label || heroAction.id || heroAction.action || 'Check')
     : String(heroAction || 'Check');
-  const explicitAmount = typeof heroAction === 'object' && heroAction !== null && Number.isFinite(Number(heroAction.amountBb))
+  const explicitAmount = typeof heroAction === 'object' && heroAction !== null
+    && heroAction.amountBb !== null && heroAction.amountBb !== undefined && heroAction.amountBb !== ''
+    && Number.isFinite(Number(heroAction.amountBb))
     ? Math.max(0, Number(heroAction.amountBb))
     : null;
   const lower = rawLabel.trim().toLowerCase();
 
-  if (lower.includes('fold')) {
+  if (lower === 'f' || lower.includes('fold')) {
     return { kind: 'fold', label: 'Fold', wagerBb: 0 };
   }
-  if (lower.includes('all') || lower.includes('shove') || lower.includes('jam')) {
+  if (lower === 'a' || lower.includes('all') || lower.includes('shove') || lower.includes('jam')) {
     return { kind: 'raise', label: 'All-In', wagerBb: roundTo(stackBb, 2) };
   }
-  if (lower.includes('raise')) {
-    const base = pendingBetBb > 0 ? pendingBetBb * 2.6 : potBb * 0.75;
+  if (lower.includes('raise') || /^r\d+/.test(lower)) {
+    const base = pendingBetBb > 0 ? Math.max(pendingBetBb * 2.6, pendingBetBb + 2) : potBb * 0.75;
     const wager = explicitAmount !== null ? explicitAmount : Math.min(stackBb, Math.max(2, base));
     return { kind: 'raise', label: 'Raise', wagerBb: roundTo(Math.min(stackBb, wager), 2) };
   }
-  if (lower.includes('bet')) {
-    const pctMatch = lower.match(/(\d+)\s*%/);
-    const pct = pctMatch ? Number(pctMatch[1]) / 100 : 0.5;
+  if (lower.includes('bet') || /^b\d+/.test(lower)) {
+    const pctMatch = lower.match(/(?:bet[_\s-]*|b)(\d+)|(\d+)\s*%/);
+    const pctDigits = pctMatch ? (pctMatch[1] || pctMatch[2]) : null;
+    const pct = pctDigits ? Number(pctDigits) / 100 : 0.5;
     const wager = explicitAmount !== null ? explicitAmount : Math.min(stackBb, Math.max(1, potBb * pct));
-    const label = pctMatch ? `Bet ${pctMatch[1]}%` : 'Bet 50%';
+    const label = pctDigits ? `Bet ${pctDigits}%` : 'Bet 50%';
     return { kind: 'bet', label, wagerBb: roundTo(Math.min(stackBb, wager), 2) };
   }
-  if (lower.includes('call')) {
+  if (lower === 'c' || lower.includes('call')) {
     const wager = explicitAmount !== null ? explicitAmount : Math.min(stackBb, pendingBetBb);
     return { kind: 'call', label: 'Call', wagerBb: roundTo(Math.min(stackBb, wager), 2) };
   }
@@ -2138,7 +2217,7 @@ function computeBotMix(street, boardCards, heroActionKind, stackAfterHero) {
   const bSuits = boardCards.map((c) => c[1]);
   const isPaired = new Set(bRanks).size < bRanks.length;
   const maxSuit = Math.max(...SUITS.map((s) => bSuits.filter((bs) => bs === s).length), 0);
-  const isWet = maxSuit >= 3 || (Math.max(...bRanks, 0) - Math.min(...bRanks, 0) <= 4);
+  const isWet = maxSuit >= 3 || (bRanks.length >= 2 && (Math.max(...bRanks) - Math.min(...bRanks) <= 4));
 
   if (heroActionKind === 'check') {
     if (stackAfterHero <= 0.5) {
@@ -2253,9 +2332,39 @@ export function buildMultiStreetBotAction({
   const priorHistory = Array.isArray(history) ? [...history] : [];
 
   const lastEvent = priorHistory[priorHistory.length - 1];
-  const pendingBotBet = lastEvent && lastEvent.street === normStreet && lastEvent.awaitingHeroResponse
-    ? Math.max(0, Number(lastEvent.botWagerBb || 0))
+  const sameStreetPending = Boolean(lastEvent && lastEvent.street === normStreet && lastEvent.awaitingHeroResponse);
+
+  let heroStreetCommittedStart = 0;
+  let botStreetCommittedStart = 0;
+  if (sameStreetPending) {
+    if (Number.isFinite(Number(lastEvent.heroStreetCommittedBb)) && Number.isFinite(Number(lastEvent.botStreetCommittedBb))) {
+      heroStreetCommittedStart = Math.max(0, Number(lastEvent.heroStreetCommittedBb));
+      botStreetCommittedStart = Math.max(0, Number(lastEvent.botStreetCommittedBb));
+    } else {
+      for (const ev of priorHistory) {
+        if (ev && ev.street === normStreet) {
+          heroStreetCommittedStart += Math.max(0, Number(ev.heroWagerBb || 0));
+          botStreetCommittedStart += Math.max(0, Number(ev.botWagerBb || 0));
+        }
+      }
+    }
+  }
+  const pendingBotBet = sameStreetPending
+    ? roundTo(Math.max(0, botStreetCommittedStart - heroStreetCommittedStart), 2)
     : 0;
+
+  let heroStackStart = safeStack;
+  let botStackStart = safeStack;
+  if (sameStreetPending) {
+    if (Number.isFinite(Number(lastEvent.heroStackBb)) && Number.isFinite(Number(lastEvent.botStackBb))) {
+      heroStackStart = Math.max(0, Number(lastEvent.heroStackBb));
+      botStackStart = Math.max(0, Number(lastEvent.botStackBb));
+    } else {
+      // Caller passed effective stack min(heroStack, botStack) after bot committed pendingBotBet more than hero
+      heroStackStart = roundTo(safeStack + pendingBotBet, 2);
+      botStackStart = safeStack;
+    }
+  }
 
   const seedHash = hashSeed(`${seed}|${normStreet}|${updatedBoardCards.join('')}|${normHeroCards.join('')}|${priorHistory.length}|${typeof heroAction === 'string' ? heroAction : heroAction?.label}`);
   const rng = mulberry32(seedHash);
@@ -2267,7 +2376,30 @@ export function buildMultiStreetBotAction({
     updatedBoardCards.push(c);
   }
 
-  const parsedHero = parseHeroActionInput(heroAction, safePot, safeStack, pendingBotBet);
+  const parsedHero = parseHeroActionInput(heroAction, safePot, heroStackStart, pendingBotBet);
+
+  // Reject illegal Check when facing an active bot bet
+  if (parsedHero.kind === 'check' && pendingBotBet > 0) {
+    return {
+      error: 'Cannot check facing an active bet',
+      legalActions: ['call', 'raise', 'fold'],
+      street: normStreet,
+      nextStreet: normStreet,
+      boardCards: updatedBoardCards,
+      dealtCard: null,
+      dealtCards: [],
+      potBb: roundTo(safePot, 2),
+      stackBb: roundTo(Math.min(heroStackStart, botStackStart), 2),
+      heroStackBb: roundTo(heroStackStart, 2),
+      botStackBb: roundTo(botStackStart, 2),
+      heroStreetCommittedBb: roundTo(heroStreetCommittedStart, 2),
+      botStreetCommittedBb: roundTo(botStreetCommittedStart, 2),
+      awaitingHeroResponse: true,
+      isHandComplete: false,
+      history: priorHistory,
+    };
+  }
+
   const { heroStreetEvDeltaBb, gtoRecommendedHeroAction } = estimateHeroStreetEvDelta(
     normHeroCards,
     updatedBoardCards,
@@ -2277,14 +2409,21 @@ export function buildMultiStreetBotAction({
 
   // Immediate hero fold
   if (parsedHero.kind === 'fold') {
+    const effectiveStackFold = roundTo(Math.min(heroStackStart, botStackStart), 2);
     const entry = {
       street: normStreet,
       heroAction: parsedHero.label,
       heroWagerBb: 0,
       botAction: 'Collect Pot',
       botWagerBb: 0,
+      dealtCard: null,
+      dealtCards: [],
       potBb: roundTo(safePot, 2),
-      stackBb: roundTo(safeStack, 2),
+      stackBb: effectiveStackFold,
+      heroStackBb: roundTo(heroStackStart, 2),
+      botStackBb: roundTo(botStackStart, 2),
+      heroStreetCommittedBb: roundTo(heroStreetCommittedStart, 2),
+      botStreetCommittedBb: roundTo(botStreetCommittedStart, 2),
       awaitingHeroResponse: false,
     };
     return {
@@ -2292,8 +2431,13 @@ export function buildMultiStreetBotAction({
       nextStreet: 'complete',
       boardCards: updatedBoardCards,
       dealtCard: null,
+      dealtCards: [],
       potBb: roundTo(safePot, 2),
-      stackBb: roundTo(safeStack, 2),
+      stackBb: effectiveStackFold,
+      heroStackBb: roundTo(heroStackStart, 2),
+      botStackBb: roundTo(botStackStart, 2),
+      heroStreetCommittedBb: roundTo(heroStreetCommittedStart, 2),
+      botStreetCommittedBb: roundTo(botStreetCommittedStart, 2),
       heroAction: parsedHero.label,
       heroWagerBb: 0,
       botAction: 'Collect Pot',
@@ -2310,9 +2454,13 @@ export function buildMultiStreetBotAction({
     };
   }
 
-  const potAfterHero = roundTo(safePot + parsedHero.wagerBb, 2);
-  const stackAfterHero = roundTo(Math.max(0, safeStack - parsedHero.wagerBb), 2);
-  const botStrategyMix = computeBotMix(normStreet, updatedBoardCards, parsedHero.kind, stackAfterHero);
+  const heroWagerBb = roundTo(Math.min(heroStackStart, parsedHero.wagerBb), 2);
+  const potAfterHero = roundTo(safePot + heroWagerBb, 2);
+  const heroStackAfter = roundTo(Math.max(0, heroStackStart - heroWagerBb), 2);
+  const heroStreetCommittedAfter = roundTo(heroStreetCommittedStart + heroWagerBb, 2);
+  const botToCall = roundTo(Math.max(0, heroStreetCommittedAfter - botStreetCommittedStart), 2);
+  const effectiveAfterHeroCall = roundTo(Math.min(heroStackAfter, Math.max(0, botStackStart - botToCall)), 2);
+  const botStrategyMix = computeBotMix(normStreet, updatedBoardCards, parsedHero.kind, effectiveAfterHeroCall);
 
   const rollPct = roundTo(rng() * 100, 1);
   let botAction = botStrategyMix[0].action;
@@ -2327,7 +2475,8 @@ export function buildMultiStreetBotAction({
 
   let botWagerBb = 0;
   let updatedPotBb = potAfterHero;
-  let updatedStackBb = stackAfterHero;
+  let botStackAfter = botStackStart;
+  let botStreetCommittedAfter = botStreetCommittedStart;
   let streetCloses = false;
   let isHandComplete = false;
   let terminalReason = null;
@@ -2342,25 +2491,33 @@ export function buildMultiStreetBotAction({
   } else if (botAction === 'Check') {
     streetCloses = true;
   } else if (botAction === 'Call') {
-    botWagerBb = roundTo(Math.min(stackAfterHero, parsedHero.wagerBb), 2);
+    botWagerBb = roundTo(Math.min(botStackStart, botToCall), 2);
     updatedPotBb = roundTo(potAfterHero + botWagerBb, 2);
+    botStackAfter = roundTo(Math.max(0, botStackStart - botWagerBb), 2);
+    botStreetCommittedAfter = roundTo(botStreetCommittedStart + botWagerBb, 2);
     streetCloses = true;
   } else if (botAction === 'Bet 33%' || botAction === 'Bet 75%') {
     const frac = botAction === 'Bet 33%' ? 0.33 : 0.75;
-    botWagerBb = roundTo(Math.min(stackAfterHero, Math.max(1, potAfterHero * frac)), 2);
+    botWagerBb = roundTo(Math.min(botStackStart, heroStackAfter, Math.max(1, potAfterHero * frac)), 2);
     updatedPotBb = roundTo(potAfterHero + botWagerBb, 2);
-    updatedStackBb = roundTo(Math.max(0, stackAfterHero - botWagerBb), 2);
+    botStackAfter = roundTo(Math.max(0, botStackStart - botWagerBb), 2);
+    botStreetCommittedAfter = roundTo(botStreetCommittedStart + botWagerBb, 2);
     awaitingHeroResponse = true;
   } else if (botAction === 'Raise') {
-    const raiseSize = Math.max(parsedHero.wagerBb * 2.4, potAfterHero * 0.65);
-    botWagerBb = roundTo(Math.min(stackAfterHero, raiseSize), 2);
+    const targetTotalCommit = Math.max(heroStreetCommittedAfter * 2.4, heroStreetCommittedAfter + potAfterHero * 0.65);
+    const maxBotCommit = Math.min(botStackStart + botStreetCommittedStart, heroStackAfter + heroStreetCommittedAfter);
+    const desiredIncrement = Math.max(botToCall + 1, Math.min(maxBotCommit, targetTotalCommit) - botStreetCommittedStart);
+    botWagerBb = roundTo(Math.min(botStackStart, desiredIncrement), 2);
     updatedPotBb = roundTo(potAfterHero + botWagerBb, 2);
-    updatedStackBb = roundTo(Math.max(0, stackAfterHero - botWagerBb), 2);
+    botStackAfter = roundTo(Math.max(0, botStackStart - botWagerBb), 2);
+    botStreetCommittedAfter = roundTo(botStreetCommittedStart + botWagerBb, 2);
     awaitingHeroResponse = true;
   }
 
+  const updatedStackBb = roundTo(Math.min(heroStackAfter, botStackAfter), 2);
   let nextStreet = normStreet;
   let dealtCard = null;
+  const dealtCards = [];
 
   // All-in runout to showdown when stacks are committed and street closes
   if (!isHandComplete && streetCloses && updatedStackBb <= 0.01 && updatedBoardCards.length < 5) {
@@ -2368,6 +2525,7 @@ export function buildMultiStreetBotAction({
       const nextCard = dealCollisionFreeCard([...normHeroCards, ...updatedBoardCards], rng);
       if (!nextCard) break;
       dealtCard = nextCard;
+      dealtCards.push(nextCard);
       updatedBoardCards = [...updatedBoardCards, nextCard];
     }
     nextStreet = 'showdown';
@@ -2376,11 +2534,17 @@ export function buildMultiStreetBotAction({
   } else if (!isHandComplete && streetCloses) {
     if (normStreet === 'flop') {
       dealtCard = dealCollisionFreeCard([...normHeroCards, ...updatedBoardCards], rng);
-      if (dealtCard) updatedBoardCards = [...updatedBoardCards, dealtCard];
+      if (dealtCard) {
+        dealtCards.push(dealtCard);
+        updatedBoardCards = [...updatedBoardCards, dealtCard];
+      }
       nextStreet = 'turn';
     } else if (normStreet === 'turn') {
       dealtCard = dealCollisionFreeCard([...normHeroCards, ...updatedBoardCards], rng);
-      if (dealtCard) updatedBoardCards = [...updatedBoardCards, dealtCard];
+      if (dealtCard) {
+        dealtCards.push(dealtCard);
+        updatedBoardCards = [...updatedBoardCards, dealtCard];
+      }
       nextStreet = 'river';
     } else {
       nextStreet = 'showdown';
@@ -2394,12 +2558,17 @@ export function buildMultiStreetBotAction({
   const historyEntry = {
     street: normStreet,
     heroAction: parsedHero.label,
-    heroWagerBb: parsedHero.wagerBb,
+    heroWagerBb,
     botAction,
     botWagerBb,
     dealtCard,
+    dealtCards,
     potBb: updatedPotBb,
     stackBb: updatedStackBb,
+    heroStackBb: heroStackAfter,
+    botStackBb: botStackAfter,
+    heroStreetCommittedBb: streetCloses ? 0 : heroStreetCommittedAfter,
+    botStreetCommittedBb: streetCloses ? 0 : botStreetCommittedAfter,
     awaitingHeroResponse,
   };
 
@@ -2419,10 +2588,15 @@ export function buildMultiStreetBotAction({
     nextStreet,
     boardCards: updatedBoardCards,
     dealtCard,
+    dealtCards,
     potBb: updatedPotBb,
     stackBb: updatedStackBb,
+    heroStackBb: heroStackAfter,
+    botStackBb: botStackAfter,
+    heroStreetCommittedBb: streetCloses ? 0 : heroStreetCommittedAfter,
+    botStreetCommittedBb: streetCloses ? 0 : botStreetCommittedAfter,
     heroAction: parsedHero.label,
-    heroWagerBb: parsedHero.wagerBb,
+    heroWagerBb,
     botAction,
     botWagerBb,
     botStrategyMix,

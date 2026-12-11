@@ -45,6 +45,7 @@ export async function redeemPendingSignupCodes({
     storage = typeof window !== 'undefined' ? window.localStorage : null,
     fetchImpl = typeof fetch === 'function' ? fetch : null,
     timeoutMs = 2500,
+    skipReferral = false,
 } = {}) {
     if (!accessToken || !userId || !storage || !fetchImpl) return { promo: 'skipped', referral: 'skipped' };
     const outcome = { promo: 'none', referral: 'none' };
@@ -66,7 +67,7 @@ export async function redeemPendingSignupCodes({
 
     let referralRaw = null;
     try { referralRaw = storage.getItem(PENDING_REFERRAL_KEY); } catch { /* storage refused */ }
-    if (referralRaw) {
+    if (referralRaw && !skipReferral) {
         let referrerId = null;
         try { referrerId = JSON.parse(referralRaw)?.referrerId || null; } catch { /* unreadable */ }
         if (!referrerId) {

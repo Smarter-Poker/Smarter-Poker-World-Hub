@@ -18,7 +18,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  */
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 
 function attachServerTiming(res) {
@@ -59,12 +59,25 @@ function getSupabase() {
     return _supabase;
 }
 
+// Every stored value is a short string. A nested object or a long array sent
+// as ref, tags or matchedGameIds used to be stored as sent (up to the 8 KB body).
+function boundedText(value, max) {
+    return (typeof value === 'string' || typeof value === 'number') ? String(value).slice(0, max) : '';
+}
+function boundedList(values) {
+    return values
+        .filter((v) => typeof v === 'string' || typeof v === 'number')
+        .slice(0, 20)
+        .map((v) => String(v).slice(0, 80));
+}
+
 export default async function handler(req, res) {
     if (typeof res?.end === 'function') withTiming(res);
     attachServerTiming(res);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Authorization');
     if (req.method !== 'POST') {
+        res.setHeader('Allow', 'POST');
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
@@ -92,16 +105,26 @@ export default async function handler(req, res) {
             }
         }
 
+        // This write takes signed-out callers. The in-memory limiter above is
+        // per serverless instance, so the durable counter decides whether the
+        // row is written: per account when signed in, per address otherwise.
+        // Over the cap, or with the counter unreachable, nothing is recorded
+        // and the page is not sent an error (2026-12-10, WH-D6).
+        const callerKey = userId ? `u:${userId}` : durableCallerKey(req);
+        const counted = callerKey
+            && await durableRateLimitAllows(getSupabase(), { key: `train-this-spot:${callerKey}`, max: 30, windowSeconds: 600 });
+        if (!counted) return res.status(200).json({ ok: true, recorded: false });
+
         const { error } = await getSupabase().from('training_events').insert({
             user_id: userId,
             event_type: 'train_this_spot',
             event_data: {
-                source_ref: ref,                             // 'video-library' | 'reels' | 'sandbox'
+                source_ref: boundedText(ref, 40),                // 'video-library' | 'reels' | 'sandbox'
                 video_id: String(vid).slice(0, 100),
                 video_title: String(title || '').slice(0, 200),
                 video_source: String(source || '').slice(0, 100),
-                video_tags: Array.isArray(tags) ? tags : String(tags || '').split(',').filter(Boolean),
-                matched_game_ids: Array.isArray(matchedGameIds) ? matchedGameIds : [],
+                video_tags: boundedList(Array.isArray(tags) ? tags : String(tags || '').split(',').filter(Boolean)),
+                matched_game_ids: boundedList(Array.isArray(matchedGameIds) ? matchedGameIds : []),
             },
         });
 

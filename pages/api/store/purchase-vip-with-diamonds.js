@@ -23,8 +23,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import Stripe from 'stripe';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 const {
-  requireEmailVerified,
-  requireEmailVerifiedByUserId,
+  requireEmailVerifiedFor,
 } = require('../../../src/lib/emailVerifiedGate');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { VIP_MEMBERSHIP } from '../../../src/data/diamondStoreData';
@@ -194,14 +193,11 @@ export default async function handler(req, res) {
         return res.status(401).json({ success: false, error: 'Invalid session' });
       }
 
-      // Email must be verified before any real-value action.
-      // The fast local-JWT path in serverAuth returns { id, email, role, aud }
-      // with NO email_confirmed_at, so the synchronous gate alone would 403
-      // every caller. Fall back to the auth.users lookup in that case.
-      let emailGate = requireEmailVerified(user);
-      if (!emailGate.ok && typeof user.email_confirmed_at === 'undefined') {
-        emailGate = await requireEmailVerifiedByUserId(getSupabase(), user.id);
-      }
+      // Email must be verified before any real-value action. The gate reads
+      // the auth record when the fast local-JWT user carries no
+      // email_confirmed_at, and requires mailbox proof, not just Auth's
+      // confirmed flag (emailVerifiedGate, F2.1).
+      const emailGate = await requireEmailVerifiedFor(getSupabase(), user);
       if (!emailGate.ok) return res.status(emailGate.status).json(emailGate.body);
 
       if (Buffer.byteLength(JSON.stringify(req.body || {}), 'utf8') > 1024) {

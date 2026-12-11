@@ -11,6 +11,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { ALLOWED_REACTIONS } from '../../../src/lib/messengerReactions.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -23,8 +24,7 @@ function getSupabase() {
     return _supabase;
 }
 
-// Allowed reactions whitelist to prevent injection
-const ALLOWED_REACTIONS = new Set(['👍', '❤️', '😂', '😮', '😢', '😡', '🔥', '👎', '🎉', '👏', '🙏', '🤔', '✅', '💯']);
+// Allowed reactions whitelist shared with MessageBubble picker via messengerReactions.mjs
 
 export default async function handler(req, res) {
     try {

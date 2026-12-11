@@ -1,0 +1,11 @@
+.card { display: inline-flex; position: relative; }
+.face {
+  position: absolute; inset: 1px; z-index: 1; box-sizing: border-box; display: flex;
+  flex-direction: column; justify-content: space-between; padding: 2px 5px;
+  border-radius: 5px; pointer-events: none; background: #fff; color: #121820;
+  font: 800 18px/1 Inter, system-ui, sans-serif;
+}
+.face b { align-self: center; margin: auto; font-size: 1.4em; }
+.card[data-suit="h"] .face, .card[data-suit="d"] .face { color: #bb111e; }
+.card[data-palette="4color"][data-suit="d"] .face { color: #1f56ad; }
+.card[data-palette="4color"][data-suit="c"] .face { color: #197248; }

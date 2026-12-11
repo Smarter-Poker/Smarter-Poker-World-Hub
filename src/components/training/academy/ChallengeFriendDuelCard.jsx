@@ -38,6 +38,7 @@ import { useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
 import { shareOrCopy } from '../../../lib/academy/shareUtils';
 import { authedFetch } from '../../../lib/authUtils';
+import { FIRST_LESSON_HREF } from '../../../content/academy/lessonRegistry.mjs';
 
 const SERVER_DUEL_CODE_RE = /^SP-D-[A-Z0-9]{4,24}$/i;
 
@@ -292,14 +293,14 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 45 · Oversized Chip',
     title: 'Silent Single Oversized Chip',
     incident:
-      'Facing a $15 flop bet, Seat 4 says nothing and drops one silent $100 chip across the betting line.',
+      'Facing a 15-chip flop bet, Seat 4 says nothing and drops one silent 100-value chip across the betting line.',
     options: [
-      'Call of $15 - dealer returns $85 in change',
-      'Raise to $100 automatically because a $100 chip crossed the line',
-      'Minimum raise to $30 with $70 change returned',
+      'Call of 15 chips - dealer returns 85 in change',
+      'Raise to 100 chips automatically because a 100-value chip crossed the line',
+      'Minimum raise to 30 chips with 70 change returned',
       'Seat 4 is forced to fold for failing to announce an action',
     ],
-    correctText: 'Call of $15 - dealer returns $85 in change',
+    correctText: 'Call of 15 chips - dealer returns 85 in change',
     rationale:
       'Under the universal One-Chip Rule (TDA Rule 45), tossing a single oversized chip silently facing a bet is always a call.',
   },
@@ -308,14 +309,14 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 42 · Forward Motion',
     title: 'The Two-Motion String Raise',
     incident:
-      'Facing a $25 bet, Seat 6 says nothing, pushes $25 forward, pauses, and reaches back to grab $50 more.',
+      'Facing a 25-chip bet, Seat 6 says nothing, pushes 25 chips forward, pauses, and reaches back to grab 50 more.',
     options: [
-      'Only the first $25 call stands; the extra $50 must be pulled back',
-      'The full $75 raise stands because Seat 6 clearly wanted to raise',
+      'Only the first 25-chip call stands; the extra 50 chips must be pulled back',
+      'The full 75-chip raise stands because Seat 6 clearly wanted to raise',
       'Seat 6 hand is declared dead immediately',
       'The dealer splits the pot and redeals the turn',
     ],
-    correctText: 'Only the first $25 call stands; the extra $50 must be pulled back',
+    correctText: 'Only the first 25-chip call stands; the extra 50 chips must be pulled back',
     rationale:
       'Without a prior verbal declaration of Raise, all chips must enter in one continuous forward motion.',
   },
@@ -324,14 +325,14 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 41 · Verbal Declarations',
     title: 'Verbal Raise Plus One Chip',
     incident:
-      'Facing a $20 bet, Seat 3 clearly says "Raise" in turn and places a single $100 chip forward without stating a smaller total.',
+      'Facing a 20-chip bet, Seat 3 clearly says "Raise" in turn and places a single 100-value chip forward without stating a smaller total.',
     options: [
-      'Raise to $100 - verbal Raise overrides the silent one-chip call rule',
-      'Still only a $20 call because just one chip entered the pot',
+      'Raise to 100 chips - verbal Raise overrides the silent one-chip call rule',
+      'Still only a 20-chip call because just one chip entered the pot',
       'Seat 3 picks any raise size after watching Seat 4 react',
-      'Seat 3 forfeits the $100 chip as a dead penalty',
+      'Seat 3 forfeits the 100-value chip as a dead penalty',
     ],
-    correctText: 'Raise to $100 - verbal Raise overrides the silent one-chip call rule',
+    correctText: 'Raise to 100 chips - verbal Raise overrides the silent one-chip call rule',
     rationale:
       'Verbal declarations in turn are binding. Saying Raise before dropping a single oversized chip makes the raise for the chip full value.',
   },
@@ -340,14 +341,14 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 53 · Action Out Of Turn',
     title: 'Betting Out Of Turn Then Check',
     incident:
-      'Seat 5 jumps ahead of Seat 3 and announces "Bet $40." Action backs up to Seat 3, who checks.',
+      'Seat 5 jumps ahead of Seat 3 and announces "Bet 40." Action backs up to Seat 3, who checks.',
     options: [
-      'Seat 5 $40 bet stands because Seat 3 check did not change action',
-      'Seat 5 takes the $40 back and chooses freely again',
+      'Seat 5 40-chip bet stands because Seat 3 check did not change action',
+      'Seat 5 takes the 40 chips back and chooses freely again',
       'Seat 5 must fold immediately as a penalty',
       'The turn card is burned and replaced',
     ],
-    correctText: 'Seat 5 $40 bet stands because Seat 3 check did not change action',
+    correctText: 'Seat 5 40-chip bet stands because Seat 3 check did not change action',
     rationale:
       'Substantial action out of turn is binding when prior action does not change (checks and folds do not change action).',
   },
@@ -372,7 +373,7 @@ const FLOOR_POOL = [
     ruleRef: 'TDA Rule 16 · Showdown Order',
     title: 'Who Tables First At Showdown',
     incident:
-      'On the river, Seat 7 bets $60 and Seat 2 calls. Both wait for the other to reveal cards first.',
+      'On the river, Seat 7 bets 60 chips and Seat 2 calls. Both wait for the other to reveal cards first.',
     options: [
       'Seat 7 shows first as the last aggressor on the final street',
       'Seat 2 shows first because Seat 2 sits closer to the left of the Button',
@@ -449,6 +450,25 @@ const FLOOR_POOL = [
   },
 ];
 
+const DUEL_REDUCED_MOTION_CSS = `
+@media (prefers-reduced-motion: reduce) {
+  .sp-friend-duel-card,
+  .sp-friend-duel-card * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+`;
+
+function createClientRematchId(seedStr, modeStr) {
+  const randSuffix = Math.random().toString(36).slice(2, 8);
+  return `rm-${String(modeStr || 'sd').slice(0, 4)}-${String(seedStr || 'seed')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .slice(0, 12)}-${Date.now().toString(36)}-${randSuffix}`;
+}
+
 export default function ChallengeFriendDuelCard({
   initialMode = 'showdown',
   initialSeed = '',
@@ -467,6 +487,9 @@ export default function ChallengeFriendDuelCard({
   const [roundIdx, setRoundIdx] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [results, setResults] = useState([]);
+  const [challengerAnswers, setChallengerAnswers] = useState([]);
+  const [savingRematchName, setSavingRematchName] = useState(false);
+  const [rematchNameSaved, setRematchNameSaved] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
   const [showOgPreview, setShowOgPreview] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -481,6 +504,9 @@ export default function ChallengeFriendDuelCard({
   const inboundChallengeRef = useRef(inboundChallenge);
   inboundChallengeRef.current = inboundChallenge;
   const rematchPostedRef = useRef('');
+  const clientRematchIdRef = useRef(
+    createClientRematchId(initialDecodedDuel?.seed || initialSeed || 'Z2H-DUEL-1', normalizedInitialMode)
+  );
   const prevInitialModeRef = useRef(initialMode);
   const prevInitialSeedRef = useRef(initialSeed);
 
@@ -534,23 +560,26 @@ export default function ChallengeFriendDuelCard({
               isServerReceipt: true,
             };
             rematchPostedRef.current = '';
+            clientRematchIdRef.current = createClientRematchId(safeSeed, safeMode);
             setInboundChallenge(serverChallenge);
             setMode(safeMode);
             setSeed(safeSeed);
             setRoundIdx(0);
             setSelectedChoice(null);
             setResults([]);
+            setChallengerAnswers([]);
+            setRematchNameSaved(false);
             setShowSummary(false);
             setMintedReceipt(null);
             setActiveShareUrl('');
             setCopied(false);
             setShareNotice('');
           } else {
-            setInboundNotice('Verified duel receipt was not found - playing a fresh 5-hand seed.');
+            setInboundNotice('Verified Duel Receipt Was Not Found - Playing A Fresh 5-Hand Seed.');
           }
         } catch {
           if (active) {
-            setInboundNotice('Unable to load server duel receipt right now - playing locally.');
+            setInboundNotice('Unable To Load Server Duel Receipt Right Now - Playing Locally.');
           }
         } finally {
           if (active) setLoadingInboundDuel(false);
@@ -564,12 +593,15 @@ export default function ChallengeFriendDuelCard({
     const decoded = decodeDuelPayload(rawCode);
     if (decoded) {
       rematchPostedRef.current = '';
+      clientRematchIdRef.current = createClientRematchId(decoded.seed, decoded.mode || 'showdown');
       setInboundChallenge(decoded);
       setMode(decoded.mode || 'showdown');
       setSeed(decoded.seed);
       setRoundIdx(0);
       setSelectedChoice(null);
       setResults([]);
+      setChallengerAnswers([]);
+      setRematchNameSaved(false);
       setShowSummary(false);
       setMintedReceipt(null);
       setActiveShareUrl('');
@@ -631,11 +663,14 @@ export default function ChallengeFriendDuelCard({
       setInboundNotice('');
     }
     rematchPostedRef.current = '';
+    clientRematchIdRef.current = createClientRematchId(nextSeed, nextMode);
     setMode(nextMode);
     setSeed(nextSeed);
     setRoundIdx(0);
     setSelectedChoice(null);
     setResults([]);
+    setChallengerAnswers([]);
+    setRematchNameSaved(false);
     setShowSummary(false);
     setShowOgPreview(false);
     setMintedReceipt(null);
@@ -649,13 +684,18 @@ export default function ChallengeFriendDuelCard({
     const isCorrect = pick === currentItem.winner;
     setSelectedChoice(pick);
     setResults((prev) => [...prev, isCorrect]);
+    setChallengerAnswers((prev) => [...prev, { questionId: currentItem.id, choice: pick }]);
   }
 
-  function handleSelectFloor(optionText) {
+  function handleSelectFloor(optionText, optionIndex) {
     if (selectedChoice !== null || isFinished) return;
     const isCorrect = optionText === currentItem.correctText;
     setSelectedChoice(optionText);
     setResults((prev) => [...prev, isCorrect]);
+    setChallengerAnswers((prev) => [
+      ...prev,
+      { questionId: currentItem.id, optionIndex },
+    ]);
   }
 
   function handleNextRound() {
@@ -685,45 +725,77 @@ export default function ChallengeFriendDuelCard({
     return trimmedName ? `${base}&name=${encodeURIComponent(trimmedName)}` : base;
   }, [mode, score, total, seed, challengerName]);
 
-  // Record rematch result on the server when completing an inbound SP-D-... duel
+  async function submitRematchReceipt(duelCode, displayName) {
+    const res = await authedFetch('/api/training/academy/duel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'rematch',
+        duelCode,
+        challengerScore: score,
+        challengerName: sanitizeChallengerName(displayName || 'Academy Challenger'),
+        clientRematchId: clientRematchIdRef.current,
+        challengerAnswers,
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.success && data.duel) {
+      setInboundChallenge((prev) =>
+        prev && prev.duelCode === duelCode
+          ? {
+              ...prev,
+              verified: Boolean(data.duel.verified),
+              rematchCount: Math.max(0, Number(data.duel.rematchCount || 0)),
+              bestChallengerScore:
+                data.duel.bestChallengerScore !== null &&
+                data.duel.bestChallengerScore !== undefined
+                  ? Number(data.duel.bestChallengerScore)
+                  : prev.bestChallengerScore,
+              bestChallengerName: data.duel.bestChallengerName || prev.bestChallengerName,
+            }
+          : prev
+      );
+      return true;
+    }
+    return false;
+  }
+
+  async function handleSaveNameToScoreboard() {
+    const duelCode = inboundChallenge?.duelCode;
+    if (!duelCode || savingRematchName) return;
+    setSavingRematchName(true);
+    setRematchNameSaved(false);
+    try {
+      const ok = await submitRematchReceipt(
+        duelCode,
+        challengerName.trim() || 'Academy Player'
+      );
+      if (ok) {
+        setRematchNameSaved(true);
+      }
+    } catch {
+      // Non-blocking scoreboard update
+    } finally {
+      setSavingRematchName(false);
+    }
+  }
+
+  // Record rematch result once on the server when completing an inbound SP-D-... duel
   useEffect(() => {
     const duelCode = inboundChallenge?.duelCode;
     if (!isFinished || !duelCode) return undefined;
-    const postKey = `${duelCode}:${score}:${total}`;
+    const postKey = `${duelCode}:${clientRematchIdRef.current}:${score}:${total}`;
     if (rematchPostedRef.current === postKey) return undefined;
     rematchPostedRef.current = postKey;
 
     let active = true;
     (async () => {
       try {
-        const res = await authedFetch('/api/training/academy/duel', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'rematch',
-            duelCode,
-            challengerScore: score,
-            challengerName: challengerName.trim() || 'Academy Challenger',
-          }),
-        });
-        const data = await res.json().catch(() => null);
-        if (active && res.ok && data?.success && data.duel) {
-          setInboundChallenge((prev) =>
-            prev && prev.duelCode === duelCode
-              ? {
-                  ...prev,
-                  verified: Boolean(data.duel.verified),
-                  rematchCount: Math.max(0, Number(data.duel.rematchCount || 0)),
-                  bestChallengerScore:
-                    data.duel.bestChallengerScore !== null &&
-                    data.duel.bestChallengerScore !== undefined
-                      ? Number(data.duel.bestChallengerScore)
-                      : prev.bestChallengerScore,
-                  bestChallengerName: data.duel.bestChallengerName || prev.bestChallengerName,
-                }
-              : prev
-          );
-        }
+        if (!active) return;
+        await submitRematchReceipt(
+          duelCode,
+          challengerName.trim() || 'Academy Challenger'
+        );
       } catch {
         // Non-blocking rematch telemetry; local head-to-head verdict still renders
       }
@@ -732,7 +804,7 @@ export default function ChallengeFriendDuelCard({
     return () => {
       active = false;
     };
-  }, [isFinished, inboundChallenge?.duelCode, score, total, challengerName]);
+  }, [isFinished, inboundChallenge?.duelCode, score, total]);
 
   async function handleShareChallengeLink() {
     if (sharingDuel) return;
@@ -843,8 +915,8 @@ export default function ChallengeFriendDuelCard({
     if (cmp > 0) {
       return {
         outcome: 'Victory',
-        headline: `Victory! You Beat ${inboundChallenge.name} (${score}/${total} vs ${challengerScore}/${challengerTotal})${pctSuffix}`,
-        detail: `You outscored ${inboundChallenge.name} on the exact same seed (${seed}). Send a counter-challenge back!`,
+        headline: <>Victory! You Beat <span data-user-content="true">{inboundChallenge.name}</span> ({score}/{total} Vs {challengerScore}/{challengerTotal}){pctSuffix}</>,
+        detail: <>You Outscored <span data-user-content="true">{inboundChallenge.name}</span> On The Exact Same Seed (<span data-preserve-case="true">{seed}</span>). Send A Counter-Challenge Back!</>,
         border: 'rgba(74, 222, 128, 0.55)',
         bg: 'rgba(74, 222, 128, 0.14)',
         color: '#86EFAC',
@@ -853,8 +925,8 @@ export default function ChallengeFriendDuelCard({
     if (cmp === 0) {
       return {
         outcome: 'Tie',
-        headline: `Tie Game! Matched ${inboundChallenge.name} At ${score}/${total}${pctSuffix}`,
-        detail: `Dead heat on seed ${seed}. Deal a fresh ${total}-hand seed to settle the rematch!`,
+        headline: <>Tie Game! Matched <span data-user-content="true">{inboundChallenge.name}</span> At {score}/{total}{pctSuffix}</>,
+        detail: <>Dead Heat On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed To Settle The Rematch!</>,
         border: 'rgba(0, 212, 255, 0.5)',
         bg: 'rgba(0, 212, 255, 0.14)',
         color: '#BAE6FD',
@@ -862,8 +934,8 @@ export default function ChallengeFriendDuelCard({
     }
     return {
       outcome: 'Rematch',
-      headline: `Rematch Needed! ${inboundChallenge.name} Leads ${challengerScore}/${challengerTotal} To Your ${score}/${total}${pctSuffix}`,
-      detail: `${inboundChallenge.name} took this round on seed ${seed}. Deal a fresh ${total}-hand seed and challenge them to a rematch!`,
+      headline: <>Rematch Needed! <span data-user-content="true">{inboundChallenge.name}</span> Leads {challengerScore}/{challengerTotal} To Your {score}/{total}{pctSuffix}</>,
+      detail: <><span data-user-content="true">{inboundChallenge.name}</span> Took This Round On Seed <span data-preserve-case="true">{seed}</span>. Deal A Fresh {total}-Hand Seed And Challenge Them To A Rematch!</>,
       border: 'rgba(248, 113, 113, 0.45)',
       bg: 'rgba(248, 113, 113, 0.14)',
       color: '#FCA5A5',
@@ -878,6 +950,7 @@ export default function ChallengeFriendDuelCard({
 
   return (
     <section
+      className="sp-friend-duel-card"
       aria-labelledby="friend-duel-h"
       style={{
         padding: 20,
@@ -889,6 +962,7 @@ export default function ChallengeFriendDuelCard({
         gap: 14,
       }}
     >
+      <style dangerouslySetInnerHTML={{ __html: DUEL_REDUCED_MOTION_CSS }} />
       {currentItem && (<AcademySpotHelp href="/hub/poker-academy" label={`Friend Duel · ${mode} · Round ${roundIdx + 1}`} excerpt={mode === 'showdown' ? `Hero: ${currentItem.heroCards.join(' ')} · Opponent: ${currentItem.villainCards.join(' ')} · Board: ${currentItem.board.join(' ')}` : currentItem.incident} />)}
       {/* Header Row */}
       <div
@@ -913,7 +987,7 @@ export default function ChallengeFriendDuelCard({
             }}
           >
             <Swords size={14} aria-hidden="true" />
-            <span>Zero-Login 5-Hand Friend Duel · Seed: {seed}</span>
+            <span>Zero-Login 5-Hand Friend Duel · Seed: <span data-preserve-case="true">{seed}</span></span>
           </div>
           <h2 id="friend-duel-h" style={{ margin: 0, fontSize: 19, fontWeight: 900, color: '#F8FAFC' }}>
             {mode === 'showdown' ? 'Showdown Judge 5-Hand Duel' : 'TDA Floor Ruling 5-Spot Duel'}
@@ -976,7 +1050,7 @@ export default function ChallengeFriendDuelCard({
               aria-label="Close Friend Duel"
               style={{
                 minHeight: 44,
-                minWidth: 38,
+                minWidth: 44,
                 borderRadius: 6,
                 border: '1px solid rgba(148, 163, 184, 0.28)',
                 background: 'rgba(255, 255, 255, 0.04)',
@@ -1048,7 +1122,7 @@ export default function ChallengeFriendDuelCard({
             <div style={{ display: 'grid', gap: 4 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 900, color: '#F8FAFC' }}>
-                  You Were Challenged By {inboundChallenge.name}! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
+                  You Were Challenged By <span data-user-content="true">{inboundChallenge.name}</span>! Beat Their {inboundChallenge.score}/{inboundChallenge.total} Score
                 </span>
                 {inboundChallenge.isServerReceipt && (
                   <span
@@ -1073,14 +1147,14 @@ export default function ChallengeFriendDuelCard({
                 )}
               </div>
               <div style={{ fontSize: 12, color: '#BAE6FD' }}>
-                Locked To Exact Seed {inboundChallenge.seed} ({mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'}) - Same 5 Questions In The Same Order.
+                Locked To Exact Seed <span data-preserve-case="true">{inboundChallenge.seed}</span> ({mode === 'showdown' ? 'Showdown Hands' : 'Floor Rulings'}) - Same 5 Questions In The Same Order.
                 {inboundChallenge.bestChallengerScore !== null &&
                   inboundChallenge.bestChallengerScore !== undefined && (
                     <span>
                       {' '}
                       Best Challenger: {inboundChallenge.bestChallengerScore}/{inboundChallenge.total}
                       {inboundChallenge.bestChallengerName
-                        ? ` (${inboundChallenge.bestChallengerName})`
+                        ? <span data-user-content="true"> ({inboundChallenge.bestChallengerName})</span>
                         : ''}
                     </span>
                   )}
@@ -1170,7 +1244,7 @@ export default function ChallengeFriendDuelCard({
             <Trophy size={24} color="#4ADE80" aria-hidden="true" />
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38BDF8', textTransform: 'uppercase' }}>
-                {total}-Hand Duel Complete · Seed {seed}
+                {total}-Hand Duel Complete · Seed <span data-preserve-case="true">{seed}</span>
               </div>
               <h3 style={{ margin: '2px 0 0', fontSize: 21, fontWeight: 900, color: '#F8FAFC' }}>
                 You Scored {score}/{total} ({Math.round((score / total) * 100)}%) - {countLabel(score, 'Correct Call')}
@@ -1221,6 +1295,7 @@ export default function ChallengeFriendDuelCard({
               onChange={(e) => {
                 setChallengerName(e.target.value);
                 setMintedReceipt(null);
+                setRematchNameSaved(false);
               }}
               style={{
                 minHeight: 44,
@@ -1229,11 +1304,45 @@ export default function ChallengeFriendDuelCard({
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 background: '#0B1220',
                 color: '#F8FAFC',
-                fontSize: 13,
+                fontSize: 16,
                 fontWeight: 700,
                 minWidth: 190,
               }}
             />
+            {inboundChallenge?.duelCode && (
+              <button
+                type="button"
+                disabled={savingRematchName || !challengerName.trim()}
+                onClick={handleSaveNameToScoreboard}
+                style={{
+                  minHeight: 44,
+                  padding: '0 14px',
+                  borderRadius: 6,
+                  border: rematchNameSaved
+                    ? '1px solid #4ADE80'
+                    : '1px solid rgba(0, 212, 255, 0.45)',
+                  background: rematchNameSaved
+                    ? 'rgba(74, 222, 128, 0.16)'
+                    : 'rgba(0, 212, 255, 0.14)',
+                  color: rematchNameSaved ? '#86EFAC' : '#BAE6FD',
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: savingRematchName || !challengerName.trim() ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <CheckCircle2 size={14} aria-hidden="true" />
+                <span>
+                  {savingRematchName
+                    ? 'Saving Name...'
+                    : rematchNameSaved
+                      ? 'Saved To Scoreboard!'
+                      : 'Save My Name To Scoreboard'}
+                </span>
+              </button>
+            )}
             {mintedReceipt?.duelCode && (
               <span
                 style={{
@@ -1250,7 +1359,7 @@ export default function ChallengeFriendDuelCard({
                 }}
               >
                 <ShieldCheck size={13} aria-hidden="true" />
-                <span>Verified Receipt · {mintedReceipt.duelCode}</span>
+                <span>Verified Receipt · <span data-preserve-case="true">{mintedReceipt.duelCode}</span></span>
               </span>
             )}
           </div>
@@ -1340,7 +1449,7 @@ export default function ChallengeFriendDuelCard({
             </a>
 
             <Link
-              href="/hub/training/academy/phase-1/course-1-1?lesson=lesson-1-1-1"
+              href={FIRST_LESSON_HREF}
               style={{
                 minHeight: 44,
                 padding: '0 16px',
@@ -1401,7 +1510,7 @@ export default function ChallengeFriendDuelCard({
                   href={duelOgCardUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ fontSize: 12, fontWeight: 700, color: '#BAE6FD', textDecoration: 'none' }}
+                  style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', fontSize: 12, fontWeight: 700, color: '#BAE6FD', textDecoration: 'none' }}
                 >
                   Open Full Image
                 </a>
@@ -1436,7 +1545,7 @@ export default function ChallengeFriendDuelCard({
                   border: '1px solid rgba(56, 189, 248, 0.35)',
                   background: '#0B1220',
                   color: '#CBD5E1',
-                  fontSize: 12,
+                  fontSize: 16,
                 }}
               />
             </div>
@@ -1466,7 +1575,7 @@ export default function ChallengeFriendDuelCard({
 
               <AcademyHandDiagram hero={currentItem.heroCards} board={currentItem.board}
                 opponentCards={currentItem.villainCards} dealerPosition={null}
-                theme={arenaTheme} fourColorDeck={prefs.fourColorDeck} />
+                theme={arenaTheme} fourColorDeck={prefs.fourColorDeck} colorBlindDeck={prefs.colorBlindDeck} />
 
               {/* 3 Direct Decision Buttons (no inline 3-option array) */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
@@ -1580,7 +1689,7 @@ export default function ChallengeFriendDuelCard({
                       key={`${currentItem.id}-${optIdx}`}
                       type="button"
                       disabled={selectedChoice !== null}
-                      onClick={() => handleSelectFloor(optText)}
+                      onClick={() => handleSelectFloor(optText, optIdx)}
                       style={{
                         minHeight: 46,
                         padding: '10px 14px',

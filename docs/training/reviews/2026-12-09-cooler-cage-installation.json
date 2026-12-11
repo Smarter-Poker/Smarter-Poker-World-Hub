@@ -1,0 +1,243 @@
+{
+  "status": "installed_and_independently_verified",
+  "observedAt": "2026-12-09T19:51:54.279Z",
+  "project": "kuklfnapbkmacvwxktbh",
+  "operation": "psy-003-L1-exact-twenty-canonical-content-install-20261209",
+  "owner": "/root/bounded_queries",
+  "mutationAttempts": 1,
+  "sqlFile": ".agent/audits/2026-12-09-training-cooler-cage-content-repair.sql",
+  "sqlSHA256": "75242ffdbf1489df707d5bf5eccd138f5a9b2e34ae80e490e4608264e45cee1a",
+  "qualifiedRehearsalSQLSHA256": "a21d2235d9de18d8796a8b8108a822d4bc0a4b1de7dcd88f6d9afd9c69cd0c33",
+  "proposalSHA256": "086d53902b859990e91ac2917a2481cc9f65c9100f5e216e6ab3fb6e1124da93",
+  "ledgerSHA256": "236939a8625a935d21f8849294d3d598b545c0628a4a1432c32967fa0072d75e",
+  "evidenceSHA256": "6fd006a83efda087bae1f1f3ca2f325bd2c7fc64ebc877642e025bb1184027a1",
+  "questionIds": [
+    "psych_psy-003_0",
+    "psych_psy-003_11",
+    "psych_psy-003_12",
+    "psych_psy-003_13",
+    "psych_psy-003_14",
+    "psych_psy-003_15",
+    "psych_psy-003_16",
+    "psych_psy-003_18",
+    "psych_psy-003_19",
+    "psych_psy-003_20",
+    "psych_psy-003_21",
+    "psych_psy-003_23",
+    "psych_psy-003_26",
+    "psych_psy-003_27",
+    "psych_psy-003_28",
+    "psych_psy-003_29",
+    "psych_psy-003_3",
+    "psych_psy-003_4",
+    "psych_psy-003_6",
+    "psych_psy-003_7"
+  ],
+  "rowCount": 20,
+  "assertions": {
+    "qualifiedPayloadAndOnlyFinalCommitChanged": true,
+    "allNormalTriggersAndInstalledPinsPreserved": true,
+    "exactTwentyExistingUUIDBoundRowsUpdated": true,
+    "expectedOldJSONAndChecksumsMatched": true,
+    "allTransactionAssertionsPassed": true,
+    "independentReadbackEqualsCommittedReturn": true,
+    "actualStaticLedgerAcceptsEveryInstalledCanonicalQuestion": true,
+    "exactApprovedCanonicalPacketsMatch": true,
+    "allThreeDifficultyPresentationsPreserveChoices": true,
+    "initialSelectionAndReceiptFingerprintsAgree": true,
+    "snapshotIdentitiesValid": true,
+    "twentyQuestionRoundVarietyPasses": true,
+    "identityCountersAndUsageTimestampsPreserved": true,
+    "scopedHistoryAndAttemptHashesPreserved": true,
+    "noInsertDDLHistoryOrAttemptWrite": true
+  },
+  "historyBefore": [
+    {
+      "kind": "attempt_hands",
+      "row_count": 192,
+      "rows_checksum": "4b6e89425d199eb873dc10c3871e70a8c4340ca11cb5db05960f93b30569691e"
+    },
+    {
+      "kind": "events",
+      "row_count": 458,
+      "rows_checksum": "d7c0aeedbacc3a99e3757cd7176f20d38832227d9c2ea14de8993357ffa6037a"
+    },
+    {
+      "kind": "snapshots",
+      "row_count": 40,
+      "rows_checksum": "18ba4e7275020eec6e94c6d0dee5a089307fd73b71ca37e1967a803f4b7cf91d"
+    }
+  ],
+  "historyAfter": [
+    {
+      "kind": "attempt_hands",
+      "row_count": 192,
+      "rows_checksum": "4b6e89425d199eb873dc10c3871e70a8c4340ca11cb5db05960f93b30569691e"
+    },
+    {
+      "kind": "events",
+      "row_count": 458,
+      "rows_checksum": "d7c0aeedbacc3a99e3757cd7176f20d38832227d9c2ea14de8993357ffa6037a"
+    },
+    {
+      "kind": "snapshots",
+      "row_count": 40,
+      "rows_checksum": "18ba4e7275020eec6e94c6d0dee5a089307fd73b71ca37e1967a803f4b7cf91d"
+    }
+  ],
+  "postgresGrading": {
+    "combinations": 240,
+    "allPassed": true,
+    "perQuestion": [
+      {
+        "question_id": "psych_psy-003_0",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_11",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_12",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_13",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_14",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_15",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_16",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_18",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_19",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_20",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_21",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_23",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_26",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_27",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_28",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_29",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_3",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_4",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_6",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      },
+      {
+        "question_id": "psych_psy-003_7",
+        "checked_answers": 12,
+        "all_valid": true,
+        "authored_answer_mapping_agrees": true,
+        "no_solver_or_measured_ev_claim": true
+      }
+    ]
+  },
+  "databaseContentInstalled": true,
+  "applicationPublicationClaimed": false,
+  "files": {
+    "executedSQL": ".agent/audits/2026-12-09-training-cooler-cage-content-repair.sql",
+    "canonicalReviewedQuestions": "docs/training/reviews/2026-12-09-cooler-cage.json"
+  },
+  "recordedRawReceiptSHA256": "265a29c053ba33e2ad9833fd88ca1c040a934bb5d76687ef9d20d2d3ff3cfa13",
+  "committedAt": "2026-12-09T19:47:49.760165Z",
+  "replayPolicy": "Already committed once. This is evidence, not an instruction to replay. The exact old-row guards reject a second application."
+}

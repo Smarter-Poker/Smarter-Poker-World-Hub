@@ -61,8 +61,8 @@ const AUTH_ROUTE_TARGETS = [
 const CONTENT_GUARDS = [
     {
         file: 'pages/auth/login.js',
-        pattern: /<style[\s\S]{0,180}dangerouslySetInnerHTML=\{\{[\s\S]{0,80}__html:/,
-        why: 'Login field CSS must render as identical raw style content on the server and client — a style text child escapes prose symbols differently during SSR and causes React to replace the whole Login page during hydration.',
+        pattern: /^(?![\s\S]*<style\b)[\s\S]*<BridgeAuthShell\b/,
+        why: 'The login page uses the shared Bridge stylesheet. An inline style text child previously produced different server and client markup during hydration.',
     },
     {
         file: 'pages/auth/login.js',

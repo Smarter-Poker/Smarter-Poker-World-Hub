@@ -11,6 +11,37 @@ import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import { signDrillPackToken, verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+
+let _supabase = null;
+function getSupabase() {
+  if (!_supabase) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) return null;
+    _supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+  return _supabase;
+}
+
+// The pack names who made it. That name comes from the signed-in creator's
+// own profile, never from the request body: a signed share link that says
+// "made by <anyone>" for any anonymous caller was content spoofing under our
+// signature (security review WH-D7, 2026-12-10).
+async function creatorNameFor(supabase, userId) {
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('display_name, username')
+      .eq('id', userId)
+      .maybeSingle();
+    const name = String(data?.display_name || data?.username || '').trim();
+    return name || 'Smarter.Poker Player';
+  } catch (_profileError) {
+    return 'Smarter.Poker Player';
+  }
+}
 
 const VALID_GAME_IDS = new Set(
   (Array.isArray(TRAINING_LIBRARY) ? TRAINING_LIBRARY : [])
@@ -35,6 +66,7 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 'no-store');
         return res.status(400).json({ success: false, error: `Invalid drill pack (${verified.reason})` });
       }
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       return res.status(200).json({
         success: true,
@@ -46,6 +78,14 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       res.setHeader('Cache-Control', 'private, no-store');
       if (!applyRateLimit(req, res, LIMITS.write)) return;
+      const supabase = getSupabase();
+      if (!supabase) {
+        return res.status(503).json({ success: false, error: 'Drill packs are unavailable right now' });
+      }
+      const { user, error: authError } = await getServerUserWithFallback(req, supabase);
+      if (authError || !user?.id) {
+        return res.status(401).json({ success: false, error: 'Sign in to create a drill pack' });
+      }
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const gameId = typeof body.gameId === 'string' ? body.gameId.trim() : 'cash-002';
       if (VALID_GAME_IDS.size > 0 && !VALID_GAME_IDS.has(gameId)) {
@@ -61,7 +101,7 @@ export default async function handler(req, res) {
         mode: body.mode,
         variant: body.variant,
         format: body.format,
-        creatorName: body.creatorName,
+        creatorName: await creatorNameFor(supabase, user.id),
       });
       const verified = verifyDrillPackToken(token);
       if (!verified.ok) {

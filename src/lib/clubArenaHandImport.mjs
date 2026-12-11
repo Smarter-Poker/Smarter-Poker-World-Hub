@@ -90,7 +90,7 @@ export function clubArenaHandForComposer(row, userId, privateHoleCards = null) {
 /**
  * Authenticated reads only. ca_hand_facts own-row RLS and its
  * (user_id, played_at DESC) index select the bounded recent set first;
- * hand_history RLS then supplies participant-owned public data for only those
+ * hand_history_for_viewer then supplies participant-owned public data for only those
  * ids. The identity check below fails closed even if the facts policy regresses.
  */
 export async function fetchRecentClubArenaHands(db, userId, limit = RECENT_CLUB_ARENA_HAND_LIMIT) {
@@ -113,7 +113,10 @@ export async function fetchRecentClubArenaHands(db, userId, limit = RECENT_CLUB_
   if (!handIds.length) return { hands: [], rejected: 0 };
 
   const handResult = await db
-    .from('hand_history')
+    // The participant view (Club Arena 20261208201041): the same rows the
+    // hand_history policy admits, with every other seat of an anonymous hand
+    // aliased. A browser never reads the raw table.
+    .from('hand_history_for_viewer')
     // No roster and no hole-card map enters the browser result.
     .select('id, hand_number, board, community_cards, created_at')
     .in('id', handIds)

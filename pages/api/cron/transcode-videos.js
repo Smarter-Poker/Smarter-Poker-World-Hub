@@ -45,6 +45,7 @@ import { mkdtemp, rm, readFile, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withCronHealth } from '../../../src/lib/cronHealth';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { isCustomVideoCover } from '../../../src/lib/videoCover.mjs';
 // Use require() for ffmpeg/ffprobe via the parent packages — webpack marks them
 // external via serverExternalPackages so no static module resolution is attempted.
@@ -233,8 +234,8 @@ async function validateVideoSource(file) {
 }
 
 async function handler(req, res) {
-    const auth = (req.headers.authorization || '').replace('Bearer ', '');
-    if (!process.env.CRON_SECRET || auth !== process.env.CRON_SECRET) {
+    // Header only, constant time; an unset CRON_SECRET refuses everyone.
+    if (!authorizedAlert(req, process.env.CRON_SECRET)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
     if (!SERVICE_KEY) {

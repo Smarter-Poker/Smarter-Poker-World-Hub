@@ -145,7 +145,7 @@ test('club-arena-admin serves tickets, drops the dead is_bot read and pages', ()
   assert.doesNotMatch(text, /is_bot/, 'the dead is_bot column read must be gone');
   assert.match(text, /shapeList|runPaged/);
   // sectionUser collects failures like every other section now.
-  assert.match(text, /async function sectionUser\(db, userId, query, c\)[\s\S]*?c\.check\('profile'/);
+  assert.match(text, /async function sectionUser\(db, op, userId, query, c\)[\s\S]*?c\.check\('profile'/);
   // Review addendum item 10: the original caps are back, and visible.
   assert.match(text, /clubs: \{ defaultLimit: 200/);
   assert.match(text, /unions: \{ defaultLimit: 100/);

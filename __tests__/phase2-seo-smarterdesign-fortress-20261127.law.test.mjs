@@ -181,8 +181,7 @@ test('PHASE2 LAW 6: Quick-Signup Sheet coordinates with Weekly Wire bar, forward
 
   const signupSrc = read('pages/auth/signup.js');
   assert.match(signupSrc, /function\s+formatUnlockPromise\s*\(/, 'pages/auth/signup.js must decode ?unlock= keys into human-readable unlock promises');
-  assert.match(signupSrc, /data-testid="signup-unlock-context-desktop"/, 'pages/auth/signup.js must display unlock banner on desktop');
-  assert.match(signupSrc, /data-testid="signup-unlock-context"/, 'pages/auth/signup.js must display unlock banner on mobile');
+  assert.match(signupSrc, /<BridgeAuthShell[\s\S]*?data-testid="signup-unlock-context"[\s\S]*?formatUnlockPromise\(router\.query\.unlock\)/, 'the responsive signup form presents unlock intent on phones and desktops');
 });
 
 test('PHASE2 LAW 7: IndexNow verification key file exists in public/ and matches its exact key', () => {

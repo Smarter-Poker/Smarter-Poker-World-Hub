@@ -87,7 +87,9 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
       t.guaranteed ? `Guaranteed: $${Number(t.guaranteed).toLocaleString()}` : null,
       t.starting_stack ? `Starting Stack: ${t.starting_stack}` : null,
       t.blind_levels ? `Blinds: ${t.blind_levels}` : null,
-      `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
+      t.series_id
+        ? `Details: https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`
+        : `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
     ].filter(Boolean);
 
     lines.push('BEGIN:VEVENT');
@@ -99,11 +101,13 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     } else {
       const ymd = eventDate.replace(/-/g, '');
       lines.push(`DTSTART;VALUE=DATE:${ymd}`);
+      lines.push(`DTEND;VALUE=DATE:${nextIsoDayCompact(eventDate)}`);
     }
     lines.push(`SUMMARY:${cleanIcsText(summary)}`);
     if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
     lines.push(`DESCRIPTION:${cleanIcsText(descParts.join('\n'))}`);
-    if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
+    if (t.series_id) lines.push(`URL:https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`);
+    else if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
     lines.push('END:VEVENT');
   }
 
@@ -111,8 +115,22 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
   return `${lines.join('\r\n')}\r\n`;
 }
 
+function isRealIsoDate(raw) {
+  if (!ISO_DATE_RE.test(raw)) return false;
+  const [y, m, d] = raw.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function nextIsoDayCompact(ymdDash) {
+  const [y, m, d] = ymdDash.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
@@ -187,13 +205,19 @@ export default async function handler(req, res) {
       error: 'Provide 1 to 6 numeric series_ids values',
     });
   }
-  if (rawStart && !ISO_DATE_RE.test(String(rawStart).trim())) {
+  if (rawStart && !isRealIsoDate(String(rawStart).trim())) {
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(400).json({ success: false, error: 'start must be YYYY-MM-DD' });
+    return res.status(400).json({ success: false, error: 'start must be a valid YYYY-MM-DD date' });
   }
-  if (rawEnd && !ISO_DATE_RE.test(String(rawEnd).trim())) {
+  if (rawEnd && !isRealIsoDate(String(rawEnd).trim())) {
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.status(400).json({ success: false, error: 'end must be YYYY-MM-DD' });
+    return res.status(400).json({ success: false, error: 'end must be a valid YYYY-MM-DD date' });
+  }
+  const startDate = rawStart ? String(rawStart).trim() : '';
+  const endDate = rawEnd ? String(rawEnd).trim() : '';
+  if (startDate && endDate && startDate > endDate) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(400).json({ success: false, error: 'start must be on or before end' });
   }
 
   if (hasSeriesMode) {
@@ -278,18 +302,27 @@ export default async function handler(req, res) {
         .map((ev, idx) => {
           const parent = seriesByUid.get(String(ev.series_uid)) || activeSeries[0];
           const synthVenueId = Number(parent.id) || (idx + 1);
+          const st = String(parent.state || '').trim().toUpperCase();
+          const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
+            ? 'America/Los_Angeles'
+            : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
+              ? 'America/Denver'
+              : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
+                ? 'America/Chicago'
+                : 'America/New_York';
           if (!venuesById.has(synthVenueId)) {
             venuesById.set(synthVenueId, {
               id: synthVenueId,
               name: ev.venue_name || parent.venue_name || parent.series_name || 'Poker Series',
               city: parent.city || '',
               state: parent.state || '',
-              timezone: 'America/New_York',
+              timezone: seriesTz,
             });
           }
           return {
             id: ev.id || `series-${parent.id}-${ev.event_number || idx}`,
             venue_id: synthVenueId,
+            series_id: parent.id,
             event_date: ev.start_date ? String(ev.start_date).slice(0, 10) : (parent.start_date ? String(parent.start_date).slice(0, 10) : null),
             start_time: ev.start_time || null,
             buy_in: ev.buy_in ?? null,
@@ -298,7 +331,12 @@ export default async function handler(req, res) {
             tournament_name: ev.event_name || `${parent.series_name} Event ${ev.event_number || idx + 1}`,
           };
         })
-        .filter((ev) => Boolean(ev.event_date));
+        .filter((ev) => {
+          if (!ev.event_date) return false;
+          if (startDate && ev.event_date < startDate) return false;
+          if (endDate && ev.event_date > endDate) return false;
+          return true;
+        });
 
       // If individual events aren't published yet for a requested series, emit its parent festival entry
       if (normalized.length === 0) {
@@ -306,18 +344,27 @@ export default async function handler(req, res) {
           .filter((s) => Boolean(s.start_date))
           .map((parent, idx) => {
             const synthVenueId = Number(parent.id) || (idx + 1);
+            const st = String(parent.state || '').trim().toUpperCase();
+            const seriesTz = ['NV', 'CA', 'WA', 'OR'].includes(st)
+              ? 'America/Los_Angeles'
+              : ['CO', 'AZ', 'UT', 'NM', 'MT', 'WY', 'ID'].includes(st)
+                ? 'America/Denver'
+                : ['TX', 'IL', 'MN', 'MO', 'OK', 'LA', 'WI', 'IA', 'KS', 'NE', 'AR', 'AL', 'MS', 'TN'].includes(st)
+                  ? 'America/Chicago'
+                  : 'America/New_York';
             if (!venuesById.has(synthVenueId)) {
               venuesById.set(synthVenueId, {
                 id: synthVenueId,
                 name: parent.venue_name || parent.series_name || 'Poker Series',
                 city: parent.city || '',
                 state: parent.state || '',
-                timezone: 'America/New_York',
+                timezone: seriesTz,
               });
             }
             return {
               id: `series-parent-${parent.id}`,
               venue_id: synthVenueId,
+              series_id: parent.id,
               event_date: String(parent.start_date).slice(0, 10),
               start_time: null,
               buy_in: null,
@@ -376,7 +423,7 @@ export default async function handler(req, res) {
       }
       const { data: stateVenues, error: svErr } = await stateQuery
         .order('id', { ascending: true })
-        .limit(MAX_VENUE_IDS);
+        .limit(50);
       if (svErr) throw svErr;
       activeVenues = (stateVenues || []).filter((v) => v.is_active !== false && !v.is_suppressed);
       if (activeVenues.length === 0) {
@@ -421,7 +468,16 @@ export default async function handler(req, res) {
       return true;
     });
 
-    qualified.sort((a, b) => String(a.event_date || '').localeCompare(String(b.event_date || '')) || String(a.start_time || '').localeCompare(String(b.start_time || '')));
+    qualified.sort((a, b) => {
+      const dateCmp = String(a.event_date || '').localeCompare(String(b.event_date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      const ma = parseTimeToMinutes(a.start_time);
+      const mb = parseTimeToMinutes(b.start_time);
+      if (ma != null && mb != null) return ma - mb;
+      if (ma != null) return -1;
+      if (mb != null) return 1;
+      return String(a.start_time || '').localeCompare(String(b.start_time || ''));
+    });
 
     const calName = hasStateOrDayMode
       ? (stateToken

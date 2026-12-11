@@ -6,6 +6,8 @@
  * ===========================================================================
  */
 
+import AcademyCopy from './AcademyCopy';
+import { WORLD_COPY_SCOPE_CLASS } from '../../../lib/world-copy-policy.mjs';
 import styles from './AcademyCourse.module.css';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,9 +25,10 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { ACADEMY_LINGO, LINGO_CATEGORIES } from '../../../content/academy/lingo';
+import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../content/academy/lingo';
 import {
   ACADEMY_LANG_META,
+  BILINGUAL_LINGO_MAP,
   SUPPORTED_ACADEMY_LANGS,
   getBilingualLingo,
 } from '../../../content/academy/lingoBilingual';
@@ -41,6 +44,7 @@ import {
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+import { loadPhraseManifest, phraseVoiceSupported, playPhrase, stopPhrase } from '../../../lib/academy/phraseVoice.mjs';
 
 const LINGO_MASTERY_KEY = 'sp_academy_lingo_mastered_v1';
 const FOCUSABLE_SELECTOR =
@@ -103,12 +107,17 @@ function shuffleArray(items) {
   return arr;
 }
 
-export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategory = 'All' }) {
+export default function LingoEncyclopediaModal({
+  isOpen,
+  onClose,
+  initialCategory = 'All',
+  initialQuery = '',
+}) {
   const haptic = useHaptics();
   const [prefs, updatePrefs] = useAcademyPrefs();
   const [mode, setMode] = useState('browse'); // 'browse' | 'flashcards'
   const [category, setCategory] = useState(initialCategory);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery || '');
   const [flipped, setFlipped] = useState(false);
   const [masteredSlugs, setMasteredSlugs] = useState(() => new Set());
   const masteredRef = useRef(masteredSlugs);
@@ -133,6 +142,25 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken }
     );
   }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (typeof initialQuery === 'string' && initialQuery.trim()) {
+      setQuery(initialQuery.trim());
+      setCategory('All');
+      setMode('browse');
+      setFlipped(false);
+    }
+  }, [isOpen, initialQuery]);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -175,27 +203,21 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
   }, [haptic]);
 
   const stopSpeech = useCallback(() => {
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // Ignore speech cancellation errors in restricted browsers
-    }
+    stopPhrase();
     setSpeakingSlug(null);
   }, []);
 
   useEffect(() => {
     let supported = false;
     try {
-      supported =
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        typeof window.SpeechSynthesisUtterance === 'function';
+      // The recorded voice (phrases.json), with the browser's speechSynthesis
+      // as the fallback for a term that has no recording yet.
+      supported = phraseVoiceSupported();
     } catch {
       supported = false;
     }
     setSpeechSupported(supported);
+    if (supported) loadPhraseManifest();
     return () => {
       stopSpeech();
     };
@@ -209,21 +231,9 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ACADEMY_LINGO.filter((item) => {
-      if (category !== 'All' && item.category !== category) return false;
-      if (!q) return true;
-      const baseMatch =
-        item.term.toLowerCase().includes(q) ||
-        item.shortDef.toLowerCase().includes(q) ||
-        (item.example || '').toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q);
-      if (baseMatch || lingoLang === 'en') return baseMatch;
-      const loc = getBilingualLingo(item.slug, lingoLang);
-      return Boolean(
-        loc?.isTranslated &&
-          (loc.label.toLowerCase().includes(q) || loc.shortDef.toLowerCase().includes(q))
-      );
-    });
+    const categoryTerms = category === 'All' ? ACADEMY_LINGO
+      : ACADEMY_LINGO.filter(item => item.category === category);
+    return rankLingoResults(categoryTerms, q, lingoLang === 'en' ? {} : BILINGUAL_LINGO_MAP);
   }, [category, query, lingoLang]);
 
   useEffect(() => {
@@ -322,23 +332,14 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       stopSpeech();
       return;
     }
-    try {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new window.SpeechSynthesisUtterance(`${entry.term}. ${entry.shortDef}`);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.98;
-      utterance.onend = () => {
-        setSpeakingSlug((current) => (current === entry.slug ? null : current));
-      };
-      utterance.onerror = () => {
-        setSpeakingSlug((current) => (current === entry.slug ? null : current));
-      };
-      setSpeakingSlug(entry.slug);
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      setSpeakingSlug(null);
-    }
+    const slug = entry.slug;
+    setSpeakingSlug(slug);
+    playPhrase({
+      key: 'lingo:' + slug,
+      lang: 'en',
+      text: `${entry.term}. ${entry.shortDef}`,
+      onEnd: () => setSpeakingSlug((current) => (current === slug ? null : current)),
+    });
   }
 
   const masteredInFiltered = useMemo(
@@ -379,7 +380,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
       return [...rest.slice(0, insertAt), current, ...rest.slice(insertAt)];
     });
     setFlipped(false);
-    setRequeueNotice(`"${activeCard.term}" re-queued 3 cards later for active recall.`);
+    setRequeueNotice(`"${activeCard.term}" Re-Queued 3 Cards Later For Active Recall.`);
   }
 
   function handleShuffleDeck() {
@@ -388,7 +389,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     const source = unmastered.length > 0 ? unmastered : filtered;
     setDeckSlugs(shuffleArray(source.map((item) => item.slug)));
     setFlipped(false);
-    setRequeueNotice('Deck shuffled for randomized recall.');
+    setRequeueNotice('Deck Shuffled For Randomized Recall.');
   }
 
   function handleResetMastery() {
@@ -400,11 +401,12 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
     syncAcademyExtendedState({ lingoMastered: Array.from(empty) }, { replace: true });
     setDeckSlugs(filtered.map((item) => item.slug));
     setFlipped(false);
-    setRequeueNotice('Mastery progress reset. Fresh deck ready.');
+    setRequeueNotice('Mastery Progress Reset. Fresh Deck Ready.');
   }
 
   const modalNode = (
     <div
+      className={WORLD_COPY_SCOPE_CLASS}
       role="presentation"
       style={{
         position: 'fixed',
@@ -416,6 +418,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
         justifyContent: 'center',
         padding: 14,
         paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))',
+        paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
         boxSizing: 'border-box',
       }}
     >
@@ -494,8 +497,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     title={meta?.label || code.toUpperCase()}
                     onClick={() => handleSelectLingoLang(code)}
                     style={{
-                      minHeight: 34,
-                      minWidth: 36,
+                      minHeight: 44,
+                      minWidth: 44,
                       padding: '0 8px',
                       borderRadius: 6,
                       border: active ? '1px solid #4ADE80' : '1px solid transparent',
@@ -608,8 +611,8 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 setQuery(e.target.value);
                 setFlipped(false);
               }}
-              placeholder="Search a term, such as “flop” or “call”"
-              aria-label="Search poker lingo terms"
+              placeholder="Search A Term, Such As Flop Or Call"
+              aria-label="Search Poker Lingo Terms"
               style={{
                 width: '100%',
                 minHeight: 44,
@@ -618,7 +621,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                 border: '1px solid rgba(148,163,184,0.26)',
                 background: '#06101F',
                 color: '#F8FAFC',
-                fontSize: 13.5,
+                fontSize: 16,
               }}
             />
           </div>
@@ -917,7 +920,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                             Plain-English Definition
                           </div>
                           <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, color: '#F1F5F9' }}>
-                            {activeCard.shortDef}
+                            <AcademyCopy text={activeCard.shortDef} />
                           </p>
                         </div>
 
@@ -932,7 +935,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                                 {langLabel} Translation · {localizedCard.label}
                               </div>
                               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#F1F5F9' }}>
-                                {localizedCard.shortDef}
+                                <AcademyCopy text={localizedCard.shortDef} />
                               </p>
                             </div>
                           );
@@ -1144,7 +1147,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                         <Volume2 size={16} aria-hidden="true" />
                       </button>
                     </div>
-                    <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}>{entry.shortDef}</p>
+                    <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.5 }}><AcademyCopy text={entry.shortDef} /></p>
                     {hasLocalized && (
                       <div
                         style={{
@@ -1157,7 +1160,7 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                           lineHeight: 1.45,
                         }}
                       >
-                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> {localized.shortDef}
+                        <strong style={{ color: '#86EFAC' }}>{langShort}:</strong> <AcademyCopy text={localized.shortDef} />
                       </div>
                     )}
                     {entry.example && (
@@ -1166,7 +1169,16 @@ export default function LingoEncyclopediaModal({ isOpen, onClose, initialCategor
                     {entry.glossarySlug && (
                       <Link
                         href={`/glossary/${entry.glossarySlug}`}
-                        style={{ color: '#00D4FF', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                        style={{
+                          minHeight: 44,
+                          color: '#00D4FF',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          textDecoration: 'none',
+                        }}
                       >
                         <span>Full Glossary Entry</span>
                         <ExternalLink size={12} aria-hidden="true" />

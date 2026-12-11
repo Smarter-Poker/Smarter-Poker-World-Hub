@@ -1,6 +1,7 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { publicLeaderboardEntries } from '../../../../src/lib/poker-near-me/checkinLeaderboard.mjs';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -87,32 +88,19 @@ export default async function handler(req, res) {
             .sort((a, b) => b.count - a.count)
             .slice(0, 10);
 
-        // Enrich with profiles
-        const userIds = sorted.map(s => s.user_id);
-        if (userIds.length > 0) {
-            const { data: profiles } = await getSupabase()
-                .from('profiles')
-                .select('id, username, display_name, avatar_url')
-                .in('id', userIds);
-            if (profiles) {
-                const profileMap = {};
-                for (const p of profiles) profileMap[p.id] = p;
-                for (const leader of sorted) {
-                    const p = profileMap[leader.user_id];
-                    if (p) {
-                        leader.username = p.username || null;
-                        // `full_name` key kept for existing consumers; it carries the public
-                        // display name, never the owner-only legal name.
-                        leader.full_name = p.display_name || p.username || leader.user_name;
-                        leader.avatar_url = p.avatar_url || null;
-                    }
-                }
-            }
-        }
+        // NO ACCOUNT IDS AND NO NAMES IN A SIGNED-OUT, SHARED-CACHE ANSWER
+        // (2026-12-10, WH-D6). This list carried user_id, username, display
+        // name and avatar for the ten most frequent check-in accounts, to any
+        // signed-out caller and through the shared cache. Check-ins are
+        // presence data; src/lib/poker-near-me/checkinLeaderboard.mjs is the
+        // rule the venue leaderboard follows (no user_id for anybody, only the
+        // caller and the caller's friends are named). This answer is cached
+        // publicly, so it can name nobody: every entry is the counted label.
+        const leaders = publicLeaderboardEntries(sorted);
 
         return res.status(200).json({
             success: true,
-            leaders: sorted,
+            leaders,
             totalCheckins: checkins.length,
             // True when the 50k paging ceiling was hit, so the counts are a
             // most-recent-window aggregate rather than the full period.

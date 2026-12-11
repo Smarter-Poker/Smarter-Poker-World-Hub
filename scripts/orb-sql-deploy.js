@@ -101,6 +101,8 @@ async function run() {
         try {
             pool = new Pool({
                 ...cfg,
+                max: 1,
+                idleTimeoutMillis: 5000,
                 ssl: { rejectUnauthorized: false },
                 connectionTimeoutMillis: 10000,
                 statement_timeout: 10000, // Hard 10-second circuit breaker

@@ -6946,9 +6946,45 @@ export const STARTING_HANDS = [
   }
 ];
 
+const STARTING_HAND_SLUG_ALIASES = Object.freeze({
+  aces: 'pocket-aces',
+  'pocket-rockets': 'pocket-aces',
+  bullets: 'pocket-aces',
+  kings: 'pocket-kings',
+  cowboys: 'pocket-kings',
+  queens: 'pocket-queens',
+  ladies: 'pocket-queens',
+  jacks: 'pocket-jacks',
+  hooks: 'pocket-jacks',
+  fishhooks: 'pocket-jacks',
+  tens: 'pocket-tens',
+  nines: 'pocket-nines',
+  eights: 'pocket-eights',
+  snowmen: 'pocket-eights',
+  sevens: 'pocket-sevens',
+  sixes: 'pocket-sixes',
+  fives: 'pocket-fives',
+  fours: 'pocket-fours',
+  threes: 'pocket-threes',
+  treys: 'pocket-threes',
+  deuces: 'pocket-deuces',
+  ducks: 'pocket-deuces',
+  twos: 'pocket-deuces',
+  'big-slick': 'ace-king-suited',
+  ak: 'ace-king-suited',
+  aq: 'ace-queen-suited',
+});
+
 export function getStartingHand(slug) {
-  const s = String(slug || '').trim().toLowerCase();
-  return STARTING_HANDS.find((h) => h.slug === s || h.code.toLowerCase() === s) || null;
+  const raw = String(slug || '').trim().toLowerCase();
+  if (!raw) return null;
+  const normalized = raw.replace(/[\s_]+/g, '-');
+  const canonicalSlug = STARTING_HAND_SLUG_ALIASES[normalized] || normalized;
+  return (
+    STARTING_HANDS.find(
+      (h) => h.slug === canonicalSlug || h.code.toLowerCase() === raw
+    ) || null
+  );
 }
 
 export const findStartingHand = getStartingHand;

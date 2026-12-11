@@ -19,6 +19,8 @@ import {
 } from '../../../src/lib/poker-near-me/calendarExport.mjs';
 import { formatPokerMoney, inferCurrencyForEvent } from '../../../src/lib/poker-near-me/currencyFormat.mjs';
 import FestivalItineraryBuilder from '../../../src/components/poker-near-me/FestivalItineraryBuilder';
+import FestivalBudgetEstimator from '../../../src/components/poker-near-me/FestivalBudgetEstimator';
+import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import TournamentValueBadges from '../../../src/components/poker-near-me/TournamentValueBadges';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
@@ -397,6 +399,9 @@ async function stateDirectoryPathFor(state) {
 
 export async function getServerSideProps({ params, req, res }) {
   const requestedId = String(params?.id ?? '');
+  if (requestedId === '[id]' || /^\[.+\]$/.test(requestedId.trim())) {
+    return { redirect: { destination: '/hub/poker-series', permanent: true } };
+  }
   const canonicalId = canonicalSeriesRouteId(requestedId);
   if (canonicalId && canonicalId !== requestedId) {
     return {
@@ -461,12 +466,15 @@ export async function getServerSideProps({ params, req, res }) {
       reqUrl.includes('.md');
     if (isMarkdownRequested && isPublicSeries(seoSeries)) {
       const { renderSeriesMarkdown } = await import('../../../src/lib/seo/markdownIngestion.mjs');
+      const canonicalSeriesUrl = `https://smarter.poker/hub/series/${encodeURIComponent(String(seoSeries.id || requestedId))}`;
       const mdContent = renderSeriesMarkdown(seoSeries, {
         venueName: seoSeries.venueName || '',
         dateRange: formatRange(seoSeries.startDate, seoSeries.endDate),
-        canonicalUrl: `https://smarter.poker/hub/series/${encodeURIComponent(String(seoSeries.id || requestedId))}`,
+        canonicalUrl: canonicalSeriesUrl,
       });
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
+      res.setHeader('Link', `<${canonicalSeriesUrl}>; rel="canonical"`);
       res.setHeader('Vary', 'Accept');
       res.write(mdContent);
       res.end();
@@ -481,6 +489,51 @@ export async function getServerSideProps({ params, req, res }) {
  * the server HTML whether the browser data has arrived or not. A series with
  * nothing to index (missing, or no name) stays out of the index.
  */
+function SeriesStopDossierPanel({ record, eventCount = 0 }) {
+  if (!record || !record.name) return null;
+  const stopCode = String(record.id || '').trim();
+  const tourLabel = String(record.tour || record.tour_code || record.tourCode || '').trim().toUpperCase();
+  const hostVenue = record.venue || record.venueName || '';
+  const placeLabel = [record.city, record.state].filter(Boolean).join(', ');
+  const rangeLabel = formatDateRange(record.start_date || record.startDate, record.end_date || record.endDate);
+  return (
+    <PokerNearMePanelShell className="section-card" bodyClassName="section-card__body">
+      <h2 className="section-title">Series Stop Dossier &amp; Tournament Readiness</h2>
+      <p style={{ margin: '0 0 12px', fontSize: 14, lineHeight: 1.65, color: '#cbd5e1' }}>
+        <strong>{record.name}</strong>
+        {stopCode ? ` (Smarter.Poker Verified Stop #${stopCode})` : ''}
+        {tourLabel ? ` On The ${tourLabel} Circuit` : ''}
+        {hostVenue ? ` Hosted At ${hostVenue}` : ''}
+        {placeLabel ? ` In ${placeLabel}` : ''}
+        {rangeLabel ? ` (${rangeLabel})` : ''}
+        .{' '}
+        {eventCount > 0
+          ? `This Stop Tracks ${eventCount} Scheduled Tournament Flights And Trophy Events With Verified Structure Metadata And Live Alert Reminders.`
+          : 'This Stop Record Remains Permanently Archived In The Smarter.Poker Live Tournament Series Ledger So Players Can Benchmark Historical Tour Stops, Host Cardroom Locations, And Upcoming Circuit Dates.'}
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+        <Link href="/hub/poker-academy" className="back-link-btn">
+          Free Tournament &amp; ICM Poker Academy
+        </Link>
+        <Link href="/hub/training/academy/phase-5/course-5-3" className="back-link-btn">
+          Study MTT Push/Fold &amp; Bubble ICM Free
+        </Link>
+        <Link href="/tools/icm-calculator" className="back-link-btn">
+          Free ICM Pay-Jump Calculator
+        </Link>
+        <Link href="/hub/poker-series" className="back-link-btn">
+          Browse All Active Poker Series
+        </Link>
+        {record.stateDirectoryPath && (
+          <Link href={record.stateDirectoryPath} className="back-link-btn">
+            Explore {String(record.state || '').toUpperCase()} Live Poker Rooms
+          </Link>
+        )}
+      </div>
+    </PokerNearMePanelShell>
+  );
+}
+
 function SeriesHead({ series, liveEvents = null }) {
   if (!isPublicSeries(series)) {
     return (
@@ -1165,7 +1218,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <SeriesSummary series={seoSeries} />
           {/* The spinner is for the reader who is waiting. On the server
               nothing is waiting, and the summary above already carries the
@@ -1182,7 +1236,11 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               Some Interactive Series Details Are Temporarily Unavailable. The Published Series Facts And Schedule Remain Available Above.
             </p>
           )}
-        </main>
+          <SeriesStopDossierPanel
+            record={seoSeries}
+            eventCount={Array.isArray(seoSeries?.events) ? seoSeries.events.length : 0}
+          />
+      </main>
         <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />
       </>
     );
@@ -1202,7 +1260,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
         />
         <PokerNearMeFamilyNav />
         <HamburgerMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-        <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+        <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
           <div className="error-container" style={{ textAlign: 'center', padding: '80px 20px' }}>
             <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }} aria-hidden="true">
               <PokerNearMeConsoleIcon name="info" className="series-glyph" />
@@ -1226,7 +1285,7 @@ export default function SeriesDetailPage({ seoSeries = null }) {
               </button>
             </div>
           </div>
-        </main>
+      </main>
         <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />
       </>
     );
@@ -1343,7 +1402,8 @@ export default function SeriesDetailPage({ seoSeries = null }) {
           onClose={() => setMenuOpen(false)}
       />
 
-      <main className="series-page" data-pnm-secondary-foundation="interaction-v1">
+      <SkipToMainLink />
+      <main id="main-content" className="series-page" data-pnm-secondary-foundation="interaction-v1">
 
 
         {/* Breadcrumb Navigation */}
@@ -1695,6 +1755,12 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 onClear={clearItinerary}
               />
             )}
+            {typeof FestivalBudgetEstimator === 'function' && (
+              <FestivalBudgetEstimator
+                events={events}
+                title={series.name || 'Poker Series'}
+              />
+            )}
             {events.length > 3 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', margin: '12px 0 14px' }}>
                 <input
@@ -1831,6 +1897,15 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                               >
                                 Remind Me
                               </button>
+                              <Link
+                                href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_id=${encodeURIComponent(series?.venue_id || '')}&venue_name=${encodeURIComponent(series?.venue_name || series?.name || '')}&buy_in=${encodeURIComponent(evt.buy_in || '')}&description=${encodeURIComponent(rowEventLabel || '')}`}
+                                className="event-remind-btn"
+                                data-testid={`series-event-log-btn-${i}`}
+                                onClick={(eventObj) => eventObj.stopPropagation()}
+                                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+                              >
+                                Log Event
+                              </Link>
                             </div>
                           </td>
                         </tr>
@@ -2060,6 +2135,10 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             </div>
           )}
         </PokerNearMePanelShell>
+        <SeriesStopDossierPanel
+          record={series || seoSeries}
+          eventCount={events.length}
+        />
       </main>
 
       <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: styles }} />

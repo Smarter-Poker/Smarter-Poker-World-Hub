@@ -5,9 +5,12 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { getServiceSupabase as getSupabase } from '../../../src/lib/apiSupabase';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+
+// About 6 MB of image once base64 encoded.
+const MAX_IMAGE_CHARS = 8 * 1024 * 1024;
 
 export default async function handler(req, res) {
   try {
@@ -33,6 +36,15 @@ export default async function handler(req, res) {
           if (!image) {
               return res.status(400).json({ error: 'Image is required' });
           }
+          // One picture, as a data URL or an https link, of a bounded size
+          // (security review F6.7: the input had no type or size limit).
+          if (typeof image !== 'string' || image.length > MAX_IMAGE_CHARS
+              || !/^(?:data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+)$/.test(image)) {
+              return res.status(400).json({ error: 'Image Must Be A PNG, JPEG, WebP Or GIF Of At Most 6 MB' });
+          }
+          // A vision call costs money: a durable ceiling per account.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-vision:min:${user.id}`, max: 6, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `geeves-vision:day:${user.id}`, max: 60, windowSeconds: 86400 }))) return;
 
           const grok = getGrokClient();
 
@@ -87,8 +99,7 @@ export default async function handler(req, res) {
       } catch (error) {
           console.warn('[analyze-screenshot] Error:', error);
           return res.status(500).json({
-              error: 'Failed to analyze screenshot',
-              details: error.message
+              error: 'Failed to analyze screenshot'
           });
       }
 

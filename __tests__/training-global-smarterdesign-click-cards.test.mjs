@@ -550,12 +550,13 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
     `Found 107-game routing or seat-count mismatches:\n${routingMismatches.join('\n')}`,
   );
 
-  // 2. All 20 Psychology games (psy-001..psy-020) share the 1:1 Club Arena Poker Table stage & #SMARTERDESIGN chrome
+  // 2. Psychology concepts use #SMARTERDESIGN; recorded hands retain Arena art.
   const psyUi = read('src/components/training/games/PsychologyTiltControlUI.jsx');
   assert.match(psyUi, /className="smarterdesign"/, 'PsychologyTiltControlUI must opt into .smarterdesign');
-  assert.match(psyUi, /data-club-arena-table-stage="true"/, 'PsychologyTiltControlUI must render the 1:1 Club Arena table stage');
+  assert.match(psyUi, /hasRecordedHand && \([\s\S]{0,150}data-club-arena-table-stage="true"/, 'PsychologyTiltControlUI must render a table only when the question records a hand');
   assert.match(psyUi, /<PlayingCard arena /, 'PsychologyTiltControlUI must render authentic Club Arena cards');
-  assert.match(psyUi, /chrome-readout\.webp/, 'PsychologyTiltControlUI felt stage must use #SMARTERDESIGN steel chrome rim');
+  assert.match(psyUi, /className="sd-panel"/, 'PsychologyTiltControlUI must use the shared #SMARTERDESIGN chrome panel');
+  assert.match(psyUi, /scenarioDescription=\{scenarioDescription\}/, 'The authored concept context must reach the question card without changing the signed question');
 
   // 3. Every file in the 107-game launch & gameplay pipeline must have #SMARTERDESIGN and ZERO Orbitron / Courier New / monospace fonts
   const gameplayPipeline = [
@@ -582,14 +583,21 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
     );
   }
 
-  // 4. UniversalDynamicTable must keep duplicate SETTINGS unit toggle and STAKES badge inside the !presetOnly study tools disclosure
+  // 4. Settings reveals the advanced disclosure; the duplicate units/stakes
+  // controls remain reachable there without filling the default toolbar.
   const udt = read('src/components/training/games/UniversalDynamicTable.jsx');
-  const disclosureIdx = udt.indexOf('{!presetOnly && <details');
+  assert.match(udt, /const showTableCustomControls = customizeOpen;/);
+  assert.match(udt, /data-customize-table-toggle="true"[\s\S]{0,220}aria-expanded=\{customizeOpen\}[\s\S]{0,180}onClick=\{\(\) => setCustomizeOpen\(\(prev\) => !prev\)\}/,
+    'The Settings button must expose and toggle the same state that reveals advanced controls');
+  const disclosureIdx = udt.indexOf('{showTableCustomControls && <details');
+  const disclosureEnd = udt.indexOf('</details>}', disclosureIdx);
   const settingsToggleIdx = udt.indexOf('data-unit-toggle-entry="settings"');
   const stakesBadgeIdx = udt.indexOf('data-training-stakes-badge="true"');
-  assert.ok(disclosureIdx > 0, 'UniversalDynamicTable must keep {!presetOnly && <details disclosure');
-  assert.ok(settingsToggleIdx > disclosureIdx, 'Duplicate SETTINGS unit toggle must live inside {!presetOnly && <details, never beside toolbar BB toggle');
-  assert.ok(stakesBadgeIdx > disclosureIdx, 'STAKES badge must live inside {!presetOnly && <details so default table HUD stays uncluttered');
+  assert.ok(disclosureIdx > 0 && disclosureEnd > disclosureIdx, 'Advanced study tools must remain inside the Settings disclosure');
+  assert.match(udt.slice(disclosureIdx, disclosureEnd), /open=\{studyToolboxOpen\}[\s\S]{0,150}onToggle=\{\(e\) => setStudyToolboxOpen\(Boolean\(e\.currentTarget\.open\)\)\}/,
+    'The study-tools summary must open and close its contents through the normal disclosure event');
+  assert.ok(settingsToggleIdx > disclosureIdx && settingsToggleIdx < disclosureEnd, 'The extra units toggle must remain inside advanced Settings');
+  assert.ok(stakesBadgeIdx > disclosureIdx && stakesBadgeIdx < disclosureEnd, 'The stakes readout must remain inside advanced Settings');
 
   // 5. Hardening guards for every visual/layout/data defect found during the 107-game Chromium click-through:
   // (a) Never treat Number(null) === 0 as finite HUD stats (prevents literal "null/null/--" on Villain seats)
@@ -604,8 +612,8 @@ test('anti-regression 107-game 1:1 Poker Arena parity, #SMARTERDESIGN coverage, 
   // (b) Toolbar seat-count badge must read authoritative playerCount (not activeGameFormat === "9max" which mislabeled MTT as 6-Max)
   assert.match(
     udt,
-    /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Max`/,
-    'Toolbar seat-count badge must derive every supported ring size from authoritative playerCount',
+    /playerCount === 2 \? 'Heads-Up' : `\$\{playerCount\}-Handed`[\s\S]{0,90}isTournamentHand \? 'Tournament' : 'Cash'/,
+    'The compact toolbar summary must derive its ring size and game type from the current question',
   );
 
   // (c) Desktop & Mobile Club Arena poker tables must never be crushed into a narrow sliver by fixed 100dvh overflow:hidden
@@ -731,7 +739,14 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   const udt = read('src/components/training/games/UniversalDynamicTable.jsx');
   assert.match(udt, /function formatShortClubAction\(/, 'UniversalDynamicTable must define formatShortClubAction so Villain pills show "RAISE 2.5 BB" instead of truncated prose');
   assert.match(udt, /formatShortClubAction\(villainSeatAction\.action/, 'Villain action bubble must render formatted short Club Arena action tokens');
-  assert.match(udt, /paddingTop:\s*isMobile \? 34 : 20/, '.sp-club-gto-table-area must reserve top clearance so top-row player avatars never clip on desktop or mobile');
+  const tableArea = udt.slice(udt.indexOf('className="sp-club-gto-table-area"'));
+  const headClearance = tableArea.match(/paddingTop:\s*isMobile \? (\d+) : (\d+)/);
+  const bubbleHeight = udt.match(/const bubbleH = ui\((\d+)\)/);
+  const actionGap = udt.slice(udt.indexOf('data-training-seat-action="true"')).match(/top:\s*-bubbleH - ui\((\d+)\)/);
+  assert.ok(headClearance && bubbleHeight && actionGap, 'The recorded action must sit one full bubble height plus a gap above its avatar');
+  const requiredClearance = Number(bubbleHeight[1]) + Number(actionGap[1]);
+  assert.ok(Number(headClearance[1]) >= requiredClearance && Number(headClearance[2]) >= requiredClearance,
+    'Both phone and desktop table gutters must contain the above-avatar action, not clip its top edge');
   assert.match(udt, /title=\{seatLabel\}[\s\S]{0,600}overflow:\s*'hidden'[\s\S]{0,120}textOverflow:\s*'ellipsis'/, 'Seat nameplate label must truncate long usernames with ellipsis so Hero name never collides with Hero hole cards');
   assert.match(udt, /data-seat-stack-display="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Seat stack display role="button" must opt out of 44px chrome slab inflation');
   assert.match(udt, /data-club-arena-pot-pill="true"[\s\S]{0,120}data-training-raw-control="true"/, 'Center pot pill role="button" must opt out of chrome slab inflation so it never covers flop board cards');
@@ -739,9 +754,9 @@ test('anti-regression Phase 6: 1:1 Club Arena semantic action button colors, Her
   assert.match(udt, /maxWidth:\s*Math\.max\(108,\s*plateW/, 'Villain action bubble must allow at least 108px width so "RAISE 2.5 BB" / "ALL-IN 15 BB" never truncate');
   assert.ok(rule1Match[0].includes('.sp-club-gto-table *'), 'training.css Rule 1 must exclude .sp-club-gto-table * so in-felt elements never get bloated into chrome boxes');
 
-  // 4. All 20 Psychology games must render the authentic Club Arena racetrack table with real Villain & Hero seats
+  // 4. Recorded psychology hands retain Arena art; standalone concepts invent no table.
   const psyUi = read('src/components/training/games/PsychologyTiltControlUI.jsx');
-  assert.match(psyUi, /data-club-arena-racetrack="true"/, 'PsychologyTiltControlUI must render the Club Arena racetrack table band');
+  assert.match(psyUi, /hasRecordedHand && \([\s\S]{0,220}data-club-arena-racetrack="true"/, 'Only recorded psychology hands may render the Club Arena racetrack table band');
   assert.match(psyUi, /skin_carbon_ion-CEYiGucA-v6\.png/, 'PsychologyTiltControlUI must use the authentic Club Arena carbon-ion racetrack felt asset');
   assert.match(psyUi, /\/avatars\/table\/free_business\.webp/, 'PsychologyTiltControlUI must render a verified Club Arena Villain seat portrait');
   assert.match(psyUi, /\/avatars\/table\/free_cowboy\.webp/, 'PsychologyTiltControlUI must render a verified Club Arena Hero seat portrait');
@@ -785,7 +800,8 @@ test('anti-regression Phase 7: smarterdesign.css preserves [data-action] colors 
   assert.doesNotMatch(levelComplete, /<button\s+className=/, 'LevelCompleteModal buttons must declare explicit type="button"');
 
   const qCard = read('src/components/training/GTOQuestionCard.jsx');
-  assert.match(qCard, /Math\.max\(1,\s*Number\(totalQuestions\) \|\| 1\)/, 'GTOQuestionCard progress bar must guard against totalQuestions <= 0');
+  assert.match(qCard, /roundCompletion\(questionNumber, totalQuestions, showFeedback, question\)/, 'GTOQuestionCard must share the completed-question progress calculation');
+  assert.match(read('src/lib/training/questionPresentation.mjs'), /Math\.max\(1,\s*Number\(totalQuestions\) \|\| 1\)/, 'The shared progress calculation must guard against totalQuestions <= 0');
 
   const actionAcc = read('src/components/training/ActionAccuracyPanel.jsx');
   assert.match(actionAcc, /totalHands > 0 \? Math\.round\(\(a\.total \/ totalHands\) \* 100\) : 0/, 'ActionAccuracyPanel must guard usage percent against totalHands === 0');

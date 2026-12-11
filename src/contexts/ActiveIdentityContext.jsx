@@ -14,7 +14,14 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { getAuthUser } from '../lib/authUtils';
+import { getAuthUser, getAccessToken } from '../lib/authUtils';
+
+// Bearer header for /api/social/pages calls that ask for the caller's own
+// pages: the route grants the owner view only to the verified token.
+function ownerAuthInit() {
+    const token = getAccessToken();
+    return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+}
 
 const ActiveIdentityContext = createContext({
     activeIdentity: { mode: 'personal', clubPage: null },
@@ -99,13 +106,18 @@ export function ActiveIdentityProvider({ children }) {
                 // failure path stays swallowed exactly as it was before.
                 const readPages = async (url) => {
                     try {
-                        const res = await fetch(url);
+                        // The owner view of /api/social/pages (own private
+                        // pages, memberships, unread counts) is decided from
+                        // the bearer token, never from owner_id alone.
+                        const res = await fetch(url, ownerAuthInit());
                         if (!res.ok) return null;
                         const json = await res.json();
-                        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-                            return json.data;
-                        }
-                        return null;
+                        // A `restricted` row says only that a page exists; it
+                        // is not a page this viewer can act as.
+                        const pages = json?.success && Array.isArray(json.data)
+                            ? json.data.filter((p) => p && !p.restricted)
+                            : [];
+                        return pages.length > 0 ? pages : null;
                     } catch (e) {
                         console.warn('[App] Handled exception:', e?.message || e);
                         return null;
@@ -202,7 +214,8 @@ export function ActiveIdentityProvider({ children }) {
             const userId = authUser?.id;
             if (!userId) return;
             const res = await fetch(
-                `/api/social/pages?owner_id=${userId}&include_memberships=true`
+                `/api/social/pages?owner_id=${userId}&include_memberships=true`,
+                ownerAuthInit()
             );
             if (!res.ok) return;
             const json = await res.json();
@@ -342,7 +355,10 @@ export function ActiveIdentityProvider({ children }) {
         let mounted = true; // Unmount guard — prevents state update after unmount
         const validateClubPage = async () => {
             try {
-                const res = await fetch(`/api/social/pages?id=${activeIdentity.clubPage.id}`);
+                // With the token: a page that is not public answers 404 to
+                // anyone the route cannot verify, and a 404 here drops the
+                // identity.
+                const res = await fetch(`/api/social/pages?id=${activeIdentity.clubPage.id}`, ownerAuthInit());
                 if (!mounted) return; // Guard: component unmounted during fetch
                 if (!res.ok) {
                     // ONLY a 404 means "this page is gone". Treating every
@@ -392,7 +408,7 @@ export function ActiveIdentityProvider({ children }) {
                 const authUser = getAuthUser();
                 if (!authUser?.id) return;
                 
-                const res = await fetch(`/api/social/pages?owner_id=${authUser.id}&include_memberships=true`);
+                const res = await fetch(`/api/social/pages?owner_id=${authUser.id}&include_memberships=true`, ownerAuthInit());
                 if (!mounted || !res.ok) return;
                 const json = await res.json();
                 if (!mounted || !json.success || !json.data) return;

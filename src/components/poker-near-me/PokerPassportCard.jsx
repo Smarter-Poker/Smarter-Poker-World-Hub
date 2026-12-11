@@ -1,11 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { computePokerPassport } from '../../lib/poker-near-me/passport.mjs';
 
 /**
  * Poker Room Passport & Milestones Card.
  * Tracks unique rooms and states saved/checked into and highlights earned badges.
  */
-export default function PokerPassportCard({ venues = [], checkins = null }) {
+export default function PokerPassportCard({ venues = [], checkins = null, playerName = '' }) {
+  const [sharedStatus, setSharedStatus] = useState(false);
   const passport = useMemo(() => {
     const venueMap = new Map();
     const fallbackEntries = [];
@@ -24,6 +25,40 @@ export default function PokerPassportCard({ venues = [], checkins = null }) {
   }, [venues, checkins]);
 
   if (passport.uniqueRooms === 0) return null;
+
+  const ogParams = new URLSearchParams({
+    rooms: String(passport.uniqueRooms),
+    states: String(passport.uniqueStates),
+    badges: String(passport.earnedCount),
+    totalBadges: String(passport.badges.length),
+  });
+  if (passport.statesList.length > 0) {
+    ogParams.set('statesList', passport.statesList.slice(0, 12).join(','));
+  }
+  if (playerName) ogParams.set('player', String(playerName).slice(0, 36));
+  const passportCardUrl = `/api/og/passport-card?${ogParams.toString()}`;
+
+  const handleSharePassport = async () => {
+    const absoluteUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${passportCardUrl}`
+        : `https://smarter.poker${passportCardUrl}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({
+          title: 'My Smarter.Poker Room Passport',
+          text: `${passport.uniqueRooms} Poker Rooms Across ${passport.uniqueStates} States On Smarter.Poker`,
+          url: absoluteUrl,
+        });
+      } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(absoluteUrl);
+      }
+      setSharedStatus(true);
+      setTimeout(() => setSharedStatus(false), 3000);
+    } catch {
+      // User cancelled share sheet
+    }
+  };
 
   return (
     <section
@@ -58,19 +93,39 @@ export default function PokerPassportCard({ venues = [], checkins = null }) {
             {passport.statesList.length > 0 ? ` (${passport.statesList.join(', ')})` : ''}
           </p>
         </div>
-        <span
-          style={{
-            padding: '4px 10px',
-            borderRadius: '999px',
-            background: 'rgba(37, 99, 235, 0.22)',
-            border: '1px solid rgba(59, 130, 246, 0.45)',
-            fontSize: '12px',
-            fontWeight: 600,
-            color: '#93c5fd',
-          }}
-        >
-          {passport.earnedCount}/{passport.badges.length} Badges
-        </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: '999px',
+              background: 'rgba(37, 99, 235, 0.22)',
+              border: '1px solid rgba(59, 130, 246, 0.45)',
+              fontSize: '12px',
+              fontWeight: 600,
+              color: '#93c5fd',
+            }}
+          >
+            {passport.earnedCount}/{passport.badges.length} Badges
+          </span>
+          <button
+            type="button"
+            onClick={handleSharePassport}
+            data-testid="share-passport-btn"
+            style={{
+              minHeight: '44px',
+              padding: '8px 14px',
+              borderRadius: '8px',
+              border: '1px solid #38bdf8',
+              background: '#0369a1',
+              color: '#ffffff',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {sharedStatus ? 'Passport Link Copied' : 'Share Passport'}
+          </button>
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

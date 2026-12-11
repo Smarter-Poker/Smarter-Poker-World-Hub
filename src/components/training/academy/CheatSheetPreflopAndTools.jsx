@@ -27,28 +27,37 @@ const SEATS = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
 
 const PREMIUM_THREE_BET = new Set(['AA', 'KK', 'QQ', 'JJ', 'AKs', 'AKo', 'AQs']);
 const STRONG_OPEN_UTG = new Set([
-  'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77',
-  'AKs', 'AQs', 'AJs', 'ATs', 'A5s', 'KQs', 'KJs', 'KTs', 'QJs', 'QTs', 'JTs', 'T9s',
+  'AA', 'KK', 'QQ', 'JJ', 'TT', '99', '88', '77', '66', '55',
+  'AKs', 'AQs', 'AJs', 'ATs', 'A9s', 'A8s', 'A7s', 'A6s', 'A5s', 'A4s', 'A3s', 'A2s',
+  'KQs', 'KJs', 'KTs', 'K9s',
+  'QJs', 'QTs', 'Q9s',
+  'JTs', 'J9s',
+  'T9s', '98s',
   'AKo', 'AQo', 'AJo', 'KQo',
 ]);
 const OPEN_HJ = new Set([
   ...STRONG_OPEN_UTG,
-  '66', '55', 'A9s', 'A8s', 'A4s', 'A3s', 'K9s', 'Q9s', 'J9s', '98s', '87s', 'ATo', 'KJo', 'QJo',
+  '44', '33',
+  'K8s', 'K7s', 'Q8s', 'J8s', 'T8s',
+  '97s', '87s', '76s', '65s', '54s',
+  'ATo', 'KJo', 'QJo',
 ]);
 const OPEN_CO = new Set([
   ...OPEN_HJ,
-  '44', '33', '22', 'A7s', 'A6s', 'A2s', 'K8s', 'K7s', 'Q8s', 'J8s', 'T8s', '76s', '65s', 'KTo', 'QTo', 'JTo',
+  '22',
+  'K6s', 'K5s', 'Q7s', 'J7s', 'T7s',
+  '86s', '75s', '64s',
+  'A9o', 'KTo', 'QTo', 'JTo',
 ]);
 const OPEN_BTN = new Set([
   ...OPEN_CO,
-  'K6s', 'K5s', 'K4s', 'K3s', 'K2s', 'Q7s', 'Q6s', 'Q5s', 'J7s', 'T7s', '97s', '86s', '75s', '64s', '54s',
-  'A9o', 'A8o', 'A7o', 'A5o', 'K9o', 'Q9o', 'J9o', 'T9o',
+  'K4s', 'K3s', 'K2s', 'Q6s', 'Q5s', 'Q4s', 'J6s', 'T6s',
+  '96s', '85s', '53s', '43s',
+  'A8o', 'A7o', 'A6o', 'A5o', 'A4o', 'A3o', 'A2o',
+  'K9o', 'Q9o', 'J9o', 'T9o', 'T8o', '98o', '87o',
 ]);
-const OPEN_SB = new Set([
-  ...OPEN_CO,
-  'K6s', 'K5s', 'Q7s', 'Q6s', 'J7s', 'T7s', '97s', '86s', '75s', '54s',
-  'A9o', 'A8o', 'K9o', 'Q9o', 'J9o',
-]);
+const SB_EXCLUDED_FROM_BTN = new Set(['A3o', 'A2o', 'T8o', '87o', '96s', '85s', '53s', '43s']);
+const OPEN_SB = new Set([...OPEN_BTN].filter((h) => !SB_EXCLUDED_FROM_BTN.has(h)));
 
 const FACING_THREE_BET_LATE = new Set(['AA', 'KK', 'QQ', 'JJ', 'TT', 'AKs', 'AKo', 'AQs', 'AQo', 'AJs', 'KQs', 'A5s', 'A4s']);
 const FACING_CALL_IP = new Set([
@@ -190,24 +199,27 @@ export function evaluatePreflopLookup({ rank1 = 'A', rank2 = 'K', suited = true,
 const RAKE_STAKES = Object.freeze([
   {
     id: 'live-1-2',
-    label: '$1/$2 Live (10% Cap $5 + $1 Drop)',
+    label: '1/2 Live Ring (10% Cap 2.5 BB + 0.5 BB Drop)',
     handsPerHour: 30,
     avgRakeAndTipPerPot: 5.5,
-    note: 'Live $1/$2 takes 10% up to $5 + $1 promo drop + typical $1 dealer tip ($5.50 avg per raked pot).',
+    unitLabel: 'Chips',
+    note: 'Live 1/2 takes 10% up to 5 chips + 1-chip promo drop + typical 1-chip dealer tip (5.50 chips avg per raked pot).',
   },
   {
     id: 'live-2-5',
-    label: '$2/$5 Live (10% Cap $5 + $1 Drop)',
+    label: '2/5 Live Ring (10% Cap 5 Chips + 1-Chip Drop)',
     handsPerHour: 30,
     avgRakeAndTipPerPot: 6.5,
-    note: 'Live $2/$5 hits the full $5 rake cap + $1 drop + $1 tip on almost every flopped pot.',
+    unitLabel: 'Chips',
+    note: 'Live 2/5 hits the full 5-chip rake cap + 1-chip drop + 1-chip tip on almost every flopped pot.',
   },
   {
     id: 'club-arena',
-    label: 'Club Arena Low Rake (5% Cap 2 BB)',
+    label: 'Club Arena Play-Credit (5% Cap 2 BB)',
     handsPerHour: 60,
     avgRakeAndTipPerPot: 1.6,
-    note: 'Online Club Arena deals about 60 hands/hr with low 5% rake capped at 2 BB and zero dealer tipping.',
+    unitLabel: 'BB',
+    note: 'Online Club Arena deals about 60 hands/hr with low 5% play-credit rake capped at 2 BB and zero dealer tipping.',
   },
 ]);
 
@@ -286,31 +298,6 @@ export function buildHomeGameChipPlan({
     colorUpNote = 'Keep 100+ extra Red (5) and Green (25) chips in the host bank for clean rebuys.';
   } else {
     if (stackPreset === '200bb') {
-      stackLabel = '20,000 Starting Stack (200 BB · Start 50/100)';
-      stackTotal = 20000;
-      perPlayerChips = [
-        { color: 'Black', value: 100, count: 10 },
-        { color: 'Blue', value: 500, count: 8 },
-        { color: 'Cyan', value: 1000, count: 10 },
-        { color: 'Slate', value: 5000, count: 1 },
-      ];
-      const levels = [
-        '50 / 100',
-        '100 / 200',
-        '150 / 300',
-        '200 / 400',
-        '300 / 600',
-        '500 / 1,000',
-        '1,000 / 2,000',
-        '1,500 / 3,000',
-      ];
-      blinds = levels.map((b, idx) => ({
-        level: `Level ${idx + 1}`,
-        blinds: b,
-        duration: `${safeMinutes} Min (${idx * safeMinutes}-${(idx + 1) * safeMinutes}m)`,
-      }));
-      colorUpNote = 'Color up 100 chips after Level 5 during a 10-minute break.';
-    } else {
       stackLabel = '10,000 Starting Stack (200 BB · Start 25/50)';
       stackTotal = 10000;
       perPlayerChips = [
@@ -334,7 +321,32 @@ export function buildHomeGameChipPlan({
         blinds: b,
         duration: `${safeMinutes} Min (${idx * safeMinutes}-${(idx + 1) * safeMinutes}m)`,
       }));
-      colorUpNote = 'Color up 25 chips after Level 4 during a 10-minute break.';
+      colorUpNote = 'Color up 25-value Green chips into 100-value Black chips after Level 5 (150 / 300) during a 10-minute break.';
+    } else {
+      stackLabel = '5,000 Starting Stack (100 BB · Start 25/50)';
+      stackTotal = 5000;
+      perPlayerChips = [
+        { color: 'Green', value: 25, count: 12 },
+        { color: 'Black', value: 100, count: 12 },
+        { color: 'Blue', value: 500, count: 5 },
+        { color: 'Cyan', value: 1000, count: 1 },
+      ];
+      const levels = [
+        '25 / 50',
+        '50 / 100',
+        '75 / 150',
+        '100 / 200',
+        '150 / 300',
+        '200 / 400',
+        '300 / 600',
+        '500 / 1,000',
+      ];
+      blinds = levels.map((b, idx) => ({
+        level: `Level ${idx + 1}`,
+        blinds: b,
+        duration: `${safeMinutes} Min (${idx * safeMinutes}-${(idx + 1) * safeMinutes}m)`,
+      }));
+      colorUpNote = 'Color up 25-value Green chips into 100-value Black chips after Level 5 (150 / 300) during a 10-minute break.';
     }
   }
 
@@ -436,13 +448,13 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
               value={rank1}
               onChange={(e) => setRank1(e.target.value)}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 8px',
                 borderRadius: 6,
                 background: '#040D18',
                 border: '1px solid rgba(0, 212, 255, 0.35)',
                 color: '#F8FAFC',
-                fontSize: 13,
+                fontSize: 16,
                 fontWeight: 800,
               }}
             >
@@ -460,13 +472,13 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
               value={rank2}
               onChange={(e) => setRank2(e.target.value)}
               style={{
-                minHeight: 38,
+                minHeight: 44,
                 padding: '0 8px',
                 borderRadius: 6,
                 background: '#040D18',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 color: '#F8FAFC',
-                fontSize: 13,
+                fontSize: 16,
                 fontWeight: 800,
               }}
             >
@@ -704,15 +716,21 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(248, 113, 113, 0.3)' }}>
             <div style={{ fontSize: 12, color: '#FCA5A5', fontWeight: 700 }}>Est. Rake / Hr</div>
-            <strong style={{ fontSize: 16, color: '#F8FAFC' }}>${rakeResult.userHourlyRake.toFixed(2)} / Hr</strong>
+            <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
+              {rakeResult.userHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
+            </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: '#0B1220', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
             <div style={{ fontSize: 12, color: '#BAE6FD', fontWeight: 700 }}>100-Hr Drag</div>
-            <strong style={{ fontSize: 16, color: '#F8FAFC' }}>${rakeResult.drag100Hr.toLocaleString()}</strong>
+            <strong style={{ fontSize: 16, color: '#F8FAFC' }}>
+              {rakeResult.drag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}
+            </strong>
           </div>
           <div style={{ padding: '8px 10px', borderRadius: 6, background: 'rgba(74, 222, 128, 0.12)', border: '1px solid rgba(74, 222, 128, 0.4)' }}>
             <div style={{ fontSize: 12, color: '#86EFAC', fontWeight: 700 }}>Saved By TAG</div>
-            <strong style={{ fontSize: 16, color: '#4ADE80' }}>${rakeResult.hourlySaved.toFixed(2)} / Hr</strong>
+            <strong style={{ fontSize: 16, color: '#4ADE80' }}>
+              {rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr
+            </strong>
           </div>
         </div>
 
@@ -720,12 +738,12 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
           {rakeResult.hourlySaved > 0 ? (
             <>
               Tightening From <strong>{userVpip}%</strong> To A Disciplined <strong>22% TAG</strong> Saves Approximately{' '}
-              <strong style={{ color: '#4ADE80' }}>${rakeResult.hourlySaved.toFixed(2)} / Hr</strong> (
-              <strong style={{ color: '#4ADE80' }}>${rakeResult.saved100Hr.toLocaleString()}</strong> Over 100 Hours) In Avoided Rake &amp; Drop.
+              <strong style={{ color: '#4ADE80' }}>{rakeResult.hourlySaved.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> (
+              <strong style={{ color: '#4ADE80' }}>{rakeResult.saved100Hr.toLocaleString()} {rakeResult.stakes.unitLabel}</strong> Over 100 Hours) In Avoided Rake &amp; Drop.
             </>
           ) : (
             <>
-              Great Discipline! Playing A <strong>22% TAG</strong> Range Minimizes Rake Drag To About <strong>${rakeResult.tightHourlyRake.toFixed(2)} / Hr</strong> (${rakeResult.tightDrag100Hr.toLocaleString()} / 100 Hrs).
+              Great Discipline! Playing A <strong>22% TAG</strong> Range Minimizes Rake Drag To About <strong>{rakeResult.tightHourlyRake.toFixed(1)} {rakeResult.stakes.unitLabel} / Hr</strong> ({rakeResult.tightDrag100Hr.toLocaleString()} {rakeResult.stakes.unitLabel} / 100 Hrs).
             </>
           )}{' '}
           <span style={{ color: '#94A3B8' }}>{rakeResult.stakes.note}</span>
@@ -824,8 +842,8 @@ export default function CheatSheetPreflopAndTools({ onPrintHomeGameCard }) {
               <span style={{ fontSize: 12, color: '#94A3B8', fontWeight: 700 }}>Starting Stack:</span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
                 {[
-                  { id: '100bb', label: gameType === 'cash' ? '100 BB' : '10,000' },
-                  { id: '200bb', label: gameType === 'cash' ? '200 BB' : '20,000' },
+                  { id: '100bb', label: gameType === 'cash' ? '100 BB' : '5,000 (100 BB)' },
+                  { id: '200bb', label: gameType === 'cash' ? '200 BB' : '10,000 (200 BB)' },
                 ].map((opt) => (
                   <button
                     key={opt.id}

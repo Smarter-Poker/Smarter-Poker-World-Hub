@@ -10,7 +10,7 @@ import {
 } from '../src/lib/training/sessionConfigContract.mjs';
 import { isCustomTrainerConfig } from '../src/lib/training/trainerConfigMode.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY.js';
-import { loadResumableTrainingSession, resolvePresetForGame, saveResumableTrainingSession, trainingLobbyReplayFocus } from '../src/lib/training/trainingPresets.mjs';
+import { loadResumableTrainingSession, resolveArenaPresetForGame, resolvePresetForGame, saveResumableTrainingSession, trainingLobbyReplayFocus } from '../src/lib/training/trainingPresets.mjs';
 import { generateCuratedPokerConceptBatch } from '../src/lib/training/curatedPokerConcepts.js';
 
 const ROOT = process.cwd();
@@ -71,20 +71,34 @@ test('normalization preserves custom trainer fields without misclassifying prefe
   assert.equal(isCustomTrainerConfig(custom), true);
 });
 
-test('every catalog preset keeps signed catalog delivery with its default opponent seat', () => {
+test('catalog presets keep signed delivery and hand games retain their default opponent seats', () => {
   assert.equal(TRAINING_LIBRARY.length, 107);
   for (const game of TRAINING_LIBRARY) {
-    const config = normalizeTrainingSessionConfig({
+    const legacyConfig = normalizeTrainingSessionConfig({
       ...resolvePresetForGame(game),
       configType: 'catalog-preset',
     });
-    assert.ok(config.villainPosition);
-    assert.equal(isCustomTrainerConfig(config), false, game.id);
-    assert.equal(isCustomTrainerConfig({ ...config, isCustomTrainer: true }), true, game.id);
+    assert.ok(legacyConfig.villainPosition, game.id);
+    const config = normalizeTrainingSessionConfig({
+      ...resolveArenaPresetForGame(game),
+      configType: 'catalog-preset',
+    });
+    if (game.category === 'PSYCHOLOGY') {
+      assert.equal(config.heroPosition, undefined, game.id);
+      assert.equal(config.villainPosition, undefined, game.id);
+      assert.equal(config.variant, null, game.id);
+    } else {
+      assert.deepEqual(config, legacyConfig, game.id);
+      assert.ok(config.villainPosition, game.id);
+    }
+    for (const candidate of [legacyConfig, config]) {
+      assert.equal(isCustomTrainerConfig(candidate), false, game.id);
+      assert.equal(isCustomTrainerConfig({ ...candidate, isCustomTrainer: true }), true, game.id);
+    }
   }
   const arena = read('pages/hub/training/arena/[gameId].js');
   assert.match(arena, /if \(!startsWithPreset\) return customLaunch\.config/);
-  assert.match(arena, /\.\.\.resolvePresetForGame\(game\),\s*\.\.\.customLaunch\.config,\s*configType: 'catalog-preset'/);
+  assert.match(arena, /\.\.\.resolveArenaPresetForGame\(game\),\s*\.\.\.customLaunch\.config,\s*configType: 'catalog-preset'/);
 });
 
 test('the fixed-seat math presets launch from the seats on all 60 authored questions', () => {

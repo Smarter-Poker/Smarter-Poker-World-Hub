@@ -50,20 +50,23 @@ export function buildGroundedMatrixAnswer(analysis, questionText, requestedClass
     const spread = Math.round((hi.frequencies[domId] || 0) - (lo.frequencies[domId] || 0));
     if (spread >= 8) {
       lines.push(
-        `Suit sensitivity on ${matrix.board.join(' ')}: ${hi.cards.join(' ')} plays ${actionLabelById[domId] || domId} ${hi.frequencies[domId]}% (EV ${hi.evBb} BB) vs ${lo.cards.join(' ')} at ${lo.frequencies[domId]}% (EV ${lo.evBb} BB) — a ${spread}% suit-blocker shift.`
+        `Suit sensitivity on ${matrix.board.join(' ')}: ${hi.cards.join(' ')} plays ${actionLabelById[domId] || domId} ${hi.frequencies[domId]}% (EV ${hi.evBb} BB) vs ${lo.cards.join(' ')} at ${lo.frequencies[domId]}% (EV ${lo.evBb} BB) - a ${spread}% suit-blocker shift.`
       );
     } else {
       lines.push(`All ${classCell.suitCombos.length} suit combos of ${focusClass} play within ${spread}% of each other on ${matrix.board.join(' ')}.`);
     }
   }
 
-  if (mentionedClasses.length >= 2 && matrix.grid[mentionedClasses[1]]) {
+  if (mentionedClasses.length >= 2 && matrix.grid[mentionedClasses[1]] && classCell) {
     const c2 = mentionedClasses[1];
     const cell2 = matrix.grid[c2];
-    const top2 = Object.entries(cell2.frequencies).sort((a, b) => b[1] - a[1])[0];
-    lines.push(
-      `Comparison with ${c2}: primary line is ${actionLabelById[top2[0]] || top2[0]} ${top2[1]}% (EV ${cell2.evBb >= 0 ? '+' : ''}${cell2.evBb} BB vs ${focusClass} ${classCell.evBb >= 0 ? '+' : ''}${classCell.evBb} BB).`
-    );
+    const top1 = Object.entries(classCell.frequencies || {}).sort((a, b) => b[1] - a[1])[0];
+    const top2 = Object.entries(cell2?.frequencies || {}).sort((a, b) => b[1] - a[1])[0];
+    if (top1 && top2) {
+      lines.push(
+        `Comparison with ${c2}: primary line is ${actionLabelById[top2[0]] || top2[0]} ${top2[1]}% (EV ${cell2.evBb >= 0 ? '+' : ''}${cell2.evBb} BB vs ${focusClass} ${classCell.evBb >= 0 ? '+' : ''}${classCell.evBb} BB).`
+      );
+    }
   }
 
   if (analysis.rangeAdvantage && (/range|nut|advantage|size|sizing|overbet|check|why|board/.test(qLower) || lines.length < 2)) {
@@ -116,8 +119,8 @@ export function computeLeakIndexFromAnswers(rows) {
     totalHands += 1;
     if (r.is_correct) totalCorrect += 1;
     const ev = Number(r.ev_loss);
-    const measuredAllowed = r.ev_loss_measured !== false && r.solver_verified !== false;
-    const hasEv = measuredAllowed && Number.isFinite(ev) && ev >= 0 && r.ev_loss !== null && r.ev_loss !== undefined;
+    const measuredAllowed = r.ev_loss_measured === true && r.solver_verified === true && r.ev_loss != null && r.ev_loss !== '';
+    const hasEv = measuredAllowed && Number.isFinite(ev) && ev >= 0;
     if (hasEv) {
       measuredEvHands += 1;
       totalEvLossBb += ev;

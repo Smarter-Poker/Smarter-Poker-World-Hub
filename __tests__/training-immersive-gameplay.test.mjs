@@ -55,7 +55,10 @@ test('Club Arena parity surfaces expose stable state and geometry anchors', asyn
   assert.match(table, /clubArenaSeatPortrait/);
   assert.match(table, /clubArenaHeroClearPx\(viewportWidth\)/);
   assert.match(table, /Math\.max\(1, Math\.min\(actionOptionCount, 4\)\)/);
-  assert.match(table, /isTopSeat && seatX > 50/);
+  assert.match(table, /top: -bubbleH - ui\(6\),/);
+  assert.match(table, /left: '50%',\s*x: '-50%',\s*padding: `\$\{ui\(3\)\}px/);
+  assert.doesNotMatch(table, /top: isTopSeat/);
+  assert.match(table, /actionHistory\.findLast\(entryMatchesSeat\)/);
   assert.doesNotMatch(table, /const DEALER_BUTTON_POSITIONS/);
   assert.doesNotMatch(table, /const CHIP_STACK_POSITIONS/);
   assert.match(table, /question\?\.boardCards \|\| scenario\.boardCards \|\| scenario\.board/);

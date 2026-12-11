@@ -79,10 +79,15 @@ function ClubPagesView({
         else if (category === 'groups') params.set('page_type', 'group');
 
         if (search) params.set('search', search);
-        if (authedUser?.id) params.set('user_id', authedUser.id);
         if (showFollowedOnly && authedUser?.id) params.set('followed_only', 'true');
 
-        const res = await fetch(`/api/social/pages?${params.toString()}`, { cache: 'no-store' });
+        // Follow state is reported for the verified caller: the route reads
+        // the viewer from the bearer token, never from the query.
+        const listToken = getAccessToken();
+        const res = await fetch(`/api/social/pages?${params.toString()}`, {
+          cache: 'no-store',
+          headers: listToken ? { Authorization: `Bearer ${listToken}` } : {},
+        });
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         const json = await res.json();
         if (json.success) {
@@ -111,15 +116,68 @@ function ClubPagesView({
     [category, search, showFollowedOnly, setLoading, setPages, setFollowingIds]
   );
 
+  const lastClubFetchAtRef = useRef(0);
   useEffect(() => {
+    lastClubFetchAtRef.current = Date.now();
     fetchClubPages(false);
   }, [fetchClubPages]);
 
-  // Supabase Realtime refresh for live table & waitlist counts
+  // Supabase Realtime refresh for live table & waitlist counts (throttled + hidden-tab gated)
   useEffect(() => {
+    const REALTIME_THROTTLE_MS = 15000;
+    let dirtyWhileHidden = false;
+    const runSilentFetch = () => {
+      lastClubFetchAtRef.current = Date.now();
+      fetchClubPages(true);
+    };
     const schedule = () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => fetchClubPages(true), 1200);
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        return;
+      }
+      if (debounceRef.current) return;
+      const delay = Math.max(1200, REALTIME_THROTTLE_MS - (Date.now() - lastClubFetchAtRef.current));
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          dirtyWhileHidden = true;
+          return;
+        }
+        runSilentFetch();
+      }, delay);
+    };
+    let hiddenAt = 0;
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        if (!hiddenAt) hiddenAt = Date.now();
+        return;
+      }
+      const wasAway = hiddenAt > 0 && Date.now() - hiddenAt >= 5000;
+      hiddenAt = 0;
+      if (dirtyWhileHidden || wasAway) {
+        dirtyWhileHidden = false;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        runSilentFetch();
+      }
+    };
+    const onPageShow = (e) => {
+      if (e?.persisted) {
+        dirtyWhileHidden = false;
+        hiddenAt = 0;
+        if (debounceRef.current) {
+          clearTimeout(debounceRef.current);
+          debounceRef.current = null;
+        }
+        runSilentFetch();
+      }
     };
     const ch = supabase
       .channel('club-pages-view-live')
@@ -129,10 +187,31 @@ function ClubPagesView({
       .on('postgres_changes', { event: '*', schema: 'public', table: 'club_live_games' }, schedule)
       .subscribe();
 
-    const poll = setInterval(() => fetchClubPages(true), 30000);
+    const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        dirtyWhileHidden = true;
+        return;
+      }
+      runSilentFetch();
+    }, 30000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', onPageShow);
+    }
     return () => {
       clearInterval(poll);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pageshow', onPageShow);
+      }
       supabase.removeChannel(ch);
     };
   }, [fetchClubPages]);

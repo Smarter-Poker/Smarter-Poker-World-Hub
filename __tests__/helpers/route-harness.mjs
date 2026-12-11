@@ -1,0 +1,170 @@
+/**
+ * Runs a real pages/api handler with its imports replaced by stubs.
+ *
+ * The route file is parsed and executed whole by vm.SourceTextModule (the
+ * harness of delete-account-closes-the-account.test.mjs): no import, guard or
+ * handler line is rewritten. An import the test did not stub fails the test,
+ * so a route cannot quietly reach a real database, network or provider.
+ *
+ * Run a test that uses this with: node --experimental-vm-modules --test <file>
+ */
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const baseName = (specifier) => specifier.split('/').at(-1).replace(/\.(mjs|cjs|js)$/, '');
+
+/**
+ * @param {string} routePath repo-relative path of the route
+ * @param {object} options
+ *   imports:  { [module base name]: exports } for `import` statements
+ *   requires: { [module base name]: exports } for `require()` calls; a relative
+ *             CommonJS helper not listed here is loaded for real
+ *   globals:  extra globals for the route (fetch, process, ...)
+ *   source:   run this text instead of the file
+ *
+ * ROUTE_SOURCE_REF=<git ref> runs the route as it is at that ref instead of
+ * the working tree. It exists for one purpose: showing that a restricted-case
+ * test FAILS on the code before a fix (ROUTE_SOURCE_REF=origin/main). CI never
+ * sets it.
+ */
+export function routeSource(routePath) {
+  const ref = process.env.ROUTE_SOURCE_REF;
+  if (ref) return execFileSync('git', ['show', `${ref}:${routePath}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return readFile(path.join(ROOT, routePath), 'utf8');
+}
+
+export async function loadRoute(routePath, { imports = {}, requires = {}, globals = {}, source } = {}) {
+  const file = path.join(ROOT, routePath);
+  const realRequire = createRequire(file);
+  const context = vm.createContext({
+    console: { log() {}, warn() {}, error() {}, info() {}, debug() {} },
+    process: { env: {} },
+    URL, URLSearchParams, Buffer, AbortController, AbortSignal, TextDecoder, TextEncoder,
+    setTimeout, clearTimeout, Promise, Date, Math, JSON, structuredClone,
+    require(specifier) {
+      const name = baseName(specifier);
+      if (requires[name]) return requires[name];
+      if (specifier.startsWith('.')) return realRequire(specifier);
+      throw new Error(`Unexpected require: ${specifier}`);
+    },
+    ...globals,
+  });
+  const module = new vm.SourceTextModule(source ?? (await routeSource(routePath)), {
+    context,
+    identifier: routePath,
+    importModuleDynamically: (specifier) => { throw new Error(`Unexpected dynamic import: ${specifier}`); },
+  });
+  await module.link((specifier) => {
+    const exports = imports[baseName(specifier)];
+    if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
+    return new vm.SyntheticModule(Object.keys(exports), function () {
+      for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
+    }, { context });
+  });
+  await module.evaluate();
+  return module.namespace;
+}
+
+/** A response object in the shape a pages/api handler writes to. */
+export function fakeRes() {
+  return {
+    statusCode: 200, headersSent: false, headers: {}, body: undefined,
+    setHeader(name, value) { this.headers[String(name).toLowerCase()] = value; return this; },
+    getHeader(name) { return this.headers[String(name).toLowerCase()]; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = JSON.parse(JSON.stringify(value ?? null)); this.headersSent = true; return this; },
+    send(value) { this.body = value; this.headersSent = true; return this; },
+    end(value) { if (value !== undefined) this.body = value; this.headersSent = true; return this; },
+  };
+}
+
+/**
+ * An in-memory stand-in for the Supabase query builder. `tables` maps a table
+ * name to its rows. Filters are APPLIED (eq, neq, in, is, or of eq terms), so
+ * a test asserts on the rows a route would really get back, and every write
+ * is recorded in `db.writes` and applied to the rows.
+ */
+export function fakeDb(tables = {}, { rpc = {}, errors = {} } = {}) {
+  const writes = [];
+  const reads = [];
+  const rpcCalls = [];
+  const rowsOf = (table) => (tables[table] ??= []);
+
+  function builder(table) {
+    const q = { table, op: 'select', filters: [], payload: null, single: false, limitN: null };
+    const match = (row) => q.filters.every((f) => f(row));
+    const api = {
+      select() { return api; },
+      insert(payload) { q.op = 'insert'; q.payload = payload; return api; },
+      update(payload) { q.op = 'update'; q.payload = payload; return api; },
+      upsert(payload) { q.op = 'upsert'; q.payload = payload; return api; },
+      delete() { q.op = 'delete'; return api; },
+      eq(col, val) { q.filters.push((r) => r[col] === val); return api; },
+      neq(col, val) { q.filters.push((r) => r[col] !== val); return api; },
+      in(col, vals) { q.filters.push((r) => vals.includes(r[col])); return api; },
+      is(col, val) { q.filters.push((r) => (r[col] ?? null) === val); return api; },
+      gt() { return api; }, gte() { return api; }, lt() { return api; }, lte() { return api; },
+      ilike() { return api; }, like() { return api; }, not() { return api; }, contains() { return api; },
+      or(expr) {
+        const terms = String(expr).split(',').map((t) => t.split('.'));
+        q.filters.push((r) => terms.some(([col, op, ...rest]) => op === 'eq' && String(r[col]) === rest.join('.')));
+        return api;
+      },
+      order() { return api; },
+      range() { return api; },
+      limit(n) { q.limitN = n; return api; },
+      maybeSingle() { q.single = true; return api; },
+      single() { throw new Error('.single() is forbidden: use .maybeSingle()'); },
+      then(resolve, reject) { return Promise.resolve(run()).then(resolve, reject); },
+    };
+    function run() {
+      if (errors[table]) return { data: null, error: errors[table] };
+      const rows = rowsOf(table);
+      if (q.op === 'select') {
+        let found = rows.filter(match);
+        if (q.limitN != null) found = found.slice(0, q.limitN);
+        reads.push({ table, count: found.length });
+        found = found.map((r) => structuredClone(r)); // a route never holds a live row
+        return { data: q.single ? (found[0] ?? null) : found, error: null, count: found.length };
+      }
+      if (q.op === 'insert' || q.op === 'upsert') {
+        const list = (Array.isArray(q.payload) ? q.payload : [q.payload]).map((r) => structuredClone(r));
+        rows.push(...list);
+        writes.push({ table, op: q.op, payload: q.payload });
+        return { data: q.single ? list[0] : list, error: null };
+      }
+      if (q.op === 'update') {
+        const hit = rows.filter(match);
+        for (const row of hit) Object.assign(row, q.payload);
+        writes.push({ table, op: 'update', payload: q.payload, matched: hit.length });
+        const copies = hit.map((r) => structuredClone(r));
+        return { data: q.single ? (copies[0] ?? null) : copies, error: null };
+      }
+      if (q.op === 'delete') {
+        const hit = rows.filter(match);
+        tables[table] = rows.filter((r) => !hit.includes(r));
+        writes.push({ table, op: 'delete', matched: hit.length });
+        return { data: hit, error: null };
+      }
+      throw new Error(`Unsupported op ${q.op}`);
+    }
+    return api;
+  }
+
+  return {
+    tables, writes, reads, rpcCalls,
+    from: (table) => builder(table),
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args });
+      const impl = rpc[name];
+      if (!impl) return { data: null, error: null };
+      return impl(args);
+    },
+  };
+}

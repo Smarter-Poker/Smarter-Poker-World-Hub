@@ -9,6 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { currentIssuePeriod, isValidIssuePeriod } from '../../../src/lib/magazine/magazineSchema.mjs';
 import { harvestMonthlyMagazineVault } from '../../../src/lib/magazine/vaultHarvester.mjs';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -37,11 +38,11 @@ async function checkVaultRateLimit(req, res, mode = 'read') {
 
 async function authorizeVaultCaller(req) {
     const cronSecret = (process.env.CRON_SECRET || '').trim();
-    if (cronSecret && req.headers.authorization === `Bearer ${cronSecret}`) {
+    if (authorizedAlert(req, cronSecret)) {
         return { kind: 'cron', userId: null };
     }
     const adminKey = (process.env.ADMIN_API_KEY || '').trim();
-    if (adminKey && req.headers['x-admin-key'] === adminKey) {
+    if (authorizedAlert(req, adminKey, 'x-admin-key')) {
         return { kind: 'operator', userId: null };
     }
 

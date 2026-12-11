@@ -65,11 +65,8 @@ test('PHASE3 LAW 5: /auth/signup prefills ?email=, provides mobile 1-tap Faceboo
   const signupSrc = read('pages/auth/signup.js');
   assert.match(signupSrc, /router\.query\.email/, 'pages/auth/signup.js must prefill email from ?email= query param');
   assert.match(signupSrc, /data-testid="signup-mobile-facebook-cta"/, 'pages/auth/signup.js must provide mobile 1-tap Facebook button');
-  assert.match(
-    signupSrc,
-    /@media\s*\(min-width:\s*769px\)[\s\S]*?select\.auth-input-styled[\s\S]*?font-size:\s*13px/,
-    'pages/auth/signup.js must prevent desktop DOB select text truncation while keeping 16px on mobile',
-  );
+  assert.match(signupSrc, /\.bridge-signup-form select\s*\{[^}]*width:\s*100%[^}]*font-size:\s*16px/, 'both birth selects use the column width with legible, zoom-safe text');
+  assert.match(read('styles/glass-bridge.css'), /\.bridge-fields\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
 });
 
 test('PHASE3 LAW 6: Peak-intent conversion triggers are wired into all 50+ calculators (CalculatorShareAndPresets) and all 169 starting hand GTO Spot Checks', () => {

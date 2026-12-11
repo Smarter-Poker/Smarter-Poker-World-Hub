@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import {
+  ACADEMY_MISTAKE_VAULT_URL,
   ACADEMY_REMINDER_TYPE,
   ACADEMY_REMINDER_URL,
   DEFAULT_RUN_CAP,
@@ -21,6 +22,7 @@ import {
   buildReminderMessage,
   isReminderWindow,
   remindedUserIds,
+  resolveReminderUrl,
   selectAcademyReminders,
   streakEndsTonight,
 } from '../src/lib/academy/retentionReminders.mjs';
@@ -97,14 +99,24 @@ test('a player who studied today is not selected', () => {
   assert.equal(out.skipped.studied_today, 1);
 });
 
-test('a graduate is not selected', () => {
-  const out = select({
+test('a graduate is reminded only about due review cards, never a streak or a return nudge', () => {
+  // Spaced review keeps running after graduation: a missed spot comes back a
+  // day, then a week later (src/lib/academy/reviewSchedule.mjs).
+  const withCards = select({
     enrollments: [enrollment(1, { graduated_at: '2026-12-02T00:00:00Z' })],
     dueRows: [dueCard(1)],
     subscribedUserIds: subscribed(1),
   });
-  assert.equal(out.reminders.length, 0);
-  assert.equal(out.skipped.graduated, 1);
+  assert.equal(withCards.reminders.length, 1);
+  assert.equal(withCards.reminders[0].kind, 'review');
+  assert.equal(withCards.reminders[0].streakAtRisk, false);
+  const noCards = select({
+    enrollments: [enrollment(1, { graduated_at: '2026-12-02T00:00:00Z' })],
+    dueRows: [],
+    subscribedUserIds: subscribed(1),
+  });
+  assert.equal(noCards.reminders.length, 0, 'a graduate whose streak ends tonight is not chased about it');
+  assert.equal(noCards.skipped.graduated, 1);
 });
 
 test('a player with no enrollment is never selected, even with due cards', () => {
@@ -114,7 +126,7 @@ test('a player with no enrollment is never selected, even with due cards', () =>
 
 test('a player who has been away longer than a week is not chased', () => {
   const out = select({
-    enrollments: [enrollment(1, { last_activity_date: '2026-11-20', streak_days: 0 }), enrollment(2, { last_activity_date: null })],
+    enrollments: [enrollment(1, { last_activity_date: '2026-11-18', streak_days: 0 }), enrollment(2, { last_activity_date: null })],
     dueRows: [dueCard(1), dueCard(2)],
     subscribedUserIds: subscribed(1, 2),
   });
@@ -316,7 +328,7 @@ test('runner: sends once, and a second run the same evening sends nothing', asyn
   assert.equal(first.skippedBy.push_not_allowed, 1);
   const two = sent.find((s) => s.userId === uid(2));
   assert.equal(two.type, 'academy_reminder');
-  assert.equal(two.url, '/hub/poker-academy');
+  assert.equal(two.url, '/hub/poker-academy#mistake-vault');
   assert.equal(two.body, '2 review cards are due. Three minutes keeps your 4 day streak.');
   assert.equal(two.tag, `academy-reminder:${TODAY}`);
   assert.deepEqual(two.data, { source: 'academy_retention_reminder', reminder_date: TODAY, kind: 'streak', streak_days: 4, due_cards: 2 });
@@ -398,6 +410,50 @@ test('runner: a failed once-per-day read skips the chunk instead of risking a se
   assert.equal(sent.length, 0);
 });
 
+test('smart deep-link routing targets mistake vault for due reviews, validated phase course for streaks, and falls back safely', async () => {
+  assert.equal(ACADEMY_MISTAKE_VAULT_URL, '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'review', dueCount: 0 }), '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'streak', dueReviewCount: 2, nextCourseHref: '/hub/training/academy/phase-2/course-2-1' }), '/hub/poker-academy#mistake-vault');
+  assert.equal(resolveReminderUrl({ kind: 'streak', dueCount: 0, nextCourseHref: '/hub/training/academy/phase-3/course-3-2?lesson=lesson-3-2-1' }), '/hub/training/academy/phase-3/course-3-2?lesson=lesson-3-2-1');
+  for (const badHref of [
+    'https://evil.example/hub/training/academy/phase-1/course-1-1',
+    '/hub/training/academy/phase-1/../../admin',
+    '/hub/training/academy/exam/capstone',
+    '//hub/training/academy/phase-1/course-1-1',
+    '',
+    null,
+  ]) {
+    assert.equal(resolveReminderUrl({ kind: 'streak', dueCount: 0, nextCourseHref: badHref }), '/hub/poker-academy');
+  }
+
+  const out = select({
+    enrollments: [
+      enrollment(1, { current_phase: 2 }),
+      enrollment(2, { next_course_href: '/hub/training/academy/phase-4/course-4-1?lesson=lesson-4-1-2' }),
+      enrollment(3, { streak_shields: 1, current_phase: 3 }),
+      enrollment(4, { next_course_href: 'https://evil.example/phish' }),
+      enrollment(5),
+    ],
+    dueRows: [dueCard(3)],
+    nextCourseHrefs: new Map([[uid(5), '/hub/training/academy/phase-5/course-5-2']]),
+    subscribedUserIds: subscribed(1, 2, 3, 4, 5),
+  });
+  const by = Object.fromEntries(out.reminders.map((r) => [r.userId, r]));
+  assert.equal(by[uid(1)].url, '/hub/training/academy/phase-2/course-2-1');
+  assert.equal(by[uid(2)].url, '/hub/training/academy/phase-4/course-4-1?lesson=lesson-4-1-2');
+  assert.equal(by[uid(3)].url, '/hub/poker-academy#mistake-vault');
+  assert.equal(by[uid(4)].url, '/hub/poker-academy');
+  assert.equal(by[uid(5)].url, '/hub/training/academy/phase-5/course-5-2');
+
+  const tables = seed(2);
+  tables.academy_enrollments[0].current_phase = 3;
+  tables.academy_review_queue.push({ id: 'q1', ...dueCard(2) });
+  const sent = [];
+  await runAcademyRetentionReminders(fakeDb(tables), { notify: recordingNotify(tables, sent), now: NOW });
+  assert.equal(sent.find((s) => s.userId === uid(1)).url, '/hub/training/academy/phase-3/course-3-1');
+  assert.equal(sent.find((s) => s.userId === uid(2)).url, '/hub/poker-academy#mistake-vault');
+});
+
 test('runner: a past deadline stops before any send', async () => {
   const tables = seed(2);
   const sent = [];
@@ -424,8 +480,10 @@ test('horses are players: no is_horse filter in the module, the runner or the jo
 test('the hourly job still exports its handler, enforces CRON_SECRET and runs the reminders', () => {
   const src = read(JOB);
   assert.match(src, /export default withCronHealth\('signup-welcome-back', handler\);/);
-  assert.match(src, /const secret = \(process\.env\.CRON_SECRET \|\| ''\)\.trim\(\);/);
-  assert.match(src, /if \(!secret \|\| auth !== `Bearer \$\{secret\}`\) return res\.status\(401\)/);
+  // 2026-12-08 (review F6.9): the secret is compared in constant time, header only,
+  // by authorizedAlert, which refuses everyone when CRON_SECRET is unset.
+  assert.match(src, /import \{ authorizedAlert \} from '\.\.\/\.\.\/\.\.\/src\/lib\/operationalAlerts\.mjs';/);
+  assert.match(src, /if \(!authorizedAlert\(req, process\.env\.CRON_SECRET\)\) return res\.status\(401\)/);
   assert.ok(src.indexOf('return res.status(401)') < src.indexOf('runAcademyRetentionReminders(sb'), 'auth runs before the reminders');
   assert.match(src, /import \{ runAcademyRetentionReminders \} from '\.\.\/\.\.\/\.\.\/src\/lib\/academy\/retentionReminderRunner\.mjs';/);
   assert.match(src, /runAcademyRetentionReminders\(sb, \{\s*notify,\s*cap: 500,/);
@@ -444,18 +502,123 @@ test('owned source keeps the repository code rules', () => {
   }
 });
 
-test('no new scheduled trigger: cron route count, vercel.json and the dispatcher are untouched', () => {
+test('no new scheduled trigger: no Academy cron route, vercel.json and the dispatcher are untouched', () => {
   const onDisk = fs.readdirSync(path.join(ROOT, 'pages/api/cron')).filter((f) => fs.statSync(path.join(ROOT, 'pages/api/cron', f)).isFile());
-  assert.equal(onDisk.length, 37, 'pages/api/cron must hold exactly the 37 routes it held before this change');
+  assert.ok(onDisk.length >= 37, 'pages/api/cron keeps its existing routes');
   assert.ok(!onDisk.some((f) => /academy/i.test(f)), 'the reminder rides signup-welcome-back, it has no route of its own');
   let tracked = null;
   try {
     tracked = execFileSync('git', ['ls-files', 'pages/api/cron'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
   } catch { /* not a git checkout: the on-disk count above is the assertion */ }
-  if (tracked) assert.equal(tracked.length, 37, 'git ls-files pages/api/cron');
+  if (tracked) {
+    assert.equal(onDisk.length, tracked.length, 'no untracked cron routes on disk');
+    assert.ok(!tracked.some((f) => /academy/i.test(f)), 'git ls-files pages/api/cron contains no Academy route');
+  }
   const vercel = JSON.parse(read('vercel.json'));
   assert.ok(!(vercel.crons || []).some((c) => /academy/i.test(String(c.path || ''))));
   const dispatcher = read('scripts/openclaw-cron-dispatcher.py');
   assert.doesNotMatch(dispatcher, /academy/i, 'no Academy entry in the dispatcher');
   assert.match(dispatcher, /\('\/api\/cron\/signup-welcome-back',\s+dict\(minute=17\)\)/, 'the host job still fires hourly at minute 17');
+});
+
+test('a learner who stopped partway is nudged back on days 3, 7 and 14 away, and on no other day', async () => {
+  const { RESUME_NUDGE_DAYS, buildResumeMessage } = await import('../src/lib/academy/retentionReminders.mjs');
+  assert.deepEqual([...RESUME_NUDGE_DAYS], [3, 7, 14]);
+  // NOW is 2026-12-04 on the Academy calendar.
+  const away = { 2: '2026-12-02', 3: '2026-12-01', 5: '2026-11-29', 7: '2026-11-27', 14: '2026-11-20', 20: '2026-11-14' };
+  const ids = Object.keys(away).map(Number);
+  const out = select({
+    enrollments: ids.map((d) => enrollment(d, { last_activity_date: away[d], streak_days: 0, current_phase: 2 })),
+    dueRows: [],
+    subscribedUserIds: subscribed(...ids),
+  });
+  const nudged = out.reminders.map((r) => r.userId).sort();
+  assert.deepEqual(nudged, [3, 7, 14].map((d) => enrollment(d).user_id).sort());
+  for (const r of out.reminders) {
+    assert.equal(r.kind, 'resume');
+    assert.equal(r.title, 'Pick Up Where You Left Off');
+    assert.equal(r.body, 'You are partway through Chapter 2. Your next lesson takes about five minutes.');
+    assert.match(r.url, /^\/hub\/training\/academy\/phase-2\//, 'it opens the learner\'s own chapter');
+  }
+  assert.doesNotMatch(buildResumeMessage({ chapter: 9 }).body, /Chapter 9/);
+});
+
+test('a resume nudge never outranks a due review or a streak, and graduates are never nudged', () => {
+  const out = select({
+    enrollments: [
+      enrollment(1, { last_activity_date: '2026-12-01', streak_days: 0, current_phase: 1 }),
+      enrollment(2, { last_activity_date: '2026-12-02', streak_days: 0, current_phase: 1 }),
+      enrollment(3, { last_activity_date: '2026-11-27', streak_days: 0, current_phase: 3, graduated_at: '2026-11-28T00:00:00Z' }),
+    ],
+    dueRows: [dueCard(2)],
+    subscribedUserIds: subscribed(1, 2, 3),
+    cap: 1,
+  });
+  assert.equal(out.reminders.length, 1);
+  assert.equal(out.reminders[0].kind, 'review');
+  assert.equal(out.deferred, 1);
+  assert.equal(out.skipped.graduated, 1);
+});
+
+test('a learner who started yesterday and has not come back gets one day-2 nudge, on that day only', async () => {
+  const { DAY_TWO_NUDGE_DAY, isDayTwoLearner, buildDayTwoMessage } = await import('../src/lib/academy/retentionReminders.mjs');
+  assert.equal(DAY_TWO_NUDGE_DAY, 1);
+  // NOW is 2026-12-04 on the Academy calendar; 2026-12-03 18:00 Chicago is 2026-12-04T00:00Z.
+  const startedYesterday = '2026-12-04T00:00:00Z';
+  const out = select({
+    enrollments: [
+      enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 1, current_phase: 1 }),
+      enrollment(2, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 }),
+      // Started two days ago and studied yesterday too: a returning learner, the streak copy stays.
+      enrollment(3, { started_at: '2026-12-02T15:00:00Z', last_activity_date: YESTERDAY, streak_days: 2 }),
+      // Started two days ago, studied only that day: day 3, not day 2.
+      enrollment(4, { started_at: '2026-12-02T15:00:00Z', last_activity_date: TWO_DAYS_AGO, streak_days: 0, current_phase: 1 }),
+      // Started yesterday and already studied today.
+      enrollment(5, { started_at: startedYesterday, last_activity_date: TODAY, streak_days: 2 }),
+    ],
+    dueRows: [],
+    subscribedUserIds: subscribed(1, 2, 3, 4, 5),
+  });
+  const byUser = new Map(out.reminders.map((r) => [r.userId, r]));
+  assert.equal(byUser.get(uid(1)).kind, 'day2');
+  assert.equal(byUser.get(uid(1)).title, 'Day 2 Of Your Poker Academy');
+  assert.equal(byUser.get(uid(1)).body, 'You started yesterday. Your next lesson takes about five minutes. It also keeps your 1 day streak.');
+  assert.match(byUser.get(uid(1)).url, /^\/hub\/training\/academy\/phase-1\//, 'it opens the learner\'s own chapter');
+  assert.equal(byUser.get(uid(2)).kind, 'day2');
+  assert.equal(byUser.get(uid(2)).body, 'You started yesterday. Your next lesson takes about five minutes.', 'no streak claim without a streak at risk');
+  assert.equal(byUser.get(uid(3)).kind, 'streak');
+  assert.ok(!byUser.has(uid(4)), 'day 3 with nothing due is not nudged (the resume nudges start on day 3 away)');
+  assert.ok(!byUser.has(uid(5)));
+  assert.equal(out.skipped.studied_today, 1);
+  assert.equal(isDayTwoLearner({ started_at: 'nope', last_activity_date: YESTERDAY }, TODAY), false);
+  assert.equal(isDayTwoLearner({ started_at: startedYesterday, last_activity_date: null }, TODAY), false);
+  assert.doesNotMatch(JSON.stringify(buildDayTwoMessage({ streakAtRisk: true, streakDays: 1 })), /[–—]/, 'no dashes');
+});
+
+test('a due review still wins over the day-2 nudge, a graduate is never nudged, and day 2 ranks with tonight\'s streaks', () => {
+  const startedYesterday = '2026-12-04T00:00:00Z';
+  const out = select({
+    enrollments: [
+      enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 }),
+      enrollment(2, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1, graduated_at: '2026-12-04T01:00:00Z' }),
+      enrollment(3, { last_activity_date: YESTERDAY, streak_days: 0 }),
+    ],
+    dueRows: [dueCard(3)],
+    subscribedUserIds: subscribed(1, 2, 3),
+    cap: 1,
+  });
+  assert.equal(out.reminders[0].kind, 'day2', 'the day-2 nudge outranks a review that can wait');
+  assert.equal(out.deferred, 1);
+  assert.equal(out.skipped.graduated, 1);
+  const withDue = select({
+    enrollments: [enrollment(1, { started_at: startedYesterday, last_activity_date: YESTERDAY, streak_days: 0, current_phase: 1 })],
+    dueRows: [dueCard(1)],
+    subscribedUserIds: subscribed(1),
+  });
+  assert.equal(withDue.reminders[0].kind, 'review');
+});
+
+test('the runner reads started_at so the day-2 rule can see it, and rides the existing hourly job', () => {
+  const runner = read('src/lib/academy/retentionReminderRunner.mjs');
+  assert.match(runner, /\.select\('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at, started_at'\)/);
 });

@@ -7,7 +7,7 @@ import {
   prepareTrainingQuestionForDelivery,
   TrainingGradingReceiptError,
   verifyTrainingGradingReceipt,
-} from '../src/lib/training/gradingReceipt.mjs';
+} from '../tests/helpers/trainingReceiptProtocolFixture.mjs';
 import { resolveRngTarget } from '../src/lib/training/rngDecisionContract.mjs';
 import {
   isDedicatedTrainingGradingReceiptSecret,

@@ -233,6 +233,12 @@ export function hasSessionBackup(): boolean {
  */
 export function clearAuth(force = false) {
     if (typeof window === 'undefined') return;
+    // Whose state this is, read before the session below is removed.
+    // src/lib/accountState.mjs publishes itself on globalThis (it is loaded on
+    // every page by the request-cache provider and is not imported here).
+    const accountState = (globalThis as any).__spAccountState || null;
+    let accountOwnerBefore = null;
+    try { accountOwnerBefore = accountState ? (accountState.accountOwner() || accountState.sessionUserId()) : null; } catch (_) { accountOwnerBefore = null; }
 
     try {
         // Create backup BEFORE clearing (unless force=true sovereign logout)
@@ -251,6 +257,12 @@ export function clearAuth(force = false) {
         sbKeys.forEach(k => localStorage.removeItem(k));
     } catch (e) {
         console.warn('[authUtils] Error clearing auth:', e);
+    }
+    // A user-initiated sign-out also puts the account's own state away, so
+    // the next person on this device is not shown it (src/lib/accountState.mjs).
+    if (force && accountState && accountOwnerBefore) {
+        try { accountState.clearAccountStorage({ ownerId: accountOwnerBefore }); } catch (_) { /* never block sign-out */ }
+        try { void accountState.clearAccountCaches({}); } catch (_) { /* never block sign-out */ }
     }
 }
 
@@ -588,13 +600,23 @@ async function performAuthedFetch(url: string, options: RequestInit = {}): Promi
     if (resp.status === 403 && typeof window !== 'undefined') {
         try {
             const peek = await resp.clone().json();
-            if (peek && peek.requiresMfa === true) {
-                const next = encodeURIComponent(window.location.pathname + window.location.search);
-                window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
-            }
+            if (peek && peek.requiresMfa === true) redirectToMfaChallenge();
         } catch { /* non-JSON 403 — fall through to caller */ }
     }
     return resp;
+}
+
+/**
+ * Send the browser to the second-factor challenge and bring it back to the
+ * page it was on. The one place this redirect is written: the authed fetch
+ * above uses it for admin pages and the /horses console's useOperatorFetch
+ * uses it for operator writes. Returns true when a redirect was started.
+ */
+export function redirectToMfaChallenge(): boolean {
+    if (typeof window === 'undefined') return false;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/auth/mfa?stepup=1&next=${next}`);
+    return true;
 }
 
 export async function authedFetch(url: string, options: RequestInit = {}): Promise<Response> {
