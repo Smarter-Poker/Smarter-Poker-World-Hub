@@ -63,7 +63,7 @@ export const COURSE1_CLIP_SCRIPTS = Object.freeze({
         { type: 'table', pot: 'Pot: 9 Chips', note: 'Facing A Bet Of 6', dealer: 'BTN', seats: [
           seat('BB', 'You', { hero: true, avatar: 'shark', bet: 2, heroCards: ['Ad', '9d'] }),
           seat('BTN', 'Button', { avatar: 'cowboy', action: 'Raise To 6', tone: 'blue', bet: 6, chips: 194 }),
-          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 197 }),
+          seat('SB', 'Small Blind', { avatar: 'detective', action: 'Fold', tone: 'gray', folded: true, chips: 199 }),
         ] },
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Your 2 Stay In The Pot', tone: 'red' },

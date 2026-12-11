@@ -37,6 +37,7 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -497,6 +498,26 @@ export function foundationFrameSvg({ slug, script, frameIndex, cue }) {
 
 // ---------------------------------------------------------- narration -----
 
+// What each published clip was drawn from: a hash of its whole script, frames
+// included. The narration hash covers only the spoken words, so without this a
+// change to a picture alone (a stack, a card, a label) would never re-render.
+const RENDERS_FILE = join(ROOT, 'scripts', 'academy-video', 'course1ClipRenders.json');
+
+export function pictureHash(script) {
+  return createHash('sha256').update(JSON.stringify(script)).digest('hex').slice(0, 16);
+}
+
+export function readRenders() {
+  return existsSync(RENDERS_FILE) ? JSON.parse(readFileSync(RENDERS_FILE, 'utf8')) : { clips: {} };
+}
+
+function recordRender(slug) {
+  const renders = readRenders();
+  renders.clips = { ...renders.clips, [slug]: pictureHash(COURSE1_CLIP_SCRIPTS[slug]) };
+  renders.clips = Object.fromEntries(Object.entries(renders.clips).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(RENDERS_FILE, JSON.stringify(renders, null, 2) + '\n');
+}
+
 export function readNarration() {
   return existsSync(NARRATION_FILE) ? JSON.parse(readFileSync(NARRATION_FILE, 'utf8')) : { clips: {} };
 }
@@ -700,10 +721,12 @@ export function writeJsonLike(file, data) {
  */
 export function staleClips() {
   const narration = readNarration();
+  const renders = readRenders();
   const out = [];
   for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
     const spoken = recordedLengths(slug, script, narration);
     if (!spoken) { out.push({ slug, reason: 'no narration recorded from the current script' }); continue; }
+    if (renders.clips?.[slug] !== pictureHash(script)) { out.push({ slug, reason: 'the pictures changed since the last render' }); continue; }
     const dir = outputDir(script);
     const files = ['mp4', 'vtt', ...(script.kind === 'foundation' ? [] : ['webp'])].map((ext) => join(dir, `${slug}.${ext}`));
     const missing = files.find((file) => !existsSync(file));
@@ -750,7 +773,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const slugs = only.length ? only : Object.keys(COURSE1_CLIP_SCRIPTS);
   for (const slug of slugs) {
     const result = renderClip(slug, { silent, out, stills });
-    if (!silent && !value('--out')) syncClipMetadata(slug);
+    if (!silent && !value('--out')) { syncClipMetadata(slug); recordRender(slug); }
     console.log(`rendered ${slug} ${result.seconds}s${silent ? ' (silent)' : ''}`);
   }
 }

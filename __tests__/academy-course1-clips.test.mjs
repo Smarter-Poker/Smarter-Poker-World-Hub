@@ -214,3 +214,17 @@ test('the re-shoot workflow narrates and renders on GitHub, commits only to a sa
   const gate = read('.github/workflows/academy-regression-gate.yml');
   assert.match(gate, /__tests__\/academy-course1-clips\.test\.mjs/, 'this law runs in the Academy gate');
 });
+
+test('every published Course 1 clip was rendered from its whole current script, pictures included', async () => {
+  const { COURSE1_CLIP_SCRIPTS } = await import('../scripts/academy-video/course1ClipScripts.mjs');
+  const { pictureHash, readRenders } = await import('../scripts/academy-video/renderCourse1Clips.mjs');
+  const renders = readRenders().clips || {};
+  for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
+    assert.equal(renders[slug], pictureHash(script), `${slug}: re-render it (academy-course1-clips.yml)`);
+  }
+  // A change to a picture alone changes the hash, so the plan re-renders the clip.
+  const [slug, script] = Object.entries(COURSE1_CLIP_SCRIPTS)[0];
+  const changed = JSON.parse(JSON.stringify(script));
+  changed.title = script.title + ' ';
+  assert.notEqual(pictureHash(changed), pictureHash(script), slug);
+});
