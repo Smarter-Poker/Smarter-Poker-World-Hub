@@ -11,11 +11,12 @@ const CONVERSATION = '33333333-3333-4333-8333-333333333333';
 const REQUEST = '44444444-4444-4444-8444-444444444444';
 const MESSAGE = '55555555-5555-4555-8555-555555555555';
 const PAGE = '66666666-6666-4666-8666-666666666666';
+const OUTBOX = '77777777-7777-4777-8777-777777777777';
 
 // Execute the maintained route with only its external I/O replaced. Database
 // atomicity and concurrent duplicate writes have separate PostgreSQL coverage.
 function fixture(options = {}) {
-    const calls = [], notifications = [], access = [], presence = [];
+    const calls = [], deliveries = [], access = [], presence = [];
     let sendCount = 0;
     const db = {
         from(table) {
@@ -50,7 +51,9 @@ function fixture(options = {}) {
             if (options.rpcThrow) throw new Error('Fixture Transport Failure');
             if (options.rpcError) return { data: null, error: options.rpcError };
             if (options.receipt !== undefined) return { data: options.receipt };
-            return { data: { success: true, message_id: MESSAGE, replayed: sendCount++ > 0 } };
+            return { data: { success: true, message_id: MESSAGE, replayed: sendCount++ > 0,
+                notifications_committed: true,
+                push_outbox_ids: args.p_content.startsWith('[CALL_RECEIPT]') ? [] : [OUTBOX] } };
         },
     };
     const mocks = {
@@ -61,7 +64,10 @@ function fixture(options = {}) {
         sanitizeMessage: content => content.replace(/<script>.*?<\/script>/g, '[Removed Malicious Code]'),
         // The real reader: the route recognises an attachment from the
         // content itself, so the lock screen never shows its markup.
-        parseMessageMedia,
+        parseMessageMedia: content => {
+            if (options.previewThrows) throw new Error('Preview Unavailable');
+            return parseMessageMedia(content);
+        },
         // Routes authorize one conversation through the same resolve rules.
         authorizeMessengerConversation: (db, userId, conversationId) =>
             mocks.getMessengerWorkspace(db, userId, { workspace: 'resolve', conversationId }),
@@ -71,10 +77,11 @@ function fixture(options = {}) {
         },
         // Sending is activity (2026-11-11): the route stamps the sender.
         stampSenderPresence: async (client, userId) => { presence.push({ client, userId }); return true; },
-        notifyNewMessage: async (...args) => {
-            notifications.push(args);
-            if (options.notifyThrows) throw new Error('Notification Unavailable');
-            return { ok: true };
+        deliverCommittedMessagePushes: async (...args) => {
+            deliveries.push(args);
+            if (options.deliveryWait) await options.deliveryWait;
+            if (options.deliveryThrows) throw new Error('Delivery Unavailable');
+            return { claimed: deliveries.length === 1 ? 1 : 0, accepted: deliveries.length === 1 ? 1 : 0 };
         },
     };
     const source = fs.readFileSync('pages/api/messenger/send-message.js', 'utf8');
@@ -84,7 +91,7 @@ function fixture(options = {}) {
     const module = { exports: {} };
     new Function('require', 'module', 'exports', 'process', 'console', code)(
         () => mocks, module, module.exports, { env: { SUPABASE_SERVICE_ROLE_KEY: 'local-fixture' } }, { warn() {} });
-    return { calls, notifications, access, presence, db, async run(body = {}, request = {}) {
+    return { calls, deliveries, access, presence, db, async run(body = {}, request = {}) {
         let status = 200, payload;
         await module.exports.default({ method: 'POST', headers: { authorization: 'Bearer local-fixture' },
             body: { conversationId: CONVERSATION, requestId: REQUEST, content: 'Fixture Message', ...body }, ...request }, {
@@ -102,7 +109,7 @@ for (const lookup of ['participant', 'others', 'blocks']) {
             assert.equal(result.status, 503);
             assert.equal(result.payload.success, false);
             assert.equal(f.calls.filter(c => c.name).length, 0);
-            assert.equal(f.notifications.length, 0);
+            assert.equal(f.deliveries.length, 0);
         });
     }
 }
@@ -139,10 +146,11 @@ test('new sends preserve authenticated identity, canonical payload and existing 
     assert.deepEqual(f.calls.find(c => c.name), { name: 'fn_send_message_once', args: {
         p_conversation_id: CONVERSATION, p_sender_id: USER, p_request_id: REQUEST,
         p_content: '[Removed Malicious Code]Hello', p_message_type: 'image', p_metadata: { url: 'fixture' },
+        p_notification_preview: 'Sent a photo',
     } });
     assert.deepEqual(f.access, [{ userId: USER, request: { workspace: 'resolve', conversationId: CONVERSATION } }]);
-    assert.equal(f.notifications.length, 1);
-    assert.equal(f.notifications[0][3], 'Sent a photo');
+    assert.deepEqual(f.deliveries, [[f.db, USER, REQUEST, [OUTBOX]]], 'only authenticated identity and committed IDs reach delivery');
+    assert.equal(f.calls.some(call => call.table === 'profiles'), false, 'sender display identity belongs to the transaction');
     assert.deepEqual(f.presence, [{ client: f.db, userId: USER }], 'the authenticated sender, never a body-supplied id, is stamped active');
     assert.equal((await f.run({ content: '<script>bad()</script>Hello', message_type: 'image', media_metadata: { url: 'fixture' } })).payload.replayed, true);
     assert.equal(f.presence.length, 1, 'a replayed send is not new activity');
@@ -152,20 +160,20 @@ test('an attachment sent as ordinary text still reads as an attachment on the lo
     const photo = 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/social-media-messages/a/b.png';
     const f = fixture();
     await f.run({ userId: OTHER, content: `[Image](${photo})` });
-    assert.equal(f.notifications[0][3], 'Sent a photo');
+    assert.equal(f.calls.find(call => call.name).args.p_notification_preview, 'Sent a photo');
 
     const voice = fixture();
     await voice.run({ userId: OTHER, content: `[Audio](${photo})|dur:9` });
-    assert.equal(voice.notifications[0][3], 'Sent a voice message');
+    assert.equal(voice.calls.find(call => call.name).args.p_notification_preview, 'Sent a voice message');
 });
 
-test('retry returns the persisted message ID without repeating notifications', async () => {
+test('retry keeps the persisted message ID and claims only the original request delivery', async () => {
     const f = fixture();
     const original = await f.run();
     const retry = await f.run();
     assert.equal(original.payload.msgId, retry.payload.msgId);
     assert.equal(retry.payload.replayed, true);
-    assert.equal(f.notifications.length, 1);
+    assert.deepEqual(f.deliveries, [[f.db, USER, REQUEST, [OUTBOX]], [f.db, USER, REQUEST, [OUTBOX]]]);
     assert.deepEqual(f.calls.filter(c => c.name).map(c => c.args.p_request_id), [REQUEST, REQUEST]);
 });
 
@@ -182,14 +190,14 @@ test('a reused key with a different payload is an explicit conflict', async () =
     const result = await f.run();
     assert.equal(result.status, 409);
     assert.equal(result.payload.error, 'Message Request Conflicts With Previous Send');
-    assert.equal(f.notifications.length, 0);
+    assert.equal(f.deliveries.length, 0);
 });
 
 test('transaction authorization remains authoritative and unrelated unique failures are not payload conflicts', async () => {
     for (const [rpcError, expected] of [[{ code: '42501' }, 403], [{ code: '23505', message: 'Unrelated Unique Failure' }, 503]]) {
         const f = fixture({ rpcError });
         assert.equal((await f.run()).status, expected);
-        assert.equal(f.notifications.length, 0);
+        assert.equal(f.deliveries.length, 0);
     }
 });
 
@@ -199,7 +207,8 @@ test('failed or malformed persistence receipts cannot become send success', asyn
         { receipt: { success: true, message_id: MESSAGE } }]) {
         const f = fixture(options);
         assert.equal((await f.run()).status, 503);
-        assert.equal(f.notifications.length, 0);
+        assert.equal(f.deliveries.length, 0);
+        assert.equal(f.presence.length, 0, 'unconfirmed persistence cannot mark the sender active');
     }
 });
 
@@ -208,6 +217,7 @@ test('workspace privacy and temporary errors are enforced before persistence', a
         const f = fixture({ workspaceStatus: status });
         assert.equal((await f.run()).status, status);
         assert.equal(f.calls.filter(c => c.name).length, 0);
+        assert.equal(f.deliveries.length, 0);
     }
 });
 
@@ -231,11 +241,91 @@ test('club identity is server derived, and failed verification remains retryable
     }
 });
 
-test('notification failure never changes a committed send to a send failure', async () => {
-    const f = fixture({ notifyThrows: true });
+test('delivery failure never changes a committed message and notification intent to a send failure', async () => {
+    const f = fixture({ deliveryThrows: true });
     const result = await f.run();
     assert.equal(result.status, 200);
     assert.equal(result.payload.msgId, MESSAGE);
+});
+
+test('the send route awaits its immediate delivery attempt before completing the response', async () => {
+    let release;
+    const deliveryWait = new Promise(resolve => { release = resolve; });
+    const f = fixture({ deliveryWait });
+    let responded = false;
+    const running = f.run().then(result => { responded = true; return result; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.deliveries.length, 1);
+    assert.equal(responded, false);
+    release();
+    assert.equal((await running).status, 200);
+});
+
+test('a failed first delivery is attempted on the same original request after dependency recovery', async () => {
+    const options = { deliveryThrows: true };
+    const f = fixture(options);
+    const original = await f.run();
+    options.deliveryThrows = false;
+    const retry = await f.run();
+    assert.equal(original.status, 200);
+    assert.equal(retry.status, 200);
+    assert.equal(retry.payload.msgId, original.payload.msgId);
+    assert.equal(retry.payload.replayed, true);
+    assert.deepEqual(f.deliveries, [[f.db, USER, REQUEST, [OUTBOX]], [f.db, USER, REQUEST, [OUTBOX]]]);
+    assert.equal(f.presence.length, 1);
+});
+
+test('a missing notification migration or malformed atomic receipt cannot silently use the old send path', async () => {
+    const valid = { success: true, message_id: MESSAGE, replayed: false,
+        notifications_committed: true, push_outbox_ids: [OUTBOX] };
+    for (const change of [
+        { notifications_committed: undefined }, { notifications_committed: 'true' },
+        { notifications_committed: false, push_outbox_ids: [] },
+        { push_outbox_ids: undefined }, { push_outbox_ids: null },
+        { push_outbox_ids: ['invalid'] }, { push_outbox_ids: [OUTBOX, OUTBOX] },
+        { notifications_committed: false, replayed: true },
+    ]) {
+        const f = fixture({ receipt: { ...valid, ...change } });
+        assert.equal((await f.run()).status, 503);
+        assert.equal(f.deliveries.length, 0);
+        assert.equal(f.presence.length, 0, 'the complete atomic receipt is required before stamping presence');
+        assert.equal(f.calls.filter(call => call.name).length, 1, 'no fallback RPC or second message');
+    }
+    const missing = fixture({ rpcError: { code: 'PGRST202', message: 'Seven-argument overload missing' } });
+    assert.equal((await missing.run()).status, 503);
+    assert.equal(missing.calls.filter(call => call.name).length, 1);
+    assert.equal(missing.presence.length, 0, 'a missing overload cannot mark the sender active');
+});
+
+test('legacy replays and committed empty fanout never manufacture a push', async () => {
+    for (const receipt of [
+        { success: true, message_id: MESSAGE, replayed: true, notifications_committed: false, push_outbox_ids: [] },
+        { success: true, message_id: MESSAGE, replayed: false, notifications_committed: true, push_outbox_ids: [] },
+    ]) {
+        const f = fixture({ receipt });
+        assert.equal((await f.run()).status, 200);
+        assert.equal(f.deliveries.length, 0);
+    }
+    const call = fixture();
+    assert.equal((await call.run({ content: '[CALL_RECEIPT]{"status":"ended"}' })).status, 200);
+    assert.equal(call.deliveries.length, 0, 'the database receipt owns call-notification suppression');
+});
+
+test('preview failure happens before a message can commit', async () => {
+    const f = fixture({ previewThrows: true });
+    assert.equal((await f.run()).status, 503);
+    assert.equal(f.calls.filter(call => call.name).length, 0);
+    assert.equal(f.deliveries.length, 0);
+});
+
+test('plain-text previews never cut a Unicode character into an invalid RPC argument', async () => {
+    const pair = String.fromCodePoint(0x1f600);
+    const f = fixture();
+    assert.equal((await f.run({ content: 'x'.repeat(139) + pair + 'suffix' })).status, 200);
+    const preview = f.calls.find(call => call.name).args.p_notification_preview;
+    assert.equal(preview, 'x'.repeat(139) + pair);
+    assert.equal(Array.from(preview).length, 140);
+    assert.equal(Buffer.from(preview, 'utf8').toString('utf8'), preview);
 });
 
 function historyFixture(options = {}) {

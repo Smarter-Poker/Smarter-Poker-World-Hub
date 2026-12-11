@@ -203,9 +203,37 @@ test('a refused stamp never fails the send', async () => {
     }
 });
 
+const guardedStamp = 'if (!rpcResult.replayed) await stampSenderPresence(getSupabase(), userId);';
+
+function assertSendPresenceOrder(route) {
+    // This early CI law runs before dependency installation. Inspect the whole
+    // refusal boundary so adding receipt checks cannot move its end silently.
+    const receiptGuard = /if \(rpcResult\?\.success !== true[\s\S]*?\) throw unavailable\(\);/.exec(route);
+    assert.ok(receiptGuard, 'a successful persistence receipt must be confirmed');
+    assert.match(receiptGuard[0], /!isUUID\(realMsgId\)/, 'the persisted message identity is validated');
+    assert.match(receiptGuard[0], /typeof rpcResult\.replayed !== 'boolean'/, 'the replay decision is validated');
+    assert.equal((route.match(/await stampSenderPresence\(getSupabase\(\), userId\);/g) || []).length, 1,
+        'there is one sender presence stamp');
+    const stamp = route.indexOf(guardedStamp);
+    assert.ok(stamp >= receiptGuard.index + receiptGuard[0].length,
+        'stamped only after the complete receipt is confirmed, never for a replay');
+}
+
 test('the human send route stamps presence for a new message, never for a replay', () => {
+    assertSendPresenceOrder(read('pages/api/messenger/send-message.js'));
+});
+
+test('the presence law rejects a stamp before receipt confirmation', () => {
     const route = read('pages/api/messenger/send-message.js');
-    const confirmed = route.indexOf("typeof rpcResult.replayed !== 'boolean') throw unavailable();");
-    const stamp = route.indexOf('if (!rpcResult.replayed) await stampSenderPresence(getSupabase(), userId);');
-    assert.ok(confirmed > 0 && stamp > confirmed, 'stamped only after the send is confirmed');
+    const early = route.replace(guardedStamp, '').replace('if (rpcResult?.success !== true',
+        `${guardedStamp}\n          if (rpcResult?.success !== true`);
+    assert.throws(() => assertSendPresenceOrder(early), /only after the complete receipt/);
+});
+
+test('the presence law rejects stamping a replay or trusting an unvalidated replay flag', () => {
+    const route = read('pages/api/messenger/send-message.js');
+    assert.throws(() => assertSendPresenceOrder(route.replace(guardedStamp,
+        'await stampSenderPresence(getSupabase(), userId);')), /never for a replay/);
+    assert.throws(() => assertSendPresenceOrder(route.replace("|| typeof rpcResult.replayed !== 'boolean'", '')),
+        /replay decision is validated/);
 });
