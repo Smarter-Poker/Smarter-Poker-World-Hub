@@ -23,7 +23,7 @@ test('Phase 9 Law 1: daily-tournaments API defaults day=all to limit=5000 so aft
 test('Phase 9 Law 2: Tour & Series source registries cover all live US tours + CPT and contain zero cross-state URL corruptions', () => {
   const tourReg = JSON.parse(readRepo('data/tour-source-registry.json'));
   const codes = Object.keys(tourReg.tours || {});
-  for (const required of ['WSOP', 'WPT', 'WSOPC', 'MSPT', 'RGPS', 'PGT', 'PAT', 'AUPT', 'BPO', 'CLUBWPTG', 'CPT', 'EASTERNPT', 'MONEYMAKER', 'PSOPEN', 'RRPT', 'TCH', 'TPO', 'WPTPRIME', 'WTP']) {
+  for (const required of ['WSOP', 'WPT', 'WSOPC', 'MSPT', 'RGPS', 'PGT', 'PAT', 'AUPT', 'BPO', 'CLUBWPTG', 'CPT', 'EASTERNPT', 'MONEYMAKER', 'PSOPEN', 'ROUGHRIDER', 'TCH', 'TPO', 'WPTPRIME', 'WTP']) {
     assert.ok(codes.includes(required), `tour-source-registry.json missing ${required}`);
   }
 

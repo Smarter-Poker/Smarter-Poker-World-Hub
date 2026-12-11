@@ -2877,16 +2877,6 @@
         "US"
       ]
     },
-    "RRPT": {
-      "tour_code": "RRPT",
-      "tour_name": "River Run Poker Tour",
-      "tour_type": "regional",
-      "is_active": true,
-      "official_url": "https://www.pokeratlas.com/poker-tournaments",
-      "regions": [
-        "US"
-      ]
-    },
     "TCH": {
       "tour_code": "TCH",
       "tour_name": "Texas Card House Series",
