@@ -1,0 +1,71 @@
+/* Public Course 1 certificate share page (#SmarterDesign: gunmetal case,
+   chrome hairlines, blue accents). Academy laws: radius <= 8px, type >= 12px. */
+.diploma {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: clamp(20px, 5vw, 40px);
+  border-radius: 8px;
+  text-align: center;
+  color: var(--sd-text, #f1f5f9);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(58, 167, 242, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(22, 30, 42, 0.98), rgba(8, 12, 19, 0.98));
+  border: 1px solid rgba(190, 214, 236, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 4px rgba(8, 12, 19, 0.9),
+    inset 0 0 0 5px rgba(126, 200, 255, 0.28),
+    0 18px 44px rgba(0, 0, 0, 0.5);
+}
+.seal {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  color: #04121f;
+  background: linear-gradient(180deg, #e8f4ff, #8fd0ff 45%, #2f8fdc);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 18px rgba(47, 143, 220, 0.35);
+}
+.kicker { margin: 0; color: var(--sd-ice, #9fdcff); font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.title {
+  margin: 0;
+  font: 800 clamp(1.7rem, 6vw, 2.6rem)/1.1 var(--font-inter, Inter), system-ui, sans-serif;
+  background: linear-gradient(180deg, #ffffff, #c9d6e3 55%, #8ea3b8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.certifies { margin: 0; color: var(--sd-silver, #b8c4d0); font-size: 14px; }
+.name {
+  margin: 0;
+  padding-block: 6px 10px;
+  border-bottom: 1px solid rgba(190, 214, 236, 0.32);
+  font: 750 clamp(1.5rem, 6.5vw, 2.3rem)/1.15 var(--font-inter, Inter), system-ui, sans-serif;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.course { margin: 0; color: var(--sd-text, #f1f5f9); font-size: 15px; line-height: 1.5; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+@media (min-width: 720px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 8px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(13, 20, 30, 0.96), rgba(7, 11, 18, 0.96));
+  border: 1px solid rgba(160, 190, 220, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.stat dt { margin: 0; color: var(--sd-silver, #b8c4d0); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.stat dd { margin: 0; color: #7fd0ff; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.issued { margin: 0; color: var(--sd-silver, #b8c4d0); font-size: 13px; }
+.cta { display: grid; gap: 10px; justify-items: center; }
+.cta p { margin: 0; color: var(--sd-silver, #b8c4d0); font-size: 14px; }
+.missing { display: grid; gap: 12px; }
+.missing p { margin: 0; color: var(--sd-silver, #b8c4d0); }

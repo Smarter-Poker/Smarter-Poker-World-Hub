@@ -124,3 +124,46 @@ export async function fetchVerifiedCertificateStats(origin, code, { fetchFn, tim
     if (timer) clearTimeout(timer);
   }
 }
+
+const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{40,400}$/;
+
+/**
+ * The public view behind a certificate share link, for the OpenGraph image
+ * (edge runtime, so it asks the share API rather than opening the token).
+ * Only the chosen display name (or null), the graduation date and the
+ * public counts. Returns null on any failure.
+ */
+export async function fetchSharedCertificateView(origin, token, { fetchFn, timeoutMs = 2500 } = {}) {
+  if (typeof token !== 'string' || !SHARE_TOKEN_RE.test(token) || typeof fetchFn !== 'function') return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetchFn(`${String(origin).replace(/\/+$/, '')}/api/training/academy/certificate-share?token=${encodeURIComponent(token)}`, {
+      headers: { accept: 'application/json' },
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!res || !res.ok) return null;
+    const body = await res.json();
+    const view = body?.success === true ? body.view : null;
+    if (!view) return null;
+    return {
+      displayName: typeof view.displayName === 'string' && view.displayName ? view.displayName : null,
+      graduatedAt: typeof view.graduatedAt === 'string' ? view.graduatedAt : null,
+      ...publicCertificateStats(view),
+    };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Title, text and URL for sharing a certificate share link. No dashes. */
+export function buildShareLinkPayload(url, view) {
+  const name = typeof view?.displayName === 'string' ? view.displayName.trim() : '';
+  return {
+    title: 'Poker Academy Graduate',
+    text: `${name ? `${name} graduated` : 'I graduated'} from the free Smarter.Poker Zero-To-Hero Poker Academy.`,
+    url,
+  };
+}
