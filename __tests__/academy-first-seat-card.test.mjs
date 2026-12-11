@@ -7,7 +7,9 @@ const card = fs.readFileSync('src/components/training/academy/AcademyFirstSeatCa
 const home = fs.readFileSync('pages/hub/training/academy/index.js', 'utf8');
 
 test('a Course 1 graduate sees Take Your First Seat at the top of the Academy home', () => {
-  assert.match(home, /<AcademyFirstSeatCard graduated=\{Boolean\(progress\?\.enrollment\?\.graduatedAt\)\} goalTrack=\{goalTrackId\} certificate=\{certificate\} \/>/);
+  // Offered after Play Within Your Limits (2026-12-11): the saved limits travel with it.
+  assert.match(home, /<AcademyFirstSeatCard graduated=\{Boolean\(progress\?\.enrollment\?\.graduatedAt\)\} limits=\{progress\?\.playLimits \|\| null\} goalTrack=\{goalTrackId\} certificate=\{certificate\} \/>/);
+  assert.match(card, /if \(!limits\) return <AcademyPlayLimitsCard \/>;/, 'the limits page comes before the seat');
   const homeTabAt = home.indexOf("{activeTab === 'home' && (");
   const seatAt = home.indexOf('<AcademyFirstSeatCard ');
   const deskAt = home.indexOf('<AcademyCourseDesk lang=');
