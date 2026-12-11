@@ -40,6 +40,7 @@ import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
+import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -70,9 +71,9 @@ const STUCK_AFTER_MINUTES = 15;
 const SLOT_MINUTES = 1;
 
 // How many same-type notifications for one person before they collapse into a
-// single "N new messages" push. Two is a stack worth reading; three starts to
-// be a pile the user swipes away without looking.
-const DIGEST_THRESHOLD = 3;
+// single "N new messages" push lives in src/lib/push/push-digest.mjs
+// (DIGEST_THRESHOLD = 3): two is a stack worth reading; three starts to be a
+// pile the user swipes away without looking.
 
 // Plural nouns for the digest line. Anything not listed falls back to
 // "notifications", which is accurate if bland.
@@ -109,6 +110,7 @@ const DIGEST_LABEL = {
     // nothing and buries the one thing they would have got out of bed for.
     waitlist_seat_open: 'seats open',
     diamond_received: 'diamond gifts',
+    club_invite_joined: 'players from your invite',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -401,7 +403,9 @@ async function handler(req, res) {
         for (const row of deliverable) {
             if (!row.event || isTournamentReminder(row)) continue;
             if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
-            const key = `${row.recipient_user_id}|${row.event}`;
+            // Same person, same type. Invite joins also split joined from
+            // requested to join (push-digest.mjs).
+            const key = digestGroupKey(row);
             if (!digestGroups.has(key)) digestGroups.set(key, []);
             digestGroups.get(key).push(row);
         }
@@ -415,12 +419,10 @@ async function handler(req, res) {
             const carrier = group[0];
             const rest = group.slice(1);
 
+            // Invite joins name the players ("dudewhasup, Kurt678 And 10 More
+            // Joined KINGS CLUB."); every other type keeps the counted copy.
             const label = DIGEST_LABEL[carrier.event] || 'notifications';
-            const digestTitle = `${group.length} new ${label}`;
-            const digestBody = carrier.body
-                ? `Latest: ${String(carrier.body).slice(0, 140)}`
-                : `You have ${group.length} unread ${label}.`;
-            const digestTag = `digest:${carrier.event}:${carrier.recipient_user_id}`;
+            const { title: digestTitle, body: digestBody, tag: digestTag } = composeDigest(group, label);
 
             try {
                 await supabase.from('push_outbox')
