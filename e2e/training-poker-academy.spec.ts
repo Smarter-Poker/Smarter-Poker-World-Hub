@@ -8,6 +8,7 @@ import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { pinAcademyEntryVariant } from './fixtures/academyEntryVariant';
 import { VOICE_BASE, VOICE_M4A } from './fixtures/academyVoice';
 import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 import { MOCK_UID, buildMockProgress, installMockAuthAndAcademyRoutes } from './fixtures/academyMockLearner';
@@ -135,6 +136,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 390, height: 844 });
+    // The first screen is an A/B test; this spec reads the Lesson screen.
+    await pinAcademyEntryVariant(page, 'a');
 
     for (const [route, readyText] of [
       ['/hub/poker-academy', /Meet The Cards/i],
