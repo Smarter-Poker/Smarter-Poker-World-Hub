@@ -1529,6 +1529,8 @@ import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
+// 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.
+import './move-old-public-files-private.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
