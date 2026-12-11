@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { resolveSupabaseSecretKey, installSupabaseSecretKey, isSupabaseSecretKey } = require('../src/lib/supabaseSecretKey.js');
 
-const SECRET = 'sb_secret_unitTestOnly_0123456789abcdef';
+const SECRET = 'sb_secret_fixture_synthetic_example_0000';
 const LEGACY = 'eyJunit.legacy.jwt';
 const quiet = { error() {} };
 
@@ -32,7 +32,7 @@ test('without an app key the legacy key is used unchanged', () => {
 });
 
 test('restricted: a publishable key or a malformed value is refused, never installed', () => {
-    for (const bad of ['sb_publishable_abcdefghijklmnopqrstuvwxyz', 'not-a-key', 'sb_secret_short']) {
+    for (const bad of ['sb_publishable_fixture_synthetic_example', 'not-a-key', 'sb_secret_test']) {
         const env = { SUPABASE_SECRET_KEY: bad, SUPABASE_SERVICE_ROLE_KEY: LEGACY };
         const errors = [];
         assert.equal(installSupabaseSecretKey(env, { error: m => errors.push(m) }), 'legacy', bad);
