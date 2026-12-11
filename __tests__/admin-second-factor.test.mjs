@@ -190,6 +190,31 @@ test('edge: a real proof for the signed-in admin passes; another user\'s proof a
   });
 });
 
+test('edge: a paid training landing is a 307 to the Academy with the same query, and no API path is ever redirected', async () => {
+  const { call } = await loadMiddleware();
+  const q = '?utm_source=google&utm_medium=cpc&utm_campaign=Learn_Poker&utm_content=ad%201&gclid=AbC-123';
+  for (const path of ['/', '/hub', '/hub/training', '/learn']) {
+    const res = await call({ path: `${path}${q}` });
+    assert.equal(res.status, 307, path);
+    assert.equal(res.headers.get('location'), `https://smarter.poker/hub/training/academy${q}`, path);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+  }
+  // A restricted region is still sent on: the Academy is on the jurisdiction allow list.
+  assert.equal((await call({ path: `/hub/training${q}`, geo: { country: 'US', region: 'WA' } })).status, 307);
+  // The paid query changes nothing on an admin API path: the same refusal with and without it.
+  await withEnv(BASE_ENV, async () => {
+    const plain = await call({ path: '/api/admin/users', method: 'POST' });
+    const tagged = await call({ path: `/api/admin/users${q}`, method: 'POST' });
+    assert.equal(plain.passed, false);
+    assert.equal(tagged.passed, false);
+    assert.equal(tagged.status, plain.status);
+    assert.notEqual(tagged.status, 307);
+    const read = await call({ path: `/api/admin/users${q}` });
+    assert.notEqual(read.status, 307);
+    assert.equal(read.headers.get('location'), null);
+  });
+});
+
 test('edge: no signing secret refuses; the admin route secret and reads behave as before', async () => {
   await withEnv({ ...BASE_ENV, MFA_SESSION_SECRET: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined }, async () => {
     const answer = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` });
@@ -553,12 +578,17 @@ test('operator console (/api/horses): an ENROLLED operator needs the proof on a 
   });
 });
 
-test('operator console: an UNENROLLED operator is allowed and made visible while the switch is off', async () => {
+// An operator who holds a named console permission but is NOT a platform
+// god/admin. Since 2026-12-10 (lane W3-B) a platform god/admin is refused
+// unenrolled; see __tests__/platform-admin-second-factor-everywhere.test.mjs.
+const NAMED_OPERATOR = { [ADMIN]: { role: 'user', is_admin: false } };
+
+test('operator console: an UNENROLLED named-permission operator is allowed and made visible while the switch is off', async () => {
   await withEnv(OPERATOR_ENV, async () => {
     for (const factors of [{}, { [ADMIN]: { enabled: false } }]) {
       // A forged cookie buys nothing either way; the header and the log still say what happened.
       for (const cookie of ['', `mfa_session=${forgedShape(ADMIN)}`]) {
-        const { res, ran, warnings } = await operatorWrite({ guard: guardDeps({ factors }), cookie });
+        const { res, ran, warnings } = await operatorWrite({ guard: guardDeps({ factors, profiles: NAMED_OPERATOR }), cookie });
         assert.equal(res.statusCode, 200, JSON.stringify(res.body));
         assert.equal(ran, 1, 'the live-operations write still works');
         assert.equal(res.headers['x-second-factor'], 'not-enrolled');
@@ -570,7 +600,7 @@ test('operator console: an UNENROLLED operator is allowed and made visible while
   // Only the exact string 'true' is strict.
   for (const value of ['1', 'TRUE', 'yes', 'on', ' true', '']) {
     await withEnv({ ...OPERATOR_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: value }, async () => {
-      const { res } = await operatorWrite({ guard: guardDeps({ factors: {} }) });
+      const { res } = await operatorWrite({ guard: guardDeps({ factors: {}, profiles: NAMED_OPERATOR }) });
       assert.equal(res.statusCode, 200, `"${value}" is not the switch`);
       assert.equal(res.headers['x-second-factor'], 'not-enrolled');
     });

@@ -335,7 +335,7 @@ test('all 319 Hub page modules own the shared header or inherit the app-root fal
   // Preserve the complete route inventory and the same uncovered/duplicate assertions.
   assert.ok(filesByRoute.has('/hub/daily-rewards/collection'), 'the daily reward collection stays in the shared header inventory');
   assert.ok(filesByRoute.has('/hub/daily-rewards'), 'the signed-in member passport stays in the shared header inventory');
-  assert.equal(files.length, 322); // 322 with the Poker Academy study group page /hub/training/academy/study-group (2026-12-11). Includes both reward routes, the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), and the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11).
+  assert.equal(files.length, 323); // Includes both reward routes, the four paginated news/video archives, /hub/poker-academy/lingo, the three Poker Academy Course 2 pages plus the first-session card (2026-12-09), the public lesson directory and lesson pages under /hub/poker-academy/lessons (2026-12-11), /hub/poker-academy/placement-test (2026-12-11), the public shared Course 1 certificate /hub/training/academy/certificate/[token] (2026-12-11), /hub/poker-academy/play-within-your-limits (2026-12-11), and the Poker Academy study group page /hub/training/academy/study-group (2026-12-11).
   assert.deepEqual(uncovered, []);
   assert.deepEqual(duplicateHeaders, []);
   assert.match(appRoot, /!trainingPageOwnsHeader && <UniversalHeader/);

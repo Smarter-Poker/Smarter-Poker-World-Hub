@@ -158,9 +158,9 @@ test('all three players activate authored Spanish cue times and every clip has v
   assert.doesNotMatch(shared + worked, /buildSpanishVttBlobUrl/);
   const dir = new URL('../public/academy/clips/', import.meta.url);
   const tracks = readdirSync(dir).filter(name => name.endsWith('.es.vtt'));
-  // 54 clips, less the 12 re-made English-only on 2026-12-10 (englishOnlyClips.mjs).
+  // 54 clips, less the 42 whose words changed when they were re-made in-house (englishOnlyClips.mjs).
   assert.equal(tracks.length, 54 - ENGLISH_ONLY_CLIP_SLUGS.length);
-  assert.equal(tracks.length, 42);
+  assert.equal(tracks.length, 12);
   for (const slug of ENGLISH_ONLY_CLIP_SLUGS) assert.ok(!tracks.includes(slug + '.es.vtt'), `${slug} has no out-of-date Spanish track`);
   const marks = source => [...source.matchAll(/^(\d\d:\d\d:\d\d\.\d{3}) --> (\d\d:\d\d:\d\d\.\d{3})$/gm)].map(m => m.slice(1,3));
   const transcripts = JSON.parse(read('src/content/academy/videoCaptionsEs.json'));
@@ -199,7 +199,7 @@ test('lesson 1 teaches only the deck, the deal and the best five, and course 1.2
   const courseTwo = ['lesson-1-2-1', 'lesson-1-2-2', 'lesson-1-2-3', 'lesson-1-2-4', 'lesson-1-2-5']
     .map(id => JSON.stringify(ALL_LESSON_CONTENT[id].sections)).join(' ').toLowerCase();
   for (const hand of ['high card', 'one pair', 'two pair', 'three of a kind', 'set', 'trips', 'straight', 'flush', 'full house',
-    'four of a kind', 'straight flush', 'royal flush', 'wheel', 'playing the board', 'not the color', 'rank of the three first']) {
+    'four of a kind', 'straight flush', 'royal flush', 'wheel', 'playing the board', 'match the suit symbol', 'traditional deck', 'rank of the three first']) {
     assert.ok(courseTwo.includes(hand), `course 1.2 must teach ${hand}`);
   }
   const placed = cardClipPages().filter(({ lessonId }) => lessonId !== 'lesson-1-1-1');

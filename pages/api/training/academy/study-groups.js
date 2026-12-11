@@ -11,7 +11,7 @@
  * Who is asking always comes from the verified session token, never from the
  * request body or the query string. Every read and write goes through the
  * service-role functions installed by
- * supabase/migrations/20261211145536_academy_study_groups.sql, which own the
+ * supabase/migrations/20261211145537_academy_study_group_functions.sql, which own the
  * rules: 8 members a group, 3 groups a learner, 3 new groups a day and 10
  * wrong codes an hour. A write answers with the fresh board, so the page
  * never has to guess what changed.

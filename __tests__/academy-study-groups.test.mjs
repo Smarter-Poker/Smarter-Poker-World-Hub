@@ -9,15 +9,30 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
-const migrationName = readdirSync(join(ROOT, 'supabase/migrations')).find((f) => /^\d{14}_academy_study_groups\.sql$/.test(f));
-const sql = readFileSync(join(ROOT, 'supabase/migrations', migrationName), 'utf8');
+const MIGRATIONS = join(ROOT, 'supabase/migrations');
+const files = readdirSync(MIGRATIONS);
+const relationsName = files.find((f) => /^\d{14}_academy_study_groups\.sql$/.test(f));
+const functionsName = files.find((f) => /^\d{14}_academy_study_group_functions\.sql$/.test(f));
+const relationsSql = readFileSync(join(MIGRATIONS, relationsName), 'utf8');
+const functionsSql = readFileSync(join(MIGRATIONS, functionsName), 'utf8');
+const sql = `${relationsSql}\n${functionsSql}`;
 
-test('the migration is one transaction with a lock timeout and no foreign key onto a hot table', () => {
-  assert.equal((sql.match(/^BEGIN;/gm) || []).length, 1);
-  assert.equal((sql.match(/^COMMIT;/gm) || []).length, 1);
-  assert.match(sql, /SET LOCAL lock_timeout/);
+test('two migrations, each one transaction with a lock timeout and no foreign key onto a hot table', () => {
+  assert.ok(relationsName < functionsName, 'the relations install before the functions');
+  for (const file of [relationsSql, functionsSql]) {
+    assert.equal((file.match(/^BEGIN;/gm) || []).length, 1);
+    assert.equal((file.match(/^COMMIT;/gm) || []).length, 1);
+    assert.match(file, /SET LOCAL lock_timeout/);
+  }
   const refs = [...sql.matchAll(/REFERENCES\s+([\w.]+)/g)].map((m) => m[1]);
   assert.deepEqual(refs, ['public.academy_study_groups']);
+});
+
+test('the guarded DDL file names no live relation, and the functions file holds no guarded statement', () => {
+  // The live-relation DDL guard scans the whole message text when it holds
+  // CREATE INDEX, ALTER TABLE or CREATE POLICY (refused 2026-12-11 21:38 UTC).
+  assert.doesNotMatch(relationsSql, /\b(profiles?|tables|hand_history|seats?|tournaments?)\b/i);
+  assert.doesNotMatch(functionsSql, /^\s*(CREATE (UNIQUE )?INDEX|ALTER TABLE|CREATE POLICY|CREATE TABLE)/im);
 });
 
 test('both tables have RLS with member-only read policies and no client write grant', () => {

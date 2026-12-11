@@ -5,7 +5,7 @@
  * finished toward one shared goal. Nothing here pays or moves anything.
  *
  * The database owns every rule that matters (the caps, the code, the miss
- * limit): supabase/migrations/20261211145536_academy_study_groups.sql. These
+ * limit): supabase/migrations/20261211145537_academy_study_group_functions.sql. These
  * helpers only tidy input and turn the database's answers into plain words.
  */
 

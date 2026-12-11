@@ -222,7 +222,9 @@ test('the route keeps the API rules: shared server client, functions only, no si
 });
 
 test('the route calls exactly what the installed migration created, with its argument names', () => {
-  const sql = read('supabase/migrations/20261211145536_academy_study_groups.sql');
+  // Relations and functions install in two files (one combined file was refused by
+  // the live-relation DDL guard because the board function names public.profiles).
+  const sql = `${read('supabase/migrations/20261211145536_academy_study_groups.sql')}\n${read('supabase/migrations/20261211145537_academy_study_group_functions.sql')}`;
   assert.match(sql, /CREATE FUNCTION public\.fn_academy_study_group_create\(p_user uuid, p_name text, p_goal_lessons integer\)/);
   assert.match(sql, /CREATE FUNCTION public\.fn_academy_study_group_join\(p_user uuid, p_code text\)/);
   assert.match(sql, /CREATE FUNCTION public\.fn_academy_study_group_leave\(p_user uuid, p_group uuid\)/);

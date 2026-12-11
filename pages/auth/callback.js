@@ -43,6 +43,7 @@ import { attributionForNewAccount } from '../../src/lib/acquisition/firstTouch.m
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { firstTouchMetadata, cleanTag } from '../../src/lib/acquisition/firstTouch.mjs';
 import { ACADEMY_SIGNUP_NEXT, defaultSignupNext, isBrandNewAccount, signupCameFromReferral } from '../../src/lib/signupExperience.mjs';
+import { firstTouchIsPaidTraining } from '../../src/lib/signupExperience.mjs';
 import { isNewSocialSignup } from '../../src/lib/signupProfileDetails.mjs';
 import {
     cleanPromoTokenShape,
@@ -562,6 +563,15 @@ export default function AuthCallback() {
                 const destination = nextPath
                     || (isCommanderOrigin ? '/commander/dashboard' : null)
                     || inviteDest
+                    // A brand-new, unreferred account whose first touch was a
+                    // paid training or learn campaign starts the Academy
+                    // (2026-12-11), ahead of the Training hub rule below.
+                    || ((typeof brandNewAcademyStart !== 'undefined' && brandNewAcademyStart
+                        && typeof firstTouchIsPaidTraining === 'function'
+                        && typeof firstTouchMetadata === 'function'
+                        && firstTouchIsPaidTraining(firstTouchMetadata()))
+                        ? ACADEMY_SIGNUP_NEXT
+                        : null)
                     || ((typeof defaultSignupNext === 'function'
                         && defaultSignupNext({
                             firstTouch: typeof firstTouchMetadata === 'function' ? firstTouchMetadata() : null,

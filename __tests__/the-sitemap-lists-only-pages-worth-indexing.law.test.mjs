@@ -25,6 +25,7 @@
  */
 import test from 'node:test';
 import { vipProductPath } from '../src/lib/store/vipStructuredData.mjs';
+import { isPublicLessonTopic, publicLessonPath } from '../src/content/academy/lessonSeo.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +38,10 @@ const pageCandidates = (route) => {
   const vip = /^\/hub\/vip-membership\/(gift\/)?(monthly|yearly|lifetime)$/.exec(route);
   if (vip && vipProductPath(vip[2], !!vip[1]) === route) {
     return [`pages/hub/vip-membership/${vip[1] || ''}[plan].js`];
+  }
+  const academyLesson = /^\/hub\/poker-academy\/lessons\/([a-z0-9-]+)$/.exec(route);
+  if (academyLesson && isPublicLessonTopic(academyLesson[1]) && publicLessonPath(academyLesson[1]) === route) {
+    return ['pages/hub/poker-academy/lessons/[topic].js'];
   }
   return route === '/' ? ['pages/index.js']
     : [`pages${route}.js`, `pages${route}/index.js`, `pages${route}.jsx`, `pages${route}/index.jsx`];

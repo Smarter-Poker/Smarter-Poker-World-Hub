@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
+import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
 import {
   MFA_SESSION_COOKIE,
   MFA_TRUSTED_DEVICE_COOKIE,
@@ -220,6 +221,20 @@ export async function middleware(request: NextRequest) {
     infraRes.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     infraRes.headers.set('Cache-Control', 'public, max-age=3600');
     return infraRes;
+  }
+
+  // Paid traffic for the training and learn campaigns lands on the Poker
+  // Academy, query string untouched (src/lib/academy/paidAcademyEntry.mjs).
+  // Before the jurisdiction gate: the Academy is always reachable.
+  const paidAcademy = paidAcademyRedirect(pathname, search, request.method);
+  if (paidAcademy) {
+    const target = request.nextUrl.clone();
+    const queryAt = paidAcademy.indexOf('?');
+    target.pathname = queryAt >= 0 ? paidAcademy.slice(0, queryAt) : paidAcademy;
+    target.search = queryAt >= 0 ? paidAcademy.slice(queryAt) : '';
+    const response = NextResponse.redirect(target, 307);
+    response.headers.set('Cache-Control', 'private, no-store');
+    return response;
   }
 
   // ── 2. Jurisdiction gate (geo-block) ───────────────────────────────────
