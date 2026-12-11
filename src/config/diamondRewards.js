@@ -452,6 +452,24 @@ export const REWARDS = {
     verifyNote: 'Awarded server-side by /api/training/academy/course2 after a verified >=85% Course 2 final exam pass; the reference academy_course2_final_complete:c2-final:<user> pays once.',
   },
 
+  // Installed in diamond_reward_catalog on 2026-12-11 (First Week At The
+  // Tables). Seven days at 5 = 35 Diamonds at most per learner.
+  academy_first_week_day: {
+    key: 'academy_first_week_day',
+    label: 'Poker Academy First Week At The Tables',
+    description: 'Complete a day of the 7-day First Week At The Tables plan after graduating Course 1: do the goal and review the hand. Each of the 7 days pays once, one day per calendar day.',
+    diamonds: 5,
+    maxPerDay: 1,
+    category: 'training',
+    countsTowardDailyCap: false,
+    lifetime: false,
+    oncePerTarget: true,
+    icon: 'CalendarCheck',
+    gate: 'free',
+    serverOnly: true,
+    verifyNote: 'Awarded server-side by /api/training/academy/first-week to a Course 1 graduate with saved limits after the day row is stored (days in order, one per Chicago date); the reference academy_first_week_day:day-<n>:<user> pays each day once.',
+  },
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONTENT
   // ─────────────────────────────────────────────────────────────────────────
