@@ -188,8 +188,9 @@ export function guardDeps({
   users = { [bearerFor(ADMIN)]: ADMIN, [bearerFor(OTHER)]: OTHER },
   factors = { [ADMIN]: { enabled: true }, [OTHER]: { enabled: true } },
   profiles = { [ADMIN]: { role: 'admin', is_admin: false }, [OTHER]: { role: 'player', is_admin: false } },
+  policies = {},
   now = () => Date.now(),
-  calls = { getUser: 0, loadFactor: 0, loadProfile: 0 },
+  calls = { getUser: 0, loadFactor: 0, loadProfile: 0, loadPolicy: 0 },
 } = {}) {
   return {
     calls,
@@ -209,6 +210,13 @@ export function guardDeps({
     async loadProfile(userId) {
       calls.loadProfile += 1;
       const row = profiles[userId];
+      if (row instanceof Error) throw row;
+      return row || null;
+    },
+    /** public.staff_second_factor_policy rows by scope; none means "not installed" (ON). */
+    async loadPolicy(scope) {
+      calls.loadPolicy = (calls.loadPolicy || 0) + 1;
+      const row = policies[scope];
       if (row instanceof Error) throw row;
       return row || null;
     },

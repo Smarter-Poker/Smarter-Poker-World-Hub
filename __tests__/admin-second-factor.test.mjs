@@ -553,12 +553,17 @@ test('operator console (/api/horses): an ENROLLED operator needs the proof on a 
   });
 });
 
-test('operator console: an UNENROLLED operator is allowed and made visible while the switch is off', async () => {
+// An operator who holds a named console permission but is NOT a platform
+// god/admin. Since 2026-12-10 (lane W3-B) a platform god/admin is refused
+// unenrolled; see __tests__/platform-admin-second-factor-everywhere.test.mjs.
+const NAMED_OPERATOR = { [ADMIN]: { role: 'user', is_admin: false } };
+
+test('operator console: an UNENROLLED named-permission operator is allowed and made visible while the switch is off', async () => {
   await withEnv(OPERATOR_ENV, async () => {
     for (const factors of [{}, { [ADMIN]: { enabled: false } }]) {
       // A forged cookie buys nothing either way; the header and the log still say what happened.
       for (const cookie of ['', `mfa_session=${forgedShape(ADMIN)}`]) {
-        const { res, ran, warnings } = await operatorWrite({ guard: guardDeps({ factors }), cookie });
+        const { res, ran, warnings } = await operatorWrite({ guard: guardDeps({ factors, profiles: NAMED_OPERATOR }), cookie });
         assert.equal(res.statusCode, 200, JSON.stringify(res.body));
         assert.equal(ran, 1, 'the live-operations write still works');
         assert.equal(res.headers['x-second-factor'], 'not-enrolled');
@@ -570,7 +575,7 @@ test('operator console: an UNENROLLED operator is allowed and made visible while
   // Only the exact string 'true' is strict.
   for (const value of ['1', 'TRUE', 'yes', 'on', ' true', '']) {
     await withEnv({ ...OPERATOR_ENV, HORSES_OPERATOR_REQUIRE_SECOND_FACTOR: value }, async () => {
-      const { res } = await operatorWrite({ guard: guardDeps({ factors: {} }) });
+      const { res } = await operatorWrite({ guard: guardDeps({ factors: {}, profiles: NAMED_OPERATOR }) });
       assert.equal(res.statusCode, 200, `"${value}" is not the switch`);
       assert.equal(res.headers['x-second-factor'], 'not-enrolled');
     });
