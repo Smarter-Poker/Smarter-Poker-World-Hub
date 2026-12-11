@@ -6,7 +6,7 @@ import React from 'react';
 import styles from './AcademyPublicLesson.module.css';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 
-const SUIT_GLYPH = { s: '♠', h: '♥', d: '♦', c: '♣' };
+const SUIT_GLYPH = { s: '\u2660\uFE0E', h: '\u2665\uFE0E', d: '\u2666\uFE0E', c: '\u2663\uFE0E' };
 
 export function PlainCard({ card }) {
   const code = String(card || '');
