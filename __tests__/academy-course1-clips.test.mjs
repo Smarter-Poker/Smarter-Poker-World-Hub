@@ -35,6 +35,7 @@ import {
   ENGLISH_ONLY_CLIP_SLUGS, ENGLISH_ONLY_FOUNDATION_CLIPS, clipHasSpanishCaptions, foundationHasSpanishCaptions,
 } from '../src/content/academy/englishOnlyClips.mjs';
 import { academyMediaFilename, foundationMediaFilename } from '../src/content/academy/videoEdition.mjs';
+import { CLIP_REVISIONS } from '../src/content/academy/clipRevisions.mjs';
 import { foundationClipMedia } from '../src/lib/academy/lessonVideoPlayer.mjs';
 
 const ROOT = process.cwd();
@@ -142,12 +143,12 @@ test('the re-made clips are English-only: no Spanish track, no Spanish transcrip
     assert.equal(clipHasSpanishCaptions(slug), false);
     assert.ok(!existsSync(join(ROOT, 'public/academy/clips', `${slug}.es.vtt`)), `${slug}.es.vtt is gone`);
     assert.equal(es[slug], undefined, `${slug} has no Spanish transcript`);
-    assert.match(academyMediaFilename(slug, 'mp4'), /\?v=20261210$/, `${slug} has a new cache revision`);
+    assert.equal(academyMediaFilename(slug, 'mp4'), `${slug}.mp4?v=${CLIP_REVISIONS[slug]}`, `${slug} is requested under its render's revision`);
   }
   for (const id of ENGLISH_ONLY_FOUNDATION_CLIPS) {
     assert.equal(foundationHasSpanishCaptions(id), false);
     assert.ok(!existsSync(join(ROOT, 'public/academy/foundations', `${id}.es.vtt`)), `${id}.es.vtt is gone`);
-    assert.match(foundationMediaFilename(id, 'mp4'), /\?v=20261210$/);
+    assert.equal(foundationMediaFilename(id, 'mp4'), `${id}.mp4?v=${CLIP_REVISIONS[id]}`);
     const media = foundationClipMedia(id, 'x');
     assert.deepEqual(Object.keys(media.captions), ['en'], `${id} offers English captions only`);
   }
@@ -222,6 +223,10 @@ test('every published Course 1 clip was rendered from its whole current script, 
   for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
     assert.equal(renders[slug], pictureHash(script), `${slug}: re-render it (academy-course1-clips.yml)`);
   }
+  // Players request each re-made clip under its render's revision, so a re-render is never served from an old cache.
+  const { clipRevisionsSource } = await import('../scripts/academy-video/renderCourse1Clips.mjs');
+  assert.equal(read('src/content/academy/clipRevisions.mjs'), clipRevisionsSource(), 'clipRevisions.mjs is generated from course1ClipRenders.json');
+  assert.match(read('.github/workflows/academy-course1-clips.yml'), /src\/content\/academy\/clipRevisions\.mjs/, 'the re-shoot commits the new revisions');
   // A change to a picture alone changes the hash, so the plan re-renders the clip.
   const [slug, script] = Object.entries(COURSE1_CLIP_SCRIPTS)[0];
   const changed = JSON.parse(JSON.stringify(script));

@@ -1430,6 +1430,10 @@ import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 // 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
 import './sms-code-limits-survive-code-replacement.test.mjs';
+// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Prelude only.
+import './sms-send-guard-refuses-pumping.test.mjs';
+// 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
+import './supabase-secret-key-is-per-app.test.mjs';
 // 2026-12-08: a staff claim code is spent once and wrong codes lock the account durably.
 import './staff-claim-codes-lock-and-redeem-once.test.mjs';
 // 2026-12-08 security review F4.3: a hand from an anonymous table reaches a player aliased

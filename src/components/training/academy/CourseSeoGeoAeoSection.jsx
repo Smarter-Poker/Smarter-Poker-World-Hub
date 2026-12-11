@@ -118,6 +118,14 @@ export default function CourseSeoGeoAeoSection({ data = null }) {
                     Lesson {lesson.number} (Day {lesson.day}): {lesson.title}:
                   </strong>{' '}
                   {lesson.takeaway}
+                  {lesson.publicPath ? (
+                    <>
+                      {' '}
+                      <Link href={lesson.publicPath} style={{ color: '#38BDF8', fontWeight: 700 }}>
+                        Read The Free Lesson
+                      </Link>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ol>

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
+import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import { buildFcmMessage } from '../src/lib/push/fcm.js';
 import * as deliveryPolicy from '../src/lib/notifications/deliveryPolicy.mjs';
 import * as accountingDisplay from '../src/lib/push/accounting-display.mjs';
@@ -101,6 +102,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/device-receipt': deviceReceipt,
         '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
+        '../../../src/lib/push/push-digest.mjs': pushDigest,
     });
     const run = async () => {
         const res = { code: 0, body: null, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; } };
