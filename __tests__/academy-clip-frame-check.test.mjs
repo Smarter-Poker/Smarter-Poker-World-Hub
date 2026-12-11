@@ -16,7 +16,11 @@ import test from 'node:test';
 import { COURSE1_CLIP_SCRIPTS } from '../scripts/academy-video/course1ClipScripts.mjs';
 import {
   allTableSceneProblems, tableSceneProblems, tableSceneCount, clipListProblems, academyMp4s, decodeProblems,
+  allScreenProblems, screenCheckCount,
 } from '../scripts/ci/check-academy-clips.mjs';
+import {
+  bestScore, categoryOf, compareScores, handsVisualProblems, matrixHandName, screenProblems, sumProblems,
+} from '../scripts/academy-video/course1ClipChecks.mjs';
 
 const table = (seats, extra = {}) => ({ frames: [{ step: 'Spot', cues: ['x'], visuals: [{ type: 'table', seats, ...extra }] }] });
 
@@ -56,6 +60,102 @@ test('the check refuses a stack that does not match its bet, a wrong pot and a w
 
   const fraction = table([{ tag: 'BTN', chips: 199.5, bet: 0.5 }]);
   assert.match(tableSceneProblems('t', fraction).join(), /whole number/);
+});
+
+test('every sum, showdown, chart mark and card the scripts put on screen is right', () => {
+  const counted = screenCheckCount();
+  assert.ok(counted.sums >= 30 && counted.hands >= 50, `the check found sums and hands to judge (${counted.sums}, ${counted.hands})`);
+  assert.ok(tableSceneCount() >= 24, 'and the table scenes of the clips moved in-house');
+  assert.deepEqual(allScreenProblems(), []);
+});
+
+test('the check refuses a wrong sum written on screen', () => {
+  assert.deepEqual(sumProblems('t', '20 / 60 = 33.3%'), []);
+  assert.deepEqual(sumProblems('t', 'Main Pot: 10 + 10 + 10 = 30'), []);
+  assert.deepEqual(sumProblems('t', '3 Reds: 3 x 5 = 15'), []);
+  assert.deepEqual(sumProblems('t', '15,000 / 1,500 = 10 Big Blinds'), []);
+  assert.deepEqual(sumProblems('t', '9 x 2 = 18%'), []);
+  assert.deepEqual(sumProblems('t', '7.5 + 2.5 = 10 Big Blinds'), []);
+  assert.deepEqual(sumProblems('t', 'Back To You: 50 - 30 = 20'), []);
+  assert.deepEqual(sumProblems('t', '3 x 5 + 2 x 1 = 17'), [], 'multiplication before addition');
+  assert.deepEqual(sumProblems('t', 'Blinds In A 1/2 Game'), [], 'stakes are not a sum');
+  assert.match(sumProblems('t', '20 / 60 = 26%').join(), /"20 \/ 60 = 26%" is wrong, 20 \/ 60 is 33\.333%/);
+  assert.match(sumProblems('t', '25 + 15 + 4 = 45').join(), /is wrong, 25 \+ 15 \+ 4 is 44/);
+  assert.match(sumProblems('t', '12 x 2 = 26%').join(), /is wrong/);
+  assert.match(sumProblems('t', 'Side Pot: 20 + 20 = 30').join(), /is wrong/);
+  // A wrong sum anywhere a visual prints text is found: a tile, a list row, a formula line, a table note.
+  const script = (visual) => ({ frames: [{ step: 'Spot', cues: ['x'], visuals: [visual] }] });
+  assert.match(screenProblems('t', script({ type: 'tiles', items: [{ label: 'Outs', value: '9 + 3 = 13 Outs' }] })).join(), /t frame 1 \(Spot\): "9 \+ 3 = 13" is wrong/);
+  assert.match(screenProblems('t', script({ type: 'formula', lines: ['30 / 90 = 30%'] })).join(), /is wrong/);
+  assert.match(screenProblems('t', script({ type: 'list', items: ['25 - 5 = 15'] })).join(), /is wrong/);
+  assert.match(screenProblems('t', script({ type: 'table', note: 'SPR: 40 / 20 = 3', seats: [] })).join(), /is wrong/);
+});
+
+test('the check judges every showdown from its cards: the hand named and the winner marked', () => {
+  assert.equal(categoryOf(bestScore(['As', 'Kd', 'Ah', '7c', '2d', '4s', '9h'])), 'One Pair');
+  assert.equal(categoryOf(bestScore(['Ad', '2c', '3h', '4s', '5d'])), 'Straight', 'the ace plays low in the wheel');
+  assert.equal(categoryOf(bestScore(['Qd', 'Kc', 'Ah', '2s', '3d'])), 'High Card', 'a straight never wraps around');
+  assert.equal(categoryOf(bestScore(['Th', 'Jh', 'Qh', 'Kh', 'Ah'])), 'Royal Flush');
+  assert.ok(compareScores(bestScore(['Ah', 'Jh', '8h', '4h', '2h']), bestScore(['5d', '6c', '7d', '8s', '9c'])) > 0, 'a flush beats a straight');
+  assert.ok(compareScores(bestScore(['Ad', 'Qs', 'Kh', 'Kc', '7d', '5s', '2c']), bestScore(['Ac', 'Js', 'Kh', 'Kc', '7d', '5s', '2c'])) > 0, 'the next card breaks the tie');
+  assert.equal(compareScores(bestScore(['9s', '8s', 'Td', 'Jc', 'Qh', 'Ks', 'Ad']), bestScore(['6h', '4c', 'Td', 'Jc', 'Qh', 'Ks', 'Ad'])), 0, 'both play the board');
+  const board = ['Ah', '7c', '2d', '4s', '9h'];
+  const showdown = (rows) => ({ type: 'hands', board, rows: [{ label: 'The Board', cards: board, isBoard: true }, ...rows] });
+  const right = showdown([
+    { label: 'You', cards: ['As', 'Kd'], makes: 'One Pair', wins: true },
+    { label: 'Small Blind', cards: ['5s', '5c'], makes: 'One Pair', wins: false },
+  ]);
+  assert.deepEqual(handsVisualProblems('t', right), []);
+  const wrongWinner = showdown([
+    { label: 'You', cards: ['As', 'Kd'], makes: 'One Pair', wins: false },
+    { label: 'Small Blind', cards: ['5s', '5c'], makes: 'One Pair', wins: true },
+  ]);
+  assert.match(handsVisualProblems('t', wrongWinner).join('\n'), /"You": has the best hand but is not marked the winner[\s\S]*"Small Blind": is marked the winner but does not have the best hand/);
+  const wrongName = showdown([{ label: 'You', cards: ['As', 'Kd'], makes: 'Two Pair' }]);
+  assert.match(handsVisualProblems('t', wrongName).join(), /says Two Pair but the cards make One Pair/);
+  const sameCard = showdown([{ label: 'You', cards: ['As', 'Kd'], makes: 'One Pair' }, { label: 'Other', cards: ['As', '5c'], makes: 'One Pair' }]);
+  assert.match(handsVisualProblems('t', sameCard).join(), /the same card is dealt twice/);
+  const otherBoard = { type: 'hands', board, rows: [{ label: 'The Board', cards: ['Ah', '7c', '2d', '4s', 'Th'], isBoard: true }] };
+  assert.match(handsVisualProblems('t', otherBoard).join(), /the board row differs/);
+  // A hand named on a card picture is judged too, and a card on a table twice is refused.
+  const script = (visual) => ({ frames: [{ step: 'Spot', cues: ['x'], visuals: [visual] }] });
+  assert.match(screenProblems('t', script({ type: 'cards', groups: [{ label: 'Five hearts', cards: ['Ah', 'Jh', '8h', '4h', '2d'], makes: 'Flush' }] })).join(), /says Flush but the cards make High Card/);
+  assert.match(screenProblems('t', script({ type: 'table', board: ['Ah', '7c', '2d'], seats: [{ heroCards: ['Ah', 'Kd'] }] })).join(), /the same card is on the table twice/);
+  assert.match(screenProblems('t', script({ type: 'matrix', mark: [{ hand: 'KJx' }] })).join(), /KJx is not a hand on the chart/);
+  assert.equal(matrixHandName(0, 0), 'AA');
+  assert.equal(matrixHandName(0, 1), 'AKs', 'suited hands sit above the diagonal');
+  assert.equal(matrixHandName(1, 0), 'AKo', 'offsuit hands sit below it');
+  assert.equal(matrixHandName(3, 1), 'KJo');
+});
+
+test('the frame check and the Academy showdown evaluator agree on every hand the clips draw', async () => {
+  // Two independent evaluators: the check's own (course1ClipChecks.mjs) and the one the labs grade with.
+  const { evaluateBestHand } = await import('../src/lib/academy/showdownEvaluator.js');
+  const category = (name) => String(name).toLowerCase().replace(/[^a-z]/g, '');
+  let judged = 0;
+  const compare = (cards, where) => {
+    const theirs = evaluateBestHand(cards);
+    const ours = bestScore(cards);
+    assert.equal(category(categoryOf(ours)).replace('onepair', 'pair'), category(theirs.categoryName).replace('onepair', 'pair'), `${where}: ${cards.join(' ')}`);
+    judged += 1;
+    return { ours, theirs };
+  };
+  for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
+    for (const frame of script.frames) for (const v of frame.visuals) {
+      if (v.type === 'hands') {
+        const rows = v.rows.filter((r) => !r.isBoard && r.cards.length + (v.board || []).length >= 5).map((r) => compare([...r.cards, ...(v.board || [])], `${slug} ${frame.step} ${r.label}`));
+        // The two evaluators also rank every pair of hands in a showdown the same way.
+        for (const a of rows) for (const b of rows) {
+          assert.equal(Math.sign(compareScores(a.ours, b.ours)), Math.sign(a.theirs.score - b.theirs.score), `${slug} ${frame.step}`);
+        }
+      }
+      if (v.type === 'cards') {
+        for (const g of v.groups) if (g.cards.length >= 5) compare(g.cards, `${slug} ${frame.step} ${g.label}`);
+        if (v.makes) compare(v.groups.flatMap((g) => g.cards), `${slug} ${frame.step}`);
+      }
+    }
+  }
+  assert.ok(judged >= 60, `judged ${judged} hands`);
 });
 
 test('every listed clip has its MP4, captions and WebP poster, and states its real length', () => {

@@ -1,0 +1,163 @@
+name: Poker Academy Course 2 Demonstration Re-Render
+
+# Redraws the twenty Course 2 demonstrations (renderCourse2Demos.mjs) when
+# their pictures change: the scripts, the renderer, the shared four-colour
+# card art (cardArt.mjs) or the #SmarterDesign palette (clipPalette.mjs).
+#
+#   plan      renderCourse2Demos.mjs --plan lists every demonstration whose
+#             published files are not a render of its current pictures
+#             (course2DemoRenders.json). workflow_dispatch can name
+#             demonstrations, or "all", to render them again.
+#   render    rsvg-convert + ffmpeg with --keep-audio: new frames, the same
+#             recorded English narration track. The renderer refuses when a
+#             cue's words or timing changed, because those need a new
+#             recording (narrateCourse2Demos.py) first. Each render writes its
+#             new cache revision to course2DemoRevisions.mjs.
+#   verify    every MP4 is decoded completely by the renderer; the Academy
+#             video laws run against the new files.
+#   commit    only for a pull request from this repository (never a fork, never
+#             main): the files are committed to the pull request branch as
+#             github-actions[bot]. Nothing is committed if any check fails.
+#
+# A commit pushed with GITHUB_TOKEN starts no other workflow, so the pull
+# request's own checks run again on the next push by its author.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/academy-video/course2DemoScripts.mjs'
+      - 'scripts/academy-video/course2DemoTimeline.mjs'
+      - 'scripts/academy-video/renderCourse2Demos.mjs'
+      - 'scripts/academy-video/cardArt.mjs'
+      - 'scripts/academy-video/clipPalette.mjs'
+      - 'public/cards/**'
+      - '.github/workflows/academy-course2-demos.yml'
+  workflow_dispatch:
+    inputs:
+      demos:
+        description: 'Demonstrations to render again, separated by spaces, or "all" (empty: only those out of date)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academy-course2-demos-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rerender:
+    name: Render And Verify Course 2 Demonstrations
+    # A manual run on main would have nowhere safe to commit.
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+      NODE_OPTIONS: --no-warnings
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: List demonstrations to render
+        id: plan
+        env:
+          REQUESTED: ${{ github.event.inputs.demos }}
+        run: |
+          if [ "$REQUESTED" = "all" ]; then
+            DEMOS=$(node --input-type=module -e "import('./src/content/academy/course2/course2Demos.mjs').then((m) => console.log(m.COURSE2_DEMOS.map((d) => d.slug).join(' ')))")
+          elif [ -n "$REQUESTED" ]; then
+            DEMOS="$REQUESTED"
+          else
+            DEMOS=$(node scripts/academy-video/renderCourse2Demos.mjs --plan | tr '\n' ' ')
+          fi
+          DEMOS=$(echo $DEMOS)
+          echo "demos=$DEMOS" >> "$GITHUB_OUTPUT"
+          echo "Demonstrations to render: ${DEMOS:-none}"
+
+      - name: Install ffmpeg, rsvg-convert and Inter
+        if: steps.plan.outputs.demos != ''
+        run: |
+          # A runner's package index is sometimes stale or missing universe
+          # ("Unable to locate package ffmpeg"), so refresh and retry.
+          for attempt in 1 2 3 4; do
+            command -v ffmpeg >/dev/null 2>&1 && command -v rsvg-convert >/dev/null 2>&1 && fc-list | grep -qi 'Inter' && break
+            sudo apt-get update -q || true
+            sudo apt-get install -y -q --no-install-recommends ffmpeg librsvg2-bin fonts-inter fontconfig && break
+            sudo add-apt-repository -y universe || true
+            sleep $((attempt * 10))
+          done
+          ffmpeg -hide_banner -version | head -1
+          rsvg-convert --version
+          fc-list | grep -i 'Inter' | head -2
+
+      - name: Render each demonstration, keeping its recorded narration
+        if: steps.plan.outputs.demos != ''
+        run: node scripts/academy-video/renderCourse2Demos.mjs --keep-audio --stills course2-demo-stills ${{ steps.plan.outputs.demos }}
+
+      - name: Run the Academy video laws against the new files
+        if: steps.plan.outputs.demos != ''
+        run: >-
+          node --test
+          __tests__/academy-course2-demo-look.law.test.mjs
+          __tests__/academy-lesson-video-player.test.mjs
+          __tests__/academy-course2.test.mjs
+          __tests__/academy-clip-frame-check.test.mjs
+
+      - name: Keep stills for review
+        if: always() && steps.plan.outputs.demos != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: course2-demo-stills
+          path: course2-demo-stills/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Commit the demonstrations to the pull request branch
+        if: steps.plan.outputs.demos != '' && env.SAME_REPO == 'true' && env.BRANCH != 'main' && github.ref != 'refs/heads/main'
+        env:
+          DEMOS: ${{ steps.plan.outputs.demos }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          rm -rf course2-demo-stills
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- public/academy/course2 scripts/academy-video/course2DemoRenders.json src/content/academy/course2/course2DemoRevisions.mjs
+          if git diff --cached --quiet; then
+            echo "The rendered demonstrations are already committed."
+            exit 0
+          fi
+          git commit -q -m "chore(academy): Course 2 demonstration renders" \
+            -m "Rendered by academy-course2-demos.yml with the recorded narration kept: $DEMOS" \
+            -m "Run: $RUN_URL"
+          for attempt in 1 2 3; do
+            git push origin "HEAD:refs/heads/$BRANCH" && exit 0
+            git pull --rebase origin "$BRANCH"
+          done
+          exit 1

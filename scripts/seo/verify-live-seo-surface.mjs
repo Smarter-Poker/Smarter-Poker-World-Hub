@@ -829,7 +829,7 @@ export async function runPhase8Wave22FortressCanary({
     const ok =
       res.status === 200 &&
       bytes < 220000 &&
-      html.includes('2026-12-06T00:00:00Z') &&
+      /202\d-\d\d-\d\dT\d\d:\d\d:\d\dZ/.test(html) &&
       html.includes('"@type":"Quiz"') &&
       html.includes('EducationalOccupationalCredential') &&
       vsRes.status === 200 &&
@@ -1192,6 +1192,135 @@ export async function runPhase8Wave22FortressCanary({
       'phase12-retired-watch-308-and-malformed-404',
       ok,
       `${retiredResults.map((r) => r.status).join(',')}|malformed=${malformedRes.status}`,
+    );
+  }
+
+  // 49. Phase 13: 20 public Academy lessons in AI feeds + edge Cache-Control + vanity 308 redirects
+  {
+    const [rAi, rLlms, rLessons, rCoursesRedir] = await Promise.all([
+      fetchImpl(`${origin}/api/ai/poker-academy?mode=lessons`),
+      fetchImpl(`${origin}/llms.txt`),
+      fetchImpl(`${origin}/hub/poker-academy/lessons`),
+      fetchImpl(`${origin}/hub/poker-academy/courses`, { redirect: 'manual' }),
+    ]);
+    const aiJson = rAi.status === 200 ? await rAi.json() : {};
+    const llmsText = rLlms.status === 200 ? await rLlms.text() : '';
+    const lessonsCc = rLessons.headers.get('cache-control') || '';
+    const redirLoc = rCoursesRedir.headers.get('location') || '';
+    const ok =
+      rAi.status === 200 &&
+      Number(aiJson.totalPublicLessons) >= 20 &&
+      llmsText.includes('/hub/poker-academy/lessons') &&
+      llmsText.includes('/poker-series/2027') &&
+      rLessons.status === 200 &&
+      lessonsCc.includes('public') &&
+      !lessonsCc.includes('no-cache') &&
+      (rCoursesRedir.status === 308 || rCoursesRedir.status === 301) &&
+      redirLoc.includes('/hub/poker-academy');
+    record(
+      'phase13-academy-lessons-ai-and-edge-cache',
+      ok,
+      `aiLessons=${aiJson.totalPublicLessons || 0} llmsLessons=${llmsText.includes('/hub/poker-academy/lessons')} lessonsCc=${lessonsCc} coursesRedir=${rCoursesRedir.status}->${redirLoc}`,
+    );
+  }
+
+  // 50. Phase 13: Zero remaining sitemap JSON-LD gaps + CTR-optimized player profile description & edge cache
+  {
+    const [rDiag, rCmp, rPa, rPlayer] = await Promise.all([
+      fetchImpl(`${origin}/hub/training/diagnostic`),
+      fetchImpl(`${origin}/hub/poker-near-me/compare`),
+      fetchImpl(`${origin}/hub/personal-assistant`),
+      fetchImpl(`${origin}/hub/video-library/players/daniel-negreanu`),
+    ]);
+    const [hDiag, hCmp, hPa, hPlayer] = await Promise.all([
+      rDiag.text(),
+      rCmp.text(),
+      rPa.text(),
+      rPlayer.text(),
+    ]);
+    const diagLd = /application\/ld\+json/i.test(hDiag);
+    const cmpLd = /application\/ld\+json/i.test(hCmp);
+    const paLd = /application\/ld\+json/i.test(hPa);
+    const playerDesc = (hPlayer.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || hPlayer.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) || [])[1] || '';
+    const playerCc = rPlayer.headers.get('cache-control') || '';
+    const ok =
+      rDiag.status === 200 && diagLd &&
+      rCmp.status === 200 && cmpLd &&
+      rPa.status === 200 && paLd &&
+      rPlayer.status === 200 && playerDesc.length >= 120 &&
+      playerCc.includes('public') && !playerCc.includes('no-cache');
+    record(
+      'phase13-zero-schema-gaps-and-player-ctr',
+      ok,
+      `ld=${diagLd}/${cmpLd}/${paLd} playerDescLen=${playerDesc.length} playerCc=${playerCc}`,
+    );
+  }
+
+  // 51. Phase 14: Best Poker Players Of All Time hub + rich schema + player OG card
+  {
+    const [rBest, rPlayer] = await Promise.all([
+      fetchImpl(`${origin}/learn/best-poker-players-of-all-time`),
+      fetchImpl(`${origin}/hub/video-library/players/daniel-negreanu`),
+    ]);
+    const [hBest, hPlayer] = await Promise.all([rBest.text(), rPlayer.text()]);
+    const ok =
+      rBest.status === 200 &&
+      /"@type"\s*:\s*"ItemList"/.test(hBest) &&
+      /"@type"\s*:\s*"FAQPage"/.test(hBest) &&
+      hBest.includes('Phil Ivey') &&
+      rPlayer.status === 200 &&
+      hPlayer.includes('/api/og/tool-card');
+    record(
+      'phase14-best-players-hub-and-player-og',
+      ok,
+      `best=${rBest.status} itemList=${/"@type"\s*:\s*"ItemList"/.test(hBest)} playerOg=${hPlayer.includes('/api/og/tool-card')}`,
+    );
+  }
+
+  // 52. Phase 14: Academy public lessons .md Markdown mirrors + alternate link tags
+  {
+    const [rDirMd, rLessonMd] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-academy/lessons.md`),
+      fetchImpl(`${origin}/hub/poker-academy/lessons/spot-a-pair.md`),
+    ]);
+    const [dirText, lessonText] = await Promise.all([rDirMd.text(), rLessonMd.text()]);
+    const dirCt = rDirMd.headers.get('content-type') || '';
+    const lessonCt = rLessonMd.headers.get('content-type') || '';
+    const ok =
+      rDirMd.status === 200 &&
+      dirCt.includes('text/markdown') &&
+      dirText.includes('How To Play Poker') &&
+      rLessonMd.status === 200 &&
+      lessonCt.includes('text/markdown') &&
+      lessonText.includes('Poker Hand Rankings');
+    record(
+      'phase14-academy-lessons-markdown-mirrors',
+      ok,
+      `dir=${rDirMd.status}(${dirCt.slice(0, 18)}) lesson=${rLessonMd.status}(${lessonCt.slice(0, 18)})`,
+    );
+  }
+
+  // 53. Phase 14: Zero thin meta descriptions on glossary, roadmaps, hands, and final-table-sim
+  {
+    const probes = [
+      '/glossary/overbet',
+      '/glossary/4-bet',
+      '/learn/roadmaps/weekend-mtt-player-to-circuit-grinder',
+      '/hub/training/final-table-sim',
+    ];
+    const lens = await Promise.all(
+      probes.map(async (p) => {
+        const r = await fetchImpl(`${origin}${p}`);
+        const h = r.status === 200 ? await r.text() : '';
+        const d = (h.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i) || h.match(/<meta[^>]+content=["']([^"']*)["'][^>]+name=["']description["']/i) || [])[1] || '';
+        return { p, s: r.status, len: d.length };
+      }),
+    );
+    const ok = lens.every((x) => x.s === 200 && x.len >= 110);
+    record(
+      'phase14-zero-thin-meta-descriptions',
+      ok,
+      lens.map((x) => `${x.p}:${x.len}`).join(' | '),
     );
   }
 

@@ -41,11 +41,13 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COURSE1_CLIP_SCRIPTS, clipCues } from './course1ClipScripts.mjs';
+import { COURSE1_CLIP_SCRIPTS, clipCues, clipFile } from './course1ClipScripts.mjs';
+import { HAND_MATRIX_RANKS, matrixHandName } from './course1ClipChecks.mjs';
 import {
-  CROSSFADE, buildClipTimeline, clipVtt, mp4Duration, scriptHash, statedSeconds, vttCueTexts,
+  CROSSFADE, buildClipTimeline, clipVtt, mp4Duration, retimeVtt, scriptHash, statedSeconds, vttCueTexts,
 } from './course1ClipTimeline.mjs';
 import { lessonIdForTopic } from '../../src/content/academy/lessonRegistry.mjs';
+import { cardArtFile } from './cardArt.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FFMPEG = process.env.FFMPEG || (existsSync('/usr/local/bin/ffmpeg') ? '/usr/local/bin/ffmpeg' : 'ffmpeg');
@@ -86,13 +88,9 @@ function asset(rel, width) {
   }
 }
 
-const SUIT_FILE = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+/** Card art is public/cards, the house four-colour deck (spades black, hearts red, diamonds blue, clubs green). */
 function cardArt(code) {
-  const rank = code.slice(0, -1).toUpperCase();
-  const suit = SUIT_FILE[code.slice(-1)];
-  if (!suit || !/^(?:[2-9]|T|10|J|Q|K|A)$/.test(rank)) throw new Error(`bad card ${code}`);
-  const name = rank === 'T' ? '10' : rank.toLowerCase();
-  return asset(`cards/${suit}_${name}.png`, 300);
+  return asset(cardArtFile(code), 300);
 }
 const avatar = (name) => asset(`avatars/free/${name}.webp`, 220);
 const logo = () => asset('smarter-poker-logo-nobg.png', 240);
@@ -219,7 +217,8 @@ function renderTable(v, top, W) {
   const place = potLabelPlacement(v);
   const potY = place === 'below-board' ? cy + 82 : place === 'above-board' ? cy - 92 : cy - 8;
   svg += `<text x="${cx}" y="${potY}" font-family="${FONT}" font-size="26" font-weight="800" fill="${C.white}" text-anchor="middle">${esc(v.pot || '')}</text>`;
-  if (v.note) svg += pill(cx, cy + (place === 'below-board' ? 122 : v.board ? 112 : 42), v.note, 'gray');
+  // Below the board the note sits right under the pot line, clear of the bottom seat's avatar.
+  if (v.note) svg += pill(cx, cy + (place === 'below-board' ? 110 : v.board ? 112 : 42), v.note, 'gray');
   if (v.board) {
     const w = 74;
     const gap = 10;
@@ -381,7 +380,71 @@ function renderOnline(v, top, W) {
   return { svg, height: h + 20 };
 }
 
-const RENDERERS = { table: renderTable, buttons: renderButtons, cards: renderCards, tiles: renderTiles, list: renderList, formula: renderFormula, online: renderOnline };
+/**
+ * Hands side by side: each row is a name, a line under it, and its cards.
+ * Used for showdowns (two private cards per row, with the board as a row)
+ * and for the hand ladder (five cards per row). `hi` marks cards by index.
+ */
+function renderHands(v, top, W) {
+  const rowH = v.rows.length > 5 ? 104 : v.rows.length > 4 ? 114 : 128;
+  const cw = v.rows.length > 5 ? 54 : v.rows.length > 4 ? 60 : 68;
+  const ch = Math.round(cw * 1.4);
+  const gap = 8;
+  let y = top;
+  let svg = '';
+  for (const row of v.rows) {
+    const win = row.tone === 'green';
+    svg += `<rect x="60" y="${y}" width="${W - 120}" height="${rowH - 14}" rx="16" fill="url(#tile)" stroke="${win ? C.green : 'url(#gunmetal)'}" stroke-width="${win ? 3 : 2}"${win ? ' filter="url(#glowgreen)"' : ''}/>`;
+    const n = row.cards.length;
+    const cardsW = n * cw + (n - 1) * gap;
+    const cx0 = W - 84 - cardsW;
+    const labelW = cx0 - 84 - 20;
+    const mid = y + (rowH - 14) / 2;
+    const fit = (value, max) => Math.min(max, Math.floor(labelW / (String(value).length * 0.57)));
+    if (row.note) {
+      svg += `<text x="84" y="${mid - 8}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
+      svg += `<text x="84" y="${mid + 26}" font-family="${FONT}" font-size="${fit(row.note, 23)}" font-weight="700" fill="${tone(row.tone || 'ice')}">${esc(row.note)}</text>`;
+    } else {
+      svg += `<text x="84" y="${mid + 10}" font-family="${FONT}" font-size="${fit(row.label, 30)}" font-weight="800" fill="${C.white}">${esc(row.label)}</text>`;
+    }
+    row.cards.forEach((code, i) => {
+      svg += cardImage(cx0 + i * (cw + gap), mid - ch / 2, cw, code, { hi: row.hi?.includes(i), dim: row.dim?.includes(i) });
+    });
+    y += rowH;
+  }
+  return { svg, height: y - top };
+}
+
+/**
+ * The 13x13 starting-hand chart: pairs on the diagonal, suited hands above it,
+ * offsuit hands below. `shade` colors a region ('pairs', 'suited', 'offsuit');
+ * `mark` highlights named hands (AKs, 77, KJo) in `tone`.
+ */
+function renderMatrix(v, top, W) {
+  const cell = 48;
+  const size = cell * 13;
+  const x0 = (W - size) / 2;
+  const marks = new Map((v.mark || []).map((m) => [m.hand, m.tone || 'cyan']));
+  let svg = `<rect x="${x0 - 8}" y="${top - 8}" width="${size + 16}" height="${size + 16}" rx="14" fill="#06101F" stroke="url(#gunmetal)" stroke-width="3"/>`;
+  for (let r = 0; r < 13; r += 1) {
+    for (let c = 0; c < 13; c += 1) {
+      const name = matrixHandName(r, c);
+      const region = r === c ? 'pairs' : c > r ? 'suited' : 'offsuit';
+      const shaded = (v.shade || []).includes(region);
+      const base = { pairs: '#7C5E12', suited: '#14532D', offsuit: '#1E3A5F' }[region];
+      const x = x0 + c * cell;
+      const y = top + r * cell;
+      const mark = marks.get(name);
+      svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cell - 3}" height="${cell - 3}" rx="6" fill="${mark ? tone(mark) : base}" opacity="${mark || shaded ? 1 : 0.32}"/>`;
+      svg += `<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" font-family="${FONT}" font-size="${name.length === 3 ? 15 : 17}" font-weight="800" fill="${mark ? '#04101C' : C.white}" fill-opacity="${mark || shaded ? 1 : 0.55}" text-anchor="middle">${esc(name)}</text>`;
+      if (mark) svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cell - 3}" height="${cell - 3}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>`;
+    }
+  }
+  if (HAND_MATRIX_RANKS.length !== 13) throw new Error('the chart has thirteen ranks');
+  return { svg, height: size + 16 };
+}
+
+const RENDERERS = { table: renderTable, buttons: renderButtons, cards: renderCards, tiles: renderTiles, list: renderList, formula: renderFormula, online: renderOnline, hands: renderHands, matrix: renderMatrix };
 
 // ------------------------------------------------------------- frames ------
 
@@ -429,7 +492,10 @@ export function clipFrameSvg({ slug, script, frameIndex, cue }) {
   const pillX = 180 + textWidth('Smarter.Poker', 46, 900) + 8;
   svg += `<rect x="${pillX}" y="62" width="214" height="44" rx="22" fill="#0B2540" stroke="${C.cyan}" stroke-width="2" filter="url(#glowcyan)"/>`;
   svg += `<text x="${pillX + 107}" y="92" font-family="${FONT}" font-size="22" font-weight="800" fill="${C.ice}" text-anchor="middle">Poker Academy</text>`;
-  svg += text(180, 144, clipHeader(slug, script), { size: 27, weight: 700, fill: C.ice, width: 860, maxLines: 1 }).svg;
+  const header = clipHeader(slug, script);
+  // The longest lesson list (nine lessons) is shrunk to stay on its one line.
+  const headerSize = Math.min(27, Math.floor(860 / (header.length * 0.545)));
+  svg += text(180, 144, header, { size: headerSize, weight: 700, fill: C.ice, width: 860, maxLines: 1 }).svg;
   svg += `<rect x="44" y="180" width="${W - 88}" height="2" fill="url(#led)"/>`;
 
   // Title, step and progress.
@@ -640,7 +706,8 @@ export function renderClip(slug, { silent = false, out = null, stills = null } =
     }
     if (segs.length === 1) chains.push('[v0]null[vx]');
     chains.push(`[vx]fade=t=in:st=0:d=0.4,fade=t=out:st=${timeline.seconds - 0.5}:d=0.5,trim=0:${timeline.seconds},format=yuv420p[vout]`);
-    const mp4 = join(dir, `${slug}.mp4`);
+    const file = clipFile(slug);
+    const mp4 = join(dir, `${file}.mp4`);
     const video = ['-map', '[vout]', '-r', String(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', foundation ? '24' : '22',
       '-tune', 'stillimage', '-pix_fmt', 'yuv420p', '-t', String(timeline.seconds)];
     if (silent) {
@@ -653,9 +720,11 @@ export function renderClip(slug, { silent = false, out = null, stills = null } =
     }
     if (!foundation) {
       const posterCue = segs[Math.min(1, segs.length - 1)];
-      run(FFMPEG, ['-y', '-v', 'error', '-i', pngs[segs.indexOf(posterCue)], '-c:v', 'libwebp', '-quality', '80', join(dir, `${slug}.webp`)]);
+      run(FFMPEG, ['-y', '-v', 'error', '-i', pngs[segs.indexOf(posterCue)], '-c:v', 'libwebp', '-quality', '80', join(dir, `${file}.webp`)]);
     }
-    writeFileSync(join(dir, `${slug}.vtt`), clipVtt(timeline));
+    writeFileSync(join(dir, `${file}.vtt`), clipVtt(timeline));
+    // A clip that kept its published English words keeps its Spanish track, moved onto the new timing.
+    if (script.spanish) writeFileSync(join(dir, `${file}.es.vtt`), retimeVtt(readFileSync(join(outputDir(script), `${file}.es.vtt`), 'utf8'), timeline));
     verifyClip(slug, { dir, silent, seconds: timeline.seconds });
     if (stills) contactSheet(slug, mp4, timeline.cues, stills, foundation);
     return { slug, seconds: timeline.seconds, mp4 };
@@ -668,7 +737,8 @@ export function renderClip(slug, { silent = false, out = null, stills = null } =
 export function verifyClip(slug, { dir = null, silent = false, seconds = null } = {}) {
   const script = COURSE1_CLIP_SCRIPTS[slug];
   const base = dir || outputDir(script);
-  const mp4 = join(base, `${slug}.mp4`);
+  const file = clipFile(slug);
+  const mp4 = join(base, `${file}.mp4`);
   const decode = spawnSync(FFMPEG, ['-v', 'error', '-i', mp4, '-f', 'null', '-'], { encoding: 'utf8' });
   if (decode.status !== 0 || decode.stderr.trim()) throw new Error(`${slug} did not decode cleanly: ${decode.stderr}`);
   const probe = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,sample_rate,channels', '-of', 'json', mp4]).toString());
@@ -682,9 +752,10 @@ export function verifyClip(slug, { dir = null, silent = false, seconds = null } 
   const duration = mp4Duration(buffer);
   if (duration > MAX_SECONDS + 0.05) throw new Error(`${slug}: ${duration}s is over ${MAX_SECONDS}s`);
   if (seconds !== null && statedSeconds(duration) !== seconds) throw new Error(`${slug}: rendered ${duration}s, timeline says ${seconds}s`);
-  const captions = vttCueTexts(readFileSync(join(base, `${slug}.vtt`), 'utf8'));
+  const captions = vttCueTexts(readFileSync(join(base, `${file}.vtt`), 'utf8'));
   if (JSON.stringify(captions) !== JSON.stringify(clipCues(script))) throw new Error(`${slug}: captions differ from the script`);
-  if (script.kind !== 'foundation' && !existsSync(join(base, `${slug}.webp`))) throw new Error(`${slug}: missing poster`);
+  if (script.kind !== 'foundation' && !existsSync(join(base, `${file}.webp`))) throw new Error(`${slug}: missing poster`);
+  if (script.spanish && vttCueTexts(readFileSync(join(base, `${file}.es.vtt`), 'utf8')).length !== captions.length) throw new Error(`${slug}: the Spanish track does not have one cue per English cue`);
   return { duration };
 }
 
@@ -719,11 +790,12 @@ export function syncClipMetadata(slug) {
   const script = COURSE1_CLIP_SCRIPTS[slug];
   if (script.kind === 'foundation') return false;
   const dir = outputDir(script);
-  const duration = mp4Duration(readFileSync(join(dir, `${slug}.mp4`)));
-  const transcript = vttCueTexts(readFileSync(join(dir, `${slug}.vtt`), 'utf8'));
+  const name = clipFile(slug);
+  const duration = mp4Duration(readFileSync(join(dir, `${name}.mp4`)));
+  const transcript = vttCueTexts(readFileSync(join(dir, `${name}.vtt`), 'utf8'));
   const file = LISTS[script.kind];
   const list = JSON.parse(readFileSync(file, 'utf8'));
-  const entry = list.find((clip) => clip.slug === slug);
+  const entry = list.find((clip) => clip.slug === name);
   if (!entry) throw new Error(`${slug} is not in ${file}`);
   entry.title = script.title;
   if (script.kind === 'lesson') entry.topics = [...script.topics];
@@ -760,15 +832,21 @@ export function staleClips() {
     if (!spoken) { out.push({ slug, reason: 'no narration recorded from the current script' }); continue; }
     if (renders.clips?.[slug] !== pictureHash(script)) { out.push({ slug, reason: 'the pictures changed since the last render' }); continue; }
     const dir = outputDir(script);
-    const files = ['mp4', 'vtt', ...(script.kind === 'foundation' ? [] : ['webp'])].map((ext) => join(dir, `${slug}.${ext}`));
+    const name = clipFile(slug);
+    const files = ['mp4', 'vtt', ...(script.kind === 'foundation' ? [] : ['webp'])].map((ext) => join(dir, `${name}.${ext}`));
     const missing = files.find((file) => !existsSync(file));
     if (missing) { out.push({ slug, reason: `missing ${missing}` }); continue; }
     const timeline = buildClipTimeline(script, spoken);
-    if (readFileSync(join(dir, `${slug}.vtt`), 'utf8') !== clipVtt(timeline)) { out.push({ slug, reason: 'captions differ from the recorded script' }); continue; }
-    if (statedSeconds(mp4Duration(readFileSync(join(dir, `${slug}.mp4`)))) !== timeline.seconds) { out.push({ slug, reason: 'MP4 length differs from the recorded script' }); continue; }
+    if (readFileSync(join(dir, `${name}.vtt`), 'utf8') !== clipVtt(timeline)) { out.push({ slug, reason: 'captions differ from the recorded script' }); continue; }
+    if (script.spanish) {
+      const es = join(dir, `${name}.es.vtt`);
+      if (!existsSync(es)) { out.push({ slug, reason: `missing ${es}` }); continue; }
+      if (readFileSync(es, 'utf8') !== retimeVtt(readFileSync(es, 'utf8'), timeline)) { out.push({ slug, reason: 'the Spanish track is not timed to the recording' }); continue; }
+    }
+    if (statedSeconds(mp4Duration(readFileSync(join(dir, `${name}.mp4`)))) !== timeline.seconds) { out.push({ slug, reason: 'MP4 length differs from the recorded script' }); continue; }
     if (script.kind !== 'foundation') {
       const list = JSON.parse(readFileSync(LISTS[script.kind], 'utf8'));
-      const entry = list.find((clip) => clip.slug === slug);
+      const entry = list.find((clip) => clip.slug === name);
       const same = entry && entry.title === script.title && entry.seconds === timeline.seconds
         && JSON.stringify(entry.transcript) === JSON.stringify(clipCues(script));
       if (!same) out.push({ slug, reason: 'clip list entry differs from the render' });

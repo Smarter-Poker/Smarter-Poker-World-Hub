@@ -115,11 +115,18 @@ export default function PokerRoadmapDetailPage({ roadmap, otherRoadmaps = [] }) 
     },
   ];
 
+  const roadmapMetaDesc = (() => {
+    const base = String(roadmap.summary || '').trim();
+    if (base.length >= 115) return base;
+    const combined = `${base} Follow free GTO drills, bankroll milestones, and Poker Academy lessons on Smarter.Poker.`;
+    return combined.length <= 160 ? combined : `${combined.slice(0, 157).replace(/\s+\S*$/, '')}...`;
+  })();
+
   return (
     <div className={`smarterdesign ${styles.page}`}>
       <SEOHead
         title={roadmap.title}
-        description={roadmap.summary}
+        description={roadmapMetaDesc}
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />

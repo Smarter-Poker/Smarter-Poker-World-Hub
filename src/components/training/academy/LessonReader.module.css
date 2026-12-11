@@ -75,6 +75,11 @@
   font: 650 .69rem/1.1 var(--sd-type, Inter, system-ui, sans-serif); text-align: center;
 }
 .seat[data-active="true"] { color: #fff; border-color: #53c8ff; background: #125079; }
+/* Room kept for the page activity while its code and the lesson's activity
+   file load (LessonCanvas.jsx). Activities differ in height with their
+   content, so this is the height of a typical one, not an exact match; it sits
+   last on the page, so nothing above it moves either way. */
+.activityHold { flex: none; min-height: 24rem; margin-top: 4px; }
 .answers { display: grid; gap: 6px; }
 .answers button, .turns button {
   box-sizing: border-box; display: flex; align-items: center; min-width: 0; min-height: 44px; margin: 0;

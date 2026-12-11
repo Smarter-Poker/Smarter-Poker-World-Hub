@@ -1,5 +1,6 @@
 import { isClubStaffMembership } from '../../../src/lib/club-arena/clubDataAuthorization.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 /**
  * /api/club-arena/anti-cheat | ORB-7 AUDITED
  * 
@@ -198,6 +199,11 @@ try {
         // audit row should name.
         if (!auditOp.role) auditOp.role = `club_${membership.role}`;
       }
+
+      // A platform moderator reviewing a flag or removing a player in a club
+      // they do not staff presents the second factor (2026-12-10, lane W3-B).
+      if (isPlatformAdmin && (action === 'review_flag' || action === 'kick_player')
+          && !(await requirePlatformAuthoritySecondFactor(req, res, userId))) return;
 
       switch (action) {
         // ─────────────────────────────────────────────────

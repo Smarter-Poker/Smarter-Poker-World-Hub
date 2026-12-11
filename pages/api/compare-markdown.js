@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       '| Price & Access | $0 Forever (Zero Paywall, Zero Subscription) | $99-$999/yr or $49-$149/mo subscription |',
       '| Structured Curriculum | 5 Phases, 20 Courses, 100 Micro-Lessons | Mostly passive video playlists |',
       '| Playable 6-Max Coaching Table | The Felt Lab (4 AI archetypes, 6 skill tiers, 5 practice packs) | Rare or paid add-on |',
-      '| Narrated Coaching Films | 54 first-party clips with English (.vtt) captions, 42 also with Spanish (.es.vtt) | English-only video lectures |',
+      '| Narrated Coaching Films | 54 first-party clips with English (.vtt) captions, 13 also with Spanish (.es.vtt) | English-only video lectures |',
       `| Bilingual Terminology | ${academyCounts.glossary}-Term English/Spanish/Portuguese Poker Lingo Hub | Not included |`,
       `| Graded Exams & Diploma | ${academyCounts.official} Official Questions And ${academyCounts.diagnostic} Optional Diagnostic Questions + verifiable Graduate Certificate | Usually ungraded video completion |`,
       '| Calculators & Range Charts | 52 free calculators + 169-hand GTO matrices built in | Separate paid software required |',

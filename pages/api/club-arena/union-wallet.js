@@ -17,6 +17,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { validateUnionWallet } from '../../../src/contracts/orb4_syndicate';
 const { checkIdempotency, cacheResponse } = require('../../../src/lib/club-arena/idempotency');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -231,6 +232,9 @@ export default async function handler(req, res) {
           .status(403)
           .json({ success: false, error: 'Union Lead access required for fund transfers' });
       }
+      // A platform admin moving a union's funds on platform authority
+      // presents the second factor (2026-12-10, lane W3-B).
+      if (auth.isPlatformAdmin && !(await requirePlatformAuthoritySecondFactor(req, res, auth.user.id))) return;
 
       // MONEY-OPS HARDENING 2026-07-21: every transfer below is a single atomic
       // RPC (debit + credit + ledgers in one transaction) with DB-level replay

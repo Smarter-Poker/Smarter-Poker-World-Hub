@@ -168,6 +168,7 @@ const buildHandler = new Function(
   'applyRateLimit',
   'LIMITS',
   'reportApiError',
+  'requirePlatformAuthoritySecondFactor',
   route
     .replace(/^import .*;\n/gm, '')
     .replace('export default async function handler', 'async function handler') +
@@ -175,6 +176,7 @@ const buildHandler = new Function(
 );
 async function invoke(body = {}, options = {}) {
   const calls = [];
+  const secondFactorAsks = [];
   const rows = {
     clubs: { id: 'c1000000-0000-4000-8000-000000000001', owner_id: 'actor', union_id: null },
     unions: null,
@@ -221,7 +223,15 @@ async function invoke(body = {}, options = {}) {
     () => client,
     () => options.rateAllowed !== false,
     { write: {} },
-    () => {}
+    () => {},
+    async (req, res, userId) => {
+      secondFactorAsks.push(userId);
+      if (options.secondFactor === false) {
+        res.status(403).json({ success: false, code: 'mfa_required', requiresMfa: true });
+        return false;
+      }
+      return true;
+    }
   );
   const res = {
     status(n) {
@@ -254,7 +264,7 @@ async function invoke(body = {}, options = {}) {
     },
     res
   );
-  return { res, calls };
+  return { res, calls, secondFactorAsks };
 }
 for (const seed of [0, '0', ' 0 ', 20, '20', '2e1']) {
   test(`actual handler forwards explicit whole seed ${JSON.stringify(seed)}`, async () => {
@@ -418,12 +428,24 @@ test('actual handler refuses other club owners, union club owners and non-lead a
   }
 });
 test('actual handler permits union-id lead and existing platform admin roles', async () => {
+  const lead = { unions: { id: 'c1000000-0000-4000-8000-000000000001' }, union_admins: { role: 'union_lead' } };
+  const leadRun = await invoke({ sourceWallet: 'chip_balance' }, { rows: lead });
+  assert.equal(leadRun.res.code, 200);
+  assert.deepEqual(leadRun.secondFactorAsks, [], 'a union lead acting on their own union is not asked');
   for (const rows of [
-    { unions: { id: 'c1000000-0000-4000-8000-000000000001' }, union_admins: { role: 'union_lead' } },
     { unions: { id: 'c1000000-0000-4000-8000-000000000001' }, profiles: { role: 'admin' } },
     { unions: { id: 'c1000000-0000-4000-8000-000000000001' }, profiles: { role: 'superadmin' } },
-  ])
-    assert.equal((await invoke({ sourceWallet: 'chip_balance' }, { rows })).res.code, 200);
+  ]) {
+    // A platform admin acting on platform authority presents the second
+    // factor (2026-12-10, lane W3-B): with a proof it runs, without one it
+    // stops before any money moves.
+    const ok = await invoke({ sourceWallet: 'chip_balance' }, { rows });
+    assert.equal(ok.res.code, 200);
+    assert.deepEqual(ok.secondFactorAsks, ['actor']);
+    const refused = await invoke({ sourceWallet: 'chip_balance' }, { rows, secondFactor: false });
+    assert.equal(refused.res.code, 403);
+    assert.equal(refused.calls.length, 0);
+  }
 });
 test('actual handler keeps authentication, method, rate and payload gates', async () => {
   for (const [options, code] of [
