@@ -127,6 +127,8 @@ export default function AdminAcademyAnalyticsPage() {
   const wrongAnswerPages = Array.isArray(wrongAnswers?.pages) ? wrongAnswers.pages : [];
   const stopReport = data?.confusingPages?.stops || null;
   const stopPages = Array.isArray(stopReport?.pages) ? stopReport.pages : [];
+  const topQuestions = data?.confusingPages?.topQuestions || null;
+  const topQuestionPages = Array.isArray(topQuestions?.pages) ? topQuestions.pages : [];
   const graduateSteps = Array.isArray(data?.graduateFunnel?.steps) ? data.graduateFunnel.steps : [];
   const course1 = data?.course1Summary || null;
   const biggestStops = lessonFunnel
@@ -471,6 +473,53 @@ export default function AdminAcademyAnalyticsPage() {
                           <td style={S.tdRight}>{Number(row.reached).toLocaleString('en-US')}</td>
                           <td style={S.tdRight}>{Number(row.stopped).toLocaleString('en-US')}</td>
                           <td style={{ ...S.tdRight, color: '#F87171', fontWeight: 800 }}>{row.stopRatePct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Top Questions By Page: what learners ask through Ask About This Page */}
+            <section className={consoleStyles.panel} style={S.section} aria-label="Top Questions By Page">
+              <h2 style={S.h2}>Top Questions By Page ({countLabel(days, 'Day')})</h2>
+              <p style={S.sectionNote}>
+                What Learners Asked Through Ask About This Page, Ranked By Reader Page. No Personal Data Is Kept: No Account,
+                Email Or Address, And Emails, Phone Numbers And Links Are Removed From The Text Before It Is Stored.
+                {topQuestions ? ` ${countLabel(topQuestions.totalQuestions || 0, 'Question')} On ${countLabel(topQuestions.pageCount || 0, 'Page')}.` : ''}
+              </p>
+              {topQuestionPages.length === 0 ? (
+                <p style={S.emptyText}>No Questions Have Been Asked In This Range Yet.</p>
+              ) : (
+                <div className={consoleStyles.tableWell} style={{ ...S.tableWrap, ...S.tallTable }} tabIndex={0} role="region" aria-label="Top Questions By Page Table">
+                  <table style={S.table}>
+                    <thead>
+                      <tr>
+                        <th style={S.th}>Lesson Page And Most Asked Questions</th>
+                        <th style={S.thRight}>Asked</th>
+                        <th style={S.thRight}>Not Answered</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topQuestionPages.map((row) => (
+                        <tr key={`${row.lessonId}-${row.page}`}>
+                          <td style={S.td}>
+                            <div data-user-content="true" style={S.cellPrimary}>{row.lessonTitle} · Page {row.page}{row.pageCount ? ` Of ${row.pageCount}` : ''}</div>
+                            <div style={S.cellSub}>{row.course}{row.pageTitle ? ` · ${row.pageTitle}` : ''} · <code>{row.lessonId}</code></div>
+                            <ol style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                              {(row.questions || []).map((q) => (
+                                <li key={q.text} style={S.cellSub}>
+                                  <span data-user-content="true">{q.text}</span>
+                                  {` · ${countLabel(q.count, 'Time')}`}{q.unanswered > 0 ? ` · ${q.unanswered} Not Answered` : ''}
+                                </li>
+                              ))}
+                            </ol>
+                          </td>
+                          <td style={S.tdRight}>{Number(row.asked).toLocaleString('en-US')}</td>
+                          <td style={{ ...S.tdRight, color: row.unanswered > 0 ? '#FCA5A5' : undefined, fontWeight: 800 }}>
+                            {Number(row.unanswered).toLocaleString('en-US')}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
