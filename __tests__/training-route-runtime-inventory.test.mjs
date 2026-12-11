@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { trainingInventory } from '../scripts/lib/trainingInventory.mjs';
 
-const manifestUrl = new URL('../.agent/audits/2026-08-31-training-phase-2-inventory.json', import.meta.url);
 const runtimeUrl = new URL('../.agent/audits/2026-08-31-training-phase-2-runtime.json', import.meta.url);
 
 test('Phase 2 runtime evidence covers every route and canonical game entry at both viewports', async () => {
-  const manifest = JSON.parse(await readFile(manifestUrl, 'utf8'));
+  const manifest = trainingInventory();
   const runtime = JSON.parse(await readFile(runtimeUrl, 'utf8'));
   const expectedPaths = new Set([
     ...manifest.routes.map((route) => route.sample.path),

@@ -8,9 +8,12 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getGrokClient } from '../../../src/lib/grokClient';
 import { getAgentConfig, buildSystemPrompt } from '../../../src/lib/liveHelp/agentPrompts';
 import { injectKnowledge } from '../../../src/lib/liveHelp/knowledgeInjection';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyDurableRateLimit, applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+
+export const LIVE_HELP_MESSAGE_MAX = 2000;
+export const LIVE_HELP_CONTEXT_MAX = 4000;
 
 let _supabase = null;
 function getSupabase() {
@@ -46,11 +49,32 @@ export default async function handler(req, res) {
           if (authErr || !user) {
               return res.status(401).json({ error: 'Invalid token' });
           }
+          // [2026-12-10, WH-E2] Each call bills a model. The limiter above is in-memory
+          // per instance; this durable per-account cap is what bounds the cost.
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `live-help-model:min:${user.id}`, max: 10, windowSeconds: 60 }))) return;
+          if (!(await applyDurableRateLimit(getSupabase(), res, { key: `live-help-model:day:${user.id}`, max: 200, windowSeconds: 86400 }))) return;
 
           const { conversationId, content, context } = req.body;
 
-          if (!conversationId || !content?.trim()) {
+          if (!conversationId || typeof content !== 'string' || !content.trim()) {
               return res.status(400).json({ error: 'Missing required fields' });
+          }
+          // [2026-12-10, W1-E] Everything below reaches the model's prompt
+          // and was taken at any length: the message (stored and sent whole),
+          // a caller-chosen `context` object pasted into the SYSTEM prompt as
+          // JSON, and every stored history turn. Each is now bounded.
+          if (typeof conversationId !== 'string' || conversationId.length > 64) {
+              return res.status(400).json({ error: 'Invalid conversation' });
+          }
+          if (content.trim().length > LIVE_HELP_MESSAGE_MAX) {
+              return res.status(400).json({ error: `Message must be at most ${LIVE_HELP_MESSAGE_MAX} characters` });
+          }
+          if (context !== undefined && context !== null) {
+              let contextJson = null;
+              try { contextJson = JSON.stringify(context); } catch { contextJson = null; }
+              if (typeof context !== 'object' || Array.isArray(context) || !contextJson || contextJson.length > LIVE_HELP_CONTEXT_MAX) {
+                  return res.status(400).json({ error: `context must be an object of at most ${LIVE_HELP_CONTEXT_MAX} characters` });
+              }
           }
 
           // Verify conversation belongs to user
@@ -89,7 +113,10 @@ export default async function handler(req, res) {
               .order('created_at', { ascending: false })
               .limit(10);
 
-          const conversationHistory = (history || []).reverse();
+          const conversationHistory = (history || []).reverse().map((msg) => ({
+              ...msg,
+              content: typeof msg?.content === 'string' ? msg.content.slice(0, LIVE_HELP_MESSAGE_MAX) : '',
+          }));
 
           // Get agent config
           const agentConfig = getAgentConfig(conversation.agent_id);

@@ -560,6 +560,56 @@ function normalizedAttemptIdentity({
   return { safeLevel, kind, targetHands, safeDifficulty, configHash };
 }
 
+// THE LEVEL A SCORED ATTEMPT STARTS AT IS THE PLAYER'S UNLOCKED LEVEL OR LOWER
+// (2026-12-10, security lane WH-E1).
+// fn_start_training_attempt_v2 is the one writer of training_attempts (service
+// role only) and refuses a campaign, custom or daily attempt above
+// training_progress.authority_level for the game (default 1) with
+// TRAINING_ATTEMPT_LEVEL_LOCKED, inside the transaction that creates it. A
+// retry or replay names a completed parent attempt at the same level, which
+// was itself admitted by that rule, and a replay is practice only. This is the
+// same rule, read before the attempt's snapshots are written, so a level the
+// player has not unlocked gets no persisted work and the same answer the
+// database gives. It is the rule the Level map shows: Level 1 always, then
+// every level up to the highest one passed plus one (pages/api/training/progress.js
+// reads the same authority columns). An unreadable progress row defers to the
+// database rule rather than refusing a level the player may have unlocked.
+const LEVEL_GATED_SESSION_KINDS = new Set(['campaign', 'custom', 'daily']);
+
+export async function assertTrainingAttemptLevelUnlocked({
+  supabase,
+  userId,
+  gameId,
+  level,
+  sessionKind,
+  parentAttemptId = null,
+}) {
+  const kind = normalizeTrainingSessionKind(sessionKind);
+  const safeLevel = normalizedLevel(level);
+  if (parentAttemptId || !LEVEL_GATED_SESSION_KINDS.has(kind) || safeLevel <= 1) return;
+  let progress;
+  try {
+    progress = await runTrainingPersistenceQuery(
+      () => supabase.from('training_progress')
+        .select('authority_level')
+        .eq('user_id', userId)
+        .eq('game_id', String(gameId).slice(0, 100).trim())
+        .maybeSingle(),
+      { label: 'TrainingAttempt:level-unlock-read' },
+    );
+  } catch {
+    return;
+  }
+  const unlocked = Math.max(1, Number.parseInt(progress?.data?.authority_level, 10) || 1);
+  if (safeLevel > unlocked) {
+    throw new TrainingAttemptDeliveryError(
+      'This Training level has not been unlocked.',
+      'TRAINING_ATTEMPT_LEVEL_LOCKED',
+      403,
+    );
+  }
+}
+
 async function startTrainingAttempt({
   supabase,
   userId,
@@ -874,6 +924,9 @@ async function recoverHandWithReview({
     requestedHands,
     config,
   });
+  await assertTrainingAttemptLevelUnlocked({
+    supabase, userId, gameId, level: identity.safeLevel, sessionKind: identity.kind, parentAttemptId,
+  });
   const ordinal = Number.parseInt(handOrdinal, 10) || 1;
   if (ordinal < 1 || ordinal > identity.targetHands) {
     throw new TrainingAttemptDeliveryError(
@@ -1014,6 +1067,9 @@ async function prepareAttemptWithReview({
     safeDifficulty,
     configHash,
   } = identity;
+  await assertTrainingAttemptLevelUnlocked({
+    supabase, userId, gameId, level: safeLevel, sessionKind: kind, parentAttemptId,
+  });
   const start = Number.parseInt(handOrdinalStart, 10) || 1;
   if (questions.length < 1 || start < 1 || start + questions.length - 1 > targetHands) {
     throw new TrainingAttemptDeliveryError(

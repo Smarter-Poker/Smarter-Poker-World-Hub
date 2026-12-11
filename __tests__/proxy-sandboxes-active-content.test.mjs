@@ -31,6 +31,7 @@ async function proxied(contentType, body = '<svg xmlns="http://www.w3.org/2000/s
             }),
         },
         apiErrorHandler: { reportApiError() {} },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
     }, context);
     const res = response();
     await route.namespace.default({

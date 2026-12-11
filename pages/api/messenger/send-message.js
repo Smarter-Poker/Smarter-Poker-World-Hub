@@ -65,8 +65,12 @@ export default async function handler(req, res) {
           });
       }
 
-      // Allowlist message_type to prevent injection of arbitrary types
-      const ALLOWED_MESSAGE_TYPES = new Set(['text', 'shared_post', 'gif', 'image', 'system']);
+      // Allowlist message_type to prevent injection of arbitrary types.
+      // [2026-12-10, WH-E2] 'system' is the platform's voice, not a player's:
+      // no client sends it, and a player-sent 'system' row could be styled as
+      // a platform notice by any renderer that learns the type. It now falls
+      // back to 'text' like every other type a player may not choose.
+      const ALLOWED_MESSAGE_TYPES = new Set(['text', 'shared_post', 'gif', 'image']);
       const messageType = ALLOWED_MESSAGE_TYPES.has(rawMessageType) ? rawMessageType : 'text';
 
       // Validate metadata: must be a plain object, cap serialized size at 8KB

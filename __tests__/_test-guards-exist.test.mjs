@@ -1492,13 +1492,25 @@ import './table-chat-staff-actions-are-bound-to-the-tables-club-wh-d6.test.mjs';
 import './public-checkin-leaderboards-and-schedules-carry-no-account-ids-wh-d6.test.mjs';
 // 2026-12-10 (WH-D7): public leaderboards and home game listings carry no account ids; venue names match literally; drill packs, custom training game ids and runout lookups are bounded; the table chat Dealer name is plain text.
 import './public-leaderboards-like-filters-and-drill-pack-creators-wh-d7.test.mjs';
+// 2026-12-10 (WH-E1): a seated player's table chat line saves, read from table_seats and written as the caller under the database insert rules.
+import './table-chat-send-saves-a-seated-players-line-wh-e1.test.mjs';
+// 2026-12-10 (WH-E1): a scored Training attempt starts no higher than the player's unlocked level, before any snapshot is written.
+import './training-attempt-level-is-the-unlocked-level-wh-e1.test.mjs';
+// 2026-12-10 (WH-E2): the Lows the 12-10 route audits left open: one shared training health probe, no development cron bypass, page post media bounded, no player 'system' messages, ensure-profile email from the token, durable model cost caps, a bounded MCP stream, no anon key on scraper health, no study group owner ids, public reads rate limited.
+import './remaining-route-lows-are-closed-wh-e2.test.mjs';
+// 2026-12-10 (W1-E): model routes bounded: no anonymous club logo images, durable per-account caps on the hand reader, GTO panel and video analysis, bounded live help and avatar prompts, review moderation fenced as untrusted data, MCP rate limited and batches capped.
+import './model-routes-are-bounded-w1e.test.mjs';
 import './satellite-award-messenger-dispatch.test.mjs';
 // 2026-12-10 (WH-A): shared secrets go through the constant-time helper; the page viewer comes from the token; no credential text in the tree.
 import './shared-secret-compares-go-through-the-constant-time-helper.test.mjs';
 import './social-pages-viewer-comes-from-the-token.test.mjs';
 import './no-credential-literals-in-the-tree.law.test.mjs';
+// 2026-12-10 secret sweep: no Google API key literal in any tracked file, and
+// the messenger location share reads its map key from the environment.
+import './no-google-api-key-literals.law.test.mjs';
 // 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
 import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
+import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

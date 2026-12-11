@@ -54,7 +54,9 @@ export default async function handler(req, res) {
       const profileMap = new Map((profiles || []).map((profile) => [profile.id, profile]));
       return res.status(200).json({
         success: true,
-        group: { ...group, joined: ids.includes(user.id), owned: group.owner_id === user.id },
+        // The owner's account id stays server-side (2026-12-10, WH-E2):
+        // `owned` answers the only question the page asks of it.
+        group: (({ owner_id: _ownerId, ...publicGroup }) => ({ ...publicGroup, joined: ids.includes(user.id), owned: group.owner_id === user.id }))(group),
         members: (members || []).map((member) => ({ ...member, profile: profileMap.get(member.user_id) || null })),
       });
     }

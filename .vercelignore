@@ -246,6 +246,11 @@ _legacy_sql/
 # Offline Python tooling that measured the trainer table against its design
 # template. Nothing at build or run time reads it.
 /scripts/table-reference/
+# One-off scratch queries and scraper probes at the repo root. Nothing at
+# build or run time reads them (no-credential-literals reads the one kept).
+/scratch-*.js
+!/scratch-create-support.js
+/test-cardplayer-*.py
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs

@@ -1147,6 +1147,38 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
       } });
     });
 
+    // Listen To Lesson plays the recorded page files. Record each play (its
+    // file and speed) and each pause instead of using a speaker.
+    await page.addInitScript(() => {
+      const played: Array<{ src: string; rate: number }> = [];
+      const playing = new WeakSet<HTMLMediaElement>();
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
+        configurable: true,
+        get(this: HTMLMediaElement) { return !playing.has(this); },
+      });
+      HTMLMediaElement.prototype.play = function play(this: HTMLMediaElement) {
+        playing.add(this);
+        played.push({ src: this.src, rate: this.playbackRate });
+        sessionStorage.setItem('test-played-lesson', JSON.stringify(played));
+        sessionStorage.removeItem('test-audio-paused');
+        return Promise.resolve();
+      };
+      HTMLMediaElement.prototype.pause = function pause(this: HTMLMediaElement) {
+        playing.delete(this);
+        sessionStorage.setItem('test-audio-paused', 'true');
+      };
+    });
+    const lessonHash = 'c3'.repeat(32);
+    await page.route('**/academy/voice/phase-1.json', (route) => route.fulfill({ json: {
+      group: 'phase-1', base: VOICE_BASE,
+      lessons: { [authoredKeyFor('lesson-1-1-2') as string]: { 0: { en: lessonHash } } },
+    } }));
+    // Serve the recording itself, so the element loads it as it would live
+    // (an unanswered file fires an error and the lesson falls back to speech).
+    await page.route(VOICE_BASE + '/**', (route) => route.fulfill({ status: 200, body: VOICE_M4A, headers: {
+      'content-type': 'audio/mp4', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=31536000, immutable',
+    } }));
+
     // A legacy localStorage fragment has no service-worker receipt or complete chapter.
     await page.addInitScript(() => {
       window.localStorage.setItem(
@@ -1181,11 +1213,12 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     const settings = await openMenuSection(page, 'Reading & Audio Settings');
     await settings.getByRole('button', { name: 'Set narration playback speed to 1.25x' }).click();
     await settings.getByRole('button', { name: 'Listen To Lesson' }).click();
-    const spoken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-spoken-lesson') || '{}'));
-    expect(spoken.rate).toBe(1.25);
-    expect(spoken.text).toContain('How a Hand Is Won');
+    // The whole-lesson voice plays the same recorded file as the page, at the chosen speed.
+    await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('test-played-lesson') || '[]')))
+      .toContainEqual({ src: VOICE_BASE + '/en/' + lessonHash + '.m4a', rate: 1.25 });
+    expect(await page.evaluate(() => sessionStorage.getItem('test-spoken-lesson'))).toBeNull();
     await settings.getByRole('button', { name: 'Stop Audio' }).click();
-    expect(await page.evaluate(() => sessionStorage.getItem('test-speech-cancelled'))).toBe('true');
+    expect(await page.evaluate(() => sessionStorage.getItem('test-audio-paused'))).toBe('true');
     await settings.getByRole('button', { name: 'Close Course Menu' }).click();
 
     const reader = lessonReader(page);

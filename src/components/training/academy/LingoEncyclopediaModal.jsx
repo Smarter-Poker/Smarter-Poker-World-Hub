@@ -44,6 +44,7 @@ import {
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { trainingSounds } from '../../../utils/trainingSounds';
 import { useHaptics } from '../../../hooks/useHaptics';
+import { loadPhraseManifest, phraseVoiceSupported, playPhrase, stopPhrase } from '../../../lib/academy/phraseVoice.mjs';
 
 const LINGO_MASTERY_KEY = 'sp_academy_lingo_mastered_v1';
 const FOCUSABLE_SELECTOR =
@@ -202,27 +203,21 @@ export default function LingoEncyclopediaModal({
   }, [haptic]);
 
   const stopSpeech = useCallback(() => {
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // Ignore speech cancellation errors in restricted browsers
-    }
+    stopPhrase();
     setSpeakingSlug(null);
   }, []);
 
   useEffect(() => {
     let supported = false;
     try {
-      supported =
-        typeof window !== 'undefined' &&
-        'speechSynthesis' in window &&
-        typeof window.SpeechSynthesisUtterance === 'function';
+      // The recorded voice (phrases.json), with the browser's speechSynthesis
+      // as the fallback for a term that has no recording yet.
+      supported = phraseVoiceSupported();
     } catch {
       supported = false;
     }
     setSpeechSupported(supported);
+    if (supported) loadPhraseManifest();
     return () => {
       stopSpeech();
     };
@@ -337,23 +332,14 @@ export default function LingoEncyclopediaModal({
       stopSpeech();
       return;
     }
-    try {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new window.SpeechSynthesisUtterance(`${entry.term}. ${entry.shortDef}`);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.98;
-      utterance.onend = () => {
-        setSpeakingSlug((current) => (current === entry.slug ? null : current));
-      };
-      utterance.onerror = () => {
-        setSpeakingSlug((current) => (current === entry.slug ? null : current));
-      };
-      setSpeakingSlug(entry.slug);
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      setSpeakingSlug(null);
-    }
+    const slug = entry.slug;
+    setSpeakingSlug(slug);
+    playPhrase({
+      key: 'lingo:' + slug,
+      lang: 'en',
+      text: `${entry.term}. ${entry.shortDef}`,
+      onEnd: () => setSpeakingSlug((current) => (current === slug ? null : current)),
+    });
   }
 
   const masteredInFiltered = useMemo(

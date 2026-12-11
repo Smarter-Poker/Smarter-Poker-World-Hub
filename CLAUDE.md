@@ -830,6 +830,15 @@ GitHub's environment to execute:
   `schedule:` for it — two schedulers at the same instant mail the real
   subscriber list twice.
 
+- `academy-nightly-live-check.yml` — daily 09:17 UTC (added 2026-12-10 on
+  Dan's instruction to build a nightly check of the live Poker Academy). It
+  drives a real browser (Playwright) against production as the isolated
+  Academy test learner and opens or closes one `academy-nightly` GitHub issue,
+  which is CI-side work with no application logic, the same reason
+  `publish-watchdog` lives here and not in Open Claw. It never deploys,
+  retries, repairs or certifies a release. Pinned by
+  `__tests__/academy-nightly-live-check.law.test.mjs`.
+
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:
 put the logic in a `pages/api/cron/` handler and schedule it via Open Claw

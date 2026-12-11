@@ -520,6 +520,48 @@ test('constrained single-question delivery never adopts an engine-only predecess
   assert.equal(captured.cacheReads, 0);
 });
 
+// WH-E2 (2026-12-10): a rated, PvP, duel or daily-challenge delivery is scored
+// against other players, so the caller may not name the exact solver spot or
+// holding (both are answer-revealed in Spot Lab and Solutions).
+const ARTIFACT = '11111111-1111-4111-8111-111111111111';
+for (const [label, extra] of [
+  ['rated', { rated: 'true', artifactId: ARTIFACT }],
+  ['daily-challenge', { source: 'daily-challenge', artifactId: ARTIFACT }],
+  ['pvp-blitz', { source: 'pvp-blitz', holding: 'AsKd' }],
+  ['duel', { duelToken: 'duel-token', artifactId: ARTIFACT, holding: 'AsKd' }],
+  ['match code', { matchCode: 'ABC123', artifactId: ARTIFACT }],
+]) {
+  test(`restricted: a ${label} delivery refuses a caller-chosen spot or holding (WH-E2, FAILS before the fix)`, async () => {
+    const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };
+    const handler = loadHandler(captured);
+    const response = responseHarness();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: { gameId: 'cash-001', level: '1', ...extra } }, response);
+    assert.equal(response.statusCode, 400, JSON.stringify(response.body));
+    assert.equal(response.body.code, 'TRAINING_SPOT_CHOICE_NOT_ALLOWED');
+    assert.equal(captured.delivery, null);
+    assert.deepEqual(captured.servedReceipts, []);
+  });
+}
+
+test('legitimate: an unscored-for-others request with an artifactId still reaches the requested-artifact path (WH-E2)', async () => {
+  const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };
+  const handler = loadHandler(captured);
+  const response = responseHarness();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: { gameId: 'cash-001', level: '1', artifactId: ARTIFACT, holding: 'AsKd' } }, response);
+  // The stand-in artifact store holds nothing, so the artifact path answers 404.
+  assert.equal(response.statusCode, 404, JSON.stringify(response.body));
+  assert.notEqual(response.body.code, 'TRAINING_SPOT_CHOICE_NOT_ALLOWED');
+});
+
+test('legitimate: a rated delivery with no spot choice is served as before (WH-E2)', async () => {
+  const captured = { delivery: null, recovery: null, selections: [], cacheReads: 0, servedReceipts: [] };
+  const handler = loadHandler(captured);
+  const response = responseHarness();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer test-token' }, query: { gameId: 'cash-001', level: '1', rated: 'true' } }, response);
+  assert.equal(response.statusCode, 200, JSON.stringify(response.body));
+  assert.ok(response.body.question);
+});
+
 test('client fallback uses the bounded signed endpoint without mutating the returned DTO', () => {
   const hook = fs.readFileSync(path.join(ROOT, 'src/hooks/useGTOTrainer.js'), 'utf8');
   const start = hook.indexOf('const fetchSingleQuestion = useCallback');

@@ -52,6 +52,8 @@ async function analyze({ query, cron = false, signedIn = true }) {
         apiErrorHandler: { reportApiError() {} },
         // 2026-12-10 (WH-D4): the cron secret is compared in constant time by the real helper.
         operationalAlerts: { authorizedAlert },
+        // 2026-12-10 (W1-E): the durable per-account cap on a billed generation.
+        apiRateLimit: { applyDurableRateLimit: async () => true },
     }, context);
     const res = response();
     const headers = cron ? { authorization: `Bearer ${CRON}` } : { authorization: 'Bearer player-session-token' };

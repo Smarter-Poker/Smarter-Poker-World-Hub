@@ -114,6 +114,24 @@ export function voiceFilesFromManifest(manifest, keys, langs = VOICE_LANGS) {
   return [...files].sort();
 }
 
+/**
+ * The whole lesson read aloud, page by page: the recorded file of every
+ * teaching page in reading order, with the page text for the speech fallback
+ * when a page has no recording. `pages` is buildLessonReaderPages(lesson), so
+ * each index is the manifest's page index.
+ */
+export function lessonVoiceQueue(manifest, lessonId, lessonLang, pages, textFor) {
+  const lang = voiceLangFor(lessonId, lessonLang);
+  const queue = [];
+  (Array.isArray(pages) ? pages : []).forEach((page, index) => {
+    if (page?.kind !== 'teaching') return;
+    const url = manifest ? pageVoiceUrl(manifest, lessonId, index, lang) : null;
+    const text = typeof textFor === 'function' ? String(textFor(page) || '') : '';
+    if (url || text) queue.push({ pageIndex: index, url, text });
+  });
+  return queue;
+}
+
 export function clampVoiceRate(value) {
   const rate = Number(value);
   return VOICE_RATES.includes(rate) ? rate : 1;

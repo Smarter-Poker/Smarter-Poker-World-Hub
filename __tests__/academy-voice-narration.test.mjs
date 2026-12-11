@@ -23,9 +23,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   NARRATION_BASE, NARRATION_GROUPS, VOICE, narrationAudioUrl, narrationGroupFor, narrationHash, narrationKeyForPage,
-  narrationManifestUrl, narrationTextForPage, numberWords, sha256Hex, speakable,
+  narrationManifestUrl, narrationTextForPage, numberWords, phraseKey, sha256Hex, speakable,
 } from '../src/lib/academy/narrationScript.mjs';
-import { buildNarrationCatalog, manifestFiles, staleManifests, uniqueRecordings } from '../scripts/academy-voice/exportNarrationManifest.mjs';
+import { ACADEMY_LINGO } from '../src/content/academy/lingo.js';
+import { DEALER_SHOT_CLOCK_CALLOUTS } from '../src/content/academy/dealerCallouts.mjs';
+import {
+  buildNarrationCatalog, buildPhraseCatalog, manifestFiles, phraseManifestFile, staleManifests, uniqueRecordings,
+} from '../scripts/academy-voice/exportNarrationManifest.mjs';
 import { shardRecordings } from '../scripts/academy-voice/planNarration.mjs';
 import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 
@@ -131,13 +135,18 @@ test('narration hashes are deterministic, match node:crypto and change with ever
   }
   const text = 'Meet the cards.';
   const expected = crypto.createHash('sha256').update(JSON.stringify([VOICE.model, VOICE.revision, VOICE.en, VOICE.speed,
-    VOICE.format, VOICE.bitrate, 'en', text])).digest('hex');
+    VOICE.pauses, VOICE.format, VOICE.bitrate, 'en', text])).digest('hex');
   assert.equal(narrationHash(text, 'en'), expected);
   assert.equal(narrationHash(text, 'en'), narrationHash(text, 'en'));
   assert.notEqual(narrationHash(text, 'en'), narrationHash(text, 'es'));
   assert.notEqual(narrationHash(text, 'en'), narrationHash(text + ' ', 'en'));
   assert.match(VOICE.revision, /^[0-9a-f]{40}$/);
-  assert.deepEqual({ ...VOICE, revision: 'x' }, { model: 'hexgrad/Kokoro-82M', revision: 'x', en: 'af_heart', es: 'ef_dora', speed: 1, format: 'm4a', bitrate: '48k' });
+  assert.deepEqual({ ...VOICE, revision: 'x' }, { model: 'hexgrad/Kokoro-82M', revision: 'x', en: 'af_heart', es: 'ef_dora', speed: 0.92,
+    pauses: { '.': 0.48, '?': 0.52, '!': 0.48, ':': 0.34, ';': 0.3, ',': 0.22 }, format: 'm4a', bitrate: '48k' });
+  // A beginner's pace: slower than the model's own and a full breath between
+  // sentences. Changing any of it re-addresses and re-records every file.
+  assert.ok(VOICE.speed >= 0.85 && VOICE.speed < 1, 'a little slower than the model default');
+  assert.ok(VOICE.pauses['.'] >= 0.4 && VOICE.pauses['?'] >= VOICE.pauses['.'], 'a full pause after each sentence');
   assert.equal(narrationAudioUrl(NARRATION_BASE, 'es', expected), NARRATION_BASE + '/es/' + expected + '.m4a');
   assert.equal(narrationAudioUrl(NARRATION_BASE, 'fr', expected), null);
   assert.equal(narrationManifestUrl('phase-3'), '/academy/voice/phase-3.json');
@@ -146,8 +155,8 @@ test('narration hashes are deterministic, match node:crypto and change with ever
 
 test('every reader page in both courses and languages has a hash in the current manifests', async () => {
   const entries = await catalog();
-  const files = manifestFiles(entries);
-  assert.deepEqual(Object.keys(files).sort(), NARRATION_GROUPS.map((group) => group + '.json').sort());
+  const files = { ...manifestFiles(entries), ...phraseManifestFile(buildPhraseCatalog()) };
+  assert.deepEqual(Object.keys(files).sort(), [...NARRATION_GROUPS, 'phrases'].map((group) => group + '.json').sort());
   assert.deepEqual(staleManifests(files), [], 'run node scripts/academy-voice/exportNarrationManifest.mjs');
   assert.deepEqual(fs.readdirSync(path.join(ROOT, 'public/academy/voice')).sort(), Object.keys(files).sort());
 
@@ -171,6 +180,23 @@ test('every reader page in both courses and languages has a hash in the current 
     for (const langs of Object.values(pages)) assert.deepEqual(Object.keys(langs), ['en'], 'Course 2 is English only');
   }
   execFileSync(process.execPath, ['scripts/academy-voice/exportNarrationManifest.mjs', '--check'], { stdio: 'pipe' });
+});
+
+test('every glossary term and dealer callout has a recording in phrases.json', () => {
+  const manifest = JSON.parse(read('public/academy/voice/phrases.json'));
+  assert.equal(manifest.group, 'phrases');
+  assert.equal(manifest.base, NARRATION_BASE);
+  const hashFor = (kind, id, lang) => manifest.phrases[phraseKey(kind, id)]?.[lang];
+  for (const item of ACADEMY_LINGO) {
+    assert.equal(hashFor('lingo', item.slug, 'en'), narrationHash(speakable(item.term + '. ' + item.shortDef, 'en'), 'en'), item.slug);
+    assert.equal(hashFor('lingo-term', item.slug, 'en'), narrationHash(speakable(item.term, 'en'), 'en'), item.slug);
+    assert.ok(hashFor('lingo-es', item.slug, 'es'), item.slug + ' Spanish name');
+  }
+  for (const callout of DEALER_SHOT_CLOCK_CALLOUTS) {
+    assert.equal(hashFor('dealer', callout.id, 'en'), narrationHash(speakable(callout.callout, 'en'), 'en'), callout.id);
+  }
+  assert.equal(phraseKey('lingo', '../x'), null);
+  assert.equal(phraseKey('page', 'nuts'), null);
 });
 
 test('missing recordings are split into at most 12 balanced shards', async () => {
@@ -202,9 +228,14 @@ test('the voice workflow plans, renders in shards, uploads only with secrets and
   assert.match(yml, /pip install -r scripts\/academy-voice\/requirements\.txt --extra-index-url https:\/\/download\.pytorch\.org\/whl\/cpu/);
   assert.match(yml, /renderNarration\.py/);
   assert.match(yml, /planNarration\.mjs --verify/);
-  // Secrets appear only on the upload step, which forks skip.
+  // Secrets appear only on the upload step, which forks skip, and on the
+  // main-only step that removes superseded recordings (pruneNarration.mjs).
   const secretLines = yml.split('\n').filter((line) => line.includes('secrets.'));
-  assert.deepEqual(secretLines.map((line) => line.trim().split(':')[0]), ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+  assert.deepEqual(secretLines.map((line) => line.trim().split(':')[0]),
+    ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
+  const prune = yml.slice(yml.indexOf('- name: Remove superseded recordings'));
+  assert.match(prune, /^- name: Remove superseded recordings\n\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'\n\s+run: node scripts\/academy-voice\/pruneNarration\.mjs --apply\n/,
+    'the second use of the secrets is the main-only prune step');
   const upload = yml.slice(yml.indexOf('help the others and upload to Supabase Storage'), yml.indexOf('- name: Keep render timings'));
   assert.match(upload, /if: needs\.plan\.outputs\.can_upload == 'true'/);
   assert.match(upload, /uploadNarration\.mjs --dir academy-voice-out --concurrency 8 --watch academy-voice-out\/\.done &/);

@@ -216,7 +216,8 @@ async function tableChat(body, { table = { id: TABLE, is_anonymous: false, club_
       if (name === 'table_chat' && calls.some((c) => c[0] === 'insert')) return { data: { id: 'row-1' }, error: null };
       if (name === 'table_chat') return { data: [{ id: 'old-1', user_id: ME, display_name: 'Real Name', message: 'hello', message_type: 'player', created_at: '2026-12-01T00:00:00Z' }], error: null };
       if (name === 'table_chat_mutes') return { data: null, error: null };
-      if (name === 'active_tables') return { data: { status: 'running', table_state: { seats: [{ player: { id: ME } }] } }, error: null };
+      // WH-E1: the live seat is a table_seats row (active_tables carries no seats).
+      if (name === 'table_seats') return { data: [{ id: 'seat-1' }], error: null };
       if (name === 'profiles') return { data: { display_name: 'Real Name', avatar_url: null }, error: null };
       return { data: null, error: null };
     },

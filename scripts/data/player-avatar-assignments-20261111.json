@@ -84,6 +84,18 @@
         "width": 455,
         "height": 455
       }
+    },
+    {
+      "username": "therake",
+      "profileId": "a7ccc505-425d-49d3-abce-540e83cd4830",
+      "file": "avatars/table/custom_therake_60f4c9cb02ef@2x.webp",
+      "sha256": "60f4c9cb02ef44eecacbb7641cdd9eb1a12fffef6e71dc46d0a648e052d79ae9",
+      "bounds": {
+        "left": 17,
+        "top": 51,
+        "width": 477,
+        "height": 455
+      }
     }
   ]
 }

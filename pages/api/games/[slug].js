@@ -1,3 +1,4 @@
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 /**
  * GET /api/games/[slug]
  * Returns game data from game_registry table
@@ -23,6 +24,8 @@ function getSupabase() {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function handler(req, res) {
+  // A public read with no limit at all until 2026-12-10 (WH-E2).
+  if (!applyRateLimit(req, res, LIMITS.read)) return;
   if (req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }

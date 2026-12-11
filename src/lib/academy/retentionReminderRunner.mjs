@@ -29,6 +29,7 @@ import {
   ACADEMY_REMINDER_SOURCE,
   DEFAULT_RUN_CAP,
   REVIEW_RECENCY_DAYS,
+  REMINDER_LOOKBACK_DAYS,
   academyDateString,
   isReminderWindow,
   remindedUserIds,
@@ -113,6 +114,8 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
     skippedBy: {},
   };
   const oldestActivity = shiftIsoDate(today, -REVIEW_RECENCY_DAYS);
+  // Enrollments reach back as far as the last return nudge (retentionReminders.mjs).
+  const oldestEnrollment = shiftIsoDate(today, -REMINDER_LOOKBACK_DAYS);
   const nowIso = now.toISOString();
   const dedupeSince = new Date(now.getTime() - 26 * 3600_000).toISOString();
   const outOfTime = () => Date.now() >= deadline;
@@ -123,12 +126,12 @@ export async function runAcademyRetentionReminders(supabase, opts = {}) {
     if (summary.sent >= cap && !dryRun) break;
 
     // Only players the rules could select: not graduated, studied within the
-    // recency window, not yet today. The pure module checks all of it again.
+    // lookback window, not yet today. The pure module checks all of it again.
     let query = supabase
       .from('academy_enrollments')
       .select('user_id, current_phase, highest_unlocked_phase, streak_days, streak_shields, last_activity_date, graduated_at')
       .is('graduated_at', null)
-      .gte('last_activity_date', oldestActivity)
+      .gte('last_activity_date', oldestEnrollment)
       .lt('last_activity_date', today)
       .order('user_id', { ascending: true })
       .limit(ENROLLMENT_PAGE_SIZE);

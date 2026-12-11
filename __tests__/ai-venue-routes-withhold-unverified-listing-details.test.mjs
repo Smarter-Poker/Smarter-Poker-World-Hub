@@ -56,6 +56,7 @@ async function call(routePath, query, rows) {
       supabaseServerClient: { createClient: () => db },
       publicVenuePrivacy: { ...privacy },
       postgrestInput: { ...postgrestInput },
+      apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
     },
     globals: { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://db.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test-only' } } },
   });

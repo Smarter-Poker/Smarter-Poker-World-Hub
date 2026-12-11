@@ -57,11 +57,16 @@ const LAB_COMPONENTS = {
   'villain-story': dynamicLab(() => import('./VillainStoryLab')),
 };
 
-const LAB_DEMO_VIDEO_SLUGS = {
+// The video above each lab shows what that lab practises. table-flow walks one
+// hand from the blinds to the pot (Course 1.1), so it plays the deal-to-pot
+// clip; the six-max orbit clip is about opening ranges by seat, which the lab
+// does not teach, and stays in the video library. Pinned by
+// __tests__/academy-video-matches-page.law.test.mjs.
+export const LAB_DEMO_VIDEO_SLUGS = Object.freeze({
   'felt-lab': 'lab-demo-felt-lab-training-wheels',
   'showdown-judge': 'lab-demo-showdown-judge-speed-arena',
   'chip-stack-speed': 'lab-demo-chip-stack-five-second-count',
-  'table-flow': 'lab-demo-six-max-orbit-simulator',
+  'table-flow': 'deal-to-pot',
   'position-radar': 'lab-demo-position-radar-drill',
   'lingo-decoder': 'lab-demo-lingo-decoder-challenge',
   'floor-ruling': 'lab-demo-floor-director-ruling-quiz',
@@ -70,7 +75,10 @@ const LAB_DEMO_VIDEO_SLUGS = {
   'board-texture': 'flop-textures-and-range-advantage',
   'plo-variant-trap': 'omaha-two-cards',
   'villain-story': 'semi-bluffs-blockers-and-river-reads',
-};
+});
+
+// The clips above are lab quick-starts and lesson examples, not Club Arena demos.
+const LAB_DEMO_LABEL = 'Watch The Lab Demo';
 
 export default function LabDispatcher({
   labId,
@@ -91,7 +99,7 @@ export default function LabDispatcher({
     return (
       <div className={referenceStyles.reference} data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
         {demoSlug && (
-          <AcademyInlineVideoButton slug={demoSlug} label="Watch Club Arena Demo" />
+          <AcademyInlineVideoButton slug={demoSlug} label={LAB_DEMO_LABEL} />
         )}
         <FeltLabComponent
           initialTier={phaseNumber || 1}
@@ -144,7 +152,7 @@ export default function LabDispatcher({
   return (
     <div className={referenceStyles.reference} data-academy-lab={labId} style={{ display: 'grid', gap: 10 }}>
       {demoSlug && (
-        <AcademyInlineVideoButton slug={demoSlug} label="Watch Club Arena Demo" />
+        <AcademyInlineVideoButton slug={demoSlug} label={LAB_DEMO_LABEL} />
       )}
       <LabComponent
         key={scoreOwner || 'guest'}
