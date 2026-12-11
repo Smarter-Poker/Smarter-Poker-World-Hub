@@ -1,6 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { rpcRefusalMessage } from '../../../src/lib/videoRightsRefusal.mjs';
 import { VIDEO_RIGHTS_ACTIONS, UUID_RE, bearerToken, boundedText } from '../../../src/lib/videoRightsContract.mjs';
 
 let adminClient;
@@ -94,7 +95,12 @@ export default async function handler(req, res) {
     if (action === 'request_attribution_update' && (!args.p_creator_name || !/^https:\/\//i.test(args.p_attribution_url || ''))) return res.status(400).json({ success: false, error: 'Creator name and HTTPS attribution URL are required' });
     if (Object.values(args).some(value => value === undefined)) return res.status(400).json({ success: false, error: 'Required fields are missing' });
     const result = await db.rpc(fn, args);
-    if (result.error) return res.status(400).json({ success: false, error: result.error.message });
+    if (result.error) {
+      // The database's own message (constraint names, function internals) is
+      // logged here and never returned (2026-12-10, W3-C; was error.message).
+      console.warn('[video-rights/portal] rpc refused:', fn, result.error.code || '', result.error.message);
+      return res.status(result.error.code === '23505' ? 409 : 400).json({ success: false, error: rpcRefusalMessage(result.error) });
+    }
     return res.status(200).json({ success: true, ownerId: user.id, receipt: result.data });
   } catch (requestError) {
     console.warn('[video-rights/portal] failed:', requestError?.message || requestError);
