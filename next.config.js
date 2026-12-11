@@ -15,6 +15,11 @@ const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
 // this exact hash: change both together.
 const CLUB_ARENA_INLINE_SCRIPT_HASHES = Object.freeze([
   "'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='",
+  // Club Arena's offline page (public/offline.html): wires Try Again and
+  // reloads when the connection returns. It is served from the service
+  // worker's cache when the network is gone, so it cannot fetch a script file.
+  // Pinned by tests/the-offline-page-runs-under-the-hub-csp.law.test.ts there.
+  "'sha256-boqdFadUASOoZjk1Gyl/98XrQuorAzWmCWbriClh6pw='",
 ]);
 const {
   getStorageCdnBaseUrl,
@@ -1003,9 +1008,8 @@ const nextConfig = {
     // production". 'wasm-unsafe-eval' lets WebAssembly compile (the OCR and
     // document scanners) without allowing JavaScript eval. accounts.google.com
     // serves Google One Tap's client; us(-assets).i.posthog.com the analytics
-    // loader. Still REPORT-ONLY, like the rest of this policy, until the
-    // report-uri has shown the signed-in surfaces clean; the reports name
-    // anything missed. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    // loader. ENFORCED since 2026-12-10 (W3-C): see enforcedCsp below for what
+    // was checked. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const scriptSrcDirective = [
       "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
       ...inlineScriptHashes(),
@@ -1029,10 +1033,8 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      scriptSrcDirective,
-      // Inline event-handler attributes (onerror=, onclick=) are what injected
-      // markup carries. Reported here so every remaining one is named.
-      "script-src-attr 'none'",
+      // script-src and script-src-attr are NOT here: they graduated to the
+      // ENFORCED header below (2026-12-10). See enforcedCsp.
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -1187,7 +1189,56 @@ const nextConfig = {
     // None of that is reachable without signing in, which is why a sweep
     // that never signed in reported zero. The directive goes back only when
     // the signed-in surface is guarded AND measured, not before.
+    //
+    // script-src AND script-src-attr GRADUATE HERE (2026-12-10, W3-C).
+    //
+    // They are the directives that stop injected script, which is the reason
+    // a CSP exists, and they were report-only behind 'unsafe-inline'
+    // 'unsafe-eval' for the whole life of this policy. What was checked before
+    // moving them, so the next agent can re-check rather than trust:
+    //
+    //   inline scripts   every executable inline <script> _document renders is
+    //                    a constant in src/lib/security/inlineScripts.js and is
+    //                    listed by hash; no page, component or public/*.html
+    //                    renders another (law test 3 of
+    //                    inline-scripts-are-hashed-not-unsafe-inline). Club
+    //                    Arena's two (prerendered landing swap, offline page)
+    //                    are listed by hash at the top of this file and pinned
+    //                    by the same hashes in that repo.
+    //   inline handlers  no onerror=/onclick=/onload= attribute is written by
+    //                    any source file, HTML string or public page (the Poker
+    //                    Near Me map markers, the offline page, the newsletter
+    //                    label print window and the dev HMR banner were the
+    //                    last; __tests__/no-inline-event-handler-attributes
+    //                    .law.test.mjs keeps it that way). Club Arena and Club
+    //                    Commander, served here through rewrites, removed
+    //                    theirs in their own repos.
+    //   third parties    'strict-dynamic' is NOT used: it needs a nonce or hash
+    //                    on every <script src> Next emits, a nonce needs every
+    //                    page rendered per request, and this site is static/ISR.
+    //                    Instead every loader's host is listed: One Tap
+    //                    (accounts.google.com/gsi/client), Meta pixel
+    //                    (connect.facebook.net, which serves its own config
+    //                    scripts), Reddit pixel (www.redditstatic.com), PostHog
+    //                    (us.i.posthog.com/static/array.js -> us-assets), OCR
+    //                    (cdn.jsdelivr.net), Leaflet (unpkg.com), YouTube.
+    //                    The Google Maps JavaScript API is not loaded by any
+    //                    page (GoogleMapPicker has no importer; every map is
+    //                    Leaflet), so its own guide's 'unsafe-eval' does not
+    //                    apply. The report-only policy carried this same host
+    //                    list's predecessor for 23h on 2026-12-10 and the only
+    //                    script-src-elem report was https://vercel.live (the
+    //                    Vercel toolbar for team members, deliberately not
+    //                    allowed).
+    //
+    // NOT MEASURED, stated: eval inside a third-party or bundled library on a
+    // signed-in surface. 'unsafe-eval' was allowed until this change, so no
+    // report could have named it. report-uri stays on this header, so a
+    // refusal reports itself; reverting is moving these two lines back.
+    // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
     const enforcedCsp = [
+      scriptSrcDirective,
+      "script-src-attr 'none'",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

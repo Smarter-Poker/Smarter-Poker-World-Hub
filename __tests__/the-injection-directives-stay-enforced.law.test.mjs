@@ -28,7 +28,14 @@
  *                           through /api/proxy, which is same-origin.
  *   frame-ancestors 'self'  already true via X-Frame-Options: SAMEORIGIN.
  *
- * The resource-loading directives - script-src, style-src, connect-src,
+ * script-src and script-src-attr graduated on 2026-12-10 (W3-C): they are
+ * the directives that stop injected script, script-src carries only hashes
+ * and listed hosts (no 'unsafe-inline', no 'unsafe-eval'), and
+ * __tests__/no-inline-event-handler-attributes.law.test.mjs plus
+ * __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs keep the
+ * source true to them. They are asserted ENFORCED below.
+ *
+ * The other resource-loading directives - style-src, connect-src,
  * img-src, font-src, media-src, frame-src, worker-src - are deliberately NOT
  * asserted as enforced. They stay report-only until Club Arena's
  * tests/e2e/production-csp-violations.spec.ts has watched production for
@@ -108,6 +115,18 @@ test('the four injection directives are in the ENFORCED policy', () => {
   }
 });
 
+test('script-src and script-src-attr are ENFORCED (2026-12-10)', () => {
+  assert.match(ENFORCED, /^\s*scriptSrcDirective,$/m,
+    'scriptSrcDirective left the enforced policy: injected script would run again');
+  assert.ok(ENFORCED.includes(`"script-src-attr 'none'"`),
+    "script-src-attr 'none' left the enforced policy: injected onerror= would run again");
+  // And neither is duplicated into the report-only policy, so one refusal is
+  // one report.
+  const reportOnly = CONFIG.slice(CONFIG.indexOf('const csp = ['), CONFIG.indexOf('const enforcedCsp = ['));
+  assert.ok(!/^\s*scriptSrcDirective,$/m.test(reportOnly));
+  assert.ok(!reportOnly.includes(`"script-src-attr 'none'"`));
+});
+
 test('the enforced header is served everywhere, not only on Vercel', () => {
   // It used to sit inside `...(process.env.VERCEL ? [...] : [])`, which left
   // localhost and any non-Vercel deployment with no enforced policy at all.
@@ -131,7 +150,7 @@ test('the resource-loading directives are still only report-only', () => {
   // Graduating one of these by accident is the failure the staged rollout
   // exists to avoid: they name hosts, and a missing host takes the feature with
   // it. retired error provider was missing for ten days under this very policy.
-  for (const directive of ['script-src', 'connect-src', 'img-src', 'style-src', 'font-src']) {
+  for (const directive of ['connect-src', 'img-src', 'style-src', 'font-src']) {
     assert.ok(
       !ENFORCED.includes(directive),
       `${directive} was added to the enforced policy. It belongs in the report-only ` +
@@ -158,7 +177,6 @@ test('and a composed directive cannot slip past the check above', () => {
   // the law has to read the call as well as the string.
   const BUILDERS = [
     ['imgSrcDirective', 'img-src'],
-    ['scriptSrcDirective', 'script-src'],
     ['styleSrcDirective', 'style-src'],
     ['connectSrcDirective', 'connect-src'],
     ['fontSrcDirective', 'font-src'],
@@ -175,7 +193,9 @@ test('and a composed directive cannot slip past the check above', () => {
   // written, so the next spelling is caught too.
   const unknown = [...ENFORCED.matchAll(/([A-Za-z]+(?:Src|Source)[A-Za-z]*Directive)\s*\(/g)]
     .map((m) => m[1])
-    .filter((name) => !BUILDERS.some(([fn]) => fn === name));
+    .filter((name) => !BUILDERS.some(([fn]) => fn === name))
+    // script-src is enforced deliberately (test above); it is a constant, not a call.
+    .filter((name) => name !== 'scriptSrcDirective');
   assert.deepEqual(unknown, [],
     'an unrecognised directive builder is being called inside enforcedCsp: '
     + `${unknown.join(', ')}. Add it to BUILDERS above, or do not enforce it.`);

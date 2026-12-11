@@ -70,7 +70,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
             🔄 <strong>Dev server restarted.</strong>
             The page was caught in a reload loop and stopped automatically.
           </span>
-          <button onclick="sessionStorage.removeItem('${RELOAD_KEY}'); sessionStorage.removeItem('${RELOAD_TS_KEY}'); window.location.reload()" style="
+          <button data-hmr-reload style="
             background: #e94560; color: white; border: none; padding: 8px 20px;
             border-radius: 6px; cursor: pointer; font-weight: 600;
             font-size: 13px; white-space: nowrap;
@@ -80,6 +80,13 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         </div>
       `;
       document.body.prepend(banner);
+      // Wired here, not with an inline onclick: the CSP refuses inline
+      // handler attributes (script-src-attr 'none').
+      banner.querySelector('[data-hmr-reload]')?.addEventListener('click', () => {
+        sessionStorage.removeItem(RELOAD_KEY);
+        sessionStorage.removeItem(RELOAD_TS_KEY);
+        window.location.reload();
+      });
     });
 
     // Also prevent any further programmatic reloads for 5 seconds

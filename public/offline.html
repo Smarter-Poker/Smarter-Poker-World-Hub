@@ -33,7 +33,9 @@
       line-height: 1.5;
       margin-bottom: 32px;
     }
-    button {
+    .retry {
+      display: inline-block;
+      text-decoration: none;
       background: linear-gradient(135deg, #FFD700, #FF8C00);
       color: #0a0a15;
       border: none;
@@ -50,7 +52,8 @@
     <div class="logo">♠</div>
     <h1>You're Offline</h1>
     <p>Check your connection and try again. Your recent data has been cached for offline access.</p>
-    <button onclick="window.location.reload()">Try Again</button>
+    <!-- A link to this same address reloads it with no script: the CSP refuses inline handler attributes. -->
+    <a class="retry" href="">Try Again</a>
   </div>
 </body>
 </html>

@@ -19,8 +19,8 @@
 //   4. The production build stays on webpack: Turbopack's Pages Router
 //      document emits a per-page inline chunk bootstrap no header can hash.
 //
-// The policy is still delivered report-only (with report-uri), like every
-// loading directive here, until the reports show the signed-in surfaces clean.
+// Since 2026-12-10 (W3-C) script-src and script-src-attr are ENFORCED: they
+// sit in the Content-Security-Policy header, not the report-only one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,7 +61,8 @@ test('1. every policy that carries script-src lists hashes, not unsafe-inline or
   const config = await loadConfig();
   const rules = await config.headers();
   const policies = rules.flatMap((r) => r.headers)
-    .filter((h) => /^content-security-policy(-report-only)?$/i.test(h.key))
+    // ENFORCED header only: script-src is enforced, not merely reported.
+    .filter((h) => /^content-security-policy$/i.test(h.key))
     .map((h) => h.value)
     .filter((v) => /(^|;\s*)script-src\s/.test(v));
   assert.ok(policies.length >= 3, 'the site-wide, /tools and /embed policies carry script-src');
@@ -78,6 +79,10 @@ test('1. every policy that carries script-src lists hashes, not unsafe-inline or
     assert.ok(
       scriptSrc.includes("'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='"),
       "Club Arena's prerendered landing script (pinned by the same hash in that repo)",
+    );
+    assert.ok(
+      scriptSrc.includes("'sha256-boqdFadUASOoZjk1Gyl/98XrQuorAzWmCWbriClh6pw='"),
+      "Club Arena's offline page script (pinned by the same hash in that repo)",
     );
     assert.deepEqual(d.get('script-src-attr'), ["'none'"]);
   }
