@@ -1164,6 +1164,37 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 48. Phase 12: Retired/curated YouTube watch URLs permanently 308 -> /hub/video-library (malformed IDs still 404)
+  {
+    const retiredPaths = [
+      '/hub/video-library/watch/98DLrmoYZ1g/bizarre-bluff-from-japanese-pro',
+      '/hub/video-library/watch/AJNxAdeVgHc/karl-anthony-towns-joins-elite-nba-history-with-16th-straight-double-double',
+      '/hub/video-library/watch/in3yV_w6kxM/48-000-pot-with-pocket-aces',
+    ];
+    const [retiredResults, malformedRes] = await Promise.all([
+      Promise.all(
+        retiredPaths.map(async (p) => {
+          const r = await fetchImpl(`${origin}${p}`, {
+            redirect: 'manual',
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+          });
+          const loc = r.headers.get('location') || '';
+          return { p, status: r.status, ok: (r.status === 308 || r.status === 301) && loc.includes('/hub/video-library') };
+        }),
+      ),
+      fetchImpl(`${origin}/hub/video-library/watch/not-a-valid-yt-id`, {
+        redirect: 'manual',
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+      }),
+    ]);
+    const ok = retiredResults.every((r) => r.ok) && malformedRes.status === 404;
+    record(
+      'phase12-retired-watch-308-and-malformed-404',
+      ok,
+      `${retiredResults.map((r) => r.status).join(',')}|malformed=${malformedRes.status}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

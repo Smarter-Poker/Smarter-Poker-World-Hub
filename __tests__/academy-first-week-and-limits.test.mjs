@@ -227,7 +227,7 @@ test('the responsible-play page covers bankroll, time and loss limits, tilt and 
     assert.ok(key, id);
     assert.ok(phraseVoiceUrl(manifest, key, 'en'), `${key} has a recording in phrases.json`);
   }
-  const page = read('pages/hub/training/academy/play-within-your-limits.js');
+  const page = read('pages/hub/poker-academy/play-within-your-limits.js');
   assert.match(page, /playPhrase\(\{ key: `limits:\$\{page\.id\}`/);
 });
 

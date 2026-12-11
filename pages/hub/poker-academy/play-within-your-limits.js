@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PLAY WITHIN YOUR LIMITS
  * ===========================================================================
- * Route: /hub/training/academy/play-within-your-limits
+ * Route: /hub/poker-academy/play-within-your-limits
  *
  * The required page at the end of Course 1. A Course 1 graduate reads it and
  * saves a time limit and a loss limit before the Academy home offers "Take
@@ -14,12 +14,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import SEOHead from '../../../../src/components/seo/SEOHead';
-import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
-import HubPageShell from '../../../../src/components/ui/HubPageShell';
-import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
-import { authedFetch, getAccessToken } from '../../../../src/lib/authUtils';
-import { playPhrase, stopPhrase } from '../../../../src/lib/academy/phraseVoice.mjs';
+import SEOHead from '../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import HubPageShell from '../../../src/components/ui/HubPageShell';
+import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
+import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
 import {
   PLAY_LIMITS_PAGES,
   SESSION_MINUTE_CHOICES,
@@ -27,8 +27,8 @@ import {
   TILT_CHECK,
   playLimitsLabel,
   playLimitsPageNarration,
-} from '../../../../src/content/academy/playWithinLimits.mjs';
-import ui from '../../../../src/components/training/academy/AcademyLearningFeatures.module.css';
+} from '../../../src/content/academy/playWithinLimits.mjs';
+import ui from '../../../src/components/training/academy/AcademyLearningFeatures.module.css';
 
 export default function PlayWithinYourLimitsPage() {
   const [signedIn, setSignedIn] = useState(null);
@@ -96,7 +96,7 @@ export default function PlayWithinYourLimitsPage() {
     <>
       <SEOHead title="Play Within Your Limits | Poker Academy"
         description="Before Your First Real Session: Set A Bankroll, A Time Limit And A Loss Limit, Learn To Spot Tilt And Know When To Stop."
-        canonical="/hub/training/academy/play-within-your-limits" />
+        canonical="/hub/poker-academy/play-within-your-limits" />
       <HubPageShell className="training" maxWidth={820} header={<UniversalHeader />}>
         <main id="main" className="smarterdesign" data-academy-play-limits=""
           style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>
@@ -128,7 +128,7 @@ export default function PlayWithinYourLimitsPage() {
             <section className={`sd-panel ${ui.panel}`}>
               <h2 className={ui.title}>Sign In To Save Your Limits</h2>
               <div className={ui.actions}>
-                <a className="sd-button sd-primary" href="/auth/login?redirect=/hub/training/academy/play-within-your-limits">Sign In</a>
+                <a className="sd-button sd-primary" href="/auth/login?redirect=/hub/poker-academy/play-within-your-limits">Sign In</a>
               </div>
             </section>
           )}

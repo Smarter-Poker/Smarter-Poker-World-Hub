@@ -208,7 +208,7 @@ test('the progress snapshot offers the test only while it is eligible', () => {
 });
 
 test('wiring: a full page, offered on the home, the key stays on the server', () => {
-  const page = read('pages/hub/training/academy/placement-test.js');
+  const page = read('pages/hub/poker-academy/placement-test.js');
   assert.doesNotMatch(page, /placementTest\.server|academyEngine\.server/);
   assert.match(page, /\/api\/training\/academy\/placement-test/);
   const home = read('pages/hub/training/academy/index.js');

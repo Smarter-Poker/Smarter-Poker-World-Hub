@@ -17,7 +17,7 @@
  * ===========================================================================
  */
 
-export const PLAY_LIMITS_PAGE_HREF = '/hub/training/academy/play-within-your-limits';
+export const PLAY_LIMITS_PAGE_HREF = '/hub/poker-academy/play-within-your-limits';
 
 export const PLAY_LIMITS_PAGES = Object.freeze([
   Object.freeze({

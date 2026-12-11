@@ -1,7 +1,7 @@
 /**
  * ZERO-TO-HERO POKER ACADEMY - PLACEMENT TEST
  * ===========================================================================
- * Route: /hub/training/academy/placement-test
+ * Route: /hub/poker-academy/placement-test
  *
  * "Already Know The Rules? Take The Placement Test." A full page (never a
  * pop-up) with ten beginner questions. The questions arrive without their
@@ -14,14 +14,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import SEOHead from '../../../../src/components/seo/SEOHead';
-import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
-import HubPageShell from '../../../../src/components/ui/HubPageShell';
-import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
-import { cardAccessibleName } from '../../../../src/components/training/academy/cardAccessibleName.mjs';
-import { authedFetch, getAccessToken, getAuthUser } from '../../../../src/lib/authUtils';
-import { FIRST_LESSON_HREF } from '../../../../src/content/academy/lessonRegistry.mjs';
-import ui from '../../../../src/components/training/academy/AcademyLearningFeatures.module.css';
+import SEOHead from '../../../src/components/seo/SEOHead';
+import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import HubPageShell from '../../../src/components/ui/HubPageShell';
+import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
+import { cardAccessibleName } from '../../../src/components/training/academy/cardAccessibleName.mjs';
+import { authedFetch, getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
+import { FIRST_LESSON_HREF } from '../../../src/content/academy/lessonRegistry.mjs';
+import ui from '../../../src/components/training/academy/AcademyLearningFeatures.module.css';
 
 const SUITS = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 const RANKS = { A: 'a', K: 'k', Q: 'q', J: 'j', T: '10' };
@@ -123,7 +123,7 @@ export default function AcademyPlacementTestPage() {
 
   return (
     <>
-      <SEOHead title="Poker Academy Placement Test" description="Already Know The Rules? Ten Quick Questions Credit The Beginner Lessons You Already Know." canonical="/hub/training/academy/placement-test" noindex />
+      <SEOHead title="Poker Academy Placement Test" description="Already Know The Rules? Ten Quick Questions Credit The Beginner Lessons You Already Know." canonical="/hub/poker-academy/placement-test" noindex />
       <HubPageShell className="training" maxWidth={820} header={<UniversalHeader />}>
         <main id="main" className="smarterdesign" data-academy-placement-page=""
           style={{ display: 'grid', gap: 14, paddingBottom: 'max(80px, env(safe-area-inset-bottom))' }}>
@@ -136,7 +136,7 @@ export default function AcademyPlacementTestPage() {
               <h2 className={ui.title}>Sign In To Take The Placement Test</h2>
               <p className={ui.lead}>Your Result Credits Lessons On Your Account, So The Test Needs You Signed In.</p>
               <div className={ui.actions}>
-                <a className="sd-button sd-primary" href="/auth/login?redirect=/hub/training/academy/placement-test">Sign In</a>
+                <a className="sd-button sd-primary" href="/auth/login?redirect=/hub/poker-academy/placement-test">Sign In</a>
                 <Link className="sd-button" href={FIRST_LESSON_HREF}>Start Lesson 1 Instead</Link>
               </div>
             </section>

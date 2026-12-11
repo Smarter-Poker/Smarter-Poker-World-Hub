@@ -21,7 +21,14 @@ test('Take My Seat uses the existing Club Arena graduation handoff, never a new 
   assert.match(card, /buildClubArenaFirstTwentyHref\(\{ goalTrack, certificateCode: certificate\?\.code \|\| '' \}\)/);
   assert.match(card, /onClick=\{takeSeat\}/);
   assert.match(card, /prepareClubArenaGraduationHandoff\(/);
-  assert.doesNotMatch(card, /authedFetch|fetch\(|award|credit|diamond|promo/i, 'the card moves no chips and pays nothing');
+  assert.doesNotMatch(card, /fetch\(|award|credit|diamond|promo/i, 'the card moves no chips and pays nothing');
+  // Its only other call is the anonymous First Seat telemetry (2026-12-11),
+  // through the existing Academy telemetry queue: no fetch of its own.
+  assert.doesNotMatch(card, /authedFetch/);
+  assert.match(card, /recordFirstSeatStep\(FIRST_SEAT_SEEN_EVENT, \{ record: recordAcademyFunnelEvent \}\)/);
+  assert.match(card, /recordFirstSeatStep\(FIRST_SEAT_PRESSED_EVENT, \{ record: recordAcademyFunnelEvent \}\)/);
+  const tracking = fs.readFileSync('src/lib/academy/firstSeatTracking.mjs', 'utf8');
+  assert.doesNotMatch(tracking, /fetch\(/);
   const href = buildClubArenaFirstTwentyHref({ goalTrack: 'live_cash', certificateCode: 'ABC', deckStyle: '4color' });
   assert.match(href, /^\/hub\/club-arena\/clubs\/kings-club\?academy=first20&track=live_cash&cert=ABC&deck=4color$/);
 });

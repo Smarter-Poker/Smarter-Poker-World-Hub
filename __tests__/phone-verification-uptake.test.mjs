@@ -82,12 +82,12 @@ test('a sign-in returning to Club Arena passes through the welcome offer first',
 
 test('every send attempt is logged durably without the phone or the code', () => {
   const send = read('pages/api/sms/send-otp.js');
-  const helper = send.slice(send.indexOf('async function logSendAttempt'), send.indexOf('/* ── Rate limit'));
+  const helper = send.slice(send.indexOf('async function logSendAttempt'), send.indexOf('/* ── Identity'));
   assert.match(helper, /\.from\('sms_otp_send_log'\)\.insert\(\{/);
   assert.doesNotMatch(helper, /cleanPhone|otpCode|phone:/);
-  // 2026-11-06: the sent row also carries Twilio's sid, so the carrier receipt can be joined.
-  assert.match(send, /await logSendAttempt\(supabase, 'sent', null, message\?\.sid\);/);
+  // The sent row carries the provider's verification id (Prelude since 2026-12-11).
+  assert.match(send, /await logSendAttempt\(supabase, 'sent', null, preludeVerification\?\.id\);/);
   assert.match(send, /await logSendAttempt\(supabase, 'failed', error\?\.code \?\? null\);/);
   assert.match(send, /await logSendAttempt\(supabase, 'rate_limited'\);/);
-  assert.ok(send.indexOf("logSendAttempt(supabase, 'sent', null, message?.sid)") > send.indexOf('client.messages.create('), 'sent is logged only after Twilio accepted the message');
+  assert.ok(send.indexOf("logSendAttempt(supabase, 'sent', null, preludeVerification?.id)") > send.indexOf('sendPreludeVerification('), 'sent is logged only after the provider accepted the code');
 });
