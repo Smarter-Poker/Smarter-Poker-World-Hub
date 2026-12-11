@@ -18,6 +18,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { validateUnionApplication } from '../../../src/contracts/orb4_syndicate';
 import { checkIdempotency } from '../../../src/lib/club-arena/idempotency';
+import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { auditOperatorAction } from '../../../src/lib/horses/operatorAudit.js';
 import { requestIdOf } from '../../../src/lib/horses/apiEnvelope.js';
@@ -311,6 +312,10 @@ export default async function handler(req, res) {
       if (!(await canAdminUnion(user.id, app.union_id, actorRole))) {
         return res.status(403).json({ success: false, error: 'Union lead or platform admin access required' });
       }
+      // A decision taken on platform authority, not as this union's lead,
+      // needs the second factor (2026-12-10, lane W3-B).
+      if (platformAdmin && !(await isUnionLead(user.id, app.union_id))
+          && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
       const rate = parseFloat(commissionRate) || 0.90;
 
@@ -476,6 +481,10 @@ export default async function handler(req, res) {
       if (!(await canAdminUnion(user.id, app.union_id, actorRole))) {
         return res.status(403).json({ success: false, error: 'Union lead or platform admin access required' });
       }
+      // A decision taken on platform authority, not as this union's lead,
+      // needs the second factor (2026-12-10, lane W3-B).
+      if (platformAdmin && !(await isUnionLead(user.id, app.union_id))
+          && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
       const { error: err_union_applications_wozws } = await getSupabase()
 
@@ -586,6 +595,10 @@ export default async function handler(req, res) {
       if (!(await canAdminUnion(user.id, lr.union_id, actorRole))) {
         return res.status(403).json({ success: false, error: 'Union lead or platform admin access required' });
       }
+      // A decision taken on platform authority, not as this union's lead,
+      // needs the second factor (2026-12-10, lane W3-B).
+      if (platformAdmin && !(await isUnionLead(user.id, lr.union_id))
+          && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
       const { error: unlinkErr } = await getSupabase()
         .from('union_clubs')
@@ -671,6 +684,10 @@ export default async function handler(req, res) {
       if (!(await canAdminUnion(user.id, lr.union_id, actorRole))) {
         return res.status(403).json({ success: false, error: 'Union lead or platform admin access required' });
       }
+      // A decision taken on platform authority, not as this union's lead,
+      // needs the second factor (2026-12-10, lane W3-B).
+      if (platformAdmin && !(await isUnionLead(user.id, lr.union_id))
+          && !(await requirePlatformAuthoritySecondFactor(req, res, user.id))) return;
 
       const { error: denyErr } = await getSupabase()
         .from('union_leave_requests')

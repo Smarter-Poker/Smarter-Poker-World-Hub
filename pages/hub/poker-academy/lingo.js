@@ -468,7 +468,7 @@ export default function PokerAcademyBilingualLingoPage({
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.5 }}>
                   Yes. All 54 Narrated Poker Academy Coaching Videos Include English WebVTT Closed
-                  Captions, And 42 Also Include Spanish Captions, Alongside Bilingual Hand Rankings.
+                  Captions, And 13 Also Include Spanish Captions, Alongside Bilingual Hand Rankings.
                 </p>
               </div>
               <div style={{ padding: '10px 12px', borderRadius: 6, background: '#06101F' }}>

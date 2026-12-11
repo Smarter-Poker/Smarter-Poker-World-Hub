@@ -1,6 +1,11 @@
 /**
- * LAW: the re-made Course 1 clips teach what their pages teach, and every
- * published clip's transcript, captions and stated length are its real ones.
+ * LAW: every Course 1 clip is made in this repository, teaches what its page
+ * teaches, and its transcript, captions and stated length are its real ones.
+ *
+ * Since 2026-12-11 every clip the Academy shows in Course 1 has a script
+ * (.agent/audits/2026-12-11-academy-clip-pipeline-inventory.md): the fourteen
+ * audit re-makes below and the fifty-four clips moved in-house from the
+ * Remotion recordings. No clip is left that a lesson edit cannot update.
  *
  * .agent/audits/2026-12-10-academy-video-page-audit.md found fourteen clips
  * (R1 to R14, fifteen lesson pairings) whose narration, captions or burned-in
@@ -21,12 +26,12 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { COURSE1_CLIP_SCRIPTS, clipCues } from '../scripts/academy-video/course1ClipScripts.mjs';
+import { COURSE1_CLIP_SCRIPTS, clipCues, clipFile } from '../scripts/academy-video/course1ClipScripts.mjs';
 import {
-  buildClipTimeline, clipVtt, mp4Duration, scriptHash, statedSeconds, vttCueTexts, wrapCaption,
+  buildClipTimeline, clipVtt, mp4Duration, retimeVtt, scriptHash, statedSeconds, vttCueTexts, wrapCaption,
 } from '../scripts/academy-video/course1ClipTimeline.mjs';
 import { clipHeader } from '../scripts/academy-video/renderCourse1Clips.mjs';
 import { LESSON_ORDER, taughtThroughEachLesson, termsIn } from '../scripts/academy-video/clipGlossary.mjs';
@@ -35,7 +40,10 @@ import {
   ENGLISH_ONLY_CLIP_SLUGS, ENGLISH_ONLY_FOUNDATION_CLIPS, clipHasSpanishCaptions, foundationHasSpanishCaptions,
 } from '../src/content/academy/englishOnlyClips.mjs';
 import { academyMediaFilename, foundationMediaFilename } from '../src/content/academy/videoEdition.mjs';
+import { CLIP_REVISIONS } from '../src/content/academy/clipRevisions.mjs';
 import { foundationClipMedia } from '../src/lib/academy/lessonVideoPlayer.mjs';
+import { ALL_LESSON_CONTENT } from '../src/content/academy/lessonsIndex.js';
+import { buildLessonReaderPages } from '../src/components/training/academy/lessonReaderPages.mjs';
 
 const ROOT = process.cwd();
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -45,11 +53,41 @@ const scripts = Object.entries(COURSE1_CLIP_SCRIPTS);
 const dirOf = (script) => (script.kind === 'foundation' ? 'public/academy/foundations' : 'public/academy/clips');
 const numberOf = (id) => id.replace(/^lesson-/, '').replace(/-/g, '.');
 
+// The lesson each narrated card clip opens on, read from the reader pages themselves.
+const foundationLessons = new Map();
+for (const [id, lesson] of Object.entries(ALL_LESSON_CONTENT)) {
+  for (const page of buildLessonReaderPages(lesson)) if (page.videoId) foundationLessons.set(page.videoId, id);
+}
+
 test('the audit\'s fourteen re-render items each have exactly one script', () => {
-  const audits = scripts.map(([, s]) => s.audit).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const audits = scripts.filter(([, s]) => s.audit).map(([, s]) => s.audit).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   assert.deepEqual(audits, Array.from({ length: 14 }, (_, i) => `R${i + 1}`));
-  const kinds = Object.fromEntries(['lesson', 'bonus', 'foundation'].map((k) => [k, scripts.filter(([, s]) => s.kind === k).length]));
+  const kinds = Object.fromEntries(['lesson', 'bonus', 'foundation'].map((k) => [k, scripts.filter(([, s]) => s.audit && s.kind === k).length]));
   assert.deepEqual(kinds, { lesson: 9, bonus: 3, foundation: 2 });
+});
+
+test('every Course 1 clip the Academy shows is scripted here: none is left on the old recordings', () => {
+  for (const [slug, script] of scripts) assert.ok(script.audit || script.migrated, `${slug} says when it was made in-house`);
+  assert.equal(scripts.filter(([, s]) => s.migrated).length, 54, 'fifty-four clips moved in-house on 2026-12-11');
+  const filesOf = (kinds) => scripts.filter(([, s]) => kinds.includes(s.kind)).map(([slug]) => clipFile(slug)).sort();
+  // Every worked-example clip, every library clip and every narrated card clip, with no file left over.
+  assert.deepEqual(filesOf(['lesson']), lessonVideos.map((c) => c.slug).sort());
+  assert.deepEqual(filesOf(['bonus']), bonusVideos.map((c) => c.slug).sort());
+  assert.deepEqual(filesOf(['foundation']), [...foundationLessons.keys()].sort());
+  const onDisk = (dir) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4)).sort();
+  assert.deepEqual(onDisk('public/academy/clips'), filesOf(['lesson', 'bonus']), 'no clip file without a script');
+  assert.deepEqual(onDisk('public/academy/foundations'), filesOf(['foundation']), 'no card clip file without a script');
+  assert.equal(scripts.length, 68);
+  // Two folders share one file name; the worked-example clip is scripted under its own key.
+  assert.equal(clipFile('best-five-lesson'), 'best-five');
+  assert.equal(COURSE1_CLIP_SCRIPTS['best-five-lesson'].kind, 'lesson');
+  assert.equal(COURSE1_CLIP_SCRIPTS['best-five'].kind, 'foundation');
+  const files = scripts.map(([slug, s]) => `${dirOf(s)}/${clipFile(slug)}`);
+  assert.equal(new Set(files).size, files.length, 'no two scripts write the same file');
+  // A card clip names the lesson whose page it opens on.
+  for (const [slug, script] of scripts) {
+    if (script.kind === 'foundation') assert.equal(script.lesson || 'lesson-1-1-1', foundationLessons.get(slug), `${slug} is scripted for the lesson it plays on`);
+  }
 });
 
 test('every script is ready to record: caption-sized cues, house casing, no dashes, at most 60 seconds', () => {
@@ -66,6 +104,8 @@ test('every script is ready to record: caption-sized cues, house casing, no dash
         assert.match(cue, /^[A-Z]/, `${slug}: card clip captions are sentence case: ${cue}`);
       } else {
         for (const word of cue.split(/[\s-]+/).filter(Boolean)) {
+          // A hand's suffix is the one lowercase word: AKs is suited, AKo is offsuit (academy-hand-accuracy.test.mjs).
+          if (/^“[so]”[.,]?$/.test(word)) continue;
           const first = word.replace(/^[^A-Za-z0-9]+/, '').charAt(0);
           assert.doesNotMatch(first, /[a-z]/, `${slug} captions capitalize every word: ${word}`);
         }
@@ -83,7 +123,7 @@ test('each script says only words its first lesson has taught (the clip glossary
   const taught = taughtThroughEachLesson();
   for (const [slug, script] of scripts) {
     if (script.kind === 'bonus') continue;
-    const lessons = script.kind === 'foundation' ? ['lesson-1-1-1'] : script.topics.map(lessonIdForTopic);
+    const lessons = script.kind === 'foundation' ? [script.lesson || 'lesson-1-1-1'] : script.topics.map(lessonIdForTopic);
     const first = [...lessons].sort((a, b) => LESSON_ORDER.indexOf(a) - LESSON_ORDER.indexOf(b))[0];
     const { used, defined } = termsIn(clipCues(script).join(' '));
     const early = [...used].filter(([g]) => !taught.get(first).has(g) && !defined.has(g)).map(([, phrase]) => phrase);
@@ -108,7 +148,10 @@ test('each lesson clip names exactly its lessons in its header, and keeps its pu
   };
   for (const [slug, script] of scripts) {
     if (script.kind === 'foundation') continue;
-    assert.equal(clipHeader(slug, script), expected[slug], `${slug} header`);
+    if (script.audit) assert.equal(clipHeader(slug, script), expected[slug], `${slug} header`);
+    // A library clip keeps the line it is published under; the render writes it back as the subtitle.
+    if (script.kind === 'bonus') assert.equal(clipHeader(slug, script), bonusVideos.find((c) => c.slug === clipFile(slug)).subtitle, `${slug} header`);
+    assert.ok(clipHeader(slug, script).length <= 62, `${slug} header fits its one line`);
     if (script.kind === 'lesson') {
       const header = clipHeader(slug, script);
       for (const id of script.topics.map(lessonIdForTopic)) {
@@ -116,7 +159,7 @@ test('each lesson clip names exactly its lessons in its header, and keeps its pu
         const inRange = [...header.matchAll(/(\d\.\d\.\d) To (\d\.\d\.\d)/g)].some(([, a, b]) => a.slice(0, 3) === n.slice(0, 3) && a <= n && n <= b);
         assert.ok(header.includes(n) || inRange, `${slug} header names lesson ${n}`);
       }
-      const published = lessonVideos.find((c) => c.slug === slug);
+      const published = lessonVideos.find((c) => c.slug === clipFile(slug));
       assert.deepEqual(published.topics, script.topics, `${slug} plays in the lessons it was scripted for`);
     }
   }
@@ -133,27 +176,59 @@ test('each lesson clip names exactly its lessons in its header, and keeps its pu
   assert.match(clipCues(COURSE1_CLIP_SCRIPTS['tilt-reset-and-session-ritual']).join(' '), /Stop-Loss And A Time Limit/);
 });
 
-test('the re-made clips are English-only: no Spanish track, no Spanish transcript, a new cache revision', () => {
-  const byKind = (kind) => scripts.filter(([, s]) => s.kind === kind).map(([slug]) => slug).sort();
-  assert.deepEqual([...ENGLISH_ONLY_CLIP_SLUGS].sort(), [...byKind('lesson'), ...byKind('bonus')].sort());
-  assert.deepEqual([...ENGLISH_ONLY_FOUNDATION_CLIPS].sort(), byKind('foundation'));
+test('a clip whose words changed is English-only; a clip that kept its words keeps its Spanish track; each has its render\'s cache revision', () => {
+  const filesOf = (kind, spanish) => scripts.filter(([, s]) => s.kind === kind && Boolean(s.spanish) === spanish).map(([slug]) => clipFile(slug)).sort();
+  assert.deepEqual([...ENGLISH_ONLY_CLIP_SLUGS].sort(), [...filesOf('lesson', false), ...filesOf('bonus', false)].sort());
+  assert.deepEqual([...ENGLISH_ONLY_FOUNDATION_CLIPS].sort(), filesOf('foundation', false));
   const es = JSON.parse(read('src/content/academy/videoCaptionsEs.json'));
+  const revisionKey = Object.fromEntries(scripts.map(([slug, s]) => [`${s.kind === 'foundation' ? 'f' : 'c'}:${clipFile(slug)}`, slug]));
   for (const slug of ENGLISH_ONLY_CLIP_SLUGS) {
     assert.equal(clipHasSpanishCaptions(slug), false);
     assert.ok(!existsSync(join(ROOT, 'public/academy/clips', `${slug}.es.vtt`)), `${slug}.es.vtt is gone`);
     assert.equal(es[slug], undefined, `${slug} has no Spanish transcript`);
-    assert.match(academyMediaFilename(slug, 'mp4'), /\?v=20261210$/, `${slug} has a new cache revision`);
   }
   for (const id of ENGLISH_ONLY_FOUNDATION_CLIPS) {
     assert.equal(foundationHasSpanishCaptions(id), false);
     assert.ok(!existsSync(join(ROOT, 'public/academy/foundations', `${id}.es.vtt`)), `${id}.es.vtt is gone`);
-    assert.match(foundationMediaFilename(id, 'mp4'), /\?v=20261210$/);
     const media = foundationClipMedia(id, 'x');
     assert.deepEqual(Object.keys(media.captions), ['en'], `${id} offers English captions only`);
   }
-  assert.ok(clipHasSpanishCaptions('deal-to-pot') && foundationHasSpanishCaptions('deal'), 'other clips keep Spanish');
-  assert.deepEqual(Object.keys(foundationClipMedia('deal', 'Deal').captions), ['en', 'es']);
-  // The players hide the Spanish toggle and never request a Spanish file for these clips.
+  // Every clip, in both folders, is requested under the revision of its own render.
+  for (const [slug, script] of scripts) {
+    const file = clipFile(slug);
+    assert.match(String(CLIP_REVISIONS[slug]), /^[0-9a-f]{10}$/, `${slug} has a render revision`);
+    if (script.kind === 'foundation') {
+      assert.equal(foundationMediaFilename(file, 'mp4'), `${file}.mp4?v=${CLIP_REVISIONS[slug]}`);
+    } else {
+      assert.equal(revisionKey[`c:${file}`], slug);
+      assert.equal(academyMediaFilename(file, 'mp4'), `${file}.mp4?v=${CLIP_REVISIONS[slug]}`, `${slug} is requested under its render's revision`);
+    }
+  }
+  assert.notEqual(academyMediaFilename('best-five', 'mp4'), foundationMediaFilename('best-five', 'mp4'), 'the two best-five clips have their own revisions');
+  // A clip that kept its published English words keeps its Spanish captions.
+  const spanish = scripts.filter(([, s]) => s.spanish);
+  assert.equal(spanish.length, 25);
+  assert.ok(spanish.every(([, s]) => s.migrated), 'only clips moved in-house word for word keep a Spanish track');
+  for (const [slug, script] of spanish) {
+    const file = clipFile(slug);
+    const track = read(`${dirOf(script)}/${file}.es.vtt`);
+    assert.equal(vttCueTexts(track).length, clipCues(script).length, `${slug}: one Spanish cue per English cue`);
+    assert.notDeepEqual(vttCueTexts(track), clipCues(script), `${slug}: the Spanish track is not a copy of the English one`);
+    if (script.kind === 'foundation') {
+      assert.ok(foundationHasSpanishCaptions(file));
+      assert.deepEqual(Object.keys(foundationClipMedia(file, 'x').captions), ['en', 'es']);
+    } else {
+      assert.ok(clipHasSpanishCaptions(file));
+      assert.equal(es[file].transcriptEs.length, clipCues(script).length, `${slug} keeps its Spanish transcript`);
+    }
+  }
+  assert.deepEqual(Object.keys(es).sort(), spanish.filter(([, s]) => s.kind !== 'foundation').map(([slug]) => clipFile(slug)).sort(), 'no Spanish transcript without its track');
+  // Moving a track onto a new recording changes its timing and nothing else.
+  const sample = 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nHola,\nmesa.\n\n2\n00:00:03.000 --> 00:00:04.000\nAdiós.\n';
+  const moved = retimeVtt(sample, { cues: [{ start: 0.45, end: 1.5 }, { start: 2, end: 3.25 }] });
+  assert.equal(moved, 'WEBVTT\n\n00:00:00.450 --> 00:00:01.500\nHola,\nmesa.\n\n00:00:02.000 --> 00:00:03.250\nAdiós.\n');
+  assert.throws(() => retimeVtt(sample, { cues: [{ start: 0, end: 1 }] }), /2 cues but the recording has 1/);
+  // The players hide the Spanish toggle and never request a Spanish file for an English-only clip.
   for (const rel of ['AcademyVideoLibrarySection.jsx', 'AcademyInlineVideoButton.jsx', 'AcademyWorkedExample.jsx']) {
     assert.match(read(`src/components/training/academy/${rel}`), /clipHasSpanishCaptions\(clip\.slug\)/, rel);
   }
@@ -181,15 +256,20 @@ test('every re-made clip is the narrated render of its current script', () => {
     const timeline = buildClipTimeline(script, entry.cues);
     assert.ok(timeline.seconds <= 60, `${slug} recorded length ${timeline.seconds}s`);
     const dir = dirOf(script);
-    assert.equal(read(`${dir}/${slug}.vtt`), clipVtt(timeline), `${slug} captions are timed to its recording`);
-    const movie = readFileSync(join(ROOT, dir, `${slug}.mp4`));
+    const file = clipFile(slug);
+    assert.equal(read(`${dir}/${file}.vtt`), clipVtt(timeline), `${slug} captions are timed to its recording`);
+    if (script.spanish) {
+      const track = read(`${dir}/${file}.es.vtt`);
+      assert.equal(track, retimeVtt(track, timeline), `${slug} Spanish captions are timed to its recording`);
+    }
+    const movie = readFileSync(join(ROOT, dir, `${file}.mp4`));
     assert.ok(movie.indexOf('moov') > 0 && movie.indexOf('moov') < movie.indexOf('mdat'), `${slug} is faststart`);
     assert.ok(movie.includes('soun') && movie.includes('mp4a'), `${slug} has its narration track`);
     assert.equal(statedSeconds(mp4Duration(movie)), timeline.seconds, `${slug} MP4 length`);
     if (script.kind !== 'foundation') {
-      assert.equal(readFileSync(join(ROOT, dir, `${slug}.webp`)).toString('ascii', 8, 12), 'WEBP', `${slug} poster`);
+      assert.equal(readFileSync(join(ROOT, dir, `${file}.webp`)).toString('ascii', 8, 12), 'WEBP', `${slug} poster`);
       const list = script.kind === 'lesson' ? lessonVideos : bonusVideos;
-      const published = list.find((c) => c.slug === slug);
+      const published = list.find((c) => c.slug === file);
       assert.equal(published.title, script.title);
       assert.deepEqual(published.transcript, clipCues(script));
       assert.equal(published.seconds, timeline.seconds);
@@ -203,6 +283,9 @@ test('the re-shoot workflow narrates and renders on GitHub, commits only to a sa
   assert.match(wf, /^\s*workflow_dispatch:/m);
   assert.match(wf, /^\s*pull_request:/m);
   assert.match(wf, /scripts\/academy-video\/course1ClipScripts\.mjs/, 'runs when a script changes');
+  for (const part of ['course1ClipScriptsLessons', 'course1ClipScriptsLibrary', 'course1ClipChecks']) {
+    assert.match(wf, new RegExp(`- 'scripts/academy-video/${part}\\.mjs'`), `runs when ${part}.mjs changes`);
+  }
   assert.match(wf, /pip install -r scripts\/academy-voice\/requirements\.txt --extra-index-url https:\/\/download\.pytorch\.org\/whl\/cpu/, 'Kokoro installed as academy-voice.yml does');
   assert.match(wf, /librsvg2-bin/);
   assert.match(wf, /fonts-inter/);
@@ -222,6 +305,10 @@ test('every published Course 1 clip was rendered from its whole current script, 
   for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
     assert.equal(renders[slug], pictureHash(script), `${slug}: re-render it (academy-course1-clips.yml)`);
   }
+  // Players request each re-made clip under its render's revision, so a re-render is never served from an old cache.
+  const { clipRevisionsSource } = await import('../scripts/academy-video/renderCourse1Clips.mjs');
+  assert.equal(read('src/content/academy/clipRevisions.mjs'), clipRevisionsSource(), 'clipRevisions.mjs is generated from course1ClipRenders.json');
+  assert.match(read('.github/workflows/academy-course1-clips.yml'), /src\/content\/academy\/clipRevisions\.mjs/, 'the re-shoot commits the new revisions');
   // A change to a picture alone changes the hash, so the plan re-renders the clip.
   const [slug, script] = Object.entries(COURSE1_CLIP_SCRIPTS)[0];
   const changed = JSON.parse(JSON.stringify(script));

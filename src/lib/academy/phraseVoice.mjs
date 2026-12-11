@@ -1,6 +1,7 @@
 /**
  * POKER ACADEMY PHRASE VOICE: the recorded voice of short lines outside the
- * reader pages (glossary terms and the First Night dealer callouts).
+ * reader pages (glossary terms, the First Night dealer callouts and the
+ * pages of Play Within Your Limits).
  * ===========================================================================
  * public/academy/voice/phrases.json lists one recording per line:
  *
@@ -22,7 +23,7 @@ export const PHRASE_VOICE_BASE = 'https://kuklfnapbkmacvwxktbh.supabase.co/stora
 export const PHRASE_MANIFEST_URL = '/academy/voice/phrases.json';
 const FILE = /^https:\/\/kuklfnapbkmacvwxktbh\.supabase\.co\/storage\/v1\/object\/public\/academy-voice\/(en|es)\/[0-9a-f]{8,128}\.m4a$/;
 const HASH = /^[0-9a-f]{8,128}$/;
-const KEY = /^(lingo|lingo-term|lingo-es|dealer):[a-z0-9][a-z0-9-]*$/;
+const KEY = /^(lingo|lingo-term|lingo-es|dealer|limits):[a-z0-9][a-z0-9-]*$/;
 
 let cached = null;
 let loading = null;

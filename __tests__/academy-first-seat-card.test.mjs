@@ -7,7 +7,9 @@ const card = fs.readFileSync('src/components/training/academy/AcademyFirstSeatCa
 const home = fs.readFileSync('pages/hub/training/academy/index.js', 'utf8');
 
 test('a Course 1 graduate sees Take Your First Seat at the top of the Academy home', () => {
-  assert.match(home, /<AcademyFirstSeatCard graduated=\{Boolean\(progress\?\.enrollment\?\.graduatedAt\)\} goalTrack=\{goalTrackId\} certificate=\{certificate\} \/>/);
+  // Offered after Play Within Your Limits (2026-12-11): the saved limits travel with it.
+  assert.match(home, /<AcademyFirstSeatCard graduated=\{Boolean\(progress\?\.enrollment\?\.graduatedAt\)\} limits=\{progress\?\.playLimits \|\| null\} goalTrack=\{goalTrackId\} certificate=\{certificate\} \/>/);
+  assert.match(card, /if \(!limits\) return <AcademyPlayLimitsCard \/>;/, 'the limits page comes before the seat');
   const homeTabAt = home.indexOf("{activeTab === 'home' && (");
   const seatAt = home.indexOf('<AcademyFirstSeatCard ');
   const deskAt = home.indexOf('<AcademyCourseDesk lang=');
@@ -19,7 +21,14 @@ test('Take My Seat uses the existing Club Arena graduation handoff, never a new 
   assert.match(card, /buildClubArenaFirstTwentyHref\(\{ goalTrack, certificateCode: certificate\?\.code \|\| '' \}\)/);
   assert.match(card, /onClick=\{takeSeat\}/);
   assert.match(card, /prepareClubArenaGraduationHandoff\(/);
-  assert.doesNotMatch(card, /authedFetch|fetch\(|award|credit|diamond|promo/i, 'the card moves no chips and pays nothing');
+  assert.doesNotMatch(card, /fetch\(|award|credit|diamond|promo/i, 'the card moves no chips and pays nothing');
+  // Its only other call is the anonymous First Seat telemetry (2026-12-11),
+  // through the existing Academy telemetry queue: no fetch of its own.
+  assert.doesNotMatch(card, /authedFetch/);
+  assert.match(card, /recordFirstSeatStep\(FIRST_SEAT_SEEN_EVENT, \{ record: recordAcademyFunnelEvent \}\)/);
+  assert.match(card, /recordFirstSeatStep\(FIRST_SEAT_PRESSED_EVENT, \{ record: recordAcademyFunnelEvent \}\)/);
+  const tracking = fs.readFileSync('src/lib/academy/firstSeatTracking.mjs', 'utf8');
+  assert.doesNotMatch(tracking, /fetch\(/);
   const href = buildClubArenaFirstTwentyHref({ goalTrack: 'live_cash', certificateCode: 'ABC', deckStyle: '4color' });
   assert.match(href, /^\/hub\/club-arena\/clubs\/kings-club\?academy=first20&track=live_cash&cert=ABC&deck=4color$/);
 });

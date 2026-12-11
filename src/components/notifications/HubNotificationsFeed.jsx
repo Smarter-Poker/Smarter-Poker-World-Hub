@@ -403,55 +403,71 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // Realtime subscription — live updates
     useEffect(() => {
         if (!user?.id) return;
-        const _ch = supabase
-            // The instance id keeps two live copies of this component off one
-            // channel topic. See note 4 in the header.
-            .channel(`notifs:${user.id}:${instanceId}`)
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                // Prepend new notification to the list in real-time
-                if (payload.new && isVisibleNotification(payload.new, user.id)) {
-                    const n = payload.new;
-                    if (mounted.current && getAuthUser()?.id === user.id) {
-                        // Realtime rows arrive straight from Postgres and never
-                        // pass through /api/notifications/feed, so nothing has
-                        // resolved a destination for them. Resolve here or the
-                        // newest notification — the one the user is most likely
-                        // to tap — would be the only dead one in the list.
-                        const row = {
-                            ...n,
-                            _source: 'social',
-                            actor_name: n.title || 'New Notification',
-                            actor_avatar_url: null,
-                        };
-                        setNotifications(prev => [
-                            { ...row, link: resolveNotificationRoute(row) },
-                            ...prev,
-                        ]);
-                    }
+        let _ch = null;
+        let cancelled = false;
+        const startRealtime = async () => {
+            try {
+                const token = await getAccessToken();
+                if (token && typeof supabase.realtime?.setAuth === 'function') {
+                    await supabase.realtime.setAuth(token);
                 }
-            })
-            // An archived club payout becomes part of the weekly summary.
-            // Remove any already-open copy without waiting for the next fetch.
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                if (payload.new?.id && !isVisibleNotification(payload.new, user.id) && mounted.current && getAuthUser()?.id === user.id) {
-                    setNotifications(prev => prev.filter(n => n.id !== payload.new.id));
-                    try { localStorage.removeItem('sp-notif-cache'); } catch (_) { console.warn('[App] Notification Cache Unavailable'); }
-                }
-            })
-            // [Audit#3] Subscribe to DELETE events so other-device deletes sync to this tab
-            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                if (payload.old?.id && mounted.current) {
-                    setNotifications(prev => prev.filter(n => n.id !== payload.old.id));
-                    try {
-                        const cached = localStorage.getItem('sp-notif-cache');
-                        if (cached) {
-                            const parsed = JSON.parse(cached).filter(n => n.id !== payload.old.id);
-                            localStorage.setItem('sp-notif-cache', JSON.stringify(parsed));
+            } catch (_) { /* best effort before subscribe */ }
+            if (cancelled || !mounted.current) return;
+            _ch = supabase
+                // The instance id keeps two live copies of this component off one
+                // channel topic. See note 4 in the header.
+                .channel(`notifs:${user.id}:${instanceId}`)
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+                    // Prepend new notification to the list in real-time
+                    if (payload.new && isVisibleNotification(payload.new, user.id)) {
+                        const n = payload.new;
+                        if (mounted.current && getAuthUser()?.id === user.id) {
+                            // Realtime rows arrive straight from Postgres and never
+                            // pass through /api/notifications/feed, so nothing has
+                            // resolved a destination for them. Resolve here or the
+                            // newest notification — the one the user is most likely
+                            // to tap — would be the only dead one in the list.
+                            const row = {
+                                ...n,
+                                read: n.read === true || n.is_read === true,
+                                _source: 'social',
+                                actor_name: n.title || 'New Notification',
+                                actor_avatar_url: null,
+                            };
+                            setNotifications(prev => prev.some(existing => existing.id === row.id)
+                                ? prev
+                                : [{ ...row, link: resolveNotificationRoute(row) }, ...prev]);
                         }
-                    } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                }
-            })
-            .subscribe();
+                    }
+                })
+                // An archived club payout becomes part of the weekly summary; a
+                // read update from another tab/device marks the row read here.
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+                    if (!payload.new?.id || !mounted.current || getAuthUser()?.id !== user.id) return;
+                    if (!isVisibleNotification(payload.new, user.id)) {
+                        setNotifications(prev => prev.filter(n => n.id !== payload.new.id));
+                        try { localStorage.removeItem('sp-notif-cache'); } catch (_) { console.warn('[App] Notification Cache Unavailable'); }
+                        return;
+                    }
+                    const nowRead = payload.new.read === true || payload.new.is_read === true;
+                    setNotifications(prev => prev.map(n => n.id === payload.new.id ? { ...n, read: nowRead, is_read: nowRead } : n));
+                })
+                // [Audit#3] Subscribe to DELETE events so other-device deletes sync to this tab
+                .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+                    if (payload.old?.id && mounted.current) {
+                        setNotifications(prev => prev.filter(n => n.id !== payload.old.id));
+                        try {
+                            const cached = localStorage.getItem('sp-notif-cache');
+                            if (cached) {
+                                const parsed = JSON.parse(cached).filter(n => n.id !== payload.old.id);
+                                localStorage.setItem('sp-notif-cache', JSON.stringify(parsed));
+                            }
+                        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
+                    }
+                })
+                .subscribe();
+        };
+        void startRealtime();
 
         const cleanupNotifBc = listenBroadcast('smarter_poker_notif_sync', (msg) => {
             if ((msg?.tabId === BROADCAST_TAB_ID && msg?.instanceId === instanceId) || !mounted.current) return;
@@ -476,7 +492,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         window.addEventListener('online', catchUp);
 
         return () => {
-            supabase.removeChannel(_ch);
+            cancelled = true;
+            if (_ch) supabase.removeChannel(_ch);
             cleanupNotifBc();
             document.removeEventListener('visibilitychange', catchUp);
             window.removeEventListener('online', catchUp);

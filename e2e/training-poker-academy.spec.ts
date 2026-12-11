@@ -307,8 +307,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       await demo.click();
       const video = teaching.locator('video');
       // A re-made card clip carries a cache revision (?v=..., videoEdition.mjs).
-      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=\\d+)?$'));
-      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=\\d+)?$'));
+      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=[0-9a-f]+)?$'));
+      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=[0-9a-f]+)?$'));
       if (index === 0) {
         await expect(illustration.getByRole('img', { name: 'queen of spades' })).toBeVisible();
         await expect(illustration.locator('dd')).toHaveText([/Q = queen/i, /♠ = spades/i]);
@@ -549,22 +549,138 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(ask).toBeFocused();
   });
 
-  test('a Course 1 graduate sees Take Your First Seat first, linked to the Club Arena first twenty hands', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
-    // Registered after the fixture, so it answers first: the same learner, graduated.
+  // The same learner, graduated. Registered after the fixture, so it answers first.
+  async function graduateProgress(page: Page, playLimits: { sessionMinutes: number; stopLossBuyins: number } | null) {
     await page.route('**/api/training/academy/progress*', async (route) => {
       const progress = buildMockProgress([], MOCK_UID) as any;
       progress.enrollment = { ...(progress.enrollment || {}), graduatedAt: '2026-12-01T12:00:00Z' };
+      progress.playLimits = playLimits;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(progress) });
+    });
+  }
+
+  const FIRST_WEEK_TITLES = ['Sit Down With A Plan', 'Fold Weak Hands Early', 'Raise, Do Not Limp', 'Price Every Call', 'Bet Your Good Hands', 'Respect Big Raises', 'Review By Decisions'];
+  const firstWeekPlan = (completedDays: number, extra: Record<string, unknown> = {}) => ({
+    success: true, today: '2026-12-11', limits: { sessionMinutes: 60, stopLossBuyins: 2 },
+    completedDays, nextDay: completedDays + 1, finished: false, availableToday: completedDays === 0, doneToday: completedDays > 0,
+    days: FIRST_WEEK_TITLES.map((title, index) => ({
+      day: index + 1, title, goal: 'Play One Short Session At The Lowest Stakes With The Limits You Saved.',
+      lessonHref: '/hub/training/academy/phase-5/course-5-4?lesson=lesson-5-4-5', completed: index < completedDays, handCorrect: index < completedDays ? true : null,
+    })),
+    todayHand: completedDays === 0 ? {
+      id: 'fw-1', day: 1, prompt: 'You Reached Your Stop-Loss With Twenty Minutes Left. What Now?',
+      options: [{ id: 'a', label: 'End the session and review a few hands later' }, { id: 'b', label: 'Play until the time is up' }],
+    } : null,
+    completion: null, ...extra,
+  });
+
+  test('a Course 1 graduate is shown Play Within Your Limits before Take Your First Seat', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await graduateProgress(page, null);
+    let firstWeekReads = 0;
+    await page.route('**/api/training/academy/first-week*', async (route) => { firstWeekReads += 1; await route.fulfill({ status: 403, json: { success: false } }); });
+    await gotoReady(page, `${BASE}/hub/training/academy`);
+    const limitsCard = page.locator('[data-academy-play-limits-card]');
+    await expect(limitsCard.getByRole('heading', { name: 'Before Your First Seat: Play Within Your Limits' })).toBeVisible({ timeout: 30000 });
+    await expect(limitsCard.getByRole('link', { name: 'Set My Limits', exact: true })).toHaveAttribute('href', '/hub/poker-academy/play-within-your-limits');
+    // The seat and the first-week plan wait for saved limits.
+    await expect(page.locator('[data-academy-first-seat]')).toHaveCount(0);
+    await expect(page.locator('[data-academy-first-week]')).toHaveCount(0);
+    expect(firstWeekReads).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+
+  test('Play Within Your Limits: five pages, then a time limit and a stop-loss are saved after the tilt check', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    const saves: any[] = [];
+    let stored: { sessionMinutes: number; stopLossBuyins: number; savedAt: string } | null = null;
+    await page.route('**/api/training/academy/play-limits', async (route) => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON();
+        saves.push(body);
+        stored = { sessionMinutes: body.sessionMinutes, stopLossBuyins: body.stopLossBuyins, savedAt: '2026-12-11T18:00:00Z' };
+      }
+      await route.fulfill({ status: 200, json: { success: true, limits: stored } });
+    });
+    await gotoReady(page, `${BASE}/hub/poker-academy/play-within-your-limits`);
+    const lesson = page.locator('[data-academy-play-limits]');
+    await expect(lesson.locator('[data-limits-page]')).toHaveCount(5);
+    for (const heading of ['Why Limits Come First', 'Your Bankroll Limit', 'A Time Limit and a Loss Limit', 'Recognising Tilt', 'When to Stop']) {
+      // The Academy shows headings in Title Case, so the match ignores case.
+      await expect(lesson.getByRole('heading', { name: new RegExp('^' + heading + '$', 'i') })).toBeVisible();
+    }
+    await expect(lesson.getByRole('button', { name: 'Listen', exact: true })).toHaveCount(5);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/limits-393.png', fullPage: true });
+
+    const save = lesson.getByRole('button', { name: 'Save My Limits', exact: true });
+    await lesson.getByRole('button', { name: '45 Min', exact: true }).click();
+    await lesson.getByRole('button', { name: '1 Buy-In', exact: true }).click();
+    // The tilt question comes first, and a wrong answer is explained, never saved.
+    await save.click();
+    await expect(lesson.getByRole('alert')).toContainText('Answer The Tilt Question First.');
+    await lesson.getByRole('radio', { name: 'Raise to win the pot back quickly' }).check();
+    await save.click();
+    await expect(lesson.getByRole('alert')).toContainText(/Not Quite\./);
+    expect(saves).toEqual([]);
+    await lesson.getByRole('radio', { name: 'Take a break before the next decision' }).check();
+    await save.click();
+    const done = lesson.locator('[data-limits-saved]');
+    await expect(done.getByRole('heading', { name: 'Your Limits: 45 Minutes · 1 Buy-In' })).toBeVisible();
+    await expect(done.getByRole('link', { name: 'Go To My First Seat', exact: true })).toHaveAttribute('href', '/hub/poker-academy');
+    expect(saves).toEqual([{ sessionMinutes: 45, stopLossBuyins: 1, tiltAnswer: 'pause' }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+  });
+
+  test('a graduate with saved limits sees Take Your First Seat first, then the First Week plan and coaching', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    await graduateProgress(page, { sessionMinutes: 60, stopLossBuyins: 2 });
+    const completions: any[] = [];
+    await page.route('**/api/training/academy/first-week*', async (route) => {
+      const request = route.request();
+      if (new URL(request.url()).searchParams.get('part') === 'coaching') {
+        // No Club Arena hands yet: the coach says so, it never errors.
+        return route.fulfill({ status: 200, json: { success: true, coaching: { status: 'not_enough_hands', handsAnalyzed: 0, minHands: 20, windowDays: 14 } } });
+      }
+      if (request.method() === 'POST') {
+        completions.push(request.postDataJSON());
+        return route.fulfill({ status: 200, json: firstWeekPlan(1, { completion: {
+          day: 1, title: 'Sit Down With A Plan', handCorrect: true, correctOptionId: 'a',
+          explanation: 'The Stop-Loss Is The Limit You Set Before The Session. You Reached It, So The Session Ends Now.',
+          reward: { diamondsAwarded: 5, awardReason: 'ok', milestoneKey: 'academy_first_week_day:day-1' },
+        } }) });
+      }
+      return route.fulfill({ status: 200, json: firstWeekPlan(0) });
     });
     await gotoReady(page, `${BASE}/hub/training/academy`);
     const card = page.locator('[data-academy-first-seat]');
     await expect(card.getByRole('heading', { name: 'Take Your First Seat' })).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('[data-academy-play-limits-card]')).toHaveCount(0);
     const seat = card.getByRole('link', { name: 'Take My Seat', exact: true });
     await expect(seat).toHaveAttribute('href', /^\/hub\/club-arena\/clubs\/kings-club\?academy=first20&track=/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await expect(card.locator('[data-first-seat-limits]')).toContainText('Your Limits: 60 Minutes · 2 Buy-Ins');
     if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-seat.png' });
+
+    const plan = page.locator('[data-academy-first-week]');
+    await expect(plan.getByRole('heading', { name: 'First Week At The Tables' })).toBeVisible({ timeout: 30000 });
+    await expect(plan.getByRole('list', { name: 'Your Seven Days' }).getByRole('listitem')).toHaveCount(7);
+    await expect(plan.getByText('0 Of 7 Days Done')).toBeVisible();
+    await expect(plan.locator('[data-first-week-coaching="not_enough_hands"]')).toContainText("Play At Least 20 Hold'em Hands At Club Arena");
+    const complete = plan.getByRole('button', { name: 'Complete Day 1', exact: true });
+    await expect(complete).toBeDisabled();
+    await plan.getByRole('radio', { name: 'End the session and review a few hands later' }).check();
+    await plan.getByRole('checkbox', { name: 'I Did Today’s Goal' }).check();
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-week-393.png', fullPage: true });
+    await complete.click();
+    const result = plan.locator('[data-first-week-completion="1"]');
+    await expect(result).toContainText('Day 1 Done: Sit Down With A Plan');
+    await expect(result).toContainText('+5 Diamonds.');
+    await expect(plan.getByText('1 Of 7 Days Done')).toBeVisible();
+    await expect(plan.getByRole('button', { name: /Complete Day/ })).toHaveCount(0);
+    expect(completions).toEqual([{ day: 1, selectedOptionId: 'a', goalDone: true }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
   });
 
   test('Felt Lab teaches a first hand, deals only visible cards and preserves all practice levels', async ({ page }) => {
@@ -969,7 +1085,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await practiceMenu.getByRole('button', { name: 'Close Course Menu' }).click();
     await nextPage(page).click();
     await reader.getByRole('button', { name: 'The dealer puts out one more shared card.' }).click();
-    await expect(reader.getByRole('status')).toContainText(/Let’s look at the answer/i);
+    // A wrong pick explains why that choice is wrong (choiceWhy/*.mjs), not the answer.
+    await expect(reader.getByRole('status')).toContainText(/Not quite\. Here is why/i);
+    await expect(reader.getByRole('status')).toContainText(/No more cards are dealt once everyone else has folded/i);
     await expect(page).toHaveURL(/lesson=lesson-1-1-2/);
     await reader.getByRole('button', { name: /You collect the pot immediately/i }).click();
     await expect(reader.getByRole('status')).toContainText(/That’s right/i);

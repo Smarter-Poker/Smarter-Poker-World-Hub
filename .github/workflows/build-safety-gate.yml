@@ -327,6 +327,7 @@ jobs:
           __tests__/payout-owner-notifications-and-notice-board.law.test.mjs
           __tests__/messenger-send-reliability.test.mjs
           __tests__/message-push-delivery.test.mjs
+          __tests__/push-digest-names-the-players.test.mjs
           __tests__/push-delivery-proofs.test.mjs
           __tests__/push-delivery-receipt-route.test.mjs
           __tests__/messenger-send-operation.test.mjs
@@ -343,7 +344,9 @@ jobs:
           __tests__/messenger-organization.test.mjs
           __tests__/messenger-display-name.test.mjs
           __tests__/messenger-alert-preferences.test.mjs
+          __tests__/join-notice-actions.test.mjs
           __tests__/notifications-completion.test.mjs
+          __tests__/realtime-notifications-and-unread-badge.test.mjs
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
           __tests__/messenger-statements.test.mjs
