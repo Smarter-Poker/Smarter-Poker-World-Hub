@@ -40,6 +40,7 @@ async function loadHandler(rows) {
       getServerUserWithFallback: async () => ({ user: { id: USER_ID }, error: null }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => client },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => typeof value === 'string' ? value : '',

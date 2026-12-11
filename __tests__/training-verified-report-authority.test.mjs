@@ -73,6 +73,7 @@ function loadReportModule(client = {}) {
       getServerUserWithFallback: async () => ({ user: { id: 'user-1' }, error: null }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => client },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value, max) => String(value || '').slice(0, max),

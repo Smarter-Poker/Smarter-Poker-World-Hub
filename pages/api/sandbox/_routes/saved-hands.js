@@ -8,6 +8,7 @@ import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { persistenceFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
 import { checkSandboxAccess } from '../../../../src/lib/personal-assistant/contextAuthority';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
               });
           }
 
-          const { data, error } = await supabase
+          const { data, error } = await callerSupabase(req)
               .from('sandbox_saved_hands')
               .select('*')
               .eq('user_id', userId)

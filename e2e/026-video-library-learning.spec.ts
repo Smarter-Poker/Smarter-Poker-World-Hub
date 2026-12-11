@@ -12,6 +12,19 @@ addEventListener('message', event => { try { const message = typeof event.data =
 </script>`;
 
 async function fixtures(page: Page) {
+    // The page's own 'load' event for the provider iframe is dispatched in the
+    // parent separately from the frame's document load that Playwright waits
+    // for (a cross-origin frame is out of process). When it lands after the
+    // first provider message, PauseQuiz and WatchPlaybackTools reset their
+    // ready state and the quiz button stays disabled. Record each iframe load
+    // the page itself has seen, so provider() can wait for the fact.
+    await page.addInitScript(() => {
+        const seen = new WeakSet<Element>();
+        (window as any).__providerFrameLoaded = (element: Element) => seen.has(element);
+        document.addEventListener('load', event => {
+            if (event.target instanceof HTMLIFrameElement) seen.add(event.target);
+        }, true);
+    });
     await page.route('https://www.youtube-nocookie.com/embed/**', route => route.fulfill({ contentType: 'text/html', body: PROVIDER_DOCUMENT }));
     await page.route('**/api/video-library/catalog**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: [VIDEO], pagination: { total: 1, hasMore: false } }) }));
     await page.route('**/api/video-library/live**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: [], checkedAt: new Date().toISOString(), unavailableChannels: 0 }) }));
@@ -24,6 +37,9 @@ async function provider(page: Page): Promise<Frame> {
     if (!frame) throw new Error('Actual Mounted Provider Frame Missing');
     await frame.waitForLoadState('load');
     await frame.waitForFunction(() => Boolean((window as any).contract));
+    await expect.poll(() => page.locator('iframe[src*="youtube-nocookie.com/embed/"]').evaluate(element => Boolean((window as any).__providerFrameLoaded?.(element))), {
+        message: 'the page dispatched its own load event for the provider iframe',
+    }).toBe(true);
     return frame;
 }
 
@@ -43,12 +59,28 @@ async function geometry(page: Page) {
     await expect(page.locator('header').first()).toBeVisible();
 }
 
-async function ready(frame: Frame, position = 10, stateEvent = true) {
-    await emit(frame, 'infoDelivery', { currentTime: position, duration: 70, playerState: 1 });
-    if (stateEvent) await emit(frame, 'onStateChange', 1);
+// A real provider streams infoDelivery for as long as it plays, so a message
+// that reaches the page before hydration attaches its listeners is simply
+// superseded by the next one. The isolated provider emits only when told to,
+// so keep reporting the same playing position until the page shows it has
+// heard it (the quiz and the seek slider are both enabled) instead of
+// emitting once and assuming. Re-sending an identical playing state is
+// idempotent for both listeners.
+async function ready(page: Page, frame: Frame, position = 10, stateEvent = true) {
+    const quizButton = page.getByRole('region', { name: 'What Would You Do?', exact: true }).getByRole('button', { name: 'What Would You Do?', exact: true });
+    const slider = page.getByRole('region', { name: 'Playback Tools', exact: true }).getByRole('slider', { name: 'Seek Video' });
+    await expect(async () => {
+        await emit(frame, 'infoDelivery', { currentTime: position, duration: 70, playerState: 1 });
+        if (stateEvent) await emit(frame, 'onStateChange', 1);
+        await expect(quizButton).toBeEnabled({ timeout: 1_000 });
+        await expect(slider).toBeEnabled({ timeout: 1_000 });
+    }, 'the page received the provider playing state').toPass({ timeout: 15_000 });
 }
 async function nativeClick(button: Locator) {
     await expect(button).toBeVisible();
+    // A click on a disabled control waits for the whole test timeout and then
+    // reports only "Test timeout of 30000ms exceeded". Name the cause instead.
+    await expect(button).toBeEnabled();
     await expect.poll(() => button.evaluate(element => {
         element.scrollIntoView({ block: 'end', inline: 'nearest' });
         const footer = document.querySelector('[aria-label="Video Library Footer" i]');
@@ -103,7 +135,7 @@ test.describe('Phase 7 Poker Learning', () => {
         await page.goto('/hub/video-library', { waitUntil: 'commit' });
         await page.getByRole('link', { name: `Play ${TITLE}`, exact: true }).first().click();
         const frame = await provider(page);
-        await ready(frame, 10, false);
+        await ready(page, frame, 10, false);
         await chooseAndContinue(page, frame, true);
         await geometry(page);
     });
@@ -120,7 +152,7 @@ test.describe('Phase 7 Poker Learning', () => {
         await expect(page.locator('.vl-play-facade')).toHaveCount(0);
         const frame = await provider(page);
         expect(await commands(frame, 'playVideo')).toBe(0);
-        await ready(frame);
+        await ready(page, frame);
         const quiz = page.getByRole('region', { name: 'What Would You Do?', exact: true });
         await expect(quiz.getByRole('checkbox', { name: 'Pause At Hand Markers' })).toBeVisible();
         const beforePause = await commands(frame, 'pauseVideo');
@@ -171,8 +203,15 @@ test.describe('Phase 7 Poker Learning', () => {
         await expect(page.getByText('Unrelated River Decision', { exact: true })).toHaveCount(0);
         // The page explanation lives behind the mast's chrome "?" (src/lib/videoLibraryHelpSteps.mjs).
         await expect(page.getByText(/Videos Whose Published Titles Or Tags Name This Player/)).toHaveCount(0);
-        await page.getByRole('button', { name: 'Page Help', exact: true }).click();
-        await expect(page.getByText('Videos Whose Published Titles Or Tags Name This Player. A Mention Does Not Establish Participation Or Results.', { exact: true })).toBeVisible();
+        // The player page may have been reached by a full load started before
+        // the previous page hydrated, and a click before React binds the "?"
+        // does nothing. Click until the explanation opens, never twice once it has.
+        const help = page.getByRole('button', { name: 'Page Help', exact: true });
+        const explanation = page.getByText('Videos Whose Published Titles Or Tags Name This Player. A Mention Does Not Establish Participation Or Results.', { exact: true });
+        await expect(async () => {
+            if (!(await explanation.isVisible())) await help.click({ timeout: 2_000 });
+            await expect(explanation).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 15_000 });
         await page.keyboard.press('Escape');
         await expect(page.getByText(/Videos Whose Published Titles Or Tags Name This Player/)).toHaveCount(0);
         const link = page.getByRole('link', { name: `Watch ${TITLE}`, exact: true });

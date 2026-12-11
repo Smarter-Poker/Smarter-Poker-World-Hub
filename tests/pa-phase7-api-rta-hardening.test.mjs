@@ -1285,6 +1285,8 @@ test('[P2-1 & P2-14] stats.js wires computeAggressionFactor into stats.aggressio
       getServerUserWithFallback: async () => ({ user: { id: 'u-stats-p7' }, error: null, status: 200 }),
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+    // Caller-owned reads go through callerSupabase; _setSupabaseForTesting covers both.
+    '../../../src/lib/server/callerSupabase': { callerSupabase: () => { throw new Error('the test seam serves caller reads'); } },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
     '../../../src/lib/personal-assistant/leakStats': {
