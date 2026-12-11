@@ -16,6 +16,7 @@ import { mayDeliverNotification, isRoutedToProductionAlerts } from '../notificat
 import { isPushConfigured } from './web-push';
 import { isFcmConfigured } from './fcm';
 import { sendPush, SUBSCRIPTION_COLUMNS } from './send-push';
+import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from './device-receipt';
 
 /**
  * Consecutive transient failures before an endpoint is retired. Permanent
@@ -70,11 +71,21 @@ export async function deliverPushNow(supabase, userId, payload, opts = {}) {
 
     const nowIso = new Date().toISOString();
 
+    // DEVICE RECEIPT on the immediate path too (2026-12-11). A message push and
+    // an inline enqueue send their claimed outbox row from here, not from the
+    // dispatcher, so without this a message or join notice never carried a
+    // receipt however long the allowlist. Same rule as the dispatcher: only an
+    // allowlisted event with its own outbox id; a mint failure sends unchanged.
+    const event = payload?.data?.event || payload?.event;
+    const outboxId = payload?.data?.outboxId;
+    const receiptRow = isReceiptEvent(event) && typeof outboxId === 'string' ? { id: outboxId, event } : null;
+
     // Fan out in parallel. A slow FCM endpoint must not delay an Apple one.
     await Promise.all(
         subs.map(async (sub) => {
             result.attempted += 1;
-            const res = await sendPush(sub, payload, opts);
+            const token = receiptRow ? await mintDeviceReceipt(supabase, receiptRow, sub) : null;
+            const res = await sendPush(sub, withDeviceReceipt(payload, outboxId, token), opts);
 
             if (res.ok) {
                 result.accepted += 1;

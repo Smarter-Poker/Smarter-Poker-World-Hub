@@ -19,14 +19,22 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
-// Reliability escalations, overdue/pre-breach payout alerts, and Notice Board
-// staff mentions carry cryptographic per-device receipts; fn_mint_push_receipt
-// enforces the same allowlist in Postgres.
-const RECEIPT_EXACT_EVENTS = new Set([
+// Reliability escalations, overdue/pre-breach payout alerts, Notice Board
+// staff mentions and (2026-12-11) club join notices, messages, chip requests,
+// seat offers and invoice reminders carry cryptographic per-device
+// receipts, so the service worker's showNotification acknowledgement records
+// display for them. fn_mint_push_receipt enforces the same allowlist in
+// Postgres (Club Arena migration 20261211142617); the two lists must match.
+export const RECEIPT_EXACT_EVENTS = new Set([
     'cashout_overdue',
     'cashout_prebreach_warning',
     'notice_board_mention',
     'notice_board_reply',
+    'club_invite_joined',
+    'new_message',
+    'chip_request',
+    'waitlist_seat_open',
+    'invoice_reminder',
 ]);
 export const isReceiptEvent = (event) => typeof event === 'string' && (event.startsWith('reliability_') || RECEIPT_EXACT_EVENTS.has(event));
 

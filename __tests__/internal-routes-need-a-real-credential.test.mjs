@@ -65,7 +65,6 @@ async function loadHealth(counters) {
           };
         },
       },
-      '../../../src/lib/commander/twilio': { isTwilioConfigured: () => false },
       '../../../src/lib/commander/pushNotifications': { getOneSignalStatus: () => ({ configured: false }) },
       '../../../src/lib/emailTemplates': { getEmailStatus: () => ({ configured: false }) },
       '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
