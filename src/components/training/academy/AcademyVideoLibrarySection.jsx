@@ -5,6 +5,7 @@ import { Check, ChevronRight, Play, Video } from 'lucide-react';
 import { ALL_LESSONS } from '../../../content/academy/curriculum';
 import lessonVideoClips from '../../../content/academy/lessonVideos.json';
 import { withClipLessonIds } from '../../../content/academy/lessonVideoLessons.mjs';
+import { clipHasSpanishCaptions } from '../../../content/academy/englishOnlyClips.mjs';
 import bonusVideos from '../../../content/academy/academyBonusVideos.json';
 import {
   TOTAL_ACADEMY_VIDEOS,
@@ -47,6 +48,10 @@ function AcademyClipPlayer({ clip }) {
   }, [clip.slug]);
 
   useEffect(() => {
+    if (!clipHasSpanishCaptions(clip.slug)) setCaptionLang('en');
+  }, [clip.slug]);
+
+  useEffect(() => {
     if (captionLang !== 'es' || esEntry) return undefined;
     let cancelled = false;
     loadSpanishCaptionEntry(clip.slug).then((entry) => {
@@ -82,7 +87,9 @@ function AcademyClipPlayer({ clip }) {
       ? esEntry.transcriptEs
       : clip.transcript;
 
-  const staticEsVttUrl = getClipAssetUrl(clip.slug, 'es.vtt');
+  // A re-made clip has English captions only (englishOnlyClips.mjs): never request an out-of-date Spanish track.
+  const spanishReady = clipHasSpanishCaptions(clip.slug);
+  const staticEsVttUrl = spanishReady ? getClipAssetUrl(clip.slug, 'es.vtt') : enVttUrl;
   const activeTrackSrc = captionLang === 'es' ? staticEsVttUrl : enVttUrl;
   const activeTrackLang = captionLang === 'es' ? 'es' : 'en';
   const activeTrackLabel = activeTrackLang === 'es' ? 'Español' : 'English';
@@ -155,15 +162,16 @@ function AcademyClipPlayer({ clip }) {
             </select>
           </label>
 
-          <button
-            type="button"
-            className="sd-button"
-            aria-pressed={captionLang === 'es'}
-            onClick={() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))}
-
-          >
-            {captionLang === 'es' ? 'Español Active (Switch To English)' : 'English / Español'}
-          </button>
+          {spanishReady && (
+            <button
+              type="button"
+              className="sd-button"
+              aria-pressed={captionLang === 'es'}
+              onClick={() => setCaptionLang((prev) => (prev === 'en' ? 'es' : 'en'))}
+            >
+              {captionLang === 'es' ? 'Español Active (Switch To English)' : 'English / Español'}
+            </button>
+          )}
         </div>
       )}
 

@@ -256,6 +256,29 @@ None of these can be fixed by editing text: the captions are the recorded narrat
 
 When a clip is re-rendered, remove its lessons from `AWAITING_RERENDER` in `__tests__/academy-video-matches-page.law.test.mjs`; that test fails until the list equals the real gaps.
 
+## Re-made (2026-12-10, same day)
+
+All fourteen items were re-made from scripts in `scripts/academy-video/course1ClipScripts.mjs`, each teaching what its page teaches with only words its first lesson has taught. The Remotion project is not available, so the clips are drawn by `scripts/academy-video/renderCourse1Clips.mjs` (SVG frames with real card art and seat avatars, rsvg-convert, ffmpeg H.264/AAC with faststart), narrated by `narrateCourse1Clips.py` (Kokoro-82M, voice af_heart, the reader voice's pinned revision) and recorded and rendered on a GitHub runner by `.github/workflows/academy-course1-clips.yml`, which commits the finished files to the pull request. Burned-in headers are generated from the lessons each clip plays in.
+
+| Item | Clip | Plays in | Now teaches |
+| --- | --- | --- | --- |
+| R1 | `your-turn` | 1.1.5, 1.3.3, 3.3.3 | Check or bet when nobody has bet; fold, call or raise facing a bet; the posted big blind counts toward the call; the minimum re-raise (labelled as a later lesson). Heads-up order removed. |
+| R2 | `poker-formats-and-goals` | 1.3.5 | Cash game: same blinds, leave between hands; tournament: blinds rise, prizes by finishing place, chips cannot be cashed. Deck scene removed. |
+| R3 | `six-max-positions` | 1.4.1 to 1.4.5 | Seat names from the button, action order before and after the flop, acting last, five players behind under the gun. |
+| R4 | `etiquette-and-floor-safety` | 2.3.1, 2.3.3 to 2.3.5, 2.4.3, 2.4.4 | Adds the online scene: highlighted seat, amount to call, time bank. |
+| R5 | `flop-textures-and-range-advantage` | 4.1.1 to 4.1.5 | Adds paired flops (full houses possible) and three cards of one suit. |
+| R6 | `value-betting-pot-control-and-raises` | 4.2.1, 4.3.2 to 4.3.5 | Header fixed; same lessons, re-recorded. |
+| R7 | `continuation-betting-and-multiway` | 4.2.2 to 4.2.5, 4.3.1 | Header and baked title fixed; opens on whether to bet again (4.3.1). |
+| R8 | `semi-bluffs-blockers-and-river-reads` | 4.4.1 to 4.4.5 | Adds the turn card scene: a third club makes a flush possible. |
+| R9 | `tilt-reset-and-session-ritual` | 5.3.4, 5.3.5 | Complete first sentence; stop-loss and time limit; one focus before and one hand written down after. |
+| R10 | foundation `best-five` | 1.1.1 page 5 | No hand names: both private sevens help; the five shared cards are already your best five. |
+| R11 | foundation `pair` | 1.1.1 page 6 | Ends "The king, six and two fill the other three spots" (no "kickers"). |
+| R12 | `lab-demo-floor-director-ruling-quiz` | floor-ruling lab | "In most rooms" one silent oversized chip is a call; with no bet it is a bet of its value. |
+| R13 | `omaha-two-cards` | plo-variant-trap lab | Header "Graduate Bonus · PLO Trap Lab"; no lesson number. |
+| R14 | `academy-welcome-zero-to-hero` | library | No promise of winning; no lab count; "no course can promise profit". |
+
+The re-made clips carry English captions only (owner: no Spanish work now). Their old Spanish tracks and transcripts were removed and `src/content/academy/englishOnlyClips.mjs` keeps every player, offline download, SEO entry and the video library from asking for one. They also have a new cache revision (`?v=20261210`, `videoEdition.mjs`). `AWAITING_RERENDER` is empty. `__tests__/academy-course1-clips.test.mjs` pins the scripts, the English-only list, and for every published clip that the transcript equals the captions and the stated seconds equal the MP4 length.
+
 ## What the law test pins
 
 `__tests__/academy-video-matches-page.law.test.mjs`:

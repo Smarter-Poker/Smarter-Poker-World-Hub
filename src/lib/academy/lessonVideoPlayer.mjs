@@ -17,6 +17,9 @@
  * ===========================================================================
  */
 
+import { foundationHasSpanishCaptions } from '../../content/academy/englishOnlyClips.mjs';
+import { foundationMediaFilename } from '../../content/academy/videoEdition.mjs';
+
 /** Same-origin folders that hold Academy lesson media. */
 export const ACADEMY_MEDIA_PREFIXES = Object.freeze(['/academy/foundations/', '/academy/clips/', '/academy/course2/']);
 
@@ -234,12 +237,13 @@ export function mediaTitle(media, courseLang) {
 /** A foundation card clip (public/academy/foundations) as a player descriptor. */
 export function foundationClipMedia(videoId, title) {
   if (typeof videoId !== 'string' || !/^[a-z0-9-]{1,64}$/.test(videoId)) return null;
-  const base = '/academy/foundations/' + videoId;
+  const file = (ext) => '/academy/foundations/' + foundationMediaFilename(videoId, ext);
   return {
     id: 'foundation:' + videoId,
     kind: 'foundation',
     title: title || '',
-    src: base + '.mp4',
-    captions: { en: base + '.vtt', es: base + '.es.vtt' },
+    src: file('mp4'),
+    // A re-made card clip has English captions only (englishOnlyClips.mjs).
+    captions: foundationHasSpanishCaptions(videoId) ? { en: file('vtt'), es: file('es.vtt') } : { en: file('vtt') },
   };
 }
