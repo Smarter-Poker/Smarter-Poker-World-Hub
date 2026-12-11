@@ -1,15 +1,11 @@
 # 2026-12-10 W3-C: security follow-ups (World Hub)
 
-## script-src: ready to enforce (the move is a separate stacked PR)
+## script-src is enforced
 
-This PR removes every inline handler and lists every inline script by hash, so
 `script-src` (hashes plus listed hosts, no `'unsafe-inline'`, no
-`'unsafe-eval'`) and `script-src-attr 'none'` can move to the enforced header.
-The move itself is its own stacked PR because, with it, the footer workflow's
-"Verify Stable Admin tab and nested navigation" step
-(`e2e/025-horses-console-phase9.spec.ts`) failed at 53747167 and 2395f74a and
-passed on #3893 without it; the job log (not readable without a GitHub login)
-names the error. Checked for the move:
+`'unsafe-eval'`) and `script-src-attr 'none'` moved from the report-only
+policy to the enforced `Content-Security-Policy` header. Built on #3893 (the
+hash list). Checked before moving:
 
 - Inline handlers removed: Poker Near Me markers/dossiers
   (`mapPresentation.js`, now `data-pnm-fallback` plus one capture-phase
