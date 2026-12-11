@@ -116,7 +116,7 @@ test('a player with no enrollment is never selected, even with due cards', () =>
 
 test('a player who has been away longer than a week is not chased', () => {
   const out = select({
-    enrollments: [enrollment(1, { last_activity_date: '2026-11-20', streak_days: 0 }), enrollment(2, { last_activity_date: null })],
+    enrollments: [enrollment(1, { last_activity_date: '2026-11-18', streak_days: 0 }), enrollment(2, { last_activity_date: null })],
     dueRows: [dueCard(1), dueCard(2)],
     subscribedUserIds: subscribed(1, 2),
   });
@@ -509,4 +509,43 @@ test('no new scheduled trigger: no Academy cron route, vercel.json and the dispa
   const dispatcher = read('scripts/openclaw-cron-dispatcher.py');
   assert.doesNotMatch(dispatcher, /academy/i, 'no Academy entry in the dispatcher');
   assert.match(dispatcher, /\('\/api\/cron\/signup-welcome-back',\s+dict\(minute=17\)\)/, 'the host job still fires hourly at minute 17');
+});
+
+test('a learner who stopped partway is nudged back on days 3, 7 and 14 away, and on no other day', async () => {
+  const { RESUME_NUDGE_DAYS, buildResumeMessage } = await import('../src/lib/academy/retentionReminders.mjs');
+  assert.deepEqual([...RESUME_NUDGE_DAYS], [3, 7, 14]);
+  // NOW is 2026-12-04 on the Academy calendar.
+  const away = { 2: '2026-12-02', 3: '2026-12-01', 5: '2026-11-29', 7: '2026-11-27', 14: '2026-11-20', 20: '2026-11-14' };
+  const ids = Object.keys(away).map(Number);
+  const out = select({
+    enrollments: ids.map((d) => enrollment(d, { last_activity_date: away[d], streak_days: 0, current_phase: 2 })),
+    dueRows: [],
+    subscribedUserIds: subscribed(...ids),
+  });
+  const nudged = out.reminders.map((r) => r.userId).sort();
+  assert.deepEqual(nudged, [3, 7, 14].map((d) => enrollment(d).user_id).sort());
+  for (const r of out.reminders) {
+    assert.equal(r.kind, 'resume');
+    assert.equal(r.title, 'Pick Up Where You Left Off');
+    assert.equal(r.body, 'You are partway through Chapter 2. Your next lesson takes about five minutes.');
+    assert.match(r.url, /^\/hub\/training\/academy\/phase-2\//, 'it opens the learner\'s own chapter');
+  }
+  assert.doesNotMatch(buildResumeMessage({ chapter: 9 }).body, /Chapter 9/);
+});
+
+test('a resume nudge never outranks a due review or a streak, and graduates are never nudged', () => {
+  const out = select({
+    enrollments: [
+      enrollment(1, { last_activity_date: '2026-12-01', streak_days: 0, current_phase: 1 }),
+      enrollment(2, { last_activity_date: '2026-12-02', streak_days: 0, current_phase: 1 }),
+      enrollment(3, { last_activity_date: '2026-11-27', streak_days: 0, current_phase: 3, graduated_at: '2026-11-28T00:00:00Z' }),
+    ],
+    dueRows: [dueCard(2)],
+    subscribedUserIds: subscribed(1, 2, 3),
+    cap: 1,
+  });
+  assert.equal(out.reminders.length, 1);
+  assert.equal(out.reminders[0].kind, 'review');
+  assert.equal(out.deferred, 1);
+  assert.equal(out.skipped.graduated, 1);
 });

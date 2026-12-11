@@ -1,0 +1,128 @@
+name: Poker Academy Nightly Live Check
+
+# Every night, walks the live Poker Academy on smarter.poker as the isolated
+# qualification learner (scripts/ci/academy-qa-learner.mjs, never a person or
+# the owner's account): the sample hand, the course home, lessons, an activity,
+# a quiz and the learner's own reward ledger, at phone and desktop widths
+# (scripts/ci/academy-browser-live.mjs through scripts/ci/academy-nightly-live.mjs).
+#
+# It checks whatever production is serving at that moment (read from
+# https://smarter.poker/api/health), so a regression that slipped past the pull
+# request gates, a provider outage or a broken recording shows up by morning.
+#
+# A failure opens (or comments on) one GitHub issue labelled academy-nightly,
+# which notifies the repository's watchers; the next passing run closes it.
+# It never deploys, retries, repairs or certifies a release.
+#
+# Why GitHub Actions and not Open Claw (CLAUDE.md 11.4): it drives a real
+# browser with Playwright against production and files GitHub issues, which is
+# CI-side work with no application logic, like publish-watchdog.
+
+on:
+  schedule:
+    - cron: '17 9 * * *'   # 03:17 Central (standard time), outside the release freeze's busy hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: academy-nightly-live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Walk The Live Academy As The Test Learner
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: Production
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Resolve what production is serving
+        id: serving
+        run: |
+          health=$(curl -fsS --retry 3 --max-time 20 https://smarter.poker/api/health)
+          sha=$(echo "$health" | jq -er '.commitSha')
+          host=$(echo "$health" | jq -er '.deploymentUrl')
+          echo "$sha" | grep -Eq '^[a-f0-9]{40}$'
+          echo "$host" | grep -Eq '^[a-z0-9-]+\.vercel\.app$'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "url=https://$host" >> "$GITHUB_OUTPUT"
+          echo "Serving $sha from $host"
+
+      - name: Require the test learner
+        env:
+          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
+        run: |
+          if [ -z "$ACADEMY_QA_PASSWORD" ]; then
+            echo "::error::The isolated Academy test learner is not set up (no ACADEMY_QA_PASSWORD secret). See the SETUP section of scripts/ci/academy-qa-learner.mjs."
+            exit 1
+          fi
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Walk the live Academy
+        timeout-minutes: 40
+        env:
+          # The verifier confirms the deployment really serves this revision.
+          SERVING_SHA: ${{ steps.serving.outputs.sha }}
+          DEPLOYMENT_URL: ${{ steps.serving.outputs.url }}
+          ACADEMY_QA_PASSWORD: ${{ secrets.ACADEMY_QA_PASSWORD }}
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PUBLIC_EVIDENCE: ${{ runner.temp }}/academy-nightly/evidence.json
+        run: |
+          mkdir -p "$(dirname "$PUBLIC_EVIDENCE")"
+          node scripts/ci/academy-nightly-live.mjs
+
+      - name: Keep the evidence, never sessions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-nightly-${{ github.run_id }}
+          path: ${{ runner.temp }}/academy-nightly/evidence.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Raise or update the Academy alert
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SERVING: ${{ steps.serving.outputs.sha }}
+        run: |
+          gh label create academy-nightly --color B60205 --description "Poker Academy nightly live check is failing" 2>/dev/null || true
+          open=$(gh issue list --label academy-nightly --state open --json number --jq '.[0].number // empty')
+          body="The nightly live Academy check failed against production revision ${SERVING:-unknown}. Run: $RUN_URL"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "Poker Academy nightly live check is failing" --label academy-nightly --body "$body"
+          fi
+
+      - name: Close the Academy alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label academy-nightly --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The live Academy check passes again: $RUN_URL"
+          done

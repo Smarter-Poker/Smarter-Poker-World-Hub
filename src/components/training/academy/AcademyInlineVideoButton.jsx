@@ -77,7 +77,7 @@ export default function AcademyInlineVideoButton({
   const defaultLabel =
     typeof slug === 'string' && slug.startsWith('phase-')
       ? 'Watch Phase Intro'
-      : 'Watch Club Arena Demo';
+      : 'Watch The Video';
   const buttonLabel = label || defaultLabel;
 
   const mp4Url = getClipAssetUrl(clip.slug, 'mp4');
@@ -130,7 +130,7 @@ export default function AcademyInlineVideoButton({
             gap: 8,
           }}
         >
-          <span>{isOpen ? 'Hide Club Arena Demo' : buttonLabel}</span>
+          <span>{isOpen ? 'Hide Video' : buttonLabel}</span>
           <span style={{ fontSize: 12, fontWeight: 700, color: '#CBD5E1' }}>({clip.seconds}s)</span>
         </button>
 
