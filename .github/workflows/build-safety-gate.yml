@@ -145,6 +145,9 @@ jobs:
       - name: Club agent private data boundaries
         run: node --test __tests__/club-agent-data-authorization.test.mjs
 
+      - name: Club integrity review queue is staff-only and names the verified actor
+        run: node --test __tests__/anti-cheat-integrity-review-queue.test.mjs
+
       - name: Atomic horse publication profile-lock contention
         run: node scripts/ci/test-horse-publication-profile-lock.mjs
 
