@@ -70,6 +70,18 @@ export const DEFAULT_RUN_CAP = 500;
  */
 export const REVIEW_RECENCY_DAYS = 7;
 
+/**
+ * A learner partway through the course with nothing due and no streak at risk
+ * used to hear nothing once they stopped. They get a "pick up where you left
+ * off" reminder on exactly these days away and on no others: at most three
+ * nudges per lapse, never a nightly push. Away longer than the last one, they
+ * are left alone.
+ */
+export const RESUME_NUDGE_DAYS = Object.freeze([3, 7, 14]);
+
+/** The oldest last-activity date any reminder can still act on. */
+export const REMINDER_LOOKBACK_DAYS = Math.max(REVIEW_RECENCY_DAYS, ...RESUME_NUDGE_DAYS);
+
 /** Evening send window, Academy time: first hour and last hour, inclusive. */
 export const REMINDER_WINDOW_START_HOUR = 17;
 export const REMINDER_WINDOW_END_HOUR = 21;
@@ -231,6 +243,24 @@ function recentDueSentence(recent, due) {
   return `${label} from the lessons you just finished ${recent === 1 ? 'is' : 'are'} due${more}.`;
 }
 
+/** Whole days between two YYYY-MM-DD dates on the Academy calendar. */
+export function daysBetween(fromIso, toIso) {
+  const from = Date.parse(fromIso + 'T00:00:00Z');
+  const to = Date.parse(toIso + 'T00:00:00Z');
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return NaN;
+  return Math.round((to - from) / 86400000);
+}
+
+/** Title and body for the pick-up-where-you-left-off reminder. No emoji, no dashes. */
+export function buildResumeMessage({ chapter } = {}) {
+  const n = Number(chapter);
+  const where = Number.isInteger(n) && n >= 1 && n <= 5 ? `You are partway through Chapter ${n}.` : 'You are partway through the course.';
+  return {
+    title: 'Pick Up Where You Left Off',
+    body: `${where} Your next lesson takes about five minutes.`,
+  };
+}
+
 /** Title and body for one reminder. No emoji, no dashes. */
 export function buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount = 0 }) {
   const due = wholeNumber(dueCount);
@@ -319,11 +349,17 @@ export function selectAcademyReminders({
     if (row.graduated_at) { skipped.graduated += 1; continue; }
     const last = dateOnly(row.last_activity_date);
     if (last && last >= today) { skipped.studied_today += 1; continue; }
-    if (!last || last < oldestActivity) { skipped.inactive += 1; continue; }
+    const daysAway = last ? daysBetween(last, today) : NaN;
+    const nextCourseHref = deriveCourseHrefForRow(row, userId, nextCourseHrefs);
+    // Partway through (a course to return to) and away exactly 3, 7 or 14 days.
+    const resumeDay = RESUME_NUDGE_DAYS.includes(daysAway) && isValidCourseHref(nextCourseHref);
+    const recent = Boolean(last) && last >= oldestActivity;
+    if (!recent && !resumeDay) { skipped.inactive += 1; continue; }
 
-    const streakAtRisk = streakEndsTonight(row, today);
-    const dueCount = dueCounts.get(userId) || 0;
-    if (!streakAtRisk && dueCount === 0) { skipped.nothing_due += 1; continue; }
+    const streakAtRisk = recent && streakEndsTonight(row, today);
+    const dueCount = recent ? (dueCounts.get(userId) || 0) : 0;
+    const resume = !streakAtRisk && dueCount === 0 && resumeDay;
+    if (!streakAtRisk && dueCount === 0 && !resume) { skipped.nothing_due += 1; continue; }
 
     if (reminded.has(userId)) { skipped.already_reminded += 1; continue; }
     if (!subscribed.has(userId)) { skipped.no_push_subscription += 1; continue; }
@@ -331,8 +367,7 @@ export function selectAcademyReminders({
     if (!gate.allowed) { skipped.push_not_allowed += 1; continue; }
 
     const streakDays = wholeNumber(row.streak_days);
-    const kind = streakAtRisk ? 'streak' : 'review';
-    const nextCourseHref = deriveCourseHrefForRow(row, userId, nextCourseHrefs);
+    const kind = streakAtRisk ? 'streak' : resume ? 'resume' : 'review';
     const url = resolveReminderUrl({ kind, dueCount, nextCourseHref });
     const recentDueCount = Math.min(recentCounts.get(userId) || 0, dueCount);
     const scope = recentDueCount > 0 ? scopes.get(userId) : null;
@@ -347,14 +382,16 @@ export function selectAcademyReminders({
       tag: `academy-reminder:${today}`,
       recentDueCount,
       recentCourseId: scope?.courseId || null,
-      ...buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount }),
+      ...(resume ? buildResumeMessage({ chapter: row.current_phase }) : buildReminderMessage({ streakAtRisk, streakDays, dueCount, recentDueCount })),
     });
   }
 
   // A streak that ends tonight outranks a review that can wait a day, so the
   // cap never spends its room on the less urgent reminder first.
+  // A due review outranks a return nudge, which can wait for tomorrow's run.
+  const rank = (r) => (r.streakAtRisk ? 0 : r.kind === 'review' ? 1 : 2);
   eligible.sort((a, b) => {
-    if (a.streakAtRisk !== b.streakAtRisk) return a.streakAtRisk ? -1 : 1;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
     return a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0;
   });
 
