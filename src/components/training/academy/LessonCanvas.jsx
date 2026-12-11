@@ -78,6 +78,8 @@ function lessonAudioElement(create) {
   return lessonAudio;
 }
 import { foundationClipMedia } from '../../../lib/academy/lessonVideoPlayer.mjs';
+import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
+import { createReaderTelemetry } from '../../../lib/academy/readerTelemetry.mjs';
 
 
 // Chip.tsx draws with framer-motion, and only the few lessons that show chip
@@ -510,7 +512,15 @@ export default function LessonCanvas({
   // Lesson score for the page activities: the first answer to each activity
   // counts. Kept only in this component's state for the session, never stored.
   const [activityResults, setActivityResults] = useState({ lessonId: null, order: [], right: {} });
+  // Anonymous reader telemetry for the admin Most Confusing Pages report: each
+  // page view and each page's first answer, once per lesson (readerTelemetry.mjs).
+  const readerTelemetryRef = useRef(null);
+  if (readerTelemetryRef.current?.lessonId !== lesson?.id) {
+    readerTelemetryRef.current = { lessonId: lesson?.id, recorder: createReaderTelemetry(recordAcademyFunnelEvent) };
+  }
+  const readerPageRef = useRef(1);
   const recordActivityResult = useCallback((activityId, correct) => {
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, readerPageRef.current, Boolean(correct));
     setActivityResults(current => {
       const base = current.lessonId === lesson?.id ? current : { lessonId: lesson?.id, order: [], right: {} };
       if (base.order.includes(activityId)) return base;
@@ -534,7 +544,11 @@ export default function LessonCanvas({
     ...(progressEndpoint ? { endpoint: progressEndpoint } : {}),
   });
   const { pageNumber } = progress;
+  readerPageRef.current = pageNumber;
   const visibleLessonId = lesson?.id;
+  useEffect(() => {
+    if (progress.ready && visibleLessonId) readerTelemetryRef.current?.recorder.pageViewed(visibleLessonId, pageNumber);
+  }, [visibleLessonId, pageNumber, progress.ready]);
   useEffect(() => {
     if (progress.ready && visibleLessonId) onReaderPageVisible?.(visibleLessonId, pageNumber);
   }, [visibleLessonId, pageNumber, progress.ready, onReaderPageVisible]);
@@ -1102,6 +1116,7 @@ export default function LessonCanvas({
   function handleSelectQuick(idx) {
     setSelectedQuickIdx(idx);
     const isRight = idx === lesson.quickCheck?.answerIndex;
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, pageNumber, idx === page?.question?.answerIndex);
     if (isRight) {
       trainingSounds.play('correct');
       haptic('success');
@@ -1120,6 +1135,11 @@ export default function LessonCanvas({
   const trapSaved = isBookmarked('trap');
   const takeawaySaved = isBookmarked('takeaway');
   const proTipSaved = isBookmarked('proTip');
+  function selectPracticeChoice(index) {
+    readerTelemetryRef.current?.recorder.answered(lesson?.id, pageNumber, index === page?.question?.answerIndex);
+    setPracticeChoice(index);
+  }
+
   function turnPage(number) {
     setLocalPage(number);
     onReaderPageChange?.(number);
@@ -1185,7 +1205,7 @@ export default function LessonCanvas({
         {page.question && <div className={reader.answers} role="group" aria-labelledby="academy-topic">
           {visibleOptions.map(({ label: option, id: index }) => <button key={index} type="button" data-training-raw-control="true"
             data-option-id={index} aria-pressed={index === choice} data-outcome={choice === index ? (index === answer ? 'correct' : 'retry') : undefined}
-            onClick={() => isCheck ? handleSelectQuick(index) : setPracticeChoice(index)}>
+            onClick={() => isCheck ? handleSelectQuick(index) : selectPracticeChoice(index)}>
             <span className={reader.optionText}>{renderText(option, 'option-' + index)}</span>
             {choice === index && <span className={reader.outcome} data-outcome-label="">
               {index === answer ? ui.correct : ui.notThisOne}
