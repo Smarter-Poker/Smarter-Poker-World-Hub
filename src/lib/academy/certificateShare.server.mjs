@@ -126,6 +126,7 @@ export async function loadSharedCertificate(supabase, token, { loadDetails, secr
 export function createCertificateShareHandler(deps) {
   return async function handler(req, res) {
     try {
+      deps.timing?.(res);
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Vary', 'Authorization');
       const secret = deps.secret ?? shareSecret();

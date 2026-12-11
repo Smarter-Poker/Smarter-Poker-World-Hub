@@ -12,6 +12,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
+import { withTiming } from '../../../../src/utils/trainingApiUtils';
 import { loadCertificateDetails } from '../../../../src/lib/academy/certificateDetails.server.mjs';
 import { createCertificateShareHandler } from '../../../../src/lib/academy/certificateShare.server.mjs';
 
@@ -36,5 +37,6 @@ export default function handler(req, res) {
     writeLimit: LIMITS.write,
     origin: 'https://smarter.poker',
     reportError: reportApiError,
+    timing: withTiming,
   })(req, res);
 }
