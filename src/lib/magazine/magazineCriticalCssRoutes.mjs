@@ -4,6 +4,10 @@
  * pages/_document.js can test the route on every request without loading the
  * CSS parser for any other page.
  */
+import inlineScripts from '../security/inlineScripts.js';
+
+const { MAGAZINE_FULL_CSS_LOADER_SCRIPT } = inlineScripts;
+
 export const MAGAZINE_CRITICAL_CSS_ROUTES = Object.freeze(['/hub/magazine', '/hub/magazine/[issue]']);
 
 export function isMagazineCriticalCssRoute(pathname) {
@@ -18,23 +22,13 @@ export function isMagazineCriticalCssRoute(pathname) {
  * browser fetches at low priority so it never competes with the cover photo,
  * and switches to every medium once loaded. `data-n-g` marks it as the global
  * sheet exactly as Next's link was marked.
+ *
+ * The loader script that inserts the full stylesheet(s). Its text is constant
+ * (it reads the URLs from the trimmed sheet's data-full-css attribute) so the
+ * Content-Security-Policy can name it by hash; it lives with the site's other
+ * inline scripts in src/lib/security/inlineScripts.js. The argument is
+ * ignored and kept only so existing callers read the same.
  */
-export function fullCssLoaderScript(hrefs) {
-    const list = JSON.stringify((hrefs || []).map(String)).replace(/</g, '\\u003c');
-    // The full sheet waits until the cover photo (the page's largest paint) has
-    // loaded, the page has loaded, or the reader touches the page, whichever
-    // comes first. Started any earlier, its ~180 KB shares a phone's bandwidth
-    // with the cover photo and pushes Largest Contentful Paint back.
-    return ("(function(){try{var s=document.getElementById('magazine-critical-css');if(!s)return;" + `var h=${list};` +
-        "var done=false;function go(){if(done)return;done=true;" +
-        "for(var i=h.length-1;i>=0;i--){var l=document.createElement('link');l.rel='stylesheet';l.href=h[i];" +
-        "l.media='print';l.onload=function(){this.media='all';};" +
-        "l.setAttribute('data-n-g','');s.parentNode.insertBefore(l,s.nextSibling);}}" +
-        "function soon(){if(window.requestAnimationFrame){window.requestAnimationFrame(function(){setTimeout(go,0);});}else{setTimeout(go,0);}}" +
-        "window.addEventListener('load',go);" +
-        "['pointerdown','keydown','touchstart'].forEach(function(e){window.addEventListener(e,go,{once:true,passive:true});});" +
-        "function cover(){var img=document.querySelector('img[fetchpriority=high]');if(!img){return;}" +
-        "if(img.complete){soon();}else{img.addEventListener('load',soon);img.addEventListener('error',go);}}" +
-        "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',cover);}else{cover();}" +
-        "}catch(e){}})();");
+export function fullCssLoaderScript() {
+    return MAGAZINE_FULL_CSS_LOADER_SCRIPT;
 }

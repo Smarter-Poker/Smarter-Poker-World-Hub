@@ -4,6 +4,18 @@ const {
   PUBLIC_API_CACHE, VENUES_API_CACHE, PNM_CATALOG_CACHE,
 } = require('./src/lib/pwa/apiCachePolicy');
 const { imgSrcDirective } = require('./src/lib/security/imageHosts');
+const { inlineScriptHashes } = require('./src/lib/security/inlineScripts');
+
+// The one inline script Club Arena's published HTML keeps (its prerendered
+// landing swap, which has to run before first paint). Club Arena is served on
+// this origin through the /hub/club-arena rewrite, so this policy is its
+// policy. The text is a constant in the Club Arena repo
+// (scripts/prerender-public-routes.mjs PRERENDER_LANDING_SCRIPT), and
+// tests/the-boot-check-is-a-file-not-an-inline-script.law.test.ts there pins
+// this exact hash: change both together.
+const CLUB_ARENA_INLINE_SCRIPT_HASHES = Object.freeze([
+  "'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='",
+]);
 const {
   getStorageCdnBaseUrl,
   getStorageCdnHostname,
@@ -980,6 +992,26 @@ const nextConfig = {
     const CSP_REPORT_PATH = '/api/security/csp-report';
     const reportingDirectives = `report-uri ${CSP_REPORT_PATH}`;
 
+    // NO 'unsafe-inline' AND NO 'unsafe-eval' in script-src (2026-12-10, OWASP
+    // ZAP medium). Every executable inline script this site renders is named by
+    // its sha256 instead: the ones _document renders come from
+    // src/lib/security/inlineScripts.js, which both files read, so the text and
+    // the hash cannot drift; Club Arena's one is listed at the top of this
+    // file. The production build is webpack, whose Pages Router document emits
+    // no other inline script (__NEXT_DATA__ is application/json, never run),
+    // and Next's own guide says "Neither React nor Next.js use eval in
+    // production". 'wasm-unsafe-eval' lets WebAssembly compile (the OCR and
+    // document scanners) without allowing JavaScript eval. accounts.google.com
+    // serves Google One Tap's client; us(-assets).i.posthog.com the analytics
+    // loader. Still REPORT-ONLY, like the rest of this policy, until the
+    // report-uri has shown the signed-in surfaces clean; the reports name
+    // anything missed. __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
+    const scriptSrcDirective = [
+      "script-src 'self' 'wasm-unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com https://accounts.google.com https://us.i.posthog.com https://us-assets.i.posthog.com",
+      ...inlineScriptHashes(),
+      ...CLUB_ARENA_INLINE_SCRIPT_HASHES,
+    ].join(' ');
+
     const csp = [
       "default-src 'self'",
       // Scripts: self + OneSignal SDK + Google Maps + jsDelivr + unpkg (Leaflet/jsQR)
@@ -997,7 +1029,10 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://commander.smarter.poker https://www.youtube.com https://connect.facebook.net https://www.redditstatic.com",
+      scriptSrcDirective,
+      // Inline event-handler attributes (onerror=, onclick=) are what injected
+      // markup carries. Reported here so every remaining one is named.
+      "script-src-attr 'none'",
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN
@@ -1268,6 +1303,23 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: enforcedCsp,
           },
+        ],
+      },
+      // ─── PAGES NAME THEIR OWN ORIGIN, NOT `*` (2026-12-10) ──────────────────
+      // OWASP ZAP (medium, "Cross-Domain Misconfiguration") found pages
+      // answering `Access-Control-Allow-Origin: *`. Nothing in this repo writes
+      // that on a page: it is the platform's default for static and
+      // prerendered responses. A page is read by its own origin and never by a
+      // script elsewhere, so every non-API, non-build-asset path now states
+      // this origin instead, which replaces the default. API routes keep their
+      // own answer (src/lib/cors.js allowlists the private ones; the public
+      // data endpoints that third parties read keep `*` without credentials,
+      // pinned by __tests__/cors-wildcards-are-public-and-credential-free.law.test.mjs),
+      // and /_next/* build assets are untouched.
+      {
+        source: '/((?!api/|_next/).*)',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: 'https://smarter.poker' },
         ],
       },
       // ─── CLUB ARENA CACHE POLICY (perf pass 2026-08-22) ─────────────────────

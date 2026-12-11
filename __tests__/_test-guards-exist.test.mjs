@@ -1512,6 +1512,10 @@ import './no-credential-literals-in-the-tree.law.test.mjs';
 import './no-google-api-key-literals.law.test.mjs';
 // 2026-12-10 (WH-A): deleting a page post removes only objects in the author's own folder.
 import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
+// 2026-12-10 (W2-B, ZAP mediums): script-src names inline scripts by hash, never
+// 'unsafe-inline'/'unsafe-eval'; '*' CORS only on listed public routes, none with credentials.
+import './inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs';
+import './cors-wildcards-are-public-and-credential-free.law.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
