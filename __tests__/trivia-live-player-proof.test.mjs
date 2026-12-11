@@ -11,7 +11,16 @@ const proof = read('scripts/qualification/triviaLive.mjs');
 test('the proof is manual-only and never also runs the footer contract', () => {
     assert.match(workflow, /trivia_live:\n\s+description:[^\n]+\n\s+type: choice\n\s+default: none\n\s+options: \[none, pvp, nightly\]/);
     assert.match(workflow, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.trivia_live == 'pvp' \|\| inputs\.trivia_live == 'nightly'\) \}\}/);
-    assert.equal((workflow.match(/\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/g) || []).length, 2);
+    // Every pull-request browser job (the required gates, the Poker Near Me,
+    // Trivia and Marketplace job split out on 2026-12-10, and the footer job)
+    // stands down when the live proof is dispatched.
+    for (const job of ['  required-browser-gates:', '  pnm-trivia-marketplace:', '  footer:']) {
+        const start = workflow.indexOf(job);
+        assert.ok(start >= 0, `${job.trim()} job missing`);
+        const header = workflow.slice(start, workflow.indexOf('\n    steps:', start));
+        assert.match(header, /\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/, `${job.trim()} must not also run during the live proof`);
+    }
+    assert.equal((workflow.match(/\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/g) || []).length, 3);
 });
 
 test('the proof uses only the dedicated CI identity and the publishable key', () => {

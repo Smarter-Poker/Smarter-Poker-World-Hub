@@ -43,6 +43,10 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'placement_start',
   'placement_complete',
   'video_watched',
+  // Reader page views and first answers (src/lib/academy/readerTelemetry.mjs):
+  // result 'page-<n>' or 'page-<n>-correct|incorrect', lessonId only.
+  'reader_page_view',
+  'reader_answer',
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([

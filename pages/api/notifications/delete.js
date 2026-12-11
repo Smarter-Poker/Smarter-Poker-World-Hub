@@ -7,6 +7,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { invalidateFeedCache } from './feed';
 import { invalidateUnreadCache } from './unread-count';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
         // for -- so passing ids belonging to another user (which the
         // .eq('user_id') filter correctly refuses to touch) still came back as
         // "deleted: N". The number was never a fact, just an echo of the input.
-        const { data: deletedRows, error } = await getSupabase()
+        const { data: deletedRows, error } = await callerSupabase(req)
             .from('notifications')
             .delete()
             .eq('user_id', userId)

@@ -12,6 +12,7 @@ import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY';
 import { deriveTrainingSessionAccuracy } from '../../../src/lib/training/sessionEvidence.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 let _supabase = null;
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
 
       try {
           // Fetch user's training history
-          const { data: sessions, error: sessionsError } = await supabase
+          const { data: sessions, error: sessionsError } = await callerSupabase(req)
               .from('training_sessions')
               .select('game_id, accuracy, hands_played, correct_count, created_at, attempt_id, training_attempts!training_sessions_attempt_fk!inner(id, user_id, status, practice_only)')
               .eq('user_id', userId)

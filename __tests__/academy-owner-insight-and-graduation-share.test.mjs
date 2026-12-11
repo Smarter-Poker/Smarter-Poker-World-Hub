@@ -20,6 +20,7 @@ import ts from 'typescript';
 
 import * as curriculumMod from '../src/content/academy/curriculum.js';
 import * as questionBankMod from '../src/content/academy/questionBank.server.js';
+import * as funnelReportMod from '../src/lib/academy/academyFunnelReport.server.mjs';
 import {
   RECENT_LESSONS_LABEL,
   countRecentItems,
@@ -66,6 +67,7 @@ function loadAdminApi(overrides = {}) {
     if (spec === 'crypto') return require('node:crypto');
     if (spec.includes('curriculum')) return curriculumMod;
     if (spec.includes('questionBank.server')) return questionBankMod;
+    if (spec.includes('academyFunnelReport.server')) return funnelReportMod;
     if (spec.includes('adminSecondFactor')) return { withAdminSecondFactor: (h) => h };
     if (spec.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
@@ -223,7 +225,11 @@ test('handler: the aggregate RPC and the bounded paged fallback produce the same
       };
     },
   });
-  const handlerA = api.createAcademyAnalyticsHandler({ supabase: rpcDb, rateLimitFn: () => true, requireAdminFn: async () => ({ mode: 'secret' }) });
+  // The signup funnel reads its own rows (academy-funnel-report.test.mjs); it
+  // is stubbed here so this test still proves the learning report's
+  // aggregate path reads no raw rows.
+  const handlerA = api.createAcademyAnalyticsHandler({ supabase: rpcDb, rateLimitFn: () => true, requireAdminFn: async () => ({ mode: 'secret' }),
+    loadFunnelReportFn: async () => ({ funnel: null, confusingPages: null }) });
   const resA = makeRes();
   await handlerA({ method: 'GET', query: { days: '30' }, headers: {} }, resA);
   assert.equal(resA.statusCode, 200);

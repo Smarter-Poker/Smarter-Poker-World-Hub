@@ -6,6 +6,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -39,7 +40,7 @@ export default async function handler(req, res) {
           }
 
           // Get last 5 conversations with first message
-          const { data: conversations, error } = await getSupabase()
+          const { data: conversations, error } = await callerSupabase(req)
               .from('live_help_conversations')
               .select(`
                   id,

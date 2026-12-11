@@ -17,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { DIAGNOSTIC_PILLARS, computeLeakIndexFromAnswers } from '../../../src/lib/training/wave8Logic.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -53,7 +54,7 @@ export default async function handler(req, res) {
     let leakProfile = null;
     let recentAnswers = [];
     if (user?.id) {
-      const { data: answers, error } = await supabase
+      const { data: answers, error } = await callerSupabase(req)
         .from('training_answers')
         .select('game_id, question_id, answer_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, answered_at')
         .eq('user_id', user.id)

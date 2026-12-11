@@ -18,6 +18,10 @@ export const ACADEMY_TELEMETRY_EVENT_TYPES = Object.freeze([
   'seo_micro_try',
   'placement_start',
   'placement_complete',
+  // Reader page views and first answers (readerTelemetry.mjs), for the admin
+  // Most Confusing Pages report. The page number rides in result.
+  'reader_page_view',
+  'reader_answer',
 ]);
 
 const ALLOWED_EVENT_SET = new Set(ACADEMY_TELEMETRY_EVENT_TYPES);
@@ -35,9 +39,9 @@ const LAB_IDS = new Set([
 const STRUCTURAL_FIELDS = {
   phaseId: /^(?:phase-[1-5]|placement|tier_[1-6]|full_orbit|endless_tier6|pack_(?:nine-max|multiway|plo|bubble|live-rules))$/,
   courseId: /^course-[1-5]-[1-4]$/,
-  lessonId: /^lesson-[1-5]-[1-4]-[1-5]$/,
+  lessonId: /^(?:lesson-[1-5]-[1-4]-[1-5]|lesson-c2-[a-d]-[1-5])$/,
   questionId: /^(?:phase-[1-5]|course-[1-5]-[1-4]|capstone|placement)$/,
-  result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct)$/,
+  result: /^(?:pass|fail|complete|offline_queued|(?:story_reading_|plo_|variants_)?(?:100|[1-9]?\d)pct|page-[1-9]\d?(?:-(?:correct|incorrect))?)$/,
 };
 
 function safePayload(input) {

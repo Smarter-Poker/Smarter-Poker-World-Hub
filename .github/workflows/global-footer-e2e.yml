@@ -319,6 +319,255 @@ jobs:
             test-results/
           retention-days: 14
 
+  # SPLIT FROM THE FOOTER JOB (2026-12-10). The footer job ran every browser
+  # gate below one after another on one runner and took 29 to 41 minutes
+  # (median 29.5 across 80 runs measured from the public jobs API). Poker Near
+  # Me alone was a median 505 s of it. These gates share nothing with the
+  # footer job except the production build, so they run here in parallel on
+  # their own build: each job now finishes in about 20 minutes. Every gate
+  # still runs exactly once; nothing was dropped.
+  pnm-trivia-marketplace:
+    # Same events as the footer job: not required, so not in the merge queue.
+    if: ${{ github.event_name != 'merge_group' && (github.event_name != 'workflow_dispatch' || !inputs.video_library_phase5_live && !inputs.video_library_phase6_live && !inputs.video_library_phase8_live && (inputs.trivia_live == '' || inputs.trivia_live == 'none') && !inputs.reliability_incident_non_owner_live) }}
+    name: Poker Near Me, Trivia and Marketplace browser gates
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+
+
+      # THE COLD INSTALL, EVERY RUN (2026-09-08). `cache: npm` above keeps only
+      # the tarballs; extracting 1,324 packages still happened on every run of
+      # this job. The pattern below is the one already proven in this repo at
+      # build-safety-gate.yml's type-check job on 2026-09-04: 424s -> ~15s.
+      #
+      # The key is SHARED with the other --ignore-scripts jobs in this repo on
+      # purpose. Club Arena kept two deliberately separate node_modules caches
+      # for two jobs installing the identical tree, so neither ever warmed the
+      # other; there is no reason to repeat that here. --ignore-scripts means
+      # no native binaries are built, so the tree is portable between the
+      # self-hosted estate runners and hosted ubuntu.
+      #
+      # The install is SKIPPED on a hit, because `npm ci` deletes node_modules
+      # before installing and would throw the restored tree away.
+      - name: Restore node_modules
+        id: nm-cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-wh-noscripts-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.nm-cache.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts
+
+
+      # Playwright browsers were downloaded from scratch on every run - no job
+      # in this repo cached ~/.cache/ms-playwright (verified 2026-09-08: no
+      # match for ms-playwright or PLAYWRIGHT_BROWSERS_PATH in any of the 38
+      # workflow files). The install step still RUNS below rather than being
+      # skipped on a hit: Playwright no-ops when the browser is already on
+      # disk, and that keeps the OS-dependency half of --with-deps honest
+      # instead of trusting a cache to have provided it.
+      - name: Restore Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-wh-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-wh-${{ runner.os }}-
+
+      # The browser system packages (about 130 MB of .debs) were downloaded
+      # from the Ubuntu mirror on every run. On 2026-12-01 the mirror served
+      # 211 kB/s, the download took 10 to 20 minutes, and this required job hit
+      # its timeout on every pull request. apt now keeps the .debs in a cached
+      # directory, so a run downloads only what changed.
+      - name: Restore browser system packages
+        id: pw-apt
+        if: ${{ runner.environment != 'self-hosted' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            pw-apt-${{ runner.os }}-
+
+      - name: Install Chromium and WebKit
+        run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium webkit
+          else
+            mkdir -p "$HOME/apt-archives/partial"
+            sudo rm -f /etc/apt/apt.conf.d/docker-clean
+            printf 'Dir::Cache::Archives "%s/apt-archives";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME" | sudo tee /etc/apt/apt.conf.d/99-keep-archives >/dev/null
+            npx playwright install --with-deps chromium webkit
+            sudo chown -R "$(id -u):$(id -g)" "$HOME/apt-archives"
+          fi
+
+      # Saved right after the install, not at job end, so a later step's
+      # failure or timeout cannot leave the cache empty for the next run.
+      - name: Save browser system packages
+        if: ${{ runner.environment != 'self-hosted' && steps.pw-apt.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ~/apt-archives
+          key: pw-apt-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Setup pinned Python for V31 scalar export contracts
+        id: v31-numeric-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.2'
+          update-environment: false
+
+      - name: Install locked V31 test numerical dependencies
+        run: |
+          '${{ steps.v31-numeric-python.outputs.python-path }}' -m venv "$RUNNER_TEMP/v31-public215-contracts"
+          "$RUNNER_TEMP/v31-public215-contracts/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r scripts/horse-solver-v31/requirements-public215-tests.txt
+          echo "V31_NUMERIC_PYTHON=$RUNNER_TEMP/v31-public215-contracts/bin/python" >> "$GITHUB_ENV"
+
+      - name: Build production application
+        id: production_build
+        run: npm run build -- --webpack
+        env:
+          # Exercise the installed worker without impersonating HTTPS hosting.
+          # VERCEL=1 also embeds upgrade-insecure-requests in the build manifest,
+          # which makes WebKit upgrade this local HTTP server's resources.
+          PWA_ENABLED: '1'
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+
+      # PER-RUNNER PORT (2026-09-04). `next start -p 3000` collided the hour the
+      # World Hub got six runners per box: two pull requests reaching this step
+      # together, and the second died with EADDRINUSE. Same fix as Club Arena's
+      # E2E jobs: a port derived from RUNNER_NAME, and that port freed first in
+      # case a CANCELLED run on this runner left its server behind - safe only
+      # because the port is this runner's alone.
+      - name: Reserve this runner's port
+        id: port
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          PORT=$(node scripts/ci/e2e-port.mjs 3000)
+          echo "port=$PORT" >> "$GITHUB_OUTPUT"
+          echo "Server port for ${RUNNER_NAME:-local}: $PORT"
+          PIDS=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)
+          if [ -n "$PIDS" ]; then echo "freeing port $PORT held by orphaned pid(s): $PIDS"; kill -9 $PIDS 2>/dev/null || true; fi
+
+      - name: Start production server
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          nohup node_modules/.bin/next start -p ${{ steps.port.outputs.port }} > /tmp/pnm-trivia-next-server.log 2>&1 &
+          echo "SERVER_PID=$!" >> "$GITHUB_ENV"
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
+          # The public release stays fail-closed. This loopback-only server opens
+          # both page surfaces so their own mobile budgets cannot pass by
+          # measuring the lobby redirect instead.
+          TRIVIA_PVP_ENABLED: 'true'
+          TRIVIA_TOURNAMENTS_ENABLED: 'true'
+
+      - name: Wait for server
+        id: production_server_ready
+        if: ${{ !cancelled() && steps.production_build.outcome == 'success' }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:${{ steps.port.outputs.port }}/hub/install -o /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -100 /tmp/pnm-trivia-next-server.log || true
+          exit 1
+
+      # Poker Near Me #SmarterDesign measured on rendered styles: banned hues,
+      # uppercase, contrast, 44px targets, the fixed footer and the painted
+      # header "?" on every PNM page at 393/768/1280, signed out and signed
+      # in, in Chromium and WebKit. Browser traffic is answered by fixtures
+      # (e2e/fixtures/pnmSmarterDesignFixtures.ts) and needs no secrets.
+      - name: Verify Poker Near Me #SmarterDesign rendered styles
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/pnm-smarterdesign-render.spec.ts --project=pnm-smarterdesign-chromium --project=pnm-smarterdesign-webkit --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Trivia owns the new release evidence in this shared production-build
+      # job. Run it as soon as the server is ready so unrelated World/footer
+      # failures cannot skip or delay the scoped Phase 11 certification.
+      - name: Trivia Phase 11 mobile p75 performance budgets
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: |
+          npx playwright test e2e/trivia-wave-b-smoke.spec.ts --project=trivia-wave-b-smoke --workers=2
+          npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Later Playwright invocations clear these shared output directories.
+      # Retain the approved-gallery screenshots before the next suite starts.
+      - name: Retain Trivia mobile review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivia-mobile-review-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Trivia installed-PWA upgrade and rollback compatibility
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/trivia-pwa-rollback.spec.ts --project=trivia-pwa --workers=1
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Trivia mounted-account and pending-result browser regressions
+        id: trivia_browser_races
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: node scripts/trivia/browser-race-proof/run.cjs
+
+      - name: Verify Diamond Marketplace Page 1 commerce anatomy
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/05-diamond-store.spec.ts --project=marketplace-audit-chromium --no-deps --grep "diamond (starter and cinematic packs expose complete readable offer details|variable catalog partition stays complete without duplication)" --workers=1
+        env:
+          CI: true
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Stop server and surface log
+        if: always()
+        run: |
+          if [ -n "${SERVER_PID:-}" ]; then
+            kill "$SERVER_PID" 2>/dev/null || true
+          fi
+          tail -100 /tmp/pnm-trivia-next-server.log 2>/dev/null || true
+
+      - name: Upload Poker Near Me, Trivia and Marketplace results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pnm-trivia-marketplace-results
+          path: |
+            playwright-report/
+            test-results/
+            ${{ steps.trivia_browser_races.outputs.evidence-directory }}/results.json
+          retention-days: 14
+
   footer:
     # Not a required check, so it does not run in the merge queue: a second
     # ~30-minute browser run per queue entry would only hold runners that the
@@ -336,8 +585,11 @@ jobs:
     # Phase 3 mobile menu step at minute 28 and was canceled at 30 before
     # the last two gates ran, so the ceiling is now 45.
     # 2026-11-28: the Poker Near Me #SmarterDesign render gate adds about
-    # 102 page loads (two workers); 55 keeps the same headroom.
-    timeout-minutes: 55
+    # 102 page loads (two workers); 55 kept the same headroom.
+    # 2026-12-10: Poker Near Me, Trivia and Marketplace moved to their own
+    # parallel job (pnm-trivia-marketplace). What remains here measured a
+    # median of about 19 minutes, so 40 keeps double headroom.
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
@@ -578,65 +830,6 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
-      # Poker Near Me #SmarterDesign measured on rendered styles: banned hues,
-      # uppercase, contrast, 44px targets, the fixed footer and the painted
-      # header "?" on every PNM page at 393/768/1280, signed out and signed
-      # in, in Chromium and WebKit. Browser traffic is answered by fixtures
-      # (e2e/fixtures/pnmSmarterDesignFixtures.ts) and needs no secrets.
-      - name: Verify Poker Near Me #SmarterDesign rendered styles
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/pnm-smarterdesign-render.spec.ts --project=pnm-smarterdesign-chromium --project=pnm-smarterdesign-webkit --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Trivia owns the new release evidence in this shared production-build
-      # job. Run it as soon as the server is ready so unrelated World/footer
-      # failures cannot skip or delay the scoped Phase 11 certification.
-      - name: Trivia Phase 11 mobile p75 performance budgets
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: |
-          npx playwright test e2e/trivia-wave-b-smoke.spec.ts --project=trivia-wave-b-smoke --workers=2
-          npx playwright test e2e/trivia-performance-budget.spec.ts --project=trivia-performance --workers=2
-        env:
-          CI: true
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      # Later Playwright invocations clear these shared output directories.
-      # Retain the approved-gallery screenshots before the next suite starts.
-      - name: Retain Trivia mobile review evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: trivia-mobile-review-results
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Trivia installed-PWA upgrade and rollback compatibility
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/trivia-pwa-rollback.spec.ts --project=trivia-pwa --workers=1
-        env:
-          CI: true
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
-      - name: Trivia mounted-account and pending-result browser regressions
-        id: trivia_browser_races
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: node scripts/trivia/browser-race-proof/run.cjs
-
-      - name: Verify Diamond Marketplace Page 1 commerce anatomy
-        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
-        run: npx playwright test e2e/05-diamond-store.spec.ts --project=marketplace-audit-chromium --no-deps --grep "diamond (starter and cinematic packs expose complete readable offer details|variable catalog partition stays complete without duplication)" --workers=1
-        env:
-          CI: true
-          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
-
       # The footer POSITION contract (fixed at bottom 0 at 16 viewports, the
       # hide-on-scroll travel, the inner-scroller case) runs in the required
       # job above. This step runs the rest of the same spec, so no test runs
@@ -687,7 +880,6 @@ jobs:
           path: |
             playwright-report/
             test-results/
-            ${{ steps.trivia_browser_races.outputs.evidence-directory }}/results.json
           retention-days: 14
 
   video-library-phase5-live:
