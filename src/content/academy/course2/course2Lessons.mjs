@@ -19,8 +19,6 @@ import { UNIT_A_LESSONS } from './unitA.mjs';
 import { UNIT_B_LESSONS } from './unitB.mjs';
 import { UNIT_C_LESSONS } from './unitC.mjs';
 import { UNIT_D_LESSONS } from './unitD.mjs';
-import { COURSE_2_CHOICE_WHY } from '../choiceWhy/course2.mjs';
-import { withOptionWhy } from '../choiceWhy/withOptionWhy.mjs';
 
 export const COURSE2_PHASE_NUMBER = 6;
 
@@ -35,12 +33,7 @@ function place() {
     const lesson = BY_TOPIC[meta.topic];
     if (!lesson) throw new Error(`course2Lessons: no lesson text for topic ${meta.topic}`);
     const { transferExample, ...rest } = lesson;
-    const why = Object.hasOwn(COURSE_2_CHOICE_WHY, meta.topic) ? COURSE_2_CHOICE_WHY[meta.topic] : null;
-    return [meta.id, Object.freeze({
-      id: meta.id, phaseNumber: COURSE2_PHASE_NUMBER, ...rest,
-      ...(rest.quickCheck ? { quickCheck: withOptionWhy(rest.quickCheck, why?.check) } : {}),
-      transferExample: withOptionWhy(transferExample, why?.practice),
-    })];
+    return [meta.id, Object.freeze({ id: meta.id, phaseNumber: COURSE2_PHASE_NUMBER, ...rest, transferExample })];
   })));
 }
 

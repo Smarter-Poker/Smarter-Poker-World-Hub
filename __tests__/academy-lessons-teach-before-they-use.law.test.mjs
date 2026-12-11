@@ -24,8 +24,8 @@
  * WHAT COUNTS AS PROSE
  *   summary, workedExample, every section's paragraphs and bullets,
  *   keyTakeaways, mythBuster (myth and truth), beginnerTrap, proTip and
- *   quickCheck (prompt, options, feedback and the per-choice optionWhy) and
- *   the practice example's per-choice optionWhy.
+ *   quickCheck (prompt, options and feedback) and the per-choice notes for
+ *   both reader questions (src/content/academy/choiceWhy/phaseN.mjs).
  *
  * WHAT "TAUGHT" MEANS
  *   A term T used in the prose of lesson L is taught when ANY of these holds:
@@ -59,6 +59,14 @@
  * violation, ignoring the pending list.
  */
 import test from 'node:test';
+import { PHASE_1_CHOICE_WHY } from '../src/content/academy/choiceWhy/phase1.mjs';
+import { PHASE_2_CHOICE_WHY } from '../src/content/academy/choiceWhy/phase2.mjs';
+import { PHASE_3_CHOICE_WHY } from '../src/content/academy/choiceWhy/phase3.mjs';
+import { PHASE_4_CHOICE_WHY } from '../src/content/academy/choiceWhy/phase4.mjs';
+import { PHASE_5_CHOICE_WHY } from '../src/content/academy/choiceWhy/phase5.mjs';
+import { topicForLessonId } from '../src/content/academy/lessonRegistry.mjs';
+
+const CHOICE_WHY = { ...PHASE_1_CHOICE_WHY, ...PHASE_2_CHOICE_WHY, ...PHASE_3_CHOICE_WHY, ...PHASE_4_CHOICE_WHY, ...PHASE_5_CHOICE_WHY };
 import assert from 'node:assert/strict';
 
 import { ALL_LESSONS } from '../src/content/academy/curriculum.js';
@@ -143,11 +151,11 @@ function proseOf(content) {
     push(content.quickCheck.prompt);
     (content.quickCheck.options || []).forEach(push);
     push(content.quickCheck.feedback);
-    (content.quickCheck.optionWhy || []).forEach(push);
   }
-  // The practice example and the per-choice explanations a learner reads
-  // after picking an answer (choiceWhy/*.mjs) are lesson prose too.
-  if (content.transferExample) (content.transferExample.optionWhy || []).forEach(push);
+  // The per-choice notes a learner reads after picking an answer
+  // (choiceWhy/*.mjs) are lesson prose too.
+  const notes = CHOICE_WHY[topicForLessonId(content.id)];
+  if (notes) [...(notes.check || []), ...(notes.practice || [])].forEach(push);
   return out;
 }
 

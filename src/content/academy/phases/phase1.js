@@ -12,7 +12,6 @@ import { FIRST_HAND } from '../firstHand.js';
 import { foundationPages } from '../cardFoundations.mjs';
 
 import { withTransferExamples } from '../transferExamples.js';
-import { PHASE_1_CHOICE_WHY } from '../choiceWhy/phase1.mjs';
 
 export const PHASE_1_LESSONS = withTransferExamples({
   // ─── COURSE 1.1: CARDS, BLINDS AND YOUR FIRST HAND ────────────────────────
@@ -1311,4 +1310,4 @@ export const PHASE_1_LESSONS = withTransferExamples({
       feedback: "Fewer players remain who might have a strong hand. If someone calls, the button also acts last after the flop.",
     },
   },
-}, PHASE_1_CHOICE_WHY);
+});

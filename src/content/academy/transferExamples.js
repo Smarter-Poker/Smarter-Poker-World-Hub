@@ -1,7 +1,6 @@
 // Ungraded practice examples, keyed by lesson topic (lessonRegistry.mjs).
 // Keep the assessment answer bank server-only.
 import { bySlotId, topicForLessonId } from './lessonRegistry.mjs';
-import { withOptionWhy } from './choiceWhy/withOptionWhy.mjs';
 
 const examples = {
   'meet-the-cards': {
@@ -716,19 +715,11 @@ export function getTransferExample(lessonId) {
 // Phase files key their lessons by topic; this resolves each topic to the slot
 // it is taught in (lessonRegistry.mjs), so the lesson id and phase number come
 // from the registry and a reorder moves the text and its practice together.
-// `choiceWhy` (choiceWhy/phaseN.mjs) gives each question one explanation per
-// answer choice, so the reader can say why the choice a learner picked is
-// right or wrong; it rides on the question as `optionWhy`.
-export function withTransferExamples(lessonsByTopic, choiceWhy = {}) {
-  return Object.freeze(bySlotId(lessonsByTopic, (lesson, slot) => {
-    const why = Object.hasOwn(choiceWhy, slot.topic) ? choiceWhy[slot.topic] : null;
-    return {
-      id: slot.id,
-      ...lesson,
-      phaseNumber: slot.phaseNumber,
-      ...(lesson.quickCheck ? { quickCheck: withOptionWhy(lesson.quickCheck, why?.check) } : {}),
-      transferExample: withOptionWhy(getTransferExample(slot.id), why?.practice),
-    };
-  }));
+export function withTransferExamples(lessonsByTopic) {
+  return Object.freeze(bySlotId(lessonsByTopic, (lesson, slot) => ({
+    id: slot.id,
+    ...lesson,
+    phaseNumber: slot.phaseNumber,
+    transferExample: getTransferExample(slot.id),
+  })));
 }
-

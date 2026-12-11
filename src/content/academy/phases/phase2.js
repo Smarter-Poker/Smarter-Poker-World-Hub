@@ -9,7 +9,6 @@
  */
 
 import { withTransferExamples } from '../transferExamples.js';
-import { PHASE_2_CHOICE_WHY } from '../choiceWhy/phase2.mjs';
 
 export const PHASE_2_LESSONS = withTransferExamples({
   // ─── COURSE 2.1: WORDS YOU’LL HEAR ──────────────────────────────────────
@@ -1329,4 +1328,4 @@ export const PHASE_2_LESSONS = withTransferExamples({
       feedback: "Start by reading the current hand. The dealer button and highlighted seat help you follow the action.",
     },
   },
-}, PHASE_2_CHOICE_WHY);
+});

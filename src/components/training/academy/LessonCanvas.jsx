@@ -34,6 +34,7 @@ import { authoredActivityUrl, authoredKeyFor } from '../../../content/academy/ac
 import { AUTHORED_ACTIVITY_INDEX } from '../../../content/academy/activities/authoredActivityCards.mjs';
 import AcademyPageActivity from './AcademyPageActivity';
 import { academyUi } from '../../../content/academy/es/readerUi.mjs';
+import { choiceNote, loadChoiceWhy } from '../../../content/academy/choiceWhy/loadChoiceWhy.mjs';
 import useReaderTextFit from './useReaderTextFit';
 import useLessonReaderProgress from './useLessonReaderProgress';
 import AcademyWidgetErrorBoundary from './AcademyWidgetErrorBoundary';
@@ -576,6 +577,16 @@ export default function LessonCanvas({
   const heading = useRef(null);
   const previousPage = useRef(pageNumber);
   const [practiceChoice, setPracticeChoice] = useState(null);
+  // Why each answer choice is right or wrong (choiceWhy/*.mjs), loaded after
+  // the page paints and only for English lessons: the notes are English only.
+  const [choiceNotes, setChoiceNotes] = useState({ lessonId: null, notes: null });
+  const englishLessonId = lesson?.lang === 'es' ? null : lesson?.id;
+  useEffect(() => {
+    if (!englishLessonId) return undefined;
+    let live = true;
+    loadChoiceWhy(englishLessonId).then((notes) => { if (live) setChoiceNotes({ lessonId: englishLessonId, notes }); });
+    return () => { live = false; };
+  }, [englishLessonId]);
   const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
   useEffect(() => {
     if (pageNumber === previousPage.current) return;
@@ -1171,11 +1182,11 @@ export default function LessonCanvas({
   const visibleOptions = isCheck ? page.question.options.map((label, id) => ({ label, id }))
     : orderedPracticeOptions(lesson.id, page.question);
   const feedback = page.question?.feedback || page.question?.explanation;
-  // Why the picked choice is right or wrong (choiceWhy/*.mjs). The correct
-  // choice keeps the lesson's own feedback; a Spanish lesson keeps its own
-  // feedback too, because the per-choice notes are written in English only.
-  const choiceWhy = choice !== null && lesson.lang !== 'es' ? page.question?.optionWhy?.[choice] : null;
-  const choiceFeedback = (choice !== answer && choiceWhy) || feedback;
+  // A wrong pick shows why THAT choice is wrong; the correct choice, and any
+  // choice whose note is not loaded (or a Spanish lesson), keeps the feedback.
+  const choiceWhy = choiceNotes.lessonId === lesson?.id && lesson?.lang !== 'es'
+    ? choiceNote(choiceNotes.notes, page.kind, page.question, choice) : null;
+  const choiceFeedback = choiceWhy || feedback;
   const isLast = pageNumber === pages.length;
   const deckPrefs = { fourColorDeck, colorBlindDeck };
   const hasIllustration = Boolean(page.examples || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);

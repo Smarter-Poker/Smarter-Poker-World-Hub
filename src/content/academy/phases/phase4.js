@@ -56,7 +56,6 @@ const OESD_FLOP_EQ = pct(hitByRiver(8)); // 31.5%
 const COMBO_FLOP_EQ = pct(hitByRiver(15)); // 54.1%
 
 import { withTransferExamples } from '../transferExamples.js';
-import { PHASE_4_CHOICE_WHY } from '../choiceWhy/phase4.mjs';
 
 export const PHASE_4_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
@@ -1315,4 +1314,4 @@ export const PHASE_4_LESSONS = withTransferExamples({
       feedback: 'If you call, the pot totals 80. Your 20-chip call is one quarter of that final pot.',
     },
   },
-}, PHASE_4_CHOICE_WHY);
+});
