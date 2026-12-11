@@ -277,7 +277,7 @@ All fourteen items were re-made from scripts in `scripts/academy-video/course1Cl
 | R13 | `omaha-two-cards` | plo-variant-trap lab | Header "Graduate Bonus · PLO Trap Lab"; no lesson number. |
 | R14 | `academy-welcome-zero-to-hero` | library | No promise of winning; no lab count; "no course can promise profit". |
 
-The re-made clips carry English captions only (owner: no Spanish work now). Their old Spanish tracks and transcripts were removed and `src/content/academy/englishOnlyClips.mjs` keeps every player, offline download, SEO entry and the video library from asking for one. They also have a new cache revision (`?v=20261210`, `videoEdition.mjs`). `AWAITING_RERENDER` is empty. `__tests__/academy-course1-clips.test.mjs` pins the scripts, the English-only list, and for every published clip that the transcript equals the captions and the stated seconds equal the MP4 length.
+The re-made clips carry English captions only (owner: no Spanish work now). Their old Spanish tracks and transcripts were removed and `src/content/academy/englishOnlyClips.mjs` keeps every player, offline download, SEO entry and the video library from asking for one. They also have a new cache revision (`?v=20261210`, `videoEdition.mjs`). The narrated files were recorded and rendered by workflow run 48709129747 (commit 24216344 on PR #3900); every clip decodes cleanly, has a 48 kHz mono AAC narration track and runs 18 to 42 seconds. `AWAITING_RERENDER` is empty. `__tests__/academy-course1-clips.test.mjs` pins the scripts, the English-only list, and for every published clip that the transcript equals the captions and the stated seconds equal the MP4 length.
 
 ## What the law test pins
 
