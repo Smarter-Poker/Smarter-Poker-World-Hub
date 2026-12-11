@@ -66,7 +66,11 @@ test('a hand diagram is announced with every card in words, never as codes', () 
 test('every Academy surface that draws a card names it with the shared builder', () => {
   const lessonCard = read(A + 'AcademyLessonCard.jsx');
   assert.match(lessonCard, /role="img"/);
-  assert.match(lessonCard, /aria-label=\{`\$\{cardAccessibleName\(value, suit, cardLang\)\}/);
+  // The lesson card's name comes from the shared builder: the card in words,
+  // then "highlighted", then where the card sits.
+  assert.match(lessonCard, /aria-label=\{cardImageLabel\(value, suit, \{ lang: cardLang, highlighted, context \}\)\}/);
+  const names = read(A + 'cardAccessibleName.mjs');
+  assert.match(names, /export function cardImageLabel\(rank, suit, \{ lang = 'en', highlighted = false, context = '' \} = \{\}\) \{\s*return cardAccessibleName\(rank, suit, lang\)/);
   assert.match(lessonCard, /<span aria-hidden="true" style=\{\{ display: 'contents' \}\}>\s*<TableCard/);
 
   const exam = read('pages/hub/training/academy/exam/[examId].js');

@@ -9,6 +9,7 @@ import { getLingoByTerm } from '../src/content/academy/lingo.js';
 import { introIllustration } from '../src/content/academy/readerIntroIllustrations.mjs';
 import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { CURATED_HANDS } from '../src/components/training/academy/labs/feltLabHands.js';
+import { COURSE1_CLIP_SCRIPTS, clipCues } from '../scripts/academy-video/course1ClipScripts.mjs';
 import { evaluateBestHand, evaluateFiveCards, resolveShowdown } from '../src/lib/academy/showdownEvaluator.js';
 
 const labs = new URL('../src/components/training/academy/labs/', import.meta.url);
@@ -71,10 +72,10 @@ test('suited and offsuit keep their lowercase hand suffix in lessons, transfers 
   }
   assert.equal(getLingoByTerm('Suited (s)').term, 'Suited (AKs)');
   assert.equal(getLingoByTerm('Offsuit (o)').term, 'Offsuit (AKo)');
-  for (const lang of ['', '.es']) {
-    const cue = readFileSync(new URL('../public/academy/clips/table-talk-decoded' + lang + '.vtt', import.meta.url), 'utf8');
-    assert.match(cue, /“s”[\s\S]+“o”/u);
-  }
+  // The clip was re-made in-house on 2026-12-11 with new words, so it carries English captions only (englishOnlyClips.mjs).
+  const cue = readFileSync(new URL('../public/academy/clips/table-talk-decoded.vtt', import.meta.url), 'utf8');
+  assert.match(cue, /“s”[\s\S]+“o”/u);
+  assert.match(clipCues(COURSE1_CLIP_SCRIPTS['table-talk-decoded']).join(' '), /Lowercase “s”[\s\S]+Lowercase “o”/u, 'and its script keeps them lowercase');
 });
 
 test('every authored lesson and graded question leads to a fresh practice example for its review lesson', () => {

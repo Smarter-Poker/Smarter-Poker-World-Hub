@@ -71,6 +71,9 @@ const AI_REFERRER_RULES = [
   { source: 'claude', hosts: ['claude.ai'] },
   { source: 'gemini', hosts: ['gemini.google.com'] },
   { source: 'copilot', hosts: ['copilot.microsoft.com'] },
+  { source: 'grok', hosts: ['grok.com', 'x.ai'] },
+  { source: 'meta_ai', hosts: ['meta.ai'] },
+  { source: 'you', hosts: ['you.com'] },
 ];
 
 const SEARCH_REFERRER_RULES = [

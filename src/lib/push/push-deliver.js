@@ -17,6 +17,7 @@ import { isPushConfigured } from './web-push';
 import { isFcmConfigured } from './fcm';
 import { sendPush, SUBSCRIPTION_COLUMNS } from './send-push';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from './device-receipt';
+import { notePushAccepted } from './receipt-gap.mjs';
 
 /**
  * Consecutive transient failures before an endpoint is retired. Permanent
@@ -95,6 +96,9 @@ export async function deliverPushNow(supabase, userId, payload, opts = {}) {
                         .update({ last_used_at: nowIso, failure_count: 0, last_failure_reason: null })
                         .eq('id', sub.id);
                 } catch { /* telemetry only -- never fail the send */ }
+                // Accepted is not shown: retire a subscription that has stopped
+                // sending receipts (src/lib/push/receipt-gap.mjs). Never throws.
+                if (await notePushAccepted(supabase, sub)) result.expired += 1;
                 return;
             }
 

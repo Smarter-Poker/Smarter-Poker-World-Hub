@@ -34,6 +34,10 @@ on:
       - 'public/academy/voice/**'
       - 'scripts/academy-video/course2*.mjs'
       - 'scripts/academy-video/renderCourse2Demos.mjs'
+      - 'scripts/academy-video/course2DemoRenders.json'
+      - 'scripts/academy-video/cardArt.mjs'
+      - 'scripts/academy-video/clipPalette.mjs'
+      - '.github/workflows/academy-course2-demos.yml'
       - 'scripts/academy-video/course1*.mjs'
       - 'scripts/academy-video/course1ClipNarration.json'
       - 'scripts/academy-video/renderCourse1Clips.mjs'
@@ -43,6 +47,7 @@ on:
       - 'scripts/ci/check-academy-clips.mjs'
       - '.github/workflows/academy-course1-clips.yml'
       - 'src/lib/academy/**'
+      - 'middleware.ts'
       - 'public/academy/voice/**'
       - 'scripts/academy-voice/**'
       - 'src/lib/build/academyReaderManifest.js'
@@ -140,6 +145,7 @@ jobs:
           __tests__/academy-retention-reminders.test.mjs
           __tests__/academy-spaced-review.test.mjs
           __tests__/academy-placement-test.test.mjs
+          __tests__/academy-first-week-and-limits.test.mjs
           __tests__/academy-spot-report.test.mjs
           __tests__/academy-telemetry-queue.test.mjs
           __tests__/academy-ui-and-laws-fortress.test.mjs
@@ -171,6 +177,7 @@ jobs:
           __tests__/academy-study-plans-spanish.test.mjs
           __tests__/academy-inline-practice-spanish.test.mjs
           __tests__/academy-course2.test.mjs
+          __tests__/academy-course2-demo-look.law.test.mjs
           __tests__/academy-phase-practice-sessions.test.mjs
           __tests__/academy-lesson-video-player.test.mjs
           __tests__/academy-lesson-voice.test.mjs
@@ -188,10 +195,13 @@ jobs:
           __tests__/academy-voice-narration.test.mjs
           __tests__/academy-reader-read-along.test.mjs
           __tests__/academy-ask-about-this-page.test.mjs
+          __tests__/academy-page-questions.test.mjs
           __tests__/academy-choice-explanations.law.test.mjs
           __tests__/academy-signup-landing.test.mjs
           __tests__/academy-funnel-report.test.mjs
           __tests__/academy-first-seat-card.test.mjs
+          __tests__/academy-paid-entry-and-ab.test.mjs
+          __tests__/academy-certificate-share.test.mjs
           __tests__/academy-first-seat-funnel.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
@@ -366,6 +376,8 @@ jobs:
           CI: true
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-chromium
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          # Phone screenshots of the Academy flows, kept in the uploaded results.
+          ACADEMY_SHOTS: test-results/academy-shots
 
       - name: Run Poker Academy Mobile Safari / WebKit Smoke Suite
         if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}

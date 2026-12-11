@@ -414,10 +414,13 @@ test('the reader applies the saved size through its CSS variable', () => {
 
 test('activity cards say where they sit', () => {
   const card = read('src/components/training/academy/AcademyLessonCard.jsx');
-  assert.match(card, /\$\{context \? ', ' \+ context : ''\}/);
+  assert.match(card, /cardImageLabel\(value, suit, \{ lang: cardLang, highlighted, context \}\)/);
+  assert.match(read('src/components/training/academy/cardAccessibleName.mjs'), /\+ \(context \? ', ' \+ context : ''\)/);
   const activity = read('src/components/training/academy/AcademyPageActivity.jsx');
   assert.match(activity, /context=\{copy\.title\} \{\.\.\.deckPrefs\} \/>\)\}/);
-  for (const where of ['words.hero', 'words.board', 'words.villain']) assert.ok(activity.includes('context={' + where + '}'), where);
+  for (const where of ['hero', 'board', 'villain']) assert.ok(activity.includes("context={activityCardContext(copy, '" + where + "')}"), where);
+  // Cards inside an answer are named by that answer, so two answers that show the same card differ.
+  assert.ok(activity.includes("context={activityCardContext(copy, 'answer', optionIndex + 1)}"));
   // Every AcademyLessonCard drawn by the activity carries a context, so none repeats the teaching figure's name.
   const cards = activity.match(/<AcademyLessonCard [^>]*\/>/g) || [];
   assert.ok(cards.length >= 2);

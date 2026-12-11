@@ -548,7 +548,12 @@ export default function UniversalHeader({
   // subscription. Header badges now mirror the bottom-nav badges in
   // real time - no more "header shows old count until you open the
   // overlay and close it" lag.
-  const { unreadCount, notificationCount: liveNotificationCount } = useUnreadCount();
+  const {
+    unreadCount,
+    notificationCount: liveNotificationCount,
+    setNotificationCount: setLiveNotificationCount,
+    refreshNotifications,
+  } = useUnreadCount();
 
   // Header keeps a localStorage-cached `notificationCount` for first-paint
   // (avoids a 0→N flicker on hard reload). Once the realtime hook reports
@@ -625,6 +630,13 @@ export default function UniversalHeader({
   useEffect(() => {
     if (notifCleared && typeof notifCleared.count === 'number') {
       setNotificationCount(notifCleared.count);
+      setLiveNotificationCount(notifCleared.count);
+      try {
+        localStorage.setItem('sp-notif-count', String(notifCleared.count));
+      } catch (_) {
+        /* private browsing - ignore */
+      }
+      void refreshNotifications({ force: true, invalidate: true });
     }
     // Keyed on the whole object, which carries a timestamp, so a second clear
     // to the same number still fires. See the note in pageOverlayStore.
@@ -945,6 +957,7 @@ export default function UniversalHeader({
               const result = await getHeaderStats({ userId: authUser.id, force: true });
               if (result?.success && typeof result.notificationCount === 'number' && mounted) {
                 setNotificationCount(result.notificationCount);
+                setLiveNotificationCount(result.notificationCount);
                 try {
                   localStorage.setItem('sp-notif-count', String(result.notificationCount));
                 } catch (_) {

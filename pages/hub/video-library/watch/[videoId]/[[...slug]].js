@@ -717,6 +717,16 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
                                 <StudyStatus />
                                 <VideoList title={`More From ${channel.name}`} videos={channelVideos} />
                                 <VideoList title="Related Videos" videos={relatedVideos} />
+                                <section className="vl-console-frame" aria-label="Related Free Poker Tools And Lessons" style={{ marginTop: 14, padding: 14 }}>
+                                    <h3 className="vl-console-frame-title" style={{ marginTop: 0 }}>Related Free Tools &amp; Lessons</h3>
+                                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8, fontSize: 13 }}>
+                                        <li><Link href="/hub/poker-academy">Zero-To-Hero Free Poker Academy</Link></li>
+                                        <li><Link href="/hub/poker-academy/lessons">20 Free Beginner Poker Lessons</Link></li>
+                                        <li><Link href="/learn/best-poker-players-of-all-time">Best Poker Players Of All Time</Link></li>
+                                        <li><Link href="/tools/poker-odds-calculator">Free Poker Odds Calculator</Link></li>
+                                        <li><Link href="/poker-series/2027">2027 Poker Series Schedules</Link></li>
+                                    </ul>
+                                </section>
                                 <Link href="/hub/video-library" className="vl-show-more">Browse The Full Video Library</Link>
                             </aside>
                         </div>

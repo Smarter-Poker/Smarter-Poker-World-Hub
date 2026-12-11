@@ -2023,6 +2023,26 @@ const nextConfig = {
         destination: '/hub/training/academy/felt-lab',
         permanent: true,
       },
+      {
+        source: '/hub/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/courses',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/curriculum',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
       // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
       {
         source: '/:path*',
@@ -2292,6 +2312,16 @@ const nextConfig = {
           source: '/hub/poker-academy',
           has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lessons',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic',
+          has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
         },
         {
           source: '/hub/poker-academy/lingo',
@@ -3378,6 +3408,14 @@ const nextConfig = {
         {
           source: '/hub/poker-academy.md',
           destination: '/api/hub-tool-markdown?path=/hub/poker-academy',
+        },
+        {
+          source: '/hub/poker-academy/lessons.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons',
+        },
+        {
+          source: '/hub/poker-academy/lessons/:topic.md',
+          destination: '/api/hub-tool-markdown?path=/hub/poker-academy/lessons/:topic',
         },
         {
           source: '/hub/poker-academy/lingo.md',
