@@ -39,6 +39,8 @@ import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { titleCaseText } from './titleCaseText.mjs';
+import { clipTitleCaseProblems } from '../academy-video/clipOnScreenText.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /**
@@ -56,15 +58,6 @@ const SCAN_ROOTS = ['pages', 'src', 'app', 'components'].map((d) => join(ROOT, d
 const SKIP_DIRS = new Set([
   'node_modules', 'dist', '.next', 'out', 'build', 'coverage',
   '_to_delete', '__tests__', 'test-results', '.git', 'vendor',
-]);
-
-/** Initialisms that are shouted, not Title Cased. Mirrors src/utils/titleCase.ts. */
-const ACRONYMS = new Set([
-  'nlh', 'nlhe', 'plo', 'plo4', 'plo5', 'plo6', 'plo8', 'flh', 'flo', 'ofc',
-  'nl', 'pl', 'fl', 'sng', 'mtt', 'xmtt', 'pko', 'ko', 'gtd', 'hu', 'wsop',
-  'bbj', 'vip', 'id', 'utg', 'sb', 'bb', 'btn', 'co', 'mp', 'hj', 'lj',
-  'rit', 'gto', 'ev', 'roi', 'itm', 'usd', 'kyc', 'tos', 'faq', 'api', 'url',
-  'pc', 'ios', 'os', 'ui', 'ux', 'qr', 'sms', 'otp', '2fa',
 ]);
 
 // Pages Router routes in World Hub are predominantly .js files that contain
@@ -111,27 +104,9 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-/**
- * Capitalise the first letter of every word.
- *
- * Interior capitals are preserved so camel-case product names and proper nouns
- * survive. Hyphen and slash compounds are cased on both sides, because "add-on"
- * and "win/loss" read as two words.
- */
-export function titleCaseText(text) {
-  return text.replace(/[A-Za-z][A-Za-z0-9'’]*/g, (word, offset, whole) => {
-    // Inside an HTML entity (&nbsp;) - leave it alone.
-    const before = whole.slice(Math.max(0, offset - 1), offset);
-    if (before === '&') return word;
-    // A letter immediately following a digit is a suffix inside the same
-    // token, not the first letter of a word: 1.5x, 7d, 24h, GPT-4o.
-    if (/\d/.test(before)) return word;
-    const lower = word.toLowerCase();
-    if (ACRONYMS.has(lower)) return lower.toUpperCase();
-    if (word.length > 1 && word === word.toUpperCase()) return word;
-    return word.charAt(0).toUpperCase() + word.slice(1);
-  });
-}
+// titleCaseText (and its acronym list) lives in titleCaseText.mjs so the clip
+// scripts can be held to the same rule without running this whole scan.
+export { titleCaseText };
 
 /**
  * Every JsxText node in a file, as {start, end, text}.
@@ -280,6 +255,11 @@ for (const file of files) {
     }
   }
 }
+
+// The Academy clips draw their own words into each picture (titles, step
+// labels, table and stack labels, buttons, captions on the frame). Those are
+// forward-facing too, and are cased at their source: the clip scripts.
+if (!scanFile) offenders.push(...clipTitleCaseProblems());
 
 if (fix) {
   console.log(`check-title-case: fixed ${fixedNodes} text node(s) across ${fixedFiles} file(s).`);

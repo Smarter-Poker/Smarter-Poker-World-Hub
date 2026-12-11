@@ -19,8 +19,8 @@
  *               Title Case, like every published worked-example clip.
  *   bonus       public/academy/clips, listed in academyBonusVideos.json.
  *   foundation  public/academy/foundations, a narrated card clip on a lesson
- *               1.1.1 reader page. Captions are sentence case, like the other
- *               foundation clips, and the picture is the 720x540 card layout.
+ *               1.1.1 reader page. Captions are Title Case like every clip
+ *               (owner, 2026-12-11), and the picture is the 720x540 card layout.
  *
  * Visual types (renderCourse1Clips.mjs): table, buttons, cards, tiles, list,
  * formula, online, hands (rows of named hands, for showdowns and the hand
@@ -67,7 +67,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Never When Checking Is Free', tone: 'red' },
           { label: 'Check', sub: 'Costs Nothing', tone: 'blue', on: true },
-          { label: 'Bet', sub: 'At Least 1 Big Blind', tone: 'green' },
+          { label: 'Bet', sub: 'At Least 1 Big Blind', tone: 'ice' },
         ] },
       ], [
         'When It Is Your Turn, Ask: Has Anyone Bet This Round That I Have Not Matched?',
@@ -83,7 +83,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'buttons', items: [
           { label: 'Fold', sub: 'Your 2 Stay In The Pot', tone: 'red' },
           { label: 'Call', sub: '4 More Chips', tone: 'blue', on: true },
-          { label: 'Raise', sub: 'Lesson 1.3.3', tone: 'green' },
+          { label: 'Raise', sub: 'Lesson 1.3.3', tone: 'ice' },
         ] },
       ], [
         'Replay It: The Button Raises To Six And The Small Blind Folds.',
@@ -93,7 +93,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('Lesson 1.3.3 · The Smallest Re-Raise', [
         { type: 'formula', lines: ['Last Raise: 2 To 6', 'The Jump Was 4', 'Smallest Re-Raise: 6 + 4 = 10'] },
         { type: 'tiles', items: [
-          { label: 'Your New Chips', value: '8', tone: 'green' },
+          { label: 'Your New Chips', value: '8', tone: 'ice' },
           { label: 'Your Total Bet', value: '10', tone: 'cyan' },
         ] },
       ], [
@@ -111,7 +111,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('Two Ways To Play', [
         { type: 'tiles', items: [
-          { label: 'Cash Game', value: 'Same Blinds', tone: 'green' },
+          { label: 'Cash Game', value: 'Same Blinds', tone: 'ice' },
           { label: 'Tournament', value: 'Rising Blinds', tone: 'cyan' },
         ] },
       ], [
@@ -132,7 +132,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('Choose What Fits', [
         { type: 'tiles', items: [
           { label: 'Plan For', value: 'Your Time', tone: 'cyan' },
-          { label: 'Judge Yourself On', value: 'Decisions', tone: 'green' },
+          { label: 'Judge Yourself On', value: 'Decisions', tone: 'ice' },
         ] },
       ], [
         'Pick The Format That Fits The Time You Have.',
@@ -166,7 +166,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           seat('BTN', 'Button', { hero: true, avatar: 'shark' }),
           seat('SB', 'Small Blind', { avatar: 'cowboy', chips: 199, bet: 1 }),
           seat('BB', 'Big Blind', { avatar: 'detective', chips: 198, bet: 2, action: 'Acts Last', tone: 'gray' }),
-          seat('UTG', 'Under The Gun', { avatar: 'knight', action: 'Acts First', tone: 'green' }),
+          seat('UTG', 'Under The Gun', { avatar: 'knight', action: 'Acts First', tone: 'ice' }),
           seat('HJ', 'Hijack', { avatar: 'fox' }),
           seat('CO', 'Cutoff', { avatar: 'viking' }),
         ] },
@@ -175,7 +175,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('After The Flop', [
         { type: 'table', pot: 'Pot: 14 Chips', board: ['Qs', '8d', '3c'], dealer: 'BTN', seats: [
-          seat('BTN', 'Button', { hero: true, avatar: 'shark', action: 'Acts Last', tone: 'green', chips: 194, inPot: 6 }),
+          seat('BTN', 'Button', { hero: true, avatar: 'shark', action: 'Acts Last', tone: 'ice', chips: 194, inPot: 6 }),
           seat('SB', 'Small Blind', { avatar: 'cowboy', action: 'Acts First', tone: 'blue', chips: 194, inPot: 6 }),
           seat('BB', 'Big Blind', { avatar: 'detective', folded: true, chips: 198, inPot: 2 }),
           seat('UTG', 'Under The Gun', { avatar: 'knight', folded: true }),
@@ -189,7 +189,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('Choose Hands By Seat', [
         { type: 'tiles', items: [
           { label: 'Under The Gun', value: '5 Players Behind', tone: 'red' },
-          { label: 'Button', value: 'Only 2 Blinds Behind', tone: 'green' },
+          { label: 'Button', value: 'Only 2 Blinds Behind', tone: 'ice' },
         ] },
         { type: 'list', done: 2, items: ['Early Seats: Fewer, Stronger Hands', 'Late Seats: More Hands When Folded To'] },
       ], [
@@ -213,7 +213,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Big Chips In Front', [
         { type: 'tiles', items: [
-          { label: 'Keep In Front', value: 'Big Chips', tone: 'green' },
+          { label: 'Keep In Front', value: 'Big Chips', tone: 'ice' },
           { label: 'Columns Of', value: '20 Chips', tone: 'cyan' },
         ] },
       ], [
@@ -290,7 +290,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
     frames: [
       frame('Two Questions Before You Bet', [
         { type: 'tiles', items: [
-          { label: 'Can A Worse Hand Call?', value: 'Value Bet', tone: 'green' },
+          { label: 'Can A Worse Hand Call?', value: 'Value Bet', tone: 'ice' },
           { label: 'Can A Better Hand Fold?', value: 'Bluff', tone: 'cyan' },
         ] },
         { type: 'list', done: 1, items: ['Neither? Check'] },
@@ -311,7 +311,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           { label: 'Your Hand', cards: ['Kh', 'Qc'], hi: [0] },
           { label: 'The Board', cards: ['Ks', '9d', '5c', '2h', '4s'], hi: [0] },
         ] },
-        { type: 'tiles', items: [{ label: 'Bet About', value: '40% Of The Pot', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Bet About', value: '40% Of The Pot', tone: 'ice' }] },
       ], [
         'With King-Queen On King-Nine-Five-Two-Four, Your Opponent Checks The River To You.',
         'Bet About Forty Percent Of The Pot, A Size That Worse Kings And Nines Will Call.',
@@ -349,7 +349,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'cards', groups: [{ label: 'Ace-Eight-Three Rainbow', cards: ['Ac', '8d', '3s'] }] },
         { type: 'tiles', items: [
           { label: 'Pot', value: '30', tone: 'white' },
-          { label: 'One-Third Bet', value: '10', tone: 'green' },
+          { label: 'One-Third Bet', value: '10', tone: 'ice' },
         ] },
       ], [
         'On Dry Ace-Eight-Three Rainbow, Your Range Holds More Aces, So A Small Bet Works.',
@@ -358,7 +358,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('Wet Flop: Bet Bigger', [
         { type: 'cards', groups: [{ label: 'Jack-Ten-Six, Two Hearts', cards: ['Jh', 'Th', '6c'], hi: [0, 1] }] },
         { type: 'tiles', items: [
-          { label: 'Strong Hands And Draws', value: 'Bet About 70%', tone: 'green' },
+          { label: 'Strong Hands And Draws', value: 'Bet About 70%', tone: 'ice' },
           { label: 'Medium Hands', value: 'Check Behind', tone: 'cyan' },
         ] },
       ], [
@@ -398,7 +398,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           { label: 'Your Hand', cards: ['Qh', 'Jh'], hi: [0, 1] },
           { label: 'Flop: Two Hearts', cards: ['Th', '4c', '2h'], hi: [0, 2] },
         ] },
-        { type: 'tiles', items: [{ label: 'Hearts Left To Make Your Flush', value: '9 Outs', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Hearts Left To Make Your Flush', value: '9 Outs', tone: 'ice' }] },
       ], [
         'Betting Queen-Jack Of Hearts On Ten-Four-Two With Two Hearts Can Win Now If They Fold.',
         'If Called, Any Of Nine Hearts Can Still Make Your Flush. That Bet Is Called A Semi-Bluff.',
@@ -415,7 +415,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('Choose Who To Bluff', [
         { type: 'tiles', items: [
           { label: 'Calling Station', value: 'Never Bluff', tone: 'red' },
-          { label: 'Tight Player', value: 'Bluff More', tone: 'green' },
+          { label: 'Tight Player', value: 'Bluff More', tone: 'ice' },
         ] },
       ], [
         'Never Bluff A Calling Station, A Player Who Will Not Fold.',
@@ -444,7 +444,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
         { type: 'tiles', items: [
           { label: 'Breathe In', value: '4 Seconds', tone: 'cyan' },
           { label: 'Hold', value: '4 Seconds', tone: 'white' },
-          { label: 'Breathe Out', value: '4 Seconds', tone: 'green' },
+          { label: 'Breathe Out', value: '4 Seconds', tone: 'ice' },
           { label: 'Hold', value: '4 Seconds', tone: 'white' },
         ] },
       ], [
@@ -481,7 +481,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('The Spot', [
         { type: 'table', pot: 'Facing A Bet Of 10', note: 'Live Cash Game', seats: [
           seat('', 'Player', { hero: true, avatar: 'shark', action: 'One Silent 100 Chip', tone: 'blue', chips: 100, bet: 100 }),
-          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 10', tone: 'green', chips: 190, bet: 10 }),
+          seat('', 'Opponent', { avatar: 'cowboy', action: 'Bet 10', tone: 'ice', chips: 190, bet: 10 }),
         ] },
       ], [
         'Facing A Ten-Chip Bet, A Player Silently Puts A Single One-Hundred Chip Across The Line.',
@@ -489,7 +489,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('The Ruling', [
         { type: 'tiles', items: [
-          { label: 'Ruling', value: 'Call 10', tone: 'green' },
+          { label: 'Ruling', value: 'Call 10', tone: 'ice' },
           { label: 'Dealer Returns', value: '90', tone: 'cyan' },
         ] },
         { type: 'list', done: 2, items: ['Facing A Bet: One Silent Chip Is A Call', 'Nobody Has Bet: It Is A Bet Of Its Value'] },
@@ -535,7 +535,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
           { label: 'Swap The King Of Diamonds For The King Of Spades', cards: ['As', 'Ks', 'Jh', '8c'], hi: [0, 1], dim: [2, 3] },
           { label: 'Plus Three Board Spades', cards: ['Qs', '9s', '4s', '7d', '2c'], hi: [0, 1, 2], dim: [3, 4] },
         ] },
-        { type: 'tiles', items: [{ label: 'Ace-King Of Spades', value: 'Best Possible Flush', tone: 'green' }] },
+        { type: 'tiles', items: [{ label: 'Ace-King Of Spades', value: 'Best Possible Flush', tone: 'ice' }] },
       ], [
         'Swap The King Of Diamonds For The King Of Spades. Now You Use Exactly Two Spades.',
         'With Three Board Spades, Ace-King Of Spades Makes The Best Possible Flush.',
@@ -558,7 +558,7 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
       frame('How It Works', [
         { type: 'tiles', items: [
           { label: 'Phases', value: '5', tone: 'cyan' },
-          { label: 'Short Lessons', value: '100', tone: 'green' },
+          { label: 'Short Lessons', value: '100', tone: 'ice' },
           { label: 'Days', value: '30', tone: 'white' },
           { label: 'Practice', value: 'Hands-On Labs', tone: 'cyan' },
         ] },
@@ -580,45 +580,45 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
     audit: 'R10',
     title: 'Build A Hand Of Exactly Five',
     frames: [
-      frame('Seven cards, best five', [
+      frame('Seven Cards, Best Five', [
         { type: 'cards', groups: [
-          { label: 'Your private cards', cards: ['Ac', '4d'] },
-          { label: 'The board', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'] },
+          { label: 'Your Private Cards', cards: ['Ac', '4d'] },
+          { label: 'The Board', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'] },
         ] },
       ], [
-        'At the river you have seven available cards.',
-        'Build your best five-card hand.',
-        'You may use both private cards, just one, or neither.',
+        'At The River You Have Seven Available Cards.',
+        'Build Your Best Five-Card Hand.',
+        'You May Use Both Private Cards, Just One, Or Neither.',
       ]),
-      frame('Use one private card', [
+      frame('Use One Private Card', [
         { type: 'cards', groups: [
-          { label: 'Your private cards', cards: ['Ac', '4d'], hi: [0], dim: [1] },
-          { label: 'The board', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'], hi: [0, 1, 2, 3], dim: [4] },
+          { label: 'Your Private Cards', cards: ['Ac', '4d'], hi: [0], dim: [1] },
+          { label: 'The Board', cards: ['Ah', 'Ks', 'Kd', '7c', '2s'], hi: [0, 1, 2, 3], dim: [4] },
         ] },
       ], [
-        'Here your private ace pairs the board ace.',
-        'Keep both kings and the shared seven.',
-        'Your private four and the shared two stay out.',
+        'Here Your Private Ace Pairs The Board Ace.',
+        'Keep Both Kings And The Shared Seven.',
+        'Your Private Four And The Shared Two Stay Out.',
       ]),
-      frame('Use both private cards', [
+      frame('Use Both Private Cards', [
         { type: 'cards', groups: [
-          { label: 'Your private cards', cards: ['7s', '7h'], hi: [0, 1] },
-          { label: 'The board', cards: ['Kc', 'Kh', '7d', '9s', '3c'], hi: [0, 1, 2], dim: [3, 4] },
+          { label: 'Your Private Cards', cards: ['7s', '7h'], hi: [0, 1] },
+          { label: 'The Board', cards: ['Kc', 'Kh', '7d', '9s', '3c'], hi: [0, 1, 2], dim: [3, 4] },
         ] },
       ], [
-        'Here both private sevens help.',
-        'Add the shared seven and both shared kings.',
-        'The shared nine and three stay out.',
+        'Here Both Private Sevens Help.',
+        'Add The Shared Seven And Both Shared Kings.',
+        'The Shared Nine And Three Stay Out.',
       ]),
-      frame('Use neither private card', [
+      frame('Use Neither Private Card', [
         { type: 'cards', groups: [
-          { label: 'Your private cards', cards: ['3d', '2h'], dim: [0, 1] },
-          { label: 'The board', cards: ['Ad', 'Kc', 'Qh', 'Js', 'Tc'], hi: [0, 1, 2, 3, 4] },
+          { label: 'Your Private Cards', cards: ['3d', '2h'], dim: [0, 1] },
+          { label: 'The Board', cards: ['Ad', 'Kc', 'Qh', 'Js', 'Tc'], hi: [0, 1, 2, 3, 4] },
         ] },
       ], [
-        'Here the five shared cards are already your best five.',
-        'Your three and two add nothing.',
-        'Use all five board cards.',
+        'Here The Five Shared Cards Are Already Your Best Five.',
+        'Your Three And Two Add Nothing.',
+        'Use All Five Board Cards.',
       ]),
     ],
   },
@@ -628,23 +628,23 @@ export const COURSE1_AUDIT_CLIP_SCRIPTS = Object.freeze({
     audit: 'R11',
     title: 'Hands Climb A Ladder',
     frames: [
-      frame('Find the repeated rank', [
-        { type: 'cards', groups: [{ label: 'Five cards', cards: ['9s', '9h', 'Kd', '6c', '2h'] }] },
+      frame('Find The Repeated Rank', [
+        { type: 'cards', groups: [{ label: 'Five Cards', cards: ['9s', '9h', 'Kd', '6c', '2h'] }] },
       ], [
-        'Look at the corner ranks.',
-        'Two of these cards are nines.',
+        'Look At The Corner Ranks.',
+        'Two Of These Cards Are Nines.',
       ]),
-      frame('Same rank, different suits', [
-        { type: 'cards', groups: [{ label: 'Two nines', cards: ['9s', '9h', 'Kd', '6c', '2h'], hi: [0, 1], dim: [2, 3, 4] }] },
+      frame('Same Rank, Different Suits', [
+        { type: 'cards', groups: [{ label: 'Two Nines', cards: ['9s', '9h', 'Kd', '6c', '2h'], hi: [0, 1], dim: [2, 3, 4] }] },
       ], [
-        'Their suits are different, but their ranks match.',
+        'Their Suits Are Different, But Their Ranks Match.',
       ]),
-      frame('Build one pair', [
-        { type: 'cards', groups: [{ label: 'One pair, nines', cards: ['9s', '9h', 'Kd', '6c', '2h'], hi: [0, 1] }] },
+      frame('Build One Pair', [
+        { type: 'cards', groups: [{ label: 'One Pair, Nines', cards: ['9s', '9h', 'Kd', '6c', '2h'], hi: [0, 1] }] },
       ], [
-        'Select the king, six, and two along with the nines.',
-        'That makes a five-card hand called one pair, nines.',
-        'The king, six and two fill the other three spots.',
+        'Select The King, Six, And Two Along With The Nines.',
+        'That Makes A Five-Card Hand Called One Pair, Nines.',
+        'The King, Six And Two Fill The Other Three Spots.',
       ]),
     ],
   },
