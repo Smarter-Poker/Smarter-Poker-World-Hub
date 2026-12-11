@@ -14,9 +14,11 @@ function readRepo(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-test('Phase 9 Law 1: daily-tournaments API defaults day=all to limit=5000 so afternoon/evening venues & 38 US states are never silently sliced off', () => {
+test('Phase 9 Law 1: daily-tournaments API defaults day=all to limit=3500 with auto-compact field stripping so 37+ US states stay under the 2.5MB CDN payload budget', () => {
   const dtApi = readRepo('pages/api/poker/daily-tournaments.js');
-  assert.match(dtApi, /const defaultLimit = anchor\.kind === 'all' \? 5000 : 999;/);
+  assert.match(dtApi, /const defaultLimit = anchor\.kind === 'all' \? 3500 : 999;/);
+  assert.match(dtApi, /effectiveCompactMode/);
+  assert.match(dtApi, /stripEmptyCompactFields/);
   assert.match(dtApi, /const untruncatedTotal = tournaments\.length;/);
 });
 
