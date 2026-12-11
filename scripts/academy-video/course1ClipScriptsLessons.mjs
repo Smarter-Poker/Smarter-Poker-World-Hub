@@ -37,6 +37,8 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
     kind: 'lesson',
     migrated: '2026-12-11',
     spanish: true,
+    // Its words say hearts and diamonds are both red, so it is drawn with the printed two-colour deck.
+    deck: 'two-color',
     title: 'Meet The Cards: Rank, Suit And Your Best Five',
     topics: ['meet-the-cards'],
     frames: [
@@ -473,8 +475,8 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('A Dominated Ace', [
         { type: 'hands', board: ['Ah', '9s', '4c', 'Jd', '2s'], rows: [
           { label: 'The Board', cards: ['Ah', '9s', '4c', 'Jd', '2s'], isBoard: true, hi: [0] },
-          { label: 'You: Ace-Seven Offsuit', note: 'Pair Of Aces, Seven Next', cards: ['As', '7d'], hi: [1], makes: 'One Pair', wins: false },
-          { label: 'Opponent: Ace-Queen', note: 'Pair Of Aces, Queen Next: Wins', tone: 'green', cards: ['Ac', 'Qh'], hi: [1], makes: 'One Pair', wins: true },
+          { label: 'You: Ace-Seven Offsuit', note: 'Pair Of Aces, Seven Kicker', cards: ['As', '7d'], hi: [1], makes: 'One Pair', wins: false },
+          { label: 'Opponent: Ace-Queen', note: 'Pair Of Aces, Queen Kicker: Wins', tone: 'green', cards: ['Ac', 'Qh'], hi: [1], makes: 'One Pair', wins: true },
         ] },
       ], [
         'Ace-Seven Offsuit Looks Tempting, But Against Ace-Queen It Is Dominated.',
