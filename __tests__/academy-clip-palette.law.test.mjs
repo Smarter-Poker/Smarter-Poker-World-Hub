@@ -25,6 +25,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   BUTTON, TONES, clearlyGreenOrYellow, hsl, paletteColours, refusedHue,
 } from '../scripts/academy-video/clipPalette.mjs';
@@ -33,7 +34,7 @@ import {
   OFF_PALETTE_LIMIT, PALETTE_REVISION, clipFrameSvg, frameArtRegions, foundationFrameSvg, offPaletteInRgb, offPalettePixels, pictureHash,
 } from '../scripts/academy-video/renderCourse1Clips.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
 const COLOUR_LITERAL = /#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3,4}\b(?![-\w])|\brgba?\s*\(|\bhsla?\s*\(/g;

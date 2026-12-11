@@ -12,13 +12,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   clipOnScreenStrings, clipTitleCase, clipTitleCaseProblems, reshootOnScreenStrings,
 } from '../scripts/academy-video/clipOnScreenText.mjs';
 import { COURSE1_CLIP_SCRIPTS } from '../scripts/academy-video/course1ClipScripts.mjs';
 import { titleCaseText } from '../scripts/ci/titleCaseText.mjs';
 
-const ROOT = new URL('../', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 test('every word every Course 1 clip draws or captions is Title Case', () => {
   assert.deepEqual(clipTitleCaseProblems(), []);
