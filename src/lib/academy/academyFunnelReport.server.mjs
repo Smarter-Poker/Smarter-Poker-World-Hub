@@ -276,7 +276,7 @@ export async function loadAcademyFunnelReport(supabase, { cutoffIso, now = Date.
       .select('user_id, lesson_id, status, reader_page, updated_at, completed_at').order('id', { ascending: true })),
     readPaged(() => supabase.from('academy_assessment_attempts')
       .select('user_id, target_id, passed').eq('passed', true)
-      // in-list: the seven funnel targets (five chapter quizzes, capstone, Course 2 final).
+      // in-list: bounded to the seven fixed funnel targets (five chapter quizzes, capstone, Course 2 final).
       .in('target_id', FUNNEL_TARGETS).order('id', { ascending: true })),
     readPaged(() => supabase.from('academy_enrollments').select('user_id, graduated_at').order('user_id', { ascending: true })),
     // Reader telemetry on its own read: the route's general event read stops
