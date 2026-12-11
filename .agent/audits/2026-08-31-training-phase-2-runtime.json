@@ -2,12 +2,19 @@
   "schemaVersion": 1,
   "generatedBy": "scripts/merge-training-route-runtime-inventory.mjs",
   "baseUrl": "http://127.0.0.1:3047",
-  "generatedAt": "2026-12-08T23:33:21.746Z",
+  "generatedAt": "2026-12-11T17:48:22.880Z",
   "frozenInvariants": {
     "globalHeader": "unchanged",
     "canonicalGames": 107
   },
   "batches": [
+    {
+      "offset": 2,
+      "uniquePaths": 1,
+      "jobs": 2,
+      "passed": 2,
+      "failed": 0
+    },
     {
       "offset": 0,
       "uniquePaths": 318,
@@ -17,17 +24,17 @@
     }
   ],
   "scope": {
-    "routeTemplates": 106,
+    "routeTemplates": 107,
     "canonicalGames": 107,
-    "uniquePaths": 318,
+    "uniquePaths": 319,
     "viewports": [
       "desktop",
       "mobile"
     ],
-    "jobs": 636
+    "jobs": 638
   },
   "summary": {
-    "passed": 636,
+    "passed": 638,
     "failed": 0,
     "scanlineElements": 0,
     "overflowFailures": 0,
@@ -53,6 +60,34 @@
         "search": "",
         "title": "Free Poker Academy: 100-Lesson Course & Lab | Smarter.Poker",
         "bodyTextLength": 397,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/academy/certificate/sample-token",
+      "template": "/hub/training/academy/certificate/[token]",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "desktop",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/academy/certificate/sample-token",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/academy/certificate/sample-token",
+      "responseStatus": 404,
+      "durationMs": 969,
+      "metrics": {
+        "pathname": "/hub/training/academy/certificate/sample-token",
+        "search": "",
+        "title": "Poker Academy Certificate - Smarter.Poker",
+        "bodyTextLength": 314,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,
@@ -8957,6 +8992,34 @@
         "search": "",
         "title": "Free Poker Academy: 100-Lesson Course & Lab | Smarter.Poker",
         "bodyTextLength": 397,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/academy/certificate/sample-token",
+      "template": "/hub/training/academy/certificate/[token]",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "mobile",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/academy/certificate/sample-token",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/academy/certificate/sample-token",
+      "responseStatus": 404,
+      "durationMs": 867,
+      "metrics": {
+        "pathname": "/hub/training/academy/certificate/sample-token",
+        "search": "",
+        "title": "Poker Academy Certificate - Smarter.Poker",
+        "bodyTextLength": 314,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,

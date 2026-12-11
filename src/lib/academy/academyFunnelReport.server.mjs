@@ -29,6 +29,11 @@
  *       reached that page; a page needs CONFUSING_MIN_REACHED learners.
  *       Progress rows carry no history, so this view is all learners to date,
  *       not the selected period.
+ * 3. Top questions by page: what learners asked through "Ask About This
+ *    Page" in the period (academy_page_questions, no personal data), ranked
+ *    by page, with each page's most asked questions and how many the tutor
+ *    could not answer. A missing table or a failed read leaves this view
+ *    empty with a warning; it never fails the rest of the report.
  * Horses do not sign up or study, and nothing here filters by is_horse.
  * ===========================================================================
  */
@@ -38,6 +43,7 @@ import { COURSE2_FINAL_EXAM_ID, COURSE2_LESSONS, getCourse2LessonMeta, isCourse2
 import { readerTopics } from './readerCheckpoint.server.mjs';
 import { course2ReaderPages } from './course2.server.mjs';
 import { READER_ANSWER_EVENT, READER_PAGE_VIEW_EVENT, parseReaderResult } from './readerTelemetry.mjs';
+import { buildTopQuestionsByPage } from './pageQuestionLog.server.mjs';
 
 export const FIRST_LESSON_ID = ALL_LESSONS[0].id;
 export const STOP_AFTER_DAYS = 7;
@@ -288,7 +294,11 @@ export async function loadAcademyFunnelReport(supabase, { cutoffIso, now = Date.
   ]);
   const reads = [signups, progress, attempts, enrollments, readerEvents];
   for (const result of reads) if (result.error) throw result.error;
-  const sampled = reads.some((r) => r.capped);
+  // Read on its own so a missing or unreadable question log costs only its view.
+  const pageQuestions = await readPaged(() => supabase.from('academy_page_questions')
+    .select('lesson_id, page_index, question, answered')
+    .gte('created_at', cutoffIso).order('created_at', { ascending: false }));
+  const sampled = reads.some((r) => r.capped) || pageQuestions.capped;
   const finishedCourse1 = new Set(enrollments.rows.filter((r) => r.graduated_at).map((r) => r.user_id));
   const finishedCourse2 = new Set();
   for (const row of attempts.rows) {
@@ -309,6 +319,10 @@ export async function loadAcademyFunnelReport(supabase, { cutoffIso, now = Date.
     confusingPages: {
       wrongAnswers: buildWrongAnswerPages(readerEvents.rows),
       stops: buildStopPages(progress.rows, { now, finishedCourse1, finishedCourse2 }),
+      topQuestions: {
+        ...buildTopQuestionsByPage(pageQuestions.rows, { describe: describeReaderPage }),
+        unavailable: pageQuestions.error ? 'question log could not be read' : null,
+      },
     },
   };
 }
