@@ -75,9 +75,14 @@ export async function enrichClubJoinNotices(supabase, rows, viewerId) {
     try {
         const [m, v, c] = await Promise.all([
             supabase.from('club_members').select('club_id,user_id,status')
-                .in('club_id', clubIds).in('user_id', playerIds).limit(clubIds.length * playerIds.length),
+                // in-list: bounded by one feed page (at most 100 notices)
+                .in('club_id', clubIds)
+                // in-list: bounded by one feed page (at most 100 notices)
+                .in('user_id', playerIds).limit(clubIds.length * playerIds.length),
             supabase.from('club_members').select('club_id,role,status')
+                // in-list: bounded by one feed page (at most 100 notices)
                 .eq('user_id', viewerId).in('club_id', clubIds).limit(clubIds.length),
+            // in-list: bounded by one feed page (at most 100 notices)
             supabase.from('clubs').select('id,name').in('id', clubIds).limit(clubIds.length),
         ]);
         if (m.error) throw m.error;

@@ -356,9 +356,18 @@ async function handler(req, res) {
             const gate = gateDecision(entry, row.event, gateOpts);
             if (!gate.allowed && row.event === 'weekly_rakeback_credit'
                 && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
+                // NO next_attempt_at HERE (2026-12-11). push_outbox's CHECK
+                // accounting_push_deferral_requires_typed_receipt allows a due
+                // time only on a typed accounting receipt, and a weekly
+                // rakeback row never has one, so this update was refused, the
+                // throw below failed the WHOLE run, and every row of the batch
+                // stayed 'processing', burning an attempt per requeue until
+                // all of them were stranded at the attempt ceiling. The
+                // released row is simply re-gated by the next run (one minute
+                // later) until quiet hours or the daily cap allow it; the
+                // attempt is given back each time, so waiting never exhausts it.
                 const deferred = await supabase.from('push_outbox').update({
                     status: 'pending', claimed_at: null, attempts: Math.max(0, row.attempts - 1),
-                    next_attempt_at: new Date(Date.now() + 15 * 60_000).toISOString(),
                     failure_reason: gate.reason,
                 }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at).select('id');
                 if (deferred.error || deferred.data?.length !== 1) throw new Error('Weekly rakeback push deferral unconfirmed');

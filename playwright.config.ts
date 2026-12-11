@@ -288,5 +288,21 @@ export default defineConfig({
         storageState: { cookies: [], origins: [] },
       },
     },
+    {
+      // Poker Academy device pass before release (e2e/academy-mobile-devices.spec.ts):
+      // the key flows under iPhone (WebKit) and Pixel (Chromium) emulation.
+      name: 'academy-device-iphone',
+      testMatch: /academy-mobile-devices\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: { ...devices['iPhone 13'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
+      name: 'academy-device-pixel',
+      testMatch: /academy-mobile-devices\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 1,
+      use: { ...devices['Pixel 7'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
   ],
 });
