@@ -15,15 +15,23 @@
  * an English cue appears in its lesson, so a script cannot drift from the
  * lesson it demonstrates.
  *
- * Visual types: stat, cards, bars, table, formula, list. Text colours are
- * white, ice blue, cyan, green and red only (#SMARTERDESIGN).
+ * Visual types: stat, cards, bars, table, formula, list. Tones are the
+ * shared TONES of clipPalette.mjs (white, silver, cyan, ice, red, slate), red
+ * for a loss or a warning only: no green and no yellow in a frame.
+ * Cards are the four-colour card art (cardArt.mjs).
+ *
+ * Every English word a learner sees or hears starts with a capital: the
+ * renderer Title Cases every drawn string and f() Title Cases every English
+ * cue (src/lib/learn/titleCase.js, the rules of scripts/ci/check-title-case.mjs).
+ * Spanish cues are left as written (Spanish work is on hold).
  * ===========================================================================
  */
 
 import { readFileSync } from 'node:fs';
 import { fitFramesToNarration } from './course2DemoTimeline.mjs';
+import { titleCase } from '../../src/lib/learn/titleCase.js';
 
-const f = (heading, visuals, en, es, dur = 4) => ({ heading, visuals, cue: { en, es }, dur });
+const f = (heading, visuals, en, es, dur = 4) => ({ heading, visuals, cue: { en: titleCase(en), es }, dur });
 
 /**
  * Spoken length of every English cue, written by narrateCourse2Demos.py from
@@ -37,17 +45,17 @@ const AUTHORED = {
   'c2-bankroll-buy-ins': [
     f('One Buy-In = 100 Big Blinds', [{ type: 'stat', items: [
       { label: 'Big blind', value: '2' }, { label: 'One buy-in', value: '200', tone: 'cyan' },
-      { label: 'Bankroll 4,000', value: '20 buy-ins', tone: 'green' }] }],
+      { label: 'Bankroll 4,000', value: '20 buy-ins', tone: 'ice' }] }],
     'Measure a bankroll in buy-ins. At a 2 big blind game, one buy-in is 200.',
     'Mide tu bankroll en buy-ins. Con una ciega grande de 2, un buy-in son 200.'),
     f('Results Swing', [{ type: 'bars', items: [
-      { label: 'Win rate per 100', value: 5, max: 80, display: '+5', tone: 'green' },
+      { label: 'Win rate per 100', value: 5, max: 80, display: '+5', tone: 'ice' },
       { label: 'Swing per 100', value: 80, max: 80, display: '±80', tone: 'red' }] }],
     'A 5 big blind winner can still swing 80 big blinds in 100 hands.',
     'Un ganador de 5 ciegas grandes puede oscilar 80 ciegas grandes en 100 manos.'),
     f('Bankroll For The Risk You Accept', [{ type: 'bars', items: [
       { label: '5% risk of ruin', value: 19.2, max: 30, display: '19.2 buy-ins', tone: 'cyan' },
-      { label: '1% risk of ruin', value: 29.5, max: 30, display: '29.5 buy-ins', tone: 'green' }] }],
+      { label: '1% risk of ruin', value: 29.5, max: 30, display: '29.5 buy-ins', tone: 'ice' }] }],
     'For a 5% risk of going broke, keep about 19.2 buy-ins. For 1%, about 29.5.',
     'Para un riesgo de ruina del 5%, guarda unos 19.2 buy-ins. Para el 1%, unos 29.5.', 5),
     f('A Smaller Edge Needs More', [{ type: 'stat', items: [
@@ -61,7 +69,7 @@ const AUTHORED = {
 
   'c2-shot-budget': [
     f('Your Bankroll: 6,000', [{ type: 'stat', items: [
-      { label: '1/2 game, buy-in 200', value: '30 buy-ins', tone: 'green' },
+      { label: '1/2 game, buy-in 200', value: '30 buy-ins', tone: 'ice' },
       { label: '2/5 game, buy-in 500', value: '12 buy-ins', tone: 'red' }] }],
     'With 6,000, you hold 30 buy-ins at 1/2 but only 12 at 2/5.',
     'Con 6,000 tienes 30 buy-ins en 1/2, pero solo 12 en 2/5.', 5),
@@ -70,7 +78,7 @@ const AUTHORED = {
     'Fija el presupuesto del intento antes de sentarte: 3 buy-ins de 500, es decir 1,500.'),
     f('If The Shot Is Lost', [{ type: 'stat', items: [
       { label: 'Left after the shot', value: '4,500', tone: 'cyan' },
-      { label: 'At 1/2', value: '22.5 buy-ins', tone: 'green' }] }],
+      { label: 'At 1/2', value: '22.5 buy-ins', tone: 'ice' }] }],
     'If all three are lost, 4,500 remains: 22.5 buy-ins of 1/2.',
     'Si pierdes los tres, quedan 4,500: 22.5 buy-ins de 1/2.'),
     f('Write Both Lines', [{ type: 'list', items: ['Play 2/5 while you hold 25 buy-ins of 2/5', 'Drop to 1/2 below 20'], done: 2 }],
@@ -81,13 +89,13 @@ const AUTHORED = {
   'c2-win-rate-range': [
     f('Two Ways To Measure', [{ type: 'stat', items: [
       { label: 'Up 1,050 over 70 hours', value: '15 per hour', tone: 'cyan' },
-      { label: 'Up 600 big blinds over 12,000 hands', value: '5 per 100', tone: 'green' }] }],
+      { label: 'Up 600 big blinds over 12,000 hands', value: '5 per 100', tone: 'ice' }] }],
     'Up 1,050 over 70 hours is 15 per hour. Up 600 big blinds over 12,000 hands is 5 per 100.',
     'Ganar 1,050 en 70 horas son 15 por hora. Ganar 600 ciegas grandes en 12,000 manos son 5 por cada 100.', 5),
     f('Your True Rate Is A Range', [{ type: 'bars', items: [
       { label: 'Low end', value: 9.3, max: 20, display: '-9.3', tone: 'red' },
       { label: 'Measured', value: 5, max: 20, display: '5', tone: 'white' },
-      { label: 'High end', value: 19.3, max: 20, display: '19.3', tone: 'green' }] }],
+      { label: 'High end', value: 19.3, max: 20, display: '19.3', tone: 'ice' }] }],
     'With swings of 80, your true rate could be anywhere from -9.3 to 19.3.',
     'Con oscilaciones de 80, tu tasa real podría estar entre -9.3 y 19.3.', 5),
     f('Log Every Session', [{ type: 'list', items: ['Date, game and stakes', 'Start and end time', 'Bought in and cashed out', 'One sentence on how you played'], done: 4 }],
@@ -109,11 +117,11 @@ const AUTHORED = {
     'Una mesa de 1/2 que paga 3 por mano paga 150 ciegas grandes cada 100 manos.', 5),
     f('Shared By 9 Players', [{ type: 'bars', items: [
       { label: 'Rake per seat', value: 16.7, max: 17, display: '16.7 per 100', tone: 'red' },
-      { label: 'Solid winner', value: 5, max: 17, display: '5 per 100', tone: 'green' }] }],
+      { label: 'Solid winner', value: 5, max: 17, display: '5 per 100', tone: 'ice' }] }],
     'Shared by 9 players, that is about 16.7 big blinds per 100 hands per seat.',
     'Repartido entre 9 jugadores, son unas 16.7 ciegas grandes cada 100 manos por asiento.', 5),
     f('Tournament Fees', [{ type: 'stat', items: [
-      { label: '100 + 12', value: '10.7%', tone: 'red' }, { label: '200 + 15', value: '7%', tone: 'green' }] }],
+      { label: '100 + 12', value: '10.7%', tone: 'red' }, { label: '200 + 15', value: '7%', tone: 'ice' }] }],
     'A 100 + 12 tournament takes 10.7% of what you pay. A 200 + 15 event takes 7%.',
     'Un torneo de 100 + 12 se queda con el 10.7% de lo que pagas. Uno de 200 + 15, con el 7%.', 5),
   ],
@@ -141,7 +149,7 @@ const AUTHORED = {
     f('Remove What The Board Blocks', [{ type: 'cards', groups: [{ label: 'Flop', cards: ['Ks', '8h', '3d'] }] }, { type: 'stat', items: [{ label: 'Range after the flop', value: '77 combos', tone: 'cyan' }] }],
     'The flop comes king, eight, three. Board cards cannot be in a hand, so 77 combos remain.',
     'El flop es rey, ocho, tres. Las cartas de la mesa no pueden estar en una mano, así que quedan 77 combos.', 5),
-    f('Each Action Is A Filter', [{ type: 'cards', groups: [{ label: 'Turn', cards: ['Ks', '8h', '3d', 'Tc'], hi: [3] }] }, { type: 'stat', items: [{ label: 'Bets flop and turn', value: '27 combos', tone: 'green' }] }],
+    f('Each Action Is A Filter', [{ type: 'cards', groups: [{ label: 'Turn', cards: ['Ks', '8h', '3d', 'Tc'], hi: [3] }] }, { type: 'stat', items: [{ label: 'Bets flop and turn', value: '27 combos', tone: 'ice' }] }],
     'They bet the flop and the turn only with top pair or better: 27 combos left.',
     'Apuesta flop y turn solo con top pair o mejor: quedan 27 combos.', 5),
     f('Keep The Range Honest', [{ type: 'list', items: ['Keep the whole group', 'Weak read: remove less'], done: 2 }],
@@ -156,7 +164,7 @@ const AUTHORED = {
     'A pair has 6 combos, a suited hand 4, an offsuit hand 12. Ace-king has 16.',
     'Una pareja tiene 6 combos, una mano suited 4 y una offsuit 12. As-rey tiene 16.', 5),
     f('You Hold A♥ K♦', [{ type: 'cards', groups: [{ label: 'Your cards', cards: ['Ah', 'Kd'], hi: [0, 1] }] }, { type: 'stat', items: [
-      { label: 'Pocket aces', value: '6 → 3', tone: 'green' }, { label: 'Ace-king', value: '16 → 12', tone: 'green' }] }],
+      { label: 'Pocket aces', value: '6 → 3', tone: 'ice' }, { label: 'Ace-king', value: '16 → 12', tone: 'ice' }] }],
     'Holding an ace leaves three aces. Pocket aces drop from 6 combos to 3.',
     'Con un as en la mano quedan tres ases. Los ases de mano bajan de 6 combos a 3.', 5),
     f('The Range Shrinks', [{ type: 'bars', items: [
@@ -172,10 +180,10 @@ const AUTHORED = {
   'c2-betting-patterns': [
     f('Sizes Show Ranges', [{ type: 'bars', items: [
       { label: 'Draws', value: 1, max: 3, display: 'small bet', tone: 'cyan' },
-      { label: 'Strong made hands', value: 3, max: 3, display: 'large bet', tone: 'green' }] }],
+      { label: 'Strong made hands', value: 3, max: 3, display: 'large bet', tone: 'ice' }] }],
     'For an hour, this player bets small with draws and large with strong made hands.',
     'Durante una hora, este jugador apuesta poco con proyectos y mucho con manos hechas fuertes.', 5),
-    f('Wet Board, Large Bet', [{ type: 'cards', groups: [{ label: 'Board', cards: ['9h', 'Th', '7c'] }] }, { type: 'stat', items: [{ label: 'Their bet', value: 'Large', tone: 'green' }] }],
+    f('Wet Board, Large Bet', [{ type: 'cards', groups: [{ label: 'Board', cards: ['9h', 'Th', '7c'] }] }, { type: 'stat', items: [{ label: 'Their bet', value: 'Large', tone: 'ice' }] }],
     'On a wet board they bet large. Their own pattern points to a strong hand.',
     'En una mesa mojada apuesta fuerte. Su propio patrón apunta a una mano fuerte.'),
     f('Timing Is A Weak Clue', [{ type: 'list', items: ['Fast actions can be pre-selected buttons', 'Live: compare to their own normal'], done: 2 }],
@@ -191,12 +199,12 @@ const AUTHORED = {
     'La diferencia entre VPIP y PFR importa: 45% y 5% paga mucho más de lo que sube.', 5),
     f('VPIP 30% After 50 Hands', [{ type: 'bars', items: [
       { label: 'After 50 hands', value: 12.7, max: 13, display: '±12.7 points', tone: 'red' },
-      { label: 'After 500 hands', value: 4, max: 13, display: '±4 points', tone: 'green' }] }],
+      { label: 'After 500 hands', value: 4, max: 13, display: '±4 points', tone: 'ice' }] }],
     'After 50 hands, a 30% VPIP could be 12.7 points off. After 500, about 4.',
     'Tras 50 manos, un VPIP del 30% puede desviarse 12.7 puntos. Tras 500, unos 4.', 5),
     f('3-Bet Needs More Chances', [{ type: 'bars', items: [
       { label: '30 chances', value: 9.7, max: 13, display: '±9.7', tone: 'red' },
-      { label: '300 chances', value: 3.1, max: 13, display: '±3.1', tone: 'green' }] }],
+      { label: '300 chances', value: 3.1, max: 13, display: '±3.1', tone: 'ice' }] }],
     'A 3-bet percentage needs many more hands: ±9.7 after 30 chances, ±3.1 after 300.',
     'El porcentaje de 3-bet necesita muchas más manos: ±9.7 tras 30 ocasiones, ±3.1 tras 300.', 5),
     f('Notes That Stay True', [{ type: 'list', items: ['Called 3 streets with second pair', 'Not: bad player'], done: 1 }],
@@ -220,7 +228,7 @@ const AUTHORED = {
   ],
 
   'c2-tournament-stages': [
-    f('Early: 20,000 At 100/200', [{ type: 'stat', items: [{ label: 'Stack in big blinds', value: '100', tone: 'green' }] }],
+    f('Early: 20,000 At 100/200', [{ type: 'stat', items: [{ label: 'Stack in big blinds', value: '100', tone: 'ice' }] }],
     'You start with 20,000 chips at 100/200: 100 big blinds.',
     'Empiezas con 20,000 fichas en 100/200: 100 ciegas grandes.'),
     f('Middle: 30,000 At 1,000/2,000', [{ type: 'stat', items: [
@@ -246,12 +254,12 @@ const AUTHORED = {
     'El líder tiene el 40% de las fichas pero solo el 26.2% del dinero de premios.', 5),
     f('You Hold 25,000', [{ type: 'stat', items: [
       { label: 'Lose to the 40,000 leader', value: 'You finish fifth', tone: 'red' },
-      { label: 'Lose to the 5,000 stack', value: '20,000 left', tone: 'green' }] }],
+      { label: 'Lose to the 5,000 stack', value: '20,000 left', tone: 'ice' }] }],
     'If the chip leader busts you, you finish fifth. The 5,000 stack cannot bust you.',
     'Si el líder te elimina, terminas quinto. El stack de 5,000 no puede eliminarte.', 5),
     f('Share Needed To Call', [{ type: 'bars', items: [
       { label: 'Against the leader', value: 69.7, max: 70, display: '69.7%', tone: 'red' },
-      { label: 'Against the short stack', value: 51.7, max: 70, display: '51.7%', tone: 'green' }] }],
+      { label: 'Against the short stack', value: 51.7, max: 70, display: '51.7%', tone: 'ice' }] }],
     'Calling the leader needs about 69.7%. Calling the short stack needs about 51.7%.',
     'Pagar al líder exige cerca del 69.7%. Pagar al stack corto, cerca del 51.7%.', 5),
     f('Look At Who Covers Whom', [{ type: 'list', items: ['A bigger stack can bust you: call tighter', 'You cover them: call wider'], done: 2 }],
@@ -262,7 +270,7 @@ const AUTHORED = {
   'c2-satellite-bounty': [
     f('Ten Seats, Eleven Players', [{ type: 'stat', items: [
       { label: 'Your stack', value: '20,000', tone: 'cyan' }, { label: 'Shortest stack', value: '2,000', tone: 'red' },
-      { label: 'Chance of a seat now', value: '99.5%', tone: 'green' }] }],
+      { label: 'Chance of a seat now', value: '99.5%', tone: 'ice' }] }],
     'Eleven players remain for ten equal seats. You hold 20,000; one player has 2,000.',
     'Quedan once jugadores para diez plazas iguales. Tienes 20,000; un jugador tiene 2,000.', 5),
     f('A 25,000 Stack Puts You All In', [{ type: 'cards', groups: [{ label: 'Your hand', cards: ['As', 'Ad'], hi: [0, 1] }] }, { type: 'stat', items: [{ label: 'Share needed to call', value: '99.5%', tone: 'red' }] }],
@@ -270,7 +278,7 @@ const AUTHORED = {
     'Pagar exige ganar cerca del 99.5%, así que foldeas incluso ases.', 5),
     f('Bounties Lower The Price', [{ type: 'formula', lines: ['Call 10,000 into 11,500', 'Bounty worth 5,000'] }, { type: 'bars', items: [
       { label: 'Without the bounty', value: 46.5, max: 50, display: '46.5%', tone: 'white' },
-      { label: 'With the bounty', value: 37.7, max: 50, display: '37.7%', tone: 'green' }] }],
+      { label: 'With the bounty', value: 37.7, max: 50, display: '37.7%', tone: 'ice' }] }],
     'In a bounty event, the share you need falls from 46.5% to 37.7%.',
     'En un torneo de recompensas, el porcentaje necesario baja del 46.5% al 37.7%.', 5),
   ],
@@ -287,7 +295,7 @@ const AUTHORED = {
     'King, seven, seven, two has a pair and little else, so it rarely makes the best hand.',
     'Rey, siete, siete, dos tiene una pareja y poco más, así que rara vez hace la mejor mano.', 5),
     f('Draw To The Nuts', [{ type: 'stat', items: [
-      { label: 'Nut flush draw, 9 outs', value: '36.4% by the river', tone: 'green' }, { label: 'Unseen cards after the flop', value: '45', tone: 'cyan' }] }],
+      { label: 'Nut flush draw, 9 outs', value: '36.4% by the river', tone: 'ice' }, { label: 'Unseen cards after the flop', value: '45', tone: 'cyan' }] }],
     'Aim for the nuts. A 9-out nut flush draw arrives by the river about 36.4% of the time.',
     'Busca las nuts. Un proyecto de color máximo de 9 outs llega al river cerca del 36.4% de las veces.', 5),
   ],
@@ -304,7 +312,7 @@ const AUTHORED = {
     'Con jota, 10, 8, 7 en una mesa 9, 6, 2, cualquier 5, 7, 8 o 10 hace escalera: 13 cartas.', 5),
     f('Count The Outs With 45 Unseen', [{ type: 'bars', items: [
       { label: 'On the turn', value: 28.9, max: 50, display: '28.9%', tone: 'cyan' },
-      { label: 'By the river', value: 49.9, max: 50, display: '49.9%', tone: 'green' }] }],
+      { label: 'By the river', value: 49.9, max: 50, display: '49.9%', tone: 'ice' }] }],
     'With 45 unseen cards, you hit on the turn 28.9% of the time and by the river 49.9%.',
     'Con 45 cartas no vistas, ligas en el turn el 28.9% de las veces y al river el 49.9%.', 5),
   ],
@@ -331,7 +339,7 @@ const AUTHORED = {
     f('A Three-Hour Plan', [{ type: 'bars', items: [
       { label: 'First hour', value: 1, max: 3, display: 'break', tone: 'cyan' },
       { label: 'Second hour', value: 2, max: 3, display: 'break', tone: 'cyan' },
-      { label: 'Third hour', value: 3, max: 3, display: 'stop', tone: 'green' }] }],
+      { label: 'Third hour', value: 3, max: 3, display: 'stop', tone: 'ice' }] }],
     'Plan three hours after a good night’s sleep, with a short break each hour.',
     'Planea tres horas tras dormir bien, con un descanso corto cada hora.'),
     f('Second Break Check', [{ type: 'stat', items: [{ label: 'Missed two easy folds', value: 'End early', tone: 'red' }] }],
@@ -345,13 +353,13 @@ const AUTHORED = {
   'c2-weekly-study': [
     f('Four Short Blocks', [{ type: 'bars', items: [
       { label: 'Monday: drills', value: 30, max: 45, display: '30 min', tone: 'cyan' },
-      { label: 'Wednesday: review hands', value: 45, max: 45, display: '45 min', tone: 'green' },
+      { label: 'Wednesday: review hands', value: 45, max: 45, display: '45 min', tone: 'ice' },
       { label: 'Friday: re-read a lesson', value: 30, max: 45, display: '30 min', tone: 'cyan' },
       { label: 'Sunday: weekly check', value: 15, max: 45, display: '15 min', tone: 'cyan' }] }],
     'Four short blocks: 30, 45, 30 and 15 minutes.',
     'Cuatro bloques cortos: 30, 45, 30 y 15 minutos.', 5),
     f('120 Minutes A Week', [{ type: 'stat', items: [
-      { label: 'Total', value: '2 hours', tone: 'green' }, { label: 'Reviewing your own hands', value: '37.5%', tone: 'cyan' }] }],
+      { label: 'Total', value: '2 hours', tone: 'ice' }, { label: 'Reviewing your own hands', value: '37.5%', tone: 'cyan' }] }],
     'That is 120 minutes, 2 hours a week. Reviewing your hands is 37.5% of it.',
     'Son 120 minutos, 2 horas a la semana. Revisar tus manos es el 37.5%.', 5),
     f('One Focus Per Week', [{ type: 'list', items: ['Pick the topic from your own log', 'Practise, do not only read', 'Missed a week? Restart small'], done: 3 }],
@@ -368,7 +376,7 @@ const AUTHORED = {
     'Usa los mismos cinco pasos siempre, para que la revisión sea rápida y justa.', 5),
     f('A River Call You Lost', [{ type: 'stat', items: [
       { label: 'Price, range and needed equity', value: 'Written down', tone: 'cyan' },
-      { label: 'Equity Calculator', value: 'Call was fine', tone: 'green' }] }],
+      { label: 'Equity Calculator', value: 'Call was fine', tone: 'ice' }] }],
     'You lost a river call. The equity calculator shows the call was fine.',
     'Perdiste un call en el river. La calculadora de equity muestra que el call era correcto.', 5),
     f('Turn Findings Into Practice', [{ type: 'list', items: ['Session Notes', 'Equity Calculator', 'The Felt Lab'], done: 3 }],
@@ -379,7 +387,7 @@ const AUTHORED = {
   'c2-process-goals': [
     f('Result Goal', [{ type: 'bars', items: [
       { label: 'Low end over 1,500 hands', value: 35, max: 45, display: '-35 per 100', tone: 'red' },
-      { label: 'High end over 1,500 hands', value: 45, max: 45, display: '45 per 100', tone: 'green' }] }],
+      { label: 'High end over 1,500 hands', value: 45, max: 45, display: '45 per 100', tone: 'ice' }] }],
     'Over 1,500 hands, a real winner could finish anywhere from about -35 to 45.',
     'En 1,500 manos, un ganador real podría terminar entre unos -35 y 45.', 5),
     f('Process Goals You Control', [{ type: 'list', items: ['Follow the session plan', 'Log every session the same day', 'Complete the weekly study routine', 'Use the reset plan'], done: 4 }],
