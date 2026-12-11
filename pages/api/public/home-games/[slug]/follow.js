@@ -30,6 +30,7 @@ import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../../src/lib/apiErrorHandler';
 import { sendPushNotification } from '../../../../../src/lib/commander/pushNotifications';
+import { homeGameFollowContext } from '../../../../../src/lib/home-games/socialFollowPrivacy.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -55,7 +56,7 @@ async function resolveUser(req) {
 async function resolvePage(slug) {
     const { data, error } = await getSupabase()
         .from('social_pages')
-        .select('id, page_type, is_public, follower_count, slug, name, linked_entity_id')
+        .select('id, page_type, is_public, follower_count, slug, name, linked_entity_id, linked_entity_type')
         .eq('slug', slug)
         // audit F-10: this filtered page_type='home_game' only, while
         // [slug].js and vouch.js both accept 'club'. A home group promoted to
@@ -141,6 +142,15 @@ export default async function handler(req, res) {
             // column happens to be NULL. Same 404 the page itself would give.
             if (page.is_public === false) {
                 return res.status(404).json({ success: false, error: 'Home game not found' });
+            }
+
+            // A player the host banned or declined, and a group that is no
+            // longer active, get the same refusal /api/social/pages/follow
+            // gives. Without it this route was the way around that refusal:
+            // it wrote an approved follow for anyone who was signed in.
+            const homeContext = await homeGameFollowContext(supabase, page, user.id);
+            if (homeContext.homeGame && (!homeContext.active || homeContext.denied)) {
+                return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
             }
 
             const { data: existing } = await supabase
@@ -247,7 +257,8 @@ export default async function handler(req, res) {
         // eslint-disable-next-line no-console
         console.warn('[public/home-games/slug/follow]', err);
         if (!res.headersSent) {
-            return res.status(500).json({ success: false, error: err?.message || 'Internal server error' });
+            // Internal error text is logged above, never returned to the caller.
+            return res.status(500).json({ success: false, error: 'Internal server error' });
         }
     }
 }

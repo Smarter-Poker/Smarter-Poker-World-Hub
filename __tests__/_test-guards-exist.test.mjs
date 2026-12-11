@@ -1527,6 +1527,8 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+// 2026-12-11: the 121 route files checked only by pattern were read in full; what that found is pinned here.
+import './route-readthrough-2026-12-11.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

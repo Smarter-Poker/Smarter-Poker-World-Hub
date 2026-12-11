@@ -1,0 +1,323 @@
+# Route Read-Through: The 121 Route Files Checked Only By Pattern (2026-12-11)
+
+Branch `wip/security-route-readthrough-2026-12-11`, from `origin/main` at `7380b9752a5`.
+Source reading and local tests only. Nothing here is deployed, and production,
+its database and its environment values were not touched or read.
+
+## Which Files, And Why These
+
+The 2026-12-10 lane W2-D (`.agent/audits/2026-12-10-wh-w2d-final-routes.md`) listed
+134 route files that earlier lanes had not read. It read 13 of them line by line (F),
+read a named part of 11 (P), and checked the other 110 (D) by listing their auth
+lines, request inputs, table calls, fetches and redirects. Its own words: "These 110
+are still not read line by line." That is the "110 routes only skimmed" leftover.
+
+This pass read all 110 D files and the 11 P files: 121 files, 43,330 lines. The depth
+each file had before is in the table (D or P). The 13 files W2-D read at F were not
+read again.
+
+## How They Were Read, Stated Plainly
+
+Every file was read top to bottom in a view that removed blank lines, comment-only
+lines, lines holding only closing brackets, one-line `console.*` calls and the
+one-line `reportApiError` call, stripped indentation and clipped long lines (at 230
+characters; at 110 to 170 in the largest files). Text that exists only in a comment
+or beyond the clip was not read. Three kinds of content were read less closely and
+are named here so nobody takes them for more:
+
+- **Static data tables** in `stream/cmd.js` (lines 26 to 335, the command catalogue),
+  `seo/badge.js` (preset and card catalogues), `seo/outreach-generator.js` (URL and
+  suggestion lists), `seo/oembed.js` (the 520-line calculator catalogue) and
+  `seo/series-calendar.js` (series windows): seen as rows of literals; in `oembed.js`
+  and `series-calendar.js` only the rows that carry a quote or an interpolation were
+  shown. The handlers and builders of all five were read in full.
+- **Share-card markup** in the 17 `og/*` files: everything before the returned
+  markup was read in full (inputs, sanitisers, fetches, error paths). Inside the
+  markup only lines that carry an interpolation, an image source or a condition were
+  read; pure style and tag lines were not. `og/tool-card.js` lines 458 to 684 were
+  read only at their `model.*` interpolations.
+- **Identical blocks**: eleven `rewards/*` files share one 127-line award block
+  (same checksum after stripping comments and indentation). It was read once, in
+  `rewards/comment.js`; `rewards/daily-trivia.js` differs by two lines, both read.
+
+Libraries these routes call were read only where a verdict depended on them
+(`src/lib/home-games/socialFollowPrivacy.mjs`, `src/lib/rewards/awardGuard.js`,
+`src/lib/rewards/socialRewardEligibility.js`, `src/lib/server/callerSupabase.js`,
+and parts of `pages/api/social/pages/follow.js` and `games.js`). Not read:
+`createChartStudyHandler` (behind `training/chart-study.js`), the legacy poker
+engine under `src/lib/poker-engine/`, `src/lib/sharedGameLink*`, `src/lib/og/*`
+beyond the host check, the Stripe and Printful helpers under `src/lib/store/`, and
+every database function these routes call.
+
+One file in the set, `pages/api/poker/checkins/streak.js`, is changed by open PR
+#3913. It was read and found OK; it was not edited.
+
+## Counts
+
+| | |
+|---|---|
+| Route files read | 121 (110 at D before, 11 at P) |
+| Verdict OK | 107 (two of them carry a note, N1 and N2) |
+| Files with a finding | 14 |
+| Findings | 10: 4 Medium, 6 Low |
+| Fixed in this branch | 9: 3 Medium, 6 Low |
+| Deferred, needs a decision | 1 Medium (F9), plus one design question (F6b) and two notes (N1, N2) |
+
+No route in the set lacks authentication where it reads or writes one person's data,
+none takes the acting identity from the body or query, none fetches a caller-chosen
+address from this server, none redirects to a caller-chosen address, and no cron or
+machine route in the set runs without its secret or token.
+
+## Fixed
+
+### F4. Medium: one signed-in request could exhaust the decision engine's memory (`pages/api/poker-brain/decide.js`)
+
+Cause. The route trusted `numPlayers`, `villainStacks`, `holeCards` and `boardCards`
+from the body. `numPlayers` drives a loop that builds one opponent object per seat,
+and `villainStacks` one per key, with no upper bound; the route had no rate limit
+either, and every call runs the full server-side decision engine. Its 500 answer
+also carried the internal error text in `detail`.
+
+Fix. `boundDecisionInput` clamps the table to what a poker table is (2 to 10 seats,
+6 hole cards, 5 board cards, 9 opponent stacks) before the engine state is built;
+the in-memory limiter runs first (120 a minute per caller); `detail` is gone. An
+ordinary request is passed through unchanged.
+
+### F6. Medium: a banned or declined player could still become an approved follower of a home game (`pages/api/public/home-games/[slug]/follow.js`)
+
+Cause. `/api/social/pages/follow` refuses a home-game follow when the group is not
+active or the host has banned or declined the player (`homeGameFollowContext`).
+The public route did not ask: its POST wrote `status: 'approved'` for any signed-in
+caller. An approved follow is what `pages/api/social/pages/games.js` checks before
+seat and waitlist actions.
+
+Fix. The public route asks the same question and gives the same 403. An ordinary
+player still follows in one step. See F6b under Needs A Decision for the part that
+was not changed.
+
+### F7. Medium: one account could switch off any player-reported live game (`pages/api/public/live-games/[id].js`)
+
+Cause. "If multiple people mark as expired/incorrect, deactivate" counted
+confirmation rows, not people, so one account sending `expired` twice set
+`is_active = false` on any game. The same handler stored `notes`, `seats_open` and
+`waitlist_size` as sent, and `notes` is copied onto the public game row, with no
+type or length check.
+
+Fix. The switch-off counts distinct reporting accounts. `checkConfirmationFields`
+refuses a note that is not text and a count that is not a whole number from 0 to
+1000, before any write; a long note is cut to 1000 characters, not refused.
+
+### F8. Low: published live-game fields reached the report function unchecked (`pages/api/public/live-games/index.js`)
+
+`stakes`, `notes` and `game_quality` must now be text; they are cut to 40, 1000 and
+40 characters. Non-text is a 400 before the report function is called.
+
+### F1, F2, F3, F5, F10. Low: internal error text in responses
+
+| Finding | File | What was returned |
+|---|---|---|
+| F1 | `pages/api/poker/checkins.js` | the database error message of the duplicate-check read |
+| F2 | `pages/api/poker/engine/tournament.js` | `details: err.message` on two 500 paths |
+| F3 | `pages/api/poker/venue-alerts.js` | `err.message` on every 500; it also stored `venue_name`, `game_type` and `alert_via` with no type or length check (now short text only) |
+| F5 | `pages/api/public/home-games/[slug]/follow.js`, `vouch.js` | `err.message` on every 500 |
+| F10 | `pages/api/og/academy-certificate.js`, `corridor-card.js`, `magazine-card.js`, `series-card.js`, `venue-card.js` | the render error message in the 500 body |
+
+Each now logs the text and answers with the generic message the file already used.
+
+## Needs A Decision
+
+### F9. Medium: an unlisted page or a private home game answers in full on the public venue route (`pages/api/public/venue/[id].js`, lines 129 to 430)
+
+When the id is not a listed room the route looks the id up in `social_pages` by id,
+by linked venue and by slug, and answers with the page's description, phone,
+website, `metadata.address`, photos, run schedule, the home group's table and
+tournament settings and the live floor. It selects no `is_public` column and makes
+no home-group privacy check, so an unlisted page (`is_public = false`) or a private
+home game is served to an anonymous caller who knows or guesses the slug. Every
+other public home-game route returns a stub for a private group, and
+`/api/social/pages` returns only `{ restricted: true }` for an unlisted page to a
+non-owner.
+
+Not fixed here, because the fix is visible: the same address is fetched without a
+session by the owner's own dashboard (`src/components/social/ClubPageDashboard.jsx`
+line 235), the live floor panel and waitlist modal, `pages/club/[id].js`,
+`pages/embed/club/[slug].js` and the TV display `pages/display/[slug].js`. Returning
+404 for unlisted pages would blank those for an owner who unlisted their page, and
+would end "anyone with the link can see it" if that is what unlisted is meant to be.
+
+Proposed: answer 404 unless the page is public (and, for a home game, its group is
+active and not private), or the caller presents a session that is the page owner or
+an approved member; send the session from the owner dashboard. The decision needed:
+does unlisted mean private, or reachable by link.
+
+### F6b. The two follow routes disagree about approval
+
+`/api/social/pages/follow` records a home-game follow as `pending` until a host
+approves it. `/api/public/home-games/[slug]/follow` (the Follow button on
+`/hub/home-games/<slug>`) records it as `approved` at once, and moves an existing
+`pending` row to `approved`. F6 closed the banned, declined and inactive cases. The
+rest is a product choice: should following a public home game need the host's
+approval. Making the public route pending would change what the button shows.
+
+### N1. Legacy table engine: staff actions without a club
+
+`pages/api/poker/engine/seat.js` (kick, invite, approve, reject) and
+`engine/tournament.js` (start, cancel) check the caller's club role only when the
+table or tournament has a club. The engine is retired for money (sit-down, add
+chips and buy-in approval answer 410), so nobody can be seated through it and there
+is nobody to kick. Left as is; removing the routes is the clean end.
+
+### N2. Venue check-in and review reward keyed by a caller-supplied venue id (`pages/api/venues/[...slug].js`)
+
+`/checkin` requires location only when the id is a listed room with coordinates,
+and never requires the id to be a listed room. `/reviews` then pays the
+`venue_review` award with a reference built from that id. Whether an invented id can
+be stored depends on the live column type of `user_venue_checkins.venue_id`, which
+this task could not check (no database access; the only migration in the tree
+declares it a uuid that references `venues`). If it is text, one account could earn
+the review award once per invented id, up to the award function's caps. Needs one
+read of the live schema, then a rule: only listed rooms.
+
+## Tests
+
+`__tests__/route-readthrough-2026-12-11.test.mjs`, 21 cases, registered in
+`__tests__/_test-guards-exist.test.mjs`. The 15 "restricted" cases fail on
+`origin/main` and pass here; the 6 "legitimate" cases pass on both. The real
+handlers run against the stand-ins in `__tests__/helpers/api-route-vm.mjs`.
+
+130 existing test files that mention a touched route were run per file before and
+after: 93 pass, 37 fail, and the same 37 fail with the same counts on the untouched
+tree (this worktree has no `node_modules`; they need `typescript`, React and
+similar). ESLint and the Next build were not run locally for the same reason.
+
+## Per-File Record
+
+Who may call: anonymous, signed-in, staff, admin, machine. "service/anon fallback"
+means the client is built with the service-role key and falls back to the public key
+when that is missing. In every such file read here the fallback fails closed: reads
+return nothing under row rules, and award and money paths check for the service key
+or refuse. "service only" means the route refuses or throws when the key is missing.
+
+| File (under pages/api unless shown) | Before | Who may call | How verified | Database key | Verdict |
+|---|---|---|---|---|---|
+| app/api/assistant/leaks/audit-worker/route.js | D | machine (sealed audit-job token, purpose kick) | openAuditJobToken | service only | OK |
+| og/academy-certificate.js | D | anonymous (share card) | none | no database; verified stats via own-origin fetch helper | FIXED Low F10: the 500 answer carried err.message |
+| og/chart/[type].js | D | anonymous | none | none | OK |
+| og/club-game.js | D | anonymous (share preview by game id) | none | shared-link reader | OK |
+| og/club-hand.js | D | anonymous (share preview by hand token) | none | shared-link reader | OK |
+| og/club-invite.js | D | anonymous (invite code) | none | invite resolver; logo through embeddableLogo allow-list | OK |
+| og/club-tournament.js | D | anonymous | none | shared-link reader | OK |
+| og/compare-card.js | D | anonymous | none | none | OK |
+| og/corridor-card.js | D | anonymous | none | none | FIXED Low F10: err.message in the 500 answer |
+| og/formula-card.js | D | anonymous | none | none | OK (XML-escaped) |
+| og/hand-card.js | D | anonymous | none | none | OK |
+| og/magazine-card.js | D | anonymous | none | none | FIXED Low F10: err.message (ASCII-cleaned) in the 500 answer |
+| og/passport-card.js | D | anonymous | none | none | OK |
+| og/series-card.js | D | anonymous | none | none; logo through embeddableLogo | FIXED Low F10: err.message in the 500 answer |
+| og/tool-card.js | D | anonymous | none | none | OK |
+| og/tool.js | D | anonymous | none | public venue stats helper | OK |
+| og/tournament-card.js | D | anonymous | none | none | OK |
+| og/venue-card.js | D | anonymous | none | none; logo through embeddableLogo | FIXED Low F10: err.message in the 500 answer |
+| poker-brain/decide.js | D | signed-in | getServerUserWithFallback | no table read in the route | FIXED Medium F4: no limiter and no bound on numPlayers / villainStacks / card arrays (numPlayers drives an allocation loop: one request can exhaust the function's memory); 500 answer carried err.message in `detail` |
+| poker/activity.js | P | POST: machine (ADMIN_ROUTE_SECRET); GET page feed: anonymous; GET personal feed: signed-in | authorizedAlert / supabase.auth.getUser | service/anon fallback | OK |
+| poker/ai-hand-reader.js | D | signed-in + active VIP | getServerUserWithFallback; durable limiter 6/min 60/day before the vision model | service/anon fallback (profile read fails closed) | OK (imageUrl is handed to the model provider, never fetched by this server) |
+| poker/checkins.js | P | POST: signed-in; GET venue feeds: anonymous (user_id redacted); GET user/friends history: signed-in owner or accepted friend | getServerUserWithFallback | service/anon fallback | FIXED Low F1: POST returned the database error text to the caller (line 200) |
+| poker/checkins/badges.js | D | signed-in, own only | getServerUserWithFallback | service/anon fallback | OK |
+| poker/checkins/heatmap.js | D | venue aggregate: anonymous; per-user: signed-in owner or accepted friend | getServerUserWithFallback | service/anon fallback | OK |
+| poker/checkins/stats.js | D | signed-in owner or accepted friend | getServerUserWithFallback | service/anon fallback | OK |
+| poker/checkins/streak.js | D | signed-in, own only | getServerUserWithFallback | service/anon fallback | OK (file is changed by open PR #3913; read only) |
+| poker/claim-page.js | D | signed-in to claim; claim status public (id, status only) | contributionSession / getServerUserWithFallback | caller client for venue claims; service for other page types | OK |
+| poker/engine/emoji-reaction.js | D | signed-in and seated | getServerUserWithFallback | no table read | OK |
+| poker/engine/seat.js | D | signed-in (legacy in-process engine) | authenticatePlayer (token) | service/anon fallback | OK with note N1: staff actions (kick/invite/approve/reject) check club role only when the table has a club; money actions are retired (410), so nobody can be seated through this engine |
+| poker/engine/table-chat.js | D | signed-in and seated | getServerUserWithFallback | no table read | OK |
+| poker/engine/tournament.js | D | signed-in; staff for create/start/cancel | getServerUserWithFallback + club_members role | service/anon fallback | FIXED Low F2: two 500 answers carried err.message in `details` |
+| poker/follow-alerts.js | D | signed-in | getServerUserWithFallback | service only (503 if missing) | OK |
+| poker/follow.js | P | POST and own-list reads: signed-in; follower count: anonymous | getServerUserWithFallback | service/anon fallback | OK |
+| poker/pages.js | D | anonymous directory; own follow flags need the caller's token | getServerUserWithFallback (user_id must equal caller) | service/anon fallback | OK |
+| poker/profile-aggregate.js | D | signed-in owner or accepted friend | getServerUserWithFallback | service/anon fallback | OK |
+| poker/scraper-metrics.js | D | staff/machine | authorizePokerOpsRead | service/anon fallback | OK |
+| poker/tournament-alerts.js | D | signed-in, own preferences | getServerUserWithFallback | service/anon fallback | OK |
+| poker/venue-alerts.js | D | signed-in, own alerts | getServerUserWithFallback | service/anon fallback | FIXED Low F3: the catch block answered 500 with err.message (database error text); POST stored venue_name/game_type/alert_via with no type or length check |
+| poker/venue-dedup.js | D | anonymous (aggregate identity report) | none | service/anon fallback | OK |
+| poker/venue-notes.js | D | read: anonymous (names only for self and friends); write/remove: signed-in | getServerUserWithFallback; durable limiter 3/hour | service only | OK |
+| public/home-game/[code].js | P | anonymous (private groups return a stub) | none | service/anon fallback | OK |
+| public/home-game/[code]/posts.js | D | anonymous (public groups, public posts only) | none | service only (throws if missing) | OK |
+| public/home-games/[slug].js | P | anonymous (private groups return a stub; coordinates jittered) | none | service/anon fallback | OK |
+| public/home-games/[slug]/events/[eventId]/request-seat.js | D | signed-in | supabase.auth.getUser(bearer) | caller-token client for the seat RPC; service for lookups and host notice | OK |
+| public/home-games/[slug]/follow.js | D | signed-in | supabase.auth.getUser(bearer) | service only (throws if missing) | FIXED Medium F6: POST made any signed-in caller an approved follower, including a player the host banned or declined and a group that is no longer active (the main follow route refuses both); FIXED Low F5: 500 answer carried err.message. Approval mismatch with /api/social/pages/follow recorded under Needs a decision |
+| public/home-games/[slug]/vouch.js | D | read: anonymous; vouch: signed-in approved member, not the owner | supabase.auth.getUser(bearer) | service only | FIXED Low F5: 500 answer carried err.message |
+| public/home-games/discover.js | P | anonymous (public active groups; coordinates jittered) | none | service/anon fallback | OK |
+| public/live-games/[id].js | D | read: anonymous; confirm/update/report-expired: signed-in; end game: its reporter | getServerUserWithFallback | service only (503 if missing) | FIXED Medium F7: "multiple people" switch-off counted rows, not people, so one account could deactivate any reported game by sending expired twice; notes/seats/waitlist were stored (notes also published on the game) with no type or length check |
+| public/live-games/index.js | D | read: anonymous; report: signed-in | getServerUserWithFallback | service only | FIXED Low F8: stakes/notes/game_quality reached the report RPC with no type or length check (published fields). Note: the at-the-venue distance check runs only when the client sends coordinates |
+| public/live-games/nearby.js | D | anonymous | none | service only | OK |
+| public/venue/[id].js | D | anonymous | none | service/anon fallback | FINDING Medium F9, not fixed (needs a decision): when the id is not a listed room the route falls back to social_pages by id / linked venue / slug with no is_public check and no home-group privacy check, so an unlisted page or a private home game answers with description, phone, website, metadata address, run schedule, table settings and live floor. Listed-room branch OK |
+| public/venue/[id]/photos.js | D | anonymous | none | service/anon fallback | OK |
+| public/venue/[id]/posts.js | D | anonymous (published posts) | none | service/anon fallback | OK (limit is not clamped; PostgREST row cap applies) |
+| public/venue/[id]/reviews.js | D | anonymous (published reviews) | none | service/anon fallback | OK |
+| rewards/birthday-reward.js | D | signed-in | getUser(bearer) | service role, anon fallback (award refuses without service key; reads fail closed) | OK |
+| rewards/claim.js | D | signed-in | supabase.auth.getUser(bearer) | service role (no anon fallback; 500 if missing) | OK |
+| rewards/comment.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK (comment must be the caller's) |
+| rewards/daily-login.js | D | signed-in | getUser(bearer) | caller-token client for passport RPC; service for legacy award | OK |
+| rewards/daily-trivia.js | D | signed-in | getUser(bearer) | service/anon fallback (award refuses without service) | OK |
+| rewards/eggs/evaluate.js | D | signed-in | getServerUserWithFallback | service only | OK |
+| rewards/follow.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/hendonmob-link.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/profile-complete.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/profile-pic.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/progress.js | D | signed-in | getUser | service/anon fallback; own rows only | OK |
+| rewards/reaction.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/social-post.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK (post must be the caller's) |
+| rewards/venue-review.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK (needs an approved review) |
+| rewards/video-favorite.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK |
+| rewards/video-watch.js | D | signed-in | supabase.auth.getUser(bearer) | service/anon fallback (award refuses without the service key) | OK (server-timed watch proof) |
+| sandbox/_routes/coach-accuracy.js | D | signed-in | getServerUserWithFallback | caller-token client for the reads | OK |
+| sandbox/_routes/coach-result.js | D | signed-in (guest gets an unsaved answer) | getServerUserWithFallback; session ownership checked | service only | OK |
+| sandbox/_routes/create-share.js | P | list/revoke: signed-in owner; create and view beacon retired (410) | getServerUserWithFallback | service only | OK |
+| sandbox/_routes/custom-drill.js | D | anonymous for the generic bank; leak drills signed-in owner of the leak | getServerUserWithFallback | service only | OK |
+| sandbox/_routes/leaderboard.js | P | signed-in | getServerUserWithFallback | service only (cross-account weekly aggregate; names only, ids withheld) | OK |
+| sandbox/_routes/macro-analysis.js | D | signed-in | getServerUserWithFallback | caller-token client | OK |
+| sandbox/_routes/quiz-leaderboard.js | D | signed-in | getServerUserWithFallback | service only (aggregate; other ids anonymised) | OK |
+| sandbox/_routes/save-hand.js | D | signed-in | getServerUserWithFallback | service only; owner filter on delete | OK |
+| sandbox/_routes/saved-hands.js | D | signed-in | getServerUserWithFallback | caller-token client | OK |
+| sandbox/_routes/session-stats.js | D | signed-in | getServerUserWithFallback | caller-token client | OK |
+| sandbox/_routes/sessions.js | D | signed-in | getServerUserWithFallback | caller-token client | OK |
+| sandbox/_routes/social-export.js | D | signed-in | getServerUserWithFallback | service only (posting restrictions are a database trigger on social_posts) | OK |
+| seo/badge.js | D | anonymous (SVG badge / card from query text) | none | public venue stats helper | OK (all query text XML-escaped and length-clipped; static preset tables seen only as key/value rows) |
+| seo/oembed.js | D | anonymous | none | no database | OK (logic read; url must be on smarter.poker; HTML attributes escaped; the 520-line calculator catalog seen only where a row carried a quote or interpolation) |
+| seo/outreach-generator.js | D | anonymous | none | reads public venue stats helper | OK (JSON only; IndexNow key is public by protocol) |
+| seo/referral-stats.js | D | anonymous (public counters; CORS *) | none | no database (in-process counters with bounded maps) | OK (anyone can bump the public counters; they are labelled unverified) |
+| seo/research-chart.js | D | anonymous | none | no database | OK (SVG text escaped) |
+| seo/series-calendar.js | D | anonymous (ICS feed) | none | no database | OK (logic read; static window tables seen only at their keys) |
+| sms/verify-otp.js | D | signed-in | supabase.auth.getUser(bearer); body userId ignored; durable lock on code checks; current-factor proof to change a number | service/anon fallback | OK |
+| store/cancel-vip.js | D | signed-in | getServerUserWithFallback | service only (throws if missing) | OK (Stripe sub ownership cross-checked) |
+| store/create-checkout-session.js | D | signed-in + verified email | getServerUserWithFallback | service only | OK (all 3,519 lines; redirect URLs same-origin only; prices from server catalog) |
+| store/diamond-transactions.js | D | signed-in | getServerUserWithFallback | service/anon fallback; own rows | OK |
+| store/fulfillment-operations.js | D | admin, with the second factor on PATCH | getServerUserWithFallback + profiles.is_admin + requireOperatorWriteSecondFactor | service only | OK; note GET queue (shipping addresses) needs admin but no second factor (operator-console convention: writes only) |
+| store/merch-catalog.js | D | anonymous (public catalog) | none needed | service/anon fallback (public RLS) | OK |
+| store/merch-order.js | D | signed-in | getServerUserWithFallback | service/anon fallback; own rows | OK |
+| store/order-ledger.js | D | signed-in | getServerUserWithFallback | service only | OK (owner column filter + post-filter; cursor validated) |
+| store/purchase-vip-with-diamonds.js | D | signed-in + verified email | getServerUserWithFallback | service only | OK |
+| store/purchase-with-diamonds.js | D | signed-in + verified email | getServerUserWithFallback | service only | OK |
+| store/switch-vip-plan.js | D | signed-in | getServerUserWithFallback | service only | OK |
+| store/vip-membership-status.js | D | signed-in | getServerUserWithFallback | service only | OK |
+| store/webhooks/stripe.js | D | machine (Stripe) | stripe.webhooks.constructEvent signature over raw body + mode check + event claim | service only | OK (all 2,164 lines read) |
+| stream/cmd.js | D | anonymous (public chat-bot text API, CORS *) | none | no database in the route (telemetry via seo/referral-stats) | OK |
+| training/academy/telemetry.js | D | anonymous (event sink; allow-listed event types, 2KB cap, PII keys refused) | none | service only (drops the row if missing) | OK |
+| training/chart-study.js | D | signed-in (decided in the shared handler) | getServerUserWithFallback passed to createChartStudyHandler | service only (null -> handler refuses) | OK for the 42-line route file; src/lib createChartStudyHandler NOT read |
+| trivia/achievements.js | D | signed-in | getServerUserWithFallback | service only (503 if missing) | OK |
+| trivia/challenges.js | D | signed-in (GET by code: anonymous, invite link) | getServerUserWithFallback | service only | OK |
+| trivia/championship.js | D | anonymous (viewer optional) | optional getServerUserWithFallback | service only | OK |
+| trivia/club-nights.js | D | signed-in | getServerUserWithFallback | service only; RPCs take token user id | OK |
+| trivia/nightly-calendar.ics.js | D | anonymous | none (static calendar) | no database | OK |
+| trivia/og-result-card.js | P | anonymous (share card by unguessable record id) | none by design | service only | OK (SVG text escaped, CSP default-src none) |
+| trivia/pvp/ratings.js | D | anonymous (viewer optional) | optional | service only | OK (public leaderboard: user id, display name, elo) |
+| trivia/pvp/rivalries.js | D | signed-in | getServerUserWithFallback | service only | OK |
+| trivia/render-gto-panel.js | P | signed-in or ADMIN_ROUTE_SECRET (timing-safe) | getServerUserWithFallback; durable limiter 20/min 200/day before the image model | service only | OK |
+| trivia/report-question.js | D | signed-in | getServerUserWithFallback | service only | OK |
+| trivia/session-answer.js | D | signed-in | getServerUserWithFallback; session.user_id === caller | service | OK |
+| trivia/session-review.js | P | signed-in | same; RPC re-checks owner | service only | OK |
+| trivia/session-start.js | D | signed-in | getServerUserWithFallback; match/session ownership checked | service | OK |
+| trivia/session-submit.js | D | signed-in | getServerUserWithFallback; session.user_id === caller; server grades | service | OK |
+| trivia/study-misses.js | D | signed-in | same; RPC re-checks owner | service only | OK |
+| trivia/tournament-lifecycle.js | D | machine/admin secret (handler retired: 410 after requireAdminSecret) | requireAdminSecret | service only (exported helpers) | OK |
+| venues/[...slug].js | D | signed-in (every sub-route) | getServerUserWithFallback in the Hono middleware | service/anon fallback; reviews need the service key | OK with note N2: check-in skips the location check when the venue id is not a listed room with coordinates, and the review award is keyed by the caller-supplied venue id; whether an invented id can be stored depends on the live column type (not checked: no database access in this task) |
