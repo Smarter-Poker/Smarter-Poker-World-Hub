@@ -99,6 +99,8 @@ function fixture(count = 1, recipientId = 'recipient') {
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
+        '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
     });
     const run = async () => {
         const res = { code: 0, body: null, status(n) { this.code = n; return this; }, json(body) { this.body = body; return this; } };
