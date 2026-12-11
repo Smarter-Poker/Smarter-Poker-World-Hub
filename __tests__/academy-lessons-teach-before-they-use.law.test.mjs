@@ -24,7 +24,8 @@
  * WHAT COUNTS AS PROSE
  *   summary, workedExample, every section's paragraphs and bullets,
  *   keyTakeaways, mythBuster (myth and truth), beginnerTrap, proTip and
- *   quickCheck (prompt, options and feedback).
+ *   quickCheck (prompt, options, feedback and the per-choice optionWhy) and
+ *   the practice example's per-choice optionWhy.
  *
  * WHAT "TAUGHT" MEANS
  *   A term T used in the prose of lesson L is taught when ANY of these holds:
@@ -142,7 +143,11 @@ function proseOf(content) {
     push(content.quickCheck.prompt);
     (content.quickCheck.options || []).forEach(push);
     push(content.quickCheck.feedback);
+    (content.quickCheck.optionWhy || []).forEach(push);
   }
+  // The practice example and the per-choice explanations a learner reads
+  // after picking an answer (choiceWhy/*.mjs) are lesson prose too.
+  if (content.transferExample) (content.transferExample.optionWhy || []).forEach(push);
   return out;
 }
 

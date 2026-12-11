@@ -102,6 +102,7 @@ const SPR_SRP_100 = num(stackToPot(97.5, 5.5), 1); // 17.7
 const SPR_LIVE_MED = num(stackToPot(188, 27), 1); // 7
 
 import { withTransferExamples } from '../transferExamples.js';
+import { PHASE_3_CHOICE_WHY } from '../choiceWhy/phase3.mjs';
 
 export const PHASE_3_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
@@ -1453,4 +1454,4 @@ export const PHASE_3_LESSONS = withTransferExamples({
       feedback: 'Use the smaller remaining stack. You can each contribute at most 60 more, and 60 divided by 20 is 3.',
     },
   },
-});
+}, PHASE_3_CHOICE_WHY);

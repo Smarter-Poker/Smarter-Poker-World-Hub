@@ -80,6 +80,7 @@ const CAP_THIRD_BLUFF_BE = pct(bluffBreakEven(1, 3)); // 25%
 const STEAL_BREAK_EVEN = pct(bluffBreakEven(2.5, 1.5)); // 62.5%
 
 import { withTransferExamples } from '../transferExamples.js';
+import { PHASE_5_CHOICE_WHY } from '../choiceWhy/phase5.mjs';
 
 export const PHASE_5_LESSONS = withTransferExamples({
   // ═════════════════════════════════════════════════════════════════════════
@@ -1464,4 +1465,4 @@ export const PHASE_5_LESSONS = withTransferExamples({
       feedback: 'You set the limit before the session so that a losing streak would not decide for you. Stop, then review your decisions later.',
     },
   },
-});
+}, PHASE_5_CHOICE_WHY);

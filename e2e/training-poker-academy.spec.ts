@@ -1406,7 +1406,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await practiceMenu.getByRole('button', { name: 'Close Course Menu' }).click();
     await nextPage(page).click();
     await reader.getByRole('button', { name: 'The dealer puts out one more shared card.' }).click();
-    await expect(reader.getByRole('status')).toContainText(/Let’s look at the answer/i);
+    // A wrong pick explains why that choice is wrong (choiceWhy/*.mjs), not the answer.
+    await expect(reader.getByRole('status')).toContainText(/Not quite\. Here is why/i);
+    await expect(reader.getByRole('status')).toContainText(/No more cards are dealt once everyone else has folded/i);
     await expect(page).toHaveURL(/lesson=lesson-1-1-2/);
     await reader.getByRole('button', { name: /You collect the pot immediately/i }).click();
     await expect(reader.getByRole('status')).toContainText(/That’s right/i);

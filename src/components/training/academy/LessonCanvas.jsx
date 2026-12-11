@@ -1171,6 +1171,11 @@ export default function LessonCanvas({
   const visibleOptions = isCheck ? page.question.options.map((label, id) => ({ label, id }))
     : orderedPracticeOptions(lesson.id, page.question);
   const feedback = page.question?.feedback || page.question?.explanation;
+  // Why the picked choice is right or wrong (choiceWhy/*.mjs). The correct
+  // choice keeps the lesson's own feedback; a Spanish lesson keeps its own
+  // feedback too, because the per-choice notes are written in English only.
+  const choiceWhy = choice !== null && lesson.lang !== 'es' ? page.question?.optionWhy?.[choice] : null;
+  const choiceFeedback = (choice !== answer && choiceWhy) || feedback;
   const isLast = pageNumber === pages.length;
   const deckPrefs = { fourColorDeck, colorBlindDeck };
   const hasIllustration = Boolean(page.examples || page.cards || page.chips || page.tableHighlight || page.mathBox || page.situation);
@@ -1237,7 +1242,7 @@ export default function LessonCanvas({
           </button>)}
         </div>}
         {page.question && choice !== null && <p role="status" aria-live="polite" className={reader.feedback}>
-          <strong>{choice === answer ? ui.thatsRight : ui.letsLook}</strong>{renderText(feedback, 'feedback')}
+          <strong>{choice === answer ? ui.thatsRight : ui.letsLook}</strong>{renderText(choiceFeedback, 'feedback')}
           {choice !== answer && !isCheck && <span className={reader.retryExample}><strong>{ui.anotherExample}</strong>
             {renderText(page.question.retryExample, 'retry-example')}
           </span>}
