@@ -1515,6 +1515,8 @@ import './deleting-a-page-post-removes-only-the-authors-own-media.test.mjs';
 import './inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs';
 import './cors-wildcards-are-public-and-credential-free.law.test.mjs';
 import './no-inline-event-handler-attributes.law.test.mjs';
+// 2026-12-10 (W3-C): service-role routes fail closed; session stats are bounded; portal hides DB errors.
+import './session-stats-are-bounded.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
