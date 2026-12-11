@@ -161,6 +161,11 @@ test('mfa/check-trusted: an unreadable factor row is 503, never "no second facto
         '../../../../src/lib/apiErrorHandler': reporting,
         '../../../../src/lib/mfaGate': { verifyTrustedDevice: () => ({ ok: false, reason: 'none' }), signMfaProofToken: () => 'unused' },
         '../../../../src/lib/adminMfaProof.js': { resolveMfaSigningSecret: () => ({ secret: 'unit-test-signing-secret', source: 'MFA_SESSION_SECRET' }) },
+        // 2026-12-11: which factors are on (text code, authenticator app).
+        '../../../../src/lib/authenticatorFactor': {
+          listAuthenticatorFactors: async () => ({ ok: true, all: [], verified: [] }),
+          factorMethods: (row) => ({ sms: row?.enabled === true, authenticator: false, preferred: row?.enabled === true ? 'sms' : null }),
+        },
       },
     });
     const run = async (factor) => {

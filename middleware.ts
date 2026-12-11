@@ -12,6 +12,8 @@ import {
   resolveMfaSigningSecret,
   unverifiedBearerSubject,
   verifyMfaProofCookies,
+  totpProofFromClaims,
+  unverifiedBearerClaims,
 } from './src/lib/adminMfaProof.js';
 
 /**
@@ -326,7 +328,18 @@ export async function middleware(request: NextRequest) {
       // read-only introspection (health, check-*, list-*) and are
       // already covered by the Bearer check + handler-level auth.
       const method = request.method.toUpperCase();
-      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      // [2026-12-11, wave 2] An authenticator-app sign-in (Supabase MFA,
+      // aal2 with a 'totp' amr entry inside its 12 hours) is a second
+      // factor too, and the preferred one. The edge cannot verify the
+      // bearer's signature, so it only lets such a request through to the
+      // handler, where src/lib/adminSecondFactor.js verifies the token and
+      // checks the code was verified after the factor's last change (the
+      // proof epoch). A forged aal2 claim dies there.
+      const bearerClaims = unverifiedBearerClaims(authHeader || '');
+      const authenticatorProof = totpProofFromClaims(bearerClaims, {
+        expectedUserId: typeof bearerClaims?.sub === 'string' ? bearerClaims.sub : '',
+      });
+      if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && !authenticatorProof.ok) {
         // [2026-08-04] Either factor satisfies the edge gate:
         //   - `mfa_session`        — 12h, minted on every code check
         //   - `mfa_trusted_device` — 30d, minted when the user asks

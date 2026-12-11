@@ -267,13 +267,88 @@ export function unverifiedBearerSubject(authorizationHeader) {
   }
 }
 
+/**
+ * The claims of a bearer JWT, decoded WITHOUT verifying the signature, or
+ * null. Edge use only, for the same reason as unverifiedBearerSubject above:
+ * the handler verifies the same bearer (src/lib/adminSecondFactor.js) before
+ * anything it says is trusted.
+ */
+export function unverifiedBearerClaims(authorizationHeader) {
+  if (typeof authorizationHeader !== 'string' || !authorizationHeader.startsWith('Bearer ')) return null;
+  const parts = authorizationHeader.slice(7).trim().split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const binary = globalThis.atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    return claims && typeof claims === 'object' ? claims : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How long an authenticator (aal2) sign-in stands in for a proof cookie: the session cookie's 12 hours. */
+export const TOTP_PROOF_TTL_MS = MFA_SESSION_TTL_MS;
+
+/**
+ * THE AUTHENTICATOR APP AS A SECOND-FACTOR PROOF (2026-12-11, wave 2).
+ *
+ * Supabase Auth MFA puts `aal: 'aal2'` and an `amr` entry
+ * `{ method: 'totp', timestamp: <seconds> }` into the signed access token
+ * once a code from the authenticator app has been verified for that sign-in.
+ * Club Arena and Club Commander staff doors read exactly that. This decides
+ * whether a set of claims is such a proof for `expectedUserId`:
+ *
+ *   - the subject is the expected user (no expected user = refused);
+ *   - aal is 'aal2' AND the amr names 'totp' with a numeric timestamp (an
+ *     aal2 from any other method is not this factor);
+ *   - the code was verified within `ttlMs` (default 12 hours) and not in the
+ *     future;
+ *   - when `notBefore` (ms) is given, the code was verified at or after it.
+ *     The Node verifier passes the factor row's last change (updated_at,
+ *     which raising the proof epoch moves), so a password change, a factor
+ *     change or Sign Out Everywhere voids an authenticator sign-in made
+ *     before it exactly as it voids an older cookie.
+ *
+ * Pure: it does not check the token's signature. The edge calls it on
+ * unverified claims to let the request reach the handler; the handler calls
+ * it on claims whose signature it verified.
+ *
+ * @returns {{ ok: true, verifiedAt: number } | { ok: false, code: string }}
+ */
+export function totpProofFromClaims(claims, { expectedUserId, now = Date.now(), ttlMs = TOTP_PROOF_TTL_MS, notBefore } = {}) {
+  if (!claims || typeof claims !== 'object') return { ok: false, code: 'missing' };
+  if (typeof expectedUserId !== 'string' || !expectedUserId || claims.sub !== expectedUserId) {
+    return { ok: false, code: 'wrong_user' };
+  }
+  if (claims.aal !== 'aal2') return { ok: false, code: 'missing' };
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  let latest = null;
+  for (const entry of amr) {
+    if (!entry || typeof entry !== 'object' || entry.method !== 'totp') continue;
+    const ts = Number(entry.timestamp);
+    if (Number.isFinite(ts) && ts > 0 && (latest === null || ts > latest)) latest = ts;
+  }
+  if (latest === null) return { ok: false, code: 'missing' };
+  const verifiedAt = latest * 1000;
+  if (verifiedAt > now + MFA_FUTURE_SKEW_MS) return { ok: false, code: 'future' };
+  if (now - verifiedAt > ttlMs) return { ok: false, code: 'expired' };
+  if (notBefore !== undefined) {
+    if (!Number.isFinite(notBefore)) return { ok: false, code: 'superseded' };
+    if (verifiedAt < notBefore) return { ok: false, code: 'superseded' };
+  }
+  return { ok: true, verifiedAt };
+}
+
 /** Operator-safe wording for each refusal code. Title Case, no secrets. */
 export function mfaRefusalMessage(code) {
   switch (code) {
     case 'not_configured': return 'Second Factor Service Is Not Configured';
-    case 'expired': return 'Second Factor Expired. Confirm Your Text Code Again At /auth/mfa';
-    case 'superseded': return 'Second Factor Was Reset On This Account. Confirm Your Text Code Again At /auth/mfa';
-    case 'missing': return 'A Verified Second Factor Is Required. Confirm Your Text Code At /auth/mfa';
-    default: return 'Second Factor Could Not Be Verified. Confirm Your Text Code Again At /auth/mfa';
+    case 'expired': return 'Second Factor Expired. Confirm Your Code Again At /auth/mfa';
+    case 'superseded': return 'Second Factor Was Reset On This Account. Confirm Your Code Again At /auth/mfa';
+    case 'missing': return 'A Verified Second Factor Is Required. Confirm Your Code At /auth/mfa';
+    default: return 'Second Factor Could Not Be Verified. Confirm Your Code Again At /auth/mfa';
   }
 }

@@ -63,11 +63,16 @@ export default async function handler(req, res) {
     // ── Already enrolled? Disabling first requires a current code. ──────
     const { data: factor } = await supabase
         .from('user_mfa_factors')
-        .select('enabled')
+        .select('enabled, secret')
         .eq('user_id', user.id)
         .maybeSingle();
 
-    if (factor?.enabled === true) {
+    // [2026-12-11, wave 2] An account whose only factor is the authenticator
+    // app may add the text code beside it: the row stays ON while the code is
+    // confirmed (verify.js binds the phone to it).
+    const addingTextCode = factor?.enabled === true && factor?.secret === 'totp';
+
+    if (factor?.enabled === true && !addingTextCode) {
         return res.status(409).json({
             error: 'Two-factor authentication is already enabled. Disable it first (requires a current code) before re-enrolling.',
         });
@@ -102,12 +107,14 @@ export default async function handler(req, res) {
     // ── Stage the (not yet enabled) factor row. ─────────────────────────
     // `secret` is NOT NULL in the schema and is a legacy TOTP column; the SMS
     // factor has no shared secret, so it carries the literal method marker.
-    const { error: upsertError } = await supabase
-        .from('user_mfa_factors')
-        .upsert(
-            { user_id: user.id, secret: 'sms', enabled: false, created_at: new Date().toISOString() },
-            { onConflict: 'user_id' },
-        );
+    const { error: upsertError } = addingTextCode
+        ? { error: null }
+        : await supabase
+            .from('user_mfa_factors')
+            .upsert(
+                { user_id: user.id, secret: 'sms', enabled: false, created_at: new Date().toISOString() },
+                { onConflict: 'user_id' },
+            );
 
     if (upsertError) {
         console.warn('[mfa/setup] Error staging MFA factor:', upsertError.message);
