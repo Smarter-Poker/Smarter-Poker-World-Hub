@@ -38,6 +38,9 @@ node_modules/
 !/scripts/ci/check-title-case.mjs
 !/scripts/ci/academy-live-smoke.mjs
 !/scripts/ci/check-academy-bundle-budget.mjs
+# Run by build-safety-gate's Vercel Build Parity job AFTER it applies this
+# file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
+!/scripts/ci/measure-build-memory.py
 /scripts/academy-voice/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs
