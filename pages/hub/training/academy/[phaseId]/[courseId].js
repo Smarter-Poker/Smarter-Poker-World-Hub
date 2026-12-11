@@ -92,6 +92,11 @@ const JarvisBeginnerTutor = dynamic(
   () => import('../../../../../src/components/training/academy/JarvisBeginnerTutor'),
   { ssr: false }
 );
+// Spaced review: due cards, under a finished lesson. Loaded after paint.
+const AcademyReaderReviewNudge = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademyReaderReviewNudge'),
+  { ssr: false }
+);
 const AcademyInlineVideoButton = dynamic(
   () => import('../../../../../src/components/training/academy/AcademyInlineVideoButton'),
   { ssr: false }
@@ -1012,6 +1017,7 @@ export default function AcademyCoursePlayerPage({
               </details>}
               {completedSet.has(activeLessonMeta.id) && !phaseLocked && !requiresLogin && <>
                 {course.id === 'course-2-4' && <FirstSessionChecklist />}
+                {authUser?.id && progress?.reviewSchedule?.dueNow > 0 && <AcademyReaderReviewNudge schedule={progress.reviewSchedule} />}
                 <details className={lessonStyles.optionalTutor}>
                   <summary>Ask For Another Explanation</summary>
                   <AcademyWidgetErrorBoundary label="Jarvis Beginner Tutor">

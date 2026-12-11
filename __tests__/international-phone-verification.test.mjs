@@ -97,20 +97,15 @@ test('send-otp and verify-otp allow international E.164 numbers plus SMS, Voice 
 
     assert.match(send, /isValidPhoneE164\(cleanPhone\)/);
     assert.doesNotMatch(send, /Please enter a valid 10-digit US phone number/);
-    assert.match(send, /client\.calls\.create\(/);
-    assert.match(send, /channel === 'whatsapp'/);
-    assert.match(send, /TWILIO_VERIFY_SERVICE_SID/);
-    assert.match(send, /TWILIO_WHATSAPP_NUMBER/);
+    // 2026-12-11: every channel (SMS, voice call, WhatsApp) is carried by
+    // Prelude Verify; the Twilio paths are retired and cannot come back.
+    assert.match(send, /channel === 'whatsapp' && !preludeWhatsAppEnabled/);
+    assert.match(send, /sendPreludeVerification\(\{/);
     assert.match(send, /describeOtpDeliveryError\(error\?\.code, requestedChannel\)/);
-    assert.match(send, /deliveryRoute === 'verify'/);
-    assert.match(send, /TWILIO_VERIFY_WHATSAPP_ENABLED/);
-    // A Verify service alone never switches WhatsApp on (Twilio answers 68008
-    // until the account's own WhatsApp sender is registered).
-    assert.doesNotMatch(send, /verifyServiceSid \|\| twilioWhatsAppPhone/);
+    assert.doesNotMatch(send, /from 'twilio'|client\.calls\.create|client\.messages\.create|verifications\.create|TWILIO_/);
 
     assert.match(verify, /isValidPhoneE164\(cleanPhone\)/);
-    assert.match(verify, /__TWILIO_VERIFY__/);
-    assert.match(verify, /verificationChecks\.create/);
+    assert.doesNotMatch(verify, /from 'twilio'|verificationChecks\.create/);
 });
 
 test('VerificationConsole exposes country code selector and SMS / Phone Call / WhatsApp delivery choices', () => {
@@ -182,7 +177,7 @@ test('a verification code is only sent for a signed-in account', () => {
     assert.ok(guard > -1);
     assert.match(send, /supabase\.auth\.getUser\(token\)/);
     // The session is checked before anything is stored or sent.
-    for (const effect of [".from('sms_otp_codes')", 'sendPreludeVerification(', 'client.calls.create(', 'client.messages.create(', '.verifications.create(']) {
+    for (const effect of [".from('sms_otp_codes')", 'sendPreludeVerification(', 'await guardSmsSend(']) {
         const at = send.indexOf(effect);
         assert.ok(at > guard, effect);
     }

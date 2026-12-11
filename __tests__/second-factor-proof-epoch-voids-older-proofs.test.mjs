@@ -27,7 +27,7 @@ import { mintMfaProofToken, verifyMfaProofCookies } from '../src/lib/adminMfaPro
 
 const USER = '22222222-2222-4222-8222-222222222222';
 const EMAIL = 'holder@example.invalid';
-const PHONE = '+15551230001';
+const PHONE = '+13125550001';
 
 function world({ factor = { enabled: true, secret: `sms:${PHONE}` }, failures = {} } = {}) {
     return fakeSupabase({
