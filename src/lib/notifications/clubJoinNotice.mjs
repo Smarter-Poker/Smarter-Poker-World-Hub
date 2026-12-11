@@ -1,0 +1,140 @@
+/**
+ * JOIN NOTICES THE OPERATOR CAN ANSWER FROM THE NOTICE (Dan, 2026-12-11)
+ *
+ * A "requested to join" notice used to be a dead end: the operator had to
+ * find the club, open Players, open Applicants and find the player. Now the
+ * notice carries what it is about, and the feed tells the client the CURRENT
+ * state of that membership, read at feed time:
+ *
+ *   joinNotice = {
+ *     clubId, playerId, requested,     // what the notice says happened
+ *     state: 'pending' | 'active' | 'none' | 'other',   // what is true now
+ *     canReview,                       // viewer is owner, co-owner or admin
+ *   }
+ *
+ * `canReview` is a DISPLAY hint only. The decision goes through the existing
+ * `fn_review_join_request` under the operator's own session
+ * (pages/api/club-arena/join-request-decision.js), which checks
+ * is_club_admin itself. Nothing here grants anything.
+ *
+ * The state is read, never inferred from the notice: a request someone else
+ * already answered shows "Approved" or "No Longer Pending" instead of buttons.
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REVIEWER_ROLES = new Set(['owner', 'co_owner', 'admin']);
+
+const uuidOrNull = (v) => (typeof v === 'string' && UUID.test(v) ? v.toLowerCase() : null);
+
+/** Which club and player a notice is about, or null when it is not a join notice. */
+export function joinNoticeOf(n) {
+    if (!n || typeof n !== 'object') return null;
+    const data = n.data && typeof n.data === 'object' ? n.data : {};
+    if (n.type === 'club_invite_joined') {
+        const clubId = uuidOrNull(data.club_id);
+        const playerId = uuidOrNull(data.referee_id) || uuidOrNull(n.actor_id);
+        if (!clubId || !playerId) return null;
+        const requested = data.membership_status === 'pending'
+            || /Requested To Join/i.test(String(n.title || ''));
+        return { clubId, playerId, requested };
+    }
+    if (n.type === 'join_request') {
+        const clubId = uuidOrNull(data.clubId) || uuidOrNull(data.club_id);
+        const playerId = uuidOrNull(data.userId) || uuidOrNull(data.user_id) || uuidOrNull(n.actor_id);
+        if (!clubId || !playerId) return null;
+        return { clubId, playerId, requested: true };
+    }
+    return null;
+}
+
+/** Map a club_members.status (or no row) to the state the client renders. */
+export function membershipState(row) {
+    if (!row) return 'none';
+    if (row.status === 'pending') return 'pending';
+    if (row.status === 'active' || row.status === 'approved') return 'active';
+    return 'other';
+}
+
+/**
+ * Attach `joinNotice` to every join notice in `rows`. Two batched reads
+ * (the players' memberships and the viewer's own roles). A read failure leaves
+ * `state: 'unknown'` and no review controls rather than guessing.
+ */
+export async function enrichClubJoinNotices(supabase, rows, viewerId) {
+    const notices = new Map();
+    for (const n of rows) {
+        const notice = joinNoticeOf(n);
+        if (notice) notices.set(n, notice);
+    }
+    if (notices.size === 0 || !uuidOrNull(viewerId)) return rows;
+    const clubIds = [...new Set([...notices.values()].map((x) => x.clubId))];
+    const playerIds = [...new Set([...notices.values()].map((x) => x.playerId))];
+    let members;
+    let viewer;
+    let clubs = [];
+    try {
+        const [m, v, c] = await Promise.all([
+            supabase.from('club_members').select('club_id,user_id,status')
+                // in-list: bounded by one feed page (at most 100 notices)
+                .in('club_id', clubIds)
+                // in-list: bounded by one feed page (at most 100 notices)
+                .in('user_id', playerIds).limit(clubIds.length * playerIds.length),
+            supabase.from('club_members').select('club_id,role,status')
+                // in-list: bounded by one feed page (at most 100 notices)
+                .eq('user_id', viewerId).in('club_id', clubIds).limit(clubIds.length),
+            // in-list: bounded by one feed page (at most 100 notices)
+            supabase.from('clubs').select('id,name').in('id', clubIds).limit(clubIds.length),
+        ]);
+        if (m.error) throw m.error;
+        if (v.error) throw v.error;
+        members = m.data || [];
+        viewer = v.data || [];
+        // A missing club name only changes the welcome draft's wording.
+        clubs = c.error ? [] : (c.data || []);
+    } catch (error) {
+        console.warn('[Notifications] Join Notice State Unavailable', error?.code || 'read_failed');
+        return rows.map((n) => (notices.has(n)
+            ? { ...n, joinNotice: { ...notices.get(n), clubName: null, state: 'unknown', canReview: false,
+                welcomeLink: welcomeMessageLink({ playerId: notices.get(n).playerId }) } } : n));
+    }
+    const memberOf = new Map(members.map((r) => [`${String(r.club_id).toLowerCase()}|${String(r.user_id).toLowerCase()}`, r]));
+    const clubName = new Map(clubs.map((r) => [String(r.id).toLowerCase(), r.name]));
+    const reviewer = new Set(viewer
+        .filter((r) => REVIEWER_ROLES.has(r.role) && r.status === 'active')
+        .map((r) => String(r.club_id).toLowerCase()));
+    return rows.map((n) => {
+        const notice = notices.get(n);
+        if (!notice) return n;
+        const name = clubName.get(notice.clubId) || null;
+        return {
+            ...n,
+            joinNotice: {
+                ...notice,
+                clubName: name,
+                state: membershipState(memberOf.get(`${notice.clubId}|${notice.playerId}`)),
+                canReview: reviewer.has(notice.clubId),
+                welcomeLink: welcomeMessageLink({ playerId: notice.playerId, clubName: name }),
+            },
+        };
+    });
+}
+
+/**
+ * The outcome of a decision, from what the RPC answered and what is true now.
+ * Answering twice, or after another operator answered, reports the current
+ * state instead of an error.
+ */
+export function decisionOutcome({ decision, rpcSucceeded, state }) {
+    if (rpcSucceeded) return decision === 'approve' ? 'approved' : 'declined';
+    if (state === 'active') return 'already_approved';
+    if (state === 'none') return 'already_declined';
+    if (state === 'pending') return 'still_pending';
+    return 'no_longer_pending';
+}
+
+/** The messenger link for a welcome message the operator sends themselves. */
+export function welcomeMessageLink({ playerId, clubName }) {
+    const club = typeof clubName === 'string' && clubName.trim() ? clubName.trim() : 'the club';
+    const text = `Welcome to ${club}! Glad to have you at the tables. Let me know if you need anything.`;
+    return `/hub/messenger?recipientId=${encodeURIComponent(playerId)}&suggest=${encodeURIComponent(text)}`;
+}

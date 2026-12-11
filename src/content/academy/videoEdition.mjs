@@ -1,3 +1,5 @@
+import { CLIP_REVISIONS } from './clipRevisions.mjs';
+
 // Revised recordings, posters and captions share a cache revision.
 const revisedClips = new Set([
   'best-five',
@@ -39,14 +41,15 @@ const remadeFoundationClips = new Set(['best-five', 'pair']);
 
 export function academyMediaFilename(slug, extension) {
   const filename = `${slug}.${extension}`;
-  if (remadeClips.has(slug)) return `${filename}?v=20261210`;
+  // A re-made clip's revision is its render hash (clipRevisions.mjs), so every re-render gets a new URL.
+  if (remadeClips.has(slug)) return `${filename}?v=${CLIP_REVISIONS[slug] || '20261210'}`;
   return revisedClips.has(slug) ? `${filename}?v=20261209` : filename;
 }
 
 /** A foundation card clip file name with its cache revision. */
 export function foundationMediaFilename(videoId, extension) {
   const filename = `${videoId}.${extension}`;
-  return remadeFoundationClips.has(videoId) ? `${filename}?v=20261210` : filename;
+  return remadeFoundationClips.has(videoId) ? `${filename}?v=${CLIP_REVISIONS[videoId] || '20261210'}` : filename;
 }
 
 export function academyVideoUploadDate(slug, initialDate) {

@@ -22,7 +22,8 @@ const EN = Object.freeze({
   correct: 'Correct',
   notThisOne: 'Not This One',
   thatsRight: 'That’s right. ',
-  letsLook: 'Let’s look at the answer. ',
+  // A wrong pick is followed by why THAT choice is wrong (choiceWhy/*.mjs).
+  letsLook: 'Not quite. Here is why: ',
   anotherExample: 'Another Example. ',
   offlineStudy: 'Offline Study · Reconnect To Verify Your Progress And Complete This Lesson.',
   previous: 'Previous',

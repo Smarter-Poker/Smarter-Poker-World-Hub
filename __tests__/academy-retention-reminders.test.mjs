@@ -99,14 +99,24 @@ test('a player who studied today is not selected', () => {
   assert.equal(out.skipped.studied_today, 1);
 });
 
-test('a graduate is not selected', () => {
-  const out = select({
+test('a graduate is reminded only about due review cards, never a streak or a return nudge', () => {
+  // Spaced review keeps running after graduation: a missed spot comes back a
+  // day, then a week later (src/lib/academy/reviewSchedule.mjs).
+  const withCards = select({
     enrollments: [enrollment(1, { graduated_at: '2026-12-02T00:00:00Z' })],
     dueRows: [dueCard(1)],
     subscribedUserIds: subscribed(1),
   });
-  assert.equal(out.reminders.length, 0);
-  assert.equal(out.skipped.graduated, 1);
+  assert.equal(withCards.reminders.length, 1);
+  assert.equal(withCards.reminders[0].kind, 'review');
+  assert.equal(withCards.reminders[0].streakAtRisk, false);
+  const noCards = select({
+    enrollments: [enrollment(1, { graduated_at: '2026-12-02T00:00:00Z' })],
+    dueRows: [],
+    subscribedUserIds: subscribed(1),
+  });
+  assert.equal(noCards.reminders.length, 0, 'a graduate whose streak ends tonight is not chased about it');
+  assert.equal(noCards.skipped.graduated, 1);
 });
 
 test('a player with no enrollment is never selected, even with due cards', () => {

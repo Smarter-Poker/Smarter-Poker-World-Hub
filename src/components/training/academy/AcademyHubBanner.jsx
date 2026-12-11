@@ -80,6 +80,7 @@ export default function AcademyHubBanner({ authUser }) {
         </Link>
         {resumeHref && <Link href={resumeHref} className="sd-button">{next.title}</Link>}
         <Link href="/hub/training/academy/felt-lab" className="sd-button">Practice Table</Link>
+        <Link href="/hub/poker-academy/lessons" className="sd-button">Free Beginner Lessons</Link>
       </div>
       {(showWarmupNudge || showStreakNudge || feltLabTiersClearedCount > 0) && (
         <details>
