@@ -9,6 +9,7 @@
  *
  *   F4  poker-brain/decide            request sizes are bounded, no internal error text
  *   F6  public/home-games/.../follow  a banned or declined player is refused
+ *   F6b public/home-games/.../follow  a Home Game follow is pending until the host approves; never self-upgraded
  *   F7  public/live-games/[id]        one account cannot switch a game off; fields checked
  *   F8  public/live-games (POST)      published fields must be text
  *   F1, F2, F3, F5, F10               no database or engine error text in a response
@@ -171,13 +172,15 @@ test('legitimate: an ordinary live game report is passed through unchanged', asy
 
 // ── F6 and F5: /api/public/home-games/[slug]/follow ─────────────────────────
 
-function homeGameWorld({ memberStatus = null, active = true } = {}) {
+function homeGameWorld({ memberStatus = null, active = true, followerStatus = null, pageType = 'home_game' } = {}) {
     const db = fakeSupabase({
         tables: {
-            social_pages: [{ id: 'page-1', slug: 'garage-game', page_type: 'home_game', is_public: true, follower_count: 4, name: 'Garage Game', linked_entity_id: 'group-1', linked_entity_type: 'home_group' }],
+            social_pages: [pageType === 'home_game'
+                ? { id: 'page-1', slug: 'garage-game', page_type: 'home_game', is_public: true, follower_count: 4, name: 'Garage Game', linked_entity_id: 'group-1', linked_entity_type: 'home_group' }
+                : { id: 'page-1', slug: 'garage-game', page_type: pageType, is_public: true, follower_count: 4, name: 'Garage Club', linked_entity_id: null, linked_entity_type: null }],
             commander_home_groups: [{ id: 'group-1', owner_id: OWNER, is_active: active, is_private: false, name: 'Garage Game' }],
             commander_home_members: memberStatus ? [{ group_id: 'group-1', user_id: USER, role: 'member', status: memberStatus }] : [],
-            social_page_followers: [],
+            social_page_followers: followerStatus ? [{ id: 'follow-1', page_id: 'page-1', user_id: USER, role: 'follower', status: followerStatus }] : [],
             notifications: [],
             profiles: [{ id: USER, display_name: 'Railbird' }],
         },
@@ -209,13 +212,60 @@ test('restricted: a home game that is no longer active takes no new followers', 
     assert.equal(db.tables.social_page_followers.length, 0);
 });
 
-test('legitimate: an ordinary player still follows a public home game in one step', async () => {
+// F6b (decided 2026-12-11): the public route behaves like /api/social/pages/follow.
+test('restricted: following a Home Game records a pending request, not an approved follow', async () => {
     const db = homeGameWorld();
     const res = await followGame(db);
     assert.equal(res.statusCode, 201, text(res.body));
-    assert.equal(res.body.is_following, true);
+    assert.equal(res.body.is_following, false);
+    assert.equal(res.body.pending, true);
     const [row] = db.tables.social_page_followers;
-    assert.deepEqual([row.page_id, row.user_id, row.status], ['page-1', USER, 'approved']);
+    assert.deepEqual([row.page_id, row.user_id, row.status], ['page-1', USER, 'pending']);
+});
+
+test('restricted: a follower cannot upgrade their own pending request to approved', async () => {
+    const db = homeGameWorld({ followerStatus: 'pending' });
+    const res = await followGame(db);
+    assert.ok(res.statusCode < 300, text(res.body));
+    assert.equal(res.body.is_following, false);
+    assert.equal(res.body.pending, true);
+    assert.deepEqual(db.tables.social_page_followers.map(row => row.status), ['pending']);
+});
+
+test('restricted: a rejected follow becomes a new request, not an approved follow', async () => {
+    const db = homeGameWorld({ followerStatus: 'rejected' });
+    const res = await followGame(db);
+    assert.ok(res.statusCode < 300, text(res.body));
+    assert.deepEqual(db.tables.social_page_followers.map(row => row.status), ['pending']);
+    assert.equal(res.body.is_following, false);
+});
+
+test('legitimate: the follow state reports a pending request, and an approved follow stays approved', async () => {
+    const pending = await followGame(homeGameWorld({ followerStatus: 'pending' }), 'GET');
+    assert.equal(pending.statusCode, 200, text(pending.body));
+    assert.deepEqual([pending.body.is_following, pending.body.pending], [false, true]);
+    const db = homeGameWorld({ followerStatus: 'approved' });
+    const again = await followGame(db);
+    assert.equal(again.statusCode, 200, text(again.body));
+    assert.equal(again.body.is_following, true);
+    assert.deepEqual(db.tables.social_page_followers.map(row => row.status), ['approved']);
+});
+
+test('legitimate: a public club page still follows in one step', async () => {
+    const db = homeGameWorld({ pageType: 'club' });
+    const res = await followGame(db);
+    assert.equal(res.statusCode, 201, text(res.body));
+    assert.equal(res.body.is_following, true);
+    assert.deepEqual(db.tables.social_page_followers.map(row => row.status), ['approved']);
+});
+
+test('legitimate: the host is told a follow request is waiting', async () => {
+    const db = homeGameWorld();
+    await followGame(db);
+    const [note] = db.tables.notifications;
+    assert.ok(note, 'host notification written');
+    assert.equal(note.user_id, OWNER);
+    assert.match(note.title, /Wants To Follow/);
 });
 
 test('restricted: a failed read on the follow and vouch routes answers without the database error text', async () => {
@@ -455,7 +505,7 @@ test('restricted: a signed-in player the host has not approved gets the same red
     for (const memberStatus of ['pending', 'declined', 'banned']) {
         assertReduced(await readVenue(privateGameWorld({ memberStatus }), { user: { id: USER } }), memberStatus);
     }
-    // A page follow alone is not standing: the public Follow route approves anyone.
+    // A page follow alone is not standing (before F6b the public Follow route approved anyone).
     assertReduced(await readVenue(privateGameWorld({ followerStatus: 'approved' }), { user: { id: USER } }), 'page follower');
     // Another player's approval is not this caller's.
     assertReduced(await readVenue(privateGameWorld({ memberStatus: 'approved', memberId: OTHER }), { user: { id: USER } }), 'someone else approved');

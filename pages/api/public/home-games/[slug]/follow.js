@@ -16,6 +16,12 @@
  *    NO read-modify-write in application code, which closes the TOCTOU race
  *    the previous version had under concurrent follows.
  *
+ *  Approval (F6b, decided 2026-12-11):
+ *    A Home Game follow is a request. Like /api/social/pages/follow, POST
+ *    records it as 'pending' until the host approves it in Commander, and a
+ *    pending (or rejected) row is never moved to 'approved' by the follower.
+ *    Club pages follow in one step as before.
+ *
  *  Privacy / safety:
  *    Unlisted pages (`social_pages.is_public === false`) cannot be followed:
  *    POST returns 404 so a stale slug can no longer add followers to a page
@@ -128,6 +134,7 @@ export default async function handler(req, res) {
             return res.status(200).json({
                 success: true,
                 is_following: !!(follow && follow.status === 'approved'),
+                pending: !!(follow && follow.status === 'pending'),
                 follower_count: page.follower_count || 0,
                 follow: follow || null,
             });
@@ -153,6 +160,12 @@ export default async function handler(req, res) {
                 return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
             }
 
+            // F6b: a Home Game follow waits for the host, exactly as
+            // /api/social/pages/follow records it. Only a host action in
+            // Commander (the moderation path of the main route) approves it.
+            const requiresApproval = homeContext.homeGame === true || page.page_type === 'home_game';
+            const followStatus = requiresApproval ? 'pending' : 'approved';
+
             const { data: existing } = await supabase
                 .from('social_page_followers')
                 .select('id, status')
@@ -160,31 +173,38 @@ export default async function handler(req, res) {
                 .eq('user_id', user.id)
                 .maybeSingle();
 
-            if (existing && existing.status === 'approved') {
+            if (existing && (existing.status === 'approved' || existing.status === followStatus)) {
+                // Already approved, or already waiting: nothing to change. A
+                // pending row stays pending; the follower cannot upgrade it.
+                const approved = existing.status === 'approved';
                 return res.status(200).json({
                     success: true,
-                    is_following: true,
+                    is_following: approved,
+                    pending: !approved,
+                    status: existing.status,
                     already: true,
                     follower_count: page.follower_count || 0,
                 });
             }
 
-            if (existing && existing.status !== 'approved') {
-                // Re-activate: trigger will increment when status transitions to approved.
+            if (existing) {
+                // A rejected (or other non-approved) row becomes a fresh
+                // request for a Home Game, or an approved follow on a club.
                 const { error: updErr } = await supabase
                     .from('social_page_followers')
-                    .update({ status: 'approved', notifications_enabled: true })
+                    .update({ status: followStatus, notifications_enabled: true })
                     .eq('id', existing.id);
                 if (updErr) throw updErr;
             } else {
-                // Fresh insert with status='approved' so the trigger increments atomically.
+                // The count trigger counts only approved rows, so a pending
+                // insert leaves follower_count alone until the host approves.
                 const { error: insErr } = await supabase
                     .from('social_page_followers')
                     .insert({
                         page_id: page.id,
                         user_id: user.id,
                         role: 'follower',
-                        status: 'approved',
+                        status: followStatus,
                         notifications_enabled: true,
                     });
                 if (insErr) {
@@ -195,16 +215,21 @@ export default async function handler(req, res) {
                 }
             }
 
-            const newCount = await readFollowerCount(page.id, (page.follower_count || 0) + 1);
+            const newCount = await readFollowerCount(
+                page.id,
+                (page.follower_count || 0) + (requiresApproval ? 0 : 1),
+            );
 
-            // Notify the host that someone followed their home game.
+            // Tell the host (a request to approve, or a new follower).
             // Non-blocking — never fails the main request.
-            try { await dispatchFollowNotification(supabase, { page, follower_user_id: user.id }); }
+            try { await dispatchFollowNotification(supabase, { page, follower_user_id: user.id, pending: requiresApproval }); }
             catch (e) { console.warn('[follow] notify threw:', e?.message || e); }
 
             return res.status(201).json({
                 success: true,
-                is_following: true,
+                is_following: !requiresApproval,
+                pending: requiresApproval,
+                status: followStatus,
                 already: false,
                 follower_count: newCount,
             });
@@ -269,7 +294,7 @@ export default async function handler(req, res) {
  * their home game page. Deduped to once per follower per 24 hours so
  * re-follows (e.g. unfollow then re-follow) don't spam.
  */
-async function dispatchFollowNotification(supabase, { page, follower_user_id }) {
+async function dispatchFollowNotification(supabase, { page, follower_user_id, pending = false }) {
     try {
         // Resolve the group owner (host) via social_pages.linked_entity_id
         const { data: groupRow } = await supabase
@@ -313,8 +338,12 @@ async function dispatchFollowNotification(supabase, { page, follower_user_id }) 
 
         const gameName = groupRow?.name || page.name || 'your home game';
         const manageUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(page.slug)}`;
-        const titleText = `${followerName} is now following ${gameName}`;
-        const bodyText = `Tap to view your home game page.`;
+        const titleText = pending
+            ? `${followerName} Wants To Follow ${gameName}`
+            : `${followerName} is now following ${gameName}`;
+        const bodyText = pending
+            ? `Approve or decline the request in Commander.`
+            : `Tap to view your home game page.`;
         const metadata = {
             follower_id: String(follower_user_id),
             follower_name: followerName,

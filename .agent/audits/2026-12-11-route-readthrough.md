@@ -61,7 +61,7 @@ One file in the set, `pages/api/poker/checkins/streak.js`, is changed by open PR
 | Files with a finding | 15 (`venues/[...slug].js` joined them when N2 was resolved as a Low) |
 | Findings | 11: 4 Medium, 7 Low (N2 became a Low once the schema was read) |
 | Fixed in this branch | 11: 4 Medium, 7 Low |
-| Left for a decision | no finding; one design question (F6b), one note (N1), and four points recorded under F9 |
+| Left for a decision | no finding; one note (N1) and four points recorded under F9. F6b was decided on 2026-12-11 and is fixed in this branch |
 
 No route in the set lacks authentication where it reads or writes one person's data,
 none takes the acting identity from the body or query, none fetches a caller-chosen
@@ -92,8 +92,27 @@ caller. An approved follow is what `pages/api/social/pages/games.js` checks befo
 seat and waitlist actions.
 
 Fix. The public route asks the same question and gives the same 403. An ordinary
-player still follows in one step. See F6b under Needs A Decision for the part that
-was not changed.
+player still asks to follow in one step; since F6b (below) that request waits for
+the host.
+
+### F6b. Decided and fixed: the public Follow route approved a Home Game follow at once (`pages/api/public/home-games/[slug]/follow.js`)
+
+Decision (2026-12-11): the public route behaves like `/api/social/pages/follow`.
+
+Cause. `/api/social/pages/follow` records a Home Game follow as `pending` until a
+host approves it in Commander. The public route (the Follow button on
+`/hub/home-games/<slug>`) wrote `approved` at once and moved an existing `pending`
+or rejected row to `approved`, so any signed-in caller approved themselves.
+
+Fix. POST on a Home Game page (`page_type = 'home_game'` or a page linked to a home
+group) now writes `pending`; a `pending` row stays `pending` (the follower cannot
+upgrade it); a rejected row becomes a new `pending` request; an `approved` row is
+left as it is. Only the host's moderation path in `/api/social/pages/follow`
+approves. The count trigger counts approved rows only, so the follower count moves
+when the host approves. The host is told a request is waiting ("Wants To Follow",
+approve or decline in Commander). GET reports `pending`. Club pages still follow in
+one step. The page shows "Requested" while the request waits; tapping it again
+withdraws the request (DELETE, as before).
 
 ### F7. Medium: one account could switch off any player-reported live game (`pages/api/public/live-games/[id].js`)
 
@@ -208,7 +227,7 @@ above. Four things it does not settle:
    the page owner, the group owner, or a player whose `commander_home_members` row
    is `approved` in an active group: the test `homeGameFollowContext` already
    applies. An `approved` row in `social_page_followers` alone is not standing,
-   because the public Follow route (F6b) writes one for anyone signed in. A player
+   because before F6b's fix the public Follow route wrote one for anyone signed in. A player
    who followed a private Home Game through that button and was never approved in
    Commander now gets the reduced answer.
 3. A Home Game page with no group, or with a group that is no longer active, is
@@ -218,15 +237,6 @@ above. Four things it does not settle:
    posts with no privacy check. Posts written on a private Home Game are stored as
    `members` and are not served, but a post written while the game was public
    stays `public` after the game turns private. Not changed here.
-
-### F6b. The two follow routes disagree about approval
-
-`/api/social/pages/follow` records a home-game follow as `pending` until a host
-approves it. `/api/public/home-games/[slug]/follow` (the Follow button on
-`/hub/home-games/<slug>`) records it as `approved` at once, and moves an existing
-`pending` row to `approved`. F6 closed the banned, declined and inactive cases. The
-rest is a product choice: should following a public home game need the host's
-approval. Making the public route pending would change what the button shows.
 
 ### N1. Legacy table engine: staff actions without a club
 
@@ -268,6 +278,16 @@ After the F9 and N2 changes, the 26 existing test files that mention a file thos
 changes touch (the two routes, the eight screens, the follow-privacy helper, the
 venues router) were run per file with `node_modules` present: all 26 pass. ESLint on
 the files changed: 0 errors.
+
+F6b: six cases added to `__tests__/route-readthrough-2026-12-11.test.mjs` (now 35):
+a Home Game follow is recorded `pending`; a `pending` row is not self-upgraded; a
+rejected row becomes `pending`; GET reports `pending` and an approved follow stays
+approved; a public club page still follows in one step; the host is told a request
+is waiting. Five of the six fail on the tree before the fix (the club case passes
+both ways). The legitimate case that expected an instant `approved` follow was
+replaced by the pending case. The stand-in in `__tests__/helpers/api-route-vm.mjs`
+gained `.filter(col, 'eq', value)` (JSON text paths such as `data->>follower_id`),
+which the host notification's dedup lookup uses.
 
 ## Per-File Record
 
@@ -323,7 +343,7 @@ or refuse. "service only" means the route refuses or throws when the key is miss
 | public/home-game/[code]/posts.js | D | anonymous (public groups, public posts only) | none | service only (throws if missing) | OK |
 | public/home-games/[slug].js | P | anonymous (private groups return a stub; coordinates jittered) | none | service/anon fallback | OK |
 | public/home-games/[slug]/events/[eventId]/request-seat.js | D | signed-in | supabase.auth.getUser(bearer) | caller-token client for the seat RPC; service for lookups and host notice | OK |
-| public/home-games/[slug]/follow.js | D | signed-in | supabase.auth.getUser(bearer) | service only (throws if missing) | FIXED Medium F6: POST made any signed-in caller an approved follower, including a player the host banned or declined and a group that is no longer active (the main follow route refuses both); FIXED Low F5: 500 answer carried err.message. Approval mismatch with /api/social/pages/follow recorded under Needs a decision |
+| public/home-games/[slug]/follow.js | D | signed-in | supabase.auth.getUser(bearer) | service only (throws if missing) | FIXED Medium F6: POST made any signed-in caller an approved follower, including a player the host banned or declined and a group that is no longer active (the main follow route refuses both); FIXED Low F5: 500 answer carried err.message. FIXED F6b (decided 2026-12-11): a Home Game follow is now pending until the host approves, and a follower cannot upgrade their own pending or rejected row |
 | public/home-games/[slug]/vouch.js | D | read: anonymous; vouch: signed-in approved member, not the owner | supabase.auth.getUser(bearer) | service only | FIXED Low F5: 500 answer carried err.message |
 | public/home-games/discover.js | P | anonymous (public active groups; coordinates jittered) | none | service/anon fallback | OK |
 | public/live-games/[id].js | D | read: anonymous; confirm/update/report-expired: signed-in; end game: its reporter | getServerUserWithFallback | service only (503 if missing) | FIXED Medium F7: "multiple people" switch-off counted rows, not people, so one account could deactivate any reported game by sending expired twice; notes/seats/waitlist were stored (notes also published on the game) with no type or length check |
