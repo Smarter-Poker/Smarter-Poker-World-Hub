@@ -42,7 +42,7 @@ import { LESSONS, lessonPath } from '../../src/content/learn/lessons';
 import { getGlossarySameAs } from '../../src/lib/seo/wikidataConcepts';
 
 /** Whole sentences of the definition, up to about a search snippet. */
-function metaDescription(definition) {
+function metaDescription(definition, termName = '') {
   const sentences = String(definition).match(/[^.?!]+[.?!]+(\s|$)/g) || [String(definition)];
   let out = '';
   for (const sentence of sentences) {
@@ -50,7 +50,13 @@ function metaDescription(definition) {
     if (out && next.length > 160) break;
     out = `${next} `;
   }
-  return out.trim();
+  const base = out.trim();
+  if (base.length >= 110) return base;
+  const suffix = termName
+    ? ` Learn ${termName} poker strategy, worked examples, and free GTO drills on Smarter.Poker.`
+    : ' Learn poker strategy, worked table examples, and free GTO drills on Smarter.Poker.';
+  const combined = `${base}${suffix}`;
+  return combined.length <= 160 ? combined : `${combined.slice(0, 157).replace(/\s+\S*$/, '')}...`;
 }
 
 export async function getStaticPaths() {
@@ -171,7 +177,7 @@ export default function GlossaryTermPage({ term, related, products, lessons = []
     <>
       <SEOHead
         title={title}
-        description={metaDescription(term.definition)}
+        description={metaDescription(term.definition, term.term)}
         canonical={path}
         ogImage={`/api/og/tool-card?tool=glossary&title=${encodeURIComponent(term.term)}&subtitle=${encodeURIComponent(term.definition.slice(0, 110) + '...')}&statLabel=CATEGORY&statValue=${encodeURIComponent(term.category.toUpperCase())}`}
         jsonLd={schema}

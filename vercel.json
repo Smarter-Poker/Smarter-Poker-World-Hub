@@ -1117,6 +1117,110 @@
       ]
     },
     {
+      "source": "/hub/training/preflop-charts",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/icm-simulator",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/final-table-sim",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/spot-trainer",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/vip-membership",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-near-me/compare",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/personal-assistant",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-near-me/daily-tournaments",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
       "source": "/hub/:path*/:file.png",
       "headers": [
         {
