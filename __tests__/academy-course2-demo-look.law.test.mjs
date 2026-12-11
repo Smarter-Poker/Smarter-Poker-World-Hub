@@ -26,7 +26,11 @@ import { COURSE2_DEMO_SCRIPTS } from '../scripts/academy-video/course2DemoScript
 import {
   TONE_NAMES, demoPictureHash, demoRevisionsSource, frameSvg, readDemoRenders, staleDemos,
 } from '../scripts/academy-video/renderCourse2Demos.mjs';
-import { CLIP_PALETTE, colourLiterals, forbiddenColour } from '../scripts/academy-video/clipPalette.mjs';
+import { TONES, paletteColours, refusedHue } from '../scripts/academy-video/clipPalette.mjs';
+
+/** Every colour literal in an SVG or a source file, card art data URIs left out. */
+const colourLiterals = (text) => [...String(text).replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, '')
+  .matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\([^)]*\)/gi)].map((m) => m[0]);
 import { FOUR_COLOUR_SUITS, cardArtBytes, cardArtFile } from '../scripts/academy-video/cardArt.mjs';
 import { titleCase } from '../src/lib/learn/titleCase.js';
 
@@ -70,18 +74,20 @@ test('every card is the four-colour card art, never a card drawn in two colours'
 });
 
 test('no green, yellow, gold or amber is drawn anywhere in a frame', () => {
-  for (const [name, value] of Object.entries(CLIP_PALETTE)) assert.equal(forbiddenColour(value), null, `palette ${name} ${value}`);
+  for (const value of paletteColours()) assert.equal(refusedHue(value), null, `palette ${value}`);
+  // The renderer and the scripts write no colour of their own: every colour comes from clipPalette.mjs.
   for (const file of ['scripts/academy-video/renderCourse2Demos.mjs', 'scripts/academy-video/course2DemoScripts.mjs']) {
-    for (const colour of colourLiterals(read(file))) assert.equal(forbiddenColour(colour), null, `${file}: ${colour}`);
+    assert.deepEqual(colourLiterals(read(file)), [], `${file} has no colour literal`);
   }
   for (const { slug, index, svg } of FRAMES) {
-    for (const colour of colourLiterals(svg)) assert.equal(forbiddenColour(colour), null, `${slug} frame ${index + 1}: ${colour}`);
+    for (const colour of colourLiterals(svg)) {
+      assert.ok(!colour.startsWith('rgb'), `${slug} frame ${index + 1}: ${colour}`);
+      assert.equal(refusedHue(colour), null, `${slug} frame ${index + 1}: ${colour}`);
+    }
   }
   // The check itself catches the colours the owner named.
-  for (const bad of ['#0E4D3A', '#1F7A5C', '#4ADE80', '#E8C872', '#FBBF24', '#F59E0B', 'rgba(74,222,128,0.18)']) {
-    assert.ok(forbiddenColour(bad), bad);
-  }
-  assert.deepEqual([...TONE_NAMES].sort(), ['ice', 'red', 'silver', 'strong', 'white']);
+  for (const bad of ['#0E4D3A', '#1F7A5C', '#4ADE80', '#E8C872', '#FBBF24', '#F59E0B']) assert.ok(refusedHue(bad), bad);
+  assert.deepEqual([...TONE_NAMES].sort(), Object.keys(TONES).sort(), 'the tones are the shared palette tones');
   const scripts = read('scripts/academy-video/course2DemoScripts.mjs');
   for (const m of scripts.matchAll(/tone: '([a-z]+)'/g)) assert.ok(TONE_NAMES.includes(m[1]), m[1]);
 });

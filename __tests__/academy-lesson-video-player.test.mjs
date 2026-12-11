@@ -456,7 +456,7 @@ test('demonstration frames use only approved text colours', () => {
   const scripts = read('scripts/academy-video/course2DemoScripts.mjs');
   assert.doesNotMatch(renderer + scripts, /#(?:ffd700|fbbf24|f59e0b|eab308|facc15|fde047|d97706|a855f7|9333ea|8b5cf6|7c3aed|c084fc|ec4899|f472b6|db2777|e879f9|d946ef|ff00ff)\b/i);
   const tones = new Set([...scripts.matchAll(/tone: '([a-z]+)'/g)].map((m) => m[1]));
-  for (const tone of tones) assert.ok(['white', 'silver', 'ice', 'strong', 'red'].includes(tone), tone);
+  for (const tone of tones) assert.ok(['white', 'silver', 'cyan', 'ice', 'red', 'slate'].includes(tone), tone);
 });
 
 // ─── 6. Offline ───────────────────────────────────────────────────────────

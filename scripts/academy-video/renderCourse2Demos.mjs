@@ -34,7 +34,7 @@
  * green), the same cards the Course 1 clips, the Academy pages and the Club
  * Arena tables show. Every other colour comes from clipPalette.mjs
  * (#SmarterDesign: ink navy, steel rim, cobalt, ice blue, white and silver;
- * no green and no yellow). Every drawn string is Title Cased.
+ * no green and no yellow), the palette the Course 1 clips use too. Every drawn string is Title Cased.
  *
  * Cache revisions: each render records a hash of what it was drawn from (the
  * script, the drawing revision, the palette and the card art it shows) in
@@ -63,7 +63,32 @@ import { COURSE2_LESSONS } from '../../src/content/academy/course2/course2Curric
 import { COURSE2_DEMO_SCRIPTS } from './course2DemoScripts.mjs';
 import { NARRATION_OFFSET, buildDemoTimeline, demoTranscript, demoVtt } from './course2DemoTimeline.mjs';
 import { cardArtBytes, cardArtFile } from './cardArt.mjs';
-import { CLIP_PALETTE as P } from './clipPalette.mjs';
+import { CARD, INK, SD, STEEL, TABLE, TONES as PALETTE_TONES } from './clipPalette.mjs';
+
+// The surfaces these frames use, by job, all read from the one shared palette.
+const P = Object.freeze({
+  navyTop: INK.canvasTop,
+  navyBottom: INK.canvasBottom,
+  panel: INK.sunk,
+  panelEdge: INK.trackLine,
+  well: INK.well,
+  feltTop: TABLE.feltMid,
+  feltBottom: TABLE.feltEdge,
+  rail: STEEL.chromeLow,
+  feltLine: TABLE.feltLine,
+  steelLight: STEEL.hi,
+  steel: STEEL.chromeLow,
+  steelDark: STEEL.dark,
+  idle: INK.idle,
+  white: SD.white,
+  silver: SD.silver,
+  ice: SD.ice,
+  iceStrong: SD.iceStrong,
+  cobalt2: SD.cobalt2,
+  cobalt3: SD.cobalt3,
+  cardFace: CARD.stock,
+  cardEdge: CARD.edge,
+});
 import { titleCase } from '../../src/lib/learn/titleCase.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -81,13 +106,7 @@ const LOUDNESS = 'I=-16:TP=-1.5:LRA=11';
  */
 export const DRAWING_REVISION = 'smarterdesign-four-colour-2026-12-11';
 
-const TONES = {
-  white: P.white,
-  silver: P.silver,
-  ice: P.ice,
-  strong: P.iceStrong,
-  red: P.red,
-};
+const TONES = PALETTE_TONES;
 export const TONE_NAMES = Object.freeze(Object.keys(TONES));
 const tone = (name) => {
   if (name && !TONES[name]) throw new Error(`unknown tone ${name}`);
@@ -133,7 +152,7 @@ function card(x, y, code, { dim = false, hi = false } = {}) {
   if (hi) svg += `<rect x="${x - 6}" y="${y - 6}" width="${w + 12}" height="${h + 12}" rx="11" fill="none" stroke="${P.iceStrong}" stroke-width="5"/>`;
   svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${P.cardFace}"/>`;
   svg += `<image x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" preserveAspectRatio="xMidYMid meet" href="${cardArt(code)}"/>`;
-  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="none" stroke="${P.steel}" stroke-width="2"/>`;
+  svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="none" stroke="${P.cardEdge}" stroke-width="2"/>`;
   return svg + '</g>';
 }
 
@@ -184,7 +203,7 @@ function renderFormula(visual, top) {
   let svg = `<rect x="40" y="${top}" width="640" height="${height}" rx="8" fill="${P.panel}" stroke="${P.ice}" stroke-width="2"/>`;
   visual.lines.forEach((line, i) => {
     const last = i === visual.lines.length - 1;
-    svg += `<text x="360" y="${top + 58 + i * 52}" font-family="${FONT}" font-size="${last ? 34 : 30}" font-weight="${last ? 800 : 600}" fill="${last ? TONES.strong : TONES.white}" text-anchor="middle">${show(line)}</text>`;
+    svg += `<text x="360" y="${top + 58 + i * 52}" font-family="${FONT}" font-size="${last ? 34 : 30}" font-weight="${last ? 800 : 600}" fill="${last ? TONES.ice : TONES.white}" text-anchor="middle">${show(line)}</text>`;
   });
   return { svg, height: height + 20 };
 }
@@ -194,7 +213,7 @@ function renderList(visual, top) {
   let svg = '';
   visual.items.forEach((item, i) => {
     const done = i < (visual.done || 0);
-    svg += `<rect x="40" y="${y}" width="44" height="44" rx="6" fill="${done ? P.cobalt2 : P.panel}" stroke="${done ? P.ice : P.steelDark}" stroke-width="3"/>`;
+    svg += `<rect x="40" y="${y}" width="44" height="44" rx="6" fill="${done ? P.cobalt2 : P.panel}" stroke="${done ? P.ice : P.idle}" stroke-width="3"/>`;
     if (done) svg += `<path d="M ${50} ${y + 23} l 9 10 l 17 -20" fill="none" stroke="${P.white}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
     const block = textBlock(104, y + 32, item, { size: 28, weight: 600, fill: TONES.white, width: 570 });
     svg += block.svg;
@@ -207,8 +226,8 @@ function renderTable(visual, top) {
   const cx = 360;
   const cy = top + 215;
   let svg = `<defs><radialGradient id="felt" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="${P.feltTop}"/><stop offset="1" stop-color="${P.feltBottom}"/></radialGradient></defs>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="250" ry="150" fill="url(#felt)" stroke="${P.steel}" stroke-width="8"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="226" ry="128" fill="none" stroke="${P.cobalt4}" stroke-width="2"/>`;
+  svg += `<ellipse cx="${cx}" cy="${cy}" rx="250" ry="150" fill="url(#felt)" stroke="${P.rail}" stroke-width="8"/>`;
+  svg += `<ellipse cx="${cx}" cy="${cy}" rx="226" ry="128" fill="none" stroke="${P.feltLine}" stroke-opacity="0.6" stroke-width="2"/>`;
   const seats = visual.seats;
   seats.forEach((seat, i) => {
     const angle = (i * Math.PI * 2) / seats.length + Math.PI / 2 + Math.PI / seats.length;
@@ -216,16 +235,16 @@ function renderTable(visual, top) {
     const y = cy + 185 * Math.sin(angle);
     const active = visual.active?.includes(seat);
     const hero = visual.hero === seat;
-    svg += `<circle cx="${x}" cy="${y}" r="44" fill="${active ? P.cobalt3 : P.panel}" stroke="${hero ? P.iceStrong : active ? P.ice : P.steelDark}" stroke-width="${hero ? 6 : 3}"/>`;
+    svg += `<circle cx="${x}" cy="${y}" r="44" fill="${active ? P.cobalt3 : P.panel}" stroke="${hero ? P.iceStrong : active ? P.ice : P.idle}" stroke-width="${hero ? 6 : 3}"/>`;
     svg += `<text x="${x}" y="${y + 9}" font-family="${FONT}" font-size="24" font-weight="800" fill="${TONES.white}" text-anchor="middle">${show(seat)}</text>`;
     const tag = visual.tags?.[seat];
     if (tag) {
       const ty = y + (Math.sin(angle) > 0 ? 74 : -58);
       const tx = Math.min(W - 82, Math.max(82, x));
-      svg += `<rect x="${tx - 62}" y="${ty - 28}" width="124" height="38" rx="6" fill="${P.navyBottom}" stroke="${P.ice}"/>`;
+      svg += `<rect x="${tx - 62}" y="${ty - 28}" width="124" height="38" rx="6" fill="${P.well}" stroke="${P.ice}"/>`;
       svg += `<text x="${tx}" y="${ty}" font-family="${FONT}" font-size="22" font-weight="800" fill="${TONES.ice}" text-anchor="middle">${show(tag)}</text>`;
     }
-    if (hero) svg += `<text x="${x}" y="${y + (Math.sin(angle) > 0 ? -54 : 70)}" font-family="${FONT}" font-size="20" font-weight="800" fill="${TONES.strong}" text-anchor="middle">${show('You')}</text>`;
+    if (hero) svg += `<text x="${x}" y="${y + (Math.sin(angle) > 0 ? -54 : 70)}" font-family="${FONT}" font-size="20" font-weight="800" fill="${TONES.ice}" text-anchor="middle">${show('You')}</text>`;
   });
   return { svg, height: 470 };
 }
@@ -255,7 +274,7 @@ export function frameSvg({ entry, lesson, frame, index, count }) {
   }
   if (y > H - 70) throw new Error(`${entry.slug} frame ${index + 1} overflows (${Math.round(y)}px)`);
   const dots = Array.from({ length: count }, (_, i) =>
-    `<circle cx="${360 - (count - 1) * 14 + i * 28}" cy="${H - 42}" r="7" fill="${i === index ? P.iceStrong : P.steelDark}"/>`).join('');
+    `<circle cx="${360 - (count - 1) * 14 + i * 28}" cy="${H - 42}" r="7" fill="${i === index ? P.iceStrong : P.panelEdge}"/>`).join('');
   svg += dots + '</svg>';
   return svg;
 }
@@ -295,7 +314,7 @@ const REVISIONS_FILE = join(ROOT, 'src', 'content', 'academy', 'course2', 'cours
 
 /** A hash of everything a demonstration's pictures are drawn from. */
 export function demoPictureHash(slug, script = COURSE2_DEMO_SCRIPTS[slug]) {
-  const hash = createHash('sha256').update(JSON.stringify({ slug, script, drawing: DRAWING_REVISION, palette: P }));
+  const hash = createHash('sha256').update(JSON.stringify({ slug, script, drawing: DRAWING_REVISION, palette: P, tones: TONES }));
   const cards = [...new Set(script.flatMap((frame) => frame.visuals.flatMap((v) => (v.groups || []).flatMap((g) => g.cards))))].sort();
   for (const code of cards) hash.update(cardArtFile(code)).update(cardArtBytes(code));
   return hash.digest('hex').slice(0, 16);
