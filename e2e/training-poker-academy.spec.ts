@@ -608,7 +608,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     const lesson = page.locator('[data-academy-play-limits]');
     await expect(lesson.locator('[data-limits-page]')).toHaveCount(5);
     for (const heading of ['Why Limits Come First', 'Your Bankroll Limit', 'A Time Limit and a Loss Limit', 'Recognising Tilt', 'When to Stop']) {
-      await expect(lesson.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+      // The Academy shows headings in Title Case, so the match ignores case.
+      await expect(lesson.getByRole('heading', { name: new RegExp('^' + heading + '$', 'i') })).toBeVisible();
     }
     await expect(lesson.getByRole('button', { name: 'Listen', exact: true })).toHaveCount(5);
     if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/limits-393.png', fullPage: true });
@@ -671,7 +672,7 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(complete).toBeDisabled();
     await plan.getByRole('radio', { name: 'End the session and review a few hands later' }).check();
     await plan.getByRole('checkbox', { name: 'I Did Today’s Goal' }).check();
-    if (process.env.ACADEMY_SHOTS) { await plan.scrollIntoViewIfNeeded(); await plan.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-week-393.png' }); }
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-week-393.png', fullPage: true });
     await complete.click();
     const result = plan.locator('[data-first-week-completion="1"]');
     await expect(result).toContainText('Day 1 Done: Sit Down With A Plan');

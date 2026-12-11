@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { authedFetch, getAuthUser } from '../../../lib/authUtils';
 import { cardAccessibleName } from './cardAccessibleName.mjs';
 import { FIRST_WEEK_DAY_DIAMONDS, FIRST_WEEK_DAYS } from '../../../content/academy/firstWeekPlan.mjs';
+import { countLabel } from '../../../lib/format/countLabel.mjs';
 import ui from './AcademyLearningFeatures.module.css';
 
 const SUITS = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
@@ -38,7 +39,7 @@ function Coaching({ coaching }) {
     return (
       <div className={ui.coach} data-first-week-coaching="ready">
         <h3>Your Coach: {leak.title}</h3>
-        <p>In Your Last {coaching.handsAnalyzed} Hold'em Hands At Club Arena, This Cost You About {leak.costBb} Big Blinds Across {leak.hands} Hands.</p>
+        <p>In Your Last {coaching.handsAnalyzed} Hold'em Hands At Club Arena, This Cost You About {leak.costBb} Big Blinds Across {countLabel(leak.hands, 'Hand')}.</p>
         <p>{leak.advice}</p>
         {leak.lessonHref && <div className={ui.actions}><Link className="sd-button" href={leak.lessonHref}>Review: {leak.lessonTitle}</Link></div>}
       </div>
@@ -132,7 +133,7 @@ export default function AcademyFirstWeekPlan() {
           </li>
         ))}
       </ol>
-      <p className={ui.note}>{plan.completedDays} Of {FIRST_WEEK_DAYS} Days Done · Your Limits Travel With You Every Day.</p>
+      <p className={ui.note}>{plan.completedDays} Of {countLabel(FIRST_WEEK_DAYS, 'Day')} Done · Your Limits Travel With You Every Day.</p>
 
       {done && (
         <div className={ui.question} role="status" data-first-week-completion={done.day}>
