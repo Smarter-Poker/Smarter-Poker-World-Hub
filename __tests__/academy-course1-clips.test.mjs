@@ -104,6 +104,8 @@ test('every script is ready to record: caption-sized cues, house casing, no dash
         assert.match(cue, /^[A-Z]/, `${slug}: card clip captions are sentence case: ${cue}`);
       } else {
         for (const word of cue.split(/[\s-]+/).filter(Boolean)) {
+          // A hand's suffix is the one lowercase word: AKs is suited, AKo is offsuit (academy-hand-accuracy.test.mjs).
+          if (/^“[so]”[.,]?$/.test(word)) continue;
           const first = word.replace(/^[^A-Za-z0-9]+/, '').charAt(0);
           assert.doesNotMatch(first, /[a-z]/, `${slug} captions capitalize every word: ${word}`);
         }

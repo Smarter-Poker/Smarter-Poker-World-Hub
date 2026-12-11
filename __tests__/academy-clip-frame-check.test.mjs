@@ -128,6 +128,36 @@ test('the check judges every showdown from its cards: the hand named and the win
   assert.equal(matrixHandName(3, 1), 'KJo');
 });
 
+test('the frame check and the Academy showdown evaluator agree on every hand the clips draw', async () => {
+  // Two independent evaluators: the check's own (course1ClipChecks.mjs) and the one the labs grade with.
+  const { evaluateBestHand } = await import('../src/lib/academy/showdownEvaluator.js');
+  const category = (name) => String(name).toLowerCase().replace(/[^a-z]/g, '');
+  let judged = 0;
+  const compare = (cards, where) => {
+    const theirs = evaluateBestHand(cards);
+    const ours = bestScore(cards);
+    assert.equal(category(categoryOf(ours)).replace('onepair', 'pair'), category(theirs.categoryName).replace('onepair', 'pair'), `${where}: ${cards.join(' ')}`);
+    judged += 1;
+    return { ours, theirs };
+  };
+  for (const [slug, script] of Object.entries(COURSE1_CLIP_SCRIPTS)) {
+    for (const frame of script.frames) for (const v of frame.visuals) {
+      if (v.type === 'hands') {
+        const rows = v.rows.filter((r) => !r.isBoard && r.cards.length + (v.board || []).length >= 5).map((r) => compare([...r.cards, ...(v.board || [])], `${slug} ${frame.step} ${r.label}`));
+        // The two evaluators also rank every pair of hands in a showdown the same way.
+        for (const a of rows) for (const b of rows) {
+          assert.equal(Math.sign(compareScores(a.ours, b.ours)), Math.sign(a.theirs.score - b.theirs.score), `${slug} ${frame.step}`);
+        }
+      }
+      if (v.type === 'cards') {
+        for (const g of v.groups) if (g.cards.length >= 5) compare(g.cards, `${slug} ${frame.step} ${g.label}`);
+        if (v.makes) compare(v.groups.flatMap((g) => g.cards), `${slug} ${frame.step}`);
+      }
+    }
+  }
+  assert.ok(judged >= 60, `judged ${judged} hands`);
+});
+
 test('every listed clip has its MP4, captions and WebP poster, and states its real length', () => {
   assert.deepEqual(clipListProblems(), []);
 });

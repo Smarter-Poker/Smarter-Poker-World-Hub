@@ -326,7 +326,7 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
           { label: 'AKo: Offsuit, Two Suits', cards: ['Ah', 'Kc'] },
         ] },
       ], [
-        'Suited Hands End With A Small S, And Offsuit Hands End With A Small O.',
+        'Suited Hands End With A Lowercase “s”, And Offsuit Hands With A Lowercase “o”.',
       ]),
       frame('The First Bets', [
         { type: 'list', done: 3, items: ['Limp: Just Call The Big Blind', 'Open: The First Raise', 'Three-Bet: A Re-Raise'] },

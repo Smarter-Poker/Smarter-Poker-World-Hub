@@ -8,13 +8,15 @@
  * course1ClipScripts.mjs; see course1ClipScriptsLessons.mjs for the checks.
  *
  * A library clip's `header` is its published subtitle. The card clips keep
- * their published words; `lesson` is the lesson whose page each one opens on,
- * so the glossary law holds each to what that lesson has taught.
+ * their published words; `lesson` is the lesson whose page each one opens on
+ * (named by its topic, like every lesson outside the registry), so the
+ * glossary law holds each to what that lesson has taught.
  *
  * Inventory: .agent/audits/2026-12-11-academy-clip-pipeline-inventory.md.
  * ===========================================================================
  */
 import { sixSeats } from './course1ClipScriptsLessons.mjs';
+import { lessonIdForTopic } from '../../src/content/academy/lessonRegistry.mjs';
 
 const frame = (step, visuals, cues) => ({ step, visuals, cues });
 const seat = (tag, name, extra = {}) => ({ tag, name, chips: 200, ...extra });
@@ -721,7 +723,7 @@ const card5 = (label, cards, extra = {}) => ({ type: 'cards', groups: [{ label, 
 export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
   'read-card': {
     kind: 'foundation',
-    lesson: 'lesson-1-1-1',
+    lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Meet The Cards',
@@ -751,7 +753,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   ranks: {
     kind: 'foundation',
-    lesson: 'lesson-1-1-1',
+    lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Reading Card Ranks',
@@ -780,7 +782,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   suits: {
     kind: 'foundation',
-    lesson: 'lesson-1-1-1',
+    lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'The Four Suits',
@@ -810,7 +812,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   deal: {
     kind: 'foundation',
-    lesson: 'lesson-1-1-1',
+    lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Your Cards And The Board',
@@ -847,7 +849,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   'high-card': {
     kind: 'foundation',
-    lesson: 'lesson-1-2-1',
+    lesson: lessonIdForTopic('spot-a-pair'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'High Card',
@@ -866,7 +868,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   'two-pair': {
     kind: 'foundation',
-    lesson: 'lesson-1-2-1',
+    lesson: lessonIdForTopic('spot-a-pair'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Two Pair',
@@ -890,7 +892,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   'three-kind': {
     kind: 'foundation',
-    lesson: 'lesson-1-2-1',
+    lesson: lessonIdForTopic('spot-a-pair'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Set Or Trips',
@@ -931,7 +933,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   straight: {
     kind: 'foundation',
-    lesson: 'lesson-1-2-2',
+    lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Straight',
@@ -958,7 +960,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   flush: {
     kind: 'foundation',
-    lesson: 'lesson-1-2-2',
+    lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Flush',
@@ -983,7 +985,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   'full-house': {
     kind: 'foundation',
-    lesson: 'lesson-1-2-2',
+    lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Full House',
@@ -1007,7 +1009,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   quads: {
     kind: 'foundation',
-    lesson: 'lesson-1-2-2',
+    lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Four Of A Kind',
@@ -1029,7 +1031,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   'straight-flush': {
     kind: 'foundation',
-    lesson: 'lesson-1-2-2',
+    lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
     title: 'Straight Flush',
