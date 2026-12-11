@@ -8,6 +8,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { availabilityFailure } from '../../../../src/lib/personal-assistant/persistenceContract';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -58,13 +59,13 @@ export default async function handler(req, res) {
 
           const [summaryRes, leaksRes] = await Promise.all([
               // Accuracy summary
-              supabase
+              callerSupabase(req)
                   .from('sandbox_coach_accuracy')
                   .select('*')
                   .eq('user_id', userId)
                   .maybeSingle(),
               // Top leak spots — most common wrong picks
-              supabase
+              callerSupabase(req)
                   .from('sandbox_coach_results')
                   .select('street, board, user_pick, gto_action, ev_delta')
                   .eq('user_id', userId)

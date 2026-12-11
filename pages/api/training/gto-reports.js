@@ -8,6 +8,7 @@ import {
     finiteTrainingNumber,
     projectTrainingSessionEvidence,
 } from '../../../src/lib/training/sessionEvidence.mjs';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 /**
  * GET /api/training/gto-reports
@@ -236,7 +237,7 @@ export default async function handler(req, res) {
                 : null;
 
         const buildQuery = () => {
-            let query = getSupabase()
+            let query = callerSupabase(req)
                 .from('training_sessions')
                 .select(`id, game_id, game_name, gtow_score, score_scale, level, accuracy, hands_played, correct_count, classification_counts, position_stats, hand_history, attempt_id, created_at, ${VERIFIED_ATTEMPT_SELECT}`)
                 .eq('user_id', user.id)
