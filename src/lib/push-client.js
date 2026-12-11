@@ -26,7 +26,6 @@
  *    force-dropped and the subscribe is attempted once more.
  */
 
-import { isSystemRetirement } from './push/subscription-repair.mjs';
 import { getAccessToken } from './authUtils';
 
 /**
@@ -626,7 +625,9 @@ export async function deviceEnrollmentStopped(supabaseClient, userId) {
             .order('updated_at', { ascending: false }).limit(1);
         if (error || !Array.isArray(data)) return null;
         const row = data[0];
-        return Boolean(row && row.is_active !== true && isSystemRetirement(row.last_failure_reason));
+        if (!row || row.is_active === true) return false;
+        const { isSystemRetirement } = await import('./push/subscription-repair.mjs');
+        return Boolean(isSystemRetirement(row.last_failure_reason));
     } catch {
         return null;
     }

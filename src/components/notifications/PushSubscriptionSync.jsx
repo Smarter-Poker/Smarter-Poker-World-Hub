@@ -32,7 +32,6 @@
 import { useEffect, useRef } from 'react';
 import { enablePush, isWebPushSupported, notificationPermission, isOptedOut, deviceEnrollmentStopped } from '../../lib/push-client';
 import { supabase } from '../../lib/supabase';
-import { reenableAction } from '../../lib/push/reenable.mjs';
 import { requestPushNudge } from '../../lib/push/enrollment-nudge.mjs';
 import { getAuthUser } from '../../lib/authUtils';
 import { broadcastSync } from '../../lib/broadcastSync';
@@ -72,6 +71,7 @@ export default function PushSubscriptionSync() {
                 if (Date.now() - last < THROTTLE_MS) return;
                 lastRunRef.current = Date.now();
                 const stopped = await deviceEnrollmentStopped(supabase, userId);
+                const { reenableAction } = await import('../../lib/push/reenable.mjs');
                 if (reenableAction({ supported: true, signedIn: true, optedOut: false, permission, stopped }) === 'ask') {
                     requestPushNudge('device_stopped');
                 }
@@ -94,6 +94,7 @@ export default function PushSubscriptionSync() {
                 // a visible ask, but only for an enrollment the server retired.
                 if (!repairResult?.ok && repairResult?.code !== 'repair_not_enrolled' && repairResult?.code !== 'not_granted') {
                     const stopped = await deviceEnrollmentStopped(supabase, userId);
+                    const { reenableAction } = await import('../../lib/push/reenable.mjs');
                     if (reenableAction({ supported: true, signedIn: true, optedOut: false, permission, stopped, repairResult }) === 'ask') {
                         requestPushNudge('device_stopped');
                     }
