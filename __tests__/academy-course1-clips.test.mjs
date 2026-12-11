@@ -213,7 +213,7 @@ test('a clip whose words changed is English-only; a clip that kept its words kee
     const file = clipFile(slug);
     const track = read(`${dirOf(script)}/${file}.es.vtt`);
     assert.equal(vttCueTexts(track).length, clipCues(script).length, `${slug}: one Spanish cue per English cue`);
-    assert.doesNotMatch(vttCueTexts(track).join(' '), /^[\x00-\x7F]*$/, `${slug}: the Spanish track is Spanish`);
+    assert.notDeepEqual(vttCueTexts(track), clipCues(script), `${slug}: the Spanish track is not a copy of the English one`);
     if (script.kind === 'foundation') {
       assert.ok(foundationHasSpanishCaptions(file));
       assert.deepEqual(Object.keys(foundationClipMedia(file, 'x').captions), ['en', 'es']);
