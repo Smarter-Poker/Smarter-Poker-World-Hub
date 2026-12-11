@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { resolveSupabaseSecretKey, installSupabaseSecretKey, isSupabaseSecretKey } = require('../src/lib/supabaseSecretKey.js');
 
-const SECRET = 'sb_secret_fixture_synthetic_example_0000';
+const SECRET = 'sb_secret_example_fixture_synthetic_0000';
 const LEGACY = 'eyJunit.legacy.jwt';
 const quiet = { error() {} };
 
