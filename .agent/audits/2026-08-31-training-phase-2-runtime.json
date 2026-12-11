@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generatedBy": "scripts/merge-training-route-runtime-inventory.mjs",
   "baseUrl": "http://127.0.0.1:3047",
-  "generatedAt": "2026-12-08T23:33:21.746Z",
+  "generatedAt": "2026-12-11T18:08:33.842Z",
   "frozenInvariants": {
     "globalHeader": "unchanged",
     "canonicalGames": 107
@@ -14,20 +14,29 @@
       "jobs": 636,
       "passed": 636,
       "failed": 0
+    },
+    {
+      "offset": 9,
+      "uniquePaths": 1,
+      "jobs": 2,
+      "passed": 2,
+      "failed": 0,
+      "bypassCsp": true,
+      "note": "Added 2026-12-11 for /hub/training/academy/study-group only, against a development server with the inspecting browser ignoring the Content-Security-Policy (webpack development modules use eval, which the enforced policy refuses). The other 636 results are the 2026-12-08 run, unchanged."
     }
   ],
   "scope": {
-    "routeTemplates": 106,
+    "routeTemplates": 107,
     "canonicalGames": 107,
-    "uniquePaths": 318,
+    "uniquePaths": 319,
     "viewports": [
       "desktop",
       "mobile"
     ],
-    "jobs": 636
+    "jobs": 638
   },
   "summary": {
-    "passed": 636,
+    "passed": 638,
     "failed": 0,
     "scanlineElements": 0,
     "overflowFailures": 0,
@@ -277,6 +286,34 @@
         "search": "",
         "title": "Smarter.Poker",
         "bodyTextLength": 33,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/academy/study-group",
+      "template": "/hub/training/academy/study-group",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "desktop",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/academy/study-group",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/academy/study-group",
+      "responseStatus": 200,
+      "durationMs": 2624,
+      "metrics": {
+        "pathname": "/hub/training/academy/study-group",
+        "search": "",
+        "title": "Study Groups | Poker Academy | Smarter.Poker",
+        "bodyTextLength": 544,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,
@@ -9181,6 +9218,34 @@
         "search": "",
         "title": "Smarter.Poker",
         "bodyTextLength": 33,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/academy/study-group",
+      "template": "/hub/training/academy/study-group",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "mobile",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/academy/study-group",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/academy/study-group",
+      "responseStatus": 200,
+      "durationMs": 8689,
+      "metrics": {
+        "pathname": "/hub/training/academy/study-group",
+        "search": "",
+        "title": "Study Groups | Poker Academy | Smarter.Poker",
+        "bodyTextLength": 544,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,

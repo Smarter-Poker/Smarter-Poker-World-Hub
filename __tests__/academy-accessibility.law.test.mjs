@@ -335,12 +335,13 @@ const TOUCHED = [
   'pages/hub/training/academy/[phaseId]/[courseId].js',
   'pages/hub/training/academy/exam/[examId].js',
   'pages/hub/training/academy/first-session-card.js',
+  'pages/hub/training/academy/study-group.js',
   'pages/hub/training/academy/verify/[code].js',
   A + 'LessonCanvas.jsx', A + 'AcademyLessonCard.jsx', A + 'AcademyHandDiagram.jsx',
   A + 'AcademyBeginnerPractice.jsx', A + 'AcademyDiamondRewardsCard.jsx', A + 'AcademyCourseQuizReward.jsx',
   A + 'CheatSheetDrawer.jsx', A + 'CheatSheetEquityTab.jsx', A + 'MistakeVaultWarmup.jsx',
   A + 'GraduationCertificateCard.jsx', A + 'PlacementQuizModal.jsx', A + 'AcademyFirstHand.jsx',
-  A + 'FirstTablePath.jsx',
+  A + 'FirstTablePath.jsx', A + 'AcademyStudyGroupBoard.jsx', A + 'AcademyStudyGroupCard.jsx',
 ];
 
 function openingTags(src, tag) {

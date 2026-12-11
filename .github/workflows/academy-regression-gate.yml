@@ -183,6 +183,7 @@ jobs:
           __tests__/academy-teaching-page-activity-coverage.law.test.mjs
           __tests__/academy-private-assessments.test.mjs
           __tests__/academy-study-groups.test.mjs
+          __tests__/academy-study-groups-feature.test.mjs
           __tests__/academy-public-lesson-pages.test.mjs
           __tests__/academy-reward-ledger.test.mjs
           __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs

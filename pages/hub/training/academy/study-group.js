@@ -45,7 +45,6 @@ export default function AcademyStudyGroupPage() {
           <AcademyShellHeader activeTab="home" pageTitle="Study Groups"
             helpContent={<p>A Study Group Is A Private Group Of Up To 8 Friends. Start One, Share Its Code, And See How Many Lessons Each Of You Has Finished. Your Friends See Only Your Player Name And Your Lesson Count.</p>}
           />
-          <h1 className="sd-section-title" style={{ margin: 0 }}>Study Groups</h1>
           <AcademyStudyGroupBoard inviteCode={inviteCode} />
         </main>
       </HubPageShell>
