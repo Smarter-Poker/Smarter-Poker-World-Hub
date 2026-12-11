@@ -289,6 +289,8 @@ test('live/heartbeat and memory/dashboard: a database error answers with a fixed
       doubles: {
         '../../../src/lib/serverAuth': signedIn(ME),
         '../../../src/lib/supabaseServerClient': { createClient: failing },
+        // The heartbeat writes the caller's own stream with the caller's token (2026-12-11).
+        '../../../src/lib/server/callerSupabase': { callerSupabase: failing },
         '../../../src/lib/apiRateLimit': rateLimit,
       },
     });

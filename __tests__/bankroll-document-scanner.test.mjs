@@ -695,7 +695,9 @@ test('bankroll images go to a bucket the storage policy actually allows', () => 
     // own, so every upload was refused 403 "new row violates row-level
     // security policy". The bucket's 117 objects predate the allowlist.
     const src = read(STORAGE);
-    assert.match(src, /export const BANKROLL_BUCKET = 'user-media';/, 'must target an allowlisted bucket');
+    // 2026-12-11 (security lane X3): the private owner-only bucket
+    // (Club Arena 20261211141644 gives it its own INSERT rule).
+    assert.match(src, /export const BANKROLL_BUCKET = BANKROLL_PRIVATE_BUCKET;/, 'must target a bucket with an upload rule');
     assert.doesNotMatch(code(STORAGE), /from\('images'\)/, 'the refused bucket must not come back');
 
     // The policy is foldername(name)[1] = auth.uid(), so the path must lead

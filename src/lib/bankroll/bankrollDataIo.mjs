@@ -102,12 +102,14 @@ export function ownedBankrollFile(url, userId) {
   if (!userId) return false;
   let path = '';
   try { path = new URL(String(url)).pathname; } catch { return false; }
-  const m = /\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/.exec(path);
+  const m = /\/storage\/v1\/object\/(?:public|authenticated)\/([^/]+)\/(.+)$/.exec(path);
   if (!m) return false;
   let object;
   try { object = decodeURIComponent(m[2]); } catch { return false; }
   if (object.includes('..')) return false;
   if (m[1] === 'user-media') return object.startsWith(`${userId}/bankroll/`);
+  // 2026-12-11: new bankroll files live in the private bucket, under the owner.
+  if (m[1] === 'bankroll-private') return object.startsWith(`${userId}/`);
   if (m[1] === 'images' || m[1] === 'player-photos') return object.startsWith(`${userId}/`);
   return false;
 }

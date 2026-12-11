@@ -26,7 +26,17 @@
  * it is what the policy checks.
  */
 
-export const BANKROLL_BUCKET = 'user-media';
+import { BANKROLL_PRIVATE_BUCKET, bankrollStorageRef, bankrollStoredUrl } from './privateFiles.mjs';
+
+/*
+ * 2026-12-11 (security lane X3): bankroll files are PRIVATE. They used to go to
+ * the public user-media bucket above, so a tax form was readable by anyone
+ * holding its link. They now go to `bankroll-private` (Club Arena migration
+ * 20261211141644, owner-only rules on <uid>/...), and the row stores the
+ * authenticated address, which every reader signs (src/lib/bankroll/privateFiles.mjs).
+ * Files already in user-media stay there and keep working.
+ */
+export const BANKROLL_BUCKET = BANKROLL_PRIVATE_BUCKET;
 
 /**
  * Object path for a bankroll image.
@@ -41,7 +51,7 @@ export function bankrollObjectPath(userId, extension = 'jpg') {
 }
 
 /**
- * Upload one image and return its public URL.
+ * Upload one image and return its stored (authenticated, unsigned) address.
  *
  * @param {object} supabase   the browser client, already signed in
  * @param {string} userId
@@ -60,9 +70,12 @@ export async function uploadBankrollImage(supabase, userId, blob, contentType = 
 
     if (error) throw error;
 
+    // A private object has no public address: the row stores the
+    // authenticated one, built from the client's URL for the same path.
     const { data } = supabase.storage.from(BANKROLL_BUCKET).getPublicUrl(path);
-    if (!data || !data.publicUrl) throw new Error('no-public-url');
-    return data.publicUrl;
+    const stored = bankrollStoredUrl(data && data.publicUrl);
+    if (!stored) throw new Error('no-stored-url');
+    return stored;
 }
 
 /** Storage object extension for a MIME type. Anything unrecognised is stored as jpg. */
@@ -152,17 +165,11 @@ export const BANKROLL_ACCEPTED_TYPES = Object.keys(EXTENSIONS);
  * @returns {Promise<boolean>} true when an object was removed
  */
 export async function removeBankrollObject(supabase, publicUrl) {
-    let pathname = '';
+    // A public address (older files) or an authenticated one (private files).
+    const ref = bankrollStorageRef(String(publicUrl || ''));
+    if (!ref || ref.access === 'sign') return false;
     try {
-        pathname = new URL(String(publicUrl)).pathname;
-    } catch (_e) {
-        return false;
-    }
-    const match = pathname.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/);
-    if (!match) return false;
-    const [, bucket, objectPath] = match;
-    try {
-        const { error } = await supabase.storage.from(bucket).remove([decodeURIComponent(objectPath)]);
+        const { error } = await supabase.storage.from(ref.bucket).remove([ref.path]);
         if (error) {
             console.warn('[receiptStorage] object not removed:', error.message || error);
             return false;

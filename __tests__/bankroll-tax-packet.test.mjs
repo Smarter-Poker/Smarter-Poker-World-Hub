@@ -9,6 +9,7 @@ import { runInNewContext } from 'node:vm';
 import * as apiGuard from '../src/lib/bankroll/apiGuard.mjs';
 import * as ledgerReport from '../src/lib/bankroll/ledgerReport.mjs';
 import * as taxPacket from '../src/lib/bankroll/taxPacket.mjs';
+import * as privateFiles from '../src/lib/bankroll/privateFiles.mjs';
 
 const require = createRequire(import.meta.url);
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -185,6 +186,7 @@ function loadRoute({ db, access = true, limited = false, lib }) {
     '../../../src/lib/bankroll/apiGuard.mjs': apiGuard,
     '../../../src/lib/bankroll/ledgerReport.mjs': ledgerReport,
     '../../../src/lib/bankroll/taxPacket.mjs': taxPacket,
+    '../../../src/lib/bankroll/privateFiles.mjs': privateFiles,
     // ES module namespaces, as the bundler hands them to `await import()`.
     jspdf: { __esModule: true, jsPDF: lib ? lib.jsPDF : function () { throw new Error('no jspdf'); } },
     'jspdf-autotable': { __esModule: true, default: lib ? lib.autoTable : () => {} },
