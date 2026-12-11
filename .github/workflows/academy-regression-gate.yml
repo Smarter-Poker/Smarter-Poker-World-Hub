@@ -163,6 +163,7 @@ jobs:
           __tests__/academy-verification-uses-an-isolated-learner.law.test.mjs
           __tests__/academy-voice-narration.test.mjs
           __tests__/academy-funnel-report.test.mjs
+          __tests__/academy-first-seat-card.test.mjs
 
       - name: Run Forward-Facing Title Case Gate
         run: node scripts/ci/check-title-case.mjs

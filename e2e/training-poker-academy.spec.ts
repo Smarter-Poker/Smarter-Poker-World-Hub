@@ -855,6 +855,24 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('a Course 1 graduate sees Take Your First Seat first, linked to the Club Arena first twenty hands', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installMockAuthAndAcademyRoutes(page, MOCK_UID, 'lesson-1-1-1');
+    // Registered after the fixture, so it answers first: the same learner, graduated.
+    await page.route('**/api/training/academy/progress*', async (route) => {
+      const progress = buildMockProgress([], MOCK_UID) as any;
+      progress.enrollment = { ...(progress.enrollment || {}), graduatedAt: '2026-12-01T12:00:00Z' };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(progress) });
+    });
+    await gotoReady(page, `${BASE}/hub/training/academy`);
+    const card = page.locator('[data-academy-first-seat]');
+    await expect(card.getByRole('heading', { name: 'Take Your First Seat' })).toBeVisible({ timeout: 30000 });
+    const seat = card.getByRole('link', { name: 'Take My Seat', exact: true });
+    await expect(seat).toHaveAttribute('href', /^\/hub\/club-arena\/clubs\/kings-club\?academy=first20&track=/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/first-seat.png' });
+  });
+
   test('Felt Lab teaches a first hand, deals only visible cards and preserves all practice levels', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
