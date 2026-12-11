@@ -145,8 +145,11 @@ test('minting: only allowlisted rows to Web Push devices, hash stored, failure s
     assert.equal(isReceiptEvent('cashout_prebreach_warning'), true);
     assert.equal(isReceiptEvent('notice_board_mention'), true);
     assert.equal(isReceiptEvent('notice_board_reply'), true);
-    for (const event of ['club_invite_signup', 'club_invite_joined', 'club_invite_verified', 'new_message',
-        'chip_request', 'waitlist_seat_open', 'invoice_reminder']) assert.equal(isReceiptEvent(event), true, event);
+    for (const event of ['club_invite_joined', 'new_message', 'chip_request', 'waitlist_seat_open', 'invoice_reminder']) {
+        assert.equal(isReceiptEvent(event), true, event);
+    }
+    // Retired invite notices (Club Arena an-invite-notifies-the-inviter-only-on-join law).
+    for (const event of ['club_invite_signup', 'club_invite_verified']) assert.equal(isReceiptEvent(event), false, event);
     assert.equal(isReceiptEvent('system'), false);
     assert.equal(isReceiptEvent('friend_request'), false);
     const overdueToken = await mintDeviceReceipt(ok, { id: OUTBOX, event: 'cashout_overdue' }, { id: SUB, transport: 'webpush' });

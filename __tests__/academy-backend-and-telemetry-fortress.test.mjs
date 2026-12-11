@@ -144,6 +144,8 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('awardGuard')) {
       return { safeAward: async () => ({ ok: false, data: null }) };
     }
+    // Any other relative import resolves from the API file itself, as Next does.
+    if (specifier.startsWith('.')) return createRequire(absPath)(specifier);
     return require(specifier);
   };
 
