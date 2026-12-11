@@ -19,6 +19,7 @@ import { gradeStrictRngAction } from '../../../lib/training/wave9Logic.mjs';
 import {
     EXPLOIT_ARCHETYPES,
     buildExploitArchetypeDelta,
+    extractPokerGlossaryTerms,
     normalizeUserPreferences,
 } from '../../../lib/training/wave16Core.mjs';
 import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
@@ -2111,7 +2112,9 @@ function TrainingResultPopupModal({
                                         lineHeight: 1.48,
                                     }}
                                 >
-                                    <ArenaGlossaryText text={coachingText} />
+                                    {typeof coachingText === 'string' && extractPokerGlossaryTerms(coachingText).length > 0
+                                        ? <ArenaGlossaryText text={coachingText} />
+                                        : <QuestionCardText text={coachingText} />}
                                 </div>
                                 {answeredChart && <button type="button" onClick={() => {
                                     setShowResultDetails(true);

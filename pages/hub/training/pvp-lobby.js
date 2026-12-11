@@ -37,6 +37,7 @@ const capabilityRows = [
   ['Live Blitz Match Rooms', 'Live'],
   ['Realtime Match Progress Sync', 'Live'],
   ['Signed Async Duels', 'Live'],
+  ['Auto-Queue Matchmaking', 'Room Code / Invite'],
   ['Auto-Pair Matchmaking Queue', 'Live'],
 ];
 
