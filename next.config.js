@@ -2023,6 +2023,26 @@ const nextConfig = {
         destination: '/hub/training/academy/felt-lab',
         permanent: true,
       },
+      {
+        source: '/hub/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/felt-lab',
+        destination: '/hub/training/academy/felt-lab',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/courses',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
+      {
+        source: '/hub/poker-academy/curriculum',
+        destination: '/hub/poker-academy',
+        permanent: true,
+      },
       // Legacy club-arena.smarter.poker subdomain root -> canonical World Hub Club Arena
       {
         source: '/:path*',
