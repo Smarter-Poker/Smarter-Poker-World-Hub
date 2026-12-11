@@ -26,6 +26,7 @@
  *    force-dropped and the subscribe is attempted once more.
  */
 
+import { isSystemRetirement } from './push/subscription-repair.mjs';
 import { getAccessToken } from './authUtils';
 
 /**
@@ -608,6 +609,29 @@ export async function thisDeviceServerEnrolled(supabaseClient) {
     }
 }
 
+/**
+ * Did THIS account's enrollment on THIS device stop because the platform
+ * retired it (endpoint expired, or pushes accepted but never displayed), not
+ * because the person turned it off? Reads only the newest row for this
+ * device through RLS ("user reads own push subs"). null = could not tell.
+ */
+export async function deviceEnrollmentStopped(supabaseClient, userId) {
+    if (!supabaseClient || !userId) return null;
+    const id = deviceId();
+    if (!id) return null;
+    try {
+        const { data, error } = await supabaseClient
+            .from('push_subscriptions').select('is_active, last_failure_reason, updated_at')
+            .eq('user_id', userId).eq('device_id', id)
+            .order('updated_at', { ascending: false }).limit(1);
+        if (error || !Array.isArray(data)) return null;
+        const row = data[0];
+        return Boolean(row && row.is_active !== true && isSystemRetirement(row.last_failure_reason));
+    } catch {
+        return null;
+    }
+}
+
 /** Is this specific device currently subscribed? */
 export async function hasLocalSubscription() {
     if (!isWebPushSupported()) return false;
@@ -620,4 +644,4 @@ export async function hasLocalSubscription() {
     }
 }
 
-export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, thisDeviceServerEnrolled };
+export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, thisDeviceServerEnrolled, deviceEnrollmentStopped };

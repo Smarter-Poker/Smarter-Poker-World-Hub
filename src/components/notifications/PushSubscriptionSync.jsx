@@ -30,7 +30,10 @@
  * Renders nothing.
  */
 import { useEffect, useRef } from 'react';
-import { enablePush, isWebPushSupported, notificationPermission, isOptedOut } from '../../lib/push-client';
+import { enablePush, isWebPushSupported, notificationPermission, isOptedOut, deviceEnrollmentStopped } from '../../lib/push-client';
+import { supabase } from '../../lib/supabase';
+import { reenableAction } from '../../lib/push/reenable.mjs';
+import { requestPushNudge } from '../../lib/push/enrollment-nudge.mjs';
 import { getAuthUser } from '../../lib/authUtils';
 import { broadcastSync } from '../../lib/broadcastSync';
 
@@ -52,11 +55,28 @@ export default function PushSubscriptionSync() {
         const maybeSync = async () => {
             if (running.current) return;
             if (!isWebPushSupported()) return;
-            if (notificationPermission() !== 'granted') return; // never prompt
             // Respect an explicit "turn push off on this device". Without this
             // the repair loop re-subscribes what the user just switched off.
             if (isOptedOut()) return;
-            if (!getAuthUser()?.id) return;
+            const userId = getAuthUser()?.id;
+            if (!userId) return;
+            const permission = notificationPermission();
+            // DEVICE STOPPED (2026-12-11). Denied: never ask. Default: iOS
+            // forgot the permission of a device this account had enrolled and
+            // the server retired; the person gets a one-tap ask (this sync
+            // never prompts itself, it hands the moment to the prompt host).
+            if (permission !== 'granted') {
+                if (permission !== 'default') return;
+                let last = lastRunRef.current;
+                try { last = Math.max(last, Number(localStorage.getItem(SYNC_KEY) || 0)); } catch { /* private mode */ }
+                if (Date.now() - last < THROTTLE_MS) return;
+                lastRunRef.current = Date.now();
+                const stopped = await deviceEnrollmentStopped(supabase, userId);
+                if (reenableAction({ supported: true, signedIn: true, optedOut: false, permission, stopped }) === 'ask') {
+                    requestPushNudge('device_stopped');
+                }
+                return;
+            }
 
             let last = lastRunRef.current;
             try { last = Math.max(last, Number(localStorage.getItem(SYNC_KEY) || 0)); } catch { /* private mode */ }
@@ -67,8 +87,17 @@ export default function PushSubscriptionSync() {
             try {
                 // repairOnly: refresh what THIS account already enrolled on this
                 // device, never enroll a different signed-in account silently.
-                await enablePush({ repairOnly: true });
+                const repairResult = await enablePush({ repairOnly: true });
                 try { localStorage.setItem(SYNC_KEY, String(Date.now())); } catch { /* ignore */ }
+                // A repair that failed for a reason the person can fix by
+                // tapping (not "this device is not yours to repair") becomes
+                // a visible ask, but only for an enrollment the server retired.
+                if (!repairResult?.ok && repairResult?.code !== 'repair_not_enrolled' && repairResult?.code !== 'not_granted') {
+                    const stopped = await deviceEnrollmentStopped(supabase, userId);
+                    if (reenableAction({ supported: true, signedIn: true, optedOut: false, permission, stopped, repairResult }) === 'ask') {
+                        requestPushNudge('device_stopped');
+                    }
+                }
             } catch {
                 // Silent by design. A failed repair must never interrupt the user.
             } finally {
