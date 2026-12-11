@@ -307,8 +307,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
       await demo.click();
       const video = teaching.locator('video');
       // A re-made card clip carries a cache revision (?v=..., videoEdition.mjs).
-      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=\\d+)?$'));
-      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=\\d+)?$'));
+      await expect(video).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.mp4(?:\\?v=[0-9a-f]+)?$'));
+      await expect(video.locator('track[kind="captions"][srclang="en"]')).toHaveAttribute('src', new RegExp('^/academy/foundations/' + topic.videoId + '\\.vtt(?:\\?v=[0-9a-f]+)?$'));
       if (index === 0) {
         await expect(illustration.getByRole('img', { name: 'queen of spades' })).toBeVisible();
         await expect(illustration.locator('dd')).toHaveText([/Q = queen/i, /♠ = spades/i]);
@@ -969,7 +969,9 @@ test.describe('Authenticated Zero-to-Hero Academy Journey', () => {
     await practiceMenu.getByRole('button', { name: 'Close Course Menu' }).click();
     await nextPage(page).click();
     await reader.getByRole('button', { name: 'The dealer puts out one more shared card.' }).click();
-    await expect(reader.getByRole('status')).toContainText(/Let’s look at the answer/i);
+    // A wrong pick explains why that choice is wrong (choiceWhy/*.mjs), not the answer.
+    await expect(reader.getByRole('status')).toContainText(/Not quite\. Here is why/i);
+    await expect(reader.getByRole('status')).toContainText(/No more cards are dealt once everyone else has folded/i);
     await expect(page).toHaveURL(/lesson=lesson-1-1-2/);
     await reader.getByRole('button', { name: /You collect the pot immediately/i }).click();
     await expect(reader.getByRole('status')).toContainText(/That’s right/i);
