@@ -170,8 +170,13 @@ const InlineDeckAndChipsExplorer = dynamic(
 import { lessonHasFeltSpot } from './labs/feltLabSpotLessons';
 import { lessonHasBeginnerPractice } from './beginnerPracticeLessons.mjs';
 import { firstTableDrillForLesson, practiceToolsForLesson } from './lessonPracticeTools.mjs';
-// Small and static, so the button never shifts the page; the tutor inside loads on demand.
-import AskAboutThisPage from './AskAboutThisPage';
+// Loads after the page (lesson first-load JS budget). On a teaching page it
+// holds the button's exact height (6px + 40px + 2px) meanwhile, so nothing
+// shifts when it arrives; the tutor inside loads only when it is opened.
+const AskAboutThisPage = dynamic(() => import('./AskAboutThisPage'), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" style={{ minHeight: 48 }} />,
+});
 
 const AcademyBeginnerPractice = dynamic(() => import('./AcademyBeginnerPractice'), {
   ssr: false,
@@ -1206,7 +1211,7 @@ export default function LessonCanvas({
         page={page} readAlongRoot={fitScreen} nextPage={pages[pageNumber] || null}
         nextActivity={pages[pageNumber]?.kind === 'teaching' ? pageActivities[pageNumber] || null : null}
         deckStyle={resolveAcademyDeckStyle(deckPrefs)} />
-      <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />
+      {page.kind === 'teaching' && <AskAboutThisPage lessonId={lessonId} pageIndex={pageNumber - 1} pageKind={page.kind} pageTitle={page.title} />}
       <section ref={fitScreen} className={reader.screen} data-reader-screen={page.kind} data-reader-page={pageNumber}
         aria-labelledby="academy-topic">
         {lessonNumber && <p className={reader.number}>{ui.lessonCounter(lessonNumber, totalLessons, pageNumber, pages.length, lessonCode(lesson?.id))}</p>}
