@@ -120,11 +120,15 @@ test('script-src and script-src-attr are ENFORCED (2026-12-10)', () => {
     'scriptSrcDirective left the enforced policy: injected script would run again');
   assert.ok(ENFORCED.includes(`"script-src-attr 'none'"`),
     "script-src-attr 'none' left the enforced policy: injected onerror= would run again");
-  // And neither is duplicated into the report-only policy, so one refusal is
-  // one report.
+  // The report-only policy keeps the SAME script-src (2026-12-11). It carries
+  // default-src 'self', so without its own script-src it judged every hashed
+  // inline script and listed host by 'self' and reported each one on every
+  // load: four csp-report POSTs per /horses visit, which failed
+  // e2e/025-horses-console-phase9.spec.ts. The header-level check is in
+  // __tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs.
   const reportOnly = CONFIG.slice(CONFIG.indexOf('const csp = ['), CONFIG.indexOf('const enforcedCsp = ['));
-  assert.ok(!/^\s*scriptSrcDirective,$/m.test(reportOnly));
-  assert.ok(!reportOnly.includes(`"script-src-attr 'none'"`));
+  assert.match(reportOnly, /^\s*scriptSrcDirective,$/m,
+    'the report-only policy lost script-src: it falls back to default-src and reports every script');
   // A worker falls back to script-src when worker-src is absent; the enforced
   // script-src has no blob:, so the enforced policy names workers itself.
   assert.ok(ENFORCED.includes(`"worker-src 'self' blob:"`));

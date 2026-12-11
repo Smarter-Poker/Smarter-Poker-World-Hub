@@ -33,6 +33,18 @@ hash list). Checked before moving:
   used `onload=`; fixed in the Commander PR of this lane). `report-uri` stays
   on the enforced header; reverting is moving two lines back to `csp`.
 
+- 2026-12-11 (W3-E): the report-only policy KEEPS the same `script-src`.
+  Moving it out left that header with only `default-src 'self'` for scripts,
+  so it reported every hashed inline script and listed host on every load.
+  Global Footer E2E's Stable Admin step (`e2e/025-horses-console-phase9.spec.ts`,
+  "no automatic production mutations") counted four
+  `POST /api/security/csp-report` per `/horses` load and failed (runs
+  48715660437, 48709942199). Nothing was refused by the enforced policy.
+  Pinned by test 5 of
+  `__tests__/inline-scripts-are-hashed-not-unsafe-inline.law.test.mjs`
+  (every enforced fetch directive is also named in the report-only header,
+  and both script-src values are identical).
+
 - Proxied apps (coordinator's live finding): `/commander/*` pages load their
   `/_next/*` fonts and raw `/images/commander/*` from
   `https://commander.smarter.poker` (assetPrefix). script-src, style-src and

@@ -1033,8 +1033,20 @@ const nextConfig = {
       // wildcard: measured live, /commander/login reported 13 violations per
       // load. The exact host, not https://*.smarter.poker, because a wildcard
       // in script-src would authorise execution from every subdomain we own.
-      // script-src and script-src-attr are NOT here: they graduated to the
-      // ENFORCED header below (2026-12-10). See enforcedCsp.
+      // script-src and script-src-attr graduated to the ENFORCED header below
+      // (2026-12-10). See enforcedCsp. script-src is STILL written here too,
+      // with the identical value, and that is not a leftover: this header
+      // carries default-src 'self', and a fetch directive a policy omits
+      // falls back to its default-src. Without this line the REPORT-ONLY
+      // policy judged every script by default-src 'self' and reported each
+      // hashed inline script and every listed host on every page load (four
+      // POSTs to /api/security/csp-report per /horses load, which failed
+      // e2e/025-horses-console-phase9.spec.ts "no automatic production
+      // mutations" on 2026-12-11). Both policies must agree on scripts, so
+      // they share one constant. script-src-attr is not repeated: here it
+      // falls back to this script-src, which already refuses inline handlers.
+      // __tests__/the-injection-directives-stay-enforced.law.test.mjs.
+      scriptSrcDirective,
       // Styles: self + inline + Google Fonts
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.jsdelivr.net https://commander.smarter.poker",
       // Fonts: Google Fonts CDN

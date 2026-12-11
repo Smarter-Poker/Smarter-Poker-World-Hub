@@ -139,3 +139,37 @@ test('4. the production build stays on webpack', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.scripts.build, /next build --webpack/);
 });
+
+test('5. the report-only policy judges scripts by the same script-src as the enforced one', async () => {
+  // A fetch directive a policy omits falls back to that policy's default-src.
+  // The report-only header carries default-src 'self'; when script-src moved
+  // to the enforced header (2026-12-10) and left this one, every hashed
+  // inline script and every listed host was judged by 'self' and REPORTED on
+  // every page load. Four csp-report POSTs per /horses load failed
+  // e2e/025-horses-console-phase9.spec.ts ("no automatic production
+  // mutations", global-footer-e2e) on 2026-12-11. Nothing was refused; the
+  // reports were noise that would also have buried a real refusal.
+  const config = await loadConfig();
+  const rules = await config.headers();
+  const FETCH = ['child-src', 'connect-src', 'font-src', 'frame-src', 'img-src', 'manifest-src',
+    'media-src', 'object-src', 'script-src', 'style-src', 'worker-src'];
+  let pairs = 0;
+  for (const rule of rules) {
+    const enforced = rule.headers.find((h) => /^content-security-policy$/i.test(h.key));
+    const reportOnly = rule.headers.find((h) => /^content-security-policy-report-only$/i.test(h.key));
+    if (!enforced || !reportOnly) continue;
+    pairs += 1;
+    const e = directives(enforced.value);
+    const r = directives(reportOnly.value);
+    if (!r.has('default-src')) continue;
+    for (const name of FETCH) {
+      if (!e.has(name)) continue;
+      assert.ok(r.has(name),
+        `${rule.source}: ${name} is enforced but absent from the report-only policy, which then `
+        + `judges it by default-src ${r.get('default-src').join(' ')} and reports every load`);
+    }
+    assert.deepEqual(r.get('script-src'), e.get('script-src'),
+      `${rule.source}: the two policies disagree on script-src, so one of them reports what the other allows`);
+  }
+  assert.ok(pairs >= 3, 'the site-wide, /tools and /embed rules each carry both policies');
+});
