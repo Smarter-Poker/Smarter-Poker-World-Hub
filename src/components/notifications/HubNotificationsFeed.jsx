@@ -72,6 +72,7 @@ import { homeGameUrl } from '../../lib/home-games/urls';
 import { resolveNotificationRoute } from '../../lib/notificationRoute';
 import { groupNotificationsByDate } from '../../lib/notificationFeedGroups.mjs';
 import { notificationMessageText } from '../../lib/notificationMessageText.mjs';
+import JoinNoticeActions from './JoinNoticeActions';
 
 const C = {
     bg: '#F0F2F5', card: '#FFFFFF', text: '#050505', textSec: '#65676B',
@@ -1106,6 +1107,16 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 >
                                                     {`✓ ${n.data?.resolution_label || n.metadata?.resolution_label}`}
                                                 </div>
+                                            )}
+
+                                            {/* Join notices: Approve / Deny while pending, current state after (clubJoinNotice.mjs). */}
+                                            {n.joinNotice && (
+                                                <JoinNoticeActions
+                                                    notice={n.joinNotice}
+                                                    playerName={n.actor_name}
+                                                    onState={(state) => setNotifications(prev => prev.map(row =>
+                                                        row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}
+                                                />
                                             )}
 
                                             {/* Accept/Decline buttons for friend requests */}

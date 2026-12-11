@@ -43,6 +43,7 @@ import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../s
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
 import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
+import { joinRequestPushActions } from '../../../src/lib/push/push-actions.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -563,6 +564,14 @@ async function handler(req, res) {
             if (QUIET_EVENTS.has(row.event)) {
                 // Replaces the banner it shares a tag with, without a second buzz.
                 payload.renotify = false;
+            }
+            // A single request to join carries Approve / Deny. Each button only
+            // opens the club's Applicants page for that request; the page asks
+            // and decides under the operator's own session (push-actions.mjs).
+            const joinActions = joinRequestPushActions(row);
+            if (joinActions) {
+                payload.actions = joinActions.actions;
+                payload.data.actionUrls = joinActions.actionUrls;
             }
 
             let accepted = 0;
