@@ -287,13 +287,21 @@ export default function LoginPage() {
     const safePassword = password.trim();
 
     try {
-      // The front door (BotID + durable caps) before Supabase Auth.
-      const door = await passFrontDoor('sign-in');
-      if (!door.ok) throw new FrontDoorRefusal(door.message);
+      // The front door (BotID + durable caps) runs ALONGSIDE the password
+      // check, not before it: Auth must start in the same tick as the opening
+      // effects (__tests__/cinematic-intro-playback.test.mjs). Nothing goes
+      // past this point until the door has answered; a refusal ends the
+      // session Auth just made, on this device only.
+      const doorCheck = passFrontDoor('sign-in');
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: safeEmail,
         password: safePassword,
       });
+      const door = await doorCheck;
+      if (!door.ok) {
+        if (!authError) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        throw new FrontDoorRefusal(door.message);
+      }
 
       if (authError) throw authError;
 

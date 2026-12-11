@@ -198,7 +198,12 @@ test('every sign-in page knocks before it talks to Supabase Auth', () => {
     before(signup, "passFrontDoor('email-code')", 'supabase.auth.resend(', 'signup code resend');
     assert.match(signup, /err\?\.frontDoor \|\| isFrontDoorHookRefusal\(err\)/, 'signup shows the refusal as written');
     const login = read('pages/auth/login.js');
-    before(login, "passFrontDoor('sign-in')", 'supabase.auth.signInWithPassword(', 'password sign-in');
+    // Password sign-in asks the door alongside Auth (the opening effects need
+    // Auth to start in the same tick) and nothing continues until it answers;
+    // a refusal ends the new session on this device.
+    before(login, "const doorCheck = passFrontDoor('sign-in')", 'supabase.auth.signInWithPassword(', 'password sign-in asks the door');
+    before(login, 'const door = await doorCheck;', "console.log('✅ Login successful:'", 'nothing continues before the door answers');
+    assert.match(login, /if \(!door\.ok\) \{\s*if \(!authError\) await supabase\.auth\.signOut\(\{ scope: 'local' \}\)/);
     before(login, "passFrontDoor('magic-link')", 'supabase.auth.signInWithOtp(', 'magic link');
     const reset = read('pages/auth/forgot-password.js');
     before(reset, "passFrontDoor('password-reset')", 'supabase.auth.resetPasswordForEmail(', 'password reset');
