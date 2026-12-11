@@ -36,9 +36,6 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
   'meet-the-cards': {
     kind: 'lesson',
     migrated: '2026-12-11',
-    spanish: true,
-    // Its words say hearts and diamonds are both red, so it is drawn with the printed two-colour deck.
-    deck: 'two-color',
     title: 'Meet The Cards: Rank, Suit And Your Best Five',
     topics: ['meet-the-cards'],
     frames: [
@@ -64,7 +61,8 @@ export const COURSE1_LESSON_CLIP_SCRIPTS = Object.freeze({
       frame('No Suit Is Higher', [
         { type: 'cards', groups: [{ label: 'Four Suits, All Equal', cards: ['As', 'Ah', 'Ad', 'Ac'] }] },
       ], [
-        'No Suit Ranks Above Another. Hearts And Diamonds Are Both Red.',
+        'No Suit Ranks Above Another.',
+        'Here Each Suit Has Its Own Color: Spades Black, Hearts Red, Diamonds Blue, Clubs Green.',
       ]),
       frame('Your Cards And The Board', [
         { type: 'cards', groups: [

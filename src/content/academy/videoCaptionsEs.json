@@ -140,20 +140,6 @@
       "En el ejemplo de la burbuja, retira as-jota. Las pilas y los premios cambian la decisión."
     ]
   },
-  "meet-the-cards": {
-    "titleEs": "Conoce las cartas y elige tus mejores cinco",
-    "transcriptEs": [
-      "Una baraja tiene cincuenta y dos cartas.",
-      "Cada uno de los cuatro palos tiene trece valores, del dos al as.",
-      "Lee primero el valor de la esquina y después el palo.",
-      "Una Q con una pica es la dama de picas. El diez también se escribe T.",
-      "Ningún palo vale más que otro. Los corazones y los diamantes son rojos.",
-      "Recibes dos cartas privadas. El crupier descubre cinco cartas comunitarias en la mesa.",
-      "Tienes el as de tréboles y el cuatro de diamantes. En la mesa hay as, rey, rey, siete y dos.",
-      "Quédate con los dos ases, los dos reyes y el siete. Descarta tu cuatro y el dos de la mesa.",
-      "Una mano consta de cinco cartas. Dos cartas del mismo valor forman una pareja."
-    ]
-  },
   "first-real-session": {
     "titleEs": "Prepara tu primera sesión en vivo",
     "transcriptEs": [

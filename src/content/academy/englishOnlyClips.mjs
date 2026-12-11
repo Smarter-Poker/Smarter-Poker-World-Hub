@@ -6,6 +6,10 @@
 // and the other fifty-four were moved onto it on 2026-12-11
 // (.agent/audits/2026-12-11-academy-clip-pipeline-inventory.md).
 //
+// On 2026-12-11 meet-the-cards, suits and flush were re-worded to teach the
+// four-colour deck the Academy shows (they had said hearts and diamonds are
+// both red), so they joined this list.
+//
 // A clip whose English words changed when it was re-made is listed here: its
 // Spanish caption track was written for the older words, so serving it would
 // show Spanish that no longer matches what is said or shown. The owner has
@@ -66,10 +70,11 @@ export const ENGLISH_ONLY_CLIP_SLUGS = Object.freeze([
   'lab-demo-hand-matrix-snap-drill',
   'lab-demo-pot-odds-rule-of-4-and-2',
   'reel-challenge-a-friend-five-hand-duel',
+  'meet-the-cards',
 ]);
 
 /** Narrated card clips in public/academy/foundations. */
-export const ENGLISH_ONLY_FOUNDATION_CLIPS = Object.freeze(['best-five', 'pair']);
+export const ENGLISH_ONLY_FOUNDATION_CLIPS = Object.freeze(['best-five', 'pair', 'suits', 'flush']);
 
 const CLIPS = new Set(ENGLISH_ONLY_CLIP_SLUGS);
 const FOUNDATIONS = new Set(ENGLISH_ONLY_FOUNDATION_CLIPS);
