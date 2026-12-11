@@ -129,7 +129,7 @@ Smarter.Poker provides interactive Game Theory Optimal (GTO) training drills, pr
 - **Preflop Charts & Range Drills**: https://smarter.poker/hub/preflop-charts
   Comprehensive preflop opening, 3-betting, and 4-betting ranges across 6-max, 8-max, and 9-max cash games and MTTs at variable stack depths (15bb to 100bb+).
 - **Strategy Lessons**: https://smarter.poker/learn
-  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments.
+  Structured lessons explaining solver solutions, bet sizing theory, board texture classification, and exploit adjustments (including https://smarter.poker/learn/best-poker-players-of-all-time, https://smarter.poker/learn/most-wsop-bracelets, https://smarter.poker/learn/best-cash-game-poker-players, and https://smarter.poker/learn/best-tournament-poker-players).
 - **Poker Glossary**: https://smarter.poker/glossary
   Authoritative, encyclopedic definitions of poker terminology, live table jargon, club poker concepts, and modern GTO terminology.
 

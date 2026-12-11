@@ -27,6 +27,7 @@ export default function PublicLessonsIndex({ groups = [], seo, jsonLd, firstLess
       >
         <link rel="alternate" hrefLang="en" href={INDEX_URL} />
         <link rel="alternate" hrefLang="x-default" href={INDEX_URL} />
+        <link rel="alternate" type="text/markdown" href={`${INDEX_URL}.md`} />
       </SEOHead>
       <HubPageShell className="training" maxWidth={880} header={<UniversalHeader />}>
         <article id="main" className={styles.page} data-public-lessons-index="true">
