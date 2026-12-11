@@ -23,10 +23,16 @@ async function geometry(page: Page) {
   const metrics = await footer.evaluate(element => { const rect = element.getBoundingClientRect(); return { position: getComputedStyle(element).position, bottom: rect.bottom, viewport: innerHeight }; });
   expect(metrics.position).toBe('fixed');
   expect(Math.abs(metrics.bottom - metrics.viewport)).toBeLessThanOrEqual(1);
-  for (const button of await page.locator('.vl-channel-follow button, .vl-channel-follow a, .vl-live-heading button').all()) {
-    const rect = await button.boundingBox();
-    expect(rect?.height || 0).toBeGreaterThanOrEqual(44);
-    expect(rect?.width || 0).toBeGreaterThanOrEqual(44);
+  // Measure every control in one read. Iterating `.all()` and then awaiting
+  // boundingBox() on each nth locator waits the whole test timeout for an nth
+  // element that a follow-state re-render has just removed.
+  const targets = await page.locator('.vl-channel-follow button, .vl-channel-follow a, .vl-live-heading button').evaluateAll(elements => elements.map(element => {
+    const rect = element.getBoundingClientRect();
+    return { label: element.textContent?.trim() || element.tagName, width: rect.width, height: rect.height };
+  }));
+  for (const target of targets) {
+    expect(target.height, `${target.label} is at least 44px tall`).toBeGreaterThanOrEqual(44);
+    expect(target.width, `${target.label} is at least 44px wide`).toBeGreaterThanOrEqual(44);
   }
 }
 test.describe('Phase 5 Video Library Channels', () => {
@@ -69,8 +75,14 @@ test.describe('Phase 5 Video Library Channels', () => {
     // The button is in the first HTML. A click before React binds it does nothing.
     const titles = page.locator('.vl-card-title');
     const more = page.getByRole('button', { name: 'Load More Videos', exact: true });
+    // Every action inside the retry is bounded. An unbounded click waits the
+    // whole test timeout when it lands on the button while the first page is
+    // still loading (disabled) and the button is then removed because there
+    // is nothing more to load: the retry never gets another turn.
     await expect(async () => {
-      if ((await titles.count()) < 31 && (await more.count()) > 0) await more.click();
+      if ((await titles.count()) < 31 && (await more.isVisible()) && (await more.isEnabled({ timeout: 500 }).catch(() => false))) {
+        await more.click({ timeout: 2_000 }).catch(() => {});
+      }
       await expect(titles).toHaveCount(31, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     expect(new Set(await page.locator('.vl-card-title').allTextContents()).size).toBe(31);
