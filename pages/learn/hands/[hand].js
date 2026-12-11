@@ -282,11 +282,7 @@ export default function StartingHandDetailPage({ hand }) {
     `How To Play ${hand.code}: GTO Poker Strategy`,
     `${hand.name} (${hand.code}) GTO Guide`,
   ]);
-  const enrichedHandSummary =
-    String(hand.summary || '').trim().length >= 115
-      ? hand.summary
-      : `${String(hand.summary || '').trim()} See preflop ranges by position, 3-bet strategy, and free GTO drills on Smarter.Poker.`;
-  const metaDescription = fitMetaDescription(enrichedHandSummary, 158);
+  const metaDescription = fitMetaDescription(hand.summary, 158);
 
   return (
     <div style={{ minHeight: '100vh', background: '#071321', color: '#f2f7ff', fontFamily: 'Inter, system-ui, sans-serif' }}>

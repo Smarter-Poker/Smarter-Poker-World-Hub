@@ -47,9 +47,9 @@ test('Phase 14 firstTouch attribution classifies Grok, Meta AI, and You.com as a
   }
 });
 
-test('Phase 14 enriches thin meta descriptions on glossary, roadmaps, hands, and final-table-sim', () => {
+test('Phase 14 enriches thin meta descriptions on glossary, roadmaps, and final-table-sim and keeps public firstTouch mirror in sync', () => {
   assert.ok(read('pages/glossary/[term].js').includes('base.length >= 110'), 'glossary metaDescription must enrich short definitions');
   assert.ok(read('pages/learn/roadmaps/[track].js').includes('base.length >= 115'), 'roadmap metaDescription must enrich short summaries');
-  assert.ok(read('pages/learn/hands/[hand].js').includes('enrichedHandSummary'), 'hand guide metaDescription must enrich short summaries');
   assert.ok(read('pages/hub/training/final-table-sim.js').includes('Pay-Jump Decisions'), 'final-table-sim must carry CTR-optimized meta description');
+  assert.equal(read('public/start/lib/firstTouch.mjs'), read('src/lib/acquisition/firstTouch.mjs'), 'public/start/lib/firstTouch.mjs must match src/lib/acquisition/firstTouch.mjs');
 });
