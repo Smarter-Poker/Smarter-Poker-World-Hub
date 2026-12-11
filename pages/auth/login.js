@@ -295,7 +295,7 @@ export default function LoginPage() {
       if (authError) throw authError;
 
       // New-device sign-in notice (2026-12-11): fire-and-forget, never awaited.
-      reportSignInDevice(data?.session?.access_token);
+      if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
 
       console.log('✅ Login successful:', data.user?.email);
 

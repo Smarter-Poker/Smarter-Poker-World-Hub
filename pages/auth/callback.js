@@ -231,7 +231,7 @@ export default function AuthCallback() {
                         // like any other sign-in (fire-and-forget).
                         try {
                             const { data: rec } = await supabase.auth.getSession();
-                            reportSignInDevice(rec?.session?.access_token);
+                            if (typeof reportSignInDevice === 'function') reportSignInDevice(rec?.session?.access_token);
                         } catch (_e) { /* never blocks the reset */ }
                         setStatus('Redirecting to password reset…');
                         return await router.replace('/auth/reset-password');
@@ -267,7 +267,7 @@ export default function AuthCallback() {
                 // New-device sign-in notice (2026-12-11): every route through
                 // this page (OAuth code, magic link, email link, recovery)
                 // has a session here. Fire-and-forget, never awaited.
-                reportSignInDevice(session.access_token);
+                if (typeof reportSignInDevice === 'function') reportSignInDevice(session.access_token);
 
                 if (router.query.next === '/auth/reset-password' || hashParams.get('type') === 'recovery') {
                     return await router.replace('/auth/reset-password');

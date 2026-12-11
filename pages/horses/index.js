@@ -202,7 +202,7 @@ export default function HorsesAdmin() {
         setLoginError(error.message);
         return;
       }
-      reportSignInDevice(data?.session?.access_token);
+      if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
       const answer = await readOperatorContext(data.user);
       if (answer.stale) return;
       if (!answer.ok) {
