@@ -187,7 +187,3 @@ export default function UsLivePoker2027IndexPage() {
     </div>
   );
 }
-
-export async function getStaticProps() {
-  return { props: {} };
-}
