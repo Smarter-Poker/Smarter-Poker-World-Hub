@@ -25,6 +25,22 @@ node_modules/
 # Academy media production scripts (video renders, voice recordings) run in
 # GitHub Actions only; nothing in the app or build:vercel reads them.
 /scripts/academy-video/
+# CI-only checkers (2026-12-10, W3-C): nothing build:vercel or the app imports
+# lives here (check-vercelignore-parity walks the build graph and refuses an
+# exclusion it needs). 177 files the deployment never reads, which keeps the
+# upload under the 14,000-file ceiling.
+/scripts/ci/*
+!/scripts/ci/check-migrations-applied.mjs
+!/scripts/ci/check-explicit-table-access.mjs
+!/scripts/ci/lib/
+# Read (not imported) by build:vercel tests: diamond-store-phase-22 and
+# training-poker-academy.law assert on these files' text or existence.
+!/scripts/ci/check-title-case.mjs
+!/scripts/ci/academy-live-smoke.mjs
+!/scripts/ci/check-academy-bundle-budget.mjs
+# Run by build-safety-gate's Vercel Build Parity job AFTER it applies this
+# file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
+!/scripts/ci/measure-build-memory.py
 /scripts/academy-voice/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs

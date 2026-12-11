@@ -79,6 +79,10 @@ test('1. every policy that carries script-src lists hashes, not unsafe-inline or
       scriptSrc.includes("'sha256-CexrmmWx3oXJRvMLGAi14b+Cj4mQEr+J9hFhs98BOVk='"),
       "Club Arena's prerendered landing script (pinned by the same hash in that repo)",
     );
+    assert.ok(
+      scriptSrc.includes("'sha256-boqdFadUASOoZjk1Gyl/98XrQuorAzWmCWbriClh6pw='"),
+      "Club Arena's offline page script (pinned by the same hash in that repo)",
+    );
     assert.deepEqual(d.get('script-src-attr'), ["'none'"]);
   }
 });

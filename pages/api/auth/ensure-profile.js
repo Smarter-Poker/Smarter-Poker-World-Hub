@@ -34,7 +34,12 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        // Service role only (2026-12-10, W3-C): never fall back to the anon key.
+        // A missing service key used to turn this route into an anon-key client
+        // that silently returned RLS-filtered (empty or partial) answers. The
+        // handler refuses with 503 instead; this throw is the second line.
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
         _supabase = createClient(url, key);
     }
     return _supabase;

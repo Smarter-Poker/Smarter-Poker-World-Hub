@@ -40,6 +40,51 @@ export const POKER_TOUR_COLORS = Object.freeze({
 });
 
 const DEFAULT_LOGO = '/brand/smarter-poker-crest.webp';
+
+// NO INLINE EVENT HANDLERS IN MAP MARKUP (2026-12-10). The markers and
+// dossiers are HTML strings Leaflet sets as innerHTML, and they used to carry
+// onerror attributes to swap a broken logo. The site's Content Security
+// Policy enforces script-src-attr 'none', which refuses every inline handler
+// attribute (that is what injected markup would carry), so the fallback is a
+// data attribute instead and ONE capture-phase listener on the document does
+// the swap. `error` does not bubble, but it is delivered to capturing
+// listeners, so a listener on the document sees every <img> that fails,
+// however it was inserted. Pinned by
+// __tests__/no-inline-event-handler-attributes.law.test.mjs.
+export const POKER_MAP_FALLBACK_ATTRIBUTE = 'data-pnm-fallback';
+
+export function handlePokerMapImageError(event) {
+  const img = event?.target;
+  if (!img || typeof img.getAttribute !== 'function') return false;
+  const mode = img.getAttribute(POKER_MAP_FALLBACK_ATTRIBUTE);
+  if (mode === 'logo') {
+    // Swap once: if the default crest fails too, stop rather than loop.
+    img.removeAttribute(POKER_MAP_FALLBACK_ATTRIBUTE);
+    img.setAttribute('src', DEFAULT_LOGO);
+    return true;
+  }
+  if (mode === 'tour-code') {
+    img.removeAttribute(POKER_MAP_FALLBACK_ATTRIBUTE);
+    img.style.display = 'none';
+    const code = img.nextElementSibling;
+    if (code && code.style) code.style.display = 'grid';
+    return true;
+  }
+  return false;
+}
+
+const INSTALLED = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+/** Installs the document-level fallback listener once per document. */
+export function installPokerMapImageFallbacks(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc || typeof doc.addEventListener !== 'function') return false;
+  if (INSTALLED && INSTALLED.has(doc)) return false;
+  doc.addEventListener('error', handlePokerMapImageError, true);
+  if (INSTALLED) INSTALLED.add(doc);
+  return true;
+}
+
+installPokerMapImageFallbacks();
 const SIGNATURE_FIELDS = Object.freeze([
   'id', 'name', 'latitude', 'longitude', 'venue_type', 'tour_code', 'tour_name', 'is_running',
   'logo_url', 'avatar_url', 'profile_photo_url', 'cover_photo_url', 'image_url', 'trust_score',
@@ -132,7 +177,7 @@ export function createPokerVenueIcon(L, venue, options = {}) {
 
   return L.divIcon({
     className,
-    html: `<div class="pnm-painted-marker pnm-painted-marker--venue${compact ? ' pnm-painted-marker--compact' : ''}${saved ? ' pnm-painted-marker--saved' : ''}" data-pnm-venue-type="${escapeHtml(venue?.venue_type || 'casino')}"${saved ? ' data-pnm-saved="true"' : ''} style="--pnm-marker-label-width:${maxWidth}px;--pnm-map-accent:${theme.fill};"><span class="pnm-painted-marker__machine"><img class="pnm-painted-marker__image" src="${logo}" alt="" onerror="this.src='${DEFAULT_LOGO}';" /></span>${saved ? '<span class="pnm-painted-marker__saved" aria-hidden="true"></span>' : ''}${labelHtml}</div>`,
+    html: `<div class="pnm-painted-marker pnm-painted-marker--venue${compact ? ' pnm-painted-marker--compact' : ''}${saved ? ' pnm-painted-marker--saved' : ''}" data-pnm-venue-type="${escapeHtml(venue?.venue_type || 'casino')}"${saved ? ' data-pnm-saved="true"' : ''} style="--pnm-marker-label-width:${maxWidth}px;--pnm-map-accent:${theme.fill};"><span class="pnm-painted-marker__machine"><img class="pnm-painted-marker__image" src="${logo}" alt="" data-pnm-fallback="logo" /></span>${saved ? '<span class="pnm-painted-marker__saved" aria-hidden="true"></span>' : ''}${labelHtml}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -(size / 2 + 2)],
@@ -152,7 +197,7 @@ export function createPokerTourIcon(L, venue, options = {}) {
   const width = compact ? 44 : 52;
   const height = compact ? 74 : 52;
   const tourInner = logo
-    ? `<img class="pnm-painted-marker__image" src="${logo}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" /><span class="pnm-painted-tour-marker__code pnm-painted-tour-marker__code--fallback">${code}</span>`
+    ? `<img class="pnm-painted-marker__image" src="${logo}" alt="" data-pnm-fallback="tour-code" /><span class="pnm-painted-tour-marker__code pnm-painted-tour-marker__code--fallback">${code}</span>`
     : `<span class="pnm-painted-tour-marker__code">${code}</span>`;
   const labelClass = compact ? 'vmp-pin-label' : 'venue-pin-label';
   const tourLabel = escapeHtml(venue?.tour_name || venue?.tour_code || 'Poker Tour');
@@ -283,7 +328,7 @@ export function buildPokerVenuePopupHtml(venue, options = {}) {
   const distance = Number.isFinite(venue?._distanceMi)
     ? `<span class="pnm-map-dossier__distance">${venue._distanceMi < 1 ? '&lt;1 mi' : `${venue._distanceMi.toFixed(1)} mi`}</span>`
     : '';
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" onerror="this.src='${DEFAULT_LOGO}';" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button>${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" data-pnm-fallback="logo" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}${distance}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${type}</span>${status ? `<span class="pnm-map-dossier__signal pnm-map-dossier__signal--${status.toLowerCase()}">${status}</span>` : ''}${cashLabel ? `<span class="pnm-map-dossier__cash" data-cash-truth="${catalogCash || unavailableCash ? 'unavailable' : modeledCash ? 'modeled' : 'observed'}">${escapeHtml(cashLabel)}</span>` : ''}</div>${gameLabels.length ? `<p class="pnm-map-dossier__games">${escapeHtml(gameLabels.join(', '))}</p>` : ''}${compact ? '' : `<p class="pnm-map-dossier__trust" style="--pnm-trust-color:${trust.color};">Trust: ${trust.label}${venue?.trust_score ? ` (${escapeHtml(String(venue.trust_score))}/5)` : ''}</p>`}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${detailPath}" data-title="${name}">View Details</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button>${!compact && phone ? `<a class="pnm-map-dossier__action pnm-map-dossier__action--call" href="tel:${escapeHtml(phone)}">Call</a>` : ''}</div>`;
   return paintedMapDossier(body, { accent: theme.fill, compact });
 }
 
@@ -298,7 +343,7 @@ export function buildPokerTourPopupHtml(venue, options = {}) {
   const logo = escapeHtml(venueLogo(venue));
   const tourPath = escapeHtml(`/hub/tours/${encodeURIComponent(venue?.tour_code || '')}`);
   const address = encodeURIComponent(`${venue?.city || ''}, ${venue?.state || ''}`);
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" onerror="this.src='${DEFAULT_LOGO}';" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${code}</span><span class="pnm-map-dossier__signal pnm-map-dossier__signal--${venue?.is_running ? 'open' : 'upcoming'}">${venue?.is_running ? 'In Progress' : 'Upcoming'}</span></div><p class="pnm-map-dossier__stop">${stop}</p>${venue?.dates ? `<p class="pnm-map-dossier__dates">${escapeHtml(venue.dates)}</p>` : ''}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${tourPath}" data-title="${name}">View Tour</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button></div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" data-pnm-fallback="logo" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong><span>${city}${city && state ? ', ' : ''}${state}</span></div></div><div class="pnm-map-dossier__signals"><span class="pnm-map-dossier__signal pnm-map-dossier__signal--type">${code}</span><span class="pnm-map-dossier__signal pnm-map-dossier__signal--${venue?.is_running ? 'open' : 'upcoming'}">${venue?.is_running ? 'In Progress' : 'Upcoming'}</span></div><p class="pnm-map-dossier__stop">${stop}</p>${venue?.dates ? `<p class="pnm-map-dossier__dates">${escapeHtml(venue.dates)}</p>` : ''}<div class="pnm-map-dossier__actions"><button class="fsp-trigger pnm-map-dossier__action pnm-map-dossier__action--primary" data-url="${tourPath}" data-title="${name}">View Tour</button><button class="directions-trigger pnm-map-dossier__action pnm-map-dossier__action--secondary" data-addr="${address}" data-lat="${Number(venue?.latitude)}" data-lng="${Number(venue?.longitude)}">Directions</button></div>`;
   return paintedMapDossier(body, { accent: color, compact, kind: 'tour' });
 }
 
@@ -313,7 +358,7 @@ export function buildPokerVenueLocationPopupHtml(venue) {
   const name = escapeHtml(venue?.name || 'Poker Venue');
   const place = escapeHtml([venue?.city, venue?.state].filter(Boolean).join(', '));
   const logo = escapeHtml(venueLogo(venue));
-  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" onerror="this.src='${DEFAULT_LOGO}';" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong>${place ? `<span>${place}</span>` : ''}</div></div>`;
+  const body = `<div class="pnm-map-dossier__identity"><span class="pnm-map-dossier__logo-machine"><img src="${logo}" alt="" data-pnm-fallback="logo" /></span><div class="pnm-map-dossier__identity-copy"><strong>${name}</strong>${place ? `<span>${place}</span>` : ''}</div></div>`;
   return paintedMapDossier(body, { compact: true, kind: 'venue-location' });
 }
 
