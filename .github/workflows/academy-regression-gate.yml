@@ -71,6 +71,8 @@ on:
       - '__tests__/training-components-smarterdesign-palette.law.test.mjs'
       - 'e2e/fixtures/academyGuestCheckpoint.ts'
       - 'e2e/fixtures/academyVoice.ts'
+      - 'e2e/fixtures/academyMockLearner.ts'
+      - 'e2e/academy-mobile-devices.spec.ts'
       - 'e2e/training-poker-academy.spec.ts'
       - 'e2e/training-poker-academy-mobile-webkit.spec.ts'
       - 'e2e/012-academy-home-first-step.spec.ts'
@@ -187,12 +189,12 @@ jobs:
         run: node scripts/check-safe-area-top.mjs
 
       - name: Verify Playwright E2E Specs Compile Cleanly
-        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --module esnext --moduleResolution bundler --allowJs --target es2022 e2e/training-poker-academy.spec.ts e2e/training-poker-academy-mobile-webkit.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts
+        run: npx tsc --noEmit --skipLibCheck --esModuleInterop --module esnext --moduleResolution bundler --allowJs --target es2022 e2e/training-poker-academy.spec.ts e2e/training-poker-academy-mobile-webkit.spec.ts e2e/012-academy-home-first-step.spec.ts e2e/033-academy-felt-lab-mobile-first-step.spec.ts e2e/academy-mobile-devices.spec.ts
 
   academy-browser-e2e:
     name: Poker Academy Live Chromium E2E Gate
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -315,6 +317,19 @@ jobs:
         env:
           CI: true
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-mobile-webkit
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # Device pass before release: the key flows (lesson, recorded voice, Text
+      # Size, save offline and its storage, Ask About This Page) under iPhone
+      # (WebKit) and Pixel (Chromium) emulation. See the header of the spec for
+      # what emulation cannot catch.
+      - name: Run Poker Academy Phone Device Pass (iPhone WebKit, Pixel Chromium)
+        if: ${{ !cancelled() && steps.server_ready.outcome == 'success' }}
+        timeout-minutes: 8
+        run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:${{ steps.port.outputs.port }} npx playwright test e2e/academy-mobile-devices.spec.ts --project=academy-device-iphone --project=academy-device-pixel --workers=2 --output=test-results/academy-devices
+        env:
+          CI: true
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/academy-devices
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Stop server and surface log
