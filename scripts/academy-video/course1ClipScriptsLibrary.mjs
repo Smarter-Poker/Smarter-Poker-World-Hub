@@ -782,11 +782,8 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   suits: {
     kind: 'foundation',
-    // Its words name the suit colours of a printed deck, so it is drawn with the two-colour deck.
-    deck: 'two-color',
     lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
-    spanish: true,
     title: 'The Four Suits',
     frames: [
       frame('Four suits', [card5('Four queens', ['Qs', 'Qh', 'Qd', 'Qc'])], [
@@ -794,16 +791,17 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
         'Each rank appears in four suits.',
         'Look at these four queens.',
       ]),
-      frame('Spades and clubs', [card5('Both are black', ['Qs', 'Qc'], { hi: [0, 1] })], [
+      frame('Spades and clubs', [card5('Black spade, green club', ['Qs', 'Qc'], { hi: [0, 1] })], [
         'A spade has a pointed top and a small stem.',
         'A club looks like a three-leaf clover.',
-        'Both are black.',
+        'Here spades are black and clubs are green.',
       ]),
-      frame('Hearts and diamonds', [card5('Both are red', ['Qh', 'Qd'], { hi: [0, 1] })], [
+      frame('Hearts and diamonds', [card5('Red heart, blue diamond', ['Qh', 'Qd'], { hi: [0, 1] })], [
         'A heart has two rounded lobes.',
         'A diamond has four pointed corners.',
-        'Both are red.',
-        'The symbol tells you the suit.',
+        'Here hearts are red and diamonds are blue.',
+        'A traditional deck makes diamonds red and clubs black.',
+        'The symbol always tells you the suit.',
       ]),
       frame('Five of one suit', [{ type: 'cards', groups: [{ label: 'Five hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
         'Five cards of one suit make a flush.',
@@ -962,11 +960,8 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   flush: {
     kind: 'foundation',
-    // Its words name the suit colours of a printed deck, so it is drawn with the two-colour deck.
-    deck: 'two-color',
     lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
-    spanish: true,
     title: 'Flush',
     frames: [
       frame('Five cards of one suit', [{ type: 'cards', groups: [{ label: 'Five hearts', cards: ['Ah', 'Jh', '8h', '4h', '2h'], makes: 'Flush' }] }], [
@@ -981,7 +976,7 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
       ]),
       frame('Four hearts are not enough', [{ type: 'cards', groups: [{ label: 'Four hearts and one diamond', cards: ['Ah', 'Jh', '8h', '4h', '2d'], hi: [4], makes: 'High Card' }] }], [
         'Change just the two of hearts to the two of diamonds.',
-        'Both symbols are red, but only four cards are hearts.',
+        'The blue diamond is a different suit, so only four cards are hearts.',
         'This hand no longer makes a flush.',
       ]),
     ],

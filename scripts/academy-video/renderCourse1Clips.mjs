@@ -89,66 +89,13 @@ function asset(rel, width) {
 
 const SUIT_FILE = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
 
-/**
- * The deck a clip is drawn with. public/cards is the house four-colour deck
- * (diamonds blue, clubs green). A clip whose words name the colours of a
- * printed deck ("Hearts And Diamonds Are Both Red", "Both are black") sets
- * `deck: 'two-color'` and is drawn with red diamonds and black clubs, or its
- * pictures would contradict its captions (2026-12-11 frame review: suits,
- * flush and meet-the-cards said "both red" over a blue diamond).
- */
-let currentDeck = 'four-color';
-const TWO_COLOR_INK = {
-  // suit: [four-colour ink in public/cards, printed-deck ink (the hearts red, the spades black)]
-  diamonds: [[10, 76, 176], [178, 2, 2]],
-  clubs: [[25, 134, 20], [0, 0, 0]],
-};
-
-/**
- * A diamonds or clubs card recoloured to the printed two-colour deck. Only
- * pixels that are the suit ink blended with white change, and on a jack, queen
- * or king only inside the corner index (the face art is the same picture in
- * every suit and has blues and greens of its own).
- */
-function twoColorCard(rel, suit, face, width) {
-  const key = `two-color:${rel}@${width}`;
-  if (assetCache.has(key)) return assetCache.get(key);
-  const file = join(ROOT, 'public', rel);
-  const png = readFileSync(file);
-  const w = png.readUInt32BE(16);
-  const h = png.readUInt32BE(20);
-  const raw = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 64 * 1024 * 1024 });
-  if (raw.length !== w * h * 4) throw new Error(`unexpected card art size for ${rel}`);
-  const [ink, to] = TWO_COLOR_INK[suit];
-  const indexW = Math.round(w * 0.4);
-  const indexH = Math.round(h * 0.55);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      if (face && (x >= indexW || y >= indexH)) continue;
-      const p = (y * w + x) * 4;
-      if (raw[p + 3] === 0) continue;
-      const a = Math.min(1, Math.max(0, (255 - raw[p]) / (255 - ink[0])));
-      if (a < 0.04) continue;
-      const blend = (k) => ink[k] * a + 255 * (1 - a);
-      if (Math.abs(raw[p] - blend(0)) > 24 || Math.abs(raw[p + 1] - blend(1)) > 24 || Math.abs(raw[p + 2] - blend(2)) > 24) continue;
-      for (let k = 0; k < 3; k += 1) raw[p + k] = Math.round(to[k] * a + 255 * (1 - a));
-    }
-  }
-  const out = spawnSync(FFMPEG, ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', '-',
-    '-vf', `scale=${width}:-1:flags=lanczos`, '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', '-'], { input: raw, maxBuffer: 64 * 1024 * 1024 });
-  if (out.status !== 0 || !out.stdout?.length) throw new Error(`two-colour card ${rel}: ${String(out.stderr || '').trim()}`);
-  const uri = 'data:image/png;base64,' + out.stdout.toString('base64');
-  assetCache.set(key, uri);
-  return uri;
-}
-
+/** Card art is public/cards, the house four-colour deck (spades black, hearts red, diamonds blue, clubs green). */
 function cardArt(code) {
   const rank = code.slice(0, -1).toUpperCase();
   const suit = SUIT_FILE[code.slice(-1)];
   if (!suit || !/^(?:[2-9]|T|10|J|Q|K|A)$/.test(rank)) throw new Error(`bad card ${code}`);
   const name = rank === 'T' ? '10' : rank.toLowerCase();
   const rel = `cards/${suit}_${name}.png`;
-  if (currentDeck === 'two-color' && TWO_COLOR_INK[suit]) return twoColorCard(rel, suit, /^[JQK]$/.test(rank), 300);
   return asset(rel, 300);
 }
 const avatar = (name) => asset(`avatars/free/${name}.webp`, 220);
@@ -534,7 +481,6 @@ export function clipHeader(slug, script) {
 }
 
 export function clipFrameSvg({ slug, script, frameIndex, cue }) {
-  currentDeck = script.deck || 'four-color';
   const W = 1080;
   const H = 1414;
   const frame = script.frames[frameIndex];
@@ -605,7 +551,6 @@ export function clipFrameSvg({ slug, script, frameIndex, cue }) {
 
 /** The 720x540 narrated card clip layout of public/academy/foundations. */
 export function foundationFrameSvg({ slug, script, frameIndex, cue }) {
-  currentDeck = script.deck || 'four-color';
   const W = 720;
   const H = 540;
   const frame = script.frames[frameIndex];
