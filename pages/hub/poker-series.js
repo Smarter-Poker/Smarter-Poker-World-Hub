@@ -14,6 +14,7 @@ import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -882,7 +883,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     bottomLinks={menuConfig.bottomLinks}
                 />
 
-                <main data-pnm-secondary-foundation="interaction-v1">
+                <SkipToMainLink targetId="main-content" />
+                <main id="main-content" data-pnm-secondary-foundation="interaction-v1">
 
                 {/* ═══ PAGE TITLE ═══ */}
                 <div className="pnm-title-bar pnm-sd-titlebar">

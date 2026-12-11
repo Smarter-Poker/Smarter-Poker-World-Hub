@@ -89,14 +89,19 @@ async function main() {
     }
   }
 
-  const [compareOgOk, passportOgOk, compareMdRes] = await Promise.all([
+  const [compareOgOk, passportOgOk, planOgOk, compareMdRes, calRes] = await Promise.all([
     probePng(`${origin}/api/og/compare-card?names=Bellagio%20Poker%20Room|ARIA%20Poker%20Room`),
     probePng(`${origin}/api/og/passport-card?rooms=5&states=3`),
+    probePng(`${origin}/api/og/plan-card?title=7PM%20Daily&venue=Bellagio&buyin=%24200`),
     fetch(`${origin}/hub/poker-near-me/compare?format=md`, { signal: AbortSignal.timeout(15000) }),
+    fetch(`${origin}/api/poker/calendar-feed?venue_id=1828`, { signal: AbortSignal.timeout(15000) }),
   ]);
   const compareMdCt = (compareMdRes.headers.get('content-type') || '').toLowerCase();
   const compareMdText = await compareMdRes.text();
   const compareMdOk = compareMdRes.status === 200 && compareMdCt.includes('text/markdown') && compareMdText.trim().length > 20;
+  const calCt = (calRes.headers.get('content-type') || '').toLowerCase();
+  const calText = await calRes.text();
+  const calendarFeedOk = calRes.status === 200 && calCt.includes('text/calendar') && calText.includes('BEGIN:VCALENDAR');
 
   const report = {
     origin,
@@ -108,10 +113,12 @@ async function main() {
     failedChecks: Array.isArray(canary.checks) ? canary.checks.filter((c) => !c.ok).map((c) => c.name) : [],
     compareOgOk,
     passportOgOk,
+    planOgOk,
     compareMdOk,
+    calendarFeedOk,
   };
   console.log(JSON.stringify(report, null, 2));
-  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !compareMdOk) {
+  if (!expectedShaVerified || !canary.ok || !compareOgOk || !passportOgOk || !planOgOk || !compareMdOk || !calendarFeedOk) {
     process.exit(1);
   }
 }

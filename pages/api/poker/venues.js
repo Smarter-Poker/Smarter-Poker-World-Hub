@@ -535,14 +535,16 @@ export default async function handler(req, res) {
     // CDN cache: fresh for 120s, serve stale up to 600s. The list branch
     // narrows this below once it knows whether the answer carries Home Games
     // (venueCacheControl, src/lib/poker-near-me/venueApiCache.mjs).
-    if (req.method === 'GET') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
       res.setHeader('Cache-Control', venueCacheControl({ req }));
     }
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      if (req.method !== 'GET') {
-          return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Only GET allowed' } });
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Only GET or HEAD allowed' } });
       }
 
       const requestedView = Array.isArray(req.query.view) ? req.query.view[0] : req.query.view;
@@ -567,6 +569,7 @@ export default async function handler(req, res) {
               return res.status(200).json({ success: true, ...directory, data: redactPublicVenues(directory.data), home_groups: [], total_home_groups: 0 });
           } catch (directoryError) {
               if (directoryError?.statusCode === 400) {
+                  res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: directoryError.message });
               }
               throw directoryError;
@@ -623,6 +626,7 @@ export default async function handler(req, res) {
           let searchMeta = null;
           const { bounds: viewportBounds, error: viewportError } = parsePokerMapBounds(req.query);
           if (viewportError) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: viewportError });
           }
           requestViewportBounds = viewportBounds;
@@ -840,10 +844,12 @@ export default async function handler(req, res) {
                               if (!canonicalError && isPublicCanonicalVenue(canonical)) {
                                   venues = [{ ...canonical, canonical_redirect_from: data.id }];
                               } else {
+                                  res.setHeader('Cache-Control', 'private, no-store');
                                   return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Canonical venue not found' } });
                               }
                           } else if (data.is_suppressed || data.is_active === false) {
-                              return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Venue not found' } });
+                              res.setHeader('Cache-Control', 'private, no-store');
+                          return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Venue not found' } });
                           } else {
                               venues = [data];
                           }
@@ -862,6 +868,7 @@ export default async function handler(req, res) {
                       if (jsonVenue && !jsonVenue.is_suppressed) {
                           venues = [{ ...jsonVenue }];
                       } else {
+                          res.setHeader('Cache-Control', 'private, no-store');
                           return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Venue not found' } });
                       }
                   }
@@ -978,6 +985,7 @@ export default async function handler(req, res) {
                           }
                       } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
                       if (venues.length === 0) {
+                          res.setHeader('Cache-Control', 'private, no-store');
                           return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Venue not found' } });
                       }
                   }
@@ -1672,6 +1680,7 @@ export default async function handler(req, res) {
 
               // Validate GPS coordinates
               if (isNaN(userLat) || isNaN(userLng) || userLat < -90 || userLat > 90 || userLng < -180 || userLng > 180) {
+                  res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: 'Invalid GPS coordinates. lat must be -90 to 90, lng must be -180 to 180.' });
               }
 
@@ -2436,6 +2445,9 @@ export default async function handler(req, res) {
   } catch (err) {
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+    if (!res.headersSent) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
   }
 }
