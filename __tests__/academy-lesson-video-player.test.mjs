@@ -655,6 +655,7 @@ test('the worker serves media from the phase video cache or a completed chapter 
 test('the root worker routes every Academy media folder to the offline fallback', () => {
   const config = read('next.config.js');
   assert.match(config, /sameOrigin && \/\^\\\/academy\\\/\(\?:clips\|foundations\|course2\|activities\)\\\/\/\.test\(url\.pathname\)/);
-  assert.ok(foundationClipMedia('deal', 'Deal').src === '/academy/foundations/deal.mp4');
+  // Every card clip is requested under its render's cache revision (clipRevisions.mjs).
+  assert.match(foundationClipMedia('deal', 'Deal').src, /^\/academy\/foundations\/deal\.mp4\?v=[0-9a-f]+$/);
   assert.equal(foundationClipMedia('../x'), null);
 });
