@@ -166,7 +166,7 @@ export function strictLimiter() {
 /**
  * The real SMS code library and MFA gate, loaded in one context with the
  * carrier, the mail sender and the clock-free pieces stubbed. `texts` and
- * `emails` record what would have been sent. Local codes (no Prelude).
+ * `emails` record what would have been sent. Codes come from a fake Prelude.
  */
 export async function loadSmsStack({ env = {} } = {}) {
     const nodeCrypto = (await import('node:crypto')).default;
@@ -176,20 +176,44 @@ export async function loadSmsStack({ env = {} } = {}) {
         process: {
             env: {
                 SUPABASE_SERVICE_ROLE_KEY: 'unit-test', MFA_SESSION_SECRET: 'unit-test-mfa-secret',
-                TWILIO_ACCOUNT_SID: 'ACunit', TWILIO_AUTH_TOKEN: 'unit', TWILIO_PHONE_NUMBER: '+15550000000',
+                PRELUDE_API_KEY: 'prelude-unit',
                 ...env,
             },
         },
     });
-    const twilio = { default: () => ({
-        messages: { create: async message => { texts.push(message); return { sid: `SM${texts.length}` }; } },
-        calls: { create: async () => ({ sid: 'CA1' }) },
-    }) };
+    // A fake Prelude Verify (2026-12-11: Prelude is the only code provider).
+    // It makes the code, records the text it would send in `texts`, and
+    // checks a code against the newest one sent to that number.
+    const preludeCodes = new Map();
+    const realPhoneVerification = await import('../../src/lib/phoneVerification.mjs');
+    const phoneVerification = {
+        ...realPhoneVerification,
+        sendPreludeVerification: async ({ phone, codeSize = 4, ip = null, userAgent = null }) => {
+            // A second request for a number with a code pending is a retry:
+            // Prelude resends the same code (as the real API does).
+            const code = preludeCodes.get(phone) || String(nodeCrypto.randomInt(10 ** (codeSize - 1), 10 ** codeSize));
+            preludeCodes.set(phone, code);
+            texts.push({ to: phone, body: `Your Smarter.Poker code is: ${code}.`, signals: { ip, userAgent } });
+            return { id: `vf_${texts.length}`, status: 'success', channel: 'sms' };
+        },
+        checkPreludeVerification: async ({ phone, code }) => {
+            const want = preludeCodes.get(phone);
+            if (!want) return { id: null, status: 'expired_or_not_found', approved: false, expired: true };
+            const approved = String(code) === want;
+            if (approved) preludeCodes.delete(phone);
+            return { id: null, status: approved ? 'success' : 'failure', approved, expired: false };
+        },
+    };
     const shared = {
         crypto: { default: nodeCrypto },
-        twilio,
-        delivery: { smsNumberSuppressed: async () => false, smsStatusCallbackUrl: () => undefined },
-        phoneVerification: { ...(await import('../../src/lib/phoneVerification.mjs')) },
+        delivery: {
+            smsNumberSuppressed: async () => false,
+            smsStatusCallbackUrl: () => undefined,
+            sendSms: async (body, { to } = {}) => { texts.push({ to, body }); return { ok: true, id: `SM${texts.length}` }; },
+        },
+        phoneVerification,
+        smsSendGuard: { ...(await import('../../src/lib/smsSendGuard.mjs')) },
+        apiRateLimit: { durableCallerKey: () => 'a:unit-caller' },
         // The one signing-key resolver every mint and verifier uses (2026-12-10).
         adminMfaProof: { ...(await import('../../src/lib/adminMfaProof.js')) },
         transactionalEmail: {

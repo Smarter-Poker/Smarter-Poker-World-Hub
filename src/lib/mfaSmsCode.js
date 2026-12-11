@@ -71,9 +71,9 @@
    challenge binds it.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import crypto from 'crypto';
-import twilio from 'twilio';
-import { smsNumberSuppressed, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
+import { smsNumberSuppressed, sendSms } from './dailyDigest/delivery.mjs';
+import { guardSmsSend, preludeSignalsFor } from './smsSendGuard.mjs';
+import { durableCallerKey } from './apiRateLimit';
 import {
     sendPreludeVerification,
     checkPreludeVerification,
@@ -92,22 +92,17 @@ export const FACTOR_SECRET_PREFIX = 'sms:';
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/* ── Twilio creds. The .trim() is load-bearing: the prod Vercel values end
-      with a literal trailing newline. See pages/api/sms/send-otp.js. ────── */
+/* ── Prelude is the only code provider (2026-12-11, security lane X1). The
+      Twilio fallback is retired: the account is suspended, and a direct
+      Twilio text skipped Prelude's fraud screening. The .trim() is
+      load-bearing: production env values have carried a trailing newline. */
 const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
-const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-const twilioPhone = (process.env.TWILIO_PHONE_NUMBER || '').trim();
 
-let _twilioClient = null;
-function getTwilioClient() {
-    if (!_twilioClient) _twilioClient = twilio(accountSid, authToken);
-    return _twilioClient;
+export function smsProviderConfigured() {
+    return Boolean(preludeApiKey);
 }
-
-export function twilioConfigured() {
-    return !!(preludeApiKey || (accountSid && authToken && twilioPhone));
-}
+/** @deprecated name kept for existing imports; Prelude only. */
+export const twilioConfigured = smsProviderConfigured;
 
 /** Normalise any phone input to E.164. Identical to send-otp.js. */
 export function normalizePhone(raw) {
@@ -174,9 +169,9 @@ export async function durableAllow(supabase, key, limit, windowSeconds) {
  * `userId` adds the per-account hourly cap; every route passes it.
  * @returns {ok:true, challengeId, phoneHint} | {ok:false, status, error, ...hints}
  */
-export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
-    if (!twilioConfigured()) {
-        console.warn('[mfaSmsCode] Twilio credentials not configured');
+export async function sendMfaCode(supabase, phone, { userId = null, req = null } = {}) {
+    if (!smsProviderConfigured()) {
+        console.warn('[mfaSmsCode] PRELUDE_API_KEY not configured');
         return {
             ok: false,
             status: 503,
@@ -243,8 +238,22 @@ export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
         if (verdict !== 'ok') return tooMany;
     }
 
-    const usePrelude = Boolean(preludeApiKey);
-    const otpCode = usePrelude ? PRELUDE_VERIFY_MARKER : crypto.randomInt(100000, 1000000).toString();
+    // Platform guard (src/lib/smsSendGuard.mjs): allowed country and line
+    // type, then durable per-number, per-account, per-address and
+    // platform-wide counters. Anything but a pass refuses the send.
+    const guard = await guardSmsSend(supabase, {
+        phone,
+        purpose: 'mfa',
+        userId,
+        callerKey: req ? durableCallerKey(req) : null,
+    });
+    if (!guard.ok) {
+        if (guard.status === 429) return tooMany;
+        if (guard.status === 400) return { ok: false, status: 400, error: guard.error, useBackupCode: true };
+        return cannotTell;
+    }
+
+    const otpCode = PRELUDE_VERIFY_MARKER;
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
     // Namespaced insert, falling back to the bare number if the column
@@ -274,21 +283,15 @@ export async function sendMfaCode(supabase, phone, { userId = null } = {}) {
     row = data;
 
     try {
-        if (usePrelude) {
-            await sendPreludeVerification({
-                apiKey: preludeApiKey,
-                phone,
-                channel: 'sms',
-                codeSize: MFA_CODE_LENGTH,
-            });
-        } else {
-            await getTwilioClient().messages.create({
-                body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
-                from: twilioPhone,
-                to: phone,                      // always the REAL number
-                statusCallback: smsStatusCallbackUrl(),
-            });
-        }
+        const signals = preludeSignalsFor(req);
+        await sendPreludeVerification({
+            apiKey: preludeApiKey,
+            phone,                              // always the REAL number
+            channel: 'sms',
+            codeSize: MFA_CODE_LENGTH,
+            ip: signals.ip,
+            userAgent: signals.userAgent,
+        });
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
         if (row?.id) {
@@ -552,7 +555,7 @@ export async function readStandingPhoneFactor(supabase, userId) {
  * @returns {email:boolean, sms:boolean}
  */
 export async function sendAccountSecurityNotice({
-    userId, email = '', phone = '', what, sendEmail = sendTransactionalEmail, nowMs = Date.now(),
+    userId, email = '', phone = '', what, sendEmail = sendTransactionalEmail, sendSmsImpl = sendSms, nowMs = Date.now(),
 } = {}) {
     const result = { email: false, sms: false };
     const line = `${what} If this was not you, change your password now and contact support@smarter.poker.`;
@@ -571,14 +574,11 @@ export async function sendAccountSecurityNotice({
         console.warn('[mfaSmsCode] Security notice email failed:', err?.message || err);
     }
     try {
-        if (phone && isSendablePhone(phone) && accountSid && authToken && twilioPhone) {
-            await getTwilioClient().messages.create({
-                body: `Smarter.Poker: ${line}`,
-                from: twilioPhone,
-                to: phone,
-                statusCallback: smsStatusCallbackUrl(),
-            });
-            result.sms = true;
+        // The text leg uses the shared REST sender (no SDK); it does nothing
+        // when no direct texting provider is configured.
+        if (phone && isSendablePhone(phone)) {
+            const sent = await sendSmsImpl(`Smarter.Poker: ${line}`, { to: phone });
+            result.sms = sent?.ok === true;
         }
     } catch (err) {
         console.warn('[mfaSmsCode] Security notice text failed:', err?.message || err);
@@ -592,6 +592,7 @@ export default {
     OTP_TTL_MS,
     MFA_KEY_PREFIX,
     twilioConfigured,
+    smsProviderConfigured,
     normalizePhone,
     maskPhone,
     isSendablePhone,

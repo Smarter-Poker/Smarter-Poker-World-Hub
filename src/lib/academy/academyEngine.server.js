@@ -5,7 +5,7 @@
  *   - Stripping answer keys before client delivery (blind grading boundary)
  *   - Grading placement, course quizzes, phase boss exams, capstone & warmups
  *   - Computing 5-Pillar Readiness scores, phase unlocks & current Day (1-30)
- *   - Advancing Leitner spaced-repetition review intervals (1d -> 3d -> 7d -> 14d)
+ *   - Advancing Leitner spaced-repetition review intervals (1d -> 7d -> 21d -> 60d)
  *   - Computing streaks & automatic 1-day Streak Shield protection
  *   - Generating stable, verifiable graduation certificate codes
  *
@@ -39,15 +39,13 @@ import {
 } from '../learn/pokerMath.js';
 import { DUEL_CODE_RE, normalizeDuelCode } from './duelContract.mjs';
 import { ACADEMY_TESTOUT_PASS_PCT } from './courseOrder.mjs';
+import { REVIEW_INTERVAL_DAYS } from './reviewSchedule.mjs';
 
 export { DUEL_CODE_RE, normalizeDuelCode };
 
-export const LEITNER_INTERVAL_DAYS = Object.freeze({
-  1: 1,
-  2: 3,
-  3: 7,
-  4: 14,
-});
+// Spaced review of missed questions and practice hands: a day, a week, three
+// weeks, two months (src/lib/academy/reviewSchedule.mjs, shared with the UI).
+export const LEITNER_INTERVAL_DAYS = REVIEW_INTERVAL_DAYS;
 
 export function chicagoDateString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
