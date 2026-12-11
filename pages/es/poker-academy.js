@@ -156,7 +156,7 @@ export default function EsPokerAcademyPage() {
           </ul>
         </section>
 
-        <SmarterAccountUnlockGate variant="academy" context="es-poker-academy" redirectPath={PAGE_PATH} />
+        <SmarterAccountUnlockGate variant="video-drill" context="es-poker-academy" redirectPath={PAGE_PATH} />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher topic="Academia De Poker Gratis" url={PAGE_URL} prompt={`Resume el plan de estudios gratuito de 5 fases de Smarter.Poker en ${PAGE_URL}.`} />
         </div>

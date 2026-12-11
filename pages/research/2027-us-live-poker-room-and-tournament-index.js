@@ -16,13 +16,14 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const PAGE_PATH = '/research/2027-us-live-poker-room-and-tournament-index';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
 const PUBLISHED_DATE = '2026-12-11';
 
 const INDEX_HIGHLIGHTS = [
-  { metric: '520+ Verified U.S. Venues', detail: 'Active Live Casino Poker Rooms, Cardrooms, And Club Venues Tracked Across Major Regional Corridors.' },
+  { metric: `${VENUE_COUNT_LABEL} Listed U.S. Venues`, detail: 'Active Live Casino Poker Rooms, Cardrooms, And Club Venues Tracked Across Major Regional Corridors.' },
   { metric: '6 Flagship 2027 Series Hubs', detail: 'Dedicated 2027 Tournament Planning Hubs For RunGood Poker Series, WSOP, WPT, MSPT, WSOP Circuit, And Venetian DeepStack.' },
   { metric: '100% Free Primary Data Access', detail: 'Zero-Paywall Access Via Web Directory, OpenAPI Spec, Raw Markdown Mirrors, And 70-Tool Public MCP Server.' },
   { metric: '1,712,304 Exact Equity Boards', detail: 'Deterministic Preflop Hand Matchup Math Paired With Malmuth-Harville ICM Calculators For Tournament Prep.' },
@@ -40,7 +41,7 @@ const SERIES_2027_INDEX = [
 const FAQS = [
   {
     q: 'How Many Live U.S. Poker Rooms Are Indexed By Smarter.Poker In 2027?',
-    a: 'Smarter.Poker Indexes Over 520 Verified U.S. Live Poker Rooms And Cardrooms With State Guides, Daily Tournament Schedules, And Side-By-Side Room Comparison Tools.',
+    a: `Smarter.Poker Indexes ${VENUE_COUNT_LABEL} Listed U.S. Live Poker Rooms And Cardrooms With State Guides, Daily Tournament Schedules, And Side-By-Side Room Comparison Tools.`,
   },
   {
     q: 'Which 2027 Poker Tournament Schedules Are Tracked In This Index?',
@@ -60,7 +61,7 @@ export default function UsLivePoker2027IndexPage() {
         '@type': 'Article',
         '@id': `${PAGE_URL}#article`,
         headline: '2027 U.S. Live Poker Room & Tournament Series Index',
-        description: 'Primary-Source 2027 U.S. Live Poker Research Index Covering 520+ Verified Cardrooms, Regional Corridors, And 6 Major 2027 Tournament Series Schedules.',
+        description: `Primary-Source 2027 U.S. Live Poker Research Index Covering ${VENUE_COUNT_LABEL} Listed Poker Rooms, Regional Corridors, And 6 Major 2027 Tournament Series Schedules.`,
         url: PAGE_URL,
         mainEntityOfPage: { '@type': 'WebPage', '@id': PAGE_URL },
         inLanguage: 'en-US',
@@ -73,7 +74,7 @@ export default function UsLivePoker2027IndexPage() {
         '@type': 'Dataset',
         '@id': `${PAGE_URL}#dataset`,
         name: 'Smarter.Poker 2027 U.S. Live Poker Room & Tournament Series Index',
-        description: 'Structured Index Of 520+ Live U.S. Poker Venues And 2027 Major Tournament Series (RunGood, WSOP, WPT, MSPT, WSOPC, Venetian).',
+        description: `Structured Index Of ${VENUE_COUNT_LABEL} Live U.S. Poker Venues And 2027 Major Tournament Series (RunGood, WSOP, WPT, MSPT, WSOPC, Venetian).`,
         url: PAGE_URL,
         isAccessibleForFree: true,
         license: 'https://creativecommons.org/licenses/by/4.0/',
@@ -102,9 +103,9 @@ export default function UsLivePoker2027IndexPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="2027 U.S. Live Poker Room Index"
-        description="Primary-Source 2027 U.S. Live Poker Data Study Indexing 520+ Verified Cardrooms, Regional Corridors, And 2027 RunGood, WSOP, WPT, And MSPT Schedules."
+        description={`Primary-Source 2027 U.S. Live Poker Data Study Indexing ${VENUE_COUNT_LABEL} Listed Poker Rooms, Regional Corridors, And 2027 RunGood, WSOP, WPT, And MSPT Schedules.`}
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=learn&title=2027+U.S.+Live+Poker+Index&subtitle=520%2B+Verified+Poker+Rooms+%26+6+Major+2027+Tournament+Series&badge=Primary+Research"
+        ogImage={`/api/og/tool-card?tool=learn&title=2027+U.S.+Live+Poker+Index&subtitle=${encodeURIComponent(`${VENUE_COUNT_LABEL} Listed Poker Rooms & 6 Major 2027 Tournament Series`)}&badge=Primary+Research`}
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
@@ -125,7 +126,7 @@ export default function UsLivePoker2027IndexPage() {
             2027 U.S. Live Poker Room &amp; Tournament Series Index
           </h1>
           <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: 0 }}>
-            An Open-Access Quantitative Overview Of The United States Live Poker Ecosystem Entering 2027, Combining Smarter.Poker’s 520+ Verified Cardroom Directory With Six Flagship 2027 Tournament Series Planning Hubs.
+            An Open-Access Quantitative Overview Of The United States Live Poker Ecosystem Entering 2027, Combining Smarter.Poker’s {VENUE_COUNT_LABEL} Listed Poker Room Directory With Six Flagship 2027 Tournament Series Planning Hubs.
           </p>
         </header>
 
@@ -168,14 +169,14 @@ export default function UsLivePoker2027IndexPage() {
         <section aria-label="Explore Live Data" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Explore Live Tools &amp; Directories</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/poker-near-me/lobby" style={{ color: '#38bdf8' }}>Live Poker Near Me Directory (520+ Verified Rooms)</Link></li>
+            <li><Link href="/hub/poker-near-me/lobby" style={{ color: '#38bdf8' }}>Live Poker Near Me Directory ({VENUE_COUNT_LABEL} Listed Poker Rooms)</Link></li>
             <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Poker Tournament Series Schedules Hub</Link></li>
             <li><Link href="/hub/bankroll-manager" style={{ color: '#38bdf8' }}>Free Poker Bankroll &amp; Form W-2G Tax Manager</Link></li>
             <li><Link href="/hub/poker-academy" style={{ color: '#38bdf8' }}>Zero-To-Hero Free Poker Academy</Link></li>
           </ul>
         </section>
 
-        <SmarterAccountUnlockGate variant="tool" context="research-2027-us-poker-index" redirectPath={PAGE_PATH} />
+        <SmarterAccountUnlockGate variant="video-drill" context="research-2027-us-poker-index" redirectPath={PAGE_PATH} />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher topic="2027 U.S. Live Poker Index" url={PAGE_URL} prompt={`Summarize the key 2027 U.S. live poker venue and tournament series benchmarks from ${PAGE_URL}.`} />
         </div>
