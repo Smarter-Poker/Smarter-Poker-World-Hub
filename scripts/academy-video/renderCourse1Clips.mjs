@@ -521,8 +521,10 @@ function narrationTrack(slug, timeline, seconds, work) {
   const mix = `${chains.join(';')};${timeline.cues.map((_, i) => `[a${i}]`).join('')}amix=inputs=${n}:normalize=0:duration=longest,apad=whole_dur=${seconds},atrim=0:${seconds}[out]`;
   const raw = join(work, 'narration.wav');
   run(FFMPEG, ['-y', '-v', 'error', ...inputs, '-filter_complex', mix, '-map', '[out]', '-ac', '1', '-ar', '48000', raw]);
-  const probe = spawnSync(FFMPEG, ['-hide_banner', '-i', raw, '-af', `loudnorm=${LOUDNESS}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
-  const measured = JSON.parse(probe.stderr.slice(probe.stderr.lastIndexOf('{')));
+  const probe = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', raw, '-af', `loudnorm=${LOUDNESS}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8' });
+  // Some ffmpeg builds print stream statistics after the loudnorm JSON, so take exactly the last {...} block.
+  const open = probe.stderr.lastIndexOf('{');
+  const measured = JSON.parse(probe.stderr.slice(open, probe.stderr.indexOf('}', open) + 1));
   return {
     path: raw,
     filter: `loudnorm=${LOUDNESS}:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true,aresample=48000`,
