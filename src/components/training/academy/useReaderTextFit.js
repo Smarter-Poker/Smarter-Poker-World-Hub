@@ -21,7 +21,9 @@ export default function useReaderTextFit(page, fontPreference, comfort) {
       const voice = screen.previousElementSibling;
       const available = parseFloat(getComputedStyle(reader).minBlockSize) - pager.offsetHeight - (voice ? voice.offsetHeight : 0);
       if (!Number.isFinite(available) || available <= 0) return;
-      const children = Array.from(screen.children);
+      // The room held for an activity that is still loading is not content:
+      // the text is sized as it was before that room was kept.
+      const children = Array.from(screen.children).filter(child => !child.hasAttribute('data-activity-hold'));
       const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
         .reduce((sum, prop) => sum + parseFloat(bounds[prop]), 0) +
         (children.length - 1) * parseFloat(bounds.rowGap);

@@ -8,6 +8,7 @@ import { getTransferExample } from '../src/content/academy/transferExamples.js';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { pinAcademyEntryVariant } from './fixtures/academyEntryVariant';
 import { VOICE_BASE, VOICE_M4A } from './fixtures/academyVoice';
 import { authoredKeyFor } from '../src/content/academy/activities/authoredKey.mjs';
 import { MOCK_UID, buildMockProgress, installMockAuthAndAcademyRoutes } from './fixtures/academyMockLearner';
@@ -135,6 +136,8 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 390, height: 844 });
+    // The first screen is an A/B test; this spec reads the Lesson screen.
+    await pinAcademyEntryVariant(page, 'a');
 
     for (const [route, readyText] of [
       ['/hub/poker-academy', /Meet The Cards/i],
@@ -533,6 +536,23 @@ test.describe('Zero-To-Hero Poker Academy E2E Regression Suite', () => {
     await expect(screen(page, 'teaching')).toHaveAttribute('data-reader-page', '1');
     const ask = page.getByRole('button', { name: 'Ask About This Page', exact: true });
     await expect(ask).toBeVisible();
+    // The reader holds a 44px row with 6px above and 2px below while this
+    // button loads (LessonCanvas.jsx). The loaded row is that same box on the
+    // narrowest phone and on a common one, so nothing jumps when it arrives.
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      const box = await ask.evaluate((button) => {
+        const row = button.parentElement as HTMLElement;
+        const style = getComputedStyle(row);
+        return {
+          button: Math.round(button.getBoundingClientRect().height * 100) / 100,
+          row: Math.round(row.getBoundingClientRect().height * 100) / 100,
+          above: style.marginTop, below: style.marginBottom,
+          oneLine: button.scrollWidth <= button.clientWidth + 1,
+        };
+      });
+      expect(box, 'Ask About This Page row at ' + width + 'px').toEqual({ button: 44, row: 44, above: '6px', below: '2px', oneLine: true });
+    }
     if (process.env.ACADEMY_SHOTS) await page.screenshot({ path: process.env.ACADEMY_SHOTS + '/ask-01-button.png' });
     const tutorRequest = page.waitForRequest((request) => request.url().endsWith('/api/training/academy/tutor') && request.method() === 'POST');
     await ask.click();

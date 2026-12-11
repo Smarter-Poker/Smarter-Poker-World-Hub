@@ -174,3 +174,23 @@ test('the reader loads one lesson file of authored activities and never bundles 
   const { academyReaderOfflineFallback } = await import('../src/lib/academy/offlineWorker.js');
   assert.match(String(academyReaderOfflineFallback), /course2\|activities/);
 });
+
+test('the lesson id names the same activity group as the activity index, for every lesson', async () => {
+  // The reader asks for a lesson's activity file by the group its id names
+  // (authoredGroupForLesson) while the activity index loads with the activity
+  // code. If the two disagreed the reader would fetch one file, then the
+  // other. Moving a lesson to another phase means moving its authored
+  // activities to that phase's file (and re-running the export).
+  const { authoredGroupForLesson, lessonIdForAuthoredKey, authoredActivityUrl } = await import('../src/content/academy/activities/authoredKey.mjs');
+  const { AUTHORED_ACTIVITY_INDEX } = await import('../src/content/academy/activities/authoredActivityCards.mjs');
+  const entries = Object.entries(AUTHORED_ACTIVITY_INDEX);
+  assert.equal(entries.length, Object.keys(LESSONS).length, 'every lesson is in the activity index');
+  for (const [key, entry] of entries) {
+    const lessonId = lessonIdForAuthoredKey(key);
+    assert.ok(LESSONS[lessonId], key);
+    assert.equal(authoredGroupForLesson(lessonId), entry.group, key);
+    assert.ok(authoredActivityUrl(authoredGroupForLesson(lessonId)), key);
+  }
+  for (const bad of [null, '', 'lesson-6-1-1', 'lesson-1-1', 'intro', 'lesson-1-1-1x']) assert.equal(authoredGroupForLesson(bad), null, String(bad));
+  assert.equal(authoredGroupForLesson('lesson-c2-anything'), 'course-2');
+});

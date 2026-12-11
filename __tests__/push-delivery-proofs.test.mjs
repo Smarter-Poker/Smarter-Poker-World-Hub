@@ -51,6 +51,7 @@ function deliverFixture() {
         './fcm': { isFcmConfigured: () => true },
         './send-push': { sendPush: async (sub, payload) => { sends.push({ sub, payload }); return { ok: true }; }, SUBSCRIPTION_COLUMNS: '*' },
         './device-receipt': deviceReceipt,
+        './receipt-gap.mjs': { notePushAccepted: async () => false },
     });
     return { db, sends, mints, deliverPushNow: mod.deliverPushNow };
 }
@@ -170,6 +171,8 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
         '../../../src/lib/push/device-receipt': deviceReceipt,
+        '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
+        '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },
         '../../../src/lib/push/push-digest.mjs': pushDigest,
     });
     const run = async () => {

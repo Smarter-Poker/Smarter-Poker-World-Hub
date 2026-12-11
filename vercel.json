@@ -896,6 +896,331 @@
       ]
     },
     {
+      "source": "/hub/poker-academy/lessons",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-academy/lessons/:topic",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/video-library/players",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/video-library/players/:slug",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/spot-lab",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/diagnostic",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/icm-calculator",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/equity-calculator",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/bankroll-manager",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/daily-tournaments",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-series",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-tours",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-tools",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/preflop-charts",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/home-games",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/events-calendar",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/preflop-charts",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/icm-simulator",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/final-table-sim",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/training/spot-trainer",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/vip-membership",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-near-me/compare",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/personal-assistant",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "source": "/hub/poker-near-me/daily-tournaments",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Pragma",
+          "value": ""
+        }
+      ]
+    },
+    {
       "source": "/hub/:path*/:file.png",
       "headers": [
         {

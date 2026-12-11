@@ -139,7 +139,10 @@ test('Wave 1 (Items 1-5): VideoObject UTC uploadDate/Clip/captions, Dataset Data
     'getServerSideProps on /hub/poker-academy must not duplicate videoListSchema in __NEXT_DATA__ props alongside academyJsonLd',
   );
 
-  const sampleVideo = compactHubList.itemListElement[0].item;
+  // The sample is the first clip that still carries a Spanish track (meet-the-cards, listed first, is English-only since 2026-12-11).
+  const sampleVideo = compactHubList.itemListElement.map((entry) => entry.item).find((item) => item.caption?.length === 2);
+  assert.equal(compactHubList.itemListElement.filter((entry) => entry.item.caption?.length === 2).length, 12);
+  assert.ok(compactHubList.itemListElement.every((entry) => entry.item.caption?.length >= 1), 'every clip lists its English captions');
   assert.equal(sampleVideo['@type'], 'VideoObject');
   // Every clip was re-recorded by the in-house pipeline: 2026-12-10 (the audit re-makes) or 2026-12-11.
   assert.equal(sampleVideo.uploadDate, '2026-12-11T00:00:00Z');
@@ -324,8 +327,8 @@ test('Wave 2 (Items 7-12): 20-Course AEO/FAQ/Speakable, 54-Film Video Sitemap, P
   assert.ok(lingoMd.includes('Escalera Real'));
 
   const clips = listAllAcademyClips('https://smarter.poker');
-  // The 41 clips whose words changed when they were re-made (englishOnlyClips.mjs) have no Spanish track; the other 13 do.
-  assert.equal(clips.filter((clip) => clipHasSpanishCaptions(clip.slug)).length, 13);
+  // The 42 clips whose words changed when they were re-made (englishOnlyClips.mjs) have no Spanish track; the other 12 do.
+  assert.equal(clips.filter((clip) => clipHasSpanishCaptions(clip.slug)).length, 12);
   for (const clip of clips) {
     if (!clipHasSpanishCaptions(clip.slug)) {
       assert.ok(!fs.existsSync(path.join(REPO, 'public', 'academy', 'clips', `${clip.slug}.es.vtt`)), `${clip.slug} serves no out-of-date Spanish track`);

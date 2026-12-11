@@ -7,10 +7,10 @@
   },
   "seconds": 25,
   "en": [
-    "A pair has 6 combos, a suited hand 4, an offsuit hand 12. Ace-king has 16.",
-    "Holding an ace leaves three aces. Pocket aces drop from 6 combos to 3.",
-    "Against aces, kings, queens and ace-king, the range falls from 34 combos to 21.",
-    "Blockers help break close decisions. They never make a clear fold a call."
+    "A Pair Has 6 Combos, A Suited Hand 4, An Offsuit Hand 12. Ace-King Has 16.",
+    "Holding An Ace Leaves Three Aces. Pocket Aces Drop From 6 Combos To 3.",
+    "Against Aces, Kings, Queens And Ace-King, The Range Falls From 34 Combos To 21.",
+    "Blockers Help Break Close Decisions. They Never Make A Clear Fold A Call."
   ],
   "es": [
     "Una pareja tiene 6 combos, una mano suited 4 y una offsuit 12. As-rey tiene 16.",

@@ -389,6 +389,29 @@ export default function PokerRoomComparePage({
         description={seoMeta.description}
         canonical="/hub/poker-near-me/compare"
         ogImage={seoMeta.ogImage}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebApplication',
+              name: 'Smarter.Poker Live Poker Room Comparison Tool',
+              applicationCategory: 'UtilitiesApplication',
+              operatingSystem: 'Web, iOS, Android',
+              url: 'https://smarter.poker/hub/poker-near-me/compare',
+              description: seoMeta.description,
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+              publisher: { '@id': 'https://smarter.poker/#organization' },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker' },
+                { '@type': 'ListItem', position: 2, name: 'Poker Near Me', item: 'https://smarter.poker/hub/poker-near-me/lobby' },
+                { '@type': 'ListItem', position: 3, name: 'Compare Poker Rooms', item: 'https://smarter.poker/hub/poker-near-me/compare' },
+              ],
+            },
+          ],
+        }}
       />
       <SkipToMainLink targetId="main-content" />
       <UniversalHeader pageDepth={2} />

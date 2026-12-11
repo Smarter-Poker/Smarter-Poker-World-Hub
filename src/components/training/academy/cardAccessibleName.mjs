@@ -62,6 +62,19 @@ export function cardAccessibleName(card, suitArg, lang = 'en') {
   return 'face-down card';
 }
 
+/**
+ * The full name of one drawn card: its words, then "highlighted" when the
+ * figure marks it, then where it sits when the page says so ("queen of
+ * spades, Your Hand"). A page that shows the same card in two places gives
+ * each a place, so a screen reader never says one name twice on a page
+ * (__tests__/academy-teaching-page-activities.law.test.mjs).
+ */
+export function cardImageLabel(rank, suit, { lang = 'en', highlighted = false, context = '' } = {}) {
+  return cardAccessibleName(rank, suit, lang)
+    + (highlighted ? (lang === 'es' ? ', resaltada' : ', highlighted') : '')
+    + (context ? ', ' + context : '');
+}
+
 /** "ace of spades and king of hearts", for a list of cards. */
 export function cardsAccessibleName(cards) {
   const names = (Array.isArray(cards) ? cards : []).map(card => cardAccessibleName(card));

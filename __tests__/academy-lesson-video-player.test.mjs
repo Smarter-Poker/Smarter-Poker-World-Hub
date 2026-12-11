@@ -42,6 +42,7 @@ import {
 } from '../src/lib/academy/lessonVideoPlayer.mjs';
 import { createMediaCoordinator, pickMediaSessionOwner } from '../src/lib/academy/academyMediaCoordinator.mjs';
 import { COURSE2_DEMOS, course2DemoFiles, course2DemoForLesson, course2DemoMedia } from '../src/content/academy/course2/course2Demos.mjs';
+import { COURSE2_DEMO_REVISIONS } from '../src/content/academy/course2/course2DemoRevisions.mjs';
 import { COURSE2_LESSONS } from '../src/content/academy/course2/course2Curriculum.mjs';
 import { COURSE2_LESSON_CONTENT } from '../src/content/academy/course2/course2Lessons.mjs';
 import { course2ReaderPages } from '../src/lib/academy/course2.server.mjs';
@@ -313,7 +314,7 @@ test('twenty demonstrations, one for each Course 2 lesson, each opening on its s
     const withVideo = pages.filter((page) => page.video);
     assert.equal(withVideo.length, 1, demo.slug);
     assert.equal(withVideo[0].title, lesson.sections[demo.section].heading, `${demo.slug} opens on its section`);
-    assert.equal(withVideo[0].video.src, `/academy/course2/${demo.slug}.mp4`);
+    assert.equal(withVideo[0].video.src, `/academy/course2/${demo.slug}.mp4?v=${COURSE2_DEMO_REVISIONS[demo.slug]}`);
     assert.ok(withVideo[0].kind === 'teaching' && !withVideo[0].question, 'never on a question page');
     // The server checkpoint counts the same pages the reader shows.
     assert.equal(course2ReaderPages(demo.lessonId).length, pages.length);
@@ -333,8 +334,8 @@ test('every mapped demonstration file exists with English and Spanish captions a
     assert.ok(script?.length >= 3, `${demo.slug} has a script`);
     const timeline = buildDemoTimeline(script);
     assert.equal(timeline.seconds, demo.seconds, `${demo.slug} length`);
-    const en = read('public' + files.captions.en);
-    const es = read('public' + files.captions.es);
+    const en = readFileSync(diskPath(files.captions.en), 'utf8');
+    const es = readFileSync(diskPath(files.captions.es), 'utf8');
     assert.equal(en, demoVtt(timeline, 'en'), `${demo.slug} English captions are the script`);
     assert.equal(es, demoVtt(timeline, 'es'), `${demo.slug} Spanish captions are the script`);
     const enCues = parseVtt(en);
@@ -342,7 +343,7 @@ test('every mapped demonstration file exists with English and Spanish captions a
     assert.equal(enCues.length, script.length);
     assert.deepEqual(enCues.map(({ start, end }) => [start, end]), esCues.map(({ start, end }) => [start, end]), `${demo.slug} cue times match`);
     assert.ok(enCues.every((cue, i) => cue.start < cue.end && (!i || enCues[i - 1].end <= cue.start) && cue.end <= demo.seconds));
-    const transcript = JSON.parse(read('public' + files.transcript));
+    const transcript = JSON.parse(readFileSync(diskPath(files.transcript), 'utf8'));
     assert.equal(transcript.slug, demo.slug);
     assert.equal(transcript.lessonId, demo.lessonId);
     assert.deepEqual(transcript.en, enCues.map((cue) => cue.text));
@@ -420,7 +421,7 @@ test('every demonstration is narrated: the Kokoro recording speaks each English 
       at += frame.dur;
     });
     // The transcript is the captions, and the captions are what the narration speaks.
-    const transcript = JSON.parse(read('public' + course2DemoFiles(demo.slug).transcript));
+    const transcript = JSON.parse(readFileSync(diskPath(course2DemoFiles(demo.slug).transcript), 'utf8'));
     assert.deepEqual(transcript.en, script.map((frame) => frame.cue.en), `${demo.slug} transcript is the narration`);
   }
   assert.equal(course2DemoMedia(COURSE2_DEMOS[0]).silent, undefined, 'a narrated demonstration offers the sound control');
@@ -437,7 +438,7 @@ test('each demonstration has exactly one audio stream that covers its last cue',
     const times = [...decoded.matchAll(/time=(\d+):(\d+):([\d.]+)/g)];
     const last = times[times.length - 1];
     const seconds = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]);
-    const cues = parseVtt(read('public' + course2DemoFiles(demo.slug).captions.en));
+    const cues = parseVtt(readFileSync(diskPath(course2DemoFiles(demo.slug).captions.en), 'utf8'));
     assert.ok(seconds >= cues[cues.length - 1].end, `${demo.slug} audio runs ${seconds}s, past its last cue`);
   }
 });
@@ -455,7 +456,7 @@ test('demonstration frames use only approved text colours', () => {
   const scripts = read('scripts/academy-video/course2DemoScripts.mjs');
   assert.doesNotMatch(renderer + scripts, /#(?:ffd700|fbbf24|f59e0b|eab308|facc15|fde047|d97706|a855f7|9333ea|8b5cf6|7c3aed|c084fc|ec4899|f472b6|db2777|e879f9|d946ef|ff00ff)\b/i);
   const tones = new Set([...scripts.matchAll(/tone: '([a-z]+)'/g)].map((m) => m[1]));
-  for (const tone of tones) assert.ok(['white', 'ice', 'cyan', 'green', 'red'].includes(tone), tone);
+  for (const tone of tones) assert.ok(['white', 'silver', 'cyan', 'ice', 'red', 'slate'].includes(tone), tone);
 });
 
 // ─── 6. Offline ───────────────────────────────────────────────────────────

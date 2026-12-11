@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { advanceGuestCheckpoint } from './fixtures/academyGuestCheckpoint';
 import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
+import { pinAcademyEntryVariant } from './fixtures/academyEntryVariant';
+import { ENTRY_EXPERIMENT_KEY } from '../src/lib/academy/entryExperiment.mjs';
 import { foundationPages } from '../src/content/academy/cardFoundations.mjs';
 import { getLessonContent } from '../src/content/academy/lessonsIndex.js';
 
@@ -8,6 +10,33 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeEach(async ({ context }) => {
   await installRealtimeSessionGuard(context);
+  // The first screen is an A/B test; these specs read the Lesson screen.
+  await pinAcademyEntryVariant(context, 'a');
+});
+
+test('the Promise first screen describes the free course, keeps the same Start button and the same card height', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hub/poker-academy');
+  const lessonStack = page.locator('[data-academy-entry="a"]');
+  await expect(lessonStack).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Meet The Cards' })).toBeVisible();
+  const lessonHeight = await lessonStack.evaluate(el => el.getBoundingClientRect().height);
+
+  // A visitor who drew the Promise screen: the stored draw decides, on this visit and the next.
+  await page.evaluate(key => window.localStorage.setItem(key, JSON.stringify({ variant: 'b', exposed: false, started: false })), ENTRY_EXPERIMENT_KEY);
+  await page.reload();
+  const promiseStack = page.locator('[data-academy-entry="b"]');
+  await expect(promiseStack).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Learn Poker From Your First Hand' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meet The Cards' })).toHaveCount(0);
+  await expect(promiseStack).toContainText(/\d+ Short Lessons In \d+ Chapters\. Lesson 1 Takes About \d+ Minutes\./);
+  const start = page.getByRole('link', { name: 'Start My First Lesson', exact: true });
+  await expect(start).toHaveAttribute('href', /course-1-1\?lesson=lesson-1-1-1$/);
+  expect(await promiseStack.evaluate(el => el.getBoundingClientRect().height)).toBeCloseTo(lessonHeight, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  // The draw is kept: another visit shows the same screen.
+  await page.reload();
+  await expect(page.locator('[data-academy-entry="b"]')).toHaveCount(1);
 });
 
 test('a fresh phone opens each Academy destination without starting a lesson', async ({ page }) => {

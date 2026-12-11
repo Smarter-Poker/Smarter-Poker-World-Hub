@@ -190,6 +190,31 @@ test('edge: a real proof for the signed-in admin passes; another user\'s proof a
   });
 });
 
+test('edge: a paid training landing is a 307 to the Academy with the same query, and no API path is ever redirected', async () => {
+  const { call } = await loadMiddleware();
+  const q = '?utm_source=google&utm_medium=cpc&utm_campaign=Learn_Poker&utm_content=ad%201&gclid=AbC-123';
+  for (const path of ['/', '/hub', '/hub/training', '/learn']) {
+    const res = await call({ path: `${path}${q}` });
+    assert.equal(res.status, 307, path);
+    assert.equal(res.headers.get('location'), `https://smarter.poker/hub/training/academy${q}`, path);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+  }
+  // A restricted region is still sent on: the Academy is on the jurisdiction allow list.
+  assert.equal((await call({ path: `/hub/training${q}`, geo: { country: 'US', region: 'WA' } })).status, 307);
+  // The paid query changes nothing on an admin API path: the same refusal with and without it.
+  await withEnv(BASE_ENV, async () => {
+    const plain = await call({ path: '/api/admin/users', method: 'POST' });
+    const tagged = await call({ path: `/api/admin/users${q}`, method: 'POST' });
+    assert.equal(plain.passed, false);
+    assert.equal(tagged.passed, false);
+    assert.equal(tagged.status, plain.status);
+    assert.notEqual(tagged.status, 307);
+    const read = await call({ path: `/api/admin/users${q}` });
+    assert.notEqual(read.status, 307);
+    assert.equal(read.headers.get('location'), null);
+  });
+});
+
 test('edge: no signing secret refuses; the admin route secret and reads behave as before', async () => {
   await withEnv({ ...BASE_ENV, MFA_SESSION_SECRET: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined }, async () => {
     const answer = await edgePost({ authorization: bearerFor(ADMIN), cookie: `mfa_session=${await mint(ADMIN)}` });
