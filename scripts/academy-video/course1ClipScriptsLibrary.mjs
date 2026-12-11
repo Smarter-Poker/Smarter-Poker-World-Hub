@@ -782,6 +782,8 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   suits: {
     kind: 'foundation',
+    // Its words name the suit colours of a printed deck, so it is drawn with the two-colour deck.
+    deck: 'two-color',
     lesson: lessonIdForTopic('meet-the-cards'),
     migrated: '2026-12-11',
     spanish: true,
@@ -960,6 +962,8 @@ export const COURSE1_FOUNDATION_CLIP_SCRIPTS = Object.freeze({
 
   flush: {
     kind: 'foundation',
+    // Its words name the suit colours of a printed deck, so it is drawn with the two-colour deck.
+    deck: 'two-color',
     lesson: lessonIdForTopic('stronger-hands'),
     migrated: '2026-12-11',
     spanish: true,
