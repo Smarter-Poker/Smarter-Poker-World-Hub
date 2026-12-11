@@ -69,6 +69,8 @@ import './public-venue-privacy.test.mjs';
 // 2026-12-10 (WH-D1 route audit): the routes the first security review did not reach.
 // Erasing your own account needs fresh proof on both erase routes, not a bearer token alone.
 import './account-erasure-needs-fresh-proof.test.mjs';
+// 2026-12-11 player protection: new-device sign-in notice, Sign Out Everywhere (verified caller only, rate-limited, audited), Where You're Signed In.
+import './player-protection-sign-in-devices.test.mjs';
 // The AI venue routes withhold an unverified home listing's address and phone; search text cannot extend a filter.
 import './ai-venue-routes-withhold-unverified-listing-details.test.mjs';
 // Support mail carries no caller markup; "account ids" placed in a filter are account ids.
