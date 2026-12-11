@@ -245,12 +245,21 @@ function fail(reason) {
   return { ok: false, reason };
 }
 
+const PIO_CARD_RE = /^[2-9TJQKA][cdhs]$/i;
+const PIO_BOARD_COUNTS = Object.freeze({ flop: 3, turn: 4, river: 5 });
+
+function compareActionId(left, right) {
+  const a = String(left ?? '').toLowerCase();
+  const b = String(right ?? '').toLowerCase();
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Best action EV minus the second best, in big blinds (or BB-eq. ICM). */
 function evGap(actions) {
   const evs = actions.map((action) => (
     Number.isFinite(action.chipEvBb) ? action.chipEvBb : action.tournamentUtilityEv
-  )).sort((a, b) => b - a);
-  return evs.length > 1 ? evs[0] - evs[1] : 0;
+  )).filter((value) => Number.isFinite(value)).sort((a, b) => b - a);
+  return evs.length > 1 ? Math.max(0, evs[0] - evs[1]) : 0;
 }
 
 /** Two decimals at most, no trailing zeros: 3.15, 6.8, 80. */
@@ -785,11 +794,34 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
     && Number(/^b(\d+)$/.exec(action.code)?.[1]) !== startStreetBehind(actor))) {
     return fail('solver_effective_all_in_not_actual_stack');
   }
+  const expectedBoardCount = PIO_BOARD_COUNTS[spot.street];
+  if (
+    expectedBoardCount === undefined
+    || !Array.isArray(spot.board)
+    || spot.board.length !== expectedBoardCount
+    || !spot.board.every((card) => typeof card === 'string' && PIO_CARD_RE.test(card))
+    || !Array.isArray(holding)
+    || holding.length !== 2
+    || !holding.every((card) => typeof card === 'string' && PIO_CARD_RE.test(card))
+  ) {
+    return fail('cards_invalid');
+  }
+  const allCardsLower = [...spot.board, ...holding].map((card) => card.toLowerCase());
+  if (new Set(allCardsLower).size !== allCardsLower.length) {
+    return fail('cards_collide');
+  }
+
   const actions = nodeActions(read, startPotBb, cpb);
   if (!actions) return fail('action_unsupported');
   if (new Set(actions.map((action) => action.id)).size !== actions.length) return fail('action_ids_collide');
   const facing = state.to_call_chips > 0;
   if (facing !== actions.some((action) => action.family === 'call')) return fail('node_semantics_inconsistent');
+  if (facing && !actions.every((action) => ['fold', 'call', 'raise', 'all_in'].includes(action.family))) {
+    return fail('node_semantics_inconsistent');
+  }
+  if (!facing && !actions.every((action) => ['check', 'bet', 'all_in'].includes(action.family))) {
+    return fail('node_semantics_inconsistent');
+  }
 
   const heroSeat = spot.heroPosition;
   const villainSeat = spot.villainPosition;
@@ -930,7 +962,7 @@ export function buildPioV31Question(row, holding, { gameId = null, questionId = 
   });
 
   // ---- the player-facing question -----------------------------------------
-  const ranked = [...policy.actions].sort((a, b) => b.frequency - a.frequency || a.id.localeCompare(b.id));
+  const ranked = [...policy.actions].sort((a, b) => b.frequency - a.frequency || compareActionId(a.id, b.id));
   const best = ranked[0];
   const startPots = startPotsByStreet(state);
   const postflop = describePostflop(read, {

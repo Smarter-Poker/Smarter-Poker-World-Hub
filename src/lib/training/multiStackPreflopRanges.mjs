@@ -7,7 +7,7 @@
  *   - `cash_9max_live`: 200 BB Live Casino (5x open + straddle adjustments)
  *   - `mtt_bba`: 30 BB & 50 BB MTT Big Blind Ante
  *
- * Clearly labeled `authored_reference` (honest provenance — never mislabeled as
+ * Clearly labeled `authored_reference` (honest provenance - never mislabeled as
  * a checksummed PioSOLVER binary export). Pure and fail-closed on unsupported
  * formats or stacks.
  */
@@ -88,7 +88,7 @@ export const MULTI_STACK_PROFILES = Object.freeze({
     positionsByScenario: Object.freeze({
       rfi: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB']),
       vs3bet: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN']),
-      bb_defense: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB', 'BB']),
+      bb_defense: Object.freeze(['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO', 'BTN', 'SB']),
     }),
   }),
   mtt_bba_30: Object.freeze({
@@ -126,28 +126,41 @@ export const MULTI_STACK_PROFILES = Object.freeze({
 });
 
 const RANKS = '23456789TJQKA';
+const CANONICAL_HANDS = new Set();
+for (let i = 12; i >= 0; i -= 1) {
+  for (let j = i; j >= 0; j -= 1) {
+    if (i === j) {
+      CANONICAL_HANDS.add(`${RANKS[i]}${RANKS[j]}`);
+    } else {
+      CANONICAL_HANDS.add(`${RANKS[i]}${RANKS[j]}s`);
+      CANONICAL_HANDS.add(`${RANKS[i]}${RANKS[j]}o`);
+    }
+  }
+}
 
 function isSuitedConnectorOrSmallPair(hand) {
-  if (hand.length === 2) return RANKS.indexOf(hand[0]) <= 5; // 22-77
+  if (typeof hand !== 'string' || !CANONICAL_HANDS.has(hand)) return false;
+  if (hand.length === 2) return hand[0] === hand[1] && RANKS.indexOf(hand[0]) <= 5; // 22-77
   if (!hand.endsWith('s')) return false;
   const r1 = RANKS.indexOf(hand[0]);
   const r2 = RANKS.indexOf(hand[1]);
-  return r1 <= 9 && (r1 - r2) <= 2; // JTs down to 54s/64s
+  return r1 > r2 && r1 <= 9 && (r1 - r2) <= 2; // JTs down to 54s/64s
 }
 
 function isOffsuitBroadway(hand) {
-  if (!hand.endsWith('o')) return false;
+  if (typeof hand !== 'string' || !CANONICAL_HANDS.has(hand) || !hand.endsWith('o')) return false;
   const r1 = RANKS.indexOf(hand[0]);
   const r2 = RANKS.indexOf(hand[1]);
-  return r1 >= 9 && r2 >= 8;
+  return r1 > r2 && r1 >= 9 && r2 >= 8;
 }
 
 function isPlayableBbAnteBorderline(hand, position) {
   // Never widen unplayable offsuit trash (72o, 82o, 92o, 32o, etc.)
+  if (typeof hand !== 'string' || !CANONICAL_HANDS.has(hand)) return false;
   if (hand.length === 2) return true;
   const r1 = RANKS.indexOf(hand[0]);
   const r2 = RANKS.indexOf(hand[1]);
-  if (r1 < 0 || r2 < 0) return false;
+  if (r1 < 0 || r2 < 0 || r1 <= r2) return false;
   const isLateOpen = position === 'BTN' || position === 'SB' || position === 'CO';
   if (hand.endsWith('s')) {
     // Suited high cards (Axs, Kxs, Qxs, Jxs) or suited connectors/gappers (gap <= 2, 53s+)
@@ -180,7 +193,6 @@ const NINE_MAX_POSITION_SCALES = Object.freeze({
     CO: { baseKey: 'CO', scale: 1.0 },
     BTN: { baseKey: 'BTN', scale: 1.0 },
     SB: { baseKey: 'SB', scale: 1.0 },
-    BB: { baseKey: 'CO', scale: 0.85 },
   }),
   vs3bet: Object.freeze({
     UTG: { baseKey: 'UTG_vs_3bet', scale: 0.85 },
@@ -203,7 +215,6 @@ const NINE_MAX_POSITION_SCALES = Object.freeze({
     CO: { baseKey: 'vs_CO', scale: 1.0 },
     BTN: { baseKey: 'vs_BTN', scale: 1.0 },
     SB: { baseKey: 'vs_SB', scale: 1.0 },
-    BB: { baseKey: 'vs_BTN', scale: 1.0 },
   }),
 });
 
@@ -214,7 +225,7 @@ const DEEP_FLATTING_IMPLIED_HANDS = new Set(['88', '99', 'TT', 'KJs', 'KTs', 'QJ
 
 function resolveBaselineSpotAndScale(profile, scenario, position) {
   const cleanPos = String(position || '').trim().toUpperCase().replace(/^VS_/, '');
-  if (!cleanPos) return { baseSpot: null, positionScale: 1.0, cleanPos };
+  if (!cleanPos || cleanPos === 'BB') return { baseSpot: null, positionScale: 1.0, cleanPos };
 
   const isNineMax = profile?.gameType === 'cash_9max_live';
   const nineMaxEntry = NINE_MAX_POSITION_SCALES[scenario]?.[cleanPos] || null;
@@ -253,7 +264,9 @@ function resolveBaselineSpotAndScale(profile, scenario, position) {
  * 100 BB baseline and the stack/format profile parameters.
  */
 export function getMultiStackHandFrequencies(profile, scenario, position, hand) {
-  if (!profile) return { raise: 0, call: 0, fold: 1 };
+  if (!profile || typeof hand !== 'string' || !CANONICAL_HANDS.has(hand)) {
+    return { raise: 0, call: 0, fold: 1 };
+  }
   const { baseSpot, positionScale, cleanPos } = resolveBaselineSpotAndScale(profile, scenario, position);
   if (!baseSpot) return { raise: 0, call: 0, fold: 1 };
 
@@ -323,8 +336,13 @@ export function getMultiStackHandFrequencies(profile, scenario, position, hand) 
     }
   }
 
-  const raise = +(active * raiseShare).toFixed(4);
-  const call = +(active - raise).toFixed(4);
-  const fold = +(Math.max(0, 1 - raise - call)).toFixed(4);
-  return { raise, call, fold };
+  const clampedActive = Math.min(1, Math.max(0, +active.toFixed(4)));
+  const raise = scenario === 'rfi'
+    ? clampedActive
+    : Math.min(clampedActive, Math.max(0, +(clampedActive * raiseShare).toFixed(4)));
+  const call = scenario === 'rfi'
+    ? 0
+    : Math.max(0, +(clampedActive - raise).toFixed(4));
+  const fold = Math.max(0, +(1 - raise - call).toFixed(4));
+  return { raise: raise || 0, call: call || 0, fold: fold || 0 };
 }

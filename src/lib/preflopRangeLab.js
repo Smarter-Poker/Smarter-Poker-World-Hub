@@ -8,7 +8,13 @@ export function normalizeRangeAction(action) {
   const normalized = String(action || '').toLowerCase().replace(/[-\s]/g, '_');
   if (normalized.startsWith('raise_small')) return 'raise_small';
   if (normalized.startsWith('raise_big')) return 'raise_big';
-  if (normalized.startsWith('all_in') || normalized.startsWith('allin') || normalized.startsWith('jam')) return 'all_in';
+  if (
+    normalized.startsWith('all_in')
+    || normalized.startsWith('allin')
+    || normalized.startsWith('jam')
+    || normalized.startsWith('push')
+    || normalized.startsWith('shove')
+  ) return 'all_in';
   if (normalized.startsWith('raise') || normalized.startsWith('3bet') || normalized.startsWith('4bet')) return 'raise';
   if (normalized.startsWith('call') || normalized.startsWith('complete')) return 'call';
   if (normalized.startsWith('fold') || normalized.startsWith('check')) return 'fold';
@@ -26,24 +32,30 @@ export function gradeUserGrid(userGrid = {}, solution = {}) {
   const missedHands = [];
   const extraHands = [];
   const wrongActionHands = [];
+  const activeSolution = new Map();
 
-  for (const [hand, correctAction] of Object.entries(solution)) {
-    const userAction = normalizeRangeAction(userGrid[hand]);
+  for (const [hand, correctAction] of Object.entries(solution || {})) {
     const normalizedCorrectAction = normalizeRangeAction(correctAction);
+    if (!normalizedCorrectAction || normalizedCorrectAction === 'fold') continue;
+    activeSolution.set(hand, normalizedCorrectAction);
+    const userAction = normalizeRangeAction(userGrid?.[hand]);
     if (!userAction || userAction === 'fold') missedHands.push(hand);
     else if (userAction !== normalizedCorrectAction) wrongActionHands.push(hand);
     else correctHands += 1;
   }
 
-  for (const [hand, action] of Object.entries(userGrid)) {
+  for (const [hand, action] of Object.entries(userGrid || {})) {
     const userAction = normalizeRangeAction(action);
-    if (!solution[hand] && userAction && userAction !== 'fold') extraHands.push(hand);
+    if (!activeSolution.has(hand) && userAction && userAction !== 'fold') extraHands.push(hand);
   }
 
-  const totalSolutionHands = Object.keys(solution).length;
+  const totalSolutionHands = activeSolution.size;
+  const hasExplicitEntries = Object.keys(solution || {}).length > 0;
   const unionHands = totalSolutionHands + extraHands.length;
   const mistakes = missedHands.length + extraHands.length + wrongActionHands.length;
-  const score = unionHands > 0 ? Math.round((correctHands / unionHands) * 100) : 0;
+  const score = unionHands > 0
+    ? Math.round((correctHands / unionHands) * 100)
+    : (hasExplicitEntries && extraHands.length === 0 ? 100 : 0);
 
   return {
     score: Math.max(0, Math.min(100, score)),

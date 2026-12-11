@@ -304,6 +304,9 @@ export function classifyThreeBetPotTexture(board) {
   const cards = (Array.isArray(board) ? board : String(board || '').match(/(?:10|[AKQJT2-9])[shdc]/gi) || [])
     .slice(0, 3).map(parseBoardCard);
   if (cards.length < 3 || cards.some(card => !card)) return { supported: false, reason: 'flop_required', texture: null };
+  if (new Set(cards.map(card => `${card.rank}${card.suit}`)).size < 3) {
+    return { supported: false, reason: 'duplicate_board_card', texture: null };
+  }
   const ranks = cards.map(card => card.rank).sort((a, b) => b - a);
   const suitCounts = cards.reduce((map, card) => map.set(card.suit, (map.get(card.suit) || 0) + 1), new Map());
   const maxSuit = Math.max(...suitCounts.values());

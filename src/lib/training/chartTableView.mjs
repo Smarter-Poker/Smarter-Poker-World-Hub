@@ -118,7 +118,7 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
 
   const facingRaise = clean(scenario.chartNode) === 'facing_raise';
   const raiseToBb = Number(scenario.raiseToBb);
-  if (facingRaise && !(Number.isFinite(raiseToBb) && raiseToBb > 1)) return null;
+  if (facingRaise && !(Number.isFinite(raiseToBb) && raiseToBb > 1 && raiseToBb < depth)) return null;
   const facingJam = !facingRaise && facesAJam(scenario, optionIds);
   let openerSeat = null;
   if (facingJam || facingRaise) {
@@ -131,10 +131,12 @@ export function deriveChartTable(scenario, { optionIds = [], fallbackTableSize =
 
   const seatsBehind = order.slice(heroIndex + 1);
   const foldedSeats = order.filter((seat, index) => index < heroIndex && seat !== openerSeat);
+  const explicitAnte = Number(scenario.ante);
+  const hasPositiveAnte = Number.isFinite(explicitAnte) && explicitAnte > 0;
   const tournament = scenario.anteIncluded === true
-    || Number(scenario.ante) > 0
-    || /^tournament/i.test(clean(scenario.chartGameType));
-  const anteBb = tournament ? (Number(scenario.ante) > 0 ? Number(scenario.ante) : 1) : 0;
+    || hasPositiveAnte
+    || (scenario.anteIncluded !== false && /^tournament/i.test(clean(scenario.chartGameType)));
+  const anteBb = tournament ? (hasPositiveAnte ? explicitAnte : 1) : 0;
   const posted = (seat) => (seat === 'SB' ? 0.5 : seat === 'BB' ? 1 : 0);
   // The blinds are always in. A jammer's whole stack is in (a raiser's raise),
   // and the blind he posted is part of it.
@@ -200,7 +202,7 @@ export function chartOptionPresentation(table, option, formatAmount) {
   const blind = table.heroSeat === 'BB' ? 1 : table.heroSeat === 'SB' ? 0.5 : 0;
   // The BB ante is dead money. It reduces the chips available to call,
   // while only the posted live blind counts toward matching the shove.
-  const remaining = Math.max(0, table.equalStackBb - blind - (table.heroSeat === 'BB' ? table.anteBb : 0));
+  const remaining = Math.max(0, round1(table.equalStackBb - blind - (table.heroSeat === 'BB' ? table.anteBb : 0)));
   const fields = typeof option === 'object' ? option : { id: option };
   if (id === 'fold') return { ...fields, text: 'Fold' };
   if (id === 'call' && table.chartNode === 'facing_jam') {
