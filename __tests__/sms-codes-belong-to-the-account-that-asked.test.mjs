@@ -17,7 +17,7 @@ import { loadSmsStack, loadModule, response, fakeSupabase, strictLimiter } from 
 
 const ALICE = '11111111-1111-4111-8111-111111111111';
 const BOB = '22222222-2222-4222-8222-222222222222';
-const PHONE = '+15551234567';
+const PHONE = '+13125551234';
 
 function sharedTables() {
     return {
@@ -46,7 +46,7 @@ async function phoneRoutes() {
     const common = {
         ...stack.shared,
         supabaseServerClient: { createClient: () => new Proxy({}, { get: (_t, prop) => dbs[current][prop] }) },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: {}, durableCallerKey: () => 'a:unit-caller' },
         apiErrorHandler: { reportApiError() {} },
         mfaSmsCode: stack.mfaSmsCode,
         mfaGate: stack.mfaGate,

@@ -12,8 +12,8 @@ import { loadSmsStack, loadModule, response, fakeSupabase, strictLimiter } from 
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const EMAIL = 'player@example.invalid';
-const OLD = '+15551230001';
-const NEW = '+15559990002';
+const OLD = '+13125550001';
+const NEW = '+13125550002';
 
 function world({ phone = OLD, verified = true, factor = { enabled: true, secret: `sms:${OLD}` }, failures = {} } = {}) {
     return fakeSupabase({
@@ -37,7 +37,7 @@ async function routes(db) {
         ...stack.shared,
         supabaseServerClient: { createClient: () => db },
         serverAuth: { getServerUserWithFallback: async () => ({ user: { id: USER, email: EMAIL }, error: null }) },
-        apiRateLimit: { applyRateLimit: () => true, LIMITS: {} },
+        apiRateLimit: { applyRateLimit: () => true, LIMITS: {}, durableCallerKey: () => 'a:unit-caller' },
         apiErrorHandler: { reportApiError() {} },
         mfaSmsCode: stack.mfaSmsCode,
         mfaGate: stack.mfaGate,
