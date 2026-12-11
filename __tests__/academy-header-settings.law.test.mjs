@@ -321,7 +321,8 @@ test('the panel is keyboard and screen reader ready and fits a 375px drawer', as
   const section = root.root.find((node) => node.type === 'section');
   assert.equal(section.props['aria-labelledby'], 'sp-academy-header-settings-title');
   const groups = root.root.findAll((node) => node.props.role === 'group');
-  assert.equal(groups.length, 2);
+  // Course Language, Course and Text Size.
+  assert.equal(groups.length, 3);
   for (const group of groups) {
     const label = root.root.find((node) => node.props.id === group.props['aria-labelledby']);
     assert.ok(label.children.join('').length > 0, 'every group is named');
@@ -329,18 +330,21 @@ test('the panel is keyboard and screen reader ready and fits a 375px drawer', as
     assert.match(group.props.style.gridTemplateColumns, /minmax\(0, 1fr\)/, 'the choices share the drawer width and never overflow');
   }
   const buttons = root.root.findAll((node) => node.type === 'button');
-  assert.equal(buttons.length, 4);
+  assert.equal(buttons.length, 7);
   for (const button of buttons) {
     assert.equal(button.props.type, 'button', 'a native button: Tab reaches it, Enter and Space press it');
     assert.equal(typeof button.props['aria-pressed'], 'boolean');
     assert.ok(button.props.style.minHeight >= 44, '44px touch target');
     assert.equal(button.props.style.minWidth, 0);
   }
-  assert.deepEqual(buttons.filter((button) => button.props.lang).map((button) => [button.props.lang, button.children.join('')]),
+  const languageButtons = buttons.filter((button) => button.parent?.props?.['data-academy-setting'] === 'sp-academy-course-language');
+  assert.deepEqual(languageButtons.map((button) => [button.props.lang, button.children.join('')]),
     [['en', 'English'], ['es', 'Español']]);
   assert.deepEqual(pressed(root.root, 'sp-academy-course'), ['course-2']);
   // Two columns of at least 44px plus padding fit the narrowest supported phone drawer.
   assert.ok(2 * 140 + 8 + 32 <= 375);
+  // Text Size has three columns: "Extra Large" at 15px fits a 100px column.
+  assert.ok(3 * 100 + 2 * 8 + 32 <= 375);
 });
 
 // ───────────────────────────────────────────── the shared header menu

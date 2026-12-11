@@ -610,48 +610,75 @@ const hasCardText = (text) => /(?:10|[2-9TJQKA])[♠♥♦♣]/.test(String(text
  * reading order. Practice and check pages read the question and the options,
  * never the answer, explanation or retry example.
  */
-export function narrationTextForPage(page, { lang = 'en' } = {}) {
-  if (!page || typeof page !== 'object') return '';
+export function narrationTextForPage(page, options = {}) {
+  return narrationPartsForPage(page, options).text;
+}
+
+/**
+ * The same narration with where each piece came from, for the reader's
+ * read-along highlight (readAlong.mjs). `parts` are the pieces in spoken
+ * order with their character range in `text`; `field` names the page text
+ * the piece reads aloud ('title', 'copy', 'block-<n>', 'prompt', 'options'),
+ * or null for spoken descriptions of figures (cards, chips, seats, math).
+ * `text` is exactly narrationTextForPage(page): the recordings are addressed
+ * by its hash, so it must never change shape here.
+ */
+export function narrationPartsForPage(page, { lang = 'en' } = {}) {
+  if (!page || typeof page !== 'object') return { text: '', parts: [] };
   const language = langOf(lang);
   const ui = academyUi(language);
   const p = PHRASES[language];
   const parts = [];
-  const say = (text) => { const spoken = speakable(text, language); if (spoken) parts.push(sentence(spoken)); };
+  const add = (text, field = null) => parts.push({ text, field });
+  const say = (text, field = null) => { const spoken = speakable(text, language); if (spoken) add(sentence(spoken), field); };
+  const finish = () => {
+    const joined = parts.map((part) => part.text).join(' ');
+    const text = capitalizeSentences(joined);
+    let offset = 0;
+    const ranges = parts.map((part) => {
+      const range = { field: part.field, start: offset, end: offset + part.text.length };
+      offset = range.end + 1;
+      return range;
+    });
+    // Capitalizing never changes a length in practice; if it ever did, the
+    // ranges would be wrong, so none are given and nothing is highlighted.
+    return { text, parts: text.length === joined.length ? ranges : [] };
+  };
 
   if (page.kind === 'practice' || page.kind === 'check') {
     const question = page.question || {};
     const prompt = question.prompt || page.title;
-    say(prompt);
+    say(prompt, 'prompt');
     const cards = question.cards || page.cards;
-    if (Array.isArray(cards) && cards.length && !hasCardText(prompt)) parts.push(sentence(p.cardsShown + ' ' + cardList(cards, language)));
+    if (Array.isArray(cards) && cards.length && !hasCardText(prompt)) add(sentence(p.cardsShown + ' ' + cardList(cards, language)));
     const options = (question.options || []).map((option) => speakable(typeof option === 'string' ? option : option?.label, language));
     const choices = joinChoices(options, language);
-    if (choices) parts.push(p.chooseOne + ' ' + choices);
-    return capitalizeSentences(parts.join(' '));
+    if (choices) add(p.chooseOne + ' ' + choices, 'options');
+    return finish();
   }
 
-  say(page.title);
-  say(page.copy);
-  for (const block of page.blocks || []) say(block?.text);
+  say(page.title, 'title');
+  say(page.copy, 'copy');
+  (page.blocks || []).forEach((block, index) => say(block?.text, 'block-' + index));
   for (const example of page.examples || []) {
     say(example.label);
     const cards = cardList(example.cards, language);
-    if (cards) parts.push(sentence(cards));
+    if (cards) add(sentence(cards));
     say(example.note);
   }
   if (Array.isArray(page.cards) && page.cards.length) {
-    parts.push(sentence(ui.cardsShown + ': ' + cardList(page.cards, language)));
+    add(sentence(ui.cardsShown + ': ' + cardList(page.cards, language)));
   } else if (page.cards && typeof page.cards === 'object') {
     for (const [label, cards] of [[ui.yourCards, page.cards.hero], [ui.sharedCards, page.cards.board], [ui.opponentCards, page.cards.villain]]) {
       const list = cardList(cards, language);
-      if (list) parts.push(sentence(label + ': ' + list));
+      if (list) add(sentence(label + ': ' + list));
     }
     say(page.cards.caption);
   }
   for (const chip of page.chips || []) {
     const label = chip.label ? speakable(chip.label, language).replace(/[\s,;:.]+$/, '') : '';
     const amount = chip.count == null ? ui.chipDenomination(chip.denomination) : ui.chipCount(chip.count, chip.denomination);
-    parts.push(sentence([label, speakable(amount, language)].filter(Boolean).join(', ')));
+    add(sentence([label, speakable(amount, language)].filter(Boolean).join(', ')));
   }
   if (Array.isArray(page.situation)) {
     for (const row of page.situation) say(Array.isArray(row) ? row.filter(Boolean).join(': ') : row);
@@ -670,5 +697,5 @@ export function narrationTextForPage(page, { lang = 'en' } = {}) {
   if (page.mathBox) {
     for (const key of ['formula', 'inputs', 'result', 'ruleOf4And2']) say(page.mathBox[key]);
   }
-  return capitalizeSentences(parts.join(' '));
+  return finish();
 }

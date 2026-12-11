@@ -6,16 +6,19 @@ import { syncAcademyExtendedState } from '../../../lib/academy/studyNotesSync';
 import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import {
   ACADEMY_COURSES,
+  ACADEMY_TEXT_SIZE_CHOICES,
   academyHeaderSettingsCopy,
   courseSwitchHref,
   normalizeActiveCourse,
+  normalizeFontSize,
   resolveActiveCourse,
 } from '../../../lib/academy/academyHeaderSettings.mjs';
 
 /**
  * Poker Academy settings inside the shared global header menu (the
  * hamburger drawer), shown only on Academy pages: the course language
- * (English / Español) and the course (Course 1 / Course 2).
+ * (English / Español), the course (Course 1 / Course 2) and the lesson Text
+ * Size (Standard / Large / Extra Large, the reader's saved `fontSize`).
  *
  * Both read and write the saved Academy preferences, the same store the
  * reader header's language toggle and the lesson text use, so every control
@@ -63,7 +66,8 @@ const FALLBACK_COLORS = Object.freeze({
 });
 
 /** Presentational panel: rendered on its own by the render tests. */
-export function AcademyHeaderSettingsPanel({ lang = 'en', course = 'course-1', onLangChange, onCourseChange, colors = FALLBACK_COLORS }) {
+export function AcademyHeaderSettingsPanel({ lang = 'en', course = 'course-1', textSize = 'md', onLangChange, onCourseChange, onTextSizeChange,
+  colors = FALLBACK_COLORS }) {
   const copy = academyHeaderSettingsCopy(lang);
   return (
     <section aria-labelledby="sp-academy-header-settings-title" data-academy-header-settings="" data-academy-course-lang={lang}
@@ -83,6 +87,9 @@ export function AcademyHeaderSettingsPanel({ lang = 'en', course = 'course-1', o
       <SegmentGroup id="sp-academy-course" label={copy.course} colors={colors}
         value={course} onSelect={(value) => onCourseChange?.(value)}
         choices={ACADEMY_COURSES.map((item) => ({ value: item.id, label: copy.courseName(item.number) }))} />
+      <SegmentGroup id="sp-academy-text-size" label={copy.textSize} hint={copy.textSizeHint} colors={colors}
+        value={textSize} onSelect={(value) => onTextSizeChange?.(value)}
+        choices={ACADEMY_TEXT_SIZE_CHOICES.map((value) => ({ value, lang: 'en', label: copy.textSizes[value] }))} />
     </section>
   );
 }
@@ -101,8 +108,14 @@ export default function AcademyHeaderSettings({ colors }) {
     const href = courseSwitchHref(asPath, next);
     if (href && typeof router?.push === 'function') router.push(href);
   }, [asPath, router, updatePrefs]);
+  const chooseTextSize = useCallback((value) => {
+    const next = normalizeFontSize(value);
+    if (!next) return;
+    const nextPrefs = updatePrefs({ fontSize: next });
+    syncAcademyExtendedState({ prefs: nextPrefs }, { authedFetchFn: authedFetch, getAccessTokenFn: getAccessToken });
+  }, [updatePrefs]);
   return (
-    <AcademyHeaderSettingsPanel lang={lang} course={course} colors={colors || FALLBACK_COLORS}
-      onLangChange={setLang} onCourseChange={chooseCourse} />
+    <AcademyHeaderSettingsPanel lang={lang} course={course} textSize={prefs.fontSize} colors={colors || FALLBACK_COLORS}
+      onLangChange={setLang} onCourseChange={chooseCourse} onTextSizeChange={chooseTextSize} />
   );
 }

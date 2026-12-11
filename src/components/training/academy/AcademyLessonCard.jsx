@@ -16,6 +16,7 @@ export default function AcademyLessonCard({
   highlighted,
   lang,
   dimmed,
+  context,
 }) {
   const [prefs] = useAcademyPrefs();
   const resolvedDeckStyle =
@@ -37,7 +38,7 @@ export default function AcademyLessonCard({
 
   return (
     <span ref={root} role="img" className={styles.card}
-      aria-label={`${cardAccessibleName(value, suit, cardLang)}${highlighted ? (cardLang === 'es' ? ', resaltada' : ', highlighted') : ''}`}
+      aria-label={`${cardAccessibleName(value, suit, cardLang)}${highlighted ? (cardLang === 'es' ? ', resaltada' : ', highlighted') : ''}${context ? ', ' + context : ''}`}
       data-suit={suit} data-palette={resolvedDeckStyle}
       onLoadCapture={event => { if (event.target.tagName === 'IMG') setLoadedFace(face); }}
       onErrorCapture={() => setLoadedFace('')}
