@@ -302,62 +302,68 @@ try {
             return res.status(200).json({ success: true, marked: 0 });
           }
 
-          const { data: notifications, error: notifError } = await getSupabase()
-            .from('page_notifications')
-            .select('id')
-            .or(orConditions)
-            .order('created_at', { ascending: false })
-            .limit(100);
+          // Paginate up to 10 batches (1,000 rows) so users with >100 unread page
+          // notifications clear completely in a single Mark All Read.
+          const MAX_BATCHES = 10;
+          const BATCH_SIZE = 100;
+          let totalMarked = 0;
+          for (let page = 0; page < MAX_BATCHES; page += 1) {
+            const { data: notifications, error: notifError } = await getSupabase()
+              .from('page_notifications')
+              .select('id')
+              .or(orConditions)
+              .order('created_at', { ascending: false })
+              .range(page * BATCH_SIZE, page * BATCH_SIZE + BATCH_SIZE - 1);
 
-          if (notifError) {
-            console.warn('Error fetching notifications:', notifError);
-            return res.status(500).json({ success: false, error: notifError.message });
+            if (notifError) {
+              console.warn('Error fetching notifications:', notifError);
+              return res.status(500).json({ success: false, error: notifError.message });
+            }
+
+            if (!notifications || notifications.length === 0) break;
+
+            const allNotifIds = notifications.map((n) => n.id);
+
+            const { data: existingReads, error: existingError } = await getSupabase()
+              .from('notification_reads')
+              .select('notification_id')
+              .eq('user_id', user_id)
+              // in-list: bounded by the BATCH_SIZE (100) page read above
+              .in('notification_id', allNotifIds)
+              .limit(BATCH_SIZE);
+
+            if (existingError) {
+              console.warn('Error fetching existing reads:', existingError);
+              return res.status(500).json({ success: false, error: existingError.message });
+            }
+
+            const alreadyRead = new Set((existingReads || []).map((r) => r.notification_id));
+            const unreadIds = allNotifIds.filter((id) => !alreadyRead.has(id));
+
+            if (unreadIds.length > 0) {
+              const nowIso = new Date().toISOString();
+              const inserts = unreadIds.map((notification_id) => ({
+                notification_id,
+                user_id,
+                read_at: nowIso,
+              }));
+
+              const { error: insertError } = await getSupabase()
+                .from('notification_reads')
+                .insert(inserts);
+
+              if (insertError) {
+                console.warn('Error marking all read:', insertError);
+                return res.status(500).json({ success: false, error: insertError.message });
+              }
+              totalMarked += unreadIds.length;
+            }
+
+            if (notifications.length < BATCH_SIZE) break;
           }
 
-          if (!notifications || notifications.length === 0) {
-            return res.status(200).json({ success: true, marked: 0 });
-          }
-
-          // Get already-read notification IDs
-          const allNotifIds = notifications.map((n) => n.id);
-
-          const { data: existingReads, error: existingError } = await getSupabase()
-            .from('notification_reads')
-            .select('notification_id')
-            .eq('user_id', user_id)
-            // in-list: bounded by the .limit(100) notification read above
-            .in('notification_id', allNotifIds)
-            .limit(100);
-
-          if (existingError) {
-            console.warn('Error fetching existing reads:', existingError);
-            return res.status(500).json({ success: false, error: existingError.message });
-          }
-
-          const alreadyRead = new Set((existingReads || []).map((r) => r.notification_id));
-          const unreadIds = allNotifIds.filter((id) => !alreadyRead.has(id))
-            .slice(0, 100);
-
-          if (unreadIds.length === 0) {
-            return res.status(200).json({ success: true, marked: 0 });
-          }
-
-          const inserts = unreadIds.map((notification_id) => ({
-            notification_id,
-            user_id,
-            read_at: new Date().toISOString(),
-          }));
-
-          const { error: insertError } = await getSupabase()
-            .from('notification_reads')
-            .insert(inserts);
-
-          if (insertError) {
-            console.warn('Error marking all read:', insertError);
-            return res.status(500).json({ success: false, error: insertError.message });
-          }
-
-          return res.status(200).json({ success: true, marked: unreadIds.length });
+          res.setHeader('Cache-Control', 'private, no-store');
+          return res.status(200).json({ success: true, marked: totalMarked });
         }
 
         // Mark single notification as read

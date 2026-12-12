@@ -167,3 +167,23 @@ test('24h hardening: cross-surface smarter_poker_notif_prefs_sync and UniversalH
     assert.match(read('pages/hub/social-media/index.js'), /smarter_poker_notif_prefs_sync/);
     assert.match(read('src/components/ui/UniversalHeader.js'), /action === 'mark_all_read'/);
 });
+
+test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Muted manager', () => {
+    const pokerNotifs = read('pages/api/poker/notifications.js');
+    assert.match(pokerNotifs, /MAX_BATCHES = 10/);
+    assert.match(pokerNotifs, /Cache-Control', 'private, no-store'/);
+
+    const feed = read('src/components/notifications/HubNotificationsFeed.jsx');
+    assert.match(feed, /setTimeout\(\(\) => setUndoMute\(null\), 8000\)/);
+
+    const bell = read('src/components/club-arena/NotificationBell.js');
+    assert.match(bell, /setTimeout\(\(\) => setMuteNotice\(null\), 8000\)/);
+    assert.match(bell, /data-testid="bell-muted-manager-trigger"/);
+    assert.match(bell, /data-testid="bell-muted-manager-panel"/);
+
+    const social = read('pages/hub/social-media/index.js');
+    assert.match(social, /setTimeout\(\(\) => setNotifUndoMute\(null\), 8000\)/);
+    assert.match(social, /data-testid="social-muted-manager-trigger"/);
+    assert.match(social, /data-testid="social-muted-manager-panel"/);
+    assert.match(social, /if \(cancelled\) return;[\s\S]*?setNotifications/);
+});
