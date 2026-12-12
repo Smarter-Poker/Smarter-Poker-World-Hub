@@ -27,5 +27,5 @@ CREATE INDEX IF NOT EXISTS idx_trivia_scores_daily_play_date
 
 ALTER TABLE public.trivia_user_study_srs ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.trivia_user_study_srs FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.trivia_user_study_srs FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.trivia_user_study_srs TO service_role;

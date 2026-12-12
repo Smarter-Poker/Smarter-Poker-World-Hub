@@ -1354,7 +1354,7 @@
     },
     {
       "path": "supabase/migrations/20261212054443_trivia_wave_i_study_srs_table_and_indexes.sql",
-      "sha256": "4f7e1cd740feb471457291880278d12833f6a6d20a94069f36d998933dd3bf17",
+      "sha256": "5afdc27fee78961b0a547d0d95c5cf56a54494957fb5d2f39b79da994fbff920",
       "installedVersion": "20261212054443",
       "installedName": "trivia_wave_i_study_srs_table_and_indexes"
     }

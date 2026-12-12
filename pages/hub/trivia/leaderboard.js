@@ -875,7 +875,7 @@ export default function TriviaLeaderboard() {
                                                             setPeriod('today');
                                                         }}
                                                     >
-                                                        Today&apos;s Daily
+                                                        {"Today's Daily"}
                                                     </button>
                                                     {TRIVIA_PERIOD_FILTERS.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validPeriod === option.id} onClick={() => setPeriod(option.id)}>{option.label}</button>)}
                                                 </div>
