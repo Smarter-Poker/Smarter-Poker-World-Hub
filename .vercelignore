@@ -274,6 +274,10 @@ _legacy_sql/
 /scratch-*.js
 !/scratch-create-support.js
 /test-cardplayer-*.py
+# Standalone video transcode workers deployed separately (systemd/launchd);
+# nothing in build:vercel or the Next.js runtime reads them.
+/scripts/yt-transcode-worker/
+/scripts/transcode-worker/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
