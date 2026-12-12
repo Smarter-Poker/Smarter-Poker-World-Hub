@@ -80,6 +80,20 @@ function getSupabase() {
             storageKey: 'smarter-poker-auth',
          },
       });
+      // Keep the Realtime WebSocket authenticated on initial session and every
+      // token refresh so RLS-protected subscriptions (e.g. public.notifications)
+      // never silently drop events as anon.
+      if (typeof window !== 'undefined' && typeof _supabase.auth?.onAuthStateChange === 'function') {
+         try {
+            _supabase.auth.onAuthStateChange((_event: string, session: { access_token?: string } | null) => {
+               if (session?.access_token && typeof _supabase.realtime?.setAuth === 'function') {
+                  _supabase.realtime.setAuth(session.access_token);
+               }
+            });
+         } catch (_) {
+            /* ignore in restricted browser environments */
+         }
+      }
    }
    return _supabase;
 }

@@ -44,12 +44,12 @@ test('1. Supabase Storage uploads set immutable 31536000 or mutable 86400 cacheC
   let capturedOpts = null;
   const mockSupabase = {
     storage: {
-      from: () => ({
+      from: (bucket) => ({
         upload: async (_path, _blob, opts) => {
           capturedOpts = opts;
           return { error: null };
         },
-        getPublicUrl: (path) => ({ data: { publicUrl: `https://example.invalid/${path}` } }),
+        getPublicUrl: (path) => ({ data: { publicUrl: `https://example.invalid/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },
   };

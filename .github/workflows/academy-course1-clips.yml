@@ -37,6 +37,8 @@ on:
       - 'scripts/academy-video/course1ClipChecks.mjs'
       - 'scripts/academy-video/course1ClipTimeline.mjs'
       - 'scripts/academy-video/renderCourse1Clips.mjs'
+      - 'scripts/academy-video/clipPalette.mjs'
+      - 'scripts/academy-video/clipOnScreenText.mjs'
       - 'scripts/academy-video/narrateCourse1Clips.py'
       - '.github/workflows/academy-course1-clips.yml'
   workflow_dispatch:
@@ -161,6 +163,8 @@ jobs:
           node --test
           __tests__/academy-course1-clips.test.mjs
           __tests__/academy-clip-frame-check.test.mjs
+          __tests__/academy-clip-palette.law.test.mjs
+          __tests__/academy-clip-title-case.law.test.mjs
           __tests__/academy-video-matches-page.law.test.mjs
           __tests__/academy-clips-teach-before-they-use.law.test.mjs
           __tests__/training-poker-academy.law.test.mjs

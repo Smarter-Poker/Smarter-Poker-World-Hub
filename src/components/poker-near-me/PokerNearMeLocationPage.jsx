@@ -260,7 +260,10 @@ export default function PokerNearMeLocationPage({
         if (error?.name !== 'AbortError') console.warn('[PokerNearMeLocationPage] Cash game feed unavailable:', error?.message || error);
       });
     load();
-    const timer = setInterval(load, 15 * 60 * 1000);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      load();
+    }, 15 * 60 * 1000);
     return () => {
       active = false;
       controller.abort();

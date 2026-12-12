@@ -30,6 +30,9 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import crypto from 'crypto';
+import { waitUntil } from '@vercel/functions';
+import { bearerToken } from '../../../src/lib/security/signInDevice.mjs';
+import { recordSignInDevice } from '../../../src/lib/security/recordSignInDevice.mjs';
 
 // Admin client (service-role) — module-scoped, created once
 let _adminClient = null;
@@ -88,6 +91,17 @@ export default async function handler(req, res) {
       console.error('[commander-sso] Failed to store SSO token:', insertError);
       return res.status(500).json({ error: 'Failed to create SSO token' });
     }
+
+    // The bridge opens a new Club Commander session for this browser: record
+    // it like any sign-in (2026-12-11). Only a browser that already carries
+    // the hub's device cookie is recorded (mint: false): the Commander login
+    // page calls this cross-origin and the bridge probe calls it from a
+    // script, and neither can keep a cookie, so minting one here would make
+    // every call look like a new device. The record is one RPC; any notice
+    // runs after the response.
+    await recordSignInDevice(admin, {
+      req, res, userId: user.id, token: bearerToken(req), isSignIn: true, defer: waitUntil, mint: false,
+    });
 
     // Return the Commander SSO URL with the raw (unhashed) token in the query string
     const commanderOrigin = process.env.NEXT_PUBLIC_COMMANDER_URL || 'https://commander.smarter.poker';

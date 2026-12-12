@@ -3,6 +3,11 @@ import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { computeCheckinStreak } from '../../../../src/lib/poker-near-me/checkinBadges.mjs';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
+// 2026-12-11 (security lane X3): this table holds the caller's own rows and its
+// row policy allows the command below (pg_policies read 2026-12-11), so it is
+// queried with the caller's token, not the service role.
+
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -55,7 +60,7 @@ export default async function handler(req, res) {
             return res.status(403).json({ success: false, error: 'A check-in streak is only visible to its owner' });
         }
 
-        const { data: checkins, error } = await getSupabase()
+        const { data: checkins, error } = await callerSupabase(req)
             .from('venue_checkins')
             .select('created_at')
             .eq('user_id', authUser.id)

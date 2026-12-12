@@ -133,6 +133,7 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
       getServerUser: async () => user,
       verifySupabaseJwt: async () => null,
     },
+    'src/lib/auth-middleware': { requireAuth: async () => user, optionalAuth: async () => user },
     'src/lib/server/callerSupabase': {
       callerSupabase: (req) => { tokens.push(req?.headers?.authorization); return caller; },
       bearerTokenFrom: () => TOKEN,
@@ -180,6 +181,11 @@ const CASES = [
   ['pages/api/training/leak-review-queue.js', { method: 'GET' }, ['training_answers']],
   ['pages/api/training/recommendations.js', { method: 'GET' }, ['training_sessions']],
   ['pages/api/training/coaching-summary.js', { method: 'POST', body: { sessionId: SESSION } }, ['training_sessions']],
+  // 2026-12-11 (security lane X3), policies read the same day.
+  ['pages/api/poker/checkins/streak.js', { method: 'GET' }, ['venue_checkins']],
+  ['pages/api/video/transcode-status.js', { method: 'GET', query: { postId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' } }, ['social_posts']],
+  ['pages/api/live/heartbeat.js', { method: 'POST', body: { stream_id: SESSION } }, ['live_streams']],
+  ['pages/api/live/leave-stream.js', { method: 'POST', body: { stream_id: SESSION } }, ['live_viewers']],
 ];
 
 for (const [route, request, tables] of CASES) {
