@@ -18,11 +18,9 @@ import { FIRST_TABLE_HOME, firstTableLessonHref } from '../../../../src/lib/acad
 import { useRouter } from 'next/router';
 import styles from '../../../../src/components/training/academy/AcademyActivities.module.css';
 import AcademyShellHeader from '../../../../src/components/training/academy/AcademyShellHeader';
-import AcademySpotReport from '../../../../src/components/training/academy/AcademySpotReport';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../src/components/transitions/PageTransition';
 import { authedFetch, getAccessToken } from '../../../../src/lib/authUtils';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
 import { useClubArenaTableTheme } from '../../../../src/lib/academy/useClubArenaTableTheme';
@@ -42,6 +40,15 @@ const CheatSheetDrawer = dynamic(
   () => import('../../../../src/components/training/academy/CheatSheetDrawer'),
   { ssr: false }
 );
+const AcademySpotReport = dynamic(
+  () => import('../../../../src/components/training/academy/AcademySpotReport'),
+  { ssr: false }
+);
+
+// The static page wrapper matches PageTransition disableInitialAnimation
+// without shipping unused framer-motion JS in the Felt Lab bundle.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
+
 const LingoEncyclopediaModal = dynamic(
   () => import('../../../../src/components/training/academy/LingoEncyclopediaModal'),
   { ssr: false }
@@ -98,7 +105,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
   }, [loadMastery]);
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title="The Felt Lab: Free 6-Max Practice Table"
         description="Play Free 6-Max Texas Holdem Hands In Smarter.Poker Felt Lab: Step-By-Step Coaching Overlays, 4 AI Archetypes, 6 Skill Tiers & 5 Practice Packs."
@@ -239,7 +246,7 @@ export default function FeltLabPage({ feltLabJsonLd = [], feltLabOgImage = '/car
       {lingoOpen && (
         <LingoEncyclopediaModal isOpen={lingoOpen} onClose={() => setLingoOpen(false)} />
       )}
-    </PageTransition>
+    </div>
   );
 }
 

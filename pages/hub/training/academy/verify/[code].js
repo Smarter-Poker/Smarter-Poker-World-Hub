@@ -38,7 +38,6 @@ import AcademyShellHeader from '../../../../../src/components/training/academy/A
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../../../src/components/ui/UniversalHeader';
 import HubPageShell from '../../../../../src/components/ui/HubPageShell';
-import PageTransition from '../../../../../src/components/transitions/PageTransition';
 import { authedFetch } from '../../../../../src/lib/authUtils.js';
 import { loadCertificateDetails } from '../../../../../src/lib/academy/certificateDetails.server.mjs';
 import { copyAcademyText, shareOrCopy } from '../../../../../src/lib/academy/shareUtils';
@@ -46,6 +45,9 @@ import { certificateAchievementLine } from '../../../../../src/lib/academy/certi
 import GraduationCertificateCard from '../../../../../src/components/training/academy/GraduationCertificateCard';
 
 const CODE_RE = /^SP-Z2H-\d{4}-[A-F0-9]{6}$/i;
+// The static page wrapper matches PageTransition disableInitialAnimation
+// without shipping unused framer-motion JS in the verification bundle.
+const STATIC_PAGE_STYLE = { width: '100%', minHeight: '100dvh' };
 
 export async function getServerSideProps(context) {
   const rawCode = typeof context.params?.code === 'string' ? context.params.code.trim().toUpperCase() : '';
@@ -258,7 +260,7 @@ export default function VerifyAcademyCertificatePage({
   }
 
   return (
-    <PageTransition disableInitialAnimation>
+    <div style={STATIC_PAGE_STYLE}>
       <SEOHead
         title={`Verify Certificate ${code || ''} - Smarter.Poker Zero-To-Hero Academy`}
         description="Official Verification Page For Smarter.Poker Zero-To-Hero Poker Academy Graduate Certificates."
@@ -573,6 +575,6 @@ export default function VerifyAcademyCertificatePage({
           </section>
         </main>
       </HubPageShell>
-    </PageTransition>
+    </div>
   );
 }

@@ -84,14 +84,27 @@ const appChunks = new Set(Array.isArray(pages['/_app']) ? pages['/_app'] : []);
 // #3937 (above) adds about 2.7 KB to this page, so with both the page is
 // about 309 KB. The ceiling is lowered from 360 KB to 314 KB, that size plus
 // about 4 KB, so the saving cannot be spent without this check failing.
+// 2026-12-12 (Wave 3, W3-A): replaced unused `PageTransition disableInitialAnimation`
+// (which statically bundled ~117.5 KB of framer-motion while rendering an
+// ordinary static div, matching the pattern already used on [phaseId]/[courseId].js)
+// across academy/index.js, felt-lab.js, duel/[code].js, exam/[examId].js, and
+// verify/[code].js; also deferred InlineLingoHighlighter on exam/[examId].js
+// and AcademySpotReport on felt-lab.js. Measured raw page-only JS in
+// `npm run build:vercel`:
+//   /hub/training/academy: 416.0 -> 298.7 KB (ceiling 420 -> 312 KB)
+//   /hub/poker-academy:    416.1 -> 298.8 KB (ceiling 420 -> 312 KB)
+//   /hub/training/academy/felt-lab:      259.2 -> 141.1 KB (ceiling 260 -> 155 KB)
+//   /hub/training/academy/duel/[code]:   190.2 ->  72.0 KB (ceiling 210 ->  86 KB)
+//   /hub/training/academy/exam/[examId]: 324.0 -> 200.7 KB (ceiling 324 -> 215 KB)
+//   /hub/training/academy/verify/[code]: 290.5 -> 172.3 KB (ceiling 291 -> 185 KB)
 const ROUTE_BUDGETS_KB = [
-  { route: '/hub/training/academy', maxPageOnlyKb: 420 },
+  { route: '/hub/training/academy', maxPageOnlyKb: 312 },
   { route: '/hub/training/academy/[phaseId]/[courseId]', maxPageOnlyKb: 314 },
-  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 260 },
-  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 210 },
-  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 324 },
-  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 291 },
-  { route: '/hub/poker-academy', maxPageOnlyKb: 420 },
+  { route: '/hub/training/academy/felt-lab', maxPageOnlyKb: 155 },
+  { route: '/hub/training/academy/duel/[code]', maxPageOnlyKb: 86 },
+  { route: '/hub/training/academy/exam/[examId]', maxPageOnlyKb: 215 },
+  { route: '/hub/training/academy/verify/[code]', maxPageOnlyKb: 185 },
+  { route: '/hub/poker-academy', maxPageOnlyKb: 312 },
   { route: '/admin/academy-analytics', maxPageOnlyKb: 60 },
 ];
 
