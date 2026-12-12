@@ -35,27 +35,43 @@ function normalizeUserKey(userId) {
 
 function sanitizeStudyItem(item) {
     if (!item || typeof item !== 'object') return null;
-    const id = String(item.question_id || item.questionId || item.id || '').trim();
+    const id = String(item.questionId || item.question_id || item.id || '').trim();
     const question = String(item.question || '').trim();
     const options = Array.isArray(item.options) ? item.options.map((o) => String(o ?? '')).slice(0, 4) : [];
-    const correctIndex = Number.isInteger(item.correct_index)
-        ? item.correct_index
-        : Number.isInteger(item.correctIndex)
-            ? item.correctIndex
+    const correctIndex = Number.isInteger(item.correctIndex)
+        ? item.correctIndex
+        : Number.isInteger(item.correct_index)
+            ? item.correct_index
             : -1;
     if (!id || !question || options.length < 2 || correctIndex < 0 || correctIndex >= options.length) {
         return null;
     }
+    const category = String(item.category || 'gto_scenarios').trim();
+    const missCount = Math.max(1, Number(item.missCount ?? item.miss_count ?? 1) || 1);
+    const categoryLabel = String(item.categoryLabel || item.category_label || '').trim() || undefined;
+    const lastMissedAt = item.lastMissedAt || item.last_missed_at || null;
+    const trainingSpot = item.trainingSpot && typeof item.trainingSpot === 'object'
+        ? {
+            href: String(item.trainingSpot.href || '').trim(),
+            label: String(item.trainingSpot.label || '').trim(),
+        }
+        : undefined;
     return {
         id,
+        questionId: id,
         question_id: id,
         question,
         options,
+        correctIndex,
         correct_index: correctIndex,
         explanation: String(item.explanation || '').trim(),
-        category: String(item.category || 'gto_scenarios').trim(),
+        category,
+        ...(categoryLabel ? { categoryLabel } : {}),
         difficulty: String(item.difficulty || 'medium').trim(),
-        miss_count: Math.max(1, Number(item.miss_count ?? item.missCount ?? 1) || 1),
+        missCount,
+        miss_count: missCount,
+        ...(lastMissedAt ? { lastMissedAt } : {}),
+        ...(trainingSpot && trainingSpot.href ? { trainingSpot } : {}),
     };
 }
 

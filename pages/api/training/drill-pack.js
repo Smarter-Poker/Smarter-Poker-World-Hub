@@ -13,6 +13,7 @@ import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import { signDrillPackToken, verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -101,7 +102,11 @@ export default async function handler(req, res) {
         mode: body.mode,
         variant: body.variant,
         format: body.format,
-        creatorName: await creatorNameFor(supabase, user.id),
+        // [2026-12-11, security wave 2] The creator's own name is read with the
+        // creator's token: profiles_select lets authenticated read rows and the
+        // column grants include display_name and username (pg_policies and
+        // column_privileges, 2026-12-11). The service role only checks the token.
+        creatorName: await creatorNameFor(callerSupabase(req), user.id),
       });
       const verified = verifyDrillPackToken(token);
       if (!verified.ok) {

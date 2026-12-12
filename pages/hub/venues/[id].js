@@ -272,7 +272,8 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
     // reader's scraper to the casino's own server. The mirrored logo comes
     // first now and unmirrored values are dropped rather than published.
     image: toAbsoluteImageUrl(getVenueLogoUrl(venue))
-      || toAbsoluteImageUrl(safeImageUrl(venue.cover_photo_url)),
+      || toAbsoluteImageUrl(safeImageUrl(venue.cover_photo_url))
+      || `https://smarter.poker/api/og/venue-card?id=${encodeURIComponent(venue.id || '')}&name=${encodeURIComponent(venue.name || 'Poker Room')}&city=${encodeURIComponent(venue.city || '')}&state=${encodeURIComponent(venue.state || '')}`,
     geoRegion: venue.state ? `US-${String(venue.state).trim().toUpperCase()}` : null,
     geoPlacename: [venue.city, venue.state].filter(Boolean).join(', ') || null,
     geoPosition: (venue.latitude != null && venue.longitude != null && !isNaN(parseFloat(venue.latitude)) && !isNaN(parseFloat(venue.longitude)))
@@ -2873,8 +2874,29 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 venueId={venue.id}
                 onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
               />
-              <div style={{ margin: '10px 0' }}>
+              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <CasinoFloorModeToggle />
+                {venue?.id && (
+                  <Link
+                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
+                    data-testid="venue-compare-room-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.82)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Compare This Room
+                  </Link>
+                )}
               </div>
               {(() => {
                 const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);

@@ -22,6 +22,7 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.write)) return;
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+    res.setHeader('Cache-Control', 'private, no-store');
 
     // PERF-FIX: Local HMAC JWT validation — eliminates ~1.5s GoTrue network round-trip
     const { user } = await getServerUserWithFallback(req, getSupabase());

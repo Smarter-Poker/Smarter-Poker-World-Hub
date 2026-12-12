@@ -20,6 +20,10 @@ a new runbook after the incident is resolved.
 | 07 | [Auth Outage](./07-auth-outage.md) | Login failure rate > 5%, MFA 5xx, Supabase auth degraded |
 | 08 | [Cost Anomaly](./08-cost-anomaly.md) | Vercel bandwidth alert, Supabase egress spike, PostHog quota |
 
+## One-Off Security Steps
+
+- **Old public files mover (2026-12-11).** `node scripts/security/move-old-public-files-private.mjs` (dry run) then `--apply`, with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the approved secret store in the environment. The main session runs it once, after Club Arena #13173's migration 20261211141644 is installed (`bankroll-private` exists) and World Hub #3913 is merged and live. It moves the 7 old Messenger attachments and 6 old bankroll receipts to their private buckets, sha256-verified, repoints their rows, then deletes the public originals; idempotent, and `--apply` refuses until both conditions hold. Agents do not run it against production.
+
 ## On-Call Rotation
 
 Primary is expected to acknowledge within **5 minutes** during business hours

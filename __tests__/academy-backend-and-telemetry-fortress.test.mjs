@@ -123,6 +123,8 @@ function loadNextApiModule(relPath, overrides) {
     if (specifier.includes('adminSecondFactor')) {
       return { withAdminSecondFactor: (handler) => handler };
     }
+    // Tests pass deps.supabase; the caller-token client is never built here.
+    if (specifier.includes('server/callerSupabase')) return { callerSupabase: () => { throw new Error('unmocked caller client'); } };
     if (specifier.includes('supabaseServerClient')) {
       return { createClient: () => null };
     }

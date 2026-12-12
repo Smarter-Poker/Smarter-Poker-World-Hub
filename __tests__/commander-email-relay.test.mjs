@@ -97,3 +97,30 @@ test('the digest only triggers the weekly report on its automatic run', () => {
     const src = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
     assert.match(src, /if \(!manualDay && isWeeklyReportDay\(now\.date\)\)/);
 });
+
+test('export purge: the trigger signs its body for its own purpose and never throws', async () => {
+    const { triggerCommanderExportPurge } = await import('../src/lib/commanderExportPurge.mjs');
+    const { RELAY_PURPOSE_EXPORT_PURGE } = await import('../src/lib/relayTicket.js');
+    assert.equal(RELAY_PURPOSE_EXPORT_PURGE, 'commander-export-purge');
+    let seen = null;
+    const out = await triggerCommanderExportPurge({
+        env: { SUPABASE_JWT_SECRET: 'sec' },
+        fetchImpl: async (url, init) => { seen = { url, init }; return { ok: true, status: 200, json: async () => ({ ok: true, purged: 3, failed: 0, checked: 3 }) }; },
+    });
+    assert.deepEqual(out, { ok: true, status: 200, purged: 3, failed: 0, checked: 3 });
+    assert.equal(seen.url, 'https://commander.smarter.poker/api/internal/purge-expired-export-files');
+    const body = JSON.parse(seen.init.body);
+    assert.equal(verifyRelayTicket(seen.init.headers['x-relay-ticket'], 'sec', RELAY_PURPOSE_EXPORT_PURGE, body.payload).ok, true);
+    assert.equal(verifyRelayTicket(seen.init.headers['x-relay-ticket'], 'sec', RELAY_PURPOSE_WEEKLY_REPORT, body.payload).ok, false);
+    const refused = await triggerCommanderExportPurge({ env: { SUPABASE_JWT_SECRET: 'sec' }, fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({ ok: false, error: 'Unauthorized' }) }) });
+    assert.equal(refused.ok, false);
+    assert.equal(refused.error, 'Unauthorized');
+    const down = await triggerCommanderExportPurge({ env: { SUPABASE_JWT_SECRET: 'sec' }, fetchImpl: async () => { throw new Error('down'); } });
+    assert.equal(down.ok, false);
+    assert.equal((await triggerCommanderExportPurge({ env: {} })).ok, false);
+});
+
+test('the digest asks Commander to purge expired exports only on its automatic run', () => {
+    const src = fs.readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
+    assert.match(src, /if \(!manualDay\) \{\n\s+commanderExportPurge = await triggerCommanderExportPurge\(\)/);
+});

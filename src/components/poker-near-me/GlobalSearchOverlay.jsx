@@ -14,7 +14,7 @@ import { safeImageUrl } from '../../lib/security/imageHosts.js';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { resolveNicknameQuery, parseSmartDiscoveryQuery, suggestDidYouMean } from '../../lib/poker-near-me/smartSearch.mjs';
 import { resolvePokerSearchQuery, findNearestFallbackVenues } from '../../lib/poker-near-me/searchIntelligence.mjs';
-import { getVenueOpenStatus } from '../../lib/poker-near-me/openNow.mjs';
+import { getVenueOpenStatus, isVenueOpenAtMinutes } from '../../lib/poker-near-me/openNow.mjs';
 import { useModalHistory } from '../../hooks/useModalHistory';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -1041,10 +1041,20 @@ export default function GlobalSearchOverlay({
         intent.openNow = true;
         intent.isNaturalLanguage = true;
       }
-      if (intent.minGuaranteed || intent.open24h || intent.openNow) {
+      if (Number.isFinite(Number(smartParsed.openAfterMinutes))) {
+        intent.openAfterMinutes = Number(smartParsed.openAfterMinutes);
+        intent.isNaturalLanguage = true;
+      }
+      if (smartParsed.sortBy) {
+        intent.sortBy = smartParsed.sortBy;
+        intent.isNaturalLanguage = true;
+      }
+      if (intent.minGuaranteed || intent.open24h || intent.openNow || intent.openAfterMinutes != null || intent.sortBy) {
         intent.cleanQuery = String(intent.cleanQuery || rawQuery)
           .replace(/\$\d[\d,]*(?:\.\d+)?\s*k?\+?\s*(?:gtd|guaranteed|guarantee)\b|\b(?:gtd|guaranteed|guarantee)\s*\$\d[\d,]*(?:\.\d+)?\s*k?\+?/gi, '')
           .replace(/\bopen\s+now\b|\bopen\s+late\b|\bopen\s*24\s*(?:\/\s*7|hours?|hrs?)\b|\b24\s*\/\s*7\b|\b24\s*hours?\b/gi, '')
+          .replace(/\b(?:open\s+)?after\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, '')
+          .replace(/\b(?:biggest|highest|largest|top)\s+(?:gtd|guaranteed|guarantee|prizepool|prize\s+pool)s?\b|\b(?:cheapest|lowest|smallest)\s+buy[-\s]?ins?\b/gi, '')
           .replace(/\btoday\b|\btonight\b|\btomorrow\b/gi, '')
           .replace(/\s+/g, ' ')
           .trim();
@@ -1210,6 +1220,9 @@ export default function GlobalSearchOverlay({
           return st.is24Hours || st.state === 'open_24h';
         });
         applied.open24h = true;
+      } else if (intent.openAfterMinutes != null) {
+        list = list.filter((v) => isVenueOpenAtMinutes(v, intent.openAfterMinutes));
+        applied.openAfterMinutes = true;
       } else if (intent.openNow) {
         list = list.filter((v) => {
           const st = getVenueOpenStatus(v);
@@ -1283,6 +1296,13 @@ export default function GlobalSearchOverlay({
             gameType: GAME_TYPE_PATTERNS[intent.gameType] ? intent.gameType : null,
             venueIds: venueScope,
           });
+          if (intent.sortBy === 'guaranteed_desc') {
+            daily.matches = [...daily.matches].sort((a, b) => (Number(b.guaranteed) || 0) - (Number(a.guaranteed) || 0));
+            applied.sortBy = true;
+          } else if (intent.sortBy === 'buyin_asc') {
+            daily.matches = [...daily.matches].sort((a, b) => (Number(a.buy_in) || 999999) - (Number(b.buy_in) || 999999));
+            applied.sortBy = true;
+          }
           setDailyResults({ ...daily, dates });
           dailyCount = daily.matches.length;
           applied.dailyWindow = true;
@@ -1297,7 +1317,7 @@ export default function GlobalSearchOverlay({
     }
 
     const seriesCount = ['all', 'series', 'tournaments'].includes(category) ? matchedSeries.length : 0;
-    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.minGuaranteed || applied.openNow || applied.open24h || applied.dailyWindow)
+    setNlIntent(intent.isNaturalLanguage && (applied.stateCode || applied.timeWindow || applied.gameType || applied.stakes || applied.buyIn || applied.minGuaranteed || applied.openNow || applied.open24h || applied.openAfterMinutes || applied.sortBy || applied.dailyWindow)
       ? { ...intent, applied }
       : null);
     if (isCurrentSubmit()) setIsLoading(false);

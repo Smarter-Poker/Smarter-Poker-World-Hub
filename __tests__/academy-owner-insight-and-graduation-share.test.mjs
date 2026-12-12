@@ -573,7 +573,7 @@ test('OpenGraph diploma prints only server-verified counts, and none when the re
   const og = read('pages/api/og/academy-certificate.js');
   assert.match(og, /fetchVerifiedCertificateStats\(url\.origin, code, \{ fetchFn: globalThis\.fetch \}\)/);
   assert.match(og, /verified\?\.recipientName \|\| url\.searchParams\.get\('name'\)/);
-  for (const label of ['COURSES PASSED', 'PERFECT EXAMS', 'ACADEMY DIAMONDS']) assert.ok(og.includes(label), label);
+  for (const label of ['Courses Passed', 'Perfect Exams', 'Academy Diamonds']) assert.ok(og.includes(label), label);
   assert.doesNotMatch(og, /[–—]/);
 });
 

@@ -122,18 +122,57 @@ export function isBrowserOffline() {
   return navigator.onLine === false;
 }
 
+function evictOldestOfflineCacheEntries(maxToRemove = 3) {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  const entries = [];
+  const now = Date.now();
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k || !k.startsWith(PREFIX)) continue;
+      let cachedAt = 0;
+      let expired = false;
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(k) || 'null');
+        cachedAt = Number(parsed?.cachedAt || 0);
+        expired = Number(parsed?.expiresAt || 0) < now;
+      } catch {
+        expired = true;
+      }
+      entries.push({ key: k, cachedAt, expired });
+    }
+    entries.sort((a, b) => (a.expired === b.expired ? a.cachedAt - b.cachedAt : a.expired ? -1 : 1));
+    let removed = 0;
+    for (const item of entries.slice(0, maxToRemove)) {
+      window.localStorage.removeItem(item.key);
+      removed += 1;
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
 export function writePnmOfflineCache(key, data, ttlMs = DEFAULT_TTL_MS) {
   if (typeof window === 'undefined' || !window.localStorage) return false;
+  const serialized = JSON.stringify({
+    v: 1,
+    cachedAt: Date.now(),
+    expiresAt: Date.now() + Math.max(60_000, Number(ttlMs) || DEFAULT_TTL_MS),
+    data,
+  });
   try {
-    const payload = {
-      v: 1,
-      cachedAt: Date.now(),
-      expiresAt: Date.now() + Math.max(60_000, Number(ttlMs) || DEFAULT_TTL_MS),
-      data,
-    };
-    window.localStorage.setItem(`${PREFIX}${key}`, JSON.stringify(payload));
+    window.localStorage.setItem(`${PREFIX}${key}`, serialized);
     return true;
   } catch {
+    if (evictOldestOfflineCacheEntries(4) > 0) {
+      try {
+        window.localStorage.setItem(`${PREFIX}${key}`, serialized);
+        return true;
+      } catch {
+        return false;
+      }
+    }
     return false;
   }
 }

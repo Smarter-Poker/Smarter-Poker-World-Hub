@@ -25,6 +25,7 @@ import { requestErrorMessage } from '../../lib/bankroll/apiGuard.mjs';
 import toast from '../../stores/toastStore';
 import LiveCameraScanner from './LiveCameraScanner';
 import DocumentCropper from './DocumentCropper';
+import { BankrollFileImage, BankrollFileLink, openBankrollFile } from './BankrollFile';
 
 // ── Constants ────────────────────────────────────────────────────
 
@@ -713,15 +714,15 @@ function DealerVault({ userId, completedGigs = [] }) {
                                 return (
                                     <li key={doc.id} className={vault.document}>
                                         {/* Thumbnail or PDF icon */}
-                                        <a href={doc.file_url} target="_blank" rel="noreferrer"
+                                        <BankrollFileLink url={doc.file_url} target="_blank" rel="noopener noreferrer"
                                             aria-label={'Open ' + (doc.label || doc.file_name)}
                                             className={vault.thumb}
                                         >
                                             {isImage
-                                                ? <img src={doc.file_url} alt={doc.label} style={s.thumbImg} />
+                                                ? <BankrollFileImage url={doc.file_url} alt={doc.label} style={s.thumbImg} />
                                                 : <FileText size={24} aria-hidden="true" />
                                             }
-                                        </a>
+                                        </BankrollFileLink>
 
                                         {/* Info */}
                                         <div className={vault.docInfo}>
@@ -768,7 +769,7 @@ function DealerVault({ userId, completedGigs = [] }) {
                                         <div className={vault.documentActions}>
                                             <button
                                                 className="sd-button"
-                                                onClick={() => window.open(doc.file_url, '_blank', 'noopener,noreferrer')}
+                                                onClick={() => openBankrollFile(doc.file_url)}
                                             >View</button>
                                             <button
                                                 className={'sd-button ' + vault.deleteButton} aria-label={'Delete ' + (doc.label || doc.file_name)}

@@ -38,6 +38,7 @@ import { adminRecipients, sendEmail } from '../../../src/lib/dailyDigest/deliver
 import { shouldSkipDailyDigest } from '../../../src/lib/dailyDigest/schedule.mjs';
 import { notify } from '../../../src/lib/notify';
 import { isWeeklyReportDay, triggerCommanderWeeklyReport } from '../../../src/lib/commanderWeeklyReport.mjs';
+import { triggerCommanderExportPurge } from '../../../src/lib/commanderExportPurge.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -105,6 +106,15 @@ async function handler(req, res) {
         if (!commanderWeekly.ok) console.warn('[daily-digest] commander weekly owner report:', commanderWeekly.error || commanderWeekly.status);
     }
 
+    // Club Commander removes expired export files from its private Storage
+    // bucket once a day on this claimed run. Exports expire after 7 days, and
+    // Commander also clears a room's expired files when that room exports.
+    let commanderExportPurge = null;
+    if (!manualDay) {
+        commanderExportPurge = await triggerCommanderExportPurge().catch((e) => ({ ok: false, error: String(e?.message || e).slice(0, 200) }));
+        if (!commanderExportPurge.ok) console.warn('[daily-digest] commander export purge:', commanderExportPurge.error || commanderExportPurge.status);
+    }
+
     // Same delivery as the Pep Nation Lab digest: one email per admin through
     // Resend with a personal greeting, plus an in-app bell notification.
     const admins = await adminRecipients(sb);
@@ -147,7 +157,7 @@ async function handler(req, res) {
         });
         if (!ok) return res.status(502).json({ ok: false, day, error });
         return res.status(200).json({ ok: true, day, resend_id: firstId, subject: out.subject, recipients: recipients.length,
-            attention: (out.digest.attention || []).length, commander_weekly: commanderWeekly });
+            attention: (out.digest.attention || []).length, commander_weekly: commanderWeekly, commander_export_purge: commanderExportPurge });
     } catch (err) {
         const msg = String(err?.message || err).slice(0, 1000);
         await sb.rpc('fn_sp_digest_finish', {

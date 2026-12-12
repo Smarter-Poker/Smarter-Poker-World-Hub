@@ -97,7 +97,7 @@ function parseTime(timeStr) {
 async function handler(req, res) {
   try {
     // CDN cache: Dynamic response cache conditionally overriding for websocket refreshes
-    if (req.method === 'GET') {
+    if (req.method === 'GET' || req.method === 'HEAD') {
       if (req.query._rt) {
         // Break 120s Edge Cache bounds when `useVenueRealtime` is asserting live mutations
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
@@ -113,7 +113,9 @@ async function handler(req, res) {
 
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -168,6 +170,7 @@ async function handler(req, res) {
           const cleanExactDate = exact_date ? String(exact_date).trim() : null;
           const startWindow = parseStartWindow(safeStr(_starts_after_min), safeStr(_starts_before_min));
           if (startWindow.error) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: startWindow.error });
           }
           const anchor = resolveDailyTournamentAnchor({
@@ -176,6 +179,7 @@ async function handler(req, res) {
               window: startWindow.window,
           });
           if (anchor.error) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: anchor.error });
           }
           const isSpecificDay = anchor.kind !== 'all';
@@ -191,6 +195,7 @@ async function handler(req, res) {
           if (venue_ids != null && String(venue_ids).trim() !== '') {
               const parts = String(venue_ids).split(',').map(part => part.trim()).filter(Boolean);
               if (parts.length === 0 || parts.length > 300 || parts.some(part => !/^\d{1,9}$/.test(part))) {
+                  res.setHeader('Cache-Control', 'private, no-store');
                   return res.status(400).json({ success: false, error: 'venue_ids must be 1 to 300 numeric venue ids' });
               }
               requestedVenueIds = [...new Set(parts.map(part => Number.parseInt(part, 10)))].filter(id => id > 0);
@@ -236,7 +241,8 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          const defaultLimit = anchor.kind === 'all' ? 5000 : 999;
+          const defaultLimit = anchor.kind === 'all' ? 3500 : 999;
+          const effectiveCompactMode = compactMode || (anchor.kind === 'all' && compactRaw !== '0' && compactRaw !== 'false');
           const rawLimit = rawLimitParam !== undefined && rawLimitParam !== '' ? parseInt(rawLimitParam, 10) : defaultLimit;
           const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : defaultLimit, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
@@ -250,6 +256,7 @@ async function handler(req, res) {
           if (requestedVenueId
               && !(Number.isInteger(parsedVenueId) && parsedVenueId > 0)
               && !requestedHomeVenueId) {
+              res.setHeader('Cache-Control', 'private, no-store');
               return res.status(400).json({ success: false, error: 'venue_id is invalid' });
           }
           const safeVenue = venue ? venue.replace(/[,().%_\\'";]/g, '').trim().slice(0, 100) : null;
@@ -965,8 +972,15 @@ async function handler(req, res) {
           // Strip internal scraper columns and attach decision-intelligence fields
           // (fee_pct, entries_to_cover, structure_speed) before serializing.
           const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
-          const publicTournaments = compactMode
-              ? sanitizedTournaments.map((t) => ({
+          const stripEmptyCompactFields = (obj) => {
+              const out = {};
+              for (const [k, v] of Object.entries(obj)) {
+                  if (v !== null && v !== undefined && v !== false && v !== '') out[k] = v;
+              }
+              return out;
+          };
+          const publicTournaments = effectiveCompactMode
+              ? sanitizedTournaments.map((t) => stripEmptyCompactFields({
                   id: t.id,
                   venue_id: t.venue_id,
                   venue_name: t.venue_name,
@@ -1019,7 +1033,7 @@ async function handler(req, res) {
               meta: {
                   generatedAt: new Date().toISOString(),
                   degraded: hasDegradedWarning,
-                  compact: compactMode,
+                  compact: effectiveCompactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -1037,7 +1051,7 @@ async function handler(req, res) {
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
               // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
-              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
+              byState: includeGroups && !effectiveCompactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
                   untruncatedTotal,
@@ -1073,7 +1087,7 @@ async function handler(req, res) {
                       date: payload.date,
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
-                      compact: compactMode,
+                      compact: effectiveCompactMode,
                       includeGroups,
                       tournaments: publicTournaments,
                   }))

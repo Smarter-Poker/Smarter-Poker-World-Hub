@@ -27,7 +27,7 @@ test('native queue acknowledges actual authoritative outcome and fails truthfull
 
 test('native status observes owned post worker outcomes without fabricated intermediate progress',async()=>{
  const rawStatus=await readFile(new URL('../pages/api/video/transcode-status.js',import.meta.url),'utf8');
- const statusSource=rawStatus.replace(/import \{ createClient \}[^;]+;/,'const createClient = () => globalThis.__nativeStatusFixture.client;').replace(/import \{ requireAuth \}[^;]+;/,'const requireAuth = async () => ({id:globalThis.__nativeStatusFixture.owner});');
+ const statusSource=rawStatus.replace(/import \{ callerSupabase \}[^;]+;/,'const callerSupabase = () => globalThis.__nativeStatusFixture.client;').replace(/import \{ requireAuth \}[^;]+;/,'const requireAuth = async () => ({id:globalThis.__nativeStatusFixture.owner});');
  const {default:statusHandler}=await import(`data:text/javascript;base64,${Buffer.from(statusSource).toString('base64')}`);
  const old=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.SUPABASE_SERVICE_ROLE_KEY;process.env.NEXT_PUBLIC_SUPABASE_URL=origin;process.env.SUPABASE_SERVICE_ROLE_KEY='synthetic-local-only';
  const call=async result=>{let response;const filters=[];const query={select(){return this;},eq(k,v){filters.push([k,v]);return this;},maybeSingle:async()=>result};globalThis.__nativeStatusFixture={owner,client:{from:table=>{assert.equal(table,'social_posts');return query;}}};const res={status(code){this.code=code;return this;},json(body){response={code:this.code,body};}};await statusHandler({method:'GET',query:{postId:post}},res);assert.ok(filters.some(([k,v])=>k==='author_id'&&v===owner));return response;};

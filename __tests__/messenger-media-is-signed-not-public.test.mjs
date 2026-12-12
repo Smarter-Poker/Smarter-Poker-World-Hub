@@ -127,7 +127,9 @@ test('ClubArenaMessenger stores the object path and renders attachments through 
   assert.match(source, /\{ image: objectPath,/);
   assert.match(source, /\{ video: objectPath,/);
   assert.match(source, /\{ fileUrl: objectPath,/);
-  assert.match(source, /resolveMessengerMediaSrc\(supabase, key\)/);
+  // 2026-12-11 (lane X3): the same signer, plus the participant-only route for
+  // pre-change social-media/messages URLs.
+  assert.match(source, /resolveMessageAttachmentSrc\(key, \{ storageClient: supabase, fetchLegacy: fetchLegacyMessageAttachment \}\)/);
   assert.match(source, /<MessengerMediaImage\s+value=\{message\.image\}/);
   assert.match(source, /<MessengerMediaImage value=\{lightboxImage\}/);
   assert.doesNotMatch(source, /src=\{message\.image\.url\}|src=\{lightboxImage\.url\}/, 'no attachment is shown by its stored URL');

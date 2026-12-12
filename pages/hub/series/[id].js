@@ -1744,6 +1744,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             )}
           </div>
 
+          {typeof FestivalBudgetEstimator === 'function' && (
+            <FestivalBudgetEstimator
+              events={events}
+              metadata={{
+                mainEventBuyin: series.main_event_buyin,
+                buyInRange: series.buy_in_range,
+                totalGuaranteed: series.total_guaranteed || series.guaranteed_pool,
+                eventCount: series.total_events || series.event_count,
+              }}
+              title={series.name || 'Poker Series'}
+            />
+          )}
+
           {events.length > 0 ? (
             <>
             {typeof FestivalItineraryBuilder === 'function' && (
@@ -1754,12 +1767,6 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 seriesId={series.id || id}
                 currency={safeSeriesCurrency(series)}
                 onClear={clearItinerary}
-              />
-            )}
-            {typeof FestivalBudgetEstimator === 'function' && (
-              <FestivalBudgetEstimator
-                events={events}
-                title={series.name || 'Poker Series'}
               />
             )}
             {events.length > 3 && (

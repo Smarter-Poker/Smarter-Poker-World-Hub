@@ -133,6 +133,7 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
       getServerUser: async () => user,
       verifySupabaseJwt: async () => null,
     },
+    'src/lib/auth-middleware': { requireAuth: async () => user, optionalAuth: async () => user },
     'src/lib/server/callerSupabase': {
       callerSupabase: (req) => { tokens.push(req?.headers?.authorization); return caller; },
       bearerTokenFrom: () => TOKEN,
@@ -155,6 +156,13 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
 }
 
 const CASES = [
+  // 2026-12-11 (security wave 2): the last caller-owned routes from the W3-A
+  // backlog. Policies and column grants read the same day (profiles: SELECT
+  // and UPDATE of hendon_* / display_name / username for authenticated, own
+  // row on UPDATE; academy_*: SELECT user_id = auth.uid()).
+  ['pages/api/hendonmob/sync.js', { method: 'GET' }, ['profiles']],
+  ['pages/api/training/drill-pack.js', { method: 'POST', body: { gameId: 'cash-002' } }, ['profiles']],
+  ['pages/api/training/academy/assessment.js', { method: 'GET', query: { type: 'warmup', targetId: 'mistake-vault' } }, ['academy_enrollments', 'academy_review_queue', 'academy_lesson_progress']],
   ['pages/api/notifications/mark-read.js', { method: 'POST', body: {} }, ['notifications']],
   ['pages/api/notifications/mark-seen.js', { method: 'POST', body: {} }, ['notifications']],
   ['pages/api/notifications/delete.js', { method: 'POST', body: { id: SESSION } }, ['notifications']],
@@ -180,6 +188,11 @@ const CASES = [
   ['pages/api/training/leak-review-queue.js', { method: 'GET' }, ['training_answers']],
   ['pages/api/training/recommendations.js', { method: 'GET' }, ['training_sessions']],
   ['pages/api/training/coaching-summary.js', { method: 'POST', body: { sessionId: SESSION } }, ['training_sessions']],
+  // 2026-12-11 (security lane X3), policies read the same day.
+  ['pages/api/poker/checkins/streak.js', { method: 'GET' }, ['venue_checkins']],
+  ['pages/api/video/transcode-status.js', { method: 'GET', query: { postId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' } }, ['social_posts']],
+  ['pages/api/live/heartbeat.js', { method: 'POST', body: { stream_id: SESSION } }, ['live_streams']],
+  ['pages/api/live/leave-stream.js', { method: 'POST', body: { stream_id: SESSION } }, ['live_viewers']],
 ];
 
 for (const [route, request, tables] of CASES) {

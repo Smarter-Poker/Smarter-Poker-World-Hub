@@ -75,7 +75,7 @@ export function response() {
  * a handler that forgets a filter gets the wrong rows, as it would in Postgres.
  * `failures[name]` (or `failures['name:op']`) makes that table answer an error.
  */
-export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures = {} } = {}) {
+export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures = {}, authFactors = {} } = {}) {
     const calls = { rpc: [], writes: [] };
     let seq = 0;
     function builder(table) {
@@ -87,6 +87,11 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
             if (kind === 'in') return val.includes(row[col]);
             if (kind === 'gte') return row[col] >= val;
             if (kind === 'lt') return row[col] < val;
+            if (kind === 'jsoneq') {
+                const [base, key] = col.split('->>');
+                const value = key === undefined ? row[base] : row[base]?.[key];
+                return (value == null ? null : String(value)) === val;
+            }
             return true;
         });
         function run() {
@@ -126,6 +131,12 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
             in(c, v) { state.filters.push(['in', c, v]); return api; },
             gte(c, v) { state.filters.push(['gte', c, v]); return api; },
             lt(c, v) { state.filters.push(['lt', c, v]); return api; },
+            // PostgREST .filter(col, 'eq', v), with col either a column or a
+            // JSON text path such as data->>follower_id.
+            filter(c, op, v) {
+                if (op !== 'eq') throw new Error(`fakeSupabase.filter: unsupported operator ${op}`);
+                state.filters.push(['jsoneq', c, v]); return api;
+            },
             order(col, opts) { state.order = { col, ascending: opts?.ascending !== false }; return api; },
             limit(n) { state.limit = n; return api; },
             async maybeSingle() { const r = run(); return { ...r, data: Array.isArray(r.data) ? (r.data[0] ?? null) : r.data }; },
@@ -147,6 +158,20 @@ export function fakeSupabase({ tables = {}, rpc = {}, authUsers = {}, failures =
                 async getUserById(id) {
                     if (failures['auth.admin']) return { data: null, error: { message: failures['auth.admin'] } };
                     return authUsers[id] ? { data: { user: authUsers[id] }, error: null } : { data: null, error: { message: 'not found' } };
+                },
+                // Supabase Auth MFA through the service role (2026-12-11):
+                // `authFactors[userId]` is that account's factor list.
+                mfa: {
+                    async listFactors({ userId } = {}) {
+                        if (failures['auth.admin.mfa']) return { data: null, error: { message: failures['auth.admin.mfa'] } };
+                        return { data: { factors: [...(authFactors[userId] || [])] }, error: null };
+                    },
+                    async deleteFactor({ id, userId } = {}) {
+                        calls.writes.push({ table: 'auth.mfa_factors', op: 'delete', id, userId });
+                        if (failures['auth.admin.mfa.delete']) return { data: null, error: { message: failures['auth.admin.mfa.delete'] } };
+                        authFactors[userId] = (authFactors[userId] || []).filter(f => f.id !== id);
+                        return { data: { id }, error: null };
+                    },
                 },
                 async updateUserById(id, patch) {
                     calls.writes.push({ table: 'auth.users', op: 'update', id, patch });
@@ -239,6 +264,12 @@ export async function loadSmsStack({ env = {} } = {}) {
         if (error?.code !== 'ENOENT') throw error;
     }
     const mfaGate = await loadModule('src/lib/mfaGate.js', shared, context);
+    // The authenticator-app helpers (2026-12-11). Absent on a tree before them.
+    try {
+        shared.authenticatorFactor = await loadModule('src/lib/authenticatorFactor.js', shared, context);
+    } catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
+    }
     /** A proof cookie. With `epoch` it is the current four-part form; without, the pre-epoch three-part form. */
     const signCookie = (name, userId, issuedAt = Date.now(), epoch = null) => {
         const payload = epoch === null ? `${userId}.${issuedAt}` : `${userId}.${issuedAt}.${epoch}`;

@@ -433,6 +433,7 @@ export default function TriviaResult({
                 streak={streak || 0}
                 player={playerName || 'Smarter.Poker Player'}
                 grid={shareGrid}
+                elapsedSeconds={Number.isFinite(Number(timeSpent)) && Number(timeSpent) > 0 ? Math.round(Number(timeSpent)) : null}
                 sessionId={settled !== false ? sessionId : null}
             />
 

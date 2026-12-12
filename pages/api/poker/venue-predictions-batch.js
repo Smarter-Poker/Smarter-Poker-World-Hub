@@ -303,6 +303,7 @@ export default async function handler(req, res) {
     });
 
     if (venueNamesArray.length === 0) {
+      res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
       return res.status(200).json({
         success: true,
         predictions: {},

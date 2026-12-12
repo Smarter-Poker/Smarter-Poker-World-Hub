@@ -1289,7 +1289,8 @@ export default function SocialPageDetail({ seoPage = null } = {}) {
         if (!page?.id) return;
         if (!silent) setGamesLoading(true);
         try {
-            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { cache: 'no-store' });
+            // The session goes along when there is one: a private Home Game answers only its host and approved players.
+            const res = await fetch(`/api/social/pages/games?page_id=${page.id}`, { cache: 'no-store', headers: ((t) => (t ? { Authorization: `Bearer ${t}` } : {}))(getAccessToken()) });
             const json = await res.json();
             if (json.success) {
                 const liveList = json.data || [];

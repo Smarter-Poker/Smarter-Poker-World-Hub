@@ -520,9 +520,9 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                 } else {
                     setAvatar({
                         type: 'preset',
-                        id: 'free_shark',
-                        imageUrl: '/avatars/free/shark.webp',
-                        name: 'Poker Shark'
+                        id: 'free-arch-002',
+                        imageUrl: '/avatars/free/ninja.webp',
+                        name: 'Shadow Ninja'
                     });
                 }
             }
@@ -534,9 +534,9 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             } else {
                 setAvatar({
                     type: 'preset',
-                    id: 'free_shark',
-                    imageUrl: '/avatars/free/shark.webp',
-                    name: 'Poker Shark'
+                    id: 'free-arch-002',
+                    imageUrl: '/avatars/free/ninja.webp',
+                    name: 'Shadow Ninja'
                 });
             }
         } finally {

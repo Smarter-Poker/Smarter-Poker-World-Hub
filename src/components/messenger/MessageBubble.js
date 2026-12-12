@@ -13,6 +13,7 @@ import { invoiceReminderMessageMeta } from '../../lib/invoiceDisplay.mjs';
 import InvoiceReminderCard from './InvoiceReminderCard';
 import { unionEcoRows } from '../../lib/unionEco.mjs';
 import { getAccessToken, authedFetch } from '../../lib/authUtils';
+import { useMessageAttachmentSrc } from '../../lib/messenger/useMessageAttachmentSrc';
 import { parseMessageMedia, isMediaMessage, isVisualMediaKind, extractMediaDimensions, mediaThumbnailUrl, videoPreviewUrl } from '../../lib/messenger/messageMedia.mjs';
 import { isLiveInvite, liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { isCallReceipt, parseCallReceipt } from '../../lib/messenger/callReceipt.mjs';
@@ -164,7 +165,37 @@ LinkPreviewCard.displayName = 'LinkPreviewCard';
 // src/lib/messenger/messageMedia.mjs. If the file itself cannot load, the
 // bubble shows a tappable card — never the raw markup it was stored as.
 // ═══════════════════════════════════════════════════════════════════════════
-export function MediaAttachment({ media, dimensions = null, isOwn, theme: C = defaultTheme }) {
+/**
+ * A message attachment is drawn from the SIGNED source of its stored address
+ * (2026-12-11, security lane X3): a messenger_media address or a pre-change
+ * social-media/messages URL is never put in an element as stored. While the
+ * link is being asked for the bubble keeps its size; a reader who may not see
+ * it gets "Attachment Unavailable", never the stored address.
+ */
+export function MediaAttachment({ media, dimensions = null, isOwn, theme = defaultTheme }) {
+    const { src, status } = useMessageAttachmentSrc(media?.url);
+    if (!media) return null;
+    if (status === 'pending') {
+        return (
+            <div aria-busy="true" data-attachment-state="pending" style={{
+                minWidth: 160, minHeight: 120, background: 'rgba(0,0,0,0.25)',
+                ...(dimensions?.aspectRatio ? { aspectRatio: dimensions.aspectRatio, maxHeight: 'min(520px, 68dvh)' } : {}),
+            }} />
+        );
+    }
+    if (!src) {
+        return (
+            <div role="img" aria-label="Attachment Unavailable" data-attachment-state="unavailable"
+                style={{ padding: '10px 14px', fontSize: 13, opacity: 0.75 }}>
+                Attachment Unavailable
+            </div>
+        );
+    }
+    return <MediaAttachmentView media={{ ...media, url: src }} dimensions={dimensions} isOwn={isOwn} theme={theme} />;
+}
+MediaAttachment.displayName = 'MediaAttachment';
+
+function MediaAttachmentView({ media, dimensions = null, isOwn, theme: C = defaultTheme }) {
     const [failed, setFailed] = useState(false);
     const [viewing, setViewing] = useState(false);
     // The thread draws a fitted copy; `fitted` drops to the original if the
@@ -316,7 +347,7 @@ export function MediaAttachment({ media, dimensions = null, isOwn, theme: C = de
         </div>
     );
 }
-MediaAttachment.displayName = 'MediaAttachment';
+MediaAttachmentView.displayName = 'MediaAttachmentView';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💬 MESSAGE CONTENT (MARKDOWN/HTML DETECTOR)

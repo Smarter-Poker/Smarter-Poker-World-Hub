@@ -377,19 +377,26 @@ app.post('/reviews', async (c) => {
 
     // Venue names live in poker_venues (there is no `venues` table).
     let venueName = 'Venue';
+    // The reward is for reviewing a room in the directory. The id comes from
+    // the caller, and /checkin can only prove presence at a listed room, so an
+    // id that is not one (an invented id, where the check-in column accepts
+    // it) used to earn the award once per invented id. The id must be the
+    // room's own number, written as that number and nothing else.
+    let listedRoom = false;
     const venueIdNum = parseInt(venue_id, 10);
-    if (!isNaN(venueIdNum) && venueIdNum > 0) {
+    if (!isNaN(venueIdNum) && venueIdNum > 0 && String(venueIdNum) === String(venue_id).trim()) {
       const { data: venueRow } = await adminSupabase
         .from('poker_venues')
-        .select('name')
+        .select('id, name')
         .eq('id', venueIdNum)
         .maybeSingle();
+      if (venueRow) listedRoom = true;
       if (venueRow?.name) venueName = venueRow.name;
     }
 
     // A review the moderation step flagged is saved for review and earns
     // nothing, as on /api/rewards/venue-review.
-    if (is_flagged) {
+    if (is_flagged || !listedRoom) {
       return c.json({ success: true, message: 'Review saved.', diamonds_awarded: 0 });
     }
 
