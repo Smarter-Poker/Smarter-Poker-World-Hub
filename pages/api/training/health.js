@@ -137,6 +137,12 @@ async function runProbe() {
             if (!icmRes.error && Number.isFinite(icmRes.count)) slo.icmPostflopSpots = icmRes.count;
             if (!chainRes.error && Number.isFinite(chainRes.count)) slo.multistreetChainSpots = chainRes.count;
             if (!stalledQueueRes.error && Number.isFinite(stalledQueueRes.count)) slo.customSolveQueueStalled = stalledQueueRes.count;
+            coverageGaps.totalSpots = slo.solvedSpotsValidated || 0;
+            coverageGaps.bucketCounts = {
+                validated: slo.solvedSpotsValidated || 0,
+                icmPostflop: slo.icmPostflopSpots || 0,
+                multistreetChains: slo.multistreetChainSpots || 0,
+            };
             if (!perGameRes.error && Array.isArray(perGameRes.data)) {
                 const counts = new Map();
                 for (const row of perGameRes.data) {
@@ -158,15 +164,7 @@ async function runProbe() {
                             count: cnt,
                             deficit: Math.max(0, slo.cacheFloorTargetPerGame - cnt),
                         }));
-                    coverageGaps = {
-                        totalSpots: slo.solvedSpotsValidated || 0,
-                        bucketCounts: {
-                            validated: slo.solvedSpotsValidated || 0,
-                            icmPostflop: slo.icmPostflopSpots || 0,
-                            multistreetChains: slo.multistreetChainSpots || 0,
-                        },
-                        sparseGames,
-                    };
+                    coverageGaps.sparseGames = sparseGames;
                 }
             }
             checks.solverStore = !spotsRes.error && (slo.solvedSpotsValidated || 0) > 0 ? 'ok' : 'degraded';

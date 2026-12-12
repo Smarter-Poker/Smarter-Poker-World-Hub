@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect } from 'react';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 
 const NAV_BTN_STYLE = {
@@ -22,6 +22,20 @@ function ArenaMistakeReviewModal({
     onClose,
     overlayStyle = null,
 }) {
+    useEffect(() => {
+        if (!open || !Array.isArray(mistakes) || mistakes.length === 0) return undefined;
+        if (typeof window === 'undefined') return undefined;
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape' && typeof onClose === 'function') {
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [open, mistakes, onClose]);
+
     if (!open || !Array.isArray(mistakes) || mistakes.length === 0) return null;
 
     const idx = Math.max(0, Math.min(currentIndex, mistakes.length - 1));

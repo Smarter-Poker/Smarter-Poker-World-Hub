@@ -16,7 +16,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { getAuthUser, getAccessToken, authedFetch } from '../../../src/lib/authUtils';
+import { getFreshAccessToken, authedFetch } from '../../../src/lib/authUtils';
 import { eventBus, EventType } from '../../../src/engine/EventBus';
 import ErrorBanner from '../../../src/components/training/ErrorBanner';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
@@ -118,7 +118,7 @@ function matchExploitArchetypeForLeak(leak) {
   const gameId = resolveLeakGameId(leak);
   return {
     archetype,
-    drillHref: `/hub/training/arena/${encodeURIComponent(gameId)}?level=1&exploit=${encodeURIComponent(archetype.id)}`,
+    drillHref: `/hub/training/arena/${encodeURIComponent(gameId)}?level=1&exploitArchetype=${encodeURIComponent(archetype.id)}`,
   };
 }
 
@@ -134,7 +134,8 @@ export default function WeaknessScannerPage() {
 
   const handleAssignHomework = useCallback(async (leak) => {
     const leakKey = String(leak?.id || leak?.area || 'top-leak');
-    if (!getAccessToken()) {
+    const token = await getFreshAccessToken();
+    if (!token) {
       setHomeworkStatusByLeak((prev) => ({
         ...prev,
         [leakKey]: { state: 'auth', message: 'Sign In To Assign Coach Homework.' },
@@ -182,8 +183,8 @@ export default function WeaknessScannerPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
-    const user = getAuthUser();
-    if (!user?.id) {
+    const token = await getFreshAccessToken();
+    if (!token) {
       setLoading(false);
       return;
     }

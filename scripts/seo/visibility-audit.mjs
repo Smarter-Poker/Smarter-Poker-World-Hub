@@ -44,6 +44,14 @@ export const SEARCH_AND_AI_USER_AGENTS = Object.freeze([
     name: 'DuckDuckBot',
     userAgent: 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
   },
+  {
+    name: 'DuckAssistBot',
+    userAgent: 'DuckAssistBot/1.0 (+https://duckduckgo.com/duckassistbot)',
+  },
+  {
+    name: 'meta-webindexer',
+    userAgent: 'meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)',
+  },
 ]);
 
 export const VISIBILITY_TARGET_PATHS = Object.freeze([
@@ -62,8 +70,15 @@ export const WAVE_FLAGSHIP_LINK_AUDIT_HUBS = Object.freeze([
   '/compare/best-free-pko-bounty-calculators',
   '/compare/best-free-poker-preflop-charts-and-range-trainers',
   '/compare/best-free-online-poker-clubs-with-friends',
+  '/compare/best-free-poker-odds-calculators',
+  '/compare/best-free-poker-icm-calculators',
+  '/compare/best-live-poker-room-finders',
+  '/compare/best-free-poker-courses',
   '/compare/finder',
   '/hub/training/spot-lab',
+  '/hub/training/drills/bluff-catcher',
+  '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
+  '/tools/push-fold/10bb-btn-push-fold',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',
 ]);
@@ -81,6 +96,44 @@ export function hasAccidentalNoindex(kind, bodyText, xRobotsTag) {
   return false;
 }
 
+const MALFORMED_MD_TYPO_RE = /(?:https?:\/\/|\/\/|\/|^)smarter\.poker\.md(?:[/?#]|$)/i;
+
+export function extractMalformedMarkdownLinks(html) {
+  const found = new Set();
+  const text = String(html || '');
+  const tagMatches = text.matchAll(/<(?:a|link)\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')/gi);
+  for (const m of tagMatches) {
+    const raw = String(m[1] || m[2] || '').trim();
+    if (MALFORMED_MD_TYPO_RE.test(raw)) {
+      found.add(raw);
+    }
+  }
+  return Array.from(found);
+}
+
+export function extractMarkdownAlternateLinks(html, origin = 'https://smarter.poker') {
+  const baseOrigin = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
+  const found = new Set();
+  const text = String(html || '');
+  const linkTags = text.matchAll(/<link\b[^>]*>/gi);
+  for (const m of linkTags) {
+    const tag = m[0];
+    if (!/\brel\s*=\s*(?:"alternate"|'alternate')/i.test(tag)) continue;
+    if (!/\btype\s*=\s*(?:"text\/markdown"|'text\/markdown')/i.test(tag)) continue;
+    const hrefMatch = tag.match(/\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    const raw = String(hrefMatch?.[1] || hrefMatch?.[2] || '').trim();
+    if (!raw || MALFORMED_MD_TYPO_RE.test(raw)) continue;
+    let pathname = null;
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      pathname = raw.split('#')[0].split('?')[0];
+    } else if (raw.startsWith(`${baseOrigin}/`) || raw === baseOrigin) {
+      pathname = raw.slice(baseOrigin.length).split('#')[0].split('?')[0] || '/';
+    }
+    if (pathname) found.add(pathname);
+  }
+  return Array.from(found);
+}
+
 export function extractInternalLinks(html, origin = 'https://smarter.poker') {
   const baseOrigin = String(origin || 'https://smarter.poker').replace(/\/+$/, '');
   const found = new Set();
@@ -89,6 +142,9 @@ export function extractInternalLinks(html, origin = 'https://smarter.poker') {
   for (const m of matches) {
     const raw = String(m[1] || m[2] || '').trim();
     if (!raw || raw.startsWith('#') || raw.startsWith('mailto:') || raw.startsWith('tel:') || raw.startsWith('javascript:')) {
+      continue;
+    }
+    if (MALFORMED_MD_TYPO_RE.test(raw)) {
       continue;
     }
     let pathname = null;
@@ -102,6 +158,9 @@ export function extractInternalLinks(html, origin = 'https://smarter.poker') {
     if (!pathname || pathname.startsWith('/_next/') || pathname.startsWith('/api/')) continue;
     if (SKIP_ASSET_EXT.test(pathname)) continue;
     found.add(pathname);
+  }
+  for (const mdPath of extractMarkdownAlternateLinks(text, baseOrigin)) {
+    found.add(mdPath);
   }
   return Array.from(found);
 }
@@ -204,50 +263,94 @@ export async function runVisibilityAudit({
       );
       const html = res.status === 200 ? await res.text() : '';
       const links = res.status === 200 ? extractInternalLinks(html, base) : [];
-      return { hubPath, status: res.status, ok: res.status === 200, links };
+      const malformedLinks = res.status === 200 ? extractMalformedMarkdownLinks(html) : [];
+      return { hubPath, status: res.status, ok: res.status === 200 && malformedLinks.length === 0, links, malformedLinks };
     } catch {
-      return { hubPath, status: 0, ok: false, links: [] };
+      return { hubPath, status: 0, ok: false, links: [], malformedLinks: [] };
     }
   });
 
   const linkToSources = new Map();
+  const malformedFindings = [];
   for (const hub of hubFetches) {
+    for (const badHref of hub.malformedLinks || []) {
+      malformedFindings.push({
+        path: badHref,
+        status: 0,
+        ok: false,
+        reason: 'malformed_smarter_poker_md_typo',
+        foundOn: [hub.hubPath],
+      });
+    }
     for (const link of hub.links) {
       if (!linkToSources.has(link)) linkToSources.set(link, []);
       linkToSources.get(link).push(hub.hubPath);
     }
   }
 
+  const MAX_REDIRECT_HOPS = 5;
   const uniqueLinks = Array.from(linkToSources.keys());
   const linkChecks = await mapWithConcurrency(uniqueLinks, concurrency, async (linkPath) => {
-    const url = `${base}${linkPath}`;
+    const initialUrl = `${base}${linkPath}`;
     try {
-      let res = await fetchWithTimeout(
-        fetchImpl,
-        url,
-        {
-          method: 'HEAD',
-          redirect: 'manual',
-          headers: { 'User-Agent': userAgents[0]?.userAgent || 'Googlebot' },
-        },
-        timeoutMs
-      );
-      if (res.status === 405 || res.status === 501) {
+      let currentUrl = initialUrl;
+      let res = null;
+      let redirectHops = 0;
+      let firstStatus = 0;
+
+      while (redirectHops <= MAX_REDIRECT_HOPS) {
         res = await fetchWithTimeout(
           fetchImpl,
-          url,
+          currentUrl,
           {
-            method: 'GET',
+            method: 'HEAD',
             redirect: 'manual',
             headers: { 'User-Agent': userAgents[0]?.userAgent || 'Googlebot' },
           },
           timeoutMs
         );
+        if (res.status === 405 || res.status === 501) {
+          res = await fetchWithTimeout(
+            fetchImpl,
+            currentUrl,
+            {
+              method: 'GET',
+              redirect: 'manual',
+              headers: { 'User-Agent': userAgents[0]?.userAgent || 'Googlebot' },
+            },
+            timeoutMs
+          );
+        }
+        if (firstStatus === 0) firstStatus = res.status;
+
+        if (res.status >= 300 && res.status < 400) {
+          const location = res.headers?.get?.('location') || '';
+          if (!location) break;
+          const resolved = new URL(location, currentUrl).toString();
+          currentUrl = resolved;
+          redirectHops += 1;
+          continue;
+        }
+        break;
       }
-      const ok = res.status >= 200 && res.status < 400;
+
+      const finalStatus = res ? res.status : 0;
+      const finalPath = (() => {
+        try {
+          return new URL(currentUrl).pathname;
+        } catch {
+          return '';
+        }
+      })();
+      const redirectedToLogin = /^\/auth\/(?:login|signin)\b/i.test(finalPath);
+      const ok = finalStatus === 200 && !redirectedToLogin;
       return {
         path: linkPath,
-        status: res.status,
+        status: finalStatus,
+        initialStatus: firstStatus,
+        finalUrl: currentUrl,
+        redirectHops,
+        redirectedToLogin,
         ok,
         foundOn: linkToSources.get(linkPath) || [],
       };
@@ -255,6 +358,10 @@ export async function runVisibilityAudit({
       return {
         path: linkPath,
         status: 0,
+        initialStatus: 0,
+        finalUrl: initialUrl,
+        redirectHops: 0,
+        redirectedToLogin: false,
         ok: false,
         foundOn: linkToSources.get(linkPath) || [],
       };
@@ -263,7 +370,7 @@ export async function runVisibilityAudit({
 
   const failedBots = botChecks.filter((c) => !c.ok);
   const failedHubs = hubFetches.filter((h) => !h.ok);
-  const brokenLinks = linkChecks.filter((l) => !l.ok);
+  const brokenLinks = [...malformedFindings, ...linkChecks.filter((l) => !l.ok)];
 
   return {
     ok: failedBots.length === 0 && failedHubs.length === 0 && brokenLinks.length === 0,
@@ -274,10 +381,12 @@ export async function runVisibilityAudit({
       hubsPassed: hubFetches.length - failedHubs.length,
       hubsTotal: hubFetches.length,
       internalLinksChecked: linkChecks.length,
+      malformedMarkdownLinks: malformedFindings.length,
       brokenInternalLinks: brokenLinks.length,
     },
     failedBots,
     failedHubs,
+    malformedFindings,
     brokenLinks,
     botChecks,
     hubFetches,

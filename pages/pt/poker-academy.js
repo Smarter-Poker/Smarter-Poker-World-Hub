@@ -158,10 +158,23 @@ export default function PtPokerAcademyPage() {
 
         <SmarterAccountUnlockGate variant="video-drill" context="pt-poker-academy" redirectPath={PAGE_PATH} />
         <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher topic="Academia De Poker Gratis" url={PAGE_URL} prompt={`Resuma o curso gratuito de 5 fases da Smarter.Poker em ${PAGE_URL}.`} />
+          <AiPromptLauncher
+            title="Academia De Poker Gratis Em Portugues"
+            canonicalUrl={PAGE_URL}
+            markdownUrl="https://smarter.poker/pt/poker-academy.md"
+          />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="Academia De Poker Gratis Em Portugues" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="Academia De Poker Gratis Em Portugues"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="Academia De Poker Gratis"
+            badgeValue="5 Fases · 100 Licoes"
+            summary="Curso interativo de poker 100% gratuito com 5 fases, 20 cursos, 100 licoes, mesa interativa 6-Max Felt Lab, dicionario trilingue e 52 calculadoras gratuitas."
+            publishedYear="2026"
+            slug="pt-poker-academy"
+          />
         </div>
       </main>
     </div>

@@ -25,7 +25,7 @@ const RECORD_TYPE = 'custom_range';
 const MAX_PAYLOAD_BYTES = 28672;
 const SAFE_KEY = /^[a-z0-9][a-z0-9_.:-]{0,127}$/i;
 const VALID_HANDS = new Set(getAllHands());
-const POSITION_SET = new Set([...VALID_POSITIONS, 'LJ', 'ANY']);
+const POSITION_SET = new Set([...VALID_POSITIONS, 'UTG+2', 'LJ', 'ANY']);
 
 let _supabase = null;
 function getSupabase() {
@@ -47,26 +47,50 @@ function cleanText(raw, maxLen = 120) {
 }
 
 function sanitizeGrid(rawGrid) {
-  if (!rawGrid || typeof rawGrid !== 'object' || Array.isArray(rawGrid)) return null;
+  if (!rawGrid || typeof rawGrid !== 'object' || Array.isArray(rawGrid)) {
+    return { ok: false, error: 'Valid 13x13 range grid object is required' };
+  }
   const out = {};
   for (const [hand, val] of Object.entries(rawGrid)) {
     if (!VALID_HANDS.has(hand)) continue;
     if (typeof val === 'number' && Number.isFinite(val)) {
-      const clamped = Math.round(Math.min(100, Math.max(0, val)) * 10) / 10;
+      if (val < 0 || val > 100) {
+        return { ok: false, error: `Range frequency for ${hand} must be between 0 and 100` };
+      }
+      const clamped = Math.round(val * 10) / 10;
       if (clamped > 0) out[hand] = clamped;
     } else if (val && typeof val === 'object' && !Array.isArray(val)) {
       const cell = {};
+      let cellSum = 0;
       for (const [action, freq] of Object.entries(val).slice(0, 8)) {
         const cleanAction = cleanText(action, 32);
-        const num = Number(freq);
-        if (cleanAction && Number.isFinite(num) && num >= 0) {
-          cell[cleanAction] = Math.round(Math.min(100, num) * 10) / 10;
+        if (!cleanAction) continue;
+        if (typeof freq === 'boolean' || (typeof freq === 'string' && freq.trim() === '')) {
+          return { ok: false, error: `Invalid mixed frequency for ${hand}` };
         }
+        const num = Number(freq);
+        if (!Number.isFinite(num) || num < 0 || num > 100) {
+          return { ok: false, error: `Invalid mixed frequency for ${hand}` };
+        }
+        const rounded = Math.round(num * 10) / 10;
+        cell[cleanAction] = rounded;
+        cellSum += rounded;
       }
-      if (Object.keys(cell).length > 0) out[hand] = cell;
+      if (Object.keys(cell).length > 0) {
+        if (cellSum > 100.5) {
+          return {
+            ok: false,
+            error: `Mixed action frequencies for ${hand} exceed 100% (sum: ${Math.round(cellSum * 10) / 10}%)`,
+          };
+        }
+        if (cellSum > 0) out[hand] = cell;
+      }
     }
   }
-  return out;
+  if (Object.keys(out).length === 0) {
+    return { ok: false, error: 'Range grid must contain at least one valid poker hand with positive frequency' };
+  }
+  return { ok: true, grid: out };
 }
 
 function formatRangeRow(row) {
@@ -146,10 +170,11 @@ export default async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'Range name is required' });
       }
 
-      const grid = sanitizeGrid(body.grid);
-      if (!grid) {
-        return res.status(400).json({ success: false, error: 'Valid 13x13 range grid object is required' });
+      const gridResult = sanitizeGrid(body.grid);
+      if (!gridResult.ok) {
+        return res.status(400).json({ success: false, error: gridResult.error });
       }
+      const grid = gridResult.grid;
 
       const rawPos = String(body.position || 'BTN').trim().toUpperCase();
       const position = POSITION_SET.has(rawPos) ? rawPos : 'BTN';
@@ -161,7 +186,7 @@ export default async function handler(req, res) {
       const tag = cleanText(body.tag || 'custom', 40) || 'custom';
       const notes = cleanText(body.notes || '', 500);
 
-      const rawKey = String(body.recordKey || body.id || '').trim();
+      const rawKey = typeof body.recordKey === 'string' ? body.recordKey.trim() : '';
       const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'range';
       const recordKey = rawKey || `range_${slugBase}_${Date.now()}`;
       if (!SAFE_KEY.test(recordKey)) {

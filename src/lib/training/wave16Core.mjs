@@ -242,17 +242,20 @@ export function computeRangeAdvantageAndEQR({
 
   const hasOopNut = oopNutSharePct !== null && oopNutSharePct !== undefined && oopNutSharePct !== '' && Number.isFinite(Number(oopNutSharePct));
   const hasIpNut = ipNutSharePct !== null && ipNutSharePct !== undefined && ipNutSharePct !== '' && Number.isFinite(Number(ipNutSharePct));
-  const ipNut = hasIpNut ? clampFinite(ipNutSharePct, 0, 100, 50) : (hasOopNut ? clampFinite(100 - Number(oopNutSharePct), 0, 100, 50) : 50);
-  const oopNut = hasOopNut ? clampFinite(oopNutSharePct, 0, 100, 50) : (hasIpNut ? clampFinite(100 - ipNut, 0, 100, 50) : 50);
+  const hasBothNut = hasOopNut && hasIpNut;
+  const ipNut = hasIpNut ? clampFinite(ipNutSharePct, 0, 100, 0) : 0;
+  const oopNut = hasOopNut ? clampFinite(oopNutSharePct, 0, 100, 0) : 0;
 
   const rawRangeDiff = ipEq - oopEq;
-  const rawNutDiff = ipNut - oopNut;
+  const rawNutDiff = hasBothNut ? (ipNut - oopNut) : 0;
 
   const rangeAdvantageLeader = rawRangeDiff > 1.5 ? 'IP' : (rawRangeDiff < -1.5 ? 'OOP' : 'EVEN');
   const rangeAdvantageDeltaPct = roundTo(Math.abs(rawRangeDiff), 1);
 
-  const nutAdvantageLeader = rawNutDiff > 2.0 ? 'IP' : (rawNutDiff < -2.0 ? 'OOP' : 'EVEN');
-  const nutAdvantageDeltaPct = roundTo(Math.abs(rawNutDiff), 1);
+  const nutAdvantageLeader = !hasBothNut
+    ? 'EVEN'
+    : (rawNutDiff > 2.0 ? 'IP' : (rawNutDiff < -2.0 ? 'OOP' : 'EVEN'));
+  const nutAdvantageDeltaPct = hasBothNut ? roundTo(Math.abs(rawNutDiff), 1) : 0;
 
   const normPos = String(heroPosition || 'BTN').trim().toUpperCase();
   const resolvedIp = typeof isInPosition === 'boolean'
@@ -473,11 +476,19 @@ function normalizeBoardTokens(rawBoardStr, heroCardsUsed = new Set()) {
   const text = String(rawBoardStr || '').trim();
   if (!text) return { board: [], warnings };
 
-  // Pattern A: explicit cards like "Ks 9d 4c" or "Ks9d4c"
-  const explicitMatches = text.match(/\b(?:10|[2-9TJQKA])[shdc♠♥♦♣]\b/gi);
-  if (explicitMatches && explicitMatches.length >= 3) {
-    const suitSym = { '♠': 's', '♥': 'h', '♦': 'd', '♣': 'c' };
-    for (const tok of explicitMatches.slice(0, 5)) {
+  const suitSym = { '\u2660': 's', '\u2665': 'h', '\u2666': 'd', '\u2663': 'c' };
+  const cardUnitPattern = '(?:10|[2-9TJQKA])[shdc\\u2660\\u2665\\u2666\\u2663]';
+
+  // Pattern A: explicit cards like "Ks 9d 4c", "Ks9d4c", or Unicode "K\u2660 9\u2666 4\u2663"
+  const explicitRunRe = new RegExp(
+    `(?:^|[\\s,.:;(\\-])((?:${cardUnitPattern})(?:[\\s,/\\-]*(?:${cardUnitPattern})){2,4})(?=$|[\\s,.:;)\\-!?])`,
+    'gi',
+  );
+  const explicitRunMatch = explicitRunRe.exec(text);
+  if (explicitRunMatch) {
+    const unitRe = new RegExp(cardUnitPattern, 'gi');
+    const explicitTokens = explicitRunMatch[1].match(unitRe) || [];
+    for (const tok of explicitTokens.slice(0, 5)) {
       const cleaned = tok.startsWith('10') ? `T${tok.slice(2)}` : tok;
       const r = cleaned[0].toUpperCase();
       const s = suitSym[cleaned[1]] || cleaned[1].toLowerCase();
@@ -487,11 +498,49 @@ function normalizeBoardTokens(rawBoardStr, heroCardsUsed = new Set()) {
         cards.push(card);
       }
     }
+    if (cards.length >= 3 && cards.length < 5) {
+      // Also pick up explicit turn/river card tokens if stated later in the same hand text.
+      const streetCardRe = new RegExp(
+        `\\b(?:turn|river)\\b[:\\s-]*(${cardUnitPattern})(?=$|[\\s,.:;)\\-!?])`,
+        'gi',
+      );
+      let sm;
+      while ((sm = streetCardRe.exec(text)) !== null && cards.length < 5) {
+        const cleaned = sm[1].startsWith('10') ? `T${sm[1].slice(2)}` : sm[1];
+        const r = cleaned[0].toUpperCase();
+        const s = suitSym[cleaned[1]] || cleaned[1].toLowerCase();
+        const card = `${r}${s}`;
+        if (VALID_RANKS.has(r) && VALID_SUITS.has(s) && !used.has(card)) {
+          used.add(card);
+          cards.push(card);
+        }
+      }
+    }
     if (cards.length >= 3) return { board: cards, warnings };
   }
 
   // Pattern B: compact ranks like "K94 two spades" or "A72 rainbow" or "QT8 monotone hearts"
-  const compactMatch = text.match(/\b([2-9TJQKA]{3,5})\b/i);
+  const compactRe = /\b([2-9TJQKA]{3,5})\b/gi;
+  let compactMatch = null;
+  let candidateMatch;
+  while ((candidateMatch = compactRe.exec(text)) !== null) {
+    const token = candidateMatch[1];
+    const startIdx = candidateMatch.index;
+    const before = text.slice(Math.max(0, startIdx - 28), startIdx);
+    const after = text.slice(startIdx + token.length, startIdx + token.length + 24);
+    if (/[\$\u00A3\u20AC]\s*$/.test(before)) continue;
+    if (/^\d{3,5}$/.test(token)) {
+      if (/\b(?:bets?|c-?bets?|raises?|calls?|opens?|shoves?|jams?|to|into|for|pot|stack|eff|effective|about|around)\s+$/i.test(before)) {
+        continue;
+      }
+      if (/^\s*(?:bb|bbs|pot|chips?|dollars?|usd|eff|effective|deep|%|x)\b/i.test(after)) {
+        continue;
+      }
+    }
+    compactMatch = candidateMatch;
+    break;
+  }
+
   if (compactMatch) {
     const ranks = compactMatch[1].toUpperCase().split('').slice(0, 5);
     const lower = text.toLowerCase();
@@ -537,18 +586,27 @@ export function parseLivePokerNaturalLanguage(rawText) {
   const lower = text.toLowerCase();
   const warnings = [];
 
-  // 1. Stakes (e.g., "2/5", "1/3", "$5/$10", "NL200")
+  // 1. Stakes (e.g., "2/5", "1/3", "$5/$10", "NL200") while ignoring bet fractions like "1/2 pot"
   let stakes = null;
   let bigBlindDollars = null;
-  const slashStakes = text.match(/\$?(\d+(?:\.\d+)?)\s*\/\s*\$?(\d+(?:\.\d+)?)(?:\s*\/\s*\$?(\d+(?:\.\d+)?))?/);
-  if (slashStakes) {
-    const sb = Number(slashStakes[1]);
-    const bb = Number(slashStakes[2]);
-    if (Number.isFinite(sb) && Number.isFinite(bb) && bb > 0) {
-      stakes = slashStakes[3] ? `${sb}/${bb}/${slashStakes[3]}` : `${sb}/${bb}`;
+  const slashStakesRe = /(\$?)(\d+(?:\.\d+)?)\s*\/\s*\$?(\d+(?:\.\d+)?)(?:\s*\/\s*\$?(\d+(?:\.\d+)?))?/g;
+  let slashMatch;
+  while ((slashMatch = slashStakesRe.exec(text)) !== null) {
+    const hasDollar = Boolean(slashMatch[1]);
+    const matchEnd = slashMatch.index + slashMatch[0].length;
+    const after = text.slice(matchEnd, matchEnd + 24);
+    const before = text.slice(Math.max(0, slashMatch.index - 24), slashMatch.index);
+    if (/^\s*(?:pot|of\s+(?:the\s+)?pot|psb)\b/i.test(after)) continue;
+    if (!hasDollar && /\b(?:bets?|c-?bets?|raises?|sizes?|sizing)\s+$/i.test(before)) continue;
+    const sb = Number(slashMatch[2]);
+    const bb = Number(slashMatch[3]);
+    if (Number.isFinite(sb) && Number.isFinite(bb) && sb > 0 && bb > 0) {
+      stakes = slashMatch[4] ? `${sb}/${bb}/${slashMatch[4]}` : `${sb}/${bb}`;
       bigBlindDollars = bb;
+      break;
     }
-  } else {
+  }
+  if (!stakes) {
     const nlStakes = text.match(/\bNL(\d{2,5})\b/i);
     if (nlStakes) {
       stakes = `NL${nlStakes[1]}`;
@@ -594,13 +652,14 @@ export function parseLivePokerNaturalLanguage(rawText) {
   // 4. Hero hand (explicit two cards OR canonical class like A5s, AKo, QQ)
   let heroHand = null;
   const heroCardsUsed = new Set();
-  const explicitHandMatch = text.match(/\b(?:with|hold(?:s|ing)?|have|had)\s+((?:10|[2-9TJQKA])[shdc]\s*(?:10|[2-9TJQKA])[shdc])\b/i)
-    || text.match(/\b([2-9TJQKA][shdc][2-9TJQKA][shdc])\b/);
+  const suitSym = { '\u2660': 's', '\u2665': 'h', '\u2666': 'd', '\u2663': 'c' };
+  const explicitHandMatch = text.match(/\b(?:with|hold(?:s|ing)?|have|had)\s+((?:10|[2-9TJQKA])[shdc\u2660\u2665\u2666\u2663]\s*(?:10|[2-9TJQKA])[shdc\u2660\u2665\u2666\u2663])(?=$|[\s,.;:)!?])/i)
+    || text.match(/(?:^|[\s,.;:(])([2-9TJQKA][shdc\u2660\u2665\u2666\u2663][2-9TJQKA][shdc\u2660\u2665\u2666\u2663])(?=$|[\s,.;:)!?])/);
   if (explicitHandMatch) {
     const compact = explicitHandMatch[1].replace(/\s+/g, '').replace(/10/g, 'T');
     if (compact.length === 4) {
-      const c1 = `${compact[0].toUpperCase()}${compact[1].toLowerCase()}`;
-      const c2 = `${compact[2].toUpperCase()}${compact[3].toLowerCase()}`;
+      const c1 = `${compact[0].toUpperCase()}${suitSym[compact[1]] || compact[1].toLowerCase()}`;
+      const c2 = `${compact[2].toUpperCase()}${suitSym[compact[3]] || compact[3].toLowerCase()}`;
       if (VALID_RANKS.has(c1[0]) && VALID_SUITS.has(c1[1]) && VALID_RANKS.has(c2[0]) && VALID_SUITS.has(c2[1]) && c1 !== c2) {
         heroHand = `${c1}${c2}`;
         heroCardsUsed.add(c1);
@@ -609,20 +668,30 @@ export function parseLivePokerNaturalLanguage(rawText) {
     }
   }
   if (!heroHand) {
-    const handClassMatch = text.match(/\b(?:with|hold(?:s|ing)?|have|had)?\s*([AKQJT98765432]{2}[so]?)\b/);
-    if (handClassMatch) {
-      const raw = handClassMatch[1];
+    const handClassRe = /(?:^|[\s,.;:(])([AKQJT98765432]{2}[so]?)(?=$|[\s,.;:)!?])/g;
+    let hcMatch;
+    while ((hcMatch = handClassRe.exec(text)) !== null) {
+      const raw = hcMatch[1];
+      const tokenStart = hcMatch.index + (hcMatch[0].length - raw.length);
+      const before = text.slice(Math.max(0, tokenStart - 24), tokenStart);
+      const after = text.slice(tokenStart + raw.length, tokenStart + raw.length + 24);
       const r1 = raw[0].toUpperCase();
       const r2 = raw[1].toUpperCase();
       const sfx = raw[2] ? raw[2].toLowerCase() : '';
-      if (VALID_RANKS.has(r1) && VALID_RANKS.has(r2)) {
-        if (r1 === r2 && !sfx) {
-          heroHand = `${r1}${r2}`;
-        } else if (r1 !== r2 && (sfx === 's' || sfx === 'o')) {
-          const i1 = RANKS_DESC.indexOf(r1);
-          const i2 = RANKS_DESC.indexOf(r2);
-          heroHand = i1 < i2 ? `${r1}${r2}${sfx}` : `${r2}${r1}${sfx}`;
-        }
+      if (!VALID_RANKS.has(r1) || !VALID_RANKS.has(r2)) continue;
+      if (/^\d{2}$/.test(raw)) {
+        if (/[\$\u00A3\u20AC\/]\s*$/.test(before)) continue;
+        if (/\b(?:bets?|c-?bets?|raises?|calls?|opens?|to|into|for|pot|is|of|stack|eff)\s+$/i.test(before)) continue;
+        if (/^\s*(?:pot|bb|bbs|dollars?|usd|chips?|eff|effective|deep|stack|%|percent)\b/i.test(after)) continue;
+      }
+      if (r1 === r2 && !sfx) {
+        heroHand = `${r1}${r2}`;
+        break;
+      } else if (r1 !== r2 && (sfx === 's' || sfx === 'o')) {
+        const i1 = RANKS_DESC.indexOf(r1);
+        const i2 = RANKS_DESC.indexOf(r2);
+        heroHand = i1 < i2 ? `${r1}${r2}${sfx}` : `${r2}${r1}${sfx}`;
+        break;
       }
     }
   }

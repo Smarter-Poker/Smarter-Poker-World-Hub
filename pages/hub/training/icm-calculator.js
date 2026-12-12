@@ -13,8 +13,7 @@
 // TRAIN-CSS-GRADIENT-ADOPT-20 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import sd from '../../../src/styles/training/training-smarterdesign.module.css';
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
-import Head from 'next/head';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import { tournamentEquity } from '../../../src/lib/poker/tournamentEquity.js';
@@ -167,35 +166,6 @@ const PRESETS = [
 
 
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-// ICM PREFLOP RANGES COMPONENT
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
-
-const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
-const ICM_POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
-
-// Pre-computed ICM push/fold ranges by number of BB
-const ICM_PUSH_RANGES = {
-  5: { UTG: 22, MP: 28, CO: 35, BTN: 48, SB: 55, BB: 100 },
-  8: { UTG: 15, MP: 20, CO: 28, BTN: 38, SB: 45, BB: 80 },
-  12: { UTG: 10, MP: 14, CO: 20, BTN: 28, SB: 35, BB: 55 },
-  15: { UTG: 8, MP: 11, CO: 16, BTN: 22, SB: 28, BB: 45 },
-  20: { UTG: 6, MP: 8, CO: 12, BTN: 18, SB: 22, BB: 35 },
-  25: { UTG: 5, MP: 7, CO: 10, BTN: 14, SB: 18, BB: 28 },
-};
-
-const RISK_PREMIUM = {
-  2: { UTG: 0, MP: 0, CO: 0, BTN: 1.02, SB: 1.12, BB: 1.18 },
-  3: { UTG: 0, MP: 0, CO: 1.05, BTN: 1.08, SB: 1.15, BB: 1.22 },
-  4: { UTG: 0, MP: 1.03, CO: 1.08, BTN: 1.12, SB: 1.2, BB: 1.28 },
-  5: { UTG: 1.02, MP: 1.06, CO: 1.1, BTN: 1.15, SB: 1.25, BB: 1.35 },
-  6: { UTG: 1.05, MP: 1.08, CO: 1.12, BTN: 1.18, SB: 1.28, BB: 1.38 },
-  7: { UTG: 1.08, MP: 1.1, CO: 1.15, BTN: 1.22, SB: 1.32, BB: 1.42 },
-  8: { UTG: 1.1, MP: 1.12, CO: 1.18, BTN: 1.25, SB: 1.35, BB: 1.48 },
-  9: { UTG: 1.12, MP: 1.15, CO: 1.2, BTN: 1.28, SB: 1.38, BB: 1.52 },
-};
-
-
-// ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 // PAGE COMPONENT
 // ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
@@ -219,10 +189,13 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   const [pkoCallSizeBb, setPkoCallSizeBb] = useState(16);
   const [pkoVillainBountyRatio, setPkoVillainBountyRatio] = useState(1.0);
   const [shareCopied, setShareCopied] = useState(false);
+  const pendingUrlAutoCalcRef = useRef(false);
 
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query || {};
+    let hydratedStacks = false;
+    let hydratedPayouts = false;
     if (typeof q.stacks === 'string') {
       const parsedStacks = q.stacks
         .split(',')
@@ -231,6 +204,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
         .slice(0, 9);
       if (parsedStacks.length >= 2) {
         setStacks(parsedStacks);
+        hydratedStacks = true;
       }
     }
     const rawPayouts = typeof q.payouts === 'string' ? q.payouts : typeof q.prizes === 'string' ? q.prizes : null;
@@ -248,6 +222,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
         } else {
           setPrizes(parsedPrizes);
         }
+        hydratedPayouts = true;
       }
     }
     if (q.prizePool !== undefined && Number(q.prizePool) > 0) {
@@ -258,9 +233,44 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
       if (rawPko === '1' || rawPko === 'true') setPkoMode(true);
       else if (rawPko === '0' || rawPko === 'false') setPkoMode(false);
     }
+    if (q.heroBb !== undefined && Number.isFinite(Number(q.heroBb)) && Number(q.heroBb) > 0) {
+      setPkoHeroStackBb(Math.max(1, Math.min(500, Number(q.heroBb))));
+    }
+    if (q.villainBb !== undefined && Number.isFinite(Number(q.villainBb)) && Number(q.villainBb) > 0) {
+      setPkoVillainStackBb(Math.max(1, Math.min(500, Number(q.villainBb))));
+    }
+    if (q.startBb !== undefined && Number.isFinite(Number(q.startBb)) && Number(q.startBb) >= 10) {
+      setPkoStartingStackBb(Math.max(10, Math.min(500, Number(q.startBb))));
+    }
+    if (q.potBb !== undefined && Number.isFinite(Number(q.potBb)) && Number(q.potBb) >= 0) {
+      setPkoPotBb(Math.max(0, Math.min(1000, Number(q.potBb))));
+    }
+    if (q.callBb !== undefined && Number.isFinite(Number(q.callBb)) && Number(q.callBb) >= 0) {
+      setPkoCallSizeBb(Math.max(0, Math.min(500, Number(q.callBb))));
+    }
+    if (q.bountyRatio !== undefined && Number.isFinite(Number(q.bountyRatio)) && Number(q.bountyRatio) > 0) {
+      setPkoVillainBountyRatio(Math.max(0.25, Math.min(2.0, Number(q.bountyRatio))));
+    }
+    if (hydratedStacks && hydratedPayouts) {
+      pendingUrlAutoCalcRef.current = true;
+    }
   }, [router.isReady, router.query]);
 
-  useEffect(() => { setResults(null); setError(null); }, [stacks, prizes, prizePool]);
+  useEffect(() => {
+    setResults(null);
+    setError(null);
+    if (pendingUrlAutoCalcRef.current) {
+      pendingUrlAutoCalcRef.current = false;
+      try {
+        const data = tournamentEquity({ stacks, prizes, prizePool });
+        if (data.success) {
+          setResults(data);
+        }
+      } catch (_) {
+        // Non-blocking auto-calc fallback
+      }
+    }
+  }, [stacks, prizes, prizePool]);
 
   // Update a single stack
   const updateStack = useCallback((idx, val) => {
@@ -375,8 +385,27 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     params.set('payouts', prizes.join(','));
     if (prizePool > 0) params.set('prizePool', String(prizePool));
     params.set('pko', pkoMode ? '1' : '0');
+    if (pkoMode) {
+      params.set('heroBb', String(pkoHeroStackBb));
+      params.set('villainBb', String(pkoVillainStackBb));
+      params.set('startBb', String(pkoStartingStackBb));
+      params.set('potBb', String(pkoPotBb));
+      params.set('callBb', String(pkoCallSizeBb));
+      params.set('bountyRatio', String(pkoVillainBountyRatio));
+    }
     return params.toString();
-  }, [stacks, prizes, prizePool, pkoMode]);
+  }, [
+    stacks,
+    prizes,
+    prizePool,
+    pkoMode,
+    pkoHeroStackBb,
+    pkoVillainStackBb,
+    pkoStartingStackBb,
+    pkoPotBb,
+    pkoCallSizeBb,
+    pkoVillainBountyRatio,
+  ]);
 
   const icmOgModeLabel = pkoMode ? 'ICM+PKO+Bounty+Spot' : 'Malmuth-Harville+ICM+Spot';
 
@@ -418,7 +447,8 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
 
 
   const schema = useMemo(() => {
-    const canonicalPath = router.pathname === '/tools/icm-calculator' ? '/tools/icm-calculator' : '/hub/training/icm-calculator';
+    if (router.pathname !== '/tools/icm-calculator') return ICM_CALCULATOR_SCHEMA;
+    const canonicalPath = '/tools/icm-calculator';
     return hubProductSchema({
       path: canonicalPath,
       name: 'Smarter.Poker Tournament ICM And PKO Bounty Calculator',

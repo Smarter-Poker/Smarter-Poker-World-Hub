@@ -45,7 +45,6 @@ import {
 import {
   outboxKeyForUser as getOutboxStorageKey,
   loadTrainingOutbox,
-  saveTrainingOutbox,
   enqueueOutboxAnswer,
   removeOutboxEntry,
 } from '../lib/training/gtoTrainerOutbox.mjs';
@@ -60,11 +59,6 @@ function readFailedAnswerOutbox(userId = null) {
   return loadTrainingOutbox(userId);
 }
 
-function writeFailedAnswerOutbox(entries, userId = null) {
-  if (!getOutboxStorageKey(userId)) return;
-  saveTrainingOutbox(userId, entries, RECORD_OUTBOX_MAX_ENTRIES);
-}
-
 export function enqueueFailedAnswerOutbox(submissionPayload, explicitUserId = null) {
   const ownerId = explicitUserId || submissionPayload?.userId || null;
   if (!ownerId || !submissionPayload || typeof submissionPayload !== 'object' || !submissionPayload.submissionId) return [];
@@ -76,7 +70,6 @@ export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, a
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { flushed: 0, remaining: readFailedAnswerOutbox(activeUserId).length };
   const queue = readFailedAnswerOutbox(activeUserId);
   if (queue.length === 0) return { flushed: 0, remaining: 0 };
-  const remaining = [];
   let flushed = 0;
   for (const item of queue) {
     if (String(item.userId || '') !== String(activeUserId)) continue;
@@ -84,16 +77,20 @@ export async function flushFailedAnswerOutbox(trainingFetchFn = trainingFetch, a
       const response = await trainingFetchFn('/api/training/record-question', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item),
       });
-      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
+      const isTerminalClientReject = response.status >= 400
+        && response.status < 500
+        && response.status !== 401
+        && response.status !== 408
+        && response.status !== 429;
+      if (response.ok || isTerminalClientReject) {
         flushed += 1;
         removeOutboxEntry(activeUserId, item.idempotencyKey || item.submissionId);
-      } else {
-        remaining.push(item);
       }
-    } catch (_) { remaining.push(item); }
+    } catch (_) {
+      // Keep item queued in outbox until connectivity recovers
+    }
   }
-  writeFailedAnswerOutbox(remaining, activeUserId);
-  return { flushed, remaining: remaining.length };
+  return { flushed, remaining: readFailedAnswerOutbox(activeUserId).length };
 }
 
 /**

@@ -8,7 +8,7 @@
  * #SMARTERDESIGN palette, plain <a> for /hub/club-arena.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -283,13 +283,22 @@ const FAQS = [
   },
 ];
 
+const DEFAULT_FINDER_STATE = Object.freeze({
+  fmt: 'nlh-cash',
+  goal: 'gto-drills',
+  lvl: 'intermediate',
+  dev: 'both',
+});
+
 export default function CompareToolFinderPage() {
   const router = useRouter();
-  const [fmt, setFmt] = useState('nlh-cash');
-  const [goal, setGoal] = useState('gto-drills');
-  const [lvl, setLvl] = useState('intermediate');
-  const [dev, setDev] = useState('both');
+  const [fmt, setFmt] = useState(DEFAULT_FINDER_STATE.fmt);
+  const [goal, setGoal] = useState(DEFAULT_FINDER_STATE.goal);
+  const [lvl, setLvl] = useState(DEFAULT_FINDER_STATE.lvl);
+  const [dev, setDev] = useState(DEFAULT_FINDER_STATE.dev);
   const [copied, setCopied] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -299,6 +308,58 @@ export default function CompareToolFinderPage() {
     if (typeof q.lvl === 'string' && VALID_LVL.has(q.lvl)) setLvl(q.lvl);
     if (typeof q.dev === 'string' && VALID_DEV.has(q.dev)) setDev(q.dev);
   }, [router.isReady, router.query]);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
+
+  const syncSelectionToUrl = (nextQuery) => {
+    if (!router.isReady) return;
+    router.replace(
+      { pathname: PAGE_PATH, query: nextQuery },
+      undefined,
+      { shallow: true },
+    ).catch(() => {});
+  };
+
+  const handleSelectFmt = (nextFmt) => {
+    setFmt(nextFmt);
+    syncSelectionToUrl({ fmt: nextFmt, goal, lvl, dev });
+  };
+
+  const handleSelectGoal = (nextGoal) => {
+    setGoal(nextGoal);
+    syncSelectionToUrl({ fmt, goal: nextGoal, lvl, dev });
+  };
+
+  const handleSelectLvl = (nextLvl) => {
+    setLvl(nextLvl);
+    syncSelectionToUrl({ fmt, goal, lvl: nextLvl, dev });
+  };
+
+  const handleSelectDev = (nextDev) => {
+    setDev(nextDev);
+    syncSelectionToUrl({ fmt, goal, lvl, dev: nextDev });
+  };
+
+  const isDefaultSelection =
+    fmt === DEFAULT_FINDER_STATE.fmt &&
+    goal === DEFAULT_FINDER_STATE.goal &&
+    lvl === DEFAULT_FINDER_STATE.lvl &&
+    dev === DEFAULT_FINDER_STATE.dev;
+
+  const handleResetDefaults = () => {
+    setFmt(DEFAULT_FINDER_STATE.fmt);
+    setGoal(DEFAULT_FINDER_STATE.goal);
+    setLvl(DEFAULT_FINDER_STATE.lvl);
+    setDev(DEFAULT_FINDER_STATE.dev);
+    setCopied(false);
+    setStatusMessage('Reset To Default Finder Selections.');
+    syncSelectionToUrl({ ...DEFAULT_FINDER_STATE });
+  };
 
   const recommendation = useMemo(
     () => computeRecommendation({ fmt, goal, lvl, dev }),
@@ -313,14 +374,48 @@ export default function CompareToolFinderPage() {
   const shareUrl = `${PAGE_URL}?${shareQuery}`;
 
   const handleCopyShareLink = async () => {
+    let ok = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2600);
+        ok = true;
       }
     } catch {
+      ok = false;
+    }
+
+    if (!ok && typeof document !== 'undefined') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = shareUrl;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+
+    if (ok) {
+      setCopied(true);
+      setStatusMessage('Copied Shareable Setup Link To Clipboard.');
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2600);
+    } else {
       setCopied(false);
+      setStatusMessage('Unable To Copy Automatically. Copy The Browser Address Bar URL.');
     }
   };
 
@@ -383,6 +478,7 @@ export default function CompareToolFinderPage() {
                 fontWeight: 700,
                 fontSize: 14,
                 padding: '10px 14px',
+                minHeight: 44,
                 cursor: 'pointer',
               }}
             >
@@ -403,7 +499,7 @@ export default function CompareToolFinderPage() {
         title="Free Poker Tool Finder + Setup Recommender"
         description="Answer 4 Quick Questions To Build Your Free Smarter.Poker 3-Tool Stack Across GTO Training, PLO Equity, PKO ICM, Live Rooms, And Private Clubs."
         canonical={PAGE_PATH}
-        ogImage="/api/og/tool-card?tool=gto&title=Free+Poker+Tool+Finder&subtitle=4-Question+Personalized+3-Tool+Smarter.Poker+Stack&badge=Interactive+Finder"
+        ogImage="/api/og/tool-card?tool=compare&title=Free+Poker+Tool+Finder&subtitle=4-Question+Personalized+3-Tool+Smarter.Poker+Stack&badge=Interactive+Finder"
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={2} />
@@ -443,10 +539,32 @@ export default function CompareToolFinderPage() {
             marginBottom: 24,
           }}
         >
-          {renderChoiceGroup('What Poker Format Do You Play Most?', 1, FORMAT_OPTIONS, fmt, setFmt)}
-          {renderChoiceGroup('What Is Your Primary Goal Right Now?', 2, GOAL_OPTIONS, goal, setGoal)}
-          {renderChoiceGroup('What Is Your Experience Level?', 3, LEVEL_OPTIONS, lvl, setLvl)}
-          {renderChoiceGroup('Which Device Do You Study On?', 4, DEVICE_OPTIONS, dev, setDev)}
+          {renderChoiceGroup('What Poker Format Do You Play Most?', 1, FORMAT_OPTIONS, fmt, handleSelectFmt)}
+          {renderChoiceGroup('What Is Your Primary Goal Right Now?', 2, GOAL_OPTIONS, goal, handleSelectGoal)}
+          {renderChoiceGroup('What Is Your Experience Level?', 3, LEVEL_OPTIONS, lvl, handleSelectLvl)}
+          {renderChoiceGroup('Which Device Do You Study On?', 4, DEVICE_OPTIONS, dev, handleSelectDev)}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 6 }}>
+            <button
+              type="button"
+              onClick={handleResetDefaults}
+              disabled={isDefaultSelection}
+              style={{
+                background: '#040d18',
+                color: isDefaultSelection ? '#64748b' : '#cbd5e1',
+                border: '1px solid rgba(148,184,224,0.34)',
+                fontWeight: 700,
+                fontSize: 13,
+                padding: '10px 14px',
+                minHeight: 44,
+                cursor: isDefaultSelection ? 'default' : 'pointer',
+              }}
+            >
+              Reset Defaults
+            </button>
+            <div aria-live="polite" style={{ fontSize: 13, color: '#38BDF8', fontWeight: 600 }}>
+              {statusMessage}
+            </div>
+          </div>
         </section>
 
         <section
@@ -471,7 +589,8 @@ export default function CompareToolFinderPage() {
                 border: copied ? '1px solid #22C55E' : '1px solid #00D4FF',
                 fontWeight: 700,
                 fontSize: 13,
-                padding: '9px 14px',
+                padding: '10px 14px',
+                minHeight: 44,
                 cursor: 'pointer',
               }}
             >
@@ -518,7 +637,10 @@ export default function CompareToolFinderPage() {
                   <a
                     href={tool.href}
                     style={{
-                      display: 'inline-block',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: 44,
                       background: '#00D4FF',
                       color: '#040d18',
                       fontWeight: 800,
@@ -534,7 +656,10 @@ export default function CompareToolFinderPage() {
                   <Link
                     href={tool.href}
                     style={{
-                      display: 'inline-block',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      minHeight: 44,
                       background: index === 0 ? '#00D4FF' : '#0a1a2b',
                       color: index === 0 ? '#040d18' : '#38BDF8',
                       border: index === 0 ? '1px solid #00D4FF' : '1px solid rgba(56,189,248,0.5)',
@@ -620,6 +745,11 @@ export default function CompareToolFinderPage() {
             <li>
               <Link href="/compare/best-free-pko-bounty-calculators?src=compare-finder" style={{ color: '#38BDF8' }}>
                 Best Free PKO Bounty &amp; ICM Calculators (2027)
+              </Link>
+            </li>
+            <li>
+              <Link href="/compare/best-free-poker-preflop-charts-and-range-trainers?src=compare-finder" style={{ color: '#38BDF8' }}>
+                Best Free Poker Preflop Charts &amp; Range Trainers (2027)
               </Link>
             </li>
             <li>

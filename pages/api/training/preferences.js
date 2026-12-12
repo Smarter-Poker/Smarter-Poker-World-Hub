@@ -104,7 +104,44 @@ export default async function handler(req, res) {
       return res.status(413).json({ success: false, error: 'Preferences payload exceeds 8KB limit' });
     }
 
-    const preferences = normalizeUserPreferences(rawBody);
+    const { data: existingRow, error: existingError } = await supabase
+      .from('training_tool_records')
+      .select('id, data')
+      .eq('user_id', user.id)
+      .eq('tool_id', TOOL_ID)
+      .eq('record_type', RECORD_TYPE)
+      .eq('record_key', RECORD_KEY)
+      .maybeSingle();
+
+    if (existingError) {
+      console.warn('[TrainingPreferences] Pre-merge read failed:', existingError.message);
+      return res.status(503).json({ success: false, error: 'Unable to load existing training preferences' });
+    }
+
+    const existingData = existingRow?.data && typeof existingRow.data === 'object' && !Array.isArray(existingRow.data)
+      ? existingRow.data
+      : {};
+    const existingPush = existingData.pushPrefs && typeof existingData.pushPrefs === 'object' && !Array.isArray(existingData.pushPrefs)
+      ? existingData.pushPrefs
+      : {};
+    const incomingPush = rawBody.pushPrefs && typeof rawBody.pushPrefs === 'object' && !Array.isArray(rawBody.pushPrefs)
+      ? rawBody.pushPrefs
+      : {};
+    const existingHotkeys = existingData.customHotkeys && typeof existingData.customHotkeys === 'object' && !Array.isArray(existingData.customHotkeys)
+      ? existingData.customHotkeys
+      : {};
+    const incomingHotkeys = rawBody.customHotkeys && typeof rawBody.customHotkeys === 'object' && !Array.isArray(rawBody.customHotkeys)
+      ? rawBody.customHotkeys
+      : {};
+
+    const mergedRaw = {
+      ...existingData,
+      ...rawBody,
+      pushPrefs: { ...existingPush, ...incomingPush },
+      customHotkeys: { ...existingHotkeys, ...incomingHotkeys },
+    };
+
+    const preferences = normalizeUserPreferences(mergedRaw);
     const now = new Date().toISOString();
 
     const { data: saved, error: upsertError } = await supabase

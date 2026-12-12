@@ -23,7 +23,7 @@ import PreflopChartStats from '../../../src/components/training/PreflopChartStat
 import ChartStudyProgress from '../../../src/components/training/ChartStudyProgress';
 import { chartKeyFor } from '../../../src/lib/training/chartStudy';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import ConnectionToast from '../../../src/components/training/ConnectionToast';
 import useVIPGate from '../../../src/hooks/useVIPGate';
@@ -54,18 +54,6 @@ const MULTI_STACK_OPTIONS = Object.freeze([
   { key: 'mtt_bba_30', gameType: 'mtt_bba', stackDepth: 30, label: 'MTT 30BB (BBA)' },
   { key: 'mtt_bba_50', gameType: 'mtt_bba', stackDepth: 50, label: 'MTT 50BB (BBA)' },
 ]);
-
-const CALIBRATION_HERO_CARDS_BY_VARIANT = Object.freeze({
-  nlh: ['As', 'Ks'],
-  plo4: ['As', 'Ks', 'Qh', 'Jh'],
-  plo5: ['As', 'Ks', 'Qh', 'Jh', 'Td'],
-  plo6: ['As', 'Ks', 'Qh', 'Jh', 'Td', '9d'],
-  plo8: ['As', 'Ks', 'Qh', 'Jh'],
-});
-
-const CALIBRATION_VARIANTS = Object.freeze(['nlh', 'plo4', 'plo5', 'plo6', 'plo8']);
-const CALIBRATION_POSITIONS = Object.freeze(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
-const CALIBRATION_STACKS = Object.freeze([20, 40, 100]);
 
 const SCENARIOS = [
   { value: 'rfi', label: 'RFI (Raise First In)', desc: 'Open-raising range' },
@@ -211,17 +199,23 @@ export default function PreflopCharts() {
   );
 
   const arenaDrillHref = useMemo(() => {
+    const drillGameId = gameType.startsWith('mtt') ? 'mtt-001' : 'cash-001';
+    const heroSeat = scenario === 'bb_defense' ? 'BB' : position;
     const params = new URLSearchParams({
       level: '1',
-      position,
+      position: heroSeat,
       stackDepth: String(stackDepth),
       scenario,
     });
-    return `/hub/training/arena/cash-001?${params.toString()}`;
-  }, [position, stackDepth, scenario]);
+    if (scenario === 'bb_defense') {
+      params.set('villainPosition', position);
+    }
+    return `/hub/training/arena/${drillGameId}?${params.toString()}`;
+  }, [gameType, position, stackDepth, scenario]);
 
   const handleSaveChartToRangeLibrary = useCallback(async () => {
-    if (!getAccessToken()) {
+    const token = await getFreshAccessToken();
+    if (!token) {
       setSaveRangeState('auth');
       setSaveRangeMessage('Sign In To Save This Chart To Your Personal Range Library.');
       return;

@@ -96,7 +96,11 @@ function ComparePage({ slug }) {
 
           <h1 className="cmp-h1">{page.h1}</h1>
           <p className="cmp-lead">{page.summary.text}</p>
-          <p className="cmp-checked">{CHECKED_LABEL}</p>
+          {page.checkedDate ? (
+            <p className="cmp-checked">Checked {page.checkedDate}</p>
+          ) : (
+            <p className="cmp-checked">{CHECKED_LABEL}</p>
+          )}
           <p className="cmp-body">{page.intro.text}</p>
           <p className="cmp-disclosure">{PLAY_CREDIT_DISCLOSURE.value}</p>
 
@@ -121,9 +125,15 @@ function ComparePage({ slug }) {
                       <tr key={productId} className={product.own ? 'cmp-own' : undefined}>
                         <th scope="row">
                           {product.own ? (
-                            <Link href={product.href} className="cmp-link">
-                              {product.name}
-                            </Link>
+                            product.href && product.href.startsWith('/hub/club-arena') ? (
+                              <a href={product.href} className="cmp-link">
+                                {product.name}
+                              </a>
+                            ) : (
+                              <Link href={product.href} className="cmp-link">
+                                {product.name}
+                              </Link>
+                            )
                           ) : (
                             product.name
                           )}
@@ -184,20 +194,39 @@ function ComparePage({ slug }) {
 
           <h2 className="cmp-h2">Try It On Smarter.Poker</h2>
           <ul className="cmp-list">
-            {page.productLinks.map((productId) => (
-              <li key={productId}>
-                <Link href={PRODUCTS[productId].href} className="cmp-link">
-                  {PRODUCTS[productId].name}
-                </Link>
-              </li>
-            ))}
-            {(page.extraLinks || []).map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="cmp-link">
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            {page.productLinks.map((productId) => {
+              const product = PRODUCTS[productId];
+              const isClubArena = product.href && product.href.startsWith('/hub/club-arena');
+              return (
+                <li key={productId}>
+                  {isClubArena ? (
+                    <a href={product.href} className="cmp-link">
+                      {product.name}
+                    </a>
+                  ) : (
+                    <Link href={product.href} className="cmp-link">
+                      {product.name}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+            {(page.extraLinks || []).map((item) => {
+              const isClubArena = item.href && item.href.startsWith('/hub/club-arena');
+              return (
+                <li key={item.href}>
+                  {isClubArena ? (
+                    <a href={item.href} className="cmp-link">
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link href={item.href} className="cmp-link">
+                      {item.label}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
 
           <SmarterConversionCta
@@ -378,7 +407,11 @@ function ComparePage({ slug }) {
           </ul>
 
           <h2 className="cmp-h2">Sources</h2>
-          <p className="cmp-body">{SOURCES_NOTE}</p>
+          {page.checkedDate ? (
+            <p className="cmp-body">Each Source Below Was Read On {page.checkedDate}.</p>
+          ) : (
+            <p className="cmp-body">{SOURCES_NOTE}</p>
+          )}
           <ol className="cmp-sources">
             {sources.map((source) => (
               <li key={source.key}>

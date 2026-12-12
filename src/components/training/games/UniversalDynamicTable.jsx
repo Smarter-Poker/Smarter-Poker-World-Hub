@@ -36,7 +36,7 @@ const TrainingQuestionReport = dynamic(() => import('../TrainingQuestionReport')
 const ArenaRangeAdvantageBar = dynamic(() => import('./ArenaRangeAdvantageBar'), { ssr: false });
 const ArenaPvpLiveHud = dynamic(() => import('./ArenaPvpLiveHud'), { ssr: false });
 import ArenaGlossaryText from './ArenaGlossaryText';
-import ArenaUtilityToolbar, { getArenaUtilityButtonStyle } from './ArenaUtilityToolbar';
+import ArenaUtilityToolbar from './ArenaUtilityToolbar';
 import {
     getClubArenaTheme,
     fetchClubArenaThemeFromSupabase,
@@ -3412,13 +3412,13 @@ function UniversalDynamicTable({
         if (prefsSyncTimerRef.current) clearTimeout(prefsSyncTimerRef.current);
         prefsSyncTimerRef.current = setTimeout(() => {
             if (!getAccessToken()) return;
-            const payload = normalizeUserPreferences({
-                colorblindMatrix,
-                fourColorDeck,
+            const payload = {
+                colorblindMatrix: Boolean(colorblindMatrix),
+                fourColorDeck: Boolean(fourColorDeck),
                 feltTheme,
                 textScale: textScale === 'large' ? 1.15 : 1,
-                audioCoaching,
-            });
+                audioCoaching: Boolean(audioCoaching),
+            };
             authedFetch('/api/training/preferences', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -3866,6 +3866,16 @@ function UniversalDynamicTable({
         setShowMistakeReview(false);
         setMistakeReviewIndex(0);
     }, [trainingSessionId]);
+    useEffect(() => {
+        if (sessionMistakes === 0 && questionNumber <= 1 && sessionMistakesListRef.current.length > 0) {
+            sessionMistakesListRef.current = [];
+            setShowMistakeReview(false);
+            setMistakeReviewIndex(0);
+        } else if (showMistakeReview && sessionMistakesListRef.current.length === 0) {
+            setShowMistakeReview(false);
+            setMistakeReviewIndex(0);
+        }
+    }, [showMistakeReview, sessionMistakes, questionNumber, gameId]);
     useEffect(() => {
         if (showFeedback && moveClassification && question) {
             const isMistake = moveClassification === 'wrong' || moveClassification === 'blunder' || moveClassification === 'inaccuracy';
@@ -7626,39 +7636,6 @@ function UniversalDynamicTable({
                                     showHotkeyModal={showHotkeyModal}
                                     onOpenHotkeyModal={() => setShowHotkeyModal(true)}
                                     outboxPendingCount={outboxPendingCount}
-                                    voiceToggleSlot={(
-                                        <button
-                                            type="button"
-                                            data-voice-coach-toggle="true"
-                                            data-arena-voice-toggle="true"
-                                            data-voice-coach-active={String(voiceCoachEnabled)}
-                                            aria-pressed={voiceCoachEnabled}
-                                            onClick={handleToggleVoiceCoach}
-                                            style={getArenaUtilityButtonStyle(voiceCoachEnabled, 'green')}
-                                        >
-                                            {voiceCoachEnabled ? 'Voice Readout: On' : 'Voice Readout: Off'}
-                                        </button>
-                                    )}
-                                    textScaleSlot={(
-                                        <button
-                                            type="button"
-                                            data-arena-text-scale-toggle="true"
-                                            aria-pressed={textScale === 'large'}
-                                            onClick={handleToggleTextScale}
-                                            style={getArenaUtilityButtonStyle(textScale === 'large', 'cyan')}
-                                        >
-                                            {textScale === 'large' ? 'Text Size: Large' : 'Text Size: Normal'}
-                                        </button>
-                                    )}
-                                    outboxStatusSlot={(
-                                        <span
-                                            data-offline-outbox-status="true"
-                                            data-outbox-pending-count={String(outboxPendingCount)}
-                                            style={{ ...getArenaUtilityButtonStyle(true, outboxPendingCount > 0 ? 'sky' : 'green'), cursor: 'default' }}
-                                        >
-                                            {outboxPendingCount > 0 ? `Offline Queue: ${countLabel(outboxPendingCount, 'Item')}` : 'Sync Queue: Live'}
-                                        </span>
-                                    )}
                                 />
 
                                 {activeNormalizedVariant === 'plo8' && (

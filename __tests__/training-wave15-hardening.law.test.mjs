@@ -348,7 +348,7 @@ test('5. TRAINING PAGES HARDENING LAWS: Query handoffs, zero signed-out 401s, ze
   assert.doesNotMatch(readText('pages/hub/training/replay-theater.js'), /window\.location\.href\s*=\s*['"]\/hub\/training\//, 'replay-theater.js must use router.push, not full reload');
 
   assert.match(readText('pages/hub/training/study-group.js'), /getAccessToken/, 'study-group.js must guard polling with getAccessToken');
-  assert.match(readText('pages/hub/training/custom-solve.js'), /getAccessToken/, 'custom-solve.js must guard custom-solve-queue mount fetch with getAccessToken');
+  assert.match(readText('pages/hub/training/custom-solve.js'), /get(?:Fresh)?AccessToken/, 'custom-solve.js must guard custom-solve-queue mount fetch with getFreshAccessToken or getAccessToken');
   assert.match(readText('pages/hub/training/icm-simulator.js'), /getAccessToken/, 'icm-simulator.js must guard tool-records POST with getAccessToken');
   assert.match(readText('pages/hub/training/icm-simulator.js'), /href=\{icmArenaHref\}/, 'icm-simulator.js must render the computed icmArenaHref CTA');
   assert.doesNotMatch(readText('pages/hub/training/pvp-lobby.js'), /\?\?\s*\(chalCorrect \? 0 : 0\.65\)/, 'pvp-lobby.js must not fabricate 0.65 BB EV loss');

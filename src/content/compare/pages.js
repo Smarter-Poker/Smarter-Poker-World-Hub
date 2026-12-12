@@ -2707,6 +2707,7 @@ export const COMPARE_PAGES = [
   {
     slug: 'smarter-poker-vs-dto-poker',
     kind: 'versus',
+    checkedDate: 'December 12, 2026',
     title: 'Smarter.Poker Vs DTO Poker',
     h1: 'Smarter.Poker Vs DTO Poker',
     description:
@@ -2720,7 +2721,7 @@ export const COMPARE_PAGES = [
       ['dtoCashPricing', 'dtoCashAppStore', 'spTraining', 'spSpotLab']
     ),
     table: {
-      caption: 'Smarter.Poker And DTO Poker, ' + CHECKED_LABEL,
+      caption: 'Smarter.Poker And DTO Poker, Checked December 12, 2026',
       products: ['smarterTraining', 'dto'],
       columns: SWITCHER_GTO_COLUMNS,
     },
@@ -2778,6 +2779,7 @@ export const COMPARE_PAGES = [
   {
     slug: 'smarter-poker-vs-gto-plus',
     kind: 'versus',
+    checkedDate: 'December 12, 2026',
     title: 'Smarter.Poker Vs GTO+',
     h1: 'Smarter.Poker Vs GTO+',
     description:
@@ -2791,7 +2793,7 @@ export const COMPARE_PAGES = [
       ['gtoPlusSite', 'spTraining', 'spSolutions', 'spSpotLab']
     ),
     table: {
-      caption: 'Smarter.Poker And GTO+, ' + CHECKED_LABEL,
+      caption: 'Smarter.Poker And GTO+, Checked December 12, 2026',
       products: ['smarterTraining', 'gtoPlus'],
       columns: SWITCHER_GTO_COLUMNS,
     },
@@ -2849,6 +2851,7 @@ export const COMPARE_PAGES = [
   {
     slug: 'smarter-poker-vs-pokernow',
     kind: 'versus',
+    checkedDate: 'December 12, 2026',
     title: 'Smarter.Poker Vs PokerNow',
     h1: 'Smarter.Poker Vs PokerNow',
     description:
@@ -2862,7 +2865,7 @@ export const COMPARE_PAGES = [
       ['pokerNowSite', 'spPokerArena', 'spFreerolls']
     ),
     table: {
-      caption: 'Smarter.Poker And PokerNow, ' + CHECKED_LABEL,
+      caption: 'Smarter.Poker And PokerNow, Checked December 12, 2026',
       products: ['pokerArena', 'pokerNow'],
       columns: HOME_GAME_VERSUS_COLUMNS,
     },
@@ -2920,6 +2923,7 @@ export const COMPARE_PAGES = [
   {
     slug: 'smarter-poker-vs-plo-mastermind',
     kind: 'versus',
+    checkedDate: 'December 12, 2026',
     title: 'Smarter.Poker Vs PLO Mastermind',
     h1: 'Smarter.Poker Vs PLO Mastermind',
     description:
@@ -2933,7 +2937,7 @@ export const COMPARE_PAGES = [
       ['ploMastermindSite', 'spPloOuts', 'spOddsCalculator', 'spPloStudy']
     ),
     table: {
-      caption: 'Smarter.Poker And PLO Mastermind, ' + CHECKED_LABEL,
+      caption: 'Smarter.Poker And PLO Mastermind, Checked December 12, 2026',
       products: ['smarterTraining', 'ploMastermind'],
       columns: SWITCHER_GTO_COLUMNS,
     },
@@ -2991,6 +2995,7 @@ export const COMPARE_PAGES = [
   {
     slug: 'smarter-poker-vs-freebetrange',
     kind: 'versus',
+    checkedDate: 'December 12, 2026',
     title: 'Smarter.Poker Vs FreeBetRange',
     h1: 'Smarter.Poker Vs FreeBetRange',
     description:
@@ -3004,7 +3009,7 @@ export const COMPARE_PAGES = [
       ['freeBetRangeSite', 'spPreflopRanges', 'spRangeBuilder', 'spHandsGuide']
     ),
     table: {
-      caption: 'Smarter.Poker And FreeBetRange, ' + CHECKED_LABEL,
+      caption: 'Smarter.Poker And FreeBetRange, Checked December 12, 2026',
       products: ['smarterTraining', 'freeBetRange'],
       columns: SWITCHER_GTO_COLUMNS,
     },
@@ -3061,18 +3066,23 @@ export const COMPARE_PAGES = [
 
 /**
  * Every page says how it was checked. Pages 1 and 7 write their own
- * version; the rest carry this one.
+ * version; the rest carry this one, using page.checkedDate when specified.
  */
-const HOW_CHECKED = {
-  heading: 'How This Was Checked',
-  paragraphs: [
-    p(
-      'Every Fact On This Page Was Read On September 22, 2026 From The Pages Listed Under Sources. Where A Source Does Not Say Something, The Table Says Not Published Rather Than A Guess. We Did Not Use Star Ratings, Review Counts Or Rankings From Other Sites, And We Check Every Source Again Each Quarter.'
-    ),
-  ],
-};
+function buildHowChecked(checkedDate) {
+  const dateStr = checkedDate || 'September 22, 2026';
+  return {
+    heading: 'How This Was Checked',
+    paragraphs: [
+      p(
+        `Every Fact On This Page Was Read On ${dateStr} From The Pages Listed Under Sources. Where A Source Does Not Say Something, The Table Says Not Published Rather Than A Guess. We Did Not Use Star Ratings, Review Counts Or Rankings From Other Sites, And We Check Every Source Again Each Quarter.`
+      ),
+    ],
+  };
+}
 for (const page of COMPARE_PAGES) {
-  if (!page.sections.some((section) => section.heading === HOW_CHECKED.heading)) page.sections.push(HOW_CHECKED);
+  if (!page.sections.some((section) => section.heading === 'How This Was Checked')) {
+    page.sections.push(buildHowChecked(page.checkedDate));
+  }
 }
 
 // ─── Helpers the pages and the law share ──────────────────────────────────

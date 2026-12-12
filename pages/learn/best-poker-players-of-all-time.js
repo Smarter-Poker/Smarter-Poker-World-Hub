@@ -277,13 +277,22 @@ export default function BestPokerPlayersPage() {
         </div>
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher
-            topic="Best Poker Players Of All Time"
-            url={PAGE_URL}
-            prompt={`Summarize the top 10 greatest poker players of all time and their specialties from ${PAGE_URL}.`}
+            title="Best Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            markdownUrl={`${PAGE_URL}.md`}
           />
         </div>
         <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox title="Best Poker Players Of All Time" url={PAGE_URL} />
+          <CitationBacklinkBox
+            title="Best Poker Players Of All Time"
+            canonicalUrl={PAGE_URL}
+            badgeType="research"
+            badgeLabel="Poker History Guide"
+            badgeValue="Top 10 Legends"
+            summary="Ranked breakdown of the 10 greatest poker players of all time across cash games, WSOP bracelets, mixed games, and modern solver-era high rollers."
+            publishedYear="2026"
+            slug="best-poker-players-of-all-time"
+          />
         </div>
       </main>
     </div>

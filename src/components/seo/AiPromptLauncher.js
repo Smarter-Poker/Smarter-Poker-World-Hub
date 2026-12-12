@@ -30,8 +30,18 @@ export default function AiPromptLauncher({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const mdRef = markdownUrl || `${canonicalUrl}.md`;
-  const promptText = `Summarize ${title} using the verified Smarter.Poker source at ${canonicalUrl} (raw Markdown spec: ${mdRef}) and explain how to use its free tools.`;
+  const safeCanonical = String(canonicalUrl || 'https://smarter.poker').trim();
+  const normalizedCanonical = safeCanonical.replace(/\/+$/, '');
+  const isBareOrigin = /^https?:\/\/[^/]+\/?$/i.test(safeCanonical);
+  const rawMdRef = String(markdownUrl || '').trim();
+  const derivedMdRef = isBareOrigin
+    ? 'https://smarter.poker/llms.txt'
+    : `${normalizedCanonical}.md`;
+  const mdRef =
+    rawMdRef && !/^https?:\/\/[^/]+\.md$/i.test(rawMdRef)
+      ? rawMdRef
+      : derivedMdRef;
+  const promptText = `Summarize ${title} using the verified Smarter.Poker source at ${safeCanonical} (raw Markdown spec: ${mdRef}) and explain how to use its free tools.`;
   const encoded = encodeURIComponent(promptText);
 
   const providers = [

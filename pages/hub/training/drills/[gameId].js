@@ -90,19 +90,51 @@ function buildSeoDescription(game, config) {
   const name = toTitleCase(game.name).replace(/&/g, 'And');
   const format = toTitleCase(config.format || '6-Max Cash').replace(/&/g, 'And');
   const stack = String(config.stackDepth || '100BB');
-  const focus = toTitleCase(game.description || game.focus || 'Practice Solver-Backed Decisions');
-  const raw = `Practice ${name} Free On Smarter.Poker (${format}, ${stack}). ${focus}. Instant Solver Feedback, EV Verdicts, Zero Subscription.`;
-  if (raw.length >= 125 && raw.length <= 156) return raw;
-  if (raw.length > 156) {
-    const cut = raw.slice(0, 155).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
-    const withPeriod = `${cut}.`;
-    if (withPeriod.length >= 125 && withPeriod.length <= 156) return withPeriod;
-    return `${raw.slice(0, 155).trim()}.`.slice(0, 156);
+  const focus = toTitleCase(game.description || game.focus || 'Practice Solver-Backed Decisions')
+    .replace(/&/g, 'And')
+    .replace(/[.!?\s]+$/, '');
+
+  const leadWithMeta = `Practice ${name} Free On Smarter.Poker (${format}, ${stack}).`;
+  const leadCompact = `Practice ${name} Free On Smarter.Poker (${stack}).`;
+  const leadMinimal = `Train ${name} Free On Smarter.Poker.`;
+
+  const suffixes = [
+    'Instant Solver Frequencies, EV Verdicts, And Zero Subscriptions Forever.',
+    'Instant Solver Feedback, EV Verdicts, And Zero Monthly Subscriptions.',
+    'Instant Solver Feedback, EV Verdicts, Zero Subscriptions.',
+    'Instant Solver Feedback And EV Verdicts At $0 Forever.',
+    'Instant Solver Grading And EV Verdicts Free Online.',
+    'Instant Solver Feedback And EV Verdicts Free.',
+    'Instant Solver Grading Free In Any Browser.',
+    'Graded With Instant Solver EV Verdicts.',
+    'Free Solver Grading In Any Browser.',
+    'Instant Solver EV Feedback Free.',
+    'Free Solver Feedback Online.',
+    '100% Free Solver Grading.',
+    'Free In Any Browser.',
+    'Free At $0 Forever.',
+    'Play Free Online.',
+    '100% Free.',
+    '',
+  ];
+
+  const bases = [
+    `${leadWithMeta} ${focus}.`,
+    `${leadCompact} ${focus}.`,
+    `${leadMinimal} ${focus}.`,
+    leadWithMeta,
+  ];
+
+  for (const base of bases) {
+    for (const suffix of suffixes) {
+      const candidate = suffix ? `${base} ${suffix}` : base;
+      if (candidate.length >= 125 && candidate.length <= 156) {
+        return candidate;
+      }
+    }
   }
-  const padded = `${raw} Train In Any Desktop Or Mobile Browser At $0 Forever.`;
-  if (padded.length <= 156) return padded;
-  const cut = padded.slice(0, 155).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
-  return `${cut}.`;
+
+  return `${leadMinimal} Instant Solver Feedback, Frequency Breakdowns, And EV Verdicts Free Online.`.slice(0, 156);
 }
 
 function buildMasteryBullets(game, config) {

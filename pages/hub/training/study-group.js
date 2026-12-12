@@ -100,6 +100,20 @@ export default function StudyGroupRoom() {
   const [pinnedSpot, setPinnedSpot] = useState(null);
   const [spotPinNotice, setSpotPinNotice] = useState('');
 
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawPin = typeof router.query.pinSpot === 'string' ? router.query.pinSpot.trim() : '';
+    if (!rawPin) return;
+    setSpotPinInput(rawPin);
+    const isUrl = rawPin.startsWith('/hub/') || /^https?:\/\//i.test(rawPin);
+    setPinnedSpot({
+      label: rawPin,
+      href: isUrl ? rawPin : `/hub/training/spot-lab?scenarioHash=${encodeURIComponent(rawPin)}`,
+      pinnedAt: new Date().toLocaleTimeString(),
+    });
+    setSpotPinNotice('Loaded Pinned Spot From Deep Link.');
+  }, [router.isReady, router.query.pinSpot]);
+
   const loadCoachHomework = useCallback(async () => {
     if (!getAccessToken()) {
       setHomeworkSignedOut(true);
@@ -207,9 +221,14 @@ export default function StudyGroupRoom() {
     const cleaned = spotPinInput.trim();
     if (!cleaned) return;
     const isUrl = cleaned.startsWith('/hub/') || /^https?:\/\//i.test(cleaned);
+    const isScenarioHash = !isUrl && /^[a-zA-Z0-9_+\-.:]{8,256}$/.test(cleaned);
     const nextPin = {
       label: cleaned,
-      href: isUrl ? cleaned : `/hub/training/spot-lab?q=${encodeURIComponent(cleaned)}`,
+      href: isUrl
+        ? cleaned
+        : isScenarioHash
+          ? `/hub/training/spot-lab?scenarioHash=${encodeURIComponent(cleaned)}`
+          : `/hub/training/spot-lab?q=${encodeURIComponent(cleaned)}`,
       pinnedAt: new Date().toLocaleTimeString(),
     };
     setPinnedSpot(nextPin);

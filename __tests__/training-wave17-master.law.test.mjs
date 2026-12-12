@@ -401,7 +401,7 @@ test('Law 5: All 8 Upgraded Flagship Pages Wiring & Zero Signed-Out 401s', () =>
   const pageMarkerChecks = [
     ['pages/hub/training/multi-table.js', [/data-multitable-live-ticker/]],
     ['pages/hub/training/solutions.js', [/data-solutions-texture-filters/]],
-    ['pages/hub/training/preflop-charts.js', [/data-preflop-range-diff/, /data-preflop-save-range/, /getAccessToken/]],
+    ['pages/hub/training/preflop-charts.js', [/data-preflop-range-diff/, /data-preflop-save-range/, /getFreshAccessToken/]],
     ['pages/hub/training/icm-calculator.js', [/data-icm-pko-mode/]],
     ['pages/hub/training/equity-calculator.js', [/data-equity-multiway-panel/, /data-equity-plo-taxonomy/]],
     ['pages/hub/training/tournament-prep.js', [/data-tournament-pko-slider/]],

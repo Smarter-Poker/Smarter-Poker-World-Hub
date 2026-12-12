@@ -39,7 +39,7 @@ export function computePkoBountyAdjustment({
   const remainingBounties = clampFinite(totalRemainingBounties, 2, 10000, 9);
   const avgStack = clampFinite(avgStackBb, 1, 100000, 40);
 
-  const coversVillain = heroStack >= villainStack && heroStack > 0;
+  const coversVillain = heroStack >= villainStack && heroStack > 0 && villainStack > 0;
   const basePotTotal = pot + callAmt;
   const rawPotOddsPct = basePotTotal > 0 && callAmt > 0 ? roundTo((callAmt / basePotTotal) * 100, 2) : 0;
 
@@ -93,58 +93,108 @@ export function computePkoBountyAdjustment({
   };
 }
 
-function computeMalmuthHarvilleEquities(stacks, payouts) {
-  const n = stacks.length;
+export function computeMalmuthHarvilleEquities(stacks, payouts) {
+  const n = Array.isArray(stacks) ? stacks.length : 0;
   const equities = new Array(n).fill(0);
-  const totalChips = stacks.reduce((sum, s) => sum + s, 0);
-  if (n === 0 || totalChips <= 0) return equities;
+  if (n === 0) return equities;
 
-  const cleanPayouts = payouts
-    .slice(0, n)
-    .map((p) => clampFinite(p, 0, 1e9, 0));
+  const cleanPayouts = Array.isArray(payouts)
+    ? payouts.slice(0, n).map((p) => clampFinite(p, 0, 1e9, 0))
+    : [];
   while (cleanPayouts.length < n) cleanPayouts.push(0);
 
-  const paidPlaces = cleanPayouts.filter((p) => p > 0).length;
-  if (paidPlaces === 0) return equities;
+  const activeIndices = [];
+  const activeStacks = [];
+  const eliminatedIndices = [];
+  let totalChips = 0;
 
-  const exactDepth = Math.min(paidPlaces, n <= 7 ? paidPlaces : 4);
-  const tailPayoutTotal = cleanPayouts
-    .slice(exactDepth)
-    .reduce((sum, p) => sum + p, 0);
-
-  const used = new Uint8Array(n);
-
-  function recurse(placeIdx, remainingChips, pathProb) {
-    if (pathProb <= 1e-12) return;
-    if (placeIdx >= exactDepth) {
-      if (tailPayoutTotal > 0 && remainingChips > 0) {
-        for (let i = 0; i < n; i += 1) {
-          if (!used[i] && stacks[i] > 0) {
-            equities[i] += pathProb * tailPayoutTotal * (stacks[i] / remainingChips);
-          }
-        }
-      }
-      return;
-    }
-    const prize = cleanPayouts[placeIdx];
-    for (let i = 0; i < n; i += 1) {
-      if (used[i] || stacks[i] <= 0) continue;
-      const prob = stacks[i] / remainingChips;
-      const nextProb = pathProb * prob;
-      if (prize > 0) {
-        equities[i] += nextProb * prize;
-      }
-      used[i] = 1;
-      recurse(placeIdx + 1, remainingChips - stacks[i], nextProb);
-      used[i] = 0;
+  for (let i = 0; i < n; i += 1) {
+    const s = clampFinite(stacks[i], 0, 1e9, 0);
+    if (s > 0) {
+      activeIndices.push(i);
+      activeStacks.push(s);
+      totalChips += s;
+    } else {
+      eliminatedIndices.push(i);
     }
   }
 
-  recurse(0, totalChips, 1);
+  const k = activeIndices.length;
+  const m = eliminatedIndices.length;
+
+  // Eliminated players occupy the bottom m finishing positions (indices k .. n - 1).
+  if (m > 0 && k > 0) {
+    let eliminatedPool = 0;
+    for (let place = k; place < n; place += 1) {
+      eliminatedPool += cleanPayouts[place];
+    }
+    const share = eliminatedPool / m;
+    for (const idx of eliminatedIndices) {
+      equities[idx] = share;
+    }
+  }
+
+  if (k === 0 || totalChips <= 0) return equities;
+
+  const activePayouts = cleanPayouts.slice(0, k);
+  let lastPaidPlace = -1;
+  for (let p = 0; p < k; p += 1) {
+    if (activePayouts[p] > 0) lastPaidPlace = p;
+  }
+  if (lastPaidPlace < 0) return equities;
+
+  if (k === 1) {
+    equities[activeIndices[0]] = activePayouts[0];
+    return equities;
+  }
+
+  // Exact O(k * 2^k) bitmask DP for up to 9 active players (zero tail approximation).
+  const numStates = 1 << k;
+  const prob = new Float64Array(numStates);
+  const usedChips = new Float64Array(numStates);
+  const popcount = new Uint8Array(numStates);
+  const activeEquities = new Float64Array(k);
+
+  prob[0] = 1;
+
+  for (let mask = 1; mask < numStates; mask += 1) {
+    const lsb = mask & -mask;
+    const bitIdx = 31 - Math.clz32(lsb);
+    const prev = mask ^ lsb;
+    usedChips[mask] = usedChips[prev] + activeStacks[bitIdx];
+    popcount[mask] = popcount[prev] + 1;
+  }
+
+  for (let mask = 0; mask < numStates; mask += 1) {
+    const pState = prob[mask];
+    if (pState <= 0) continue;
+    const place = popcount[mask];
+    if (place > lastPaidPlace) continue;
+
+    const remChips = totalChips - usedChips[mask];
+    if (remChips <= 0) continue;
+
+    const prize = activePayouts[place];
+    for (let i = 0; i < k; i += 1) {
+      if ((mask & (1 << i)) !== 0) continue;
+      const nextProb = pState * (activeStacks[i] / remChips);
+      if (prize > 0) {
+        activeEquities[i] += nextProb * prize;
+      }
+      if (place < lastPaidPlace) {
+        prob[mask | (1 << i)] += nextProb;
+      }
+    }
+  }
+
+  for (let i = 0; i < k; i += 1) {
+    equities[activeIndices[i]] = activeEquities[i];
+  }
+
   return equities;
 }
 
-export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []) {
+export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = [], options = {}) {
   const rawStacks = Array.isArray(stacks) ? stacks.slice(0, 9) : [];
   const cleanStacks = rawStacks.map((s) => clampFinite(s, 0.01, 1e9, 1));
   const n = cleanStacks.length;
@@ -158,13 +208,18 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
     };
   }
 
-  const cleanBounties = Array.from({ length: n }, (_, idx) =>
-    clampFinite(Array.isArray(bounties) ? bounties[idx] : 1, 0, 1e9, 1),
-  );
+  const cleanBounties = Array.from({ length: n }, (_, idx) => {
+    if (!Array.isArray(bounties) || bounties[idx] === undefined || bounties[idx] === null || bounties[idx] === '') {
+      return 0;
+    }
+    return clampFinite(bounties[idx], 0, 1e9, 0);
+  });
 
   let cleanPayouts = Array.isArray(payouts)
     ? payouts.slice(0, n).map((p) => clampFinite(p, 0, 1e9, 0))
     : [];
+  while (cleanPayouts.length < n) cleanPayouts.push(0);
+
   const totalPayoutInput = cleanPayouts.reduce((sum, p) => sum + p, 0);
   if (totalPayoutInput <= 0) {
     // Default proportional top-heavy payout schedule when caller omits payouts
@@ -177,11 +232,16 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
   const totalChips = cleanStacks.reduce((sum, s) => sum + s, 0);
   const totalPayouts = cleanPayouts.reduce((sum, p) => sum + p, 0);
   const totalBounties = cleanBounties.reduce((sum, b) => sum + b, 0);
-  // Normalize bounty scale to regular prize pool if caller supplies small ratio units (e.g. 0.5-3.0)
-  const bountyScale =
-    totalBounties > 0 && totalBounties <= n * 10 && totalPayouts > n * 10
-      ? totalPayouts / totalBounties
-      : 1;
+  const bountyUnit = options?.bountyUnit === 'starting_bounties' ? 'starting_bounties' : 'currency';
+  let bountyScale = 1;
+  if (bountyUnit === 'starting_bounties' && totalBounties > 0) {
+    const hasExplicitPool =
+      options?.bountyPoolTotal !== undefined && options?.bountyPoolTotal !== null && options?.bountyPoolTotal !== '';
+    const bountyPoolTotal = hasExplicitPool
+      ? clampFinite(options.bountyPoolTotal, 0, 1e9, totalPayouts)
+      : totalPayouts;
+    bountyScale = bountyPoolTotal / totalBounties;
+  }
 
   const baseEquities = computeMalmuthHarvilleEquities(cleanStacks, cleanPayouts);
   const matrix = Array.from({ length: n }, () => new Array(n).fill(1));

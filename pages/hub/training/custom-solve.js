@@ -16,7 +16,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import { useRouter } from 'next/router';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
-import { authedFetch, getAccessToken } from '../../../src/lib/authUtils';
+import { authedFetch, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { supabase } from '../../../src/lib/supabase';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import TrainingSignInPrompt from '../../../src/components/training/TrainingSignInPrompt';
@@ -59,6 +59,14 @@ const CUSTOM_SOLVE_FAQ_SCHEMA = Object.freeze({
   })),
 });
 
+
+const CUSTOM_SOLVE_VARIANTS = [
+  { id: 'nlh', label: 'NLH' },
+  { id: 'plo4', label: 'PLO4' },
+  { id: 'plo5', label: 'PLO5' },
+  { id: 'plo6', label: 'PLO6' },
+  { id: 'plo8', label: 'PLO8' },
+];
 
 const HEATMAP_HAND_CLASSES_BY_VARIANT = {
   nlh: [
@@ -337,7 +345,8 @@ export default function CustomSolvePage() {
   const solveAbortRef = useRef(null);
 
   const refreshQueueJobs = useCallback(async () => {
-    if (!getAccessToken()) {
+    const token = await getFreshAccessToken();
+    if (!token) {
       setQueueAuthRequired(true);
       setQueuedJobs([]);
       setQueueListError('');
@@ -367,35 +376,42 @@ export default function CustomSolvePage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    let channel = null;
     refreshQueueJobs();
-    if (typeof window === 'undefined' || !supabase || !getAccessToken()) {
+    if (typeof window === 'undefined' || !supabase) {
       return () => {
+        active = false;
         queueAbortRef.current?.abort();
         solveAbortRef.current?.abort();
       };
     }
-    let channel = null;
-    try {
-      channel = supabase
-        .channel('training-custom-solve-queue-live')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'training_custom_solve_queue' },
-          (payload) => {
-            const nextRow = payload?.new;
-            if (nextRow?.status === 'completed') {
-              setRealtimeReadyJob(nextRow);
-            }
-            refreshQueueJobs();
-          },
-        )
-        .subscribe((status) => {
-          setRealtimeConnected(status === 'SUBSCRIBED');
-        });
-    } catch {
-      setRealtimeConnected(false);
-    }
+    (async () => {
+      const token = await getFreshAccessToken();
+      if (!active || !token) return;
+      try {
+        channel = supabase
+          .channel('training-custom-solve-queue-live')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'training_custom_solve_queue' },
+            (payload) => {
+              const nextRow = payload?.new;
+              if (nextRow?.status === 'completed') {
+                setRealtimeReadyJob(nextRow);
+              }
+              refreshQueueJobs();
+            },
+          )
+          .subscribe((status) => {
+            if (active) setRealtimeConnected(status === 'SUBSCRIBED');
+          });
+      } catch {
+        if (active) setRealtimeConnected(false);
+      }
+    })();
     return () => {
+      active = false;
       queueAbortRef.current?.abort();
       solveAbortRef.current?.abort();
       if (channel && supabase) {
@@ -580,6 +596,12 @@ export default function CustomSolvePage() {
         setPreflopGrid(null);
         setSolverMatrix(null);
         setQueueStatus(null);
+        const token = await getFreshAccessToken();
+        if (controller.signal.aborted) return;
+        if (!token) {
+          setError('Sign In Required To Query Audited Postflop PioSOLVER Root Nodes.');
+          return;
+        }
         const res = await trainingFetch('/api/training/solver-api', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -638,6 +660,12 @@ export default function CustomSolvePage() {
 
   const handleQueueCustomSolve = useCallback(async () => {
     if (selectedBoard.length < 3) return;
+    const token = await getFreshAccessToken();
+    if (!token) {
+      setQueueAuthRequired(true);
+      setQueueStatus({ ok: false, text: 'Sign In Required To Queue An On-Demand PioSOLVER 3.8.0 Solve.' });
+      return;
+    }
     setQueueLoading(true);
     setQueueStatus(null);
     try {
@@ -818,6 +846,23 @@ export default function CustomSolvePage() {
                     ? `Authored 6-Max 100BB First-In Preflop Reference For ${heroPos}`
                     : 'Run A Query Above To Load Audited PioSOLVER 3.8.0 Or 100BB Preflop Reference Frequencies. No Heuristic Approximation Is Shown.'}
               </p>
+            </div>
+            <div className={at.field} data-custom-solve-variant-selector="true">
+              <span className={at.label}>Matrix &amp; Drill Variant</span>
+              <div className={at.segmented} role="group" aria-label="Matrix And Drill Variant">
+                {CUSTOM_SOLVE_VARIANTS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className="sd-button"
+                    data-custom-solve-variant={v.id}
+                    aria-pressed={activeVariant === v.id}
+                    onClick={() => setActiveVariant(v.id)}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <button
