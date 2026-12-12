@@ -398,8 +398,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
             || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded);
     })();
     const chatAvatarSrc = !rawChatAvatar || isLegacyChatSvg
-        ? 'https://smarter.poker/avatars/table/free_ninja@2x.webp'
-        : (rawChatAvatar.startsWith('/avatars/') ? `https://smarter.poker${rawChatAvatar}` : rawChatAvatar);
+        ? '/avatars/table/free_ninja@2x.webp'
+        : rawChatAvatar;
     // Phone and video in every floating chat (2026-10-31). Calls run in the
     // app-wide CallProvider, so they keep working when this window closes.
     const canCall = !!conversation.otherUser?.id && !conversation.is_group && !conversation.isRequest && !conversation.isAccounting;

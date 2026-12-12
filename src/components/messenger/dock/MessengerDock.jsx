@@ -9,7 +9,7 @@ import { createRefreshGate, documentIsHidden, announceMessengerActivity } from '
 // The dock's first inbox read waits for its realtime subscription, at most this long.
 const DOCK_FIRST_READ_FALLBACK_MS = 3000;
 
-const DOCK_DEFAULT_AVATAR = 'https://smarter.poker/avatars/table/free_ninja@2x.webp';
+const DOCK_DEFAULT_AVATAR = '/avatars/table/free_ninja@2x.webp';
 function resolveDockAvatar(url) {
     const trimmed = typeof url === 'string' ? url.trim() : '';
     if (!trimmed) return DOCK_DEFAULT_AVATAR;
@@ -21,7 +21,7 @@ function resolveDockAvatar(url) {
             return DOCK_DEFAULT_AVATAR;
         }
     }
-    return trimmed.startsWith('/avatars/') ? `https://smarter.poker${trimmed}` : trimmed;
+    return trimmed;
 }
 function Portrait({ conversation }) {
     return <img src={resolveDockAvatar(conversation?.otherUser?.avatar_url)} alt="" className="dock-avatar" />;
