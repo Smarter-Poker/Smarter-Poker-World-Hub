@@ -11,7 +11,7 @@ test('Phase 13 Law 1: tournament-schedule-daemon fixes PA day-pill mapping, uses
   assert.match(src, /_PA_DAY_MAP\s*=\s*\{/, 'daemon must define _PA_DAY_MAP for explicit weekday pill text mapping');
   assert.match(src, /_PA_DAY_MAP\.get\(/, 'parse_pa_html must map captured weekday text via _PA_DAY_MAP');
   assert.match(src, /RETRY_UNPROVEN_DAYS\s*=\s*5\b/, 'RETRY_UNPROVEN_DAYS must be lowered to 5 days');
-  assert.match(src, /run_enrichment_pass\(session_mgr\)/, 'daemon must automatically invoke run_enrichment_pass(session_mgr) after flushing cycle');
+  assert.match(src, /run_enrichment_pass\(dry_run=False\)/, 'daemon must automatically invoke run_enrichment_pass(dry_run=False) after flushing cycle');
 });
 
 test('Phase 13 Law 2: daily-tournaments ships High-Value filter, Share Card & .ics export in Session Plan tray, Submit Missing Schedule modal, and multi-event plan-card OG', () => {

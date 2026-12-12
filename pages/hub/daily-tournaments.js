@@ -1215,6 +1215,24 @@ export default function DailyTournaments() {
                                         >
                                             Export Plan ICS
                                         </button>
+                                        <a
+                                            href={`webcal://smarter.poker/api/poker/calendar-feed?${plannedEvents.some((p) => p.venue_id) ? `venue_ids=${encodeURIComponent([...new Set(plannedEvents.map((p) => p.venue_id).filter(Boolean))].slice(0, 12).join(','))}` : `state=${encodeURIComponent(selectedState || 'NV')}&day=today`}`}
+                                            data-testid="daily-subscribe-feed-link"
+                                            style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(15,23,42,0.85)', color: '#bae6fd', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                        >
+                                            Subscribe Live Feed
+                                        </a>
+                                        <Link
+                                            href={`/hub/bankroll-manager?view=log-session&category=tournament&venue_name=${encodeURIComponent(plannedEvents[0]?.venue_name || '')}&buy_in=${encodeURIComponent(plannedEvents.reduce((s, p) => s + (p.buy_in || 0), 0))}&description=${encodeURIComponent(`Session Plan (${plannedEvents.length} Events)`)}`}
+                                            legacyBehavior
+                                        >
+                                            <a
+                                                data-testid="daily-plan-bankroll-link"
+                                                style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 12px', borderRadius: '8px', border: '1px solid rgba(52,211,153,0.45)', background: 'rgba(6,78,59,0.55)', color: '#d1fae5', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                                            >
+                                                Track In Bankroll
+                                            </a>
+                                        </Link>
                                         <button
                                             type="button"
                                             onClick={clearPlannedEvents}
@@ -2219,6 +2237,12 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         {t.guaranteed > 0 && <span className="tag guaranteed">{formatMoney(t.guaranteed)} GTD</span>}
                         {t.structure_speed && <span className="tag">{t.structure_speed}</span>}
                         {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
+                        {Number(t.starting_stack) > 0 && (
+                            <span className="tag" data-testid="daily-stack-depth">
+                                {Math.max(10, Math.round(Number(t.starting_stack) / 100))} BB {Number(t.level_duration_minutes) >= 30 ? 'Deepstack' : Number(t.level_duration_minutes) > 0 && Number(t.level_duration_minutes) <= 15 ? 'Turbo' : 'Standard'}
+                            </span>
+                        )}
+                        {Number(t.bounty_amount) > 0 && <span className="tag" data-testid="daily-bounty-badge">${Number(t.bounty_amount).toLocaleString()} Bounty</span>}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
                         {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}

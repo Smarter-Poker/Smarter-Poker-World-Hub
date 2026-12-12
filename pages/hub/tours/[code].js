@@ -1033,12 +1033,12 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                   });
                 return (
                   <>
-                    {srcEvents.length > 0 && srcEvents.length <= 3 && typeof PrintScheduleButton === 'function' && (
+                    {srcEvents.length === 1 && typeof PrintScheduleButton === 'function' && (
                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
                         <PrintScheduleButton label="Print Schedule" />
                       </div>
                     )}
-                    {srcEvents.length > 3 && (
+                    {srcEvents.length > 1 && (
                       <div className="sp-filter-bar">
                         <input
                           className="sp-filter-input"
