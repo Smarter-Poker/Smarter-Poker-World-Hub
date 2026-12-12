@@ -27,12 +27,16 @@ test('the production workflow is serialized, least-privileged, and strict after 
   assert.match(workflow, /StrictHostKeyChecking yes/);
   assert.doesNotMatch(workflow, /HETZNER_SSH_KNOWN_HOSTS/);
   for (const source of [workflow, diagnosticsWorkflow]) {
-    assert.match(source, /Hetzner server 168974582/);
+    assert.match(source, /Hetzner server 180301784/);
     assert.match(
       source,
-      /EXPECTED_ED25519_FINGERPRINT: SHA256:iKTWWkBS\+nHscqvzFsII54viy4H7DmLD\+MfYO7\+cy\/k/,
+      /EXPECTED_ED25519_FINGERPRINT: SHA256:ENs0GSKuiK9YPDxzGaHR8G3UzrDeXJDcWrFQT3pYIQk/,
     );
     assert.doesNotMatch(source, /SHA256:vBM49cqODqlsNSufComdeay1X5WrZV8PaOxLBdWr1u8/);
+    // 168974582 (5.161.232.126, cpx21) was replaced by cx23 server 180301784
+    // (178.105.121.227, fsn1) in December 2026.
+    assert.doesNotMatch(source, /SHA256:iKTWWkBS\+nHscqvzFsII54viy4H7DmLD\+MfYO7\+cy\/k/);
+    assert.doesNotMatch(source, /168974582|5\.161\.232\.126/);
     // 128782737 (5.161.49.206) was compromised in August 2026 and is powered
     // off for forensics; nothing may deploy to or trust it again.
     assert.doesNotMatch(source, /SHA256:sZTpafVw76Jpgu\+pwgp5X3nuaSfEnedVuZd\/eWWiG\+4/);
@@ -45,7 +49,8 @@ test('the production workflow is serialized, least-privileged, and strict after 
   }
   for (const source of [deployGuide, service]) {
     assert.match(source, /reels-transcode-worker/);
-    assert.match(source, /168974582/);
+    assert.match(source, /180301784/);
+    assert.doesNotMatch(source, /168974582|5\.161\.232\.126|reels-transcode-worker-20261006/);
   }
   assert.doesNotMatch(deployGuide, /learns the host's ed25519 key\s+at first contact/);
   assert.doesNotMatch(service, /alongside sp-transcode\.service/);
