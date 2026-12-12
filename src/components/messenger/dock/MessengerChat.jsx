@@ -390,13 +390,23 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return { ok: response.ok, status: response.status, data };
     };
     const name = dockName(conversation);
+    const rawChatAvatar = typeof conversation.otherUser?.avatar_url === 'string' ? conversation.otherUser.avatar_url.trim() : '';
+    const isLegacyChatSvg = /^data:image\/svg\+xml\b/i.test(rawChatAvatar) && (() => {
+        let decoded = rawChatAvatar;
+        try { decoded = decodeURIComponent(rawChatAvatar); } catch { /* keep raw */ }
+        return (/<linearGradient\b/i.test(decoded) && /letter-spacing=["']1["']/i.test(decoded))
+            || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded);
+    })();
+    const chatAvatarSrc = !rawChatAvatar || isLegacyChatSvg
+        ? 'https://smarter.poker/avatars/table/free_ninja@2x.webp'
+        : (rawChatAvatar.startsWith('/avatars/') ? `https://smarter.poker${rawChatAvatar}` : rawChatAvatar);
     // Phone and video in every floating chat (2026-10-31). Calls run in the
     // app-wide CallProvider, so they keep working when this window closes.
     const canCall = !!conversation.otherUser?.id && !conversation.is_group && !conversation.isRequest && !conversation.isAccounting;
     const call = type => void requestCall({ conversationId: id, otherUser: conversation.otherUser, callType: type, isGroup: !!conversation.is_group, isRequest: !!conversation.isRequest });
     return <div className={`dock-chat ${dragOver ? 'dock-chat-dragover' : ''}`} data-dock-conversation={id} onFocusCapture={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onDragOver={event => { if (Array.from(event.dataTransfer?.types || []).includes('Files')) { event.preventDefault(); setDragOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }} onDrop={event => { event.preventDefault(); setDragOver(false); const dropped = Array.from(event.dataTransfer?.files || []).find(f => resolveUploadMedia(f)); if (dropped) stageMedia(dropped); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onMinimize(); } }}>
         <header className="dock-chat-header">
-            {conversation.otherUser?.avatar_url ? <img className="dock-chat-avatar" src={conversation.otherUser.avatar_url} alt="" /> : <span className="dock-chat-avatar dock-initial">{name.slice(0, 1)}</span>}
+            <img className="dock-chat-avatar" src={chatAvatarSrc} alt="" />
             <button type="button" className="dock-chat-person" onClick={openFull}><strong>{name}</strong><small>{typing ? 'Typing...' : 'Messenger'}</small></button>
             {canCall && <button type="button" className="dock-call" aria-label={`Voice Call ${name}`} title="Voice Call" onClick={() => call('audio')}><Phone size={19} /></button>}
             {canCall && <button type="button" className="dock-call" aria-label={`Video Call ${name}`} title="Video Call" onClick={() => call('video')}><VideoCamera size={21} /></button>}

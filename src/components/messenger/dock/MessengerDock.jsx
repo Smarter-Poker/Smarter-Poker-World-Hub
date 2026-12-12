@@ -9,10 +9,22 @@ import { createRefreshGate, documentIsHidden, announceMessengerActivity } from '
 // The dock's first inbox read waits for its realtime subscription, at most this long.
 const DOCK_FIRST_READ_FALLBACK_MS = 3000;
 
+const DOCK_DEFAULT_AVATAR = 'https://smarter.poker/avatars/table/free_ninja@2x.webp';
+function resolveDockAvatar(url) {
+    const trimmed = typeof url === 'string' ? url.trim() : '';
+    if (!trimmed) return DOCK_DEFAULT_AVATAR;
+    if (/^data:image\/svg\+xml\b/i.test(trimmed)) {
+        let decoded = trimmed;
+        try { decoded = decodeURIComponent(trimmed); } catch { /* keep raw */ }
+        if ((/<linearGradient\b/i.test(decoded) && /letter-spacing=["']1["']/i.test(decoded))
+            || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded)) {
+            return DOCK_DEFAULT_AVATAR;
+        }
+    }
+    return trimmed.startsWith('/avatars/') ? `https://smarter.poker${trimmed}` : trimmed;
+}
 function Portrait({ conversation }) {
-    const name = dockName(conversation);
-    return conversation?.otherUser?.avatar_url ? <img src={conversation.otherUser.avatar_url} alt="" className="dock-avatar" />
-        : <span className="dock-avatar dock-initial">{name.slice(0, 1)}</span>;
+    return <img src={resolveDockAvatar(conversation?.otherUser?.avatar_url)} alt="" className="dock-avatar" />;
 }
 export default function MessengerDock({ services }) {
     const { supabase, getAuthUser, getPreferences, listenBroadcast, openMessenger } = services;

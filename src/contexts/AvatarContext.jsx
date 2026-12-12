@@ -505,18 +505,32 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
     async function loadAvatar() {
         if (!user) return;
 
+        const isLegacyLetterSvg = (url) => {
+            if (typeof url !== 'string') return false;
+            const trimmed = url.trim();
+            if (!/^data:image\/svg\+xml\b/i.test(trimmed)) return false;
+            let decoded = trimmed;
+            try { decoded = decodeURIComponent(trimmed); } catch (_) { /* keep raw */ }
+            return (/<linearGradient\b/i.test(decoded) && /letter-spacing=["']1["']/i.test(decoded))
+                || /<text\b[^>]*>\s*[A-Za-z0-9?]{0,3}\s*<\/text>/i.test(decoded);
+        };
+
         setLoading(true);
         try {
             const avatarData = await getUserAvatar(user.id);
-            if (avatarData) {
+            if (avatarData && !isLegacyLetterSvg(avatarData.imageUrl)) {
                 setAvatar(avatarData);
             } else {
                 // NO ACTIVE CUSTOM/PRESET: Fallback to uploaded profile photo
                 const { data: profile } = await supabase.from('profiles').select('avatar_url').eq('id', user.id).maybeSingle();
-                if (profile?.avatar_url) {
-                    setAvatar({ type: 'profile_upload', imageUrl: profile.avatar_url });
-                } else if (user.user_metadata?.avatar_url) {
-                    setAvatar({ type: 'profile_upload', imageUrl: user.user_metadata.avatar_url });
+                const profilePhoto = profile?.avatar_url && !isLegacyLetterSvg(profile.avatar_url) ? profile.avatar_url : null;
+                const metaPhoto = user.user_metadata?.avatar_url && !isLegacyLetterSvg(user.user_metadata.avatar_url)
+                    ? user.user_metadata.avatar_url
+                    : null;
+                if (profilePhoto) {
+                    setAvatar({ type: 'profile_upload', imageUrl: profilePhoto });
+                } else if (metaPhoto) {
+                    setAvatar({ type: 'profile_upload', imageUrl: metaPhoto });
                 } else {
                     setAvatar({
                         type: 'preset',
@@ -528,7 +542,8 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
             }
         } catch (error) {
             console.warn('Error loading avatar:', error);
-            const profilePic = user.user_metadata?.avatar_url;
+            const rawMetaPic = user.user_metadata?.avatar_url;
+            const profilePic = rawMetaPic && !isLegacyLetterSvg(rawMetaPic) ? rawMetaPic : null;
             if (profilePic) {
                 setAvatar({ type: 'profile_upload', imageUrl: profilePic });
             } else {
