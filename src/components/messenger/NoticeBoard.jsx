@@ -1083,8 +1083,9 @@ export default function NoticeBoard({ club, userId, theme: C, initialNoticeId = 
                     fileName: file.name || `notice_${Date.now()}.${finalMime === 'application/pdf' ? 'pdf' : finalMime === 'text/csv' ? 'csv' : 'webp'}`,
                     fileSize: file.size,
                     mimeType: finalMime,
-                    folder: 'messages',
-                    prefix: userId,
+                    // Notice attachments have their own folder (2026-12-11): the
+                    // messages/ folder is only ever a Messenger attachment.
+                    folder: 'notices',
                 }),
             });
             const data = await res.json();

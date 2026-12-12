@@ -29,3 +29,22 @@ export async function persistNotificationReads(ids, token, request = fetch) {
     if (failures.length) throw Object.assign(new Error('Read Status Could Not Be Saved'), { savedIds });
     return savedIds;
 }
+
+// Mark ALL unread notifications read across both social and poker/page inboxes
+// (not just the 60 rows loaded on page 1) so the header badge actually clears.
+export async function persistMarkAllNotificationsRead(token, request = fetch) {
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+    const [socialRes, pokerRes] = await Promise.all([
+        request('/api/notifications/mark-read', { method: 'POST', headers, body: JSON.stringify({}) }),
+        request('/api/poker/notifications', { method: 'PUT', headers, body: JSON.stringify({ mark_all: true }) }),
+    ]);
+    const socialReceipt = await socialRes.json().catch(() => null);
+    if (!socialRes.ok || socialReceipt?.success !== true) {
+        throw new Error('Read Status Could Not Be Saved');
+    }
+    const pokerReceipt = await pokerRes.json().catch(() => null);
+    if (!pokerRes.ok || pokerReceipt?.success !== true) {
+        throw new Error('Read Status Could Not Be Saved');
+    }
+    return true;
+}

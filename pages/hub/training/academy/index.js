@@ -1316,7 +1316,12 @@ function AcademyForReader({
         canonical="/hub/poker-academy"
         ogImage={dynamicDuelOgImage || seoOgImage}
         jsonLd={[...(Array.isArray(academyJsonLd) ? academyJsonLd : []), buildAcademyVideoListSchema()]}
-      />
+      >
+        <link rel="alternate" hrefLang="en" href="https://smarter.poker/hub/poker-academy" />
+        <link rel="alternate" hrefLang="es" href="https://smarter.poker/es/poker-academy" />
+        <link rel="alternate" hrefLang="pt" href="https://smarter.poker/pt/poker-academy" />
+        <link rel="alternate" hrefLang="x-default" href="https://smarter.poker/hub/poker-academy" />
+      </SEOHead>
 
       <HubPageShell className="training" maxWidth={1180} header={<UniversalHeader />}>
         <style dangerouslySetInnerHTML={{ __html: ACADEMY_COMMAND_CSS }} />

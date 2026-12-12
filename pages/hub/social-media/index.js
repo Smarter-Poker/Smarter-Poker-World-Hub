@@ -4528,54 +4528,89 @@ function SocialMediaPage() {
   // ═══════════════════════════════════════════════════════════════════════════
   useEffect(() => {
     if (!user?.id) return;
-    const notifChannel = supabase
-      .channel(`notifications:${user.id}:${Math.random().toString(36).slice(2, 8)}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${user.id}`,
-        },
-        async (payload) => {
-          const n = payload.new;
-          // Enrich with actor profile
-          let actorProfile = null;
-          const actorId =
-            n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
-          if (actorId) {
-            try {
-              const { data: prof } = await supabase
-                .from('profiles')
-                .select('id, username, avatar_url')
-                .eq('id', actorId)
-                .maybeSingle();
-              actorProfile = prof;
-            } catch {
-              /* non-critical */
-            }
-          }
-          const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
-          setNotifications((prev) => {
-            // Deduplicate — skip if this notification ID is already in the list
-            if (prev.some((existing) => existing.id === n.id)) return prev;
-            return [
-              {
-                ...n,
-                actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
-                actor_name: actorProfile?.username || actorProfile?.display_name || displayName,
-                actor_username: actorProfile?.username || null,
-              },
-              ...prev,
-            ];
-          });
+    let notifChannel = null;
+    let cancelled = false;
+    const startNotifChannel = async () => {
+      try {
+        const token = typeof getAccessToken === 'function' ? await getAccessToken() : null;
+        if (cancelled) return;
+        if (token && typeof supabase.realtime?.setAuth === 'function') {
+          await supabase.realtime.setAuth(token);
         }
-      )
-      .subscribe();
+        if (cancelled) return;
+      } catch {
+        /* continue best-effort */
+      }
+      notifChannel = supabase
+        .channel(`notifications:${user.id}:${Math.random().toString(36).slice(2, 8)}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${user.id}`,
+          },
+          async (payload) => {
+            const n = payload.new;
+            // Enrich with actor profile
+            let actorProfile = null;
+            const actorId =
+              n.data?.commenter_id || n.data?.actor_id || n.actor_id || n.data?.sender_id;
+            if (actorId) {
+              try {
+                const { data: prof } = await supabase
+                  .from('profiles')
+                  .select('id, username, avatar_url')
+                  .eq('id', actorId)
+                  .maybeSingle();
+                actorProfile = prof;
+              } catch {
+                /* non-critical */
+              }
+            }
+            const displayName = n.data?.actor_name || n.data?.sender_name || n.title || 'Someone';
+            setNotifications((prev) => {
+              // Deduplicate — skip if this notification ID is already in the list
+              if (prev.some((existing) => existing.id === n.id)) return prev;
+              return [
+                {
+                  ...n,
+                  actor_avatar_url: actorProfile?.avatar_url || n.data?.actor_avatar || null,
+                  actor_name: actorProfile?.username || actorProfile?.display_name || displayName,
+                  actor_username: actorProfile?.username || null,
+                },
+                ...prev,
+              ];
+            });
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            const updated = payload.new;
+            if (!updated?.id) return;
+            const isReadNow = updated.read === true || updated.is_read === true;
+            setNotifications((prev) =>
+              prev.map((item) =>
+                item.id === updated.id ? { ...item, read: isReadNow, is_read: isReadNow } : item
+              )
+            );
+          }
+        )
+        .subscribe();
+    };
+    void startNotifChannel();
 
     return () => {
-      supabase.removeChannel(notifChannel);
+      cancelled = true;
+      if (notifChannel) supabase.removeChannel(notifChannel);
     };
   }, [user?.id]);
 
@@ -7642,13 +7677,13 @@ function SocialMediaPage() {
                                 'Content-Type': 'application/json',
                                 ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
                               },
-                              body: JSON.stringify({ ids: unreadIds }),
+                              body: JSON.stringify({}),
                             });
-                            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-                            broadcastSync('smarter_poker_notif_sync', 'refresh_notifications');
+                            setNotifications((prev) => prev.map((n) => ({ ...n, read: true, is_read: true })));
+                            broadcastSync('smarter_poker_notif_sync', 'mark_all_read');
                             eventBus.emit(
                               EventType.NOTIFICATIONS_READ,
-                              { count: unreadIds.length },
+                              { count: unreadIds.length, allRead: true },
                               'ManualMarkAllRead'
                             );
                             busEmit.dataMutated('notifications');

@@ -13,6 +13,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { deliverCommittedMessagePushes } from '../../../src/lib/push/message-delivery';
+import { randomUUID } from 'node:crypto';
 
 let _supabase = null;
 function getSupabase() {
@@ -239,10 +241,17 @@ export default async function handler(req, res) {
             ? message.trim()
             : `Hey! I'm interested in joining ${gameName}. Is there room for a new player?`;
 
-        const { data: msgId, error: msgErr } = await getSupabase().rpc('fn_send_message', {
+        const requestId = randomUUID();
+        const preview = Array.from(String(userMessage || '')).slice(0, 140).join('');
+
+        const { data: msgId, error: msgErr } = await getSupabase().rpc('fn_send_message_once', {
             p_conversation_id: conversationId,
             p_sender_id: userId,
+            p_request_id: requestId,
             p_content: userMessage,
+            p_message_type: 'text',
+            p_metadata: null,
+            p_notification_preview: preview,
         });
 
         if (msgErr) {
@@ -250,13 +259,9 @@ export default async function handler(req, res) {
             return res.status(500).json({ success: false, error: 'Failed to send message' });
         }
 
-        // audit F-06: fn_send_message returns jsonb and reports failure
-        // IN-BAND (e.g. {success:false, error:'not_a_participant'}) WITHOUT
-        // raising, so `msgErr` stays null on a dropped message and this
-        // endpoint answered success:true / "Message sent!". Unwrap it the
-        // same way pages/api/messenger/send-message.js does.
+        // Unwrap in-band RPC rejection cleanly.
         if (msgId && typeof msgId === 'object' && msgId.success === false) {
-            console.warn('[MessageHost] fn_send_message rejected:', msgId.error);
+            console.warn('[MessageHost] fn_send_message_once rejected:', msgId.error);
             return res.status(400).json({
                 success: false,
                 error: msgId.error || 'Failed to send message',
@@ -264,6 +269,16 @@ export default async function handler(req, res) {
         }
         const sentMessageId =
             (msgId && typeof msgId === 'object') ? (msgId.message_id ?? null) : msgId;
+
+        // Deliver the committed push notification to the home game host.
+        const outboxIds = Array.isArray(msgId?.push_outbox_ids) ? msgId.push_outbox_ids : [];
+        if (msgId?.notifications_committed && outboxIds.length > 0) {
+            try {
+                await deliverCommittedMessagePushes(getSupabase(), userId, requestId, outboxIds);
+            } catch (notifyErr) {
+                console.warn('[MessageHost] committed push delivery incomplete:', notifyErr?.message || notifyErr);
+            }
+        }
 
         return res.json({
             success: true,

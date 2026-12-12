@@ -21,6 +21,7 @@ import { CATEGORY_LABELS } from './bankrollPageConstants';
 import { styles } from './bankrollPageStyles';
 import { lazySection } from './lazySection';
 import { Z_INDEX } from '../../../lib/zIndexAuthority';
+import { BankrollFileImage } from '../BankrollFile';
 
 const ClubArenaSessionsPrompt = dynamic(() => import('../ClubArenaSessions').then((m) => m.ClubArenaSessionsPrompt), { ssr: false });
 const HistoricalComparison = lazySection(() => import('../HistoricalComparison'));
@@ -194,7 +195,7 @@ export default function DashboardSection({
                   onClick={() => resumeReceipt(receipt)}
                   style={styles.receiptsWaitingOpen}
                 >
-                  <img src={receipt.image_url} alt="" loading="lazy" style={styles.receiptsWaitingThumb} />
+                  <BankrollFileImage url={receipt.image_url} alt="" loading="lazy" style={styles.receiptsWaitingThumb} />
                   <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                     <div style={{ color: '#fff', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {receipt.summary || 'Receipt'}

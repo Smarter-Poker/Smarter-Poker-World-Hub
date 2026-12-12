@@ -181,10 +181,10 @@ export function refusedHue(hex) {
 /**
  * A rendered pixel that is clearly green or yellow (not a dark navy shade, not
  * an anti-aliased steel edge): hue 40 to 170, saturation at least 0.35 and
- * lightness between 0.2 and 0.9. Used by the frame check on rendered frames,
+ * lightness between 0.06 and 0.9 (dark felt green counts). Used by the frame check on rendered frames,
  * outside the card and avatar art.
  */
 export function clearlyGreenOrYellow(r, g, b) {
   const { h, s, l } = rgbHsl(r / 255, g / 255, b / 255);
-  return h >= 40 && h <= 170 && s >= 0.35 && l >= 0.2 && l <= 0.9;
+  return h >= 40 && h <= 170 && s >= 0.35 && l >= 0.06 && l <= 0.9;
 }
