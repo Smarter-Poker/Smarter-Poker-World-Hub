@@ -51,12 +51,12 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.YT_WORKER_SSH_PRIVATE_KEY }}
 
-      # Canonical reels-transcode-worker: Hetzner server 168974582. The
+      # Canonical reels-transcode-worker: Hetzner server 180301784. The
       # fingerprint, rather than an IP printed in logs, binds this deploy to it.
       - name: Trust the canonical reels-transcode-worker host
         env:
           HOST: ${{ vars.YT_WORKER_HOST }}
-          EXPECTED_ED25519_FINGERPRINT: SHA256:iKTWWkBS+nHscqvzFsII54viy4H7DmLD+MfYO7+cy/k
+          EXPECTED_ED25519_FINGERPRINT: SHA256:ENs0GSKuiK9YPDxzGaHR8G3UzrDeXJDcWrFQT3pYIQk
         run: |
           set -euo pipefail
           test -n "$HOST"

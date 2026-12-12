@@ -39,8 +39,8 @@ GitHub Actions also requires, in the `Production` environment, the
 dedicated to this worker; the shared `HETZNER_HOST` /
 `HETZNER_SSH_PRIVATE_KEY` pair belongs to other workflows and is never used
 here. `YT_WORKER_HOST` must be the IPv4 address of the dedicated
-`reels-transcode-worker` (Hetzner server 168974582,
-`reels-transcode-worker-20261006`, 5.161.232.126). Both deployment and
+`reels-transcode-worker` (Hetzner server 180301784,
+`reels-transcode-worker-20261212`, 178.105.121.227). Both deployment and
 diagnostics compare the scanned ed25519 key with that host's independently
 verified, repository-pinned fingerprint before opening an SSH session; a host
 or key mismatch fails closed.
@@ -53,8 +53,8 @@ It is powered off and kept only for forensics. Never redeploy to it.
 
 A compromised or unhealthy host is replaced, never repaired in place.
 
-1. Create a new Hetzner server in the same project: type `cpx21`, location
-   `ash`, image `ubuntu-24.04` (the workflow requires host Python 3.12),
+1. Create a new Hetzner server in the same project: type `cx23`, location
+   `fsn1`, image `ubuntu-24.04` (the workflow requires host Python 3.12),
    firewall `workers-ssh-only` (tcp 22 + icmp inbound; the worker itself is
    outbound-only and listens on nothing), and a freshly generated, dedicated
    deploy key as its only project SSH key.
