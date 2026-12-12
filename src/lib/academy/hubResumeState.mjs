@@ -12,7 +12,12 @@
  * ===========================================================================
  */
 
+import { LESSON_SLOTS } from '../../content/academy/lessonRegistry.mjs';
 import { latestGuestCompletion } from './guestReaderReceipts.mjs';
+
+const FIRST_SLOT = LESSON_SLOTS[0];
+const SECOND_SLOT = LESSON_SLOTS[1];
+const THIRD_SLOT = LESSON_SLOTS[2];
 
 export const HUB_RESUME_DISMISS_PREFIX = 'sp_academy_hub_resume_dismissed_v1:';
 export const ACADEMY_PROGRESS_CACHE_KEY = 'sp_academy_progress_cache_v1';
@@ -121,11 +126,11 @@ function readValidGuestReceipt(store, id) {
 function resolveGuestResume(store, explicitReceipts = null) {
   const list = Array.isArray(explicitReceipts) ? explicitReceipts : [];
   const l1 =
-    list.find((r) => r?.lessonId === 'lesson-1-1-1') ||
-    readValidGuestReceipt(store, 'lesson-1-1-1');
+    list.find((r) => r?.lessonId === FIRST_SLOT.id) ||
+    readValidGuestReceipt(store, FIRST_SLOT.id);
   const l2 =
-    list.find((r) => r?.lessonId === 'lesson-1-1-2') ||
-    readValidGuestReceipt(store, 'lesson-1-1-2');
+    list.find((r) => r?.lessonId === SECOND_SLOT.id) ||
+    readValidGuestReceipt(store, SECOND_SLOT.id);
   const latest =
     list[list.length - 1] ||
     readValidGuestReceipt(store, latestGuestCompletion);
@@ -135,7 +140,7 @@ function resolveGuestResume(store, explicitReceipts = null) {
 
   // Guest completed Lesson 1 & Lesson 2 -> invite back to Academy to save and unlock Lesson 3
   if (l2?.completed === true) {
-    const lessonId = 'lesson-1-1-3';
+    const lessonId = THIRD_SLOT.id;
     if (isHubResumeDismissed('guest', lessonId, store)) return null;
     return {
       mode: 'guest',
@@ -151,7 +156,7 @@ function resolveGuestResume(store, explicitReceipts = null) {
 
   // Guest completed Lesson 1 -> jump right into Lesson 2
   if (l1?.completed === true) {
-    const lessonId = 'lesson-1-1-2';
+    const lessonId = SECOND_SLOT.id;
     const page = l2 && !l2.completed && l2.readerPage > 1 ? l2.readerPage : 1;
     if (isHubResumeDismissed('guest', lessonId, store)) return null;
     return {
@@ -161,8 +166,8 @@ function resolveGuestResume(store, explicitReceipts = null) {
       lessonNumber: 2,
       minutesLeft: 3,
       href: buildLessonUrl({
-        phaseId: 'phase-1',
-        courseId: 'course-1-1',
+        phaseId: SECOND_SLOT.phaseId,
+        courseId: SECOND_SLOT.courseId,
         lessonId,
         readerPage: page,
       }),
@@ -174,10 +179,10 @@ function resolveGuestResume(store, explicitReceipts = null) {
   // Guest has a saved partial Lesson 1 receipt (or other valid receipt)
   const targetId = typeof anyReceipt.lessonId === 'string' && COURSE_1_LESSON_RE.test(anyReceipt.lessonId)
     ? anyReceipt.lessonId
-    : 'lesson-1-1-1';
+    : FIRST_SLOT.id;
   const match = COURSE_1_LESSON_RE.exec(targetId);
-  const phaseId = match ? `phase-${match[1]}` : 'phase-1';
-  const courseId = match ? `course-${match[1]}-${match[2]}` : 'course-1-1';
+  const phaseId = match ? `phase-${match[1]}` : FIRST_SLOT.phaseId;
+  const courseId = match ? `course-${match[1]}-${match[2]}` : FIRST_SLOT.courseId;
   const lessonNumber = lessonNumberFromId(targetId) || 1;
   if (isHubResumeDismissed('guest', targetId, store)) return null;
   return {

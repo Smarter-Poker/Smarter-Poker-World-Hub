@@ -14,6 +14,7 @@
  */
 
 import { ALL_LESSONS } from '../../content/academy/curriculum.js';
+import { FIRST_LESSON_ID } from '../../content/academy/lessonRegistry.mjs';
 import {
   forgetGuestReceipt,
   latestGuestCompletion,
@@ -287,7 +288,7 @@ export function guestPendingRewardSummary(receipts) {
   if (valid.length === 0) return null;
 
   const firstLessonCompleted = valid.some(
-    (receipt) => receipt.lessonId === 'lesson-1-1-1' || receipt.lessonNumber === 1
+    (receipt) => receipt.lessonId === FIRST_LESSON_ID || receipt.lessonNumber === 1
   );
 
   let headline;
