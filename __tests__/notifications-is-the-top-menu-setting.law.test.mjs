@@ -26,7 +26,7 @@ test('the row is Notifications and opens the notification settings screen', () =
     'the destination route exists');
 });
 
-test('it is the first thing the drawer body renders, above shortcuts and every config item', () => {
+test('it is the top setting in the drawer body, immediately under Install App and above shortcuts and every config item', () => {
   const nonSearch = nonSearchBody;
   assert.ok(nonSearch, 'the non-search drawer body was found');
   const row = nonSearch.indexOf('renderNavigation(NOTIFICATIONS_MENU_ROW');
@@ -36,8 +36,11 @@ test('it is the first thing the drawer body renders, above shortcuts and every c
     assert.ok(at > row, `Notifications renders before ${later}`);
   }
   const between = nonSearch.slice(0, row);
-  assert.doesNotMatch(between, /renderMenuItem|renderNavigation\((?!NOTIFICATIONS_MENU_ROW)/,
-    'nothing renders a menu row ahead of Notifications');
+  // Dan, 2026-12-12: "PLace the 'install app' at the top of the menu under the
+  // search bar." Install App sits directly under the search bar; no other row
+  // may appear ahead of Notifications.
+  assert.doesNotMatch(between, /renderMenuItem|renderNavigation\((?!(?:INSTALL_APP_MENU_ROW|NOTIFICATIONS_MENU_ROW)\b)/,
+    'only Install App may render ahead of Notifications');
 });
 
 test('it is unconditional: no config, user or world can hide it', () => {

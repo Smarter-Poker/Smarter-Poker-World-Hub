@@ -27,12 +27,28 @@ import { homeGamePageUrl } from '../../lib/home-games/urls';
 import { getWorldMenuStyleVariables, resolveWorldMenu } from '../../config/worldMenuNavigation';
 
 /**
+ * INSTALL APP IS AT THE TOP OF EVERY WORLD HUB DRAWER, UNDER THE SEARCH BAR
+ * (2026-12-12). Dan, verbatim: "PLace the 'install app' at the top of the
+ * menu under the search bar."
+ * Rendered directly by the drawer ahead of every other block in its
+ * non-search body, so no page's menu config can push it down or leave it out.
+ */
+export const INSTALL_APP_MENU_ROW = Object.freeze({
+  id: 'install-app',
+  type: 'navigation',
+  label: 'Install App',
+  href: '/hub/install',
+  icon: MenuIcons.install,
+});
+
+/**
  * NOTIFICATIONS IS THE TOP SETTING IN EVERY WORLD HUB DRAWER (2026-11-07).
  * Dan, verbatim: "THE TOP SETTING IN THE WORLD HUB HAMBURGER MENU NEEDS TO BE
  * 'NOTIFICATIONS'. CURRENTLY ITS NOT EVEN IN THE HAMBURGER MENU."
- * It is rendered by the drawer itself, above shortcuts, favourites, recents and
- * every config's items, so no page's menu config can push it down or leave it
- * out. It opens the notification settings screen (push on/off per device).
+ * Rendered directly by the drawer immediately under Install App, above
+ * Academy settings, shortcuts, favourites, recents and every config's items,
+ * so no page's menu config can push it down or leave it out. It opens the
+ * notification settings screen (push on/off per device).
  */
 export const NOTIFICATIONS_MENU_ROW = Object.freeze({
   id: 'notifications-settings',
@@ -53,6 +69,7 @@ import {
   sanitizeFallbackMenuConfig,
   sanitizeProvidedMenuConfig,
   isAccountSettingsHref,
+  isInstallAppHref,
 } from '../../config/fallbackMenuSafety.mjs';
 import {
   evaluateWorldMenuActivation,
@@ -663,7 +680,7 @@ function HamburgerMenuContent({
   const linkables = useMemo(() => collectLinkables(menuItems), [menuItems]);
   const currentPath = router?.asPath || '';
   const activeMenuHref = useMemo(
-    () => getActiveWorldMenuHref(currentPath, linkables),
+    () => getActiveWorldMenuHref(currentPath, [INSTALL_APP_MENU_ROW, NOTIFICATIONS_MENU_ROW, ...linkables]),
     [currentPath, linkables],
   );
 
@@ -710,6 +727,8 @@ function HamburgerMenuContent({
     if (!item?.href) return;
     // Settings has exactly one door, the footer link (fallbackMenuSafety).
     if (isAccountSettingsHref(item.href)) return;
+    // Install App is pinned at the top of every drawer under the search bar.
+    if (isInstallAppHref(item.href)) return;
     const entry = { href: item.href, label: labelOf(item) };
     if (!entry.label) return;
     const next = [entry, ...(lsGet('sp-menu-recents', []) || []).filter((r) => r?.href !== entry.href)]
@@ -722,6 +741,9 @@ function HamburgerMenuContent({
     const q = query.trim().toLowerCase();
     if (!q) return null;
     const out = [];
+    if (`${labelOf(INSTALL_APP_MENU_ROW)} ${INSTALL_APP_MENU_ROW.description || ''}`.toLowerCase().includes(q)) {
+      out.push({ item: INSTALL_APP_MENU_ROW, index: 'install-app-top' });
+    }
     (menuItems || []).forEach((item, index) => {
       if (item?.type === 'grid') {
         (item.items || []).forEach((g, gi) => {
@@ -742,6 +764,7 @@ function HamburgerMenuContent({
 
   const favItems = useMemo(
     () => favs.filter((href) => !isAccountSettingsHref(href))
+      .filter((href) => !isInstallAppHref(href))
       .map((href) => linkables.find((l) => l.href === href)).filter(Boolean),
     [favs, linkables],
   );
@@ -752,6 +775,7 @@ function HamburgerMenuContent({
       // A Settings visit recorded before 2026-11-05 must not reappear as a
       // second way into Settings (Dan: remove all the duplicate ways in).
       .filter((r) => !isAccountSettingsHref(r.href))
+      .filter((r) => !isInstallAppHref(r.href))
       .slice(0, 4),
     [recents, currentPath],
   );
@@ -1496,6 +1520,10 @@ function HamburgerMenuContent({
           </div>
         ) : (
           <>
+            {/* ── INSTALL APP — TOP OF MENU UNDER SEARCH BAR (Dan, 2026-12-12) ── */}
+            <div role="group" aria-label="Install App" data-menu-top="install-app">
+              {renderNavigation(INSTALL_APP_MENU_ROW, 'install-app-top')}
+            </div>
             {/* ── NOTIFICATIONS — THE TOP SETTING (Dan, 2026-11-07) ── */}
             <div role="group" aria-label="Notifications" data-menu-top="notifications">
               {renderNavigation(NOTIFICATIONS_MENU_ROW, 'notifications-top')}
