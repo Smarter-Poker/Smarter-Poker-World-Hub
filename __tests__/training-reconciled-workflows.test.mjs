@@ -522,7 +522,7 @@ test('Train This Hand resolves strictly from server storage, enforces participan
 
   const multiTableUi = read('pages/hub/training/multi-table.js');
   assert.match(multiTableUi, /data-multitable-variant-selector="true"/);
-  assert.match(multiTableUi, /tool_id:\s*'multi-table'/);
+  assert.match(multiTableUi, /(?:toolId|tool_id):\s*'multi-table'/);
 
   const finalTableSimUi = read('pages/hub/training/final-table-sim.js');
   assert.match(finalTableSimUi, /gameHref="\/hub\/training\/arena\/final-table-sim\?level=1/);

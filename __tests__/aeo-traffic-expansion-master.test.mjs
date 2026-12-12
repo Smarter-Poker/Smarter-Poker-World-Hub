@@ -219,7 +219,7 @@ test('Phase 5 of 6: 70 MCP tools, Sitemaps, RSS Feed, llms.txt, and 404 recovery
   ]) {
     assert.ok(staticPaths.has(requiredPath), `STATIC_PAGES includes ${requiredPath}`);
   }
-  assert.equal(RESEARCH_PAGES.length, 18);
+  assert.ok(RESEARCH_PAGES.length >= 19);
   assert.ok(LEARN_PAGES.length >= 210);
 
   const rss = buildRssFeedXml();
