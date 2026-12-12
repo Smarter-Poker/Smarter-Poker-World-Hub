@@ -478,6 +478,7 @@ test('Zero broken internal URLs or em dashes exist across backlinkCatalog, outre
         urlPath !== '/research' &&
         urlPath !== '/research/' &&
         urlPath !== '/research/annual-state-of-poker-2026' &&
+        urlPath !== '/research/2027-us-live-poker-room-and-tournament-index' &&
         urlPath !== '/research/benchmarks'
       ) {
         const s = urlPath.replace('/research/', '');

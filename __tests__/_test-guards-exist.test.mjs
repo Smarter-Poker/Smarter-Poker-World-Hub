@@ -69,6 +69,8 @@ import './public-venue-privacy.test.mjs';
 // 2026-12-10 (WH-D1 route audit): the routes the first security review did not reach.
 // Erasing your own account needs fresh proof on both erase routes, not a bearer token alone.
 import './account-erasure-needs-fresh-proof.test.mjs';
+// 2026-12-11 player protection: new-device sign-in notice, Sign Out Everywhere (verified caller only, rate-limited, audited), Where You're Signed In.
+import './player-protection-sign-in-devices.test.mjs';
 // The AI venue routes withhold an unverified home listing's address and phone; search text cannot extend a filter.
 import './ai-venue-routes-withhold-unverified-listing-details.test.mjs';
 // Support mail carries no caller markup; "account ids" placed in a filter are account ids.
@@ -180,6 +182,7 @@ import './shared-game-links.test.mjs';
 import './vercel-build-hardening.law.test.mjs';
 import './pg17-parallel-and-build-parity.law.test.mjs';
 import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
+import './phase7-polling-and-cdn-egress.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -1412,6 +1415,8 @@ import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
 import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
+// 2026-12-11: Deep-dive 100% Trivia QA audit, 1 PM Matinee parity, validator/curation gates, live a11y, Lobby discovery & Club Nights hardening laws.
+import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
 // rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';
@@ -1448,6 +1453,7 @@ import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
 import './messenger-media-is-signed-not-public.test.mjs';
 import './caller-owned-routes-act-as-the-caller.test.mjs';
 import './browser-uploads-stay-in-the-uploaders-folder.test.mjs';
+import './security-backlog-x3.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
@@ -1529,11 +1535,12 @@ import './no-inline-event-handler-attributes.law.test.mjs';
 import './session-stats-are-bounded.test.mjs';
 import './proxied-apps-are-named-by-every-directive.test.mjs';
 import './a-player-cannot-write-a-hand-into-hand-history.test.mjs';
+// 2026-12-11: the one-off mover for the 13 old public Messenger attachments and bankroll receipts.
+import './move-old-public-files-private.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
-// 2026-12-11: Deep-dive 100% Trivia QA audit, 1 PM Matinee parity, validator/curation gates, live a11y, Lobby discovery & Club Nights hardening laws.
-import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
+import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

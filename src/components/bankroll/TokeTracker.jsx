@@ -55,6 +55,7 @@ import { localDay } from '../../lib/bankroll/localDates.mjs';
 import { buildGigReportCsv, downloadCsv, irsMileageRate, safeFileName } from '../../lib/bankroll/tokeReport.mjs';
 import { formatCurrency } from '../../lib/bankroll/currencyUtils';
 import { Z_INDEX } from '../../lib/zIndexAuthority';
+import { BankrollFileImage } from './BankrollFile';
 
 // ── Down type metadata ──
 const DOWN_TYPES = [
@@ -1195,7 +1196,7 @@ function TokeTracker({ userId: userIdProp, refreshTrigger, standalone = false, t
                             className="sp-icon-btn sp-overlay-close"
                             style={styles.lightboxClose}
                         >&times;</button>
-                        <img src={viewingReceiptUrl} alt="Receipt" style={styles.lightboxImage} />
+                        <BankrollFileImage url={viewingReceiptUrl} alt="Receipt" style={styles.lightboxImage} />
                     </motion.div>
                 )}
             </AnimatePresence>

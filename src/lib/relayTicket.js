@@ -18,6 +18,7 @@ export const RELAY_PURPOSE_EMAIL = 'commander-email';
 export const RELAY_PURPOSE_WEEKLY_REPORT = 'commander-weekly-owner-report';
 export const RELAY_PURPOSE_BILLING = 'commander-billing';
 export const RELAY_PURPOSE_BILLING_EVENT = 'commander-billing-event';
+export const RELAY_PURPOSE_EXPORT_PURGE = 'commander-export-purge';
 
 export function relayBodyDigest(body) {
   return crypto.createHash('sha256').update(String(body == null ? '' : body)).digest('hex');

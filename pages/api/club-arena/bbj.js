@@ -315,8 +315,23 @@ export default async function handler(req, res) {
         if (typeof bbjEnabled !== 'boolean') {
           return res.status(400).json({ error: 'bbjEnabled (boolean) required' });
         }
-        const { error: err_clubs_vktc6 } = await getSupabase().from('clubs').update({ bbj_enabled: bbjEnabled }).eq('id', clubId);
-        if (err_clubs_vktc6) console.warn('[Supabase] Silent mutation failed in clubs:', err_clubs_vktc6.message);
+        // 2026-12-11 (security lane X3): the switch is written by the service
+        // role, so auth.uid() is NULL in the database and the club-settings
+        // audit trigger recorded nothing. The change and its audit_trail row,
+        // naming the verified caller, are now one transaction (Club Arena
+        // 20261211141644). A failed write is reported, never answered as done.
+        const { data: switched, error: switchErr } = await getSupabase().rpc('fn_ca_set_club_bbj_enabled_as', {
+          p_actor: user.id,
+          p_club_id: clubId,
+          p_enabled: bbjEnabled,
+        });
+        if (switchErr) {
+          console.warn('[bbj] configure failed:', switchErr.message);
+          return res.status(500).json({ error: 'BBJ Setting Could Not Be Saved' });
+        }
+        if (switched?.ok !== true) {
+          return res.status(switched?.reason === 'club_not_found' ? 404 : 400).json({ error: 'BBJ Setting Could Not Be Saved' });
+        }
         return res.json({
           success: true,
           message: `BBJ ${bbjEnabled ? 'enabled' : 'disabled'} for this club`,

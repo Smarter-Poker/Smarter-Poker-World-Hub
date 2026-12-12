@@ -667,9 +667,21 @@ export default function MyVenuesPage() {
     useEffect(() => {
         if (!user) return;
         const interval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
             reloadVenues();
         }, 60000);
-        return () => clearInterval(interval);
+        const handleVisibilityChange = () => {
+            if (typeof document !== 'undefined' && !document.hidden) reloadVenues();
+        };
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+        return () => {
+            clearInterval(interval);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
+        };
     }, [user, reloadVenues]);
   // Realtime subscription — live updates
   // Note: staff_id in commander_staff_shifts is the staff record ID (not auth UUID),

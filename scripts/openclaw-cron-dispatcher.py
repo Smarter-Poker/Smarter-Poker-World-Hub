@@ -569,6 +569,15 @@ ALL_CRONS = [
     # relay returns Commander's status verbatim; two non-200s in a row page
     # (CRITICAL_JOBS).
     ('/api/internal/login-bridge-probe',            dict(minute=22)),      # hourly at :22 - off the quarter-hours
+    # Club Commander urgent floor call phone alerts (2026-12-11). An urgent call
+    # left unclaimed for one minute pushes to on-shift floor staff, and once to
+    # managers and owners at three minutes. An open Floor Calls screen triggers
+    # the check itself; this job covers rooms where none is open, so it must run
+    # EVERY MINUTE (a slower cadence makes the one-minute alert late by that
+    # much). Hub relay with a SUPABASE_JWT_SECRET relay ticket, like the probe
+    # above; Commander never repeats an alert stage, so an overlapping or
+    # repeated run sends nothing twice.
+    ('/api/internal/commander-floor-call-alerts',   dict(minute='*')),     # every minute
     # Club Arena table-socket probe (2026-09-06, Realtime Programme phase 6).
     # A synthetic client that does what a PLAYER does: signs in, opens a real
     # WebSocket to a table that is dealing, and waits for the first SNAPSHOT.
@@ -1985,6 +1994,7 @@ def _workers_dispatch(path: str) -> bool:
 # hub and the commander Vercel project, which is exactly a failure.
 CRITICAL_JOBS = {
     '/api/internal/login-bridge-probe': 2,   # hourly; 2 = ~2h of broken sign-in, never a single blip
+    '/api/internal/commander-floor-call-alerts': 5,  # every minute; 5 = five minutes in which an unclaimed urgent call could page nobody
     '/api/internal/pnm-integrity-refresh': 2, # daily; two missed exact queue rebuilds page once
     # 2026-09-04: the video-library scraper exited 1 at 06:00 UTC on five
     # consecutive days and every run was logged "executed successfully". A

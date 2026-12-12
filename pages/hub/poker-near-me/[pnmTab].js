@@ -746,7 +746,10 @@ export default function PokerNearMePage({ initialDirectory = null }) {
   }, [isLiveEntryFresh]);
   useEffect(() => {
     buildLiveDataMap(); // Initial fetch on mount
-    const refreshTimer = setInterval(buildLiveDataMap, 15 * 60 * 1000); // 15-min refresh
+    const refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      buildLiveDataMap();
+    }, 15 * 60 * 1000); // 15-min refresh
     return () => clearInterval(refreshTimer);
   }, [buildLiveDataMap]);
   const liveDataMapRef = useRef({});

@@ -11,11 +11,25 @@ import { encodeMessageMedia, extractMediaDimensions, extractReplyPrefix, formatR
 import { prepareMessengerUploadFile, uploadFileWithProgress } from '../../../lib/messenger/mediaUpload';
 import { getAccessToken } from '../../../lib/authUtils';
 import MediaViewer, { ATTACHMENT_ATTRIBUTE } from '../MediaViewer';
+import { useMessageAttachmentSrc } from '../../../lib/messenger/useMessageAttachmentSrc';
 import DockInvoiceCard, { isDockPayableInvoice } from './DockInvoiceCard';
 
 const MESSAGE_ROUTES = { 'get-messages': '/api/messenger/get-messages', 'mark-read': '/api/messenger/mark-read' };
 const safeMedia = content => parseMessageMedia(content);
+// A dock attachment is drawn from its signed source (2026-12-11, security lane
+// X3); the stored address is never put in an element as it is.
 function DockMedia({ media, dimensions = null, replyQuote }) {
+    const { src, status } = useMessageAttachmentSrc(media?.url);
+    if (!media) return null;
+    if (status === 'pending') return <div className="dock-media-stage" aria-busy="true" data-attachment-state="pending" style={dimensions?.aspectRatio ? { aspectRatio: dimensions.aspectRatio } : { minHeight: 120 }} />;
+    if (!src) return <div className="dock-media-fallback" role="img" aria-label="Attachment Unavailable" data-attachment-state="unavailable">Attachment Unavailable</div>;
+    return <DockMediaView media={{ ...media, url: src }} dimensions={dimensions} replyQuote={replyQuote} />;
+}
+function DockAudio({ url }) {
+    const { src } = useMessageAttachmentSrc(url);
+    return src ? <audio src={src} controls /> : <span data-attachment-state="unavailable">Voice Message</span>;
+}
+function DockMediaView({ media, dimensions = null, replyQuote }) {
     const [failed, setFailed] = useState(false);
     const [fitted, setFitted] = useState(true);
     const [viewing, setViewing] = useState(false);
@@ -318,9 +332,11 @@ export default function MessengerChat({ actorId, identity, conversation, service
             const prepared = await prepareMessengerUploadFile(mediaToSend.file);
             if (!prepared) throw new Error('Choose An Image Under 10MB Or Video Under 50MB');
             if (prepared.file.size > (prepared.kind === 'video' ? 50 : 10) * 1024 * 1024) throw new Error('Choose An Image Under 10MB Or Video Under 50MB');
-            const response = await services.request('/api/social/upload-url', { method: 'POST', body: JSON.stringify({ fileName: prepared.fileName, fileSize: prepared.file.size, mimeType: prepared.mimeType, folder: 'messages', prefix: actorId }), actorId, currentActor: () => identity.current, signal: controller?.signal });
+            const response = await services.request('/api/social/upload-url', { method: 'POST', body: JSON.stringify({ fileName: prepared.fileName, fileSize: prepared.file.size, mimeType: prepared.mimeType, bucket: 'messenger_media', conversationId: id }), actorId, currentActor: () => identity.current, signal: controller?.signal });
             const result = await response.json();
-            if (!response.ok || !result.success || !result.signedUrl || !result.publicUrl) throw new Error('Upload Could Not Be Started');
+            // 2026-12-11 (security lane X3): the attachment is private (messenger_media
+            // under this conversation); the message stores its authenticated address.
+            if (!response.ok || !result.success || !result.signedUrl || !result.storedUrl) throw new Error('Upload Could Not Be Started');
             if (!current()) return;
             await uploadFileWithProgress(prepared.file, result, {
                 kind: prepared.kind,
@@ -330,7 +346,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                 signal: controller?.signal,
                 timeoutMs: prepared.kind === 'video' ? 600000 : 300000,
             });
-            const encoded = encodeMessageMedia({ kind: prepared.kind, url: result.publicUrl, caption });
+            const encoded = encodeMessageMedia({ kind: prepared.kind, url: result.storedUrl, caption });
             if (!encoded) throw new Error('Upload Produced An Unusable Address');
             const meta = prepared.width && prepared.height ? { media_width: prepared.width, media_height: prepared.height } : null;
             if (current()) {
@@ -415,7 +431,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                         {message.is_deleted ? <em>Message Removed</em> : payableInvoice ? <DockInvoiceCard conversationId={message.conversation_id} meta={message.media_metadata || message.metadata} request={invoiceRequest} onOpen={openFull} />
                             : message.message_type === 'invoice' ? <button type="button" onClick={openFull}>Open Invoice In Messenger</button>
                             : visualMedia ? <DockMedia media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
-                            : media?.kind === 'audio' ? <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<audio src={media.url} controls /></>
+                            : media?.kind === 'audio' ? <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></>
                             : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
                             : <>{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}{body}</>}
                     </div>

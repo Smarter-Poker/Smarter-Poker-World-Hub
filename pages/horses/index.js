@@ -24,6 +24,7 @@ import { panelComponentFor } from '../../src/components/horses/dynamicPanels';
 import ErrorBoundary from '../../src/components/horses/ErrorBoundary';
 import ExportArtifactCenter from '../../src/components/horses/ExportArtifactCenter';
 import useOperatorFetch from '../../src/components/horses/useOperatorFetch';
+import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import useStableAdminStore, {
   selectApplyOperatorContext,
   selectNavigationBadges,
@@ -201,6 +202,7 @@ export default function HorsesAdmin() {
         setLoginError(error.message);
         return;
       }
+      if (typeof reportSignInDevice === 'function') reportSignInDevice(data?.session?.access_token);
       const answer = await readOperatorContext(data.user);
       if (answer.stale) return;
       if (!answer.ok) {

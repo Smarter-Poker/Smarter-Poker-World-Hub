@@ -235,7 +235,8 @@ async function handler(req, res) {
                   .filter(Number.isFinite);
           }
 
-          const defaultLimit = anchor.kind === 'all' ? 5000 : 999;
+          const defaultLimit = anchor.kind === 'all' ? 3500 : 999;
+          const effectiveCompactMode = compactMode || (anchor.kind === 'all' && compactRaw !== '0' && compactRaw !== 'false');
           const rawLimit = rawLimitParam !== undefined && rawLimitParam !== '' ? parseInt(rawLimitParam, 10) : defaultLimit;
           const parsedLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : defaultLimit, 1), 5000);
           const requestedVenueId = venue_id ? String(venue_id).trim() : null;
@@ -963,8 +964,15 @@ async function handler(req, res) {
           // Strip internal scraper columns and attach decision-intelligence fields
           // (fee_pct, entries_to_cover, structure_speed) before serializing.
           const sanitizedTournaments = tournaments.map(sanitizePublicTournamentRow);
-          const publicTournaments = compactMode
-              ? sanitizedTournaments.map((t) => ({
+          const stripEmptyCompactFields = (obj) => {
+              const out = {};
+              for (const [k, v] of Object.entries(obj)) {
+                  if (v !== null && v !== undefined && v !== false && v !== '') out[k] = v;
+              }
+              return out;
+          };
+          const publicTournaments = effectiveCompactMode
+              ? sanitizedTournaments.map((t) => stripEmptyCompactFields({
                   id: t.id,
                   venue_id: t.venue_id,
                   venue_name: t.venue_name,
@@ -1017,7 +1025,7 @@ async function handler(req, res) {
               meta: {
                   generatedAt: new Date().toISOString(),
                   degraded: hasDegradedWarning,
-                  compact: compactMode,
+                  compact: effectiveCompactMode,
                   source: error ? 'supplemental_sources' : 'venue_daily_tournaments',
                   warnings: sourceWarnings,
                   pagesFetched: scheduleResult.pagesFetched,
@@ -1035,7 +1043,7 @@ async function handler(req, res) {
               stateCounts,
               // Compact state-key map by default (eliminates 3x payload triplication;
               // callers needing legacy full-object byTimeSlot/byState pass ?include_groups=1).
-              byState: includeGroups && !compactMode ? groupByState(publicTournaments) : stateCounts,
+              byState: includeGroups && !effectiveCompactMode ? groupByState(publicTournaments) : stateCounts,
               stats: {
                   total: publicTournaments.length,
                   untruncatedTotal,
@@ -1071,7 +1079,7 @@ async function handler(req, res) {
                       date: payload.date,
                       totalVenues: payload.totalVenues,
                       lastUpdated: payload.lastUpdated,
-                      compact: compactMode,
+                      compact: effectiveCompactMode,
                       includeGroups,
                       tournaments: publicTournaments,
                   }))
