@@ -6,7 +6,8 @@
  * numbers) before error diagnostics or notifications leave the process.
  */
 
-export const REDACTED = '[REDACTED]';
+import { REDACTED, maskEmail, maskPhone, redactString, redactUrl } from './redactString.mjs';
+export { REDACTED, maskEmail, maskPhone, redactString, redactUrl };
 
 const SENSITIVE_HEADER_RE = /^(?:authorization|proxy-authorization|cookie|set-cookie|x-admin-[a-z0-9_-]*|x-api-key|apikey|x-cron-secret|x-service-key|x-internal-key|x-supabase-auth|stripe-signature|svix-signature|x-twilio-signature|x-pf-webhook-signature|x-webhook-secret)$/i;
 
@@ -16,74 +17,6 @@ const OTP_KEY_RE = /^(?:otp|otp_code|otpcode|mfa_code|mfacode|verification_code|
 
 const EMAIL_KEY_RE = /^(?:email|email_address|user_email|recipient_email|to_email)$/i;
 const PHONE_KEY_RE = /^(?:phone|phone_number|mobile|tel|telephone|to_number|from_number|sms_phone)$/i;
-
-const SENSITIVE_QUERY_PARAM_RE = /([?&](?:token|access_token|refresh_token|id_token|key|api_key|apikey|secret|password|passwd|pwd|code|otp|auth|sig|signature|x-api-key|x-admin-secret|x-cron-secret|session|jwt)=)([^&\s#'"`]+)/gi;
-
-// Patterns ordered from most specific structured tokens to generic PII.
-const JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*\b/g;
-const AUTH_SCHEME_RE = /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}\b/gi;
-const SUPABASE_KEY_RE = /\b(?:sb_secret|sbp)_[A-Za-z0-9_-]{8,}\b/g;
-const STRIPE_KEY_RE = /\b(?:sk_live|sk_test|rk_live|rk_test|whsec)_[A-Za-z0-9]{8,}\b/g;
-const GITHUB_TOKEN_RE = /\b(?:gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,})\b/g;
-const OTHER_API_KEY_RE = /\b(?:xai-[A-Za-z0-9_-]{12,}|re_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g;
-const URL_USERINFO_RE = /(https?:\/\/)([^:@/\s]+:[^@/\s]+)@/gi;
-const INLINE_HEADER_SECRET_RE = /\b((?:authorization|cookie|set-cookie|x-admin-[a-z0-9_-]+|x-cron-secret|x-api-key|apikey)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&}]+)/gi;
-const CONTEXT_OTP_RE = /\b((?:otp(?:_code)?|verification[_\s-]?code|mfa[_\s-]?code|2fa[_\s-]?code|passcode|pin|security[_\s-]?code|code)\s*(?:is|[:=])\s*["']?)(\d{6})(["']?)\b/gi;
-const EMAIL_RE = /\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{0,63}@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
-// Matches E.164 (+15551234567) or North American formatted numbers ((555) 123-4567, 555-123-4567)
-// without matching ISO dates (2026-12-12) or hex UUID segments.
-const PHONE_E164_RE = /(?<![A-Za-z0-9])(\+[1-9]\d{6,14})(?![A-Za-z0-9])/g;
-const PHONE_US_RE = /(?<![A-Za-z0-9-])(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\b\d{3}[-.\s])\s?\d{3}[-.\s]\d{4}\b(?![A-Za-z0-9-])/g;
-
-export function maskEmail(value) {
-    if (typeof value !== 'string') return REDACTED;
-    const trimmed = value.trim();
-    const at = trimmed.indexOf('@');
-    if (at <= 0 || at === trimmed.length - 1) return REDACTED;
-    const domain = trimmed.slice(at + 1);
-    return `${trimmed[0]}***@${domain}`;
-}
-
-export function maskPhone(value) {
-    if (typeof value !== 'string' && typeof value !== 'number') return REDACTED;
-    const digits = String(value).replace(/\D/g, '');
-    if (digits.length < 7) return REDACTED;
-    return `***${digits.slice(-4)}`;
-}
-
-/**
- * Scrub secrets, tokens, OTPs, sensitive headers, query secrets, emails,
- * and phone numbers from any string.
- */
-export function redactString(input) {
-    if (input === null || input === undefined) return '';
-    let text = String(input);
-    if (!text) return '';
-
-    text = text.replace(URL_USERINFO_RE, `$1${REDACTED}@`);
-    text = text.replace(AUTH_SCHEME_RE, '$1 [REDACTED]');
-    text = text.replace(JWT_RE, '[REDACTED_JWT]');
-    text = text.replace(SUPABASE_KEY_RE, '[REDACTED_SUPABASE_KEY]');
-    text = text.replace(STRIPE_KEY_RE, '[REDACTED_STRIPE_KEY]');
-    text = text.replace(GITHUB_TOKEN_RE, '[REDACTED_GITHUB_TOKEN]');
-    text = text.replace(OTHER_API_KEY_RE, '[REDACTED_API_KEY]');
-    text = text.replace(SENSITIVE_QUERY_PARAM_RE, `$1${REDACTED}`);
-    text = text.replace(INLINE_HEADER_SECRET_RE, `$1${REDACTED}`);
-    text = text.replace(CONTEXT_OTP_RE, '$1[REDACTED_OTP]$3');
-    text = text.replace(EMAIL_RE, '$1***@$2');
-    text = text.replace(PHONE_E164_RE, (m) => maskPhone(m));
-    text = text.replace(PHONE_US_RE, (m) => maskPhone(m));
-
-    return text;
-}
-
-/**
- * Scrub sensitive query parameters and credentials from a URL or route string.
- */
-export function redactUrl(rawUrl) {
-    if (typeof rawUrl !== 'string' || !rawUrl) return '';
-    return redactString(rawUrl);
-}
 
 /**
  * Return a safe copy of an HTTP headers object with secret/auth/admin headers

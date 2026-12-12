@@ -7,27 +7,37 @@
  * secrets (sb_secret_*, sk_live_*, ghp_*, github_pat_*), OTPs, auth/admin
  * headers, query-string secrets, and emails/phones before anything reaches logs.
  */
-import { redactError, redactString, redactUrl } from './security/redactSecrets.mjs';
+import { redactString } from './security/redactString.mjs';
 
 function routeOf(req) {
-    if (typeof req?.url === 'string') {
-        return redactUrl(req.url).split('?')[0].slice(0, 200);
-    }
-    if (typeof req?.route === 'string' && req.route.startsWith('/')) {
-        return redactUrl(req.route).split('?')[0].slice(0, 200);
-    }
-    return 'unknown';
+    const raw = typeof req?.url === 'string'
+        ? req.url
+        : typeof req?.route === 'string' && req.route.startsWith('/')
+            ? req.route
+            : '';
+    return raw ? redactString(raw).split('?')[0].slice(0, 200) : 'unknown';
 }
 
 /** Logs only the redacted error summary and route, never headers, body or user context. */
 export function reportApiError(error, req) {
     try {
-        const safe = redactError(error);
+        const name = error instanceof Error
+            ? redactString(error.name || 'Error')
+            : typeof error?.name === 'string'
+                ? redactString(error.name)
+                : 'Error';
+        const message = error instanceof Error
+            ? redactString(error.message || 'Unknown error')
+            : typeof error === 'string'
+                ? redactString(error)
+                : typeof error?.message === 'string'
+                    ? redactString(error.message)
+                    : 'Unknown error';
         console.error('[API Error]', {
             route: routeOf(req),
             method: typeof req?.method === 'string' ? req.method.slice(0, 16) : 'unknown',
-            name: safe.name,
-            message: safe.message,
+            name,
+            message,
         });
     } catch { /* A broken console must not change the API response. */ }
 }
