@@ -1538,6 +1538,7 @@ import './move-old-public-files-private.test.mjs';
 import './world-hub-phase13-ai-edge-ctr-fortress.law.test.mjs';
 import './world-hub-phase14-complete-seo-aeo-fortress.law.test.mjs';
 import './world-hub-phase15-best-players-cluster.law.test.mjs';
+import './world-hub-phase16-multilingual-research-and-link-hygiene.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
