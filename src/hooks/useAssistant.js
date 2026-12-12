@@ -1353,8 +1353,23 @@ export function useLeakDetection(authState = {}) {
         inFlight = false;
       }
     };
-    const timer = setInterval(poll, 2000);
-    return () => { cancelled = true; clearInterval(timer); };
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      poll();
+    }, 2000);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) poll();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, [isDetecting, readJob]);
 
   return { runDetection, isDetecting, detectionResult, detectionProgress, auditJob, error };

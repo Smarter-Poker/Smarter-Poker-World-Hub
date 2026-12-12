@@ -1409,9 +1409,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
       }
     };
     fetchWaitlist();
-    var wlInterval = setInterval(fetchWaitlist, 30000);
+    var wlInterval = setInterval(function () {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchWaitlist();
+    }, 30000);
+    var handleVisibility = function () {
+      if (typeof document !== 'undefined' && !document.hidden) fetchWaitlist();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
     return function () {
       clearInterval(wlInterval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
       if (controller) controller.abort();
     };
   }, [id, venue?.commander_enabled]);

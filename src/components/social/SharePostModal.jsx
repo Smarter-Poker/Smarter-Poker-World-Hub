@@ -22,7 +22,6 @@ import toast from '../../stores/toastStore';
 import { SharedAvatar as Avatar } from './SharedAvatar';
 import { PokerCardSnippet } from './PokerCardText';
 import { readablePokerText } from '../../lib/pokerCardMarkup';
-import confetti from 'canvas-confetti';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // CONSTANTS
@@ -184,11 +183,14 @@ function ShareToFeedTab({ post, authorUsername, currentUser, onClose, onShared }
                 return;
             }
 
-            // Success animation
-            confetti({
-                particleCount: 100, spread: 70, origin: { y: 0.6 },
-                colors: ['#1877F2', '#22C55E', '#FFFFFF'],
-            });
+            // Success animation (dynamically imported so canvas-confetti stays out of initial page bundles)
+            try {
+                const { default: confetti } = await import('canvas-confetti');
+                confetti({
+                    particleCount: 100, spread: 70, origin: { y: 0.6 },
+                    colors: ['#1877F2', '#22C55E', '#FFFFFF'],
+                });
+            } catch { /* non-critical celebration animation */ }
 
             toast.success('Shared to your feed!');
             busEmit.dataMutated?.('social_posts');

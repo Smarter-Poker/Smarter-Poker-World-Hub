@@ -63,7 +63,7 @@ function parseIds(value) {
 const normaliseVideo = normaliseVideoRow;
 
 export default async function handler(req, res) {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Vary', 'Accept-Encoding');
     if (req.method !== 'GET') {
         res.setHeader('Allow', 'GET');
@@ -140,6 +140,7 @@ export default async function handler(req, res) {
             : dedupeVideos(normalised.filter(video => isDisplayableVideoTitle(video.rawTitle) && !isCasinoGameFiledAsPoker(video)));
         const total = Number.isFinite(count) ? count : offset + videos.length;
         const nextOffset = offset + rawRowCount;
+        res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
         return res.status(200).json({
             success: true,
             data: videos,

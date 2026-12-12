@@ -15,8 +15,8 @@ test('catalog reads are paginated, revocation-fresh, rate-limited, and latest-re
   assert.match(CATALOG, /applyRateLimit\(req, res, LIMITS\.read\)/);
   assert.match(CATALOG, /\.range\(offset, offset \+ limit - 1\)/);
   assert.match(CATALOG, /count: 'exact'/);
-  assert.match(CATALOG, /res\.setHeader\('Cache-Control', 'no-store'\)/);
-  assert.doesNotMatch(CATALOG, /stale-while-revalidate/);
+  assert.match(CATALOG, /res\.setHeader\('Cache-Control', 'private, no-store'\)/);
+  assert.match(CATALOG, /res\.setHeader\('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600'\)/);
   assert.match(PAGE, /catalogAbortRef\.current\?\.abort\(\)/);
   assert.match(PAGE, /requestId !== catalogRequestRef\.current/);
   assert.match(PAGE, /fetchCatalogPage\(\{ append: true, offset: catalogNextOffset \}\)/);
