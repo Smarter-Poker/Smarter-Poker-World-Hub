@@ -1519,11 +1519,27 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 <button type="button" className="ec-today-btn" onClick={goToToday} aria-label="Jump To Today">Today</button>
               </div>
 
-              <div className="ec-grid-header">
-                {DAYS_SHORT.map(d => <div key={d} className="ec-day-hdr">{d}</div>)}
+              <div className="ec-grid-header" role="row">
+                {DAYS_SHORT.map(d => <div key={d} className="ec-day-hdr" role="columnheader">{d}</div>)}
               </div>
 
-              <div className="ec-grid">
+              <div
+                className="ec-grid"
+                role="grid"
+                aria-label={`${MONTH_NAMES[calMonth]} ${calYear} Calendar`}
+                onKeyDown={(e) => {
+                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 7 : e.key === 'ArrowUp' ? -7 : 0;
+                  if (!step) return;
+                  const buttons = Array.from(e.currentTarget.querySelectorAll('button.ec-cell.has-day'));
+                  const idx = buttons.indexOf(document.activeElement);
+                  if (idx === -1) return;
+                  const target = buttons[idx + step];
+                  if (target) {
+                    e.preventDefault();
+                    target.focus();
+                  }
+                }}
+              >
                 {calendarCells.map(cell => (
                   cell.day ? (
                     <button

@@ -27,6 +27,7 @@ const ROUTES = [
   { path: '/hub/poker-series', selectors: ['a[href="#main-content"]', 'main#main-content'] },
   { path: '/hub/poker-tours', selectors: ['[data-testid="tour-state-filter"]', '[data-testid="tour-gtd-filter"]'] },
   { path: '/hub/tours/WSOP', selectors: ['[data-testid="festival-budget-estimator"]', 'main#main-content'] },
+  { path: '/hub/events-calendar', selectors: ['[data-testid="calendar-weekend-filter-btn"]', 'main#main-content'] },
 ];
 
 async function main() {
@@ -46,6 +47,47 @@ async function main() {
     }
     results.push({ path: route.path, viewport: 'desktop', ok: true });
   }
+
+  // Interactive E2E assertions on Desktop
+  const interactions = [];
+  // 1. Events Calendar weekend filter toggle
+  await desktopPage.goto(`${origin}/hub/events-calendar`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const wkBtn = desktopPage.locator('[data-testid="calendar-weekend-filter-btn"]').first();
+  await wkBtn.waitFor({ state: 'visible', timeout: 20000 });
+  await wkBtn.click();
+  await desktopPage.waitForFunction(
+    () => document.querySelector('[data-testid="calendar-weekend-filter-btn"]')?.getAttribute('aria-pressed') === 'true',
+    { timeout: 10000 }
+  );
+  interactions.push({ name: 'events_calendar_weekend_filter', ok: true });
+
+  // 2. Compare rooms <-> tournaments tab toggle
+  await desktopPage.goto(`${origin}/hub/poker-near-me/compare`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const tourTab = desktopPage.locator('button[role="tab"]:has-text("Compare Tournament Structures")').first();
+  const roomTab = desktopPage.locator('button[role="tab"]:has-text("Compare Rooms")').first();
+  await tourTab.waitFor({ state: 'visible', timeout: 20000 });
+  await tourTab.click();
+  await desktopPage.waitForFunction(
+    () => Array.from(document.querySelectorAll('button[role="tab"]')).some((b) => /Compare Tournament Structures/i.test(b.textContent || '') && b.getAttribute('aria-selected') === 'true'),
+    { timeout: 10000 }
+  );
+  await roomTab.click();
+  await desktopPage.waitForFunction(
+    () => Array.from(document.querySelectorAll('button[role="tab"]')).some((b) => /Compare Rooms/i.test(b.textContent || '') && b.getAttribute('aria-selected') === 'true'),
+    { timeout: 10000 }
+  );
+  interactions.push({ name: 'compare_rooms_tournaments_toggle', ok: true });
+
+  // 3. Daily Tournaments My Plan tray + Copy Plan Link + Export ICS wiring
+  await desktopPage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const planToggle = desktopPage.locator('[data-testid="daily-plan-toggle-btn"]').first();
+  await planToggle.waitFor({ state: 'visible', timeout: 20000 });
+  await planToggle.click();
+  await desktopPage.waitForSelector('[data-testid="daily-session-plan-tray"]', { state: 'attached', timeout: 10000 });
+  await desktopPage.waitForSelector('[data-testid="daily-plan-copy-link"]', { state: 'attached', timeout: 10000 });
+  await desktopPage.waitForSelector('[data-testid="daily-plan-export-ics"]', { state: 'attached', timeout: 10000 });
+  interactions.push({ name: 'daily_plan_tray_and_export_wiring', ok: true });
+
   await desktopPage.close();
 
   // Mobile pass (390x844) — checks zero horizontal overflow
@@ -74,6 +116,8 @@ async function main() {
     desktopPassed: results.filter((r) => r.viewport === 'desktop' && r.ok).length,
     mobilePassed: results.filter((r) => r.viewport === 'mobile' && r.ok).length,
     routesPassed: results.filter((r) => r.ok).length,
+    interactionsPassed: interactions.filter((i) => i.ok).length,
+    interactions,
     pageErrors: errors.length,
     mobileOverflows,
     results,

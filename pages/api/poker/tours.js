@@ -632,11 +632,13 @@ export default async function handler(req, res) {
                       ...tour,
                       upcoming_series: upcoming.slice(0, 12),
                       upcoming_series_total: upcomingTotal,
+                      has_schedule: upcomingTotal > 0,
                   };
               }
               return {
                   ...tour,
                   upcoming_series_total: upcomingTotal,
+                  has_schedule: upcomingTotal > 0,
               };
           });
 
