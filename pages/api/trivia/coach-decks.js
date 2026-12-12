@@ -406,7 +406,7 @@ async function handleCreate(req, res, sb, body) {
                 is_public: isPublic,
             })
             .select('id, slug, creator_id, creator_name, title, description, category, difficulty, question_ids, is_public, plays_count, created_at, updated_at')
-            .single();
+            .maybeSingle();
 
         if (!error && data) {
             inserted = data;
