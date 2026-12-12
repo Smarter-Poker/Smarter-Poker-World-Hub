@@ -97,6 +97,8 @@ export default function TriviaResult({
     settled = true,
     playerName = '',
     userDiamonds = null,
+    isVip = false,
+    arcadeTicketCount = 0,
     dailyRank = null,
     beatPercentile = null,
 }) {
@@ -198,6 +200,11 @@ export default function TriviaResult({
 
     const resolvedModeTitle = modeTitle || MODE_TITLES[mode] || 'Poker Trivia';
     const showPlayAgain = isArcade || mode !== 'daily';
+    const arcadePlayAgainLabel = isVip
+        ? 'Play Again (Free VIP)'
+        : Number(arcadeTicketCount) > 0
+            ? 'Play Again (Free Ticket)'
+            : 'Play Again (10 Diamonds)';
     const settledSessionId = settled !== false ? sessionId : null;
     const [savingPng, setSavingPng] = useState(false);
 
@@ -379,7 +386,7 @@ export default function TriviaResult({
                         className="result-action result-action--primary tc-word"
                         onClick={onPlayAgain}
                     >
-                        {isArcade ? 'Play Again (10 Diamonds)' : 'Play Again'}
+                        {isArcade ? arcadePlayAgainLabel : 'Play Again'}
                     </button>
                 ) : null}
             </TriviaResultSummaryCard>

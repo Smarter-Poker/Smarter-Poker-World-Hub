@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
+import { isValidTriviaUuid } from '../../../lib/trivia/socialGrowthHelpers.mjs';
 import useServerGradedRun from '../../../hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { TRIVIA_INTRO_ART_PVP } from '../../../config/triviaIntroArt.mjs';
@@ -17,6 +18,7 @@ import TriviaCardText from '../TriviaCardText';
 import TriviaQuestionProgress from '../TriviaQuestionProgress';
 import PostSettlementReviewDrawer from '../PostSettlementReviewDrawer';
 import ShareResultCardModal from '../ShareResultCardModal';
+import ReportQuestionButton from '../ReportQuestionButton';
 import {
     applyPvpAnswerReceipt,
     buildPvpCategoryBreakdown,
@@ -2233,6 +2235,16 @@ export default function PvpCompetitiveExperience({
                                         label="Retry Same Answer"
                                         ink="red"
                                         onClick={() => handleAnswer(selectedAnswer)}
+                                    />
+                                </div>
+                            ) : null}
+                            {user?.id && isValidTriviaUuid(currentQuestion?.id) ? (
+                                <div className="trivia-pvp-report" style={{ marginTop: '8px' }}>
+                                    <ReportQuestionButton
+                                        key={currentQuestion.id}
+                                        questionId={currentQuestion.id}
+                                        sessionId={match?.mySessionId || serverRun.sessionId || undefined}
+                                        accountId={user.id}
                                     />
                                 </div>
                             ) : null}

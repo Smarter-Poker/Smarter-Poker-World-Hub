@@ -60,17 +60,95 @@ export function nightlyServerOffsetMs(payload, receivedAtMs) {
 }
 
 /**
+ * Resolves Matinee (1 PM CT) vs Nightly (8 PM CT) display metadata for a
+ * public trivia tournament event from its schedule DTO without guessing from
+ * the viewer's device timezone.
+ */
+export function resolveNightlySlotInfo(event) {
+    const key = String(event?.scheduleKey || event?.schedule_key || '').trim().toLowerCase();
+    let isMatinee = false;
+    if (key.startsWith('matinee:')) {
+        isMatinee = true;
+    } else if (key.startsWith('nightly:')) {
+        isMatinee = false;
+    } else {
+        const rawLocal = String(event?.localStartTime || '').trim();
+        const localMatch = /^(\d{1,2}):(\d{2})/.exec(rawLocal);
+        if (localMatch) {
+            const hour = Number(localMatch[1]);
+            isMatinee = Number.isInteger(hour) && hour >= 0 && hour < 17;
+        } else {
+            const startMs = Date.parse(event?.startsAt || '');
+            if (Number.isFinite(startMs)) {
+                try {
+                    const parts = new Intl.DateTimeFormat('en-US', {
+                        timeZone: 'America/Chicago',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                    }).formatToParts(new Date(startMs));
+                    const rawHour = Number(parts.find((part) => part.type === 'hour')?.value);
+                    if (Number.isFinite(rawHour)) {
+                        const hour = rawHour % 24;
+                        isMatinee = hour < 17;
+                    }
+                } catch {
+                    isMatinee = false;
+                }
+            }
+        }
+    }
+    return isMatinee
+        ? {
+            isMatinee: true,
+            slotTimeLabel: '1 PM CT',
+            clockLabel: '1:00 PM CT',
+            eventShortName: 'Trivia Matinee',
+            reminderTimeLabel: '12:57 PM CT',
+        }
+        : {
+            isMatinee: false,
+            slotTimeLabel: '8 PM CT',
+            clockLabel: '8:00 PM CT',
+            eventShortName: 'Nightly Trivia',
+            reminderTimeLabel: '7:57 PM CT',
+        };
+}
+
+function attachSlotMeta(model, slot) {
+    return Object.defineProperties(model, {
+        slotTimeLabel: { value: slot.slotTimeLabel, enumerable: false },
+        eventShortName: { value: slot.eventShortName, enumerable: false },
+        reminderTimeLabel: { value: slot.reminderTimeLabel, enumerable: false },
+    });
+}
+
+/**
  * What a promotional countdown shows for one event at one moment.
  * Returns null when there is nothing to show.
  */
 export function nightlyCountdownModel(event, nowMs) {
     if (!event) return null;
-    if (event.state === 'live') return { state: 'live', label: 'Nightly Trivia Live Now', seconds: null, tournamentId: event.tournamentId };
+    const slot = resolveNightlySlotInfo(event);
+    if (event.state === 'live') {
+        return attachSlotMeta(
+            { state: 'live', label: `${slot.eventShortName} Live Now`, seconds: null, tournamentId: event.tournamentId },
+            slot,
+        );
+    }
     const startMs = Date.parse(event.startsAt || '');
     if (!Number.isFinite(startMs) || !Number.isFinite(nowMs)) return null;
     const seconds = Math.max(0, Math.ceil((startMs - nowMs) / 1000));
-    if (seconds <= 0) return { state: 'starting', label: 'Nightly Trivia Starting Now', seconds: 0, tournamentId: event.tournamentId };
-    return { state: 'countdown', label: 'Nightly Trivia Starts In', seconds, tournamentId: event.tournamentId };
+    if (seconds <= 0) {
+        return attachSlotMeta(
+            { state: 'starting', label: `${slot.eventShortName} Starting Now`, seconds: 0, tournamentId: event.tournamentId },
+            slot,
+        );
+    }
+    return attachSlotMeta(
+        { state: 'countdown', label: `${slot.eventShortName} Starts In`, seconds, tournamentId: event.tournamentId },
+        slot,
+    );
 }
 
 /** HH:MM:SS, or MM:SS under one hour. Tabular, never an approximation. */

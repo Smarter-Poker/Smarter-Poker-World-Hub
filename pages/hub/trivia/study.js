@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../src/components/seo/SEOHead';
-import { authedFetch, getAuthUser } from '../../../src/lib/authUtils';
+import { authedFetch, getAccessToken, getAuthUser } from '../../../src/lib/authUtils';
 import { supabase } from '../../../src/lib/supabase';
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
@@ -38,6 +38,8 @@ import {
 import { buildSpoilerFreeSpotShareText } from '../../../src/lib/trivia/referralAttribution.mjs';
 import useOnlineStatus from '../../../src/hooks/useOnlineStatus';
 import TriviaFormulaPill from '../../../src/components/trivia/TriviaFormulaPill';
+import ReportQuestionButton from '../../../src/components/trivia/ReportQuestionButton';
+import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
 import {
     clearOfflineStudyCache,
     loadOfflineStudyDeck,
@@ -1004,6 +1006,14 @@ export default function TriviaStudyDeck() {
                                                     >
                                                         Back To Study Deck
                                                     </button>
+                                                    {userId && isValidTriviaUuid(currentDrillCard.questionId) ? (
+                                                        <ReportQuestionButton
+                                                            key={currentDrillCard.questionId}
+                                                            questionId={currentDrillCard.questionId}
+                                                            accountId={userId}
+                                                            userToken={getAccessToken()}
+                                                        />
+                                                    ) : null}
                                                 </div>
                                             </article>
                                         ) : null}
@@ -1297,6 +1307,14 @@ export default function TriviaStudyDeck() {
                                                         <Link href={activeSpot.href} className="study-btn study-btn--train">
                                                             Train This Spot: {activeSpot.label}
                                                         </Link>
+                                                    ) : null}
+                                                    {userId && isValidTriviaUuid(activeCard.questionId) ? (
+                                                        <ReportQuestionButton
+                                                            key={activeCard.questionId}
+                                                            questionId={activeCard.questionId}
+                                                            accountId={userId}
+                                                            userToken={getAccessToken()}
+                                                        />
                                                     ) : null}
                                                 </div>
 

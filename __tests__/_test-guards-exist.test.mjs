@@ -1418,6 +1418,8 @@ import './world-hub-phase11-2027-series-favicon-fortress.law.test.mjs';
 import './world-hub-phase12-zero-retired-watch-404.law.test.mjs';
 // 2026-12-08: Nightly Trivia start batches full-bracket horse fill before trivia_tournament_start (incident a2a0351b).
 import './trivia-nightly-start-batch-fill.law.test.mjs';
+// 2026-12-11: Deep-dive 100% Trivia QA audit, 1 PM Matinee parity, validator/curation gates, live a11y, Lobby discovery & Club Nights hardening laws.
+import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
 // rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';

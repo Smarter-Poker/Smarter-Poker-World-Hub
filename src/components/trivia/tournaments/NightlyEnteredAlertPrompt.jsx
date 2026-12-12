@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import { eventClockLabel, eventReminderClockLabel } from './eventSlots.mjs';
 import {
     enablePush,
     hasLocalSubscription,
@@ -43,7 +44,9 @@ function readDismissed(tournamentId) {
     }
 }
 
-export default function NightlyEnteredAlertPrompt({ tournamentId }) {
+export default function NightlyEnteredAlertPrompt({ tournamentId, tournament = null }) {
+    const startClock = eventClockLabel(tournament);
+    const reminderClock = eventReminderClockLabel(tournament);
     const [mode, setMode] = useState('checking');
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState('');
@@ -104,7 +107,7 @@ export default function NightlyEnteredAlertPrompt({ tournamentId }) {
         return (
             <section className="tt-entered-alert" data-nightly-entered-alert="done" role="status" style={cardStyle('#1f6f4a')}>
                 <p className="trivia-console-copy tc-ink--green" style={{ margin: 0, fontWeight: 700 }}>
-                    Alerts On. We Will Buzz This Device At 7:57 PM CT And When Each Round Opens.
+                    {`Alerts On. We Will Buzz This Device At ${reminderClock} And When Each Round Opens.`}
                 </p>
             </section>
         );
@@ -116,7 +119,7 @@ export default function NightlyEnteredAlertPrompt({ tournamentId }) {
                 You Are In. Turn On Alerts So You Do Not Miss Round 1.
             </h3>
             <p className="trivia-console-copy tc-ink--muted" style={{ margin: 0 }}>
-                Rounds Start At 8:00 PM CT. A Player Who Does Not Open Round 1 In Time Is Out, And This Device Cannot Receive The 7:57 PM CT Reminder Yet.
+                {`Rounds Start At ${startClock}. A Player Who Does Not Open Round 1 In Time Is Out, And This Device Cannot Receive The ${reminderClock} Reminder Yet.`}
             </p>
             {mode === 'enable' ? (
                 <TriviaGlassAction
@@ -148,7 +151,7 @@ export default function NightlyEnteredAlertPrompt({ tournamentId }) {
                 onClick={dismiss}
                 style={{ minHeight: '44px', alignSelf: 'flex-start', background: 'transparent', border: 'none', color: '#bdd0e2', padding: '0 4px' }}
             >
-                I Will Be Here At 8:00 PM CT
+                {`I Will Be Here At ${startClock}`}
             </button>
         </section>
     );

@@ -33,6 +33,11 @@ import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
 import useTriviaQuestion from '../../../src/hooks/useTriviaQuestion';
 import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
+import {
+    isTriviaAutoAdvanceEnabled,
+    TRIVIA_PREFERENCES_EVENT,
+    TRIVIA_RUNTIME_SETTINGS_KEY,
+} from '../../../src/hooks/useTriviaPreferenceRuntime';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
@@ -176,14 +181,46 @@ export default function MixedModePage() {
     const answerOperationRef = useRef(null);
     const pendingAnswerRef = useRef(null);
     const advanceTimeoutRef = useRef(null);
+    const shareStatusTimeoutRef = useRef(null);
+    const [shareStatus, setShareStatus] = useState('');
+    const [settings, setSettings] = useState({ timerEnabled: true, autoAdvanceOnCorrect: false });
     const streakRef = useRef(0);
     const lastHeartbeatTickRef = useRef(null);
     const reduceMotion = usePhase9ReducedMotion();
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const syncPrefs = (event) => {
+            if (event?.type === 'storage' && event.key && event.key !== TRIVIA_RUNTIME_SETTINGS_KEY) return;
+            try {
+                const raw = event?.detail || JSON.parse(localStorage.getItem(TRIVIA_RUNTIME_SETTINGS_KEY) || '{}');
+                if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+                    setSettings({
+                        timerEnabled: raw.timerEnabled !== false,
+                        autoAdvanceOnCorrect: raw.autoAdvanceOnCorrect === true,
+                    });
+                }
+            } catch {
+                // Keep defaults when storage is unreadable.
+            }
+        };
+        syncPrefs();
+        window.addEventListener('storage', syncPrefs);
+        window.addEventListener(TRIVIA_PREFERENCES_EVENT, syncPrefs);
+        return () => {
+            window.removeEventListener('storage', syncPrefs);
+            window.removeEventListener(TRIVIA_PREFERENCES_EVENT, syncPrefs);
+        };
+    }, []);
 
     useEffect(() => () => {
         if (advanceTimeoutRef.current) {
             clearTimeout(advanceTimeoutRef.current);
             advanceTimeoutRef.current = null;
+        }
+        if (shareStatusTimeoutRef.current) {
+            clearTimeout(shareStatusTimeoutRef.current);
+            shareStatusTimeoutRef.current = null;
         }
     }, []);
 
@@ -403,7 +440,9 @@ export default function MixedModePage() {
         setVerdict(v);
         trivia.setShowResult(true);
         recordAnswer(q, displayIndex, v?.wasCorrect === true);
-        advanceOrFinish(operationScope);
+        if (v?.wasCorrect === true && (settings.autoAdvanceOnCorrect === true || isTriviaAutoAdvanceEnabled())) {
+            advanceOrFinish(operationScope);
+        }
     }
 
     function recordAnswer(q, displayIndex, wasCorrect) {
@@ -439,11 +478,34 @@ export default function MixedModePage() {
         }
     }
 
+    function advanceNow(operationScope = accountOperationScopeRef.current.capture()) {
+        if (advanceTimeoutRef.current) {
+            clearTimeout(advanceTimeoutRef.current);
+            advanceTimeoutRef.current = null;
+        }
+        if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
+        if (currentQuestionIndex + 1 >= questions.length) {
+            finishGame();
+        } else {
+            triviaAudio.questionSpotlightDeal();
+            triggerTriviaHaptic('deal');
+            pendingAnswerRef.current = null;
+            setCurrentQuestionIndex(prev => prev + 1);
+            setVerdict(null);
+            trivia.reset();
+            answerLockRef.current = false;
+            timer.resetTimer();
+        }
+    }
+
     function advanceOrFinish(operationScope) {
         if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
         advanceTimeoutRef.current = setTimeout(() => {
             advanceTimeoutRef.current = null;
             if (!accountOperationScopeRef.current.isCurrent(operationScope)) return;
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+                return;
+            }
             if (currentQuestionIndex + 1 >= questions.length) {
                 finishGame();
             } else {
@@ -457,6 +519,26 @@ export default function MixedModePage() {
                 timer.resetTimer();
             }
         }, 1200);
+    }
+
+    async function handleShareMixedResult() {
+        const result = await shareResult({
+            mode: 'Mixed',
+            score: totalCorrect,
+            total: questions.length,
+            diamonds: diamondsEarned,
+        });
+        const statusText = result === 'copied'
+            ? 'Result Copied To Clipboard.'
+            : result === 'shared'
+                ? 'Result Shared.'
+                : 'Clipboard Access Was Unavailable.';
+        setShareStatus(statusText);
+        if (shareStatusTimeoutRef.current) clearTimeout(shareStatusTimeoutRef.current);
+        shareStatusTimeoutRef.current = setTimeout(() => {
+            shareStatusTimeoutRef.current = null;
+            setShareStatus('');
+        }, 3000);
     }
 
     async function resumeServerRun() {
@@ -762,8 +844,9 @@ export default function MixedModePage() {
         enabled: sessionShell.keyboardActive,
         optionCount: currentQuestion?.options?.length || 0,
         canSelect: sessionShell.keyboardActive && selectedAnswer === null && !showResult,
-        canAdvance: false,
+        canAdvance: sessionShell.keyboardActive && showResult,
         onSelectOption: gradeAnswer,
+        onAdvance: () => advanceNow(),
     });
     const currentCategory = CATEGORIES.find(c => c.id === currentQuestion?.displayCategory) || CATEGORIES[0];
     const currentCategoryBay = Math.max(0, CATEGORIES.findIndex(category => category.id === currentCategory.id));
@@ -774,7 +857,7 @@ export default function MixedModePage() {
     const stateLabel = showOutOfDiamonds ? 'Balance' : ({
         loading: 'Loading',
         ready: !userId ? 'Sign In' : serverRun.hasRecoverableSession ? 'Resume' : balanceLabel,
-        playing: `${formatTriviaDisplayNumber(timer.timeLeft)} Sec`,
+        playing: settings.timerEnabled !== false ? `${formatTriviaDisplayNumber(timer.timeLeft)} Sec` : 'Live',
         saving: 'Saving',
         saving_error: 'Retry',
         error: 'Error',
@@ -969,10 +1052,12 @@ export default function MixedModePage() {
                                                 <span className="sr-only">. Next Category {nextCategory.name}</span>
                                             </dd>
                                         </div>
-                                        <div className="trivia-challenge-stat">
-                                            <dt>Time</dt>
-                                            <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
-                                        </div>
+                                        {settings.timerEnabled !== false && (
+                                            <div className="trivia-challenge-stat">
+                                                <dt>Time</dt>
+                                                <dd className={timer.timeLeft <= 5 && timer.timeLeft > 0 ? 'trivia-clock-urgent' : undefined} aria-live="off">{formatTriviaDisplayNumber(timer.timeLeft)} Seconds</dd>
+                                            </div>
+                                        )}
                                         <div className="trivia-challenge-stat">
                                             <dt>Daily Rewards</dt>
                                             <dd>
@@ -1002,9 +1087,11 @@ export default function MixedModePage() {
                                             </span>
                                             <div className="trivia-play-topbar__badges">
                                                 <span className="trivia-play-topbar__badge">{currentCategory.name}</span>
-                                                <span className={`trivia-play-topbar__badge${timer.timeLeft <= 5 && timer.timeLeft > 0 ? ' trivia-clock-urgent' : ''}`} aria-live="off">
-                                                    {formatTriviaDisplayNumber(timer.timeLeft)}s
-                                                </span>
+                                                {settings.timerEnabled !== false && (
+                                                    <span className={`trivia-play-topbar__badge${timer.timeLeft <= 5 && timer.timeLeft > 0 ? ' trivia-clock-urgent' : ''}`} aria-live="off">
+                                                        {formatTriviaDisplayNumber(timer.timeLeft)}s
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                         <TriviaQuestionProgress
@@ -1036,6 +1123,16 @@ export default function MixedModePage() {
                                             />
                                         ))}
                                     </div>
+
+                                    {showResult && (
+                                        <button
+                                            type="button"
+                                            className="trivia-challenge-action"
+                                            onClick={() => advanceNow()}
+                                        >
+                                            {currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question'}
+                                        </button>
+                                    )}
 
                                     {showResult && verdict?.explanation && (
                                         <section className="trivia-challenge-explanation" aria-labelledby="mixed-explanation-title">
@@ -1142,18 +1239,15 @@ export default function MixedModePage() {
                                     <button
                                         type="button"
                                         className="trivia-challenge-action"
-                                        onClick={async () => {
-                                            const result = await shareResult({
-                                                mode: 'Mixed',
-                                                score: totalCorrect,
-                                                total: questions.length,
-                                                diamonds: diamondsEarned,
-                                            });
-                                            if (result === 'copied') alert('Result Copied To Clipboard.');
-                                        }}
+                                        onClick={() => void handleShareMixedResult()}
                                     >
                                         Share Result
                                     </button>
+                                    {shareStatus && (
+                                        <p className="trivia-challenge-note tc-ink--green" role="status" aria-live="polite">
+                                            {shareStatus}
+                                        </p>
+                                    )}
                                 </section>
                             )}
                         </TriviaConsole>
