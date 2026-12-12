@@ -934,93 +934,77 @@ export default function CoachModePage() {
           <section
             data-coach-seo-guide="true"
             aria-labelledby="coach-methodology-heading"
-            style={{
-              marginTop: 24,
-              padding: '22px 20px',
-              borderRadius: 8,
-              background: '#0a1a2b',
-              border: '1px solid rgba(56, 189, 248, 0.24)',
-              color: '#E4E6EB',
-              display: 'grid',
-              gap: 18,
-            }}
+            className={s.coachSeoGuide}
           >
-            <header style={{ display: 'grid', gap: 6 }}>
-              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+            <header className={s.coachSeoHeader}>
+              <p className={s.coachSeoEyebrow}>
                 Structured Poker Coaching Curriculum
               </p>
-              <h2 id="coach-methodology-heading" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#E4E6EB', lineHeight: 1.3 }}>
+              <h2 id="coach-methodology-heading" className={s.coachSeoHeading}>
                 How Guided GTO Coach Mode Builds Street-By-Street Poker Mastery
               </h2>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+              <p className={s.coachSeoLead}>
                 Jumping Straight Into High-Speed Solver Drills Without Understanding Underlying Range Mechanics Often Leads To Rote Memorization That Breaks Down On Unfamiliar Runouts. Smarter.Poker Coach Mode Bridges Theory And Execution Through Six Calibrated Strategy Chambers, Synchronized Partner Study Rooms, And Server-Verified Homework Quotas Linked Directly To Your Real Weaknesses.
               </p>
             </header>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+            <div className={s.coachSeoGrid}>
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
                   1. Concept Calibration Before Decision Testing
                 </h3>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                <p className={s.coachSeoCardBody}>
                   Every Chamber Opens With Three Focused Concept Calibrations Explaining Exact Quantitative Baselines Such As 100BB 6-Max Opening Frequencies, Polarized Versus Linear 3-Bet Ranges, Flop Texture Range Advantage, Minimum Defense Frequency Math, Turn Range Evolution, And River Bluff-To-Value Ratios Before Testing Your Retention Across Five Audited Decisions.
                 </p>
               </article>
 
-              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
                   2. Collaborative Partner Study Rooms
                 </h3>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                <p className={s.coachSeoCardBody}>
                   Talking Through Poker Spots Aloud With A Study Partner Exposes Blind Spots Faster Than Solo Browsing. Generate A Shared Study Room Link Directly From Coach Mode To Load Identical Holdem Positions, Stack Depths, And Street Contexts On Both Screens For Structured Group Hand Reviews And Coaching Calls.
                 </p>
               </article>
 
-              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+              <article className={s.coachSeoCard}>
+                <h3 className={s.coachSeoCardTitle}>
                   3. Server-Verified Homework Accountability
                 </h3>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                <p className={s.coachSeoCardBody}>
                   Once Conceptual Calibration Is Complete, Transition Straight Into Your Active Coach Homework Quotas. Each Assignment Tracks Verified Arena Hand Volume Against An 85 Percent Accuracy Goal So Every Study Week Produces Auditable Skill Gains Across Preflop, Flop, Turn, And River Trees.
                 </p>
               </article>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <Link href="/hub/training/weakness-scanner" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+            <div className={s.coachSeoLinks}>
+              <Link href="/hub/training/weakness-scanner" className={s.coachSeoLink}>
                 Assign Quotas From Weakness Scanner
               </Link>
-              <Link href="/hub/training/preflop-charts" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+              <Link href="/hub/training/preflop-charts" className={s.coachSeoLink}>
                 Browse Multi-Stack Preflop Charts
               </Link>
-              <Link href="/hub/training/spot-lab" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+              <Link href="/hub/training/spot-lab" className={s.coachSeoLink}>
                 Explore 52-Card Runouts In Spot Lab
               </Link>
-              <Link href="/hub/poker-academy" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+              <Link href="/hub/poker-academy" className={s.coachSeoLink}>
                 Start Free 100-Lesson Poker Academy
               </Link>
             </div>
 
-            <div style={{ display: 'grid', gap: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+            <div className={s.coachSeoFaqList}>
+              <h3 className={s.coachSeoFaqHeading}>
                 Frequently Asked Questions
               </h3>
               {COACH_MODE_FAQS.map((faq) => (
                 <article
                   key={faq.q}
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 6,
-                    background: '#040d18',
-                    border: '1px solid rgba(56, 189, 248, 0.16)',
-                    display: 'grid',
-                    gap: 6,
-                  }}
+                  className={s.coachSeoFaqItem}
                 >
-                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#38BDF8', lineHeight: 1.4 }}>
+                  <h4 className={s.coachSeoFaqQuestion}>
                     {faq.q}
                   </h4>
-                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  <p className={s.coachSeoCardBody}>
                     {faq.a}
                   </p>
                 </article>
