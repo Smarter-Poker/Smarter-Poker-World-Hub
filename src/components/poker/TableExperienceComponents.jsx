@@ -778,15 +778,31 @@ export function usePingMeasurement(send, connected) {
     if (!connected || !send) { setLatency(null); return; }
 
     const measurePing = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       pingStartRef.current = Date.now();
       try { send('ping', { ts: pingStartRef.current }); } catch { /* ignore */ }
     };
 
-    // Measure every 10 seconds
+    // Measure every 10 seconds (paused while tab is hidden; catches up on foreground resume)
     measurePing();
-    pingTimerRef.current = setInterval(measurePing, 10000);
+    pingTimerRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      measurePing();
+    }, 10000);
 
-    return () => { if (pingTimerRef.current) clearInterval(pingTimerRef.current); };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) measurePing();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+
+    return () => {
+      if (pingTimerRef.current) clearInterval(pingTimerRef.current);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, [connected, send]);
 
   // Call this when pong is received

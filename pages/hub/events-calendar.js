@@ -355,6 +355,57 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           )}
         </div>
 
+        {/* Structure & PDF Details Row */}
+        {(event.starting_stack || event.starting_chips || event.level_duration_minutes || event.blind_levels || event.late_registration || event.rebuy_addon || event.bounty_amount > 0 || event.structure_sheet_url || event.structure_pdf_url || event.schedule_pdf_url) && (
+          <div className="ev-meta" style={{ marginTop: 4, gap: 10 }}>
+            {(event.starting_stack || event.starting_chips) && (
+              <span className="ev-meta-item">
+                Stack: {Number(event.starting_stack || event.starting_chips).toLocaleString()}
+              </span>
+            )}
+            {(event.level_duration_minutes || event.blind_levels) && (
+              <span className="ev-meta-item">
+                Blinds: {event.level_duration_minutes ? `${event.level_duration_minutes}m` : event.blind_levels}
+              </span>
+            )}
+            {event.late_registration && (
+              <span className="ev-meta-item">
+                Late Reg: {event.late_registration}
+              </span>
+            )}
+            {event.rebuy_addon && (
+              <span className="ev-meta-item">
+                Rules: {event.rebuy_addon}
+              </span>
+            )}
+            {event.bounty_amount > 0 && (
+              <span className="ev-meta-item">
+                Bounty: ${Number(event.bounty_amount).toLocaleString()}
+              </span>
+            )}
+            {/^https?:\/\//i.test(event.structure_sheet_url || event.structure_pdf_url || '') && (
+              <a
+                href={event.structure_sheet_url || event.structure_pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ev-venue-link"
+              >
+                Structure PDF
+              </a>
+            )}
+            {/^https?:\/\//i.test(event.schedule_pdf_url || '') && (
+              <a
+                href={event.schedule_pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ev-venue-link"
+              >
+                Schedule PDF
+              </a>
+            )}
+          </div>
+        )}
+
         {/* Tour badge row */}
         {(event.tour_code || (event.stop_name && event.source === 'tour')) && (
           <div className="ev-badges">

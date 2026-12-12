@@ -108,7 +108,8 @@ export async function getServerSideProps({ params, res }) {
     // Graceful empty fallback if DB temporarily unreachable
   }
 
-  // Group tournaments by venue for clean scannability and deduplicate identical recurring slots
+  // Group tournaments by venue and collapse identical recurring calendar dates
+  // into clean distinct schedule slots so players see every morning/evening event.
   const venueGroupsMap = new Map();
   for (const t of tournaments) {
     if (!venueGroupsMap.has(t.venueId)) {
@@ -117,16 +118,29 @@ export async function getServerSideProps({ params, res }) {
         venueName: t.venueName,
         city: t.city,
         venueType: t.venueType,
+        slotMap: new Map(),
         events: [],
       });
     }
     const group = venueGroupsMap.get(t.venueId);
-    if (group.events.length < 40) {
-      group.events.push(t);
+    const slotKey = `${String(t.dayOfWeek || '').toLowerCase()}|${String(t.startTime || '').toLowerCase()}|${t.buyIn ?? ''}|${String(t.tournamentName || '').toLowerCase()}`;
+    const existing = group.slotMap.get(slotKey);
+    if (existing) {
+      existing.occurrences += 1;
+      if (!existing.guaranteed && t.guaranteed) existing.guaranteed = t.guaranteed;
+      if (!existing.startingStack && t.startingStack) existing.startingStack = t.startingStack;
+      if (!existing.blindLevels && t.blindLevels) existing.blindLevels = t.blindLevels;
+      if (!existing.lateRegistration && t.lateRegistration) existing.lateRegistration = t.lateRegistration;
+      if (!existing.sourceUrl && t.sourceUrl) existing.sourceUrl = t.sourceUrl;
+    } else if (group.events.length < 40) {
+      const slot = { ...t, occurrences: 1 };
+      group.slotMap.set(slotKey, slot);
+      group.events.push(slot);
     }
   }
 
   const venueGroups = Array.from(venueGroupsMap.values())
+    .map(({ slotMap: _slotMap, ...rest }) => rest)
     .sort((a, b) => b.events.length - a.events.length || a.venueName.localeCompare(b.venueName));
 
   const buyIns = tournaments.map((t) => t.buyIn).filter((b) => typeof b === 'number' && b > 0);
@@ -348,6 +362,19 @@ export default function StateDailyTournamentsPage({
                               </td>
                               <td style={{ padding: '6px 8px', color: '#94a3b8' }}>
                                 {detailParts.length > 0 ? detailParts.join(' · ') : 'Standard Structure'}
+                                {ev.sourceUrl ? (
+                                  <>
+                                    {' · '}
+                                    <a
+                                      href={ev.sourceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      style={{ color: '#38bdf8', textDecoration: 'underline' }}
+                                    >
+                                      Schedule
+                                    </a>
+                                  </>
+                                ) : null}
                               </td>
                             </tr>
                           );

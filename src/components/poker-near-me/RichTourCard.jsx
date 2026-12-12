@@ -77,12 +77,13 @@ function TourCardSkeleton({ venue }) {
     );
 }
 
-function RichTourCard({ venue, isFavorited, onFavorite, onNavigate }) {
+function RichTourCard({ venue, prefetchedTour = null, isFavorited, onFavorite, onNavigate }) {
     const tourCode = venue.tour_code || '';
     const detailUrl = tourCode ? '/hub/tours/' + tourCode : '/hub/venues/' + venue.id;
 
-    // Fetch live tour data — same endpoint as tours/[code].js
-    const swrKey = tourCode ? `/api/poker/tours?tour_code=${encodeURIComponent(tourCode)}&include_series=true` : null;
+    // Skip per-card /api/poker/tours fetch when caller already supplied batched tour data
+    const hasBatchedTour = Boolean(prefetchedTour || Array.isArray(venue.tour_card_data?.upcoming_series));
+    const swrKey = (tourCode && !hasBatchedTour) ? `/api/poker/tours?tour_code=${encodeURIComponent(tourCode)}&include_series=true` : null;
     const { data: swrData } = useSWR(swrKey, url => fetch(url).then(r => r.json()).catch(() => null), {
         revalidateOnFocus: false,
         dedupingInterval: 300_000, // 5 min — tours data doesn't change often
@@ -112,7 +113,7 @@ function RichTourCard({ venue, isFavorited, onFavorite, onNavigate }) {
         && !hasRegistryFallback
         && (swrData === undefined || scheduleData === undefined);
 
-    const tour = swrData?.data?.[0] || null;
+    const tour = prefetchedTour || swrData?.data?.[0] || null;
     const allStops = scheduleData?.stops || [];
     // When tour-schedule falls back to registry data it answers `events` with no
     // `stops` key, so allStops is silently [] and the card showed no stop information
