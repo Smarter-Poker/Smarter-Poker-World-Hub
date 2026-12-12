@@ -228,9 +228,11 @@ test('Item #8: guestPendingRewardSummary returns honest signup hook copy for Les
   assert.equal(summary.completedCount, 1);
 
   const desk = read('src/components/training/academy/AcademyCourseDesk.jsx');
-  assert.match(desk, /claimGuestCompletedLessons/);
-  assert.match(desk, /guestPendingRewardSummary/);
-  assert.match(desk, /data-academy-guest-carryover-banner/);
+  assert.match(desk, /const AcademyCourseDeskExtras = dynamic\(\(\) => import\('\.\/AcademyCourseDeskExtras'\), \{ ssr: false \}\);/);
+  const extras = read('src/components/training/academy/AcademyCourseDeskExtras.jsx');
+  assert.match(extras, /claimGuestCompletedLessons/);
+  assert.match(extras, /guestPendingRewardSummary/);
+  assert.match(extras, /data-academy-guest-carryover-banner/);
 });
 
 // ─── Item #9: World Hub Home "Continue Your Lesson" Resume Card ──────────────
@@ -401,9 +403,9 @@ test('Item #10: shouldOfferFastTrack triggers only for high-scoring early Chapte
   assert.equal(isFastTrackDismissed('user-1', store), true);
   assert.equal(isFastTrackDismissed('user-2', store), false, 'dismissal must be scoped to userId');
 
-  const desk = read('src/components/training/academy/AcademyCourseDesk.jsx');
-  assert.match(desk, /shouldOfferFastTrack/);
-  assert.match(desk, /data-academy-fast-track-offer/);
+  const extras = read('src/components/training/academy/AcademyCourseDeskExtras.jsx');
+  assert.match(extras, /shouldOfferFastTrack/);
+  assert.match(extras, /data-academy-fast-track-offer/);
   assert.equal(FAST_TRACK_PLACEMENT_HREF, '/hub/poker-academy/placement-test');
 });
 
@@ -467,9 +469,9 @@ test('Item #11: every trainingBridge entry resolves to a real TRAINING_LIBRARY g
   const roadmapSrc = read('src/components/training/academy/PostGraduationRoadmapCard.jsx');
   assert.match(roadmapSrc, /DRILL_CTA_LABEL/);
   assert.match(roadmapSrc, /data-academy-roadmap-chapter-bridge/);
-  const deskSrc = read('src/components/training/academy/AcademyCourseDesk.jsx');
-  assert.match(deskSrc, /getTrainingBridgeForPhase/);
-  assert.match(deskSrc, /data-academy-chapter-bridge/);
+  const extrasSrc = read('src/components/training/academy/AcademyCourseDeskExtras.jsx');
+  assert.match(extrasSrc, /getTrainingBridgeForPhase/);
+  assert.match(extrasSrc, /data-academy-chapter-bridge/);
 });
 
 // ─── Item #12: Anonymized Real Hand Replayer Inside Session Coaching ─────────
@@ -555,6 +557,8 @@ test('All Lane C new/edited UI files uphold #SmarterDesign palette, >=44px targe
     'src/components/training/academy/AcademyContinueHubCard.jsx',
     'src/components/training/academy/AcademyCourseDesk.jsx',
     'src/components/training/academy/AcademyCourseDesk.module.css',
+    'src/components/training/academy/AcademyCourseDeskExtras.jsx',
+    'src/components/training/academy/AcademyCourseDeskExtras.module.css',
     'src/components/training/academy/AskAboutThisPage.jsx',
     'src/components/training/academy/AskAboutThisPage.module.css',
     'src/components/training/academy/AcademyFirstWeekPlan.jsx',

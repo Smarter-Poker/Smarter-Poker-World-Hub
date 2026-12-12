@@ -1,4 +1,5 @@
 import { academyNavigationTitle, academyAssessmentTitle } from '../../../content/academy/es/navigation.mjs';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -7,23 +8,12 @@ import { ACADEMY_PHASES, ALL_LESSONS } from '../../../content/academy/curriculum
 import { CHAPTER_NAMES } from '../../../lib/academy/courseContinuation.mjs';
 import { ACADEMY_SIGNUP_SKIP } from '../../../lib/signupExperience.mjs';
 import { recordAcademyFunnelEvent } from '../../../lib/academy/academyTelemetry';
-import { getAccessToken } from '../../../lib/authUtils';
-import {
-  claimGuestCompletedLessons,
-  collectGuestCompletedLessons,
-  guestPendingRewardSummary,
-} from '../../../lib/academy/guestCarryover.mjs';
-import {
-  FAST_TRACK_OFFER_COPY,
-  dismissFastTrackOffer,
-  isFastTrackDismissed,
-  shouldOfferFastTrack,
-} from '../../../lib/academy/fastTrackOffer.mjs';
-import { getTrainingBridgeForPhase } from '../../../lib/academy/trainingBridge.mjs';
 import {
   ENTRY_EXPOSURE_EVENT, ENTRY_START_EVENT, assignEntryVariant, entryAudience, entryFacts, recordEntryStep,
 } from '../../../lib/academy/entryExperiment.mjs';
 import styles from './AcademyCourseDesk.module.css';
+
+const AcademyCourseDeskExtras = dynamic(() => import('./AcademyCourseDeskExtras'), { ssr: false });
 
 function lessonPath(lesson) {
   return `/hub/training/academy/${lesson.phaseId}/${lesson.courseId}?lesson=${lesson.id}`;
@@ -59,11 +49,6 @@ export default function AcademyCourseDesk({
   const router = useRouter();
   const [input, setInput] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [guestPendingBanner, setGuestPendingBanner] = useState(null);
-  const [guestClaimMessage, setGuestClaimMessage] = useState('');
-  const [fastTrackDismissed, setFastTrackDismissed] = useState(true);
-  const carryoverClaimedRef = useRef(onGuestCarryoverClaimed);
-  carryoverClaimedRef.current = onGuestCarryoverClaimed;
   const pageNumber = /^\d+$/.test(input.trim()) ? Number(input.trim()) : 0;
   const target = ALL_LESSONS[pageNumber - 1];
   const mayJump = target && courseOrder.canReadLesson(target.id) && (signedIn || target.previewFree);
@@ -72,74 +57,6 @@ export default function AcademyCourseDesk({
   const unknownProgress = signedIn && (courseTransferPending || (isFirstLesson && (!hasProgress || loading || readingPlacePending)));
   const page = lesson ? ALL_LESSONS.findIndex(item => item.id === lesson.id) + 1 : 0;
   const currentPhase = lesson?.phaseId || `phase-${highestUnlockedPhase}`;
-  const currentPhaseBridge = getTrainingBridgeForPhase(currentPhase);
-  const currentPhaseNumber = Number(/^phase-([1-5])$/.exec(currentPhase)?.[1] || 1);
-
-  useEffect(() => {
-    if (signedIn) {
-      setGuestPendingBanner(null);
-      return undefined;
-    }
-    const syncGuestReceipts = () => {
-      const receipts = collectGuestCompletedLessons();
-      setGuestPendingBanner(guestPendingRewardSummary(receipts));
-    };
-    syncGuestReceipts();
-    window.addEventListener('storage', syncGuestReceipts);
-    return () => window.removeEventListener('storage', syncGuestReceipts);
-  }, [signedIn]);
-
-  useEffect(() => {
-    if (!signedIn || courseTransferPending) return undefined;
-    const receipts = collectGuestCompletedLessons();
-    if (receipts.length === 0) return undefined;
-    const token =
-      typeof accessToken === 'string' && accessToken.trim()
-        ? accessToken.trim()
-        : typeof getAccessToken === 'function'
-          ? getAccessToken()
-          : '';
-    if (!token) return undefined;
-    let live = true;
-    void claimGuestCompletedLessons({
-      accessToken: token,
-      expectedUserId: userId,
-      completedLessonIds,
-    }).then((result) => {
-      if (!live || result.claimedCount <= 0) return;
-      setGuestClaimMessage(
-        result.claimedCount === 1
-          ? 'Saved Your Completed Preview Lesson To Your Account.'
-          : `Saved ${result.claimedCount} Completed Preview Lessons To Your Account.`
-      );
-      carryoverClaimedRef.current?.(result);
-    });
-    return () => { live = false; };
-  }, [signedIn, courseTransferPending, accessToken, userId, completedLessonIds]);
-
-  useEffect(() => {
-    if (!signedIn) {
-      setFastTrackDismissed(true);
-      return;
-    }
-    setFastTrackDismissed(isFastTrackDismissed(userId));
-  }, [signedIn, userId]);
-
-  const showFastTrack =
-    signedIn &&
-    !unknownProgress &&
-    shouldOfferFastTrack({
-      completedLessonIds,
-      quizScores,
-      graduated,
-      placementCompleted,
-      dismissed: fastTrackDismissed,
-    });
-
-  const handleDismissFastTrack = () => {
-    dismissFastTrackOffer(userId);
-    setFastTrackDismissed(true);
-  };
   // First-screen A/B test for a visitor with no lesson progress yet
   // (src/lib/academy/entryExperiment.mjs). Sticky per visitor; both headline
   // blocks share one grid cell, so the card never changes height.
@@ -214,44 +131,21 @@ export default function AcademyCourseDesk({
         {signupWelcome && <Link href={ACADEMY_SIGNUP_SKIP} prefetch={false} className={`sd-button ${styles.skip}`} data-academy-signup-skip="">
           Skip To The World Hub
         </Link>}
-        {!signedIn && guestPendingBanner && (
-          <div className={styles.carryoverBanner} role="status" data-academy-guest-carryover-banner="">
-            <div className={styles.carryoverCopy}>
-              <p className={styles.carryoverTitle}>{guestPendingBanner.headline}</p>
-              <p className={styles.carryoverDetail}>{guestPendingBanner.detail}</p>
-            </div>
-            <div className={styles.carryoverActions}>
-              <Link href={guestPendingBanner.ctaHref} prefetch={false} className="sd-button sd-primary">
-                {guestPendingBanner.ctaLabel} <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-              <Link href={guestPendingBanner.loginHref} prefetch={false} className="sd-button">
-                {guestPendingBanner.loginLabel}
-              </Link>
-            </div>
-          </div>
-        )}
-        {signedIn && guestClaimMessage && (
-          <p className={styles.carryoverSaved} role="status" data-academy-guest-carryover-claimed="">
-            {guestClaimMessage}
-          </p>
-        )}
       </section>
 
-      {showFastTrack && (
-        <section className={`sd-panel ${styles.fastTrack}`} aria-labelledby="academy-fast-track-title" data-academy-fast-track-offer="">
-          <div className={styles.kicker}>{FAST_TRACK_OFFER_COPY.kicker}</div>
-          <h2 id="academy-fast-track-title" className={styles.fastTrackTitle}>{FAST_TRACK_OFFER_COPY.title}</h2>
-          <p className={styles.location}>{FAST_TRACK_OFFER_COPY.detail}</p>
-          <div className={styles.fastTrackActions}>
-            <Link href={FAST_TRACK_OFFER_COPY.ctaHref} prefetch={false} className="sd-button sd-primary">
-              {FAST_TRACK_OFFER_COPY.ctaLabel} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <button type="button" className="sd-button" onClick={handleDismissFastTrack}>
-              {FAST_TRACK_OFFER_COPY.dismissLabel}
-            </button>
-          </div>
-        </section>
-      )}
+      <AcademyCourseDeskExtras
+        section="growth"
+        signedIn={signedIn}
+        unknownProgress={unknownProgress}
+        courseTransferPending={courseTransferPending}
+        userId={userId}
+        accessToken={accessToken}
+        completedLessonIds={completedLessonIds}
+        quizScores={quizScores}
+        graduated={graduated}
+        placementCompleted={placementCompleted}
+        onGuestCarryoverClaimed={onGuestCarryoverClaimed}
+      />
 
       <section className={`sd-panel ${styles.overview}`} aria-labelledby="academy-overview">
         <h2 id="academy-overview"><BookOpen size={22} aria-hidden="true" />Course Overview</h2>
@@ -282,20 +176,7 @@ export default function AcademyCourseDesk({
             </li>
           ))}
         </ol>
-        <div className={styles.chapterBridge} data-academy-chapter-bridge={currentPhase}>
-          <div className={styles.chapterBridgeText}>
-            <span className={styles.chapterBridgeKicker}>Chapter {currentPhaseNumber} Training Match</span>
-            <strong>{currentPhaseBridge.gameName}</strong>
-          </div>
-          <div className={styles.chapterBridgeActions}>
-            <Link href={currentPhaseBridge.drillHref} prefetch={false} className="sd-button">
-              {currentPhaseBridge.drillLabel} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link href={currentPhaseBridge.feltLabHref} prefetch={false} className="sd-button">
-              Felt Lab: {currentPhaseBridge.packLabel}
-            </Link>
-          </div>
-        </div>
+        <AcademyCourseDeskExtras section="bridge" currentPhase={currentPhase} />
       </section>
     </>
   );
