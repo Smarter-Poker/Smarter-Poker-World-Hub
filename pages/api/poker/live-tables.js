@@ -326,7 +326,7 @@ export default async function handler(req, res) {
     const buildQuery = () => {
       let q = supabase
         .from('venue_live_tables')
-        .select('*')
+        .select('id, bravo_slug, venue_name, game_name, tables_running, players_waiting, scrape_timestamp, scrape_batch_id, source, data_quality, observation_kind, buyin_range, runs_schedule')
         .gte('scrape_timestamp', cutoffIso)
         .lte('scrape_timestamp', responseNowIso)
         .order('scrape_timestamp', { ascending: false })

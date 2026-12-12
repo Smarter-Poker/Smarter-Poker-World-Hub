@@ -184,6 +184,7 @@ import './vercel-build-hardening.law.test.mjs';
 import './pg17-parallel-and-build-parity.law.test.mjs';
 import './phase5-storage-cdn-and-endpoint-parity.test.mjs';
 import './phase7-polling-and-cdn-egress.test.mjs';
+import './phase8-root-cache-and-select-slim.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.

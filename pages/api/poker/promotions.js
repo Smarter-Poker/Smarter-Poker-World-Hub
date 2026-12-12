@@ -110,7 +110,7 @@ try {
 
       let query = getSupabase()
         .from('page_activity')
-        .select('*')
+        .select('id, page_type, page_id, content, created_at')
         .eq('activity_type', 'promotion')
         .order('created_at', { ascending: false })
         .range(0, mergeWindow - 1);
@@ -139,7 +139,7 @@ try {
       // Also fetch page_notifications with type 'promotion'
       let notifQuery = getSupabase()
         .from('page_notifications')
-        .select('*')
+        .select('id, page_type, page_id, title, message, created_at')
         .eq('notification_type', 'promotion')
         .order('created_at', { ascending: false })
         .range(0, mergeWindow - 1);
