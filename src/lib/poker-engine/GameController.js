@@ -839,7 +839,9 @@ class GameController {
       const { error: err_tables_uc9b7 } = await this.supabase
         .from('tables')
         .update({ status: 'running' })
-        .eq('id', clubTableId);
+        .eq('id', clubTableId)
+        // Never reopen a closed table by connecting to it.
+        .in('status', ['waiting', 'active', 'paused']);
       if (err_tables_uc9b7) console.warn('[Supabase] Silent mutation failed in tables:', err_tables_uc9b7.message);
 
       console.debug(`[GameController] Connected to club table: ${clubTableId} (${row.name})`);
