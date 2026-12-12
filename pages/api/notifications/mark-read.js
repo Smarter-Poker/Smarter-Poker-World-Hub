@@ -36,15 +36,16 @@ export default async function handler(req, res) {
         // BUG-32 FIX: Batch mark specific IDs as read (sent by social-media dropdown).
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const safeIds = ids.filter(id => typeof id === 'string' && uuidRe.test(id)).slice(0, 200);
-        if (safeIds.length > 0) {
-          // AUDIT-FIX: capture { error } — Supabase SDK never throws on query errors
-          const { error: batchErr } = await callerSupabase(req)
-            .from('notifications')
-            .update({ read: true, is_read: true })
-            .in('id', safeIds)
-            .eq('user_id', user.id);
-          if (batchErr) throw new Error('[mark-read] batch update failed: ' + batchErr.message);
+        if (safeIds.length === 0) {
+          return res.status(400).json({ success: false, error: 'Invalid notification IDs' });
         }
+        // AUDIT-FIX: capture { error } — Supabase SDK never throws on query errors
+        const { error: batchErr } = await callerSupabase(req)
+          .from('notifications')
+          .update({ read: true, is_read: true })
+          .in('id', safeIds)
+          .eq('user_id', user.id);
+        if (batchErr) throw new Error('[mark-read] batch update failed: ' + batchErr.message);
       } else if (notificationId) {
         // AUDIT-FIX: capture { error } on single-ID update
         const { error: singleErr } = await callerSupabase(req)

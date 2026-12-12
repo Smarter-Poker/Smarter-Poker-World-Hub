@@ -26,6 +26,7 @@ export default async function handler(req, res) {
         res.setHeader('Allow', 'GET, PATCH');
         return res.status(405).json({ error: 'Method not allowed' });
     }
+    res.setHeader('Cache-Control', 'private, no-store');
     if (!applyRateLimit(req, res, { max: 60, windowMs: 60_000, scope: 'push-types' })) return;
 
     const supabase = getSupabase();
@@ -33,11 +34,15 @@ export default async function handler(req, res) {
     if (!user?.id) return res.status(401).json({ error: 'Not authenticated' });
 
     if (req.method === 'GET') {
-        const { data } = await supabase
+        const { data, error: loadErr } = await supabase
             .from('notification_preferences')
             .select('push_enabled, mute_all, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz, daily_push_cap')
             .eq('user_id', user.id)
             .maybeSingle();
+        if (loadErr) {
+            console.warn('[push-types] GET failed:', loadErr.message);
+            return res.status(503).json({ error: 'Could not load notification preferences' });
+        }
 
         return res.status(200).json({
             types: PUSH_TYPES,

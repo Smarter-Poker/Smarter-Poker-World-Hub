@@ -44,6 +44,8 @@
 
 import { create } from 'zustand';
 import { broadcastSync } from '../lib/broadcastSync';
+import { getAccessToken } from '../lib/authUtils';
+import { persistMarkAllNotificationsRead } from '../lib/notificationReads.mjs';
 
 /**
  * ACKNOWLEDGE THE BADGE, WHICHEVER DOOR WAS USED.
@@ -64,38 +66,18 @@ import { broadcastSync } from '../lib/broadcastSync';
  * resurrecting on the next poll.
  */
 async function acknowledgeNotifications(set) {
-  // Optimistic and synchronous: the badge goes on the tap, not on the round
-  // trip. UniversalHeader watches notifCleared and mirrors it.
-  //
-  // The timestamp is not decoration. A bare `count` would be 0 after the first
-  // open, so a SECOND open — after realtime had pushed the badge back up to 3
-  // in between — would set 0 over 0, change nothing, re-render nothing, and
-  // leave the header showing 3 notifications the player had just read.
-  set({ notifCleared: { count: 0, at: Date.now() } });
   try {
-    localStorage.setItem('sp-notif-count', '0');
-  } catch (_) {
-    /* private browsing — ignore */
-  }
-
-  try {
-    let accessToken = null;
+    const accessToken = getAccessToken();
+    if (!accessToken) return;
+    await persistMarkAllNotificationsRead(accessToken);
     try {
-      const authData = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}');
-      accessToken = authData?.access_token || null;
+      localStorage.setItem('sp-notif-count', '0');
     } catch (_) {
       /* private browsing — ignore */
     }
-    await fetch('/api/notifications/mark-read', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({}),
-    });
+    set({ notifCleared: { count: 0, at: Date.now() } });
     try {
-      broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications' });
+      broadcastSync('smarter_poker_notif_sync', { action: 'mark_all_read' });
     } catch (_) {
       /* no BroadcastChannel — other tabs reconcile on their own poll */
     }
