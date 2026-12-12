@@ -10,6 +10,7 @@
  * completely bypassing Vercel's serverless function body size limits.
  * This enables uploads of large video files (200MB+).
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -110,7 +111,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('social/upload-url');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -127,9 +128,9 @@ export default async function handler(req, res) {
       }
 
       const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-      const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+      const serviceKey = requireServiceRoleKey('social/upload-url');
 
-      if (!supabaseUrl || !serviceKey) {
+      if (!supabaseUrl) {
           return res.status(500).json({ success: false, error: 'Server configuration error' });
       }
 
@@ -257,11 +258,13 @@ export default async function handler(req, res) {
           });
 
       } catch (err) {
+          if (sendServiceKeyMissing(res, err)) return;
           console.warn('[Upload-URL API] Error:', err.message);
           return res.status(500).json({ success: false, error: 'Upload URL generation failed: ' + err.message });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
