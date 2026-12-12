@@ -40,3 +40,16 @@ test('Phase 20: /.well-known/ai-facts.json, /api/ai/facts, and /api/ai/knowledge
   assert.ok(wellKnown.includes('/api/ai/daily-tournaments'), 'ai-facts.json must include /api/ai/daily-tournaments');
   assert.ok(wellKnown.includes('/api/ai/tours'), 'ai-facts.json must include /api/ai/tours');
 });
+
+test('Phase 20: Poker Series and Poker Tours cards use h3 instead of h4 to prevent h2->h4 heading hierarchy skips', () => {
+  const seriesPage = read('pages/hub/poker-series.js');
+  const tourCard = read('src/components/poker-series/TourCard.js');
+  assert.ok(
+    seriesPage.includes('<h3 className="tour-card-name" style={{ margin: 0 }}>{seriesName}</h3>'),
+    'pages/hub/poker-series.js must render series card titles as <h3> under <h2>',
+  );
+  assert.ok(
+    tourCard.includes('<h3 className="tour-card-name">{tour.tour_name || \'Unknown Tour\'}</h3>'),
+    'src/components/poker-series/TourCard.js must render tour card titles as <h3> under <h2>',
+  );
+});
