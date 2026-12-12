@@ -6,8 +6,8 @@ import {
   findUsStateByParam,
   formatVenueTypeLabel,
 } from '../../../src/lib/seo/usDailyTournamentStates.mjs';
-import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
-import { createClient } from '../../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey.js';
+import { createClient } from '../../../src/lib/supabaseServerClient.js';
 
 const DAY_TO_BYDAY = {
   sunday: 'SU',

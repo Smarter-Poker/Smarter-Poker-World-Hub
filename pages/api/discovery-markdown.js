@@ -20,8 +20,7 @@ import {
   getActiveDailyTournamentStates,
   dailyTournamentsStatePath,
 } from '../../src/lib/seo/usDailyTournamentStates.mjs';
-import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
-import { createClient } from '../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey.js';
 
 function slugifyCity(city) {
   return String(city || '')
@@ -67,6 +66,7 @@ async function renderDailyTournamentsStateOrCityMd(stateParam, cityParam) {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
     const key = requireServiceRoleKey('pages/api/discovery-markdown');
+    const { createClient } = await import('../../src/lib/supabaseServerClient.js');
     const supabase = createClient(url, key);
     const { data: venues } = await supabase
       .from('poker_venues')
