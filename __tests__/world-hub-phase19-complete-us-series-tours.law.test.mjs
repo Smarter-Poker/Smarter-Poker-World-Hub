@@ -28,13 +28,12 @@ test('Phase 19: 2027 U.S. major series schedule cluster includes all 12 flagship
   }
 });
 
-test('Phase 19: /api/ai/series unifies poker_series + tournament_series + 2027 hubs and /api/ai/tours exposes canonical tours', () => {
-  const aiSeries = read('pages/api/ai/series/index.js');
+test('Phase 19: /api/ai/series/us-calendar serves poker_series + 12 2027 hubs and /api/ai/tours exposes canonical tours', () => {
+  const aiSeriesCal = read('pages/api/ai/series/us-calendar.js');
   const aiTours = read('pages/api/ai/tours.js');
-  assert.ok(aiSeries.includes(".from('poker_series')"), 'pages/api/ai/series/index.js must query poker_series');
-  assert.ok(aiSeries.includes(".from('tournament_series')"), 'pages/api/ai/series/index.js must also query tournament_series');
-  assert.ok(aiSeries.includes('planningHubs2027'), 'pages/api/ai/series/index.js must include planningHubs2027');
-  assert.ok(aiSeries.includes('applyRateLimit(req, res, LIMITS.read)'), '/api/ai/series must be rate-limited');
+  assert.ok(aiSeriesCal.includes(".from('poker_series')"), 'pages/api/ai/series/us-calendar.js must query poker_series');
+  assert.ok(aiSeriesCal.includes('planningHubs2027'), 'pages/api/ai/series/us-calendar.js must include planningHubs2027');
+  assert.ok(aiSeriesCal.includes('applyRateLimit(req, res, LIMITS.read)'), '/api/ai/series/us-calendar must be rate-limited');
   assert.ok(aiTours.includes('getMergedToursData'), 'pages/api/ai/tours.js must use getMergedToursData');
   assert.ok(aiTours.includes('applyRateLimit(req, res, LIMITS.read)'), '/api/ai/tours must be rate-limited');
 });

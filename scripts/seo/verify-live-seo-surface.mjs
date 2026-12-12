@@ -1604,10 +1604,10 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
-  // 65. Phase 19: Unified /api/ai/series (poker_series + 12 2027 hubs) and /api/ai/tours return complete U.S. data
+  // 65. Phase 19: Unified /api/ai/series/us-calendar (poker_series + 12 2027 hubs) and /api/ai/tours return complete U.S. data
   {
     const [seriesRes, toursRes] = await Promise.all([
-      fetchImpl(`${origin}/api/ai/series?limit=50`),
+      fetchImpl(`${origin}/api/ai/series/us-calendar?limit=50`),
       fetchImpl(`${origin}/api/ai/tours`),
     ]);
     const seriesJson = seriesRes.status === 200 ? await seriesRes.json().catch(() => ({})) : {};
