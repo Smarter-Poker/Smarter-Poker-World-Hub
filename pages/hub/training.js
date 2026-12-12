@@ -753,7 +753,7 @@ export default function TrainingPage() {
         canonical="/hub/training"
         jsonLd={TRAINING_SCHEMA}
       >
-        {tab === 'home' && <link rel="preload" as="image" href="/images/training/finder/training-games-hero.webp" />}
+        {tab === 'home' && <link rel="preload" as="image" href="/images/training/finder/training-games-hero.webp" fetchpriority="high" />}
       </SEOHead>
 
       <GlobalStyle />

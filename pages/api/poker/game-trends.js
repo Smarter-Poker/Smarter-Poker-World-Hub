@@ -5,6 +5,7 @@
  * provenance. Historical arrows are compared only against a prior snapshot
  * produced by the same truth contract.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { gameShortLabel } from '../../../src/components/poker-near-me/normalize-game';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -22,7 +23,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/game-trends');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -204,6 +205,7 @@ export default async function handler(req, res) {
       analyzed_at: new Date().toISOString(),
     });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try {
       reportApiError(err, req);
     } catch (reportingError) {

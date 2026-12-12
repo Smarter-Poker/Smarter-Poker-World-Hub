@@ -96,6 +96,18 @@
         "width": 477,
         "height": 455
       }
+    },
+    {
+      "username": "slacky",
+      "profileId": "133c1d99-dc57-4dbe-8bdd-fe2f432dae64",
+      "file": "avatars/table/custom_slacky_14b3e77af33d@2x.webp",
+      "sha256": "14b3e77af33d4067b78e8337955065b5d518586ed3d80940ee96e5e8822bedd1",
+      "bounds": {
+        "left": 28,
+        "top": 51,
+        "width": 455,
+        "height": 455
+      }
     }
   ]
 }

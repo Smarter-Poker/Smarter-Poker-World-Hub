@@ -717,6 +717,31 @@ function sumSeries(digest, key, fallbackPath) {
     return Number(get(digest?.metrics || {}, fallbackPath)) || 0;
 }
 
+/**
+ * Rolling 7-day Poker Academy funnel summary row inside the Weekly Update card.
+ * Zero PII; renders an honest Unavailable notice if the read failed.
+ */
+export function academyScorecardRow(digest) {
+    const s = digest?.academy_scorecard;
+    if (!s || typeof s !== 'object') return null;
+    if (s.error) {
+        const reason = cleanClip(String(s.error), 140);
+        return [
+            'Poker Academy (7d)',
+            'Unavailable',
+            reason ? `Poker Academy 7-day scorecard could not be read: ${reason}` : 'Poker Academy 7-day scorecard could not be read',
+        ];
+    }
+    const value = `${fmtInt(s.enrolled)} Enrolled · ${fmtInt(s.started_lesson_1)} Started Lesson 1 · ${fmtInt(s.graduated)} Graduated · ${fmtInt(s.first_table)} First Table`;
+    const sub = s.from && s.to ? `${s.from} To ${s.to}` : 'Last 7 days';
+    return ['Poker Academy (7d)', value, sub];
+}
+
+export function academyScorecardLine(digest) {
+    const row = academyScorecardRow(digest);
+    return row ? `${row[0]}: ${row[1]}` : '';
+}
+
 export function weeklyUpdateRows(digest) {
     const m = digest?.metrics || {};
     const w = digest?.week || {
@@ -736,7 +761,7 @@ export function weeklyUpdateRows(digest) {
     const cashRake = Number(w.cash_rake) || 0;
     const tourneyRake = Number(w.tournament_rake) || 0;
     const rangeSub = w.from && w.to ? `${w.from} To ${w.to}` : 'Last 7 days';
-    return [
+    const rows = [
         ['Revenue', fmtUsd(w.revenue_usd), rangeSub],
         ['Rake (Cash + Tournament)', fmtNum(cashRake + tourneyRake), `Cash ${fmtNum(cashRake)}, tournament and spin ${fmtNum(tourneyRake)}`],
         bbjRakeRow(digest, 'week'),
@@ -746,6 +771,9 @@ export function weeklyUpdateRows(digest) {
         ['Diamonds Given Out / Taken In', `${fmtInt(w.diamonds_given)} / ${fmtInt(w.diamonds_taken)}`, ''],
         ['Chips Minted / Burned', `${fmtNum(w.minted)} / ${fmtNum(w.burned)}`, ''],
     ];
+    const academy = academyScorecardRow(digest);
+    if (academy) rows.push(academy);
+    return rows;
 }
 
 export function monthlyUpdateRows(digest) {

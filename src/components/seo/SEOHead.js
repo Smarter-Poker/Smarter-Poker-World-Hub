@@ -82,6 +82,14 @@ export const ORGANIZATION_SAME_AS = [
   'https://github.com/Smarter-Poker/smarter-poker-mcp',
   'https://twitter.com/SmarterPoker',
   'https://x.com/SmarterPoker',
+  'https://bsky.app/profile/smarterpoker.bsky.social',
+  'https://mastodon.social/@SmarterPoker',
+  'https://www.reddit.com/r/SmarterPoker/',
+  'https://www.reddit.com/user/SmarterPoker/',
+  'https://www.youtube.com/@DanBek-s7q',
+  'https://www.twitch.tv/smarterpoker',
+  'https://kick.com/smarterpoker',
+  'https://rumble.com/user/SmarterPoker',
   'https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp',
   'https://doi.org/10.5281/zenodo.24115647',
   'https://doi.org/10.5281/zenodo.24115636',
@@ -111,6 +119,21 @@ export const FOUNDER = Object.freeze({
 
 if (schemas && schemas.organization) {
   schemas.organization.sameAs = ORGANIZATION_SAME_AS;
+  schemas.organization.knowsAbout = [
+    'Texas Holdem Poker',
+    'Pot-Limit Omaha',
+    'Game Theory Optimal Poker',
+    'Independent Chip Model (ICM)',
+    'Poker Odds And Equity',
+    'Live Poker Room Discovery',
+    'Poker Bankroll Management',
+    'Poker Tournament Schedules',
+    'Free Online Poker Education',
+    'Pot-Limit Omaha (PLO4, PLO5, PLO6, PLO8)',
+    'Progressive Knockout (PKO) Bounty ICM',
+    'Multiway Poker Equity And MDF',
+    'PioSOLVER Verified GTO Solutions',
+  ];
   schemas.organization.foundingDate = '2025-10';
   schemas.organization.founder = {
     '@type': 'Person',
@@ -235,13 +258,14 @@ export function normalizeJsonLdGraph(jsonLd) {
   return prefix.length > 0 ? [...prefix, ...cleaned] : cleaned;
 }
 
-function usePathname() {
+function useRouterSnapshot() {
   try {
     // Pages router: the route pattern (dynamic segments unexpanded), which is
     // what the prefix match needs. Null outside a router context (tests).
-    return useRouter()?.pathname;
+    const router = useRouter();
+    return { pathname: router?.pathname, query: router?.query || {} };
   } catch {
-    return undefined;
+    return { pathname: undefined, query: {} };
   }
 }
 
@@ -473,13 +497,7 @@ export function enrichEditorialAuthorityJsonLd(jsonLd, routeInfo = {}) {
 }
 
 export default function SEOHead(props) {
-  const pathname = usePathname();
-  let routerQuery = {};
-  try {
-    routerQuery = useRouter()?.query || {};
-  } catch {
-    routerQuery = {};
-  }
+  const { pathname, query: routerQuery } = useRouterSnapshot();
   let solvedSpotOgImage = null;
   if (!props.ogImage && pathname && typeof pathname === 'string') {
     const cleanPath = pathname.split('?')[0].replace(/\/+$/, '');

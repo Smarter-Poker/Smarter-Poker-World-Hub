@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * TAX REPORT GENERATOR API
@@ -119,11 +120,13 @@ export default async function handler(req, res) {
           return res.send(Buffer.from(pdfBuffer));
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Tax report error:', error);
           return res.status(500).json({ success: false, error: 'Failed to generate tax report' });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

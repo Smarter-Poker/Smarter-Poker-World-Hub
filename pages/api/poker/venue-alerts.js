@@ -1,3 +1,4 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * API: /api/poker/venue-alerts
@@ -14,7 +15,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('poker/venue-alerts');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -23,9 +24,9 @@ function getSupabase() {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Vary', 'Authorization, Cookie');
-  const supabase = getSupabase();
 
   try {
+    const supabase = getSupabase();
     const limitType = req.method === 'GET' ? LIMITS.read : LIMITS.write;
     if (!applyRateLimit(req, res, limitType)) return;
 
@@ -57,6 +58,13 @@ export default async function handler(req, res) {
       const { venue_name, game_type, alert_via = 'push' } = req.body || {};
       if (!venue_name || !game_type) {
         return res.status(400).json({ error: 'venue_name and game_type required' });
+      }
+      // These three fields are stored as sent. They are short labels the page
+      // builds itself, so anything that is not short text is refused.
+      if (typeof venue_name !== 'string' || venue_name.length > 200
+        || typeof game_type !== 'string' || game_type.length > 80
+        || typeof alert_via !== 'string' || alert_via.length > 20) {
+        return res.status(400).json({ error: 'venue_name, game_type and alert_via must be short text' });
       }
       
       // Check for duplicate
@@ -108,8 +116,10 @@ export default async function handler(req, res) {
     
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('Venue alerts error:', err);
-    res.status(500).json({ error: err.message });
+    // The database's error text is logged above and never returned.
+    res.status(500).json({ error: 'Internal server error' });
   }
 }

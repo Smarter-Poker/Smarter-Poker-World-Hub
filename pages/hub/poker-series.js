@@ -14,6 +14,7 @@ import FullScreenPageOverlay from '../../src/components/ui/FullScreenPageOverlay
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
@@ -367,6 +368,13 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                 e.preventDefault();
                 searchInputRef.current?.focus();
             }
+            if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                const tag = (e.target?.tagName || '').toLowerCase();
+                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !e.target?.isContentEditable) {
+                    e.preventDefault();
+                    searchInputRef.current?.focus();
+                }
+            }
             if (e.key === 'Escape' && searchQueryRef.current) {
                 setSearchQuery('');
                 searchInputRef.current?.blur();
@@ -669,6 +677,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             case 'events':
                 result.sort((a, b) => (b.events_count || b.total_events || 0) - (a.events_count || a.total_events || 0));
                 break;
+            case 'gtd':
+                result.sort((a, b) => (Number(b.total_guaranteed || b.guaranteed_pool || b.main_event_guaranteed || 0)) - (Number(a.total_guaranteed || a.guaranteed_pool || a.main_event_guaranteed || 0)));
+                break;
             case 'distance':
                 if (userLocation) {
                     // Pre-calculate to avoid O(N^2) bottleneck mapping findVenueCoords inside sort comparator
@@ -882,7 +893,8 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                     bottomLinks={menuConfig.bottomLinks}
                 />
 
-                <main data-pnm-secondary-foundation="interaction-v1">
+                <SkipToMainLink targetId="main-content" />
+                <main id="main-content" data-pnm-secondary-foundation="interaction-v1">
 
                 {/* ═══ PAGE TITLE ═══ */}
                 <div className="pnm-title-bar pnm-sd-titlebar">
@@ -989,6 +1001,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                             <option value="name">Sort: Name A-Z</option>
                             <option value="tour">Sort: Tour</option>
                             <option value="events">Sort: Most Events</option>
+                            <option value="gtd">Sort: Highest Guarantee</option>
                             <option value="distance">Sort: Nearest To You</option>
                         </select>
 
@@ -1311,17 +1324,23 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                 const href = series.id ? '/hub/series/' + series.id : null;
                                                 const label = cleanHtml(series.name || series.series_name || 'Poker Series');
                                                 const where = [series.city, series.state].filter(Boolean).join(', ');
+                                                const metaParts = [
+                                                    where || null,
+                                                    Number(series.events_count || series.total_events) > 0 ? `${series.events_count || series.total_events} Events` : null,
+                                                    Number(series.total_guaranteed || series.main_event_guaranteed) > 0 ? `$${Number(series.total_guaranteed || series.main_event_guaranteed).toLocaleString()} GTD` : null,
+                                                    Number(series.main_event_buyin) > 0 ? `$${Number(series.main_event_buyin).toLocaleString()} Main` : null,
+                                                ].filter(Boolean).join(' · ');
                                                 return (
                                                     <li key={series.series_uid || series.id || 'idx-' + idx}>
                                                         {href ? (
                                                             <Link href={href} className="series-more__link">
                                                                 <span className="series-more__name">{label}</span>
-                                                                {where && <span className="series-more__where">{where}</span>}
+                                                                {metaParts && <span className="series-more__where" data-testid="series-more-meta">{metaParts}</span>}
                                                             </Link>
                                                         ) : (
                                                             <span className="series-more__link">
                                                                 <span className="series-more__name">{label}</span>
-                                                                {where && <span className="series-more__where">{where}</span>}
+                                                                {metaParts && <span className="series-more__where" data-testid="series-more-meta">{metaParts}</span>}
                                                             </span>
                                                         )}
                                                     </li>
@@ -2653,8 +2672,8 @@ export async function getStaticProps() {
         // tournament_series uses 'name' (not 'series_name'), and lacks venue_id/logo_url/latitude/longitude/country
         // Each table gets its own column list to avoid "column does not exist" ISR errors.
         const evidenceColumns = 'data_quality, source_url, scrape_url, scrape_html_hash, scrape_timestamp, scrape_batch_id';
-        const psColumns = `id, series_name, start_date, end_date, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, last_scraped, tour_code, main_event_buyin, total_guaranteed, events_count, is_featured, short_name, ${evidenceColumns}`;
-        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, main_event_buyin, main_event_guaranteed, events_count, is_featured, short_name, last_scraped, ${evidenceColumns}`;
+        const psColumns = `id, series_name, start_date, end_date, venue_name, city, state, logo_url, series_uid, is_suppressed, venue_id, created_at, updated_at, last_scraped, tour_code, tour, series_type, buy_in_min, buy_in_max, main_event_buyin, main_event_guaranteed, total_guaranteed, total_events, events_count, event_count, website, schedule_pdf_url, structure_pdf_url, is_featured, short_name, ${evidenceColumns}`;
+        const tsColumns = `id, name, start_date, end_date, venue, venue_name, city, state, series_uid, is_suppressed, tour_code, series_type, main_event_buyin, main_event_guaranteed, total_events, events_count, website, is_featured, short_name, last_scraped, ${evidenceColumns}`;
         const servableQualities = ['scraped_verified', 'scraped_inferred', 'manual_research'];
 
         const raced = await withBuildTimeout(Promise.all([

@@ -10,6 +10,7 @@
  * Apple Calendar, Google Calendar, and Outlook can subscribe directly to this
  * URL so schedule updates stay automatically synchronized.
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
@@ -23,7 +24,7 @@ function getSupabase() {
   if (!_sb) {
     _sb = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      requireServiceRoleKey('poker/calendar-feed'),
     );
   }
   return _sb;
@@ -400,6 +401,7 @@ export default async function handler(req, res) {
       res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-itinerary.ics"');
       return res.status(200).send(ics);
     } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       console.warn('[calendar-feed] Series itinerary error:', err?.message || err);
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(503).json({ success: false, error: 'Calendar feed temporarily unavailable' });
@@ -513,6 +515,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-schedule.ics"');
     return res.status(200).send(ics);
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[calendar-feed] Error:', err?.message || err);
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(503).json({ success: false, error: 'Calendar feed temporarily unavailable' });

@@ -5,6 +5,7 @@
  * and activity feed.
  */
 
+import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey';
 import Head from 'next/head';
 import { resolveVenueTimeZone } from '../../../src/components/poker-near-me/pnm-utils';
 import { qualifiedScheduleZone, scheduleDateStatus } from '../../../src/lib/poker-near-me/scheduleTemporal.mjs';
@@ -322,7 +323,7 @@ async function primarySeriesRouteId(series) {
 
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = serviceRoleKeyOrNull('page:hub/series/[id]');
     if (!url || !key) return null;
     const { createClient } = await import('@supabase/supabase-js');
     const supabase = createClient(url, key);
@@ -1743,6 +1744,19 @@ export default function SeriesDetailPage({ seoSeries = null }) {
             )}
           </div>
 
+          {typeof FestivalBudgetEstimator === 'function' && (
+            <FestivalBudgetEstimator
+              events={events}
+              metadata={{
+                mainEventBuyin: series.main_event_buyin,
+                buyInRange: series.buy_in_range,
+                totalGuaranteed: series.total_guaranteed || series.guaranteed_pool,
+                eventCount: series.total_events || series.event_count,
+              }}
+              title={series.name || 'Poker Series'}
+            />
+          )}
+
           {events.length > 0 ? (
             <>
             {typeof FestivalItineraryBuilder === 'function' && (
@@ -1753,12 +1767,6 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                 seriesId={series.id || id}
                 currency={safeSeriesCurrency(series)}
                 onClear={clearItinerary}
-              />
-            )}
-            {typeof FestivalBudgetEstimator === 'function' && (
-              <FestivalBudgetEstimator
-                events={events}
-                title={series.name || 'Poker Series'}
               />
             )}
             {events.length > 3 && (
@@ -1974,10 +1982,14 @@ export default function SeriesDetailPage({ seoSeries = null }) {
                                       <span className="detail-value">{typeof (evt.starting_stack || evt.starting_chips) === 'number' ? (evt.starting_stack || evt.starting_chips).toLocaleString() : (evt.starting_stack || evt.starting_chips)}</span>
                                     </div>
                                   )}
-                                  {(evt.levels || evt.blind_levels) && (
+                                  {(evt.levels || evt.blind_levels || evt.level_duration_minutes) && (
                                     <div className="detail-field">
                                       <span className="detail-label">Blind Levels</span>
-                                      <span className="detail-value">{evt.levels || evt.blind_levels}{evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}</span>
+                                      <span className="detail-value">
+                                        {evt.levels || evt.blind_levels
+                                          ? `${evt.levels || evt.blind_levels}${evt.level_duration_minutes ? ` (${evt.level_duration_minutes} min each)` : ''}`
+                                          : `${evt.level_duration_minutes} min levels`}
+                                      </span>
                                     </div>
                                   )}
                                   {(evt.late_reg_levels || evt.late_reg || evt.late_registration) && (

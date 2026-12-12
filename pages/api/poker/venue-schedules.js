@@ -6,6 +6,7 @@
  * POST { venue_id, day_of_week, game_name, start_time?, end_time?, notes? }  — Add/update a schedule entry
  * DELETE ?id=456             — Soft-delete (set is_active = false)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -15,7 +16,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/venue-schedules');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -138,6 +139,7 @@ export default async function handler(req, res) {
 
         return res.status(405).json({ success: false, error: 'Method not allowed' });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[venue-schedules] Unhandled error:', err);
         return res.status(500).json({ success: false, error: 'Internal server error' });

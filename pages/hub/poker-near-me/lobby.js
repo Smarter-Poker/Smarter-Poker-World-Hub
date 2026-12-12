@@ -921,7 +921,10 @@ export default function PokerNearMeLobby() {
   }, []);
   useEffect(() => {
     buildLobbyLiveDataMap(); // Initial fetch on mount
-    const refreshTimer = setInterval(buildLobbyLiveDataMap, 15 * 60 * 1000); // 15-min refresh
+    const refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      buildLobbyLiveDataMap();
+    }, 15 * 60 * 1000); // 15-min refresh
     return () => clearInterval(refreshTimer);
   }, [buildLobbyLiveDataMap]);
 
@@ -982,7 +985,10 @@ export default function PokerNearMeLobby() {
 
   useEffect(() => {
     fetchPlatformCounts();
-    const refreshTimer = setInterval(fetchPlatformCounts, 5 * 60 * 1000);
+    const refreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchPlatformCounts();
+    }, 5 * 60 * 1000);
     return () => clearInterval(refreshTimer);
   }, [fetchPlatformCounts]);
 

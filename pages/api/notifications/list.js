@@ -1,6 +1,7 @@
 /**
  * GET /api/notifications/list — Fetch user's social notifications (service role, bypasses RLS)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -13,7 +14,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('notifications/list');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -86,11 +87,13 @@ export default async function handler(req, res) {
           });
 
       } catch (err) {
+          if (sendServiceKeyMissing(res, err)) return;
           console.warn('[Notifications List] Error:', err);
           return res.status(503).json({ success: false, error: 'Notifications Unavailable' });
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

@@ -25,6 +25,12 @@
  */
 
 import { Hono } from 'hono';
+import {
+  requireServiceRoleKey,
+  isServiceKeyMissing,
+  sendServiceKeyMissing,
+  SERVICE_ROLE_KEY_MISSING,
+} from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 // NOT src/lib/pushAlerts -- its sendPushNotification is a client-side stub
@@ -86,7 +92,7 @@ let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('venues/[...slug]');
     _supabase = createClient(url, key);
   }
   return _supabase;
@@ -119,6 +125,13 @@ app.use('*', async (c, next) => {
     c.set('supabase', supabase);
     await next();
   } catch (err) {
+    if (isServiceKeyMissing(err)) {
+      return c.json(
+        { success: false, error: 'Service Temporarily Unavailable', code: SERVICE_ROLE_KEY_MISSING },
+        503,
+        { 'Retry-After': '60', 'Cache-Control': 'no-store' }
+      );
+    }
     console.warn('[venues] auth error:', err);
     return c.json({ success: false, error: 'Authorization required' }, 401);
   }
@@ -281,8 +294,7 @@ app.post('/reviews', async (c) => {
   try {
     // Use service-role client for diamond updating (RLS bypass)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!supabaseKey) throw new Error('No service role key');
+    const supabaseKey = requireServiceRoleKey('venues/reviews');
     const { createClient: createSupClient } = require('@supabase/supabase-js');
     const adminSupabase = createSupClient(supabaseUrl, supabaseKey);
 
@@ -377,19 +389,26 @@ app.post('/reviews', async (c) => {
 
     // Venue names live in poker_venues (there is no `venues` table).
     let venueName = 'Venue';
+    // The reward is for reviewing a room in the directory. The id comes from
+    // the caller, and /checkin can only prove presence at a listed room, so an
+    // id that is not one (an invented id, where the check-in column accepts
+    // it) used to earn the award once per invented id. The id must be the
+    // room's own number, written as that number and nothing else.
+    let listedRoom = false;
     const venueIdNum = parseInt(venue_id, 10);
-    if (!isNaN(venueIdNum) && venueIdNum > 0) {
+    if (!isNaN(venueIdNum) && venueIdNum > 0 && String(venueIdNum) === String(venue_id).trim()) {
       const { data: venueRow } = await adminSupabase
         .from('poker_venues')
-        .select('name')
+        .select('id, name')
         .eq('id', venueIdNum)
         .maybeSingle();
+      if (venueRow) listedRoom = true;
       if (venueRow?.name) venueName = venueRow.name;
     }
 
     // A review the moderation step flagged is saved for review and earns
     // nothing, as on /api/rewards/venue-review.
-    if (is_flagged) {
+    if (is_flagged || !listedRoom) {
       return c.json({ success: true, message: 'Review saved.', diamonds_awarded: 0 });
     }
 
@@ -429,6 +448,13 @@ app.post('/reviews', async (c) => {
       reason: award.data?.reason || 'not_awarded',
     });
   } catch (err) {
+    if (isServiceKeyMissing(err)) {
+      return c.json(
+        { success: false, error: 'Service Temporarily Unavailable', code: SERVICE_ROLE_KEY_MISSING },
+        503,
+        { 'Retry-After': '60', 'Cache-Control': 'no-store' }
+      );
+    }
     console.warn('[venues/reviews] Error:', err);
     return c.json({ success: false, error: 'Internal server error' }, 500);
   }
@@ -487,6 +513,7 @@ export default async function vercelHandler(req, res) {
     });
     return res.status(response.status).send(body);
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     try {
       reportApiError(err, req);
     } catch (_reportError) {

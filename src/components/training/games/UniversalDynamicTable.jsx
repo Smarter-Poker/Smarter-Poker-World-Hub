@@ -23,16 +23,20 @@ import {
     normalizeUserPreferences,
 } from '../../../lib/training/wave16Core.mjs';
 import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
+import { classifyPloHand } from '../../../lib/training/ploHandTaxonomy.mjs';
 
 const ArenaTrustAndJarvisDrawer = dynamic(() => import('./ArenaTrustAndJarvisDrawer'), { ssr: false });
 const ArenaRangeMatrixOverlay = dynamic(() => import('./ArenaRangeMatrixOverlay'), { ssr: false });
 const ArenaHotkeyModal = dynamic(() => import('./ArenaHotkeyModal'), { ssr: false });
+const ArenaMistakeReviewModal = dynamic(() => import('./ArenaMistakeReviewModal'), { ssr: false });
+const ArenaExploitDeltaCard = dynamic(() => import('./ArenaExploitDeltaCard'), { ssr: false });
 const AnsweredChartRange = dynamic(() => import('../AnsweredChartRange'), { ssr: false });
 const RangeGrid = dynamic(() => import('../RangeGrid'), { ssr: false });
 const TrainingQuestionReport = dynamic(() => import('../TrainingQuestionReport'), { ssr: false });
 const ArenaRangeAdvantageBar = dynamic(() => import('./ArenaRangeAdvantageBar'), { ssr: false });
 const ArenaPvpLiveHud = dynamic(() => import('./ArenaPvpLiveHud'), { ssr: false });
 import ArenaGlossaryText from './ArenaGlossaryText';
+import ArenaUtilityToolbar, { getArenaUtilityButtonStyle } from './ArenaUtilityToolbar';
 import {
     getClubArenaTheme,
     fetchClubArenaThemeFromSupabase,
@@ -1413,6 +1417,7 @@ function TrainingResultPopupModal({
     onToggleColorblind: onToggleColorblindProp = null,
     textScale = 'normal',
     exploitArchetype = null,
+    ploTaxonomy = null,
 }) {
     const accentColor = verdictCorrect ? '#4be89a' : '#ff6674';
     const accentBorder = verdictCorrect ? 'rgba(75, 232, 154, 0.48)' : 'rgba(255, 102, 116, 0.52)';
@@ -2121,40 +2126,56 @@ function TrainingResultPopupModal({
                                     onChangeTab?.('range');
                                     verdictRef.current?.querySelector('[data-result-popup-tab="range"]')?.focus();
                                 }}>View This Chart</button>}
+                                {ploTaxonomy && (
+                                    <div
+                                        data-arena-plo-taxonomy="true"
+                                        data-plo-structure={String(ploTaxonomy.structure || '')}
+                                        data-plo-tier={String(ploTaxonomy.tier || '')}
+                                        style={{
+                                            marginTop: 8,
+                                            padding: '8px 10px',
+                                            borderRadius: 6,
+                                            background: 'rgba(15, 23, 42, 0.85)',
+                                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 4,
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12, fontWeight: 800 }}>
+                                            <span style={{ color: '#00D4FF' }}>
+                                                {`PLO Hand Taxonomy: ${ploTaxonomy.bucketLabel || ploTaxonomy.structure || 'Classified'}`}
+                                            </span>
+                                            {ploTaxonomy.structure && (
+                                                <span style={{ color: '#38BDF8' }}>
+                                                    {`| ${ploTaxonomy.structure}`}
+                                                </span>
+                                            )}
+                                            {Number(ploTaxonomy.wrapOuts) > 0 && (
+                                                <span style={{ color: '#22C55E' }}>
+                                                    {`| ${countLabel(Number(ploTaxonomy.wrapOuts), 'Wrap Out')}`}
+                                                </span>
+                                            )}
+                                            {ploTaxonomy.hasNutFlushBlocker && (
+                                                <span style={{ color: '#22C55E' }}>
+                                                    | Nut Flush Blocker
+                                                </span>
+                                            )}
+                                        </div>
+                                        {ploTaxonomy.coachingNote && (
+                                            <div style={{ color: '#94A3B8', fontSize: 12, lineHeight: 1.45 }}>
+                                                {ploTaxonomy.coachingNote}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {exploitDelta && (
-                                <div
-                                    data-arena-exploit-delta="true"
-                                    data-exploit-archetype={exploitDelta.archetype?.id || exploitArchetype}
-                                    style={{
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        background: 'rgba(6, 20, 36, 0.9)',
-                                        border: '1px solid #00D4FF',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: 6,
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                                        <span style={{ color: '#00D4FF', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
-                                            GTO Baseline Vs Exploit Counter
-                                        </span>
-                                        <span style={{ color: '#22C55E', fontSize: 12, fontWeight: 800 }}>
-                                            {`Est. EV Gain: +${Number(exploitDelta.estimatedEvGainBb || 0).toFixed(2)} BB`}
-                                        </span>
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#E4E6EB' }}>
-                                        <span>{`GTO Baseline: ${exploitDelta.gtoTopAction} (${exploitDelta.gtoFreqPct}%)`}</span>
-                                        <span style={{ color: '#38BDF8', fontWeight: 800 }}>
-                                            {`Exploit Shift: ${exploitDelta.exploitAction} (${exploitDelta.exploitFreqPct}%)`}
-                                        </span>
-                                    </div>
-                                    <div style={{ color: '#94A3B8', fontSize: 12, lineHeight: 1.45 }}>
-                                        {exploitDelta.coachingNote}
-                                    </div>
-                                </div>
+                                <ArenaExploitDeltaCard
+                                    exploitDelta={exploitDelta}
+                                    exploitArchetype={exploitArchetype}
+                                />
                             )}
 
                             {/* Deterministic Solver WHY Breakdown + Direct 13x13 Range Matrix Shortcut */}
@@ -3752,6 +3773,17 @@ function UniversalDynamicTable({
         if (s === 'turn') return boardCards.slice(0, 4);
         return boardCards;
     }, [boardCards, street, currentStreet, isMultiStreetActive, continuedBoardCards]);
+
+    const ploHandTaxonomy = useMemo(() => {
+        if (!['plo4', 'plo5', 'plo6', 'plo8'].includes(activeNormalizedVariant)) return null;
+        if (!Array.isArray(heroCards) || heroCards.length < 4) return null;
+        const result = classifyPloHand({
+            holeCards: heroCards,
+            boardCards: visibleBoard,
+            variant: activeNormalizedVariant,
+        });
+        return result?.ok ? result : null;
+    }, [activeNormalizedVariant, heroCards, visibleBoard]);
 
     // PHASE 5: Hand Strength evaluation
     const handStrength = useMemo(() => {
@@ -7573,120 +7605,61 @@ function UniversalDynamicTable({
                                 >
                                     {displayInChips ? 'Units: Chips' : 'Units: BB'}
                                 </button>
-                                {/* On-Table Audio & Motion Parity Control + Scenario Restart */}
-                                <div
-                                    data-table-audio-control="true"
-                                    data-audio-muted={String(isAudioMuted)}
-                                    data-audio-pack={audioPack}
-                                    data-reduced-motion={String(Boolean(reduceMotion))}
-                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                                >
-                                    <button
-                                        type="button"
-                                        data-audio-mute-toggle="true"
-                                        aria-pressed={isAudioMuted}
-                                        onClick={handleToggleAudioMute}
-                                        style={{
-                                            padding: '2px 7px',
-                                            borderRadius: 5,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: isAudioMuted ? '1px solid rgba(239, 68, 68, 0.55)' : '1px solid rgba(56, 189, 248, 0.45)',
-                                            background: isAudioMuted ? 'rgba(239, 68, 68, 0.15)' : 'rgba(56, 189, 248, 0.12)',
-                                            color: isAudioMuted ? '#fca5a5' : '#7dd3fc',
-                                        }}
-                                    >
-                                        {isAudioMuted ? 'Audio: Muted' : 'Audio: Live'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-audio-pack-cycle="true"
-                                        onClick={handleCycleAudioPack}
-                                        style={{
-                                            padding: '2px 7px',
-                                            borderRadius: 5,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: '1px solid rgba(103, 232, 249, 0.35)',
-                                            background: 'rgba(15, 23, 42, 0.75)',
-                                            color: '#67e8f9',
-                                        }}
-                                    >
-                                        {`Pack: ${audioPack === 'minimal' ? 'Minimal' : audioPack === 'retro' ? 'Retro' : 'Casino'}`}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-scenario-restart-btn="true"
-                                        onClick={handleRestartScenario}
-                                        style={{
-                                            padding: '2px 8px',
-                                            borderRadius: 5,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: '1px solid rgba(134, 218, 255, 0.5)',
-                                            background: 'rgba(134, 218, 255, 0.14)',
-                                            color: '#86daff',
-                                        }}
-                                    >
-                                        Restart Scenario
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-voice-coach-toggle="true"
-                                        data-arena-voice-toggle="true"
-                                        data-voice-coach-active={String(voiceCoachEnabled)}
-                                        aria-pressed={voiceCoachEnabled}
-                                        onClick={handleToggleVoiceCoach}
-                                        style={{
-                                            padding: '2px 8px',
-                                            borderRadius: 6,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: voiceCoachEnabled ? '1px solid #22C55E' : '1px solid rgba(148, 163, 184, 0.35)',
-                                            background: voiceCoachEnabled ? 'rgba(34, 197, 94, 0.2)' : 'rgba(15, 23, 42, 0.75)',
-                                            color: voiceCoachEnabled ? '#22C55E' : '#E4E6EB',
-                                        }}
-                                    >
-                                        {voiceCoachEnabled ? 'Voice Readout: On' : 'Voice Readout: Off'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-arena-text-scale-toggle="true"
-                                        aria-pressed={textScale === 'large'}
-                                        onClick={handleToggleTextScale}
-                                        style={{
-                                            padding: '2px 8px',
-                                            borderRadius: 6,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            cursor: 'pointer',
-                                            border: textScale === 'large' ? '1px solid #00D4FF' : '1px solid rgba(148, 163, 184, 0.35)',
-                                            background: textScale === 'large' ? 'rgba(0, 212, 255, 0.18)' : 'rgba(15, 23, 42, 0.75)',
-                                            color: textScale === 'large' ? '#00D4FF' : '#E4E6EB',
-                                        }}
-                                    >
-                                        {textScale === 'large' ? 'Text Size: Large' : 'Text Size: Normal'}
-                                    </button>
-                                    <span
-                                        data-offline-outbox-status="true"
-                                        data-outbox-pending-count={String(outboxPendingCount)}
-                                        style={{
-                                            padding: '2px 8px',
-                                            borderRadius: 5,
-                                            fontSize: 12,
-                                            fontWeight: 800,
-                                            border: outboxPendingCount > 0 ? '1px solid rgba(134, 218, 255, 0.6)' : '1px solid rgba(52, 211, 153, 0.45)',
-                                            background: outboxPendingCount > 0 ? 'rgba(134, 218, 255, 0.16)' : 'rgba(16, 185, 129, 0.12)',
-                                            color: outboxPendingCount > 0 ? '#86daff' : '#6ee7b7',
-                                        }}
-                                    >
-                                        {outboxPendingCount > 0 ? `Offline Queue: ${outboxPendingCount} Pending` : 'Sync Queue: Live'}
-                                    </span>
-                                </div>
+                                {/* On-Table Arena Utility Toolbar */}
+                                <ArenaUtilityToolbar
+                                    isAudioMuted={isAudioMuted}
+                                    onToggleAudioMute={handleToggleAudioMute}
+                                    audioPack={audioPack}
+                                    onCycleAudioPack={handleCycleAudioPack}
+                                    onRestartScenario={handleRestartScenario}
+                                    reduceMotion={reduceMotion}
+                                    voiceCoachEnabled={voiceCoachEnabled}
+                                    onToggleVoiceCoach={handleToggleVoiceCoach}
+                                    textScale={textScale}
+                                    onToggleTextScale={handleToggleTextScale}
+                                    colorblindMatrix={colorblindMatrix}
+                                    onToggleColorblind={handleToggleColorblind}
+                                    fourColorDeck={fourColorDeck}
+                                    onToggleFourColorDeck={toggleFourColorDeck}
+                                    speedGrindMode={speedGrindMode}
+                                    onToggleSpeedGrind={toggleSpeedGrindMode}
+                                    showHotkeyModal={showHotkeyModal}
+                                    onOpenHotkeyModal={() => setShowHotkeyModal(true)}
+                                    outboxPendingCount={outboxPendingCount}
+                                    voiceToggleSlot={(
+                                        <button
+                                            type="button"
+                                            data-voice-coach-toggle="true"
+                                            data-arena-voice-toggle="true"
+                                            data-voice-coach-active={String(voiceCoachEnabled)}
+                                            aria-pressed={voiceCoachEnabled}
+                                            onClick={handleToggleVoiceCoach}
+                                            style={getArenaUtilityButtonStyle(voiceCoachEnabled, 'green')}
+                                        >
+                                            {voiceCoachEnabled ? 'Voice Readout: On' : 'Voice Readout: Off'}
+                                        </button>
+                                    )}
+                                    textScaleSlot={(
+                                        <button
+                                            type="button"
+                                            data-arena-text-scale-toggle="true"
+                                            aria-pressed={textScale === 'large'}
+                                            onClick={handleToggleTextScale}
+                                            style={getArenaUtilityButtonStyle(textScale === 'large', 'cyan')}
+                                        >
+                                            {textScale === 'large' ? 'Text Size: Large' : 'Text Size: Normal'}
+                                        </button>
+                                    )}
+                                    outboxStatusSlot={(
+                                        <span
+                                            data-offline-outbox-status="true"
+                                            data-outbox-pending-count={String(outboxPendingCount)}
+                                            style={{ ...getArenaUtilityButtonStyle(true, outboxPendingCount > 0 ? 'sky' : 'green'), cursor: 'default' }}
+                                        >
+                                            {outboxPendingCount > 0 ? `Offline Queue: ${countLabel(outboxPendingCount, 'Item')}` : 'Sync Queue: Live'}
+                                        </span>
+                                    )}
+                                />
 
                                 {activeNormalizedVariant === 'plo8' && (
                                     <div
@@ -10812,6 +10785,7 @@ function UniversalDynamicTable({
                         onToggleColorblind={handleToggleColorblind}
                         textScale={textScale}
                         exploitArchetype={activeExploitArchetype}
+                        ploTaxonomy={ploHandTaxonomy}
                         onHighlightHandClass={(handCls) => {
                             setHighlightedMatrixHandClass(handCls);
                             setShowWave9MatrixOverlay(true);
@@ -10840,95 +10814,17 @@ function UniversalDynamicTable({
                 }}
             />
 
-            {/* PHASE 6: Mistake Review overlay — wired to the Review N Mistakes button */}
-            {showMistakeReview && (() => {
-                const mistakes = sessionMistakesListRef.current || [];
-                if (mistakes.length === 0) return null;
-                const idx = Math.min(mistakeReviewIndex, mistakes.length - 1);
-                const mk = mistakes[idx];
-                const navBtnStyle = {
-                    padding: '8px 16px', borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.15)',
-                    background: 'rgba(255,255,255,0.05)',
-                    color: 'var(--sp-fg)', fontSize: 12, fontWeight: 700,
-                    cursor: 'pointer', letterSpacing: 0.5,
-                };
-                return (
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Session Mistake Review"
-                        data-mistake-review-modal="true"
-                        onClick={(e) => {
-                            if (e.target === e.currentTarget) {
-                                setShowMistakeReview(false);
-                            }
-                        }}
-                        style={{
-                            position: 'fixed', inset: 0, zIndex: 1350,
-                            background: 'rgba(5,10,20,0.95)',
-                            display: 'flex', flexDirection: 'column',
-                            alignItems: 'center', justifyContent: 'center',
-                            gap: 12, padding: 20,
-                        }}
-                    >
-                        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--sp-accent-red)', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                            Mistake {idx + 1} / {mistakes.length}
-                        </div>
-                        <div style={{
-                            width: '100%', maxWidth: 360, padding: '12px 16px',
-                            background: 'rgba(255,255,255,0.04)', borderRadius: 10,
-                            border: '1px solid rgba(255,255,255,0.1)',
-                            display: 'flex', flexDirection: 'column', gap: 6,
-                        }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sp-fg)' }}>
-                                Hand: {(mk.heroCards || []).join(' ') || '?'}{mk.heroPosition ? ` (${mk.heroPosition})` : ''}
-                            </div>
-                            {Array.isArray(mk.boardCards) && mk.boardCards.length > 0 && (
-                                <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)' }}>Board: {mk.boardCards.join(' ')}</div>
-                            )}
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--sp-accent-red)' }}>You: {mk.selectedAnswer ?? '-'}</div>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--sp-accent-green)' }}>Correct: {mk.correctAnswer ?? '-'}</div>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                                {mk.classification || 'mistake'}
-                                {mk.evLossMeasured === true && Number.isFinite(mk.evLoss)
-                                    ? ` · ${mk.evLoss > 0 ? '-' : ''}${mk.evLoss.toFixed(2)} BB`
-                                    : ' · EV Unmeasured'}
-                            </div>
-                            {mk.explanation && (
-                                <div style={{ fontSize: 12, color: 'var(--sp-fg-muted)', lineHeight: 1.5 }}>{mk.explanation}</div>
-                            )}
-                        </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                                onClick={() => setMistakeReviewIndex(i => Math.max(0, i - 1))}
-                                disabled={idx === 0}
-                                style={{ ...navBtnStyle, opacity: idx === 0 ? 0.4 : 1 }}
-                            >
-                                Prev
-                            </button>
-                            <button
-                                onClick={() => setMistakeReviewIndex(i => Math.min(mistakes.length - 1, i + 1))}
-                                disabled={idx >= mistakes.length - 1}
-                                style={{ ...navBtnStyle, opacity: idx >= mistakes.length - 1 ? 0.4 : 1 }}
-                            >
-                                Next
-                            </button>
-                            <button
-                                onClick={() => setShowMistakeReview(false)}
-                                style={{
-                                    ...navBtnStyle,
-                                    border: '1px solid rgba(239,68,68,0.4)',
-                                    background: 'rgba(239,68,68,0.1)',
-                                    color: 'var(--sp-accent-red)',
-                                }}
-                            >
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                );
-            })()}
+            {/* PHASE 6: Mistake Review overlay - wired to the Review Mistakes button */}
+            {showMistakeReview && (
+                <ArenaMistakeReviewModal
+                    open={showMistakeReview}
+                    mistakes={sessionMistakesListRef.current || []}
+                    currentIndex={mistakeReviewIndex}
+                    onChangeIndex={setMistakeReviewIndex}
+                    onClose={() => setShowMistakeReview(false)}
+                    overlayStyle={{ zIndex: 1350 }}
+                />
+            )}
         </div >
     );
 }

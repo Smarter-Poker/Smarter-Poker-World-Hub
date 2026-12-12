@@ -50,6 +50,8 @@ import TriviaConsole from './console/TriviaConsole';
 import TriviaHelpButton from './TriviaHelpButton';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaResultSummaryCard from './TriviaResultSummaryCard';
+import PostSettlementReviewDrawer from './PostSettlementReviewDrawer';
+import ShareResultCardModal from './ShareResultCardModal';
 const TriviaKeyboardShortcutsModal = dynamic(() => import('./TriviaKeyboardShortcutsModal'), { ssr: false });
 import { VipUpgradePrompt } from '../vip/VipKit';
 import ResponsiveModeArt from './console/ResponsiveModeArt';
@@ -283,6 +285,8 @@ export default function StrategyTrivia({ mode }) {
     const [correctCount, setCorrectCount] = useState(0);
     const [streak, setStreak] = useState(0);
     const [questionOutcomes, setQuestionOutcomes] = useState([]);
+    const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
+    const [shareCardOpen, setShareCardOpen] = useState(false);
     const [reduceMotion] = useState(prefersReducedMotion);
     const [muted, setMuted] = useState(triviaAudio.isMuted());
     const isMountedRef = useRef(true);
@@ -298,6 +302,13 @@ export default function StrategyTrivia({ mode }) {
     }, []);
 
     useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+
+    useEffect(() => {
+        if (gameState !== 'results') {
+            setReviewDrawerOpen(false);
+            setShareCardOpen(false);
+        }
+    }, [gameState]);
 
     // Current question's server verdict (wasCorrect / correctDisplayIndex /
     // explanation); null until session-answer resolves, cleared on advance.
@@ -1145,7 +1156,7 @@ export default function StrategyTrivia({ mode }) {
         if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
         if (!isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
-            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]:not([data-reveal-dialog="true"])')) {
                 return;
             }
             void nextQuestion();
@@ -1604,6 +1615,7 @@ export default function StrategyTrivia({ mode }) {
                                 return (
                                     <TriviaConsoleDialog
                                         open={true}
+                                        isRevealDialog={true}
                                         onClose={nextQuestion}
                                         closeOnBackdrop={false}
                                         eyebrow={config.title}
@@ -1755,6 +1767,19 @@ export default function StrategyTrivia({ mode }) {
                         const settlementPending = summary.pending === true || Boolean(resultAwardError);
                         const awarded = resultActualAwarded;
                         const hasMissedQuestions = !settlementPending && (summary.total - summary.correct > 0);
+                        const settledSessionId = !settlementPending
+                            ? (settlementReceipt?.sessionId || entryReceipt?.sessionId || null)
+                            : null;
+                        const activeAuthUser = avatarUser || getAuthUser();
+                        const strategyPlayerName = activeAuthUser?.username
+                            || activeAuthUser?.display_name
+                            || activeAuthUser?.user_metadata?.username
+                            || activeAuthUser?.user_metadata?.full_name
+                            || activeAuthUser?.email?.split('@')[0]
+                            || 'Smarter.Poker Player';
+                        const strategyShareGrid = questionOutcomes.slice(0, 20).map((outcome) => (
+                            outcome === 'correct' ? 'C' : outcome === 'wrong' ? 'W' : 'S'
+                        )).join('');
                         return (
                             <div className="results">
                                 <TriviaResultSummaryCard
@@ -1769,6 +1794,24 @@ export default function StrategyTrivia({ mode }) {
                                     sessionId={settlementReceipt?.sessionId || entryReceipt?.sessionId}
                                     resultHash={settlementReceipt?.resultHash}
                                 >
+                                    {settledSessionId ? (
+                                        <button
+                                            type="button"
+                                            className="tc-word tc-ink--blue"
+                                            data-strategy-verified-review="true"
+                                            onClick={() => setReviewDrawerOpen(true)}
+                                        >
+                                            Verified Explanations & Study
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        className="tc-word tc-ink--cyan"
+                                        data-strategy-share-card="true"
+                                        onClick={() => setShareCardOpen(true)}
+                                    >
+                                        Share Result Card
+                                    </button>
                                     {hasMissedQuestions ? (
                                         <Link
                                             href="/hub/trivia/study"
@@ -1779,6 +1822,27 @@ export default function StrategyTrivia({ mode }) {
                                         </Link>
                                     ) : null}
                                 </TriviaResultSummaryCard>
+
+                                {settledSessionId ? (
+                                    <PostSettlementReviewDrawer
+                                        open={reviewDrawerOpen}
+                                        onClose={() => setReviewDrawerOpen(false)}
+                                        sessionId={settledSessionId}
+                                        title={`${config.title} Question Review`}
+                                    />
+                                ) : null}
+
+                                <ShareResultCardModal
+                                    open={shareCardOpen}
+                                    onClose={() => setShareCardOpen(false)}
+                                    mode={mode}
+                                    score={summary.correct}
+                                    total={summary.total}
+                                    diamonds={awarded ?? 0}
+                                    player={strategyPlayerName}
+                                    grid={strategyShareGrid}
+                                    sessionId={settledSessionId}
+                                />
 
                                 {resultCapped && (
                                     <p className="results-note tc-ink--cyan">

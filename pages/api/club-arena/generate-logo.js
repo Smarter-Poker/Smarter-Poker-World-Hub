@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { getServiceSupabase } from '../../../src/lib/apiSupabase';
@@ -118,6 +119,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ success: true, logoUrl });
     } catch (error) {
+        if (sendServiceKeyMissing(res, error)) return;
         try { reportApiError(error, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[generate-logo] Failed:', error);
         return res.status(500).json({
@@ -127,6 +129,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });

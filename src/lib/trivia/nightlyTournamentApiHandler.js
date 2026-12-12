@@ -37,6 +37,9 @@ import { emitTriviaRealtimeBroadcast } from './realtimeBroadcast.mjs';
  * must see (2026-12-06 audit; Nov 28 was a request the server could not use).
  */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const OK_VIEW_ATTEMPT_DEDUP_MS = 60_000;
+const MAX_OK_VIEW_DEDUP_KEYS = 2048;
+const recentOkViewAttempts = new Map();
 
 export async function recordPlayAttempt(sb, action, input, userId, built, outcome) {
     if (action !== 'play' || !userId) return;
@@ -45,6 +48,23 @@ export async function recordPlayAttempt(sb, action, input, userId, built, outcom
     const raw = String(input?.tournamentId ?? input?.tournament_id ?? '').trim();
     const tournamentId = built?.args?.p_tournament_id || (UUID_RE.test(raw) ? raw : null);
     if (!tournamentId) return;
+    // Always record every `open` attempt and every failed/refused/thrown `view`
+    // attempt. Deduplicate only redundant successful mid-round `view` polls
+    // within 60 seconds so hot polling never multiplies DB writes while still
+    // recording presence for no-show review.
+    if (playAction === 'view' && outcome === 'ok') {
+        const now = Date.now();
+        const dedupKey = `${tournamentId}:${userId}`;
+        const lastRecordedAt = recentOkViewAttempts.get(dedupKey);
+        if (lastRecordedAt !== undefined && now - lastRecordedAt < OK_VIEW_ATTEMPT_DEDUP_MS) {
+            return;
+        }
+        if (recentOkViewAttempts.size >= MAX_OK_VIEW_DEDUP_KEYS) {
+            const oldestKey = recentOkViewAttempts.keys().next().value;
+            if (oldestKey !== undefined) recentOkViewAttempts.delete(oldestKey);
+        }
+        recentOkViewAttempts.set(dedupKey, now);
+    }
     try {
         const { error } = await sb.rpc('trivia_tournament_record_play_attempt_v1', {
             p_tournament_id: tournamentId,

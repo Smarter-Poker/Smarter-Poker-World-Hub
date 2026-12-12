@@ -80,7 +80,7 @@ function TourBadge({ tourCode, size = 'normal' }) {
     );
 }
 
-export default function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
+function TourCard({ tour, isFavorited, onFavorite, onNavigate }) {
     // Support both poker_tours objects (with tour_code) and poker_venues entries (venue_type='tour')
     const isVenueEntry = !tour.tour_code && tour.venue_type === 'tour';
     const displayName = tour.tour_name || tour.name || 'Unknown Tour';
@@ -118,6 +118,8 @@ export default function TourCard({ tour, isFavorited, onFavorite, onNavigate }) 
                     <img
                         src={logoUrl}
                         alt={`${displayName} logo`}
+                        loading="lazy"
+                        decoding="async"
                         onError={() => setLogoFailed(true)}
                         className="pnm-console-card__logo"
                     />
@@ -185,4 +187,5 @@ export default function TourCard({ tour, isFavorited, onFavorite, onNavigate }) 
     );
 }
 
+export default React.memo(TourCard);
 export { TourBadge, PnmPlateLabel, TOUR_COLORS, TOUR_TYPE_LABELS, formatDate, formatMoney, labelize };

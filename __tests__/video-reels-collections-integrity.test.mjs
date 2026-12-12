@@ -3,6 +3,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { selectLearningRows } from '../src/lib/reelsLearningRanking.mjs';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const read = path => {
   const url = new URL(path, import.meta.url);
@@ -467,6 +472,7 @@ function loadApiHandler(source, { readerName, reader, user }) {
     .replace(/^import(?:[\s\S]*?)from\s+['"][^'"]+['"];\s*/gm, '')
     .replace('export default async function handler', 'async function handler');
   const context = {
+    ...SERVICE_ROLE_KEY_DOUBLE,
     Array,
     Error,
     process: {

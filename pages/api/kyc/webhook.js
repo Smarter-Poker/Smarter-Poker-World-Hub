@@ -21,6 +21,7 @@
  *
  * Response: { ok, user_id, previous_status, new_status }
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from "../../../src/lib/supabaseServerClient";
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
@@ -35,8 +36,7 @@ function getSupabase() {
             process.env.NEXT_PUBLIC_SUPABASE_URL ||
             "https://kuklfnapbkmacvwxktbh.supabase.co";
         const key =
-            process.env.SUPABASE_SERVICE_ROLE_KEY ||
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+            requireServiceRoleKey('kyc/webhook');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -126,6 +126,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json(data);
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn("[kyc/webhook] unhandled:", err);
         return res
@@ -134,6 +135,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.warn('[API] Unhandled exception in handler:', err?.message || err);
     if (!res.headersSent) {
       return res.status(500).json({ error: 'Internal server error', message: err?.message || 'Unknown error' });

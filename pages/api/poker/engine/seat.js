@@ -17,6 +17,7 @@
  *   leave_waitlist: {}
  */
 
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { getController } from '../../../../src/lib/poker-engine/GameController';
 const ChipBridge = require('../../../../src/lib/poker-engine/ChipBridge');
 const { applyCors } = require('../../../../src/lib/cors');
@@ -29,7 +30,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/engine/seat');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -167,6 +168,7 @@ try {
               });
             }
           } catch (e) {
+            if (sendServiceKeyMissing(res, e)) return;
             console.warn('[seat.js] RG exclusion check threw:', e?.message);
             return res.status(503).json({
               success: false,
@@ -516,11 +518,13 @@ try {
       if (!result.success) return res.status(400).json(result);
       return res.json(result);
     } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       console.warn('[engine/seat]', err);
       return res.status(500).json({ error: 'Internal error' });
     }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });

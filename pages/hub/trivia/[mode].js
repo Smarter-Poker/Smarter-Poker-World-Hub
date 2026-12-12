@@ -39,11 +39,12 @@ import TriviaHelpButton from '../../../src/components/trivia/TriviaHelpButton';
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TRIVIA_INTRO_ART_ARCADE, TRIVIA_INTRO_ART_DAILY, TRIVIA_INTRO_ART_HISTORY, TRIVIA_INTRO_ART_PRO, TRIVIA_INTRO_ART_RULES } from '../../../src/config/triviaIntroArt.mjs';
 import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaConsoleDialog';
-import DailyTriviaBroadcast, { DailyLeaderboard, DailySettlementReceipt } from '../../../src/components/trivia/daily/DailyTriviaBroadcast';
+import DailyTriviaBroadcast, { DailyLeaderboard } from '../../../src/components/trivia/daily/DailyTriviaBroadcast';
 import NightlyInviteCard from '../../../src/components/trivia/daily/NightlyInviteCard';
 import { projectDailyResume } from '../../../src/components/trivia/daily/dailyTriviaModel.mjs';
 import KnowledgeModeBrief from '../../../src/components/trivia/phase9/KnowledgeModeBrief';
-import Phase9SettlementReceipt from '../../../src/components/trivia/phase9/Phase9SettlementReceipt';
+// Unified <TriviaResult> renders the authoritative receipt metadata directly,
+// superseding standalone DailySettlementReceipt / Phase9SettlementReceipt cards.
 import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/triviaQuestionLoader';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
@@ -983,6 +984,51 @@ export default function TriviaModePage() {
         }
     };
 
+    const [friendGhost, setFriendGhost] = useState(null);
+    const [friendGhostStatus, setFriendGhostStatus] = useState('idle');
+
+    useEffect(() => {
+        if (!router.isReady) return;
+        captureTriviaReferral(router.query);
+    }, [router.isReady, router.query]);
+
+    useEffect(() => {
+        if (!router.isReady || mode !== 'daily') {
+            setFriendGhost(null);
+            setFriendGhostStatus('idle');
+            return undefined;
+        }
+        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
+        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
+            setFriendGhost(null);
+            setFriendGhostStatus('idle');
+            return undefined;
+        }
+        setFriendGhost(null);
+        setFriendGhostStatus('loading');
+        const controller = new AbortController();
+        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload) => {
+                if (controller.signal.aborted) return;
+                if (payload?.success && payload.ghost) {
+                    setFriendGhost(payload.ghost);
+                    setFriendGhostStatus('ready');
+                } else {
+                    setFriendGhost(null);
+                    setFriendGhostStatus('unavailable');
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setFriendGhost(null);
+                    setFriendGhostStatus('unavailable');
+                }
+            });
+        return () => controller.abort();
+    }, [mode, router.isReady, router.query?.beat]);
+
     // Fast 1-tap launch for strictly FREE (cost === 0) modes via ?autostart=1.
     // Ref-latched per mode+user so it never double-fires, and explicitly ignores
     // any paid or ticket mode, signed-out visitor, recoverable session, or already-played Daily.
@@ -996,7 +1042,7 @@ export default function TriviaModePage() {
         if (!FREE_AUTOSTART_MODES.has(mode) || (modeConfig.diamondCost || 0) !== 0) return;
         if (gameState !== 'ready' || !userId || isStarting || isStartingRef.current) return;
         if (serverRun.hasRecoverableSession) return;
-        if (mode === 'daily' && (!isOnline || dailyStatus !== 'ready' || dailyDiamondsClaimed)) return;
+        if (mode === 'daily' && (!isOnline || dailyStatus !== 'ready' || dailyDiamondsClaimed || friendGhostStatus === 'loading')) return;
         const latchKey = `${mode}:${userId}`;
         if (autostartConsumedRef.current === latchKey) return;
         autostartConsumedRef.current = latchKey;
@@ -1013,6 +1059,7 @@ export default function TriviaModePage() {
         isOnline,
         dailyStatus,
         dailyDiamondsClaimed,
+        friendGhostStatus,
     ]);
 
     async function handleComplete(gameResult, questionSet = questions, recoveredSettlement = null) {
@@ -1359,9 +1406,13 @@ export default function TriviaModePage() {
             questions: useServerPayout && Array.isArray(serverResult?.perQuestion)
                 ? questionSet.map(q => {
                     const verdict = serverResult.perQuestion.find(v => v?.questionId === q?.id);
+                    if (!verdict) return q;
+                    const resolvedExplanation = (typeof verdict.explanation === 'string' && verdict.explanation.trim())
+                        ? verdict.explanation
+                        : (q?.explanation ?? null);
                     return Number.isInteger(verdict?.correctDisplayIndex)
-                        ? { ...q, correct_index: verdict.correctDisplayIndex }
-                        : q;
+                        ? { ...q, correct_index: verdict.correctDisplayIndex, explanation: resolvedExplanation }
+                        : (resolvedExplanation !== q?.explanation ? { ...q, explanation: resolvedExplanation } : q);
                 })
                 : questionSet,
             answers: gameResult.answers || [],
@@ -1649,6 +1700,13 @@ export default function TriviaModePage() {
     const isPhase9KnowledgeMode = PHASE9_KNOWLEDGE_MODES.has(mode);
     const dailyCap = DAILY_DIAMOND_CAPS?.[mode];
     const needsDiamonds = typeof error === 'string' && /Diamonds/.test(error);
+    const activeAuthUser = avatarUser || getAuthUser();
+    const playerName = activeAuthUser?.username
+        || activeAuthUser?.display_name
+        || activeAuthUser?.user_metadata?.username
+        || activeAuthUser?.user_metadata?.full_name
+        || activeAuthUser?.email?.split('@')[0]
+        || 'Smarter.Poker Player';
     const backToTrivia = { label: 'Back To Lobby', onClick: () => router.push('/hub/trivia') };
     const showPlayAgain = gameState === 'results' && result && (mode === 'arcade' || mode !== 'daily');
 
@@ -1729,36 +1787,6 @@ export default function TriviaModePage() {
                 ? { label: 'Try Again', onClick: retryDailyLoad }
                 : { label: 'Try Again', onClick: () => window.location.reload() };
     }
-
-    const [friendGhost, setFriendGhost] = useState(null);
-
-    useEffect(() => {
-        if (!router.isReady) return;
-        captureTriviaReferral(router.query);
-    }, [router.isReady, router.query]);
-
-    useEffect(() => {
-        if (!router.isReady || mode !== 'daily') {
-            setFriendGhost(null);
-            return undefined;
-        }
-        const rawBeat = Array.isArray(router.query?.beat) ? router.query.beat[0] : router.query?.beat;
-        const beatId = typeof rawBeat === 'string' ? rawBeat.trim() : '';
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beatId)) {
-            setFriendGhost(null);
-            return undefined;
-        }
-        const controller = new AbortController();
-        fetch(`/api/trivia/daily-ghost?sessionId=${encodeURIComponent(beatId)}`, { signal: controller.signal })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((payload) => {
-                if (!controller.signal.aborted && payload?.success && payload.ghost) {
-                    setFriendGhost(payload.ghost);
-                }
-            })
-            .catch(() => {});
-        return () => controller.abort();
-    }, [mode, router.isReady, router.query?.beat]);
 
     const rawSeoTarget = typeof router.query?.targetScore === 'string'
         ? Number.parseInt(router.query.targetScore, 10)
@@ -1893,6 +1921,47 @@ export default function TriviaModePage() {
                                     </div>
                                 );
                             })()}
+                            {mode === 'daily' && friendGhostStatus !== 'idle' ? (
+                                <div
+                                    data-friend-ghost-banner="true"
+                                    data-friend-ghost-status={friendGhostStatus}
+                                    role="status"
+                                    aria-live="polite"
+                                    style={{
+                                        marginBottom: '12px',
+                                        padding: '10px 14px',
+                                        border: friendGhostStatus === 'unavailable' ? '1px solid #ff5b6e' : '1px solid #86daff',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        color: '#f2f7ff',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    {friendGhostStatus === 'loading' ? (
+                                        <span className="tc-label" style={{ color: '#86daff' }}>Loading Friend Ghost Run...</span>
+                                    ) : friendGhostStatus === 'ready' && friendGhost ? (
+                                        <>
+                                            <span className="tc-label" style={{ color: '#86daff' }}>
+                                                Head-To-Head Friend Ghost: {friendGhost.playerName || 'Friend'}
+                                            </span>
+                                            <strong className="tc-ink--green">
+                                                Target: {formatTriviaDisplayNumber(friendGhost.correctCount)}/{formatTriviaDisplayNumber(friendGhost.totalQuestions)} Correct
+                                                {Number.isFinite(Number(friendGhost.elapsedSeconds)) && Number(friendGhost.elapsedSeconds) > 0
+                                                    ? ` In ${Math.round(Number(friendGhost.elapsedSeconds))}s`
+                                                    : ''}
+                                            </strong>
+                                        </>
+                                    ) : (
+                                        <span className="tc-label" style={{ color: '#ff5b6e' }}>
+                                            That Friend Ghost Link Could Not Be Found. You Can Still Play Today's Daily Run.
+                                        </span>
+                                    )}
+                                </div>
+                            ) : null}
                             {mode === 'daily' ? (
                                 <DailyTriviaBroadcast
                                     art={modeArt}
@@ -2097,6 +2166,10 @@ export default function TriviaModePage() {
                                 voidedCount={result.voidedCount}
                                 verifiedLabel={result.settlementReplayed ? 'Synced' : 'Verified'}
                                 receiptMissing={!result.receipt && (mode === 'daily' || isPhase9KnowledgeMode)}
+                                playerName={playerName}
+                                userDiamonds={userId ? userDiamonds : null}
+                                isVip={isVIP}
+                                arcadeTicketCount={arcadeInventory?.freeEntry || 0}
                                 onPlayAgain={handlePlayAgain}
                                 personalBest={personalBest}
                                 showDailyBonusRow={mode === 'daily'}

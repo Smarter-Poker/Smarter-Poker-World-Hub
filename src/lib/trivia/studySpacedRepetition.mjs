@@ -296,12 +296,18 @@ export function resolveStudyQueryParams(query) {
         ? normalizedCategory
         : null;
 
+    const ALLOWED_STUDY_TABS = new Set(['due_today', 'revenge_queue', 'weakest_category', 'bookmarked', 'all', 'mastered']);
+    const rawTab = first(safeQuery.tab);
+    const normalizedTab = typeof rawTab === 'string' ? rawTab.trim().toLowerCase() : '';
+    const tab = ALLOWED_STUDY_TABS.has(normalizedTab) ? normalizedTab : null;
+
     const rawDrill = first(safeQuery.drill);
     const normalizedDrill = typeof rawDrill === 'string' ? rawDrill.trim().toLowerCase() : '';
     const autoDrill = normalizedDrill === '1' || normalizedDrill === 'true';
 
     return {
         queue,
+        ...(tab ? { tab } : {}),
         category,
         autoDrill,
     };

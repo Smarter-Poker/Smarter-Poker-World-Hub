@@ -1,3 +1,4 @@
+import { sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 /**
  * Player Notes API - CRUD for player-on-player intelligence
@@ -84,6 +85,7 @@ export default async function handler(req, res) {
             if (error) throw error;
             return res.status(200).json({ note: toClientNote(data) });
         } catch (err) {
+            if (sendServiceKeyMissing(res, err)) return;
             console.warn('[PlayerNotes API] GET error:', err);
             return res.status(500).json({ error: 'Failed to fetch player note' });
         }
@@ -158,6 +160,7 @@ export default async function handler(req, res) {
             if (error) throw error;
             return res.status(200).json({ success: true, note: toClientNote(data) });
         } catch (err) {
+            if (sendServiceKeyMissing(res, err)) return;
             try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
             console.warn('[PlayerNotes API] POST error:', err);
             return res.status(500).json({ error: 'Failed to save player note' });

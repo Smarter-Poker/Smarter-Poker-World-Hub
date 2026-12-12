@@ -134,6 +134,18 @@ export function factorSecretFor(e164) {
 }
 
 /** The number an SMS factor is bound to, or null for a factor not yet bound. */
+/**
+ * The marker a factor row carries when its ONLY factor is the authenticator
+ * app (2026-12-11, wave 2): no phone is bound, so no code may be texted for
+ * it, and a phone change does not move it. A row that has a phone (sms:...)
+ * keeps it when an authenticator app is added beside it.
+ */
+export const AUTHENTICATOR_FACTOR_SECRET = 'totp';
+
+export function isAuthenticatorOnlyFactor(secret) {
+    return String(secret || '') === AUTHENTICATOR_FACTOR_SECRET;
+}
+
 export function boundFactorPhone(secret) {
     const value = String(secret || '');
     if (!value.startsWith(FACTOR_SECRET_PREFIX)) return null;
@@ -488,6 +500,18 @@ export async function resolveFactorPhone(supabase, userId) {
     const bound = boundFactorPhone(factor?.secret);
     if (bound) return { ok: true, phone: bound, bound: true };
 
+    // Authenticator only: there is no number to text. Never fall back to the
+    // profile phone, which was never proven as this account's factor.
+    if (isAuthenticatorOnlyFactor(factor?.secret)) {
+        return {
+            ok: false,
+            status: 409,
+            error: 'This Account Uses An Authenticator App. Enter The 6 Digit Code From Your App, Or A Backup Code.',
+            code: 'AUTHENTICATOR_ONLY',
+            useAuthenticator: true,
+        };
+    }
+
     const { data: profile, error } = await supabase
         .from('profiles')
         .select('phone, phone_verified')
@@ -540,7 +564,9 @@ export async function readStandingPhoneFactor(supabase, userId) {
     const raw = profile?.phone_verified === true && profile.phone ? String(profile.phone).trim() : '';
     // Stored numbers are E.164 already; a bare 10 or 11 digit US number is tolerated.
     const verifiedPhone = raw.startsWith('+') ? '+' + raw.replace(/\D/g, '') : (raw ? normalizePhone(raw) : '');
-    const mfaOn = factor?.enabled === true;
+    // A factor that is only the authenticator app does not live on a phone, so
+    // a number change neither needs nor moves it (2026-12-11, wave 2).
+    const mfaOn = factor?.enabled === true && !isAuthenticatorOnlyFactor(factor?.secret);
     const factorPhone = mfaOn ? (boundFactorPhone(factor.secret) || verifiedPhone) : '';
     return { ok: true, verifiedPhone, mfaOn, factorPhone };
 }

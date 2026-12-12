@@ -22,6 +22,7 @@
  *
  * Auth: Bearer <access_token>
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from "../../../src/lib/supabaseServerClient";
 import { LIMITS, applyRateLimit, rateLimit } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -32,8 +33,7 @@ function getSupabase() {
             process.env.NEXT_PUBLIC_SUPABASE_URL ||
             "https://kuklfnapbkmacvwxktbh.supabase.co";
         const key =
-            process.env.SUPABASE_SERVICE_ROLE_KEY ||
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+            requireServiceRoleKey('rg/limits');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -162,6 +162,7 @@ export default async function handler(req, res) {
 
         return res.status(405).json({ error: "Method not allowed" });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn("[rg/limits] unhandled:", err);
         return res

@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
+// 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
+// these suites run as a configured server.
+const SERVICE_ROLE_KEY_DOUBLE = serviceRoleKeyDoubleFor();
+
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../pages/api/jarvis/dealer-reference.js', import.meta.url), 'utf8');
@@ -23,7 +28,7 @@ test('only an authenticated question with an actual dealer answer succeeds', asy
     }}}) },
   };
   const api = {};
-  runInNewContext(code, {exports: api, require: path => Object.hasOwn(imports, path) ? imports[path] : require(path), process: {env: {}}, console});
+  runInNewContext(code, {exports: api, require: path => isServiceRoleKeySpecifier(path) ? SERVICE_ROLE_KEY_DOUBLE : Object.hasOwn(imports, path) ? imports[path] : require(path), process: {env: {}}, console});
   const request = { method: 'POST', headers: {}, body: {query: 'Where is the button?'} };
   const res = {status(code) { this.code = code; return this; }, json(body) { this.body = body; }};
   await api.default(request, res);

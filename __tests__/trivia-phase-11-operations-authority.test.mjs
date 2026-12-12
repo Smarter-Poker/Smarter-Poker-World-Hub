@@ -136,10 +136,10 @@ test('server API derives operator identity and exposes strict GET/POST contracts
     assert.doesNotMatch(api, /from ['"]@supabase\/supabase-js['"]/);
 });
 
-test('next-seven operations read is future public-nightly and nonterminal only', () => {
+test('next-seven-days operations read is future public-nightly and nonterminal only (14 slots for 1 PM Matinee + 8 PM Nightly)', () => {
     const api = read('pages/api/admin/trivia-operations.js');
     assert.match(api, /const upcomingStates\s*=\s*\[[^\]]*'scheduled'[^\]]*'registration'[^\]]*'held'[^\]]*'live'[^\]]*'settling'[^\]]*\]/s);
-    assert.match(api, /from\('trivia_tournament_metrics_v1'\)[\s\S]*?\.eq\('schedule_kind',\s*'public_nightly'\)[\s\S]*?\.in\('lifecycle_state',\s*upcomingStates\)[\s\S]*?\.gte\('start_time',\s*generatedAt\)[\s\S]*?\.limit\(7\)/);
+    assert.match(api, /from\('trivia_tournament_metrics_v1'\)[\s\S]*?\.eq\('schedule_kind',\s*'public_nightly'\)[\s\S]*?\.in\('lifecycle_state',\s*upcomingStates\)[\s\S]*?\.gte\('start_time',\s*generatedAt\)[\s\S]*?\.limit\(14\)/);
 });
 
 test('action parser rejects client-owned authority and preserves stable retry keys', () => {

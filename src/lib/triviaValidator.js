@@ -130,23 +130,66 @@ export function hasHoleCards(text) {
     return HOLE_CARD_PATTERNS.some(p => p.test(stripped));
 }
 
-/** Extract explicit rank+suit cards from a labelled Hold'em board. */
+const CARD_SUIT_TO_ASCII = Object.freeze({
+    s: 's', S: 's', '♠': 's',
+    h: 'h', H: 'h', '♥': 'h',
+    d: 'd', D: 'd', '♦': 'd',
+    c: 'c', C: 'c', '♣': 'c',
+});
+const CARD_TOKEN_SRC = '(?:10|[AKQJT2-9])[shdc♠♣♥♦]';
+
+function normalizeCardToken(raw) {
+    const m = String(raw || '').trim().match(/^(10|[AKQJT2-9])([shdc♠♣♥♦])$/);
+    if (!m) return null;
+    const rank = m[1] === '10' ? 't' : m[1].toLowerCase();
+    const suit = CARD_SUIT_TO_ASCII[m[2]];
+    return suit ? `${rank}${suit}` : null;
+}
+
+/** Extract explicit rank+suit cards (ASCII `shdc` and Unicode `♠♥♦♣`) from a labelled Hold'em board. */
 function extractBoardCards(text) {
     const q = String(text || '');
     const cards = [];
-    const flop = q.match(/(?:flop(?:\s+is|\s+comes)?|board:)\s*([AKQJT2-9][shdc])(?:[, ]+)([AKQJT2-9][shdc])(?:[, ]+)([AKQJT2-9][shdc])/i);
-    if (flop) cards.push(flop[1], flop[2], flop[3]);
-    for (const street of ['turn', 'river']) {
-        const m = q.match(new RegExp(`\\b${street}(?:\\s+is|:)?\\s*([AKQJT2-9][shdc])\\b`, 'i'));
-        if (m) cards.push(m[1]);
+    const boardIntroRe = new RegExp(
+        `(?:[Ff]lop(?:\\s+(?:is|comes?|came|falls?|fell|:))?|[Bb]oard(?:\\s*(?:is|runs?\\s+out|:))?)\\s*(?:an?\\s+|the\\s+)?((?:${CARD_TOKEN_SRC})(?:[\\s,\\-\\/]+(?:${CARD_TOKEN_SRC})){2,4})(?![a-zA-Z0-9♠♣♥♦])`
+    );
+    const preBoardRe = new RegExp(
+        `\\b[Oo]n\\s+(?:an?\\s+|the\\s+)?((?:${CARD_TOKEN_SRC})(?:[\\s,\\-\\/]+(?:${CARD_TOKEN_SRC})){2,4})\\s+(?:[Ff]lop|[Bb]oard)\\b`
+    );
+    const seqMatch = q.match(boardIntroRe) || q.match(preBoardRe);
+    if (seqMatch) {
+        const tokens = seqMatch[1].match(new RegExp(CARD_TOKEN_SRC, 'g')) || [];
+        for (const tok of tokens) {
+            const norm = normalizeCardToken(tok);
+            if (norm) cards.push(norm);
+        }
     }
-    return cards.map(card => card.toLowerCase());
+    if (cards.length < 4) {
+        const turnMatch = q.match(new RegExp(`\\b[Tt]urn(?:\\s+(?:card|is|was|comes?|brings?|:))?\\s*(?:the\\s+|an?\\s+)?(${CARD_TOKEN_SRC})(?![a-zA-Z0-9♠♣♥♦])`));
+        if (turnMatch) {
+            const norm = normalizeCardToken(turnMatch[1]);
+            if (norm) cards.push(norm);
+        }
+    }
+    if (cards.length < 5) {
+        const riverMatch = q.match(new RegExp(`\\b[Rr]iver(?:\\s+(?:card|is|was|comes?|brings?|:))?\\s*(?:the\\s+|an?\\s+)?(${CARD_TOKEN_SRC})(?![a-zA-Z0-9♠♣♥♦])`));
+        if (riverMatch) {
+            const norm = normalizeCardToken(riverMatch[1]);
+            if (norm) cards.push(norm);
+        }
+    }
+    return cards;
 }
 
-/** Extract two explicit hero cards without mistaking shorthand such as AJs. */
+/** Extract two explicit hero cards (ASCII `shdc` and Unicode `♠♥♦♣`) without mistaking shorthand such as AJs. */
 function extractHeroCards(text) {
-    const m = String(text || '').match(/(?:hold|holds|holding|with)\s+([AKQJT2-9][shdc])\s*([AKQJT2-9][shdc])\b/i);
-    return m ? [m[1].toLowerCase(), m[2].toLowerCase()] : [];
+    const m = String(text || '').match(
+        new RegExp(`\\b(?:[Hh]old|[Hh]olds|[Hh]eld|[Hh]olding|[Dd]ealt|[Ww]ith(?:\\s+hand)?)\\s+(${CARD_TOKEN_SRC})\\s*(${CARD_TOKEN_SRC})(?![a-zA-Z0-9♠♣♥♦])`)
+    );
+    if (!m) return [];
+    const c1 = normalizeCardToken(m[1]);
+    const c2 = normalizeCardToken(m[2]);
+    return c1 && c2 ? [c1, c2] : [];
 }
 
 function findDuplicateDealtCard(text) {
@@ -163,6 +206,20 @@ const PREFLOP_ORDER = {
     HJ: 4, CO: 5, BTN: 6, SB: 7, BB: 8,
 };
 const POS_TOKEN = 'UTG\\+2|UTG\\+1|UTG|EP|MP\\+1|MP|LJ|HJ|CO|BTN|SB|BB';
+const SPELLED_OR_ABBREV_POS_TOKEN = `${POS_TOKEN}|Small\\s+Blind|Big\\s+Blind|Button|Cutoff|Cut-?off|Hijack|Hi-?jack|Lojack|Lo-?jack|Under\\s+the\\s+Gun`;
+
+function normalizePreflopSeat(raw) {
+    const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (PREFLOP_ORDER[s] !== undefined) return s;
+    if (s === 'BUTTON') return 'BTN';
+    if (s === 'CUTOFF' || s === 'CUT-OFF') return 'CO';
+    if (s === 'HIJACK' || s === 'HI-JACK') return 'HJ';
+    if (s === 'LOJACK' || s === 'LO-JACK') return 'LJ';
+    if (s === 'SMALL BLIND') return 'SB';
+    if (s === 'BIG BLIND') return 'BB';
+    if (s === 'UNDER THE GUN') return 'UTG';
+    return null;
+}
 
 function detectHeroPreflopSeat(q) {
     const abbrev = q.match(new RegExp(`(?:you(?:'re|\\s+are)?|hero)(?:\\s+(?:in|on))?\\s+(?:the\\s+)?(${POS_TOKEN})\\b`, 'i'))
@@ -176,6 +233,7 @@ function detectHeroPreflopSeat(q) {
         [/(?:you(?:'re|\s+are)?|hero)[^.?!]{0,50}?\bin\s+the\s+(?:lojack|lo-?jack)\b/i, 'LJ'],
         [/(?:you(?:'re|\s+are)?|hero)[^.?!]{0,50}?\b(?:under\s+the\s+gun|under-the-gun)\b/i, 'UTG'],
         [/(?:you(?:'re|\s+are)?|hero)[^.?!]{0,50}?\bin\s+middle\s+position\b/i, 'MP'],
+        [/(?:you(?:'re|\s+are)?|hero)[^.?!]{0,50}?\bin\s+the\s+small\s+blind\b/i, 'SB'],
     ];
     for (const [re, pos] of spelled) {
         if (re.test(q)) return pos;
@@ -183,43 +241,163 @@ function detectHeroPreflopSeat(q) {
     return null;
 }
 
-/** Catch impossible preflop seat-order violations (Hero vs opener and explicit opener vs caller). */
+const PREFLOP_OPEN_VERB_SRC = '(?:open-?raises?|opens|open-?shoves?|open-?jams?|shoves?|jams?|moves?\\s+all[- ]?in|goes?\\s+all[- ]?in)';
+
+/** Catch impossible preflop seat-order violations (Hero vs opener/shover and explicit opener/shover vs caller). */
 function impossibleLaterPositionOpen(text) {
     const q = String(text || '');
+    const streetBoundaryIdx = q.search(/\b(?:flop|turn|river)\b/i);
+    const preflopText = streetBoundaryIdx !== -1 ? q.slice(0, streetBoundaryIdx) : q;
 
-    // (1) Hero seated earlier than an explicit preflop opener.
+    // (1) Hero seated earlier than an explicit preflop opener or open-shover.
     const heroPos = detectHeroPreflopSeat(q);
-    const opener = q.match(new RegExp(`\\b(${POS_TOKEN})\\s+(?:open-?raises?|opens)\\b`, 'i'));
-    if (heroPos && opener) {
-        const openerPos = opener[1].toUpperCase();
-        if (PREFLOP_ORDER[openerPos] > PREFLOP_ORDER[heroPos]) {
+    const openerReSingle = new RegExp(`\\b(${SPELLED_OR_ABBREV_POS_TOKEN})\\s+${PREFLOP_OPEN_VERB_SRC}\\b`, 'gi');
+    if (heroPos) {
+        let opener;
+        while ((opener = openerReSingle.exec(preflopText)) !== null) {
+            const openerPos = normalizePreflopSeat(opener[1]);
+            if (!openerPos || PREFLOP_ORDER[openerPos] <= PREFLOP_ORDER[heroPos]) continue;
+            const beforeOpener = preflopText.slice(0, opener.index);
+            const isExplicitOpen = /\bopen(?:s|-?raises?|-?shoves?|-?jams?)\b/i.test(opener[0]);
             // A later position can act after hero only when the text says hero had
-            // already entered and is now facing a raise/3-bet. Do not flag that line.
-            if (!/(?:hero|you)\s+(?:opens?|raises?|limps?|calls?).*?\b(?:3-?bets?|squeezes?)\b/i.test(q)) {
-                return `${openerPos} cannot open before ${heroPos} acts`;
+            // already entered the pot (e.g. opened/limped/called) and is now facing a 3-bet/shove.
+            const heroAlreadyActedBefore =
+                /\b(?:hero|you)\s+(?:opens?|opened|open-?raises?|raises?|raised|limps?|limped|calls?|called|flats?|flatted|3-?bets?|4-?bets?)\b/i.test(beforeOpener)
+                || new RegExp(`\\b${escapeRegex(heroPos)}\\s+(?:opens?|opened|open-?raises?|raises?|raised|limps?|limped|calls?|called|flats?|flatted)\\b`, 'i').test(beforeOpener);
+            const heroFacingThreeBet = /(?:hero|you)\s+(?:opens?|raises?|limps?|calls?).*?\b(?:3-?bets?|squeezes?)\b/i.test(preflopText);
+            if (isExplicitOpen) {
+                if (!heroFacingThreeBet) {
+                    return `${openerPos} cannot open before ${heroPos} acts`;
+                }
+            } else if (!heroAlreadyActedBefore && !heroFacingThreeBet) {
+                return `${openerPos} cannot open-shove before ${heroPos} acts`;
             }
         }
     }
 
-    // (2) Explicit opener-vs-caller seat-order violation even without Hero named:
-    // e.g. "BTN opens ... CO calls", "CO opens ... HJ calls", "HJ opens ... UTG calls", "SB opens ... BTN calls".
-    const openerRe = new RegExp(`\\b(${POS_TOKEN})\\s+(?:open-?raises?|opens)\\b`, 'gi');
-    const callerRe = new RegExp(`\\b(${POS_TOKEN})\\s+(?:calls?|flats?|cold-?calls?)\\b`, 'gi');
+    // (2) Explicit opener/shover-vs-caller seat-order violation even without Hero named:
+    // e.g. "BTN opens ... CO calls", "CO opens ... HJ calls", "SB shoves ... BTN calls".
+    const openerRe = new RegExp(`\\b(${SPELLED_OR_ABBREV_POS_TOKEN})\\s+${PREFLOP_OPEN_VERB_SRC}\\b`, 'gi');
+    const callerRe = new RegExp(`\\b(${SPELLED_OR_ABBREV_POS_TOKEN})\\s+(?:calls?|flats?|cold-?calls?)\\b`, 'gi');
     let openMatch;
-    while ((openMatch = openerRe.exec(q)) !== null) {
-        const openerPos = openMatch[1].toUpperCase();
-        const openerRank = PREFLOP_ORDER[openerPos];
+    while ((openMatch = openerRe.exec(preflopText)) !== null) {
+        const openerPos = normalizePreflopSeat(openMatch[1]);
+        const openerRank = openerPos ? PREFLOP_ORDER[openerPos] : undefined;
         if (openerRank === undefined) continue;
-        let tail = q.slice(openMatch.index + openMatch[0].length, openMatch.index + openMatch[0].length + 180);
-        const streetBoundary = tail.search(/\b(?:flop|turn|river)\b/i);
-        if (streetBoundary !== -1) tail = tail.slice(0, streetBoundary);
+        const beforeOpener = preflopText.slice(0, openMatch.index);
+        const isExplicitOpen = /\bopen(?:s|-?raises?|-?shoves?|-?jams?)\b/i.test(openMatch[0]);
+        const tail = preflopText.slice(openMatch.index + openMatch[0].length, openMatch.index + openMatch[0].length + 180);
         callerRe.lastIndex = 0;
         let callMatch;
         while ((callMatch = callerRe.exec(tail)) !== null) {
-            const callerPos = callMatch[1].toUpperCase();
-            const callerRank = PREFLOP_ORDER[callerPos];
+            const callerPos = normalizePreflopSeat(callMatch[1]);
+            const callerRank = callerPos ? PREFLOP_ORDER[callerPos] : undefined;
             if (callerRank !== undefined && callerRank < openerRank) {
-                return `${callerPos} cannot call after ${openerPos} opens`;
+                // If callerPos already opened/limped before a non-open shove (e.g. "BTN opens, SB shoves, BTN calls"), it's a valid 3-bet shove call.
+                const callerActedBefore = !isExplicitOpen
+                    && new RegExp(`\\b${escapeRegex(callerPos)}\\s+(?:opens?|opened|open-?raises?|raises?|raised|limps?|limped|calls?|called|flats?|flatted)\\b`, 'i').test(beforeOpener);
+                if (!callerActedBefore) {
+                    return `${callerPos} cannot call after ${openerPos} opens`;
+                }
+            }
+        }
+    }
+
+    return null;
+}
+
+const SMALL_NUMBER_WORDS = Object.freeze({
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+    thirty: 30, forty: 40, fifty: 50,
+});
+const SMALL_NUM_SRC = '(?:\\d+|(?:twenty|thirty|forty)[-\\s](?:one|two|three|four|five|six|seven|eight|nine)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)';
+
+function parseSmallCount(raw) {
+    if (!raw) return null;
+    const cleaned = String(raw).trim().toLowerCase();
+    if (/^\d+$/.test(cleaned)) {
+        const n = Number.parseInt(cleaned, 10);
+        return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    if (SMALL_NUMBER_WORDS[cleaned] !== undefined) return SMALL_NUMBER_WORDS[cleaned];
+    const parts = cleaned.split(/[-\s]+/);
+    if (parts.length === 2 && SMALL_NUMBER_WORDS[parts[0]] && SMALL_NUMBER_WORDS[parts[1]]) {
+        return SMALL_NUMBER_WORDS[parts[0]] + SMALL_NUMBER_WORDS[parts[1]];
+    }
+    return null;
+}
+
+function findSatelliteImpossibleSeatCount(text) {
+    const q = String(text || '');
+    if (!/\bsatellite\b/i.test(q)) return null;
+    const remMatch = q.match(new RegExp(`\\b(${SMALL_NUM_SRC})\\s+players?\\s+(?:remain(?:ing)?|left)\\b`, 'i'))
+        || q.match(new RegExp(`\\b(${SMALL_NUM_SRC})\\s+(?:remain(?:ing)?|left)\\s+in\\s+(?:a|the|this)\\s+satellite\\b`, 'i'))
+        || q.match(new RegExp(`\\b(?:down\\s+to|only)\\s+(${SMALL_NUM_SRC})\\s+players?\\b`, 'i'));
+    const seatsMatch = q.match(new RegExp(`\\b(?:awarding|awards?|paying|pays?|giving|for)\\s+(?:the\\s+top\\s+)?(${SMALL_NUM_SRC})\\s+(?:identical\\s+|equal\\s+|main\\s+event\\s+|WSOP\\s+|tournament\\s+|entry\\s+|guaranteed\\s+)?(?:seats?|tickets?|packages?|entries|spots?)\\b`, 'i'))
+        || q.match(new RegExp(`\\b(${SMALL_NUM_SRC})\\s+(?:identical\\s+|equal\\s+)?(?:seats?|tickets?|packages?)\\s+(?:awarded|paid|up\\s+for\\s+grabs|available|guaranteed)\\b`, 'i'))
+        || q.match(new RegExp(`\\btop\\s+(${SMALL_NUM_SRC})\\s+(?:win|get|receive|earn)\\s+(?:a\\s+|an\\s+|identical\\s+)?(?:seat|ticket|package|entry)\\b`, 'i'));
+    if (!remMatch || !seatsMatch) return null;
+    const remainingPlayers = parseSmallCount(remMatch[1]);
+    const seatsAwarded = parseSmallCount(seatsMatch[1]);
+    if (remainingPlayers && seatsAwarded && remainingPlayers <= seatsAwarded) {
+        return { remainingPlayers, seatsAwarded };
+    }
+    return null;
+}
+
+/** Detect impossible postflop seat-order sequences (SB acting after BTN checks; BB leading before SB acts without SB checking). */
+function findImpossiblePostflopSeatOrder(text) {
+    const q = String(text || '');
+    const streetMarkerRe = /\b(?:flop|turn|river)\b/gi;
+    const markers = [];
+    let sm;
+    while ((sm = streetMarkerRe.exec(q)) !== null) {
+        markers.push({ street: sm[0].toLowerCase(), index: sm.index });
+    }
+    if (markers.length === 0) return null;
+
+    // 1. SB acting after BTN checks on the same postflop street (e.g. "BTN checks river and SB bets")
+    const postflopSlice = q.slice(markers[0].index);
+    const btnCheckRe = /\b(?:BTN|Button)\s+checks?(?:\s+(?:back|behind|the\s+(?:flop|turn|river)|flop|turn|river))?\b/gi;
+    let bm;
+    while ((bm = btnCheckRe.exec(postflopSlice)) !== null) {
+        const beforeCheck = postflopSlice.slice(Math.max(0, bm.index - 25), bm.index);
+        if (/\bchecks?\s+to\s+(?:the\s+)?$/i.test(beforeCheck)) continue;
+        let afterCheck = postflopSlice.slice(bm.index + bm[0].length, bm.index + bm[0].length + 140);
+        // Stop at the start of the next street so "BTN checks turn. River 9d, SB bets" is valid.
+        const nextStreetIdx = afterCheck.search(/\b(?:flop|turn|river)\b/i);
+        if (nextStreetIdx !== -1) afterCheck = afterCheck.slice(0, nextStreetIdx);
+        if (/\b(?:SB|Small\s+Blind)\s+(?:bets?|leads?|donks?|donk-?bets?|checks?|shoves?|jams?|raises?|fires?|barrels?|probes?|overbets?|moves?\s+all[- ]?in|goes?\s+all[- ]?in)\b/i.test(afterCheck)) {
+            return 'SB acts first postflop and cannot act after BTN checks on the same street';
+        }
+    }
+
+    // 2. BB leads/bets before SB acts on flop/turn/river without SB checking first (non-heads-up only; in HU BB acts first postflop)
+    const isHeadsUp = /\b(?:heads[- ]?up|2[- ]?handed|two[- ]?handed|HU)\b/i.test(q);
+    if (!isHeadsUp) {
+        const preflopPart = q.slice(0, markers[0].index);
+        const sbFoldedPreflop = /\b(?:SB|Small\s+Blind)\s+folds?\b/i.test(preflopPart);
+        const sbEnteredPreflop = !sbFoldedPreflop && (
+            /\b(?:SB|Small\s+Blind)\s+(?:opens?|open-?raises?|raises?|limps?|completes?|calls?|flats?|3-?bets?|4-?bets?|defends?|holds?)\b/i.test(preflopPart)
+            || /\b(?:you(?:'re|\s+are)?|hero)\b[^.?!]{0,40}?\bin\s+(?:the\s+)?(?:SB|Small\s+Blind)\b/i.test(preflopPart)
+        );
+        const bbLeadRe = /\b(?:BB|Big\s+Blind)\s+(?:leads?(?:\s+out)?|bets?|donks?|donk-?bets?|c-?bets?|probes?|fires?|barrels?|overbets?|shoves?|jams?)\b/i;
+        const sbActedBeforeRe = /\b(?:SB|Small\s+Blind)\s+(?:checks?|checked|bets?|bet|leads?|led|donks?|shoves?|jams?|acts?|folds?|folded)\b|\bchecks?\s+(?:around\s+)?to\s+(?:the\s+)?(?:BB|Big\s+Blind)\b|\baction\s+checks?\s+to\s+(?:the\s+)?(?:BB|Big\s+Blind)\b/i;
+
+        for (let i = 0; i < markers.length; i += 1) {
+            const start = markers[i].index;
+            const end = i + 1 < markers.length ? markers[i + 1].index : q.length;
+            const seg = q.slice(start, end);
+            const bbLeadMatch = bbLeadRe.exec(seg);
+            if (!bbLeadMatch) continue;
+            const beforeBbLead = seg.slice(0, bbLeadMatch.index);
+            if (sbActedBeforeRe.test(beforeBbLead)) continue;
+            const afterBbLead = seg.slice(bbLeadMatch.index + bbLeadMatch[0].length);
+            const sbActsOnStreetAfter = /\b(?:SB|Small\s+Blind)\s+(?:calls?|folds?|raises?|shoves?|jams?|faces?|is\s+to\s+act|acts?)\b|\b(?:on\s+(?:you|hero)\s+in\s+(?:the\s+)?(?:SB|Small\s+Blind)|into\s+(?:the\s+)?(?:SB|Small\s+Blind)|facing\s+BB)\b/i.test(afterBbLead)
+                || /\b(?:SB|Small\s+Blind)\b/i.test(afterBbLead);
+            if (sbActsOnStreetAfter || sbEnteredPreflop) {
+                return `BB cannot lead/bet on the ${markers[i].street} before SB acts without SB checking first`;
             }
         }
     }
@@ -432,12 +610,20 @@ export function checkLogic(q, truthResult = null) {
             errors.push(`LOGIC-05: Open-shoving recommended at ${stack}BB - too deep for open-shove (typically <20BB)`);
     }
 
-    // LOGIC-06: satellite survival beats chip accumulation (ported).
-    if (/satellite/i.test(q.question) && (correctOption.includes('shove') || correctOption.includes('all-in'))) {
-        const shortStacksPresent = /short\s*stack|(\d)\s*BB.*?blind/i.test(q.question);
-        const playerIsSafe = /safe|covered|3rd|2nd|chip\s*lead/i.test(q.question);
-        if (shortStacksPresent && playerIsSafe)
-            errors.push('LOGIC-06: Aggressive play recommended in satellite when player is safe and short stacks present - survival > chip accumulation');
+    // LOGIC-06: satellite survival beats chip accumulation + impossible remaining <= seats sanity check
+    if (/satellite/i.test(q.question)) {
+        const badSatCount = findSatelliteImpossibleSeatCount(q.question);
+        if (badSatCount) {
+            errors.push(
+                `LOGIC-06: Impossible satellite scenario - ${badSatCount.remainingPlayers} players remain for ${badSatCount.seatsAwarded} seats (all remaining players already won a seat)`
+            );
+        }
+        if (correctOption.includes('shove') || correctOption.includes('all-in')) {
+            const shortStacksPresent = /short\s*stack|(\d)\s*BB.*?blind/i.test(q.question);
+            const playerIsSafe = /safe|covered|3rd|2nd|chip\s*lead/i.test(q.question);
+            if (shortStacksPresent && playerIsSafe)
+                errors.push('LOGIC-06: Aggressive play recommended in satellite when player is safe and short stacks present - survival > chip accumulation');
+        }
     }
 
     // --- LOGIC-07 — BB ANTE RULE: Tournament antes must equal 1BB ---
@@ -555,6 +741,12 @@ export function checkLogic(q, truthResult = null) {
             errors.push('LOGIC-12: Impossible postflop action - cannot bluff-raise after villain checks');
         }
     }
+    {
+        const postflopSeatOrderError = findImpossiblePostflopSeatOrder(qText);
+        if (postflopSeatOrderError) {
+            errors.push(`LOGIC-12: Impossible postflop action - ${postflopSeatOrderError}`);
+        }
+    }
 
     // LOGIC-13: Contradictory Hero Hand & River Outs Hallucination
     const hasConcreteHeroHand = /\b(?:[Hh]old|[Hh]olds|[Hh]olding|[Dd]ealt)\s+(?:[2-9TJQKA][shdc♠♣♥♦]\s?[2-9TJQKA][shdc♠♣♥♦]|(?:AA|KK|QQ|JJ|TT|99|88|77|66|55|44|33|22)|[2-9TJQKA]{2}[so])\b/.test(qText);
@@ -591,7 +783,7 @@ export function checkLogic(q, truthResult = null) {
 
     // LOGIC-15: Arbitrary Exact Solver Frequency Guesswork
     if (STRATEGY_CATEGORIES.includes(q.category)) {
-        const isDeterministicMath = /\b(?:mdf|minimum\s+defense\s+frequency|pot\s+odds|break-?even|equity\s+(?:needed|required|to\s+call)|required\s+equity|fold\s+equity\s+needed|alpha|outs)\b/i.test(qText);
+        const isDeterministicMath = /\b(?:mdf|minimum\s+defen[cs]e\s+frequency|pot\s+odds|break[\s-]?even|equity\s+(?:needed|required|to\s+call)|required\s+equity|fold\s+equity\s+needed|alpha|outs)\b/i.test(qText);
         const asksArbitraryFreq = !isDeterministicMath && (
             /\bwhat\s+is\s+(?:the\s+)?(?:gto|solver(?:-optimal)?|optimal)\b[^?!]{0,60}?\bfrequency\b/i.test(qText)
             || /\bwhich\s+(?:mixed\s+|calling\s+|betting\s+|river\s+betting\s+|bluff(?:ing)?\s+|check-?raise\s+|c-?bet(?:ting)?\s+|3-?bet(?:ting)?\s+|folding\s+|checking\s+)?frequency\b/i.test(qText)
@@ -679,6 +871,22 @@ function checkQuality(q) {
             for (const p of fillerPatterns)
                 if (p.test(opt)) errors.push(`QUAL-06: Option ${i} looks like filler: "${String(opt).substring(0, 40)}"`);
         });
+    }
+
+    // QUAL-08: Severe answer-length giveaway — invoke hasSevereLengthGiveaway
+    // and reject extreme length tells where the correct option is both flagged
+    // (> 55 chars & > 2.0x avg distractor) AND clearly stands apart from all
+    // distractors (ratio >= 2.25x avg OR >= 2.0x the longest distractor).
+    if (hasSevereLengthGiveaway(q)) {
+        const giveaway = analyzeAnswerLengthGiveaway(q);
+        const trimmedOpts = q.options.map((o) => String(o || '').trim());
+        const distractorLens = trimmedOpts.filter((_, i) => i !== q.correct_index).map((o) => o.length);
+        const maxDistractorLen = distractorLens.length > 0 ? Math.max(...distractorLens) : 0;
+        if (giveaway.ratio >= 2.25 || (maxDistractorLen > 0 && giveaway.correctLength >= 2.0 * maxDistractorLen)) {
+            errors.push(
+                `QUAL-08: Severe answer-length giveaway (correct option ${giveaway.correctLength} chars is ${giveaway.ratio.toFixed(2)}x avg distractor ${giveaway.avgDistractorLength.toFixed(1)} chars)`
+            );
+        }
     }
     return errors;
 }

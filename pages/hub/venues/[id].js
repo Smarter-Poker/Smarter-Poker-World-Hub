@@ -5,6 +5,7 @@
  * Fetches venue data from /api/poker/venues?id=X
  */
 
+import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -72,7 +73,7 @@ import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import { groupVenueDailyTournamentRows, qualifyVenueTournamentRows, readVenueTournamentRows } from '../../../src/lib/poker-near-me/dailyTournamentData.mjs';
 import { describeVenueScheduleFreshness, venueScheduleFreshnessCopy } from '../../../src/lib/poker-near-me/venueScheduleFreshness.mjs';
 import { venueLiveGameSections } from '../../../src/lib/poker-near-me/venueLiveGameSections.mjs';
-import { describeVenueVisitorRules, buildVenueNavigationLinks } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
+import { describeVenueVisitorRules, buildVenueNavigationLinks, gradeTournamentStructure } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { writePnmOfflineCache, readPnmOfflineCache, isBrowserOffline } from '../../../src/lib/poker-near-me/offlineCache';
 import { getVenueOpenStatus } from '../../../src/lib/poker-near-me/openNow.mjs';
 import { lastCheckedCopy, formatLastChecked, newestTimestamp } from '../../../src/lib/poker-near-me/venueLastChecked.mjs';
@@ -271,7 +272,8 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
     // reader's scraper to the casino's own server. The mirrored logo comes
     // first now and unmirrored values are dropped rather than published.
     image: toAbsoluteImageUrl(getVenueLogoUrl(venue))
-      || toAbsoluteImageUrl(safeImageUrl(venue.cover_photo_url)),
+      || toAbsoluteImageUrl(safeImageUrl(venue.cover_photo_url))
+      || `https://smarter.poker/api/og/venue-card?id=${encodeURIComponent(venue.id || '')}&name=${encodeURIComponent(venue.name || 'Poker Room')}&city=${encodeURIComponent(venue.city || '')}&state=${encodeURIComponent(venue.state || '')}`,
     geoRegion: venue.state ? `US-${String(venue.state).trim().toUpperCase()}` : null,
     geoPlacename: [venue.city, venue.state].filter(Boolean).join(', ') || null,
     geoPosition: (venue.latitude != null && venue.longitude != null && !isNaN(parseFloat(venue.latitude)) && !isNaN(parseFloat(venue.longitude)))
@@ -621,7 +623,7 @@ export async function getServerSideProps({ params, query, req, res }) {
   if (numericId && numericId >= 1) {
     try {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      const key = requireServiceRoleKey('page:hub/venues/[id]');
       const supabaseServer = createClient(url, key);
 
       const { data, error } = await supabaseServer
@@ -1005,6 +1007,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
 
   // Global Favorite Status (Poker Near Me)
   const [menuOpen, setMenuOpen] = useState(false);
+  const [nightlyOnly, setNightlyOnly] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   // The FAQ accordion: at most one answer open, all closed on arrival.
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
@@ -2872,8 +2875,29 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 venueId={venue.id}
                 onReportWithReason={(reason) => openVenueReport(reason || 'other', null)}
               />
-              <div style={{ margin: '10px 0' }}>
+              <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <CasinoFloorModeToggle />
+                {venue?.id && (
+                  <Link
+                    href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
+                    data-testid="venue-compare-room-link"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      minHeight: '44px',
+                      padding: '0 14px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(56, 189, 248, 0.45)',
+                      background: 'rgba(15, 23, 42, 0.82)',
+                      color: '#e0f2fe',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Compare This Room
+                  </Link>
+                )}
               </div>
               {(() => {
                 const activeSeries = detectActiveSeriesConflict(venue.id, relatedSeries, new Date(), venueZone);
@@ -3599,7 +3623,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
-                  <PrintScheduleButton label="Print Schedule" />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      data-testid="venue-nightly-filter-btn"
+                      aria-pressed={nightlyOnly ? 'true' : 'false'}
+                      onClick={() => setNightlyOnly((prev) => !prev)}
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: nightlyOnly ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                        background: nightlyOnly ? '#0369a1' : 'rgba(15, 23, 42, 0.82)',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {nightlyOnly ? 'Nightly (5 PM+) Only' : 'Filter: Nightly (5 PM+)'}
+                    </button>
+                    <PrintScheduleButton label="Print Schedule" />
+                  </div>
                 </div>
                 <NextStartingEventBanner
                   tournaments={tournamentSchedule.length > 0 ? tournamentSchedule : Object.values(groupedSchedules || {}).flat()}
@@ -3623,8 +3668,20 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     <tbody>
                       {Object.entries(groupedSchedules || {}).map(function ([day, schedules]) {
                         var isToday = scheduleGroupIsToday(day, schedules, scheduleToday);
+                        if (nightlyOnly) {
+                          schedules = schedules.filter(function (row) {
+                            var st = String(row.start_time || '').toLowerCase();
+                            var m = st.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+                            if (!m) return false;
+                            var h = parseInt(m[1], 10);
+                            if (m[3] === 'pm' && h !== 12) h += 12;
+                            if (m[3] === 'am' && h === 12) h = 0;
+                            return h >= 17;
+                          });
+                        }
                         return schedules.map(function (s, idx) {
                           var scheduleDate = formatScheduleOccurrenceDate(s.event_date);
+                          var structGrade = gradeTournamentStructure(s);
                           return (
                             <tr key={`${day}-${idx}`} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', background: isToday ? 'rgba(0, 212, 255, 0.04)' : 'transparent' }}>
                               <th scope="row" style={{ padding: '10px 14px', textAlign: 'left', fontWeight: '700', color: isToday ? '#00D4FF' : '#f8fafc' }}>
@@ -3647,6 +3704,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                                   Number(s.starting_stack) > 0 ? `${Number(s.starting_stack).toLocaleString('en-US')} Chips` : null,
                                   Number(s.level_duration_minutes) > 0 ? `${s.level_duration_minutes}m Levels` : null,
                                   s.late_registration ? `Late Reg: ${s.late_registration}` : null,
+                                  s.rebuy_addon ? `Rebuy/Addon: ${s.rebuy_addon}` : null,
+                                  structGrade ? structGrade.label : null,
                                   s.notes,
                                 ].filter(Boolean).join(' • ') || '--'}
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
@@ -3686,7 +3745,28 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               <PokerNearMePanelShell as="section" id="tournaments-section" className="tournaments-section venue-console-body">
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Daily Tournament Schedule</h2>
-                  <PrintScheduleButton label="Print Schedule" />
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      data-testid="venue-nightly-filter-btn"
+                      aria-pressed={nightlyOnly ? 'true' : 'false'}
+                      onClick={() => setNightlyOnly((prev) => !prev)}
+                      style={{
+                        minHeight: '44px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: nightlyOnly ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.35)',
+                        background: nightlyOnly ? '#0369a1' : 'rgba(15, 23, 42, 0.82)',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {nightlyOnly ? 'Nightly (5 PM+) Only' : 'Filter: Nightly (5 PM+)'}
+                    </button>
+                    <PrintScheduleButton label="Print Schedule" />
+                  </div>
                 </div>
                 <div className="empty-tournaments">
                   <p>{venueScheduleFreshnessCopy(venue.schedule_freshness, { readError: Boolean(venue.schedule_read_error) }).emptyMessage}</p>

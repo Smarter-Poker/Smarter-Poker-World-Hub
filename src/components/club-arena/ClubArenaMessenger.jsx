@@ -29,8 +29,9 @@ import {
     MESSENGER_MEDIA_BUCKET,
     messengerMediaObjectPath,
     messengerMediaPathFrom,
-    resolveMessengerMediaSrc,
+    resolveMessageAttachmentSrc,
 } from '../../lib/messenger/privateMessengerMedia.mjs';
+import { fetchLegacyMessageAttachment } from '../../lib/messenger/useMessageAttachmentSrc';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💾 PERSISTENCE HOOK (Local + Supabase Background Sync)
@@ -248,7 +249,9 @@ export const MessengerMediaImage = ({ value, alt = 'Attachment', className, styl
     const [resolved, setResolved] = useState({ key: null, src: null });
     useEffect(() => {
         let alive = true;
-        resolveMessengerMediaSrc(supabase, key).then((src) => {
+        // Pre-2026-12-11 social-media/messages URLs are signed by the
+        // participant-only route too, never shown as stored (lane X3).
+        resolveMessageAttachmentSrc(key, { storageClient: supabase, fetchLegacy: fetchLegacyMessageAttachment }).then((src) => {
             if (alive) setResolved({ key, src: src || null });
         });
         return () => { alive = false; };

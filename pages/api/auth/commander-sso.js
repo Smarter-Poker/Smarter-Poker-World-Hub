@@ -27,17 +27,20 @@
  *   - Only users with a valid Supabase JWT can create tokens
  *   - Commander /auth/sso deletes the token row on use (consumed-once)
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import crypto from 'crypto';
+import { waitUntil } from '@vercel/functions';
+import { bearerToken } from '../../../src/lib/security/signInDevice.mjs';
+import { recordSignInDevice } from '../../../src/lib/security/recordSignInDevice.mjs';
 
 // Admin client (service-role) — module-scoped, created once
 let _adminClient = null;
 function getAdminClient() {
   if (!_adminClient) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!key) throw new Error('[commander-sso] SUPABASE_SERVICE_ROLE_KEY not configured');
+    const key = requireServiceRoleKey('auth/commander-sso');
     _adminClient = createClient(url, key);
   }
   return _adminClient;
@@ -51,7 +54,7 @@ export default async function handler(req, res) {
   try {
     // Validate the caller's Supabase session using the canonical hub pattern
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const key = requireServiceRoleKey('auth/commander-sso');
     const supabase = createClient(url, key);
 
     const { user, error: authError } = await getServerUserWithFallback(req, supabase);
@@ -89,12 +92,24 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Failed to create SSO token' });
     }
 
+    // The bridge opens a new Club Commander session for this browser: record
+    // it like any sign-in (2026-12-11). Only a browser that already carries
+    // the hub's device cookie is recorded (mint: false): the Commander login
+    // page calls this cross-origin and the bridge probe calls it from a
+    // script, and neither can keep a cookie, so minting one here would make
+    // every call look like a new device. The record is one RPC; any notice
+    // runs after the response.
+    await recordSignInDevice(admin, {
+      req, res, userId: user.id, token: bearerToken(req), isSignIn: true, defer: waitUntil, mint: false,
+    });
+
     // Return the Commander SSO URL with the raw (unhashed) token in the query string
     const commanderOrigin = process.env.NEXT_PUBLIC_COMMANDER_URL || 'https://commander.smarter.poker';
     const ssoUrl = `${commanderOrigin}/auth/sso?token=${rawToken}&uid=${user.id}`;
 
     return res.status(200).json({ url: ssoUrl, email: user.email });
   } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
     console.error('[commander-sso] Unexpected error:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }

@@ -161,6 +161,11 @@ test('mfa/check-trusted: an unreadable factor row is 503, never "no second facto
         '../../../../src/lib/apiErrorHandler': reporting,
         '../../../../src/lib/mfaGate': { verifyTrustedDevice: () => ({ ok: false, reason: 'none' }), signMfaProofToken: () => 'unused' },
         '../../../../src/lib/adminMfaProof.js': { resolveMfaSigningSecret: () => ({ secret: 'unit-test-signing-secret', source: 'MFA_SESSION_SECRET' }) },
+        // 2026-12-11: which factors are on (text code, authenticator app).
+        '../../../../src/lib/authenticatorFactor': {
+          listAuthenticatorFactors: async () => ({ ok: true, all: [], verified: [] }),
+          factorMethods: (row) => ({ sms: row?.enabled === true, authenticator: false, preferred: row?.enabled === true ? 'sms' : null }),
+        },
       },
     });
     const run = async (factor) => {
@@ -289,6 +294,8 @@ test('live/heartbeat and memory/dashboard: a database error answers with a fixed
       doubles: {
         '../../../src/lib/serverAuth': signedIn(ME),
         '../../../src/lib/supabaseServerClient': { createClient: failing },
+        // The heartbeat writes the caller's own stream with the caller's token (2026-12-11).
+        '../../../src/lib/server/callerSupabase': { callerSupabase: failing },
         '../../../src/lib/apiRateLimit': rateLimit,
       },
     });

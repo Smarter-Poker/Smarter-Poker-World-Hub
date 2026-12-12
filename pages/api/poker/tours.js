@@ -7,6 +7,7 @@
  *   2. Merge registry identity, then attach qualified recorded DB stop summaries
  *   3. Retain the honestly dated bundled registry for uncovered/unavailable schedules
  */
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import tourRegistry from '../../../data/tour-source-registry.json';
 import allVenuesData from '../../../data/poker-venue-directory-snapshot.json';
@@ -20,7 +21,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/tours');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -64,7 +65,7 @@ function getToursFromRegistry(excludeStationary = false) {
             tour_name: tour.tour_name,
             tour_type: tour.tour_type,
             priority: tour.priority || 3,
-            official_website: tour.official_website,
+            official_website: tour.official_website || tour.official_url || null,
             headquarters: tour.headquarters,
             established: tour.established,
             typical_buyins: tour.typical_buyins,
@@ -96,7 +97,7 @@ function mergeWithRegistry(dbTour, registryTour) {
         tour_type: dbTour.tour_type || registryTour.tour_type,
         headquarters: dbTour.headquarters || registryTour.headquarters,
         established: dbTour.established_year || dbTour.established || registryTour.established,
-        official_website: dbTour.official_website || registryTour.official_website,
+        official_website: dbTour.official_website || registryTour.official_website || registryTour.official_url || null,
         // Bundled schedule fallback; qualified DB stop summaries are attached below.
         typical_buyins: registryTour.typical_buyins || null,
         regions: (Array.isArray(dbTour.regions) && dbTour.regions.length > 0)
@@ -408,10 +409,14 @@ export async function getAllToursForSSR() {
         seriesByTour[s.tour].push(s);
     });
 
-    finalTours = finalTours.map(tour => ({
-        ...tour,
-        upcoming_series: (seriesByTour[tour.tour_code] || []).slice(0, 5),
-    }));
+    finalTours = finalTours.map(tour => {
+        const upcoming = seriesByTour[tour.tour_code] || [];
+        return {
+            ...tour,
+            upcoming_series: upcoming.slice(0, 12),
+            upcoming_series_total: upcoming.length,
+        };
+    });
 
     // Default sort by priority
     finalTours.sort((a, b) => (a.priority || 99) - (b.priority || 99));
@@ -422,7 +427,9 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.setHeader('Allow', 'GET, HEAD');
+          res.setHeader('Cache-Control', 'private, no-store');
           return res.status(405).json({ success: false, error: 'Method not allowed' });
       }
 
@@ -566,10 +573,14 @@ export default async function handler(req, res) {
                   seriesByTour[s.tour].push(s);
               });
 
-              tours = tours.map(tour => ({
-                  ...tour,
-                  upcoming_series: (seriesByTour[tour.tour_code] || []).slice(0, 5),
-              }));
+              tours = tours.map(tour => {
+                  const upcoming = seriesByTour[tour.tour_code] || [];
+                  return {
+                      ...tour,
+                      upcoming_series: upcoming.slice(0, 12),
+                      upcoming_series_total: upcoming.length,
+                  };
+              });
           }
 
           // Get summary stats
@@ -594,6 +605,8 @@ export default async function handler(req, res) {
               success: true,
               data: slicedTours,
               total: tours.length,
+              untruncatedTotal: tours.length,
+              hasMore: tours.length > slicedTours.length,
               summary: {
                   total_tours: tours.length,
                   by_type: countByField(tours, 'tour_type'),
@@ -631,6 +644,7 @@ export default async function handler(req, res) {
           return res.status(200).json(payload);
 
       } catch (error) {
+          if (sendServiceKeyMissing(res, error)) return;
           console.warn('Tours API error:', error);
           res.setHeader('Cache-Control', 'private, no-store');
           const tours = getToursFromRegistry();
@@ -643,9 +657,13 @@ export default async function handler(req, res) {
       }
 
   } catch (err) {
+      if (sendServiceKeyMissing(res, err)) return;
       try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
     console.warn('[API Error]', err);
-    if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
+    if (!res.headersSent) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.status(500).json({ success: false, error: 'Internal server error' });
+    }
   }
 }
 

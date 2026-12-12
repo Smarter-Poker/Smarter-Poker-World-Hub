@@ -6,12 +6,19 @@ import { TriviaGlassAction } from '../console/TriviaConsole';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
 import { AnswerFeedbackStamp, RoundRecapPanel, ShotClockRing } from './TournamentLiveDeck';
-import { eventClockLabel, eventReminderClockLabel } from './eventSlots.mjs';
+import {
+    eventClockLabel,
+    eventReminderClockLabel,
+    eventShortClockLabel,
+    eventSlotName,
+    isNightlySlot,
+} from './eventSlots.mjs';
 import { TournamentRaceBar } from './TournamentLiveMoments';
 import {
     TOURNAMENT_TABS,
     buildBracketPathSummary,
     buildNightlyPayoutLadder,
+    buildTournamentHistoryStats,
     currentPathMatchupIds,
     exactDiamonds,
     findMyBracketFocus,
@@ -242,7 +249,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     {reminderSlot}
                     {onReminder ? <TriviaGlassAction label="Add Event To Calendar" onClick={onReminder} /> : null}
                     <a
-                        href="/api/trivia/nightly-calendar.ics"
+                        href={isNightlySlot(tournament) ? '/api/trivia/nightly-calendar.ics' : '/api/trivia/nightly-calendar.ics?slot=matinee'}
                         data-nightly-calendar-feed="true"
                         className="tc-word tc-ink--blue"
                         style={{
@@ -257,7 +264,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                             fontSize: '0.84rem',
                         }}
                     >
-                        Subscribe 8 PM CT Daily (ICS)
+                        {isNightlySlot(tournament) ? 'Subscribe 8 PM CT Daily (ICS)' : 'Subscribe 1 PM CT Daily (ICS)'}
                     </a>
                 </div>
             ) : null}
@@ -583,10 +590,16 @@ export function TournamentMyRun({
         if (typeof window === 'undefined') return;
         const eventParam = tournament?.tournamentId ? `event=${encodeURIComponent(tournament.tournamentId)}&` : '';
         const inviteUrl = `https://smarter.poker/hub/trivia/tournaments?${eventParam}ref=trivia_invite`;
-        const inviteText = `Join Me In The 8 PM CT Smarter.Poker Nightly Trivia Bracket (100 Diamonds Entry): ${inviteUrl}`;
+        const slotClock = eventShortClockLabel(tournament);
+        const slotName = eventSlotName(tournament);
+        const entryFeeText = Number(tournament?.entryFee) > 0
+            ? `${exactDiamonds(tournament.entryFee)} Diamonds Entry`
+            : 'Free Entry';
+        const inviteTitle = `${slotClock} ${slotName} Poker Trivia`;
+        const inviteText = `Join Me In The ${slotClock} Smarter.Poker ${slotName} Trivia Bracket (${entryFeeText}): ${inviteUrl}`;
         try {
             if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-                await navigator.share({ title: '8 PM CT Nightly Poker Trivia', text: inviteText, url: inviteUrl });
+                await navigator.share({ title: inviteTitle, text: inviteText, url: inviteUrl });
                 setInviteStatus('Invite Shared');
                 return;
             }
@@ -955,7 +968,7 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
             ) : null}
             {!loading && !error && (results?.items || []).length > 0 ? (
                 <ol className="tt-results-list" start={offset + 1}>
-                    {results.items.map(item => <li key={`${item.rank}-${item.displayName}`}><strong>#{exactDiamonds(item.rank)}</strong><span className={item.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}>{participantLabel(item)}</span><span>{exactDiamonds(item.score)} Correct</span><span className="tc-ink--green">{exactDiamonds(item.payout)} Diamonds</span></li>)}
+                    {results.items.map((item, idx) => <li key={`${item.entrantId || item.rank}-${idx}`}><strong>#{exactDiamonds(item.rank)}</strong><span className={item.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}>{participantLabel(item)}</span><span>{exactDiamonds(item.score)} Correct</span><span className="tc-ink--green">{exactDiamonds(item.payout)} Diamonds</span></li>)}
                 </ol>
             ) : null}
             {total > limit ? <div className="tt-pager" aria-label="Result Pages"><TriviaGlassAction label="Previous Results" disabled={offset <= 0 || loading} onClick={() => onPage(Math.max(0, offset - limit))} /><span>{exactDiamonds(offset + 1)} To {exactDiamonds(Math.min(total, offset + limit))} Of {exactDiamonds(total)}</span><TriviaGlassAction label="Next Results" disabled={offset + limit >= total || loading} onClick={() => onPage(offset + limit)} /></div> : null}
@@ -994,7 +1007,15 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
                     <TournamentRows label="Tournament Transaction References" rows={[
                         { label: 'Entry', value: `${exactDiamonds(receipt.entry?.amount)} Diamonds`, ink: 'blue' },
                         { label: 'Entry Reference', value: receipt.entry?.reference, wrap: true, preserveCase: true },
-                        { label: 'Funding Source', value: receipt.entry?.fundingSource === 'promo_treasury' ? 'First Nightly Free, Paid By The Trivia Treasury' : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')), wrap: true },
+                        {
+                            label: 'Funding Source',
+                            value: (receipt.seatTicket || receipt.entry?.seatTicket || receipt.fundingSource === 'seat_ticket' || receipt.entry?.fundingSource === 'seat_ticket')
+                                ? 'Daily Seat Ticket, Paid By The Trivia Treasury'
+                                : receipt.entry?.fundingSource === 'promo_treasury'
+                                    ? 'First Nightly Free, Paid By The Trivia Treasury'
+                                    : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')),
+                            wrap: true,
+                        },
                         { label: 'Journal', value: receipt.entry?.journalId, wrap: true, preserveCase: true },
                         receipt.refund ? { label: 'Refund', value: `${exactDiamonds(receipt.refund.amount)} Diamonds`, ink: 'green' } : null,
                         receipt.refund ? { label: 'Refund Reference', value: receipt.refund.reference, wrap: true, preserveCase: true } : null,
@@ -1038,6 +1059,7 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
     const total = Number(history?.total || 0);
     const offset = Number(history?.offset || 0);
     const limit = Number(history?.limit || 20);
+    const careerStats = useMemo(() => buildTournamentHistoryStats(history), [history]);
     return (
         <section className="tt-history tt-section" aria-labelledby="tt-history-title">
             <h2 id="tt-history-title" className="tc-label">Nightly History</h2>
@@ -1045,6 +1067,41 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
             {signedIn && loading ? <TournamentStateBanner title="Loading History" tone="muted" /> : null}
             {signedIn && error ? <TournamentStateBanner title="History Unavailable" message={error} tone="red" role="alert" action={{ label: 'Retry History', onClick: onRetry }} /> : null}
             {signedIn && !loading && !error && (history?.items || []).length === 0 ? <TournamentStateBanner title="No Nightly History Yet" tone="muted" /> : null}
+            {signedIn && !loading && !error && careerStats ? (
+                <div
+                    data-tournament-career-stats="true"
+                    aria-label="Tournament Career Stats"
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
+                        gap: '8px',
+                        marginBottom: '12px',
+                        padding: '10px 12px',
+                        border: '1px solid #445e77',
+                        borderRadius: '8px',
+                        background: '#0a1829',
+                    }}
+                >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span className="tc-ink--muted" style={{ fontSize: '0.76rem' }}>Events Played</span>
+                        <strong className="tc-ink--silver" style={{ fontSize: '0.98rem' }}>{exactDiamonds(careerStats.tournamentsPlayed)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span className="tc-ink--muted" style={{ fontSize: '0.76rem' }}>Best Finish</span>
+                        <strong className="tc-ink--blue" style={{ fontSize: '0.98rem' }}>
+                            {careerStats.bestFinish ? `#${exactDiamonds(careerStats.bestFinish)}` : 'Unranked'}
+                        </strong>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span className="tc-ink--muted" style={{ fontSize: '0.76rem' }}>Total Diamonds Won</span>
+                        <strong className="tc-ink--green" style={{ fontSize: '0.98rem' }}>{exactDiamonds(careerStats.totalDiamondsWon)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span className="tc-ink--muted" style={{ fontSize: '0.76rem' }}>ITM %</span>
+                        <strong className="tc-ink--blue" style={{ fontSize: '0.98rem' }}>{`${careerStats.itmPct}%`}</strong>
+                    </div>
+                </div>
+            ) : null}
             {signedIn && !loading && !error && (history?.items || []).length > 0 ? (
                 <ol className="tt-history-list" start={offset + 1}>{history.items.map(item => (
                     <li key={item.tournamentId}>
@@ -1064,8 +1121,23 @@ export function TournamentHistory({ history, loading, error, signedIn, pending, 
 }
 
 export function TournamentQuestionStage({ session, question, secondsLeft, selected, pending, syncing = false, error, onAnswer, onSkip, onFinish, onRetry, opponentPulse = null, feedback = null, shotClockSeconds = 20 }) {
+    const [confirmFinish, setConfirmFinish] = useState(false);
     const progress = sessionProgress(session);
     const activeIndex = Math.max(0, (Number(question?.position) || 1) - 1);
+    const unansweredCount = Math.max(0, progress.total - progress.complete);
+
+    useEffect(() => {
+        setConfirmFinish(false);
+    }, [question?.id, question?.position, unansweredCount]);
+
+    const handleFinishClick = () => {
+        if (unansweredCount > 0 && !confirmFinish) {
+            setConfirmFinish(true);
+            return;
+        }
+        setConfirmFinish(false);
+        if (typeof onFinish === 'function') onFinish();
+    };
     return (
         <section
             className="tt-play"
@@ -1133,7 +1205,29 @@ export function TournamentQuestionStage({ session, question, secondsLeft, select
                 ))}
             </div>
             <p className="tt-play__privacy tc-ink--muted">The Server Records The First Answer. Verdicts Stay Hidden Until The Round Closes.</p>
-            <div className="tt-actions"><TriviaGlassAction label={pending ? 'Recording' : 'Skip Question'} disabled={pending || selected !== null} onClick={onSkip} /><TriviaGlassAction label="Finish Round" disabled={pending} onClick={onFinish} /></div>
+            <div className="tt-actions" data-finish-guard={confirmFinish ? 'confirm' : 'idle'}>
+                <TriviaGlassAction label={pending ? 'Recording' : 'Skip Question'} disabled={pending || selected !== null} onClick={onSkip} />
+                {confirmFinish && unansweredCount > 0 ? (
+                    <>
+                        <TriviaGlassAction
+                            label={`Confirm Finish (${exactDiamonds(unansweredCount)} Unanswered)`}
+                            ink="red"
+                            disabled={pending}
+                            data-confirm-finish="true"
+                            onClick={handleFinishClick}
+                        />
+                        <TriviaGlassAction
+                            label="Keep Playing"
+                            ink="blue"
+                            disabled={pending}
+                            data-cancel-finish="true"
+                            onClick={() => setConfirmFinish(false)}
+                        />
+                    </>
+                ) : (
+                    <TriviaGlassAction label="Finish Round" disabled={pending} onClick={handleFinishClick} />
+                )}
+            </div>
         </section>
     );
 }

@@ -1,8 +1,14 @@
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { computeCheckinStreak } from '../../../../src/lib/poker-near-me/checkinBadges.mjs';
+import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
+// 2026-12-11 (security lane X3): this table holds the caller's own rows and its
+// row policy allows the command below (pg_policies read 2026-12-11), so it is
+// queried with the caller's token, not the service role.
+
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
 // and cannot run on Vercel Edge Runtime. Keep as Node.js runtime.
@@ -11,7 +17,7 @@ let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const key = requireServiceRoleKey('poker/checkins/streak');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -55,7 +61,7 @@ export default async function handler(req, res) {
             return res.status(403).json({ success: false, error: 'A check-in streak is only visible to its owner' });
         }
 
-        const { data: checkins, error } = await getSupabase()
+        const { data: checkins, error } = await callerSupabase(req)
             .from('venue_checkins')
             .select('created_at')
             .eq('user_id', authUser.id)
@@ -69,6 +75,7 @@ export default async function handler(req, res) {
 
         return res.status(200).json({ success: true, ...computeCheckinStreak(checkins || []) });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[Streak API Error]', err);
         return res.status(500).json({ success: false, error: 'Internal server error' });
