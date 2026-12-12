@@ -4,6 +4,7 @@ import TriviaCardText from '../TriviaCardText';
 import DeterministicPotOddsBar from '../DeterministicPotOddsBar';
 import useTriviaKeyboardControls from '../../../hooks/useTriviaKeyboardControls';
 import { toTitleCase } from '../../../lib/trivia/titleCase';
+import { playDealerClick } from '../../../lib/trivia/triviaAudio';
 import RoundQuestionRecap from './RoundQuestionRecap';
 import {
     buildLiveDeckModel,
@@ -289,7 +290,17 @@ export function TournamentQuestionStage({
                         className={`tt-option${feedback && feedback.index === index ? ` tt-option--${feedback.state}` : ''}`}
                         data-selected={selectedIndex === index ? 'true' : 'false'}
                         disabled={disabled || selectedIndex !== null}
-                        onClick={() => onSelect?.(index)}
+                        onFocus={() => {
+                            if (!disabled && selectedIndex === null) {
+                                try { playDealerClick(); } catch { /* audio optional */ }
+                            }
+                        }}
+                        onClick={() => {
+                            if (!disabled && selectedIndex === null) {
+                                try { playDealerClick(); } catch { /* audio optional */ }
+                            }
+                            onSelect?.(index);
+                        }}
                     >
                         <span>{String.fromCharCode(65 + index)}.</span>{' '}
                         <span><TriviaCardText text={String(optionText || '')} formatText={toTitleCase} cardStyle="mini" /></span>

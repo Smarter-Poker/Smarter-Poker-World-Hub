@@ -14,6 +14,7 @@ import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import styles from './TriviaLobby.module.css';
 import { getModeConfig } from '../../lib/trivia/triviaEngine';
 import { readSoloRunRecovery } from '../../lib/trivia/soloRunRecovery.mjs';
+import { getQuestionBoxMeta, readSpacedRepetitionMap } from '../../lib/trivia/spacedRepetition.mjs';
 import { clearGuestQuizHandoff, readGuestQuizHandoff } from '../../lib/trivia/guestQuizHandoff.mjs';
 import { LOBBY_SUBPAGE_PREFETCH_DELAY_MS, runAfterLoadIdle } from '../../lib/trivia/afterLoadIdle.mjs';
 import {
@@ -67,29 +68,15 @@ const SOLO_RECOVERY_MODES = Object.freeze([
 
 function countSpacedRepetitionDueLeaks(accountKey, nowMs = Date.now()) {
   if (typeof window === 'undefined' || !accountKey) return 0;
-  const dueIds = new Set();
-  const keys = [
-    `sp-trivia-sr-v1:${accountKey}`,
-    `smarter_trivia_study_srs_v1:${accountKey}`,
-  ];
-  for (const storageKey of keys) {
-    try {
-      const raw = window.localStorage?.getItem(storageKey);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
-      for (const [qid, entry] of Object.entries(parsed)) {
-        if (!qid || !entry || typeof entry !== 'object') continue;
-        const dueAt = Number(entry.nextDueAt ?? entry.dueAt ?? 0);
-        if (Number.isFinite(dueAt) && dueAt <= nowMs) {
-          dueIds.add(qid);
-        }
-      }
-    } catch {
-      // Ignore malformed localStorage entries.
+  const map = readSpacedRepetitionMap(accountKey);
+  let dueCount = 0;
+  for (const qid of Object.keys(map)) {
+    const meta = getQuestionBoxMeta(map, qid, nowMs);
+    if (meta.isDue && !meta.isMastered) {
+      dueCount += 1;
     }
   }
-  return dueIds.size;
+  return dueCount;
 }
 
 function findActiveSoloRecovery(accountKey, now = Date.now()) {
@@ -305,6 +292,7 @@ export default function TriviaLobby({
   playerDataLoading = false,
   playerDataStatus = { profile: 'loading', daily: 'loading', streak: 'loading' },
   onRetryPlayerData,
+  onSeatTicketVisibilityChange = null,
   helpSummary = null,
 }) {
   const router = useRouter();
@@ -670,6 +658,7 @@ export default function TriviaLobby({
       <SeatTicketCountdownPill
         signedIn={authState === 'authenticated'}
         enabled={modeAvailability?.tournaments === true}
+        onVisibilityChange={onSeatTicketVisibilityChange}
       />
 
       {guestQuizHandoff ? (
@@ -802,7 +791,7 @@ export default function TriviaLobby({
 
       <div className={styles.discoveryRow}>
         <Link
-          href="/hub/trivia/study"
+          href={dueLeaksCount > 0 ? '/hub/trivia/study?filter=due' : '/hub/trivia/study'}
           className={`${styles.button} ${styles.studyButton}`}
           data-lobby-due-leaks={dueLeaksCount > 0 ? String(dueLeaksCount) : undefined}
           onPointerDown={() => prefetchRoute('/hub/trivia/study')}

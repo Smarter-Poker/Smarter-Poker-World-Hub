@@ -851,7 +851,10 @@ export default function PvpCompetitiveExperience({
     const [selectedStake, setSelectedStake] = useState(null);
     const [dto, setDto] = useState(null);
     const [serverAnchor, setServerAnchor] = useState(null);
-    const [clockNow, setClockNow] = useState(() => Date.now());
+    const [clockNow, setClockNow] = useState(0);
+    useEffect(() => {
+        setClockNow(Date.now());
+    }, []);
     const [connection, setConnection] = useState('online');
     const [connectionMessage, setConnectionMessage] = useState(null);
     const [notice, setNotice] = useState(null);

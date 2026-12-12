@@ -2,6 +2,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { hasAuthCredentialHeader } from '../../../src/lib/trivia/authCookieHelper.mjs';
 
 const MONTH_RE = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
     }
 
     let viewerId = null;
-    const hasAuthCandidate = Boolean(req.headers?.authorization || req.headers?.cookie);
+    const hasAuthCandidate = hasAuthCredentialHeader(req);
     if (hasAuthCandidate) {
         try {
             const { user } = await getServerUserWithFallback(req, client);

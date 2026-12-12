@@ -87,7 +87,7 @@ export default async function handler(req, res) {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ error: 'method_not_allowed' });
         }
-        if (!applyRateLimit(req, res, LIMITS.write)) return;
+        if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-rum-beacon' })) return;
 
         const contentLength = Number(req.headers?.['content-length']);
         if (Number.isFinite(contentLength) && contentLength > MAX_BEACON_BYTES) {

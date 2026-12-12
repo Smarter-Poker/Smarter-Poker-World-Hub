@@ -84,7 +84,7 @@ function toBase64Url(input) {
 /** Isomorphic base64url -> UTF-8 decoder (works in Node and all browsers). */
 function fromBase64Url(token) {
     const raw = typeof token === 'string' ? token.trim() : '';
-    if (!raw || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+    if (!raw || raw.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
     const padded = raw.replace(/-/g, '+').replace(/_/g, '/')
         + '='.repeat((4 - (raw.length % 4)) % 4);
     try {
@@ -157,7 +157,11 @@ export function encodeGroupQuizConfig({
  * Decode and validate a group quiz token. Rejects malformed or unknown topics.
  */
 export function decodeGroupQuizConfig(token) {
-    const decodedJson = fromBase64Url(token);
+    const raw = typeof token === 'string' ? token.trim() : '';
+    if (!raw || raw.length > 1024) {
+        return { ok: false, error: 'invalid_group_quiz_token' };
+    }
+    const decodedJson = fromBase64Url(raw);
     if (!decodedJson) {
         return { ok: false, error: 'invalid_group_quiz_token' };
     }

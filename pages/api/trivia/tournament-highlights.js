@@ -29,6 +29,42 @@ function getSupabaseServiceClient() {
     return cachedServiceClient;
 }
 
+function sanitizeHighlightName(rawName, participantKind) {
+    const clean = typeof rawName === 'string'
+        ? rawName.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48)
+        : '';
+    if (clean) return clean;
+    return participantKind === 'horse' ? 'House Player' : 'Player';
+}
+
+function sanitizeFastestDraw(fastestDraw) {
+    if (!fastestDraw || typeof fastestDraw !== 'object' || Array.isArray(fastestDraw)) return null;
+    return {
+        ...fastestDraw,
+        displayName: sanitizeHighlightName(fastestDraw.displayName, fastestDraw.participantKind),
+    };
+}
+
+function sanitizeBiggestUpset(biggestUpset) {
+    if (!biggestUpset || typeof biggestUpset !== 'object' || Array.isArray(biggestUpset)) return null;
+    const sanitizedWinner = sanitizeHighlightName(
+        biggestUpset.winnerName ?? biggestUpset.displayName,
+        biggestUpset.winnerKind ?? biggestUpset.participantKind,
+    );
+    const sanitizedLoser = sanitizeHighlightName(
+        biggestUpset.loserName,
+        biggestUpset.loserKind,
+    );
+    return {
+        ...biggestUpset,
+        winnerName: sanitizedWinner,
+        loserName: sanitizedLoser,
+        ...(Object.prototype.hasOwnProperty.call(biggestUpset, 'displayName')
+            ? { displayName: sanitizeHighlightName(biggestUpset.displayName, biggestUpset.participantKind) }
+            : {}),
+    };
+}
+
 export default async function handler(req, res) {
     const reqStartedAt = Date.now();
     res.setHeader('Allow', 'GET');
@@ -59,6 +95,32 @@ export default async function handler(req, res) {
     }
 
     try {
+        const { data: tournamentRow, error: tournamentErr } = await client
+            .from('trivia_tournaments')
+            .select('id, lifecycle_state')
+            .eq('id', tournamentId)
+            .maybeSingle();
+
+        if (tournamentErr) {
+            try { reportApiError(tournamentErr, { route: 'trivia/tournament-highlights', operation: 'state_check', tournamentId }); } catch (_) {}
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(503).json({ success: false, error: 'tournament_highlights_unavailable' });
+        }
+
+        if (!tournamentRow) {
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(404).json({ success: false, error: 'tournament_not_found' });
+        }
+
+        if (tournamentRow.lifecycle_state !== 'settled') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            return res.status(409).json({
+                success: false,
+                error: 'tournament_not_settled',
+                lifecycleState: tournamentRow.lifecycle_state || null,
+            });
+        }
+
         const rpcStartedAt = Date.now();
         const { data, error } = await client.rpc('trivia_tournament_highlights_v1', {
             p_tournament_id: tournamentId,
@@ -67,12 +129,12 @@ export default async function handler(req, res) {
 
         if (error) {
             try { reportApiError(error, { route: 'trivia/tournament-highlights', tournamentId }); } catch (_) {}
-            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Cache-Control', 'private, no-store');
             return res.status(503).json({ success: false, error: 'tournament_highlights_unavailable' });
         }
 
         if (!data || data.found !== true) {
-            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Cache-Control', 'private, no-store');
             return res.status(404).json({ success: false, error: 'tournament_not_found' });
         }
 
@@ -85,10 +147,10 @@ export default async function handler(req, res) {
             tournamentId: data.tournamentId || tournamentId,
             localDate: data.localDate || null,
             slotKey: data.slotKey === 'matinee' ? 'matinee' : 'nightly',
-            lifecycleState: data.lifecycleState || null,
+            lifecycleState: data.lifecycleState || tournamentRow.lifecycle_state,
             toughestQuestion: data.toughestQuestion || null,
-            fastestDraw: data.fastestDraw || null,
-            biggestUpset: data.biggestUpset || null,
+            fastestDraw: sanitizeFastestDraw(data.fastestDraw),
+            biggestUpset: sanitizeBiggestUpset(data.biggestUpset),
             doubleHeaderCount: Math.max(0, Number(data.doubleHeaderCount) || 0),
         });
     } catch (error) {

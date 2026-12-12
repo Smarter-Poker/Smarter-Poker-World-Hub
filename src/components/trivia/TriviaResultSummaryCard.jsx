@@ -171,6 +171,7 @@ export default function TriviaResultSummaryCard({
     cashedOut = false,
     dailyRank = null,
     beatPercentile = null,
+    dailyPercentile = null,
     children = null,
 }) {
     const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -344,20 +345,44 @@ export default function TriviaResultSummaryCard({
     }
 
     const showVerifiedPill = !settlementPending && Boolean(verifiedLabel) && !shownInTiles.has('status');
-    const dailyRankNum = dailyRank !== null && dailyRank !== undefined
-        && Number.isFinite(Number(dailyRank)) && Number(dailyRank) >= 1
-        ? Math.floor(Number(dailyRank))
+    const dpObj = dailyPercentile && typeof dailyPercentile === 'object' ? dailyPercentile : null;
+    const dpRankRaw = dpObj?.rank ?? dailyRank;
+    const dpTotalRaw = dpObj?.totalFinishers ?? dpObj?.totalPlayers ?? dpObj?.total ?? null;
+    const dpTopPctRaw = dpObj
+        ? (dpObj.topPct ?? dpObj.topPercentile ?? (Number.isFinite(Number(dpObj.beatPct ?? dpObj.beatPercentile)) ? Math.max(1, 100 - Math.round(Number(dpObj.beatPct ?? dpObj.beatPercentile))) : null))
+        : (typeof dailyPercentile === 'number' && Number.isFinite(dailyPercentile) ? dailyPercentile : null);
+    const dailyRankNum = dpRankRaw !== null && dpRankRaw !== undefined
+        && Number.isFinite(Number(dpRankRaw)) && Number(dpRankRaw) >= 1
+        ? Math.floor(Number(dpRankRaw))
+        : null;
+    const dailyTotalNum = dpTotalRaw !== null && dpTotalRaw !== undefined
+        && Number.isFinite(Number(dpTotalRaw)) && Number(dpTotalRaw) >= 1
+        ? Math.floor(Number(dpTotalRaw))
+        : null;
+    const topPctNum = dpTopPctRaw !== null && dpTopPctRaw !== undefined
+        && Number.isFinite(Number(dpTopPctRaw)) && Number(dpTopPctRaw) >= 1 && Number(dpTopPctRaw) <= 100
+        ? Math.round(Number(dpTopPctRaw))
         : null;
     const beatPctNum = beatPercentile !== null && beatPercentile !== undefined
         && Number.isFinite(Number(beatPercentile)) && Number(beatPercentile) >= 0 && Number(beatPercentile) <= 100
         ? Math.round(Number(beatPercentile))
         : null;
-    const dailyPercentileLabel = !settlementPending && (dailyRankNum !== null || beatPctNum !== null)
-        ? (dailyRankNum !== null && beatPctNum !== null
-            ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today \u2022 Beat ${beatPctNum}%`
-            : dailyRankNum !== null
-                ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today`
-                : `Beat ${beatPctNum}% Today`)
+    const dailyPercentileLabel = !settlementPending
+        ? (topPctNum !== null && dailyRankNum !== null && dailyTotalNum !== null
+            ? `Top ${topPctNum}% Today \u00b7 Rank #${formatTriviaDisplayNumber(dailyRankNum)} of ${formatTriviaDisplayNumber(dailyTotalNum)}`
+            : topPctNum !== null && dailyRankNum !== null
+                ? `Top ${topPctNum}% Today \u00b7 Rank #${formatTriviaDisplayNumber(dailyRankNum)}`
+                : topPctNum !== null
+                    ? `Top ${topPctNum}% Today`
+                    : dailyRankNum !== null && dailyTotalNum !== null
+                        ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} of ${formatTriviaDisplayNumber(dailyTotalNum)} Today`
+                        : dailyRankNum !== null && beatPctNum !== null
+                            ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today \u2022 Beat ${beatPctNum}%`
+                            : dailyRankNum !== null
+                                ? `Rank #${formatTriviaDisplayNumber(dailyRankNum)} Today`
+                                : beatPctNum !== null
+                                    ? `Beat ${beatPctNum}% Today`
+                                    : null)
         : null;
 
     return (

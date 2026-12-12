@@ -21,7 +21,9 @@ import ReportQuestionButton from './ReportQuestionButton';
 import { getAccessToken } from '../../lib/authUtils';
 import { triggerTriviaHaptic } from '../../lib/trivia/triviaHaptics';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
+import { recordSpacedReviewOutcome } from '../../lib/trivia/spacedRepetition.mjs';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
+import { isTriviaScreenShakeEnabled } from '../../hooks/useTriviaPreferenceRuntime';
 import usePhase9ReducedMotion from './phase9/usePhase9ReducedMotion';
 
 const GAME_DURATION = 30; // seconds
@@ -230,6 +232,23 @@ export default function TimeAttackGame({
                 pendingAnswerRef.current = null;
                 setVerdict(v);
                 triggerTriviaHaptic(v?.wasCorrect === true ? 'correct' : 'wrong');
+                if (v?.wasCorrect !== true && currentQuestion?.id) {
+                    if (accountId) {
+                        recordSpacedReviewOutcome(accountId, currentQuestion.id, false);
+                    }
+                    const srsToken = reportToken || getAccessToken();
+                    if (srsToken) {
+                        fetch('/api/trivia/study-srs', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${srsToken}`,
+                            },
+                            credentials: 'include',
+                            body: JSON.stringify({ action: 'seed_misses', questionIds: [currentQuestion.id] }),
+                        }).catch(() => {});
+                    }
+                }
                 resolveAnswer(v?.wasCorrect === true, answerTime);
             })
             .catch((err) => {
@@ -283,7 +302,7 @@ export default function TimeAttackGame({
                 setWrongCount(prev => prev + 1);
                 answersRef.current.push(false);
                 busEmit.decisionIncorrect(correctCount);
-                if (!reduceMotion) busEmit.screenShake('light');
+                if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
             }
 
             // The clock ran out while this answer was revealing — end now that
@@ -416,6 +435,41 @@ export default function TimeAttackGame({
                             />
                         ))}
                     </div>
+
+                    {isRevealing && verdict?.communitySplit && Number(verdict.communitySplit.totalAnswers) > 0 && (() => {
+                        const split = verdict.communitySplit;
+                        const totalAnswers = Number(split.totalAnswers) || 0;
+                        const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
+                        const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
+                        return (
+                            <div
+                                data-community-split="true"
+                                aria-label="Live Community Answer Split"
+                                style={{
+                                    marginTop: '8px',
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #243951',
+                                    background: '#040d18',
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '8px',
+                                    fontSize: '12px',
+                                }}
+                            >
+                                <strong className="tc-ink--cyan">
+                                    Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                </strong>
+                                {pcts.length > 0 ? (
+                                    <span className="tc-ink--silver">
+                                        {pcts.map((pct, idx) => `${String.fromCharCode(65 + idx)}: ${Math.max(0, Math.min(100, Math.round(Number(pct) || 0)))}%`).join(' · ')}
+                                    </span>
+                                ) : null}
+                            </div>
+                        );
+                    })()}
 
                     {/* Per-question report affordance. The page used to import
                         ReportQuestionButton and never render it; the

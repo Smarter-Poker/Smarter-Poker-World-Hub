@@ -17,12 +17,14 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 
 import SEOHead from '../../src/components/seo/SEOHead';
+import TriviaReadinessCard from '../../src/components/trivia/TriviaReadinessCard';
 
 const CACHE_KEY = 'sp-profile-username';
 
 function ProfileRedirectBody() {
     const router = useRouter();
     const [loading, setLoading] = useState(true);
+    const [authUserId, setAuthUserId] = useState(null);
 
     useEffect(() => {
         const redirectToProfile = async () => {
@@ -55,6 +57,7 @@ function ProfileRedirectBody() {
                     router.replace('/auth/login?redirect=/hub/profile');
                     return;
                 }
+                setAuthUserId(authUser.id || null);
 
                 // ── STEP 2: Check cached username (instant redirect) ──
                 try {
@@ -124,6 +127,9 @@ function ProfileRedirectBody() {
                     }}
                 />
                 <div style={{ opacity: 0.7, fontSize: 14 }}>Loading Your Profile...</div>
+                <div style={{ marginTop: 20, maxWidth: 520, width: '100%', textAlign: 'left', padding: '0 16px', boxSizing: 'border-box' }}>
+                    <TriviaReadinessCard signedIn={Boolean(authUserId)} />
+                </div>
                 <style>{`
                     @keyframes profilePulse {
                         0%, 100% { opacity: 1; transform: scale(1); }

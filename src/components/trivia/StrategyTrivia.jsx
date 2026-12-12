@@ -32,7 +32,8 @@ import {
 } from '../../../src/lib/trivia/triviaEngine';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import useTriviaKeyboardControls from '../../hooks/useTriviaKeyboardControls';
-import { isTriviaAutoAdvanceEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { isTriviaAutoAdvanceEnabled, isTriviaScreenShakeEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { recordSpacedReviewOutcome } from '../../lib/trivia/spacedRepetition.mjs';
 import { preloadTriviaDeckAhead } from '../../lib/trivia/preloadTriviaCards';
 import { getTrainingSpotForCategory } from '../../lib/trivia/trainingSpotMap.mjs';
 import { toTitleCase } from '../../../src/lib/trivia/titleCase';
@@ -287,8 +288,8 @@ export default function StrategyTrivia({ mode }) {
     const [questionOutcomes, setQuestionOutcomes] = useState([]);
     const [reviewDrawerOpen, setReviewDrawerOpen] = useState(false);
     const [shareCardOpen, setShareCardOpen] = useState(false);
-    const [reduceMotion] = useState(prefersReducedMotion);
-    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [reduceMotion, setReduceMotion] = useState(false);
+    const [muted, setMuted] = useState(false);
     const isMountedRef = useRef(true);
     const lockTimeoutRef = useRef(null);
     const lastHeartbeatTickRef = useRef(null);
@@ -301,7 +302,11 @@ export default function StrategyTrivia({ mode }) {
         }
     }, []);
 
-    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+    useEffect(() => {
+        setReduceMotion(prefersReducedMotion());
+        setMuted(triviaAudio.isMuted());
+        return triviaAudio.onMuteChange(setMuted);
+    }, []);
 
     useEffect(() => {
         if (gameState !== 'results') {
@@ -856,7 +861,24 @@ export default function StrategyTrivia({ mode }) {
                 triviaAudio.dramaticRevealWrong();
                 triggerTriviaHaptic('wrong');
                 busEmit.decisionIncorrect(correctCount);
-                busEmit.screenShake('light');
+                if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
+                if (userId && q?.id) {
+                    recordSpacedReviewOutcome(userId, q.id, false);
+                }
+                if (q?.id) {
+                    const srsToken = getAccessToken();
+                    if (srsToken) {
+                        fetch('/api/trivia/study-srs', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${srsToken}`,
+                            },
+                            credentials: 'include',
+                            body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
+                        }).catch(() => {});
+                    }
+                }
             }
         } catch (e) {
             console.warn('[StrategyTrivia] Answer grading failed:', e?.message || e);
@@ -1704,6 +1726,51 @@ export default function StrategyTrivia({ mode }) {
                                                     )}
                                                 </div>
                                             )}
+                                            {!wasVoided && verdict?.communitySplit && Number(verdict.communitySplit.totalAnswers) > 0 && (() => {
+                                                const split = verdict.communitySplit;
+                                                const totalAnswers = Number(split.totalAnswers) || 0;
+                                                const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
+                                                const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
+                                                return (
+                                                    <div
+                                                        data-community-split="true"
+                                                        aria-label="Live Community Answer Split"
+                                                        style={{
+                                                            marginTop: '10px',
+                                                            padding: '10px 12px',
+                                                            borderRadius: '8px',
+                                                            border: '1px solid #243951',
+                                                            background: '#040d18',
+                                                            display: 'flex',
+                                                            flexDirection: 'column',
+                                                            gap: '6px',
+                                                        }}
+                                                    >
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px' }}>
+                                                            <strong className="tc-ink--cyan">
+                                                                Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                                            </strong>
+                                                        </div>
+                                                        {pcts.length > 0 ? (
+                                                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>
+                                                                {pcts.map((pct, idx) => {
+                                                                    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                                                                    return (
+                                                                        <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px' }}>
+                                                                            <span className="tc-ink--silver" style={{ fontWeight: 700 }}>
+                                                                                {String.fromCharCode(65 + idx)}: {clamped}%
+                                                                            </span>
+                                                                            <div style={{ height: '5px', borderRadius: '999px', background: '#0e2236', overflow: 'hidden' }} aria-hidden="true">
+                                                                                <div style={{ width: `${Math.max(4, clamped)}%`, height: '100%', background: '#1981ec' }} />
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        ) : null}
+                                                    </div>
+                                                );
+                                            })()}
                                             <div className="trivia-coaching-actions" data-train-similar-spot={!wasCorrect ? 'true' : undefined}>
                                                 {!wasCorrect && (() => {
                                                     const trainingSpot = getTrainingSpotForCategory(currentQuestion.category);
@@ -1814,11 +1881,12 @@ export default function StrategyTrivia({ mode }) {
                                     </button>
                                     {hasMissedQuestions ? (
                                         <Link
-                                            href="/hub/trivia/study"
+                                            href="/hub/trivia/study?filter=due"
                                             className="tc-word tc-ink--blue"
                                             data-strategy-study-misses="true"
+                                            data-drill-todays-misses="true"
                                         >
-                                            Study Your Misses
+                                            Drill Today's Misses
                                         </Link>
                                     ) : null}
                                 </TriviaResultSummaryCard>

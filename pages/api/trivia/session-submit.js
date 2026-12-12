@@ -72,6 +72,7 @@ import {
     expectedSoloTransactionReceipts,
     verifySoloTransactionReceipts,
 } from '../../../src/lib/trivia/settlementReceiptPolicy.mjs';
+import { fetchDailyPercentileForUser } from '../../../src/lib/trivia/dailyLeaderboardHelper.mjs';
 
 async function readSoloSettlementReceipt(sb, userId, sessionId, result) {
     const { data: settledSession, error: sessionError } = await sb
@@ -380,6 +381,9 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
         console.warn('[trivia session-submit] immutable high-score projection invalid:', normalizedProjection.error);
         return res.status(502).json({ success: false, error: normalizedProjection.error });
     }
+    const dailyPercentile = session.mode === 'daily'
+        ? await fetchDailyPercentileForUser(sb, userId, getTodayCST())
+        : null;
     res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     return res.status(200).json({
         ...projected.response,
@@ -390,6 +394,7 @@ async function respondWithStoredLegacySettlement(res, sb, userId, session) {
         ...(normalizedProjection.projection
             ? { highScoreProjection: normalizedProjection.projection }
             : {}),
+        ...(dailyPercentile ? { dailyPercentile } : {}),
     });
 }
 
@@ -542,12 +547,16 @@ async function submitV3(req, res, sb, userId, session) {
         console.warn('[trivia session-submit] settlement receipt unavailable:', evidence.error);
         return res.status(502).json({ success: false, error: evidence.error });
     }
+    const dailyPercentile = session.mode === 'daily'
+        ? await fetchDailyPercentileForUser(sb, userId, playDate)
+        : null;
     return res.status(200).json({
         ...response,
         receipt: evidence.receipt,
         ...(normalizedProjection.projection
             ? { highScoreProjection: normalizedProjection.projection }
             : {}),
+        ...(dailyPercentile ? { dailyPercentile } : {}),
     });
 }
 
@@ -1008,6 +1017,9 @@ export default async function handler(req, res) {
             console.warn('[trivia session-submit] atomic high-score projection invalid:', normalizedProjection.error);
             return res.status(502).json({ success: false, error: normalizedProjection.error });
         }
+        const dailyPercentile = mode === 'daily'
+            ? await fetchDailyPercentileForUser(sb, userId, playDate)
+            : null;
         const completeResponse = {
             ...response,
             ...(mode === 'survival'
@@ -1017,6 +1029,7 @@ export default async function handler(req, res) {
             ...(normalizedProjection.projection
                 ? { highScoreProjection: normalizedProjection.projection }
                 : {}),
+            ...(dailyPercentile ? { dailyPercentile } : {}),
         };
         res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
         return res.status(200).json(completeResponse);

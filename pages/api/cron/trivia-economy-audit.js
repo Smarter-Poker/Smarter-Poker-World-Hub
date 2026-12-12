@@ -6,6 +6,7 @@ import { serviceClient } from '../trivia/tournament-lifecycle';
 export const config = { maxDuration: 60 };
 
 async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     if (req.method !== 'GET' && req.method !== 'POST') {
         res.setHeader('Allow', 'GET, POST');
         return res.status(405).json({ success: false, error: 'Method not allowed' });

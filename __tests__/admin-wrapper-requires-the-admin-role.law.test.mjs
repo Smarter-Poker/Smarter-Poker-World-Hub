@@ -124,6 +124,10 @@ const HANDLER_AUTHORISED = Object.freeze({
     why: 'platform admin or trivia operator',
     check: /await requireTriviaOperator\(req, res, client\)/,
   },
+  'pages/api/admin/trivia-telemetry.js': {
+    why: 'platform admin, trivia operator or the machine secret',
+    check: /await requireTriviaAdminOperator\(req, res, client\)/,
+  },
 });
 
 // emergency-cleanup: retired to a 410 tombstone on 2026-12-10 (lane WH-D5).

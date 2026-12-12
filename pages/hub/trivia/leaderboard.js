@@ -20,7 +20,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { formatTriviaDisplayNumber } from '../../../src/lib/trivia/formatTriviaDisplayNumber';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
-import { eloTierInk } from '../../../src/lib/trivia/integrityAndElo.mjs';
+import { ELO_TIER_THRESHOLDS, eloTierInk } from '../../../src/lib/trivia/integrityAndElo.mjs';
 import {
     TRIVIA_PERIOD_FILTERS,
     TRIVIA_SCORE_MODES,
@@ -32,8 +32,8 @@ import {
 } from '../../../src/lib/trivia/progressAccount.mjs';
 
 const PAGE_SIZE = 20;
-const SCORE_PAGE_SIZE = 1000;
-const SCORE_PAGE_LIMIT = 20;
+const SOLO_API_LIMIT = 100;
+const SOLO_FALLBACK_LIMIT = 200;
 const SOLO_BOARD = 'solo';
 const TOURNAMENT_BOARD = 'tournament';
 const SEASON_BOARD = 'nightly_season';
@@ -83,33 +83,211 @@ function rankTier(rank) {
     return 'ranked';
 }
 
-async function fetchComparableScores(mode, period, today) {
-    const rows = [];
-    let partial = false;
-    for (let page = 0; page < SCORE_PAGE_LIMIT; page += 1) {
-        const from = page * SCORE_PAGE_SIZE;
-        let query = supabase
-            .from('trivia_scores')
-            .select('id, user_id, username, mode, score, correct_count, total_questions, play_date, server_verified')
-            .eq('server_verified', true)
-            .eq('mode', mode)
-            .order('score', { ascending: false })
-            .order('id', { ascending: true })
-            .range(from, from + SCORE_PAGE_SIZE - 1);
-        const periodStart = triviaPeriodStart(period, today);
-        if (periodStart) query = query.gte('play_date', periodStart);
-        const { data, error } = await query;
-        if (error) {
-            if (page === 0) throw error;
-            partial = true;
-            break;
+function normalizeSoloApiEntry(entry, index) {
+    const userId = entry?.userId ?? entry?.user_id ?? null;
+    const displayName = entry?.displayName || entry?.username || (userId ? `Player ${String(userId).slice(0, 6)}` : 'Anonymous Player');
+    const totalQuestions = Math.max(0, Number(entry?.totalQuestions ?? entry?.total_questions) || 0);
+    const correctCount = Math.max(0, Number(entry?.correctCount ?? entry?.correct_count) || 0);
+    const rawAccuracy = entry?.accuracy ?? entry?.accuracyPct ?? entry?.accuracy_pct;
+    const accuracy = rawAccuracy !== undefined && rawAccuracy !== null && Number.isFinite(Number(rawAccuracy))
+        ? Math.round(Number(rawAccuracy))
+        : (totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : null);
+    const rawRank = Number(entry?.rank);
+    return {
+        ...entry,
+        id: entry?.id || `${userId || displayName}-${index}`,
+        identity: entry?.identity || userId || `name:${displayName}`,
+        user_id: userId,
+        userId,
+        displayName,
+        username: entry?.username || displayName,
+        score: Number(entry?.score) || 0,
+        accuracy,
+        rank: Number.isFinite(rawRank) && rawRank > 0 ? rawRank : index + 1,
+        play_date: entry?.playDate ?? entry?.play_date ?? null,
+    };
+}
+
+function resolveSoloNextTier(viewerRank, viewerScore, rows) {
+    if (!Number.isFinite(viewerRank) || viewerRank <= 1) return { pointsToNext: null, nextTierLabel: null };
+    const list = Array.isArray(rows) ? rows : [];
+    const above = list.find((row) => Number(row.rank) === viewerRank - 1)
+        || [...list].reverse().find((row) => Number(row.rank) < viewerRank && Number(row.score) > viewerScore)
+        || (list.length > 0 && viewerRank > Number(list[list.length - 1].rank) ? list[list.length - 1] : null);
+    if (!above) return { pointsToNext: null, nextTierLabel: null };
+    const delta = Math.max(1, Math.ceil(Number(above.score) - viewerScore));
+    const targetRank = Number(above.rank);
+    const tierLabel = targetRank <= 3
+        ? `Top ${targetRank}`
+        : targetRank <= 10
+            ? 'Top 10'
+            : targetRank <= 20
+                ? 'Top 20'
+                : targetRank <= 100
+                    ? 'Top 100'
+                    : rankLabel(targetRank);
+    return { pointsToNext: delta, nextTierLabel: tierLabel };
+}
+
+function normalizeSoloViewer(rawViewer, rows, currentUserId) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (rawViewer && typeof rawViewer === 'object') {
+        const rank = Number(rawViewer.rank);
+        const score = Number(rawViewer.score);
+        if (Number.isFinite(rank) && rank > 0) {
+            const safeScore = Number.isFinite(score) ? score : 0;
+            const rawAccuracy = rawViewer.accuracy ?? rawViewer.accuracyPct ?? rawViewer.accuracy_pct;
+            const totalQuestions = Math.max(0, Number(rawViewer.totalQuestions ?? rawViewer.total_questions) || 0);
+            const correctCount = Math.max(0, Number(rawViewer.correctCount ?? rawViewer.correct_count) || 0);
+            const accuracy = rawAccuracy !== undefined && rawAccuracy !== null && Number.isFinite(Number(rawAccuracy))
+                ? Math.round(Number(rawAccuracy))
+                : (totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : null);
+            const apiPoints = Number(
+                rawViewer.pointsToNextTier
+                ?? rawViewer.pointsToNext
+                ?? rawViewer.pointsToNextRank
+                ?? rawViewer.deltaToNext
+                ?? NaN,
+            );
+            const computed = resolveSoloNextTier(rank, safeScore, list);
+            return {
+                user_id: rawViewer.userId ?? rawViewer.user_id ?? currentUserId,
+                displayName: rawViewer.displayName || rawViewer.username || 'You',
+                rank,
+                score: safeScore,
+                accuracy,
+                pointsToNext: Number.isFinite(apiPoints) && apiPoints > 0 ? Math.ceil(apiPoints) : computed.pointsToNext,
+                nextTierLabel: rawViewer.nextTierLabel || rawViewer.nextTier || computed.nextTierLabel,
+            };
         }
-        if (!data?.length) break;
-        rows.push(...data);
-        if (data.length < SCORE_PAGE_SIZE) break;
-        if (page === SCORE_PAGE_LIMIT - 1) partial = true;
     }
-    return { rows, partial };
+    if (currentUserId) {
+        const found = list.find((entry) => (entry.user_id || entry.userId) === currentUserId);
+        if (found) {
+            const computed = resolveSoloNextTier(found.rank, found.score, list);
+            return {
+                user_id: currentUserId,
+                displayName: found.displayName,
+                rank: found.rank,
+                score: found.score,
+                accuracy: found.accuracy,
+                pointsToNext: computed.pointsToNext,
+                nextTierLabel: computed.nextTierLabel,
+            };
+        }
+    }
+    return null;
+}
+
+function resolveNextEloTier(elo) {
+    const rating = Number(elo);
+    if (!Number.isFinite(rating)) return null;
+    const ascending = [...ELO_TIER_THRESHOLDS].sort((a, b) => a.minElo - b.minElo);
+    const nextTier = ascending.find((tier) => tier.minElo > rating);
+    if (!nextTier) return null;
+    return {
+        tier: nextTier.tier,
+        pointsNeeded: Math.max(1, Math.ceil(nextTier.minElo - rating)),
+    };
+}
+
+async function fetchLeaderboardApiJson(url, signedIn) {
+    const response = signedIn
+        ? await authedFetch(url)
+        : await fetch(url, { credentials: 'include', cache: 'no-store' });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || body.success === false) {
+        const error = new Error(body?.error || `request_failed_${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    return body;
+}
+
+function extractApiLeaderboardRows(payload) {
+    const rawList = Array.isArray(payload?.items)
+        ? payload.items
+        : Array.isArray(payload?.leaderboard)
+            ? payload.leaderboard
+            : Array.isArray(payload?.entries)
+                ? payload.entries
+                : Array.isArray(payload?.rows)
+                    ? payload.rows
+                    : null;
+    if (!rawList) return null;
+    return rawList.map((entry, idx) => normalizeSoloApiEntry(entry, idx));
+}
+
+async function fetchComparableScores(mode, period, today, { signedIn = false, currentUserId = null } = {}) {
+    const isTodayDaily = mode === 'daily' && period === 'today';
+
+    if (isTodayDaily) {
+        try {
+            const dailyPayload = await fetchLeaderboardApiJson('/api/trivia/daily-leaderboard', signedIn);
+            const dailyRows = extractApiLeaderboardRows(dailyPayload);
+            if (dailyRows) {
+                const viewer = normalizeSoloViewer(dailyPayload.viewer || dailyPayload.myRankEntry || null, dailyRows, currentUserId);
+                return {
+                    rows: dailyRows,
+                    viewer,
+                    total: Math.max(
+                        dailyRows.length,
+                        Number(dailyPayload.totalFinishers ?? dailyPayload.totalPlayers ?? dailyPayload.total ?? dailyPayload.totalEntrants ?? dailyRows.length) || 0,
+                    ),
+                    partial: false,
+                    dailyDate: dailyPayload.date || dailyPayload.playDate || today,
+                    source: 'daily_api',
+                };
+            }
+        } catch {
+            // Fall through to unified /api/trivia/leaderboard endpoint.
+        }
+    }
+
+    try {
+        const apiUrl = `/api/trivia/leaderboard?mode=${encodeURIComponent(mode)}&period=${encodeURIComponent(period)}&limit=${SOLO_API_LIMIT}`;
+        const payload = await fetchLeaderboardApiJson(apiUrl, signedIn);
+        const apiRows = extractApiLeaderboardRows(payload);
+        if (apiRows) {
+            const viewer = normalizeSoloViewer(payload.viewer || payload.myRankEntry || null, apiRows, currentUserId);
+            return {
+                rows: apiRows,
+                viewer,
+                total: Math.max(
+                    apiRows.length,
+                    Number(payload.totalPlayers ?? payload.total ?? payload.totalEntrants ?? apiRows.length) || 0,
+                ),
+                partial: false,
+                dailyDate: isTodayDaily ? (payload.date || today) : null,
+                source: 'leaderboard_api',
+            };
+        }
+    } catch {
+        // Graceful single-page bounded fallback when API is temporarily unavailable.
+    }
+
+    let query = supabase
+        .from('trivia_scores')
+        .select('id, user_id, username, mode, score, correct_count, total_questions, play_date, server_verified')
+        .eq('server_verified', true)
+        .eq('mode', mode)
+        .order('score', { ascending: false })
+        .order('id', { ascending: true })
+        .range(0, SOLO_FALLBACK_LIMIT - 1);
+    const periodStart = triviaPeriodStart(period, today);
+    if (periodStart) query = query.gte('play_date', periodStart);
+    const { data, error } = await query;
+    if (error) throw error;
+    const filtered = filterTriviaScores(data || [], { mode, period, today });
+    const ranked = rankComparableTriviaScores(filtered);
+    return {
+        rows: ranked,
+        viewer: normalizeSoloViewer(null, ranked, currentUserId),
+        total: ranked.length,
+        partial: (data?.length || 0) >= SOLO_FALLBACK_LIMIT,
+        dailyDate: isTodayDaily ? today : null,
+        source: 'fallback',
+    };
 }
 
 async function readJson(response) {
@@ -160,7 +338,7 @@ function tournamentPayoutLabel(entry, settled) {
     return `${formatTriviaDisplayNumber(Math.max(0, Number(entry.payout)))} Diamonds`;
 }
 
-function SoloRankDock({ currentUserId, ranked, partial, onSignIn }) {
+function SoloRankDock({ currentUserId, ranked, viewer, partial, onSignIn }) {
     if (!currentUserId) {
         return (
             <aside className="trivia-progress-rank-dock" aria-labelledby="trivia-your-rank">
@@ -170,7 +348,7 @@ function SoloRankDock({ currentUserId, ranked, partial, onSignIn }) {
             </aside>
         );
     }
-    const player = ranked.find((entry) => entry.user_id === currentUserId);
+    const player = viewer || ranked.find((entry) => (entry.user_id || entry.userId) === currentUserId);
     return (
         <aside className="trivia-progress-rank-dock" aria-labelledby="trivia-your-rank">
             <h2 id="trivia-your-rank" className="trivia-progress-heading">Your Rank</h2>
@@ -178,11 +356,91 @@ function SoloRankDock({ currentUserId, ranked, partial, onSignIn }) {
                 <ul className="tc-rows" aria-label="Your Comparable Rank">
                     <li className="tc-row"><span className="tc-row__label">Rank</span><span className="tc-row__value tc-ink--blue">{rankLabel(player.rank)}</span></li>
                     <li className="tc-row"><span className="tc-row__label">Score</span><span className="tc-row__value">{formatTriviaDisplayNumber(player.score)}</span></li>
-                    <li className="tc-row"><span className="tc-row__label">Accuracy</span><span className="tc-row__value">{player.accuracy === null ? 'Not Available' : `${player.accuracy}%`}</span></li>
+                    <li className="tc-row"><span className="tc-row__label">Accuracy</span><span className="tc-row__value">{player.accuracy === null || player.accuracy === undefined ? 'Not Available' : `${player.accuracy}%`}</span></li>
+                    {player.pointsToNext ? (
+                        <li className="tc-row"><span className="tc-row__label">Next Tier</span><span className="tc-row__value tc-ink--green">{`+${formatTriviaDisplayNumber(player.pointsToNext)} Pts${player.nextTierLabel ? ` To ${player.nextTierLabel}` : ''}`}</span></li>
+                    ) : null}
                 </ul>
             ) : (
                 <p>{partial ? 'Your Rank Is Outside The Current Verified Read Window.' : 'No Verified Score In This Board Yet.'}</p>
             )}
+        </aside>
+    );
+}
+
+function StickyYourRankBar({ validBoard, currentUserId, pageRows, soloViewer, pvpViewer, seasonMeta, seasonRows }) {
+    if (!currentUserId) return null;
+
+    let rank = null;
+    let primaryMetric = '';
+    let nextTierHint = '';
+
+    if (validBoard === SOLO_BOARD && soloViewer?.rank) {
+        const visibleOnPage = pageRows.some((entry) => (entry.user_id || entry.userId) === currentUserId);
+        if (visibleOnPage) return null;
+        rank = soloViewer.rank;
+        primaryMetric = `${formatTriviaDisplayNumber(soloViewer.score)} Pts`;
+        nextTierHint = soloViewer.pointsToNext
+            ? `+${formatTriviaDisplayNumber(soloViewer.pointsToNext)} Pts To ${soloViewer.nextTierLabel || 'Next Tier'}`
+            : (rank === 1 ? 'Leading The Board' : 'Verified Rank');
+    } else if (validBoard === PVP_ELO_BOARD && pvpViewer?.elo !== undefined && pvpViewer?.elo !== null) {
+        const visibleOnPage = pageRows.some((entry) => entry.userId === currentUserId);
+        if (visibleOnPage) return null;
+        const viewerRankNum = Number(pvpViewer.rank);
+        rank = Number.isFinite(viewerRankNum) && viewerRankNum > 0 ? viewerRankNum : null;
+        primaryMetric = `${formatExactElo(pvpViewer.elo)} Elo (${pvpViewer.tier || 'Bronze'})`;
+        const nextElo = resolveNextEloTier(pvpViewer.elo);
+        nextTierHint = nextElo ? `+${formatExactElo(nextElo.pointsNeeded)} Elo To ${nextElo.tier}` : 'Top Tier Achieved';
+    } else if (validBoard === SEASON_BOARD && seasonMeta?.viewerRank) {
+        const visibleOnPage = pageRows.some((entry) => entry.participantId === currentUserId);
+        if (visibleOnPage) return null;
+        rank = Number(seasonMeta.viewerRank);
+        const cutoff = Number(seasonMeta.qualifierCutoff) || 20;
+        const viewerRow = Array.isArray(seasonRows) ? seasonRows.find((r) => r.participantId === currentUserId) : null;
+        const cutoffRow = Array.isArray(seasonRows) ? seasonRows[cutoff - 1] : null;
+        primaryMetric = viewerRow ? `${formatTriviaDisplayNumber(viewerRow.points)} Season Pts` : `Monthly Season`;
+        if (seasonMeta.viewerQualified) {
+            nextTierHint = `Top ${cutoff} Qualified`;
+        } else if (viewerRow && cutoffRow && Number(cutoffRow.points) > Number(viewerRow.points)) {
+            nextTierHint = `+${formatTriviaDisplayNumber(Math.ceil(Number(cutoffRow.points) - Number(viewerRow.points)))} Pts To Top ${cutoff}`;
+        } else {
+            nextTierHint = `Chase Top ${cutoff}`;
+        }
+    } else {
+        return null;
+    }
+
+    return (
+        <aside
+            data-sticky-your-rank="true"
+            aria-label="Your Rank Summary"
+            style={{
+                position: 'sticky',
+                bottom: 12,
+                zIndex: 20,
+                marginTop: 14,
+                padding: '12px 16px',
+                borderRadius: 10,
+                background: 'rgba(10, 24, 41, 0.96)',
+                border: '1px solid #86daff',
+                boxShadow: '0 10px 28px rgba(0, 0, 0, 0.55)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+            }}
+        >
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#86daff', letterSpacing: '0.04em' }}>YOUR RANK</span>
+                <strong style={{ fontSize: 16, color: '#f2f7ff', fontVariantNumeric: 'tabular-nums' }}>
+                    {rank ? rankLabel(rank) : 'Ranked'}
+                </strong>
+                <span style={{ fontSize: 13, color: '#bdd0e2', fontVariantNumeric: 'tabular-nums' }}>{primaryMetric}</span>
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#4ade80', fontVariantNumeric: 'tabular-nums' }}>
+                {nextTierHint}
+            </span>
         </aside>
     );
 }
@@ -266,6 +524,9 @@ export default function TriviaLeaderboard() {
     const [page, setPage] = useState(1);
     const [rows, setRows] = useState([]);
     const [doubleHeaderNames, setDoubleHeaderNames] = useState(() => new Set());
+    const [soloViewer, setSoloViewer] = useState(null);
+    const [soloTotal, setSoloTotal] = useState(0);
+    const [dailyBoardDate, setDailyBoardDate] = useState(null);
     const [pvpViewer, setPvpViewer] = useState(null);
     const [seasonMeta, setSeasonMeta] = useState(null);
     const [tournament, setTournament] = useState(null);
@@ -309,14 +570,15 @@ export default function TriviaLeaderboard() {
 
         async function loadSolo() {
             const today = getTodayCST();
-            const result = await fetchComparableScores(validMode, validPeriod, today);
-            if (cancelled) return;
-            const filtered = filterTriviaScores(result.rows, {
-                mode: validMode,
-                period: validPeriod,
-                today,
+            const result = await fetchComparableScores(validMode, validPeriod, today, {
+                signedIn: Boolean(currentUserId),
+                currentUserId,
             });
-            setRows(rankComparableTriviaScores(filtered));
+            if (cancelled) return;
+            setRows(result.rows);
+            setSoloViewer(result.viewer || null);
+            setSoloTotal(Math.max(result.rows.length, Number(result.total) || 0));
+            setDailyBoardDate(result.dailyDate || null);
             setPvpViewer(null);
             setPartial(result.partial);
             setTournament(null);
@@ -402,6 +664,9 @@ export default function TriviaLeaderboard() {
             const payload = await readJson(response);
             if (cancelled) return;
             setRows(Array.isArray(payload.leaderboard) ? payload.leaderboard : []);
+            setSoloViewer(null);
+            setSoloTotal(0);
+            setDailyBoardDate(null);
             setPvpViewer(payload.viewer || null);
             setTournament(null);
             setTournamentSettled(false);
@@ -429,6 +694,9 @@ export default function TriviaLeaderboard() {
                     : rawItems;
             setRows(filteredItems);
             setDoubleHeaderNames(new Set());
+            setSoloViewer(null);
+            setSoloTotal(0);
+            setDailyBoardDate(null);
             setPvpViewer(null);
             setSeasonMeta({
                 month: payload.month || null,
@@ -515,7 +783,12 @@ export default function TriviaLeaderboard() {
     const tournamentPageCount = Math.max(1, Math.ceil(tournamentTotal / PAGE_SIZE));
     const pageRows = validBoard === TOURNAMENT_BOARD ? rows : soloPage.items;
     const pageCount = validBoard === TOURNAMENT_BOARD ? tournamentPageCount : soloPage.pageCount;
-    const total = validBoard === TOURNAMENT_BOARD ? tournamentTotal : soloPage.total;
+    const total = validBoard === TOURNAMENT_BOARD
+        ? tournamentTotal
+        : validBoard === SOLO_BOARD
+            ? Math.max(soloTotal, soloPage.total)
+            : soloPage.total;
+    const isTodaysDailyActive = validBoard === SOLO_BOARD && validMode === 'daily' && validPeriod === 'today';
     const stale = !loadError && (!online || (validBoard === SOLO_BOARD && connectionState === 'stale'));
     const periodLabel = TRIVIA_PERIOD_FILTERS.find((option) => option.id === validPeriod)?.label || 'All Time';
 
@@ -591,6 +864,19 @@ export default function TriviaLeaderboard() {
                                             <fieldset className="trivia-progress-filter trivia-progress-filter--period">
                                                 <legend className="tc-label">Ranking Period</legend>
                                                 <div className="trivia-progress-filter__options">
+                                                    <button
+                                                        type="button"
+                                                        className="tc-word trivia-progress-filter__option"
+                                                        data-todays-daily-filter="true"
+                                                        aria-pressed={isTodaysDailyActive}
+                                                        onClick={() => {
+                                                            setBoard(SOLO_BOARD);
+                                                            setMode('daily');
+                                                            setPeriod('today');
+                                                        }}
+                                                    >
+                                                        {"Today's Daily"}
+                                                    </button>
                                                     {TRIVIA_PERIOD_FILTERS.map((option) => <button type="button" className="tc-word trivia-progress-filter__option" key={option.id} aria-pressed={validPeriod === option.id} onClick={() => setPeriod(option.id)}>{option.label}</button>)}
                                                 </div>
                                             </fieldset>
@@ -632,13 +918,33 @@ export default function TriviaLeaderboard() {
 
                                     {stale ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>{online ? 'Live Updates Paused. The Last Verified Board Remains Visible.' : 'Offline. The Last Verified Board Remains Visible.'}</p></section> : null}
                                     {partial ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>Partial Board: Some Verified Runs Are Outside The Current Read Window.</p></section> : null}
+                                    {isTodaysDailyActive ? (
+                                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                                            <span
+                                                data-todays-daily-badge="true"
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    padding: '4px 10px',
+                                                    borderRadius: 999,
+                                                    border: '1px solid #4ade80',
+                                                    background: 'rgba(74, 222, 128, 0.14)',
+                                                    color: '#4ade80',
+                                                    fontSize: 12,
+                                                    fontWeight: 700,
+                                                }}
+                                            >
+                                                {`Today's Daily Live${dailyBoardDate ? ` · ${dailyBoardDate} CT` : ''}`}
+                                            </span>
+                                        </div>
+                                    ) : null}
                                     {validBoard === SOLO_BOARD ? <p className="trivia-progress-intro">One Best Verified {triviaModeLabel(validMode)} Run Per Entrant. Equal Scores Share A Rank, And The Next Rank Skips.</p> : null}
                                     {validBoard === PVP_ELO_BOARD ? <p className="trivia-progress-intro">Ranked Head To Head Elo Ratings For Humans And House Players. Tiers Span Bronze Through Master Based On Settled Match Results.</p> : null}
                                     {validBoard === SEASON_BOARD ? <p className="trivia-progress-intro">Monthly Nightly Championship Standings. Top {formatTriviaDisplayNumber(seasonMeta?.qualifierCutoff || 20)} Qualify For The End-Of-Month Finale And Permanent Season Badges.</p> : null}
                                     {validBoard === TOURNAMENT_BOARD && tournament ? <p className="trivia-progress-intro">{nightlyDisplayName(tournament.name)} · {formatEventDate(tournament)} · {validScope === 'human' ? 'Humans Only' : 'All Players'}</p> : null}
 
                                     <div className="trivia-progress-leaderboard-grid">
-                                        {validBoard === SOLO_BOARD ? <SoloRankDock currentUserId={currentUserId} ranked={rows} partial={partial} onSignIn={handleSignIn} /> : null}
+                                        {validBoard === SOLO_BOARD ? <SoloRankDock currentUserId={currentUserId} ranked={rows} viewer={soloViewer} partial={partial} onSignIn={handleSignIn} /> : null}
                                         {validBoard === PVP_ELO_BOARD ? <PvpEloRankDock currentUserId={currentUserId} viewerRating={pvpViewer} onSignIn={handleSignIn} /> : null}
                                         {validBoard === SEASON_BOARD ? <SeasonRankDock currentUserId={currentUserId} seasonMeta={seasonMeta} onSignIn={handleSignIn} /> : null}
                                         <section className="trivia-progress-board" aria-labelledby="trivia-board-heading">
@@ -747,6 +1053,15 @@ export default function TriviaLeaderboard() {
                                                         )}
                                                     </div>
                                                     <Pager page={validBoard === TOURNAMENT_BOARD ? page : soloPage.page} pageCount={pageCount} total={total} label={validBoard === SOLO_BOARD ? 'Verified Ranking Pages' : validBoard === PVP_ELO_BOARD ? 'PvP Elo Ranking Pages' : validBoard === SEASON_BOARD ? 'Nightly Season Ranking Pages' : 'Official Result Pages'} onPage={setPage} />
+                                                    <StickyYourRankBar
+                                                        validBoard={validBoard}
+                                                        currentUserId={currentUserId}
+                                                        pageRows={pageRows}
+                                                        soloViewer={soloViewer}
+                                                        pvpViewer={pvpViewer}
+                                                        seasonMeta={seasonMeta}
+                                                        seasonRows={rows}
+                                                    />
                                                 </>
                                             )}
                                         </section>

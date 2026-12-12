@@ -1,0 +1,286 @@
+/**
+ * POST /api/trivia/study-leak-drill
+ *
+ * Zero-reward targeted 10-question leak drill generator.
+ * Combines the authenticated player's due Leitner SRS cards (Boxes 1-4 from
+ * `trivia_user_study_srs`) with verified serving questions from their weakest
+ * 1-2 categories in `trivia_category_mastery` (or an explicit category override).
+ *
+ * Security invariants:
+ * - Authenticated user required via getServerUserWithFallback.
+ * - Strict service-role key (HTTP 503 if missing; NEVER anon fallback).
+ * - `Cache-Control: private, no-store, max-age=0`.
+ * - Serves ONLY verified questions (`trivia_eligible_questions_serving_v1` +
+ *   `audit_verified = true`). Zero diamonds awarded; pure Study practice.
+ */
+
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { serviceRoleKeyOrNull, SERVICE_ROLE_KEY_MISSING } from '../../../src/lib/server/serviceRoleKey.js';
+import { ELIGIBLE_SERVING_SOURCE } from '../../../src/lib/trivia/phase3Engine.mjs';
+import {
+    getTrainingSpotForCategory,
+    TRIVIA_STUDY_CATEGORIES,
+} from '../../../src/lib/trivia/trainingSpotMap.mjs';
+
+const VALID_CATEGORIES = new Set(TRIVIA_STUDY_CATEGORIES);
+const DEFAULT_DRILL_COUNT = 10;
+const MAX_DRILL_COUNT = 15;
+const FALLBACK_TARGET_CATEGORIES = ['gto_scenarios', 'icm_chip_ev'];
+
+let cachedServiceClient = null;
+function getServiceClient() {
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = serviceRoleKeyOrNull('api/trivia/study-leak-drill');
+    if (!url || !key) return null;
+    if (!cachedServiceClient) {
+        cachedServiceClient = createClient(url, key, {
+            auth: { persistSession: false, autoRefreshToken: false },
+        });
+    }
+    return cachedServiceClient;
+}
+
+function shuffleArray(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+    }
+    return copy;
+}
+
+function pickWeakestCategories(masteryRows) {
+    const ranked = (Array.isArray(masteryRows) ? masteryRows : [])
+        .filter((row) => VALID_CATEGORIES.has(row?.category) && Number(row?.total_answered) > 0)
+        .map((row) => {
+            const total = Math.max(1, Number(row.total_answered) || 1);
+            const correct = Math.max(0, Number(row.correct_count) || 0);
+            return {
+                category: row.category,
+                accuracy: correct / total,
+                total,
+            };
+        })
+        .sort((left, right) => (
+            (left.accuracy - right.accuracy)
+            || (right.total - left.total)
+            || left.category.localeCompare(right.category)
+        ));
+
+    if (ranked.length === 0) return [...FALLBACK_TARGET_CATEGORIES];
+    return ranked.slice(0, 2).map((entry) => entry.category);
+}
+
+function buildDrillTitle(targetCategories) {
+    const labels = targetCategories
+        .map((cat) => getTrainingSpotForCategory(cat).categoryLabel)
+        .filter(Boolean);
+    if (labels.length === 0) return 'Targeted Poker Leak Drill';
+    if (labels.length === 1) return `Targeted Leak Drill: ${labels[0]}`;
+    return `Targeted Leak Drill: ${labels[0]} & ${labels[1]}`;
+}
+
+export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.setHeader('Allow', 'POST');
+
+    if (req.method !== 'POST') {
+        return res.status(405).json({ ok: false, success: false, error: 'method_not_allowed' });
+    }
+
+    if (!applyRateLimit(req, res, { ...LIMITS.write, scope: 'trivia-study-leak-drill' })) {
+        return undefined;
+    }
+
+    const sb = getServiceClient();
+    if (!sb) {
+        res.setHeader('Retry-After', '60');
+        return res.status(503).json({
+            ok: false,
+            success: false,
+            error: 'server_configuration_unavailable',
+            code: SERVICE_ROLE_KEY_MISSING,
+        });
+    }
+
+    let userId = null;
+    try {
+        const { user, error: authErr } = await getServerUserWithFallback(req, sb);
+        if (authErr || !user?.id) {
+            return res.status(401).json({ ok: false, success: false, error: 'authentication_required' });
+        }
+        userId = user.id;
+
+        const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+        const rawCategory = typeof body.category === 'string' ? body.category.trim() : '';
+        let categoryOverride = null;
+        if (rawCategory && rawCategory !== 'all') {
+            if (!VALID_CATEGORIES.has(rawCategory)) {
+                return res.status(400).json({ ok: false, success: false, error: 'invalid_category' });
+            }
+            categoryOverride = rawCategory;
+        }
+
+        const rawCount = Number.parseInt(String(body.count ?? DEFAULT_DRILL_COUNT), 10);
+        const targetCount = Number.isFinite(rawCount)
+            ? Math.min(MAX_DRILL_COUNT, Math.max(1, rawCount))
+            : DEFAULT_DRILL_COUNT;
+
+        const nowIso = new Date().toISOString();
+        const [srsRes, masteryRes] = await Promise.all([
+            sb
+                .from('trivia_user_study_srs')
+                .select('question_id, box, due_at')
+                .eq('user_id', userId)
+                .lt('box', 5)
+                .lte('due_at', nowIso)
+                .order('due_at', { ascending: true })
+                .limit(20),
+            categoryOverride
+                ? Promise.resolve({ data: [], error: null })
+                : sb
+                    .from('trivia_category_mastery')
+                    .select('category, total_answered, correct_count, mastery_level')
+                    .eq('user_id', userId),
+        ]);
+
+        const targetCategories = categoryOverride
+            ? [categoryOverride]
+            : pickWeakestCategories(masteryRes.error ? [] : masteryRes.data);
+
+        const srsIds = Array.isArray(srsRes.data)
+            ? srsRes.data.map((row) => row.question_id).filter(Boolean)
+            : [];
+        const srsIdSet = new Set(srsIds.map((id) => String(id).toLowerCase()));
+
+        const selectedIds = [];
+        const seenIds = new Set();
+
+        const [eligibleSrsRes, categoryServingRes] = await Promise.all([
+            srsIds.length > 0
+                ? (() => {
+                    let q = sb
+                        .from(ELIGIBLE_SERVING_SOURCE)
+                        .select('id, category')
+                        .in('id', srsIds);
+                    if (categoryOverride) q = q.eq('category', categoryOverride);
+                    return q.limit(targetCount);
+                })()
+                : Promise.resolve({ data: [], error: null }),
+            sb
+                .from(ELIGIBLE_SERVING_SOURCE)
+                .select('id, category')
+                .in('category', targetCategories)
+                .limit(60),
+        ]);
+
+        // Prioritize due SRS items first, preserving due order.
+        const eligibleSrsSet = new Set(
+            (Array.isArray(eligibleSrsRes.data) ? eligibleSrsRes.data : []).map((row) => String(row.id).toLowerCase()),
+        );
+        for (const srsId of srsIds) {
+            const norm = String(srsId).toLowerCase();
+            if (eligibleSrsSet.has(norm) && !seenIds.has(norm)) {
+                seenIds.add(norm);
+                selectedIds.push(srsId);
+                if (selectedIds.length >= targetCount) break;
+            }
+        }
+
+        // Fill remaining slots with randomized verified questions from target leak categories.
+        if (selectedIds.length < targetCount && Array.isArray(categoryServingRes.data)) {
+            for (const row of shuffleArray(categoryServingRes.data)) {
+                const norm = String(row?.id || '').toLowerCase();
+                if (!norm || seenIds.has(norm)) continue;
+                seenIds.add(norm);
+                selectedIds.push(row.id);
+                if (selectedIds.length >= targetCount) break;
+            }
+        }
+
+        // Last-resort fill from any verified serving question if target category pool was small.
+        if (selectedIds.length < targetCount) {
+            const { data: fallbackServing } = await sb
+                .from(ELIGIBLE_SERVING_SOURCE)
+                .select('id')
+                .limit(40);
+            for (const row of shuffleArray(Array.isArray(fallbackServing) ? fallbackServing : [])) {
+                const norm = String(row?.id || '').toLowerCase();
+                if (!norm || seenIds.has(norm)) continue;
+                seenIds.add(norm);
+                selectedIds.push(row.id);
+                if (selectedIds.length >= targetCount) break;
+            }
+        }
+
+        if (selectedIds.length === 0) {
+            return res.status(200).json({
+                ok: true,
+                success: true,
+                drillTitle: buildDrillTitle(targetCategories),
+                targetCategories,
+                questions: [],
+            });
+        }
+
+        const { data: fullRows, error: hydrateErr } = await sb
+            .from('trivia_questions')
+            .select('id, question, options, correct_index, explanation, category, difficulty, subcategory, audit_verified')
+            .in('id', selectedIds)
+            .eq('audit_verified', true);
+
+        if (hydrateErr) {
+            try { reportApiError(hydrateErr, { route: 'trivia/study-leak-drill', userId }); } catch (_) {}
+            return res.status(500).json({ ok: false, success: false, error: 'leak_drill_lookup_failed' });
+        }
+
+        const rowById = new Map(
+            (Array.isArray(fullRows) ? fullRows : []).map((row) => [String(row.id).toLowerCase(), row]),
+        );
+
+        const questions = selectedIds
+            .map((id) => rowById.get(String(id).toLowerCase()))
+            .filter((row) => row && Array.isArray(row.options) && row.options.length >= 2 && Number.isInteger(row.correct_index))
+            .map((row) => {
+                const spot = getTrainingSpotForCategory(row.category);
+                return {
+                    id: row.id,
+                    questionId: row.id,
+                    question: row.question,
+                    options: row.options,
+                    correct_index: row.correct_index,
+                    correctIndex: row.correct_index,
+                    explanation: typeof row.explanation === 'string' ? row.explanation : '',
+                    category: row.category,
+                    categoryLabel: spot.categoryLabel,
+                    difficulty: row.difficulty || 'medium',
+                    subcategory: row.subcategory || null,
+                    fromSrs: srsIdSet.has(String(row.id).toLowerCase()),
+                    trainingSpot: {
+                        label: spot.label,
+                        href: spot.href,
+                        specialty: spot.specialty,
+                    },
+                };
+            });
+
+        return res.status(200).json({
+            ok: true,
+            success: true,
+            drillTitle: buildDrillTitle(targetCategories),
+            targetCategories,
+            questions,
+        });
+    } catch (error) {
+        try { reportApiError(error, { route: 'trivia/study-leak-drill', userId }); } catch (_) {}
+        if (!res.headersSent) {
+            return res.status(500).json({ ok: false, success: false, error: 'internal_error' });
+        }
+        return undefined;
+    }
+}

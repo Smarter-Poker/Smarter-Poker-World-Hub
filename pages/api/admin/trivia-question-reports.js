@@ -16,6 +16,17 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATES = new Set(['triaged', 'upheld', 'dismissed', 'duplicate']);
 
+let cachedServiceClient = null;
+function getServiceClient() {
+    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!url || !key) return null;
+    if (!cachedServiceClient) {
+        cachedServiceClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    }
+    return cachedServiceClient;
+}
+
 async function handler(req, res) {
     try {
         res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -25,10 +36,8 @@ async function handler(req, res) {
         }
         if (!applyRateLimit(req, res, req.method === 'POST' ? LIMITS.write : LIMITS.read)) return;
         if (!requireAdminSecret(req, res, { label: 'trivia-question-reports' })) return;
-        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!url || !key) return res.status(500).json({ success: false, error: 'server_misconfigured' });
-        const sb = createClient(url, key, { auth: { persistSession: false } });
+        const sb = getServiceClient();
+        if (!sb) return res.status(503).json({ success: false, error: 'server_configuration_unavailable' });
         if (req.method === 'GET') {
             const { data, error } = await sb.from('trivia_question_report_queue_v1')
                 .select('report_id, question_id, state, valid, reason, note, created_at, age_hours, open_valid_for_question, reject_reasons, category, difficulty, triaged_at, triaged_by')

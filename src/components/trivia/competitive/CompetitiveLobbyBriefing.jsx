@@ -228,7 +228,10 @@ export default function CompetitiveLobbyBriefing({
     );
     const [connectionState, setConnectionState] = useState('online');
     const [refreshVersion, setRefreshVersion] = useState(0);
-    const [clockNow, setClockNow] = useState(() => Date.now());
+    const [clockNow, setClockNow] = useState(0);
+    useEffect(() => {
+        setClockNow(Date.now());
+    }, []);
     const [viewerTimeZone, setViewerTimeZone] = useState(null);
     const latestAccountKeyRef = useRef(accountKey || null);
     latestAccountKeyRef.current = accountKey || null;

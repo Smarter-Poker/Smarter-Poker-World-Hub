@@ -24,6 +24,7 @@ import {
     projectNightlyDto,
 } from './nightlyTournamentPolicy.mjs';
 import { emitTriviaRealtimeBroadcast } from './realtimeBroadcast.mjs';
+import { hasAuthCredentialHeader } from './authCookieHelper.mjs';
 
 /**
  * Records a player's request to open or view their round (2026-12-06), so a
@@ -82,7 +83,7 @@ export async function recordPlayAttempt(sb, action, input, userId, built, outcom
 export async function runNightlyAction(action, req, res, sb) {
     const requestStartMs = Date.now();
     const spec = NIGHTLY_ACTIONS[action];
-    const hasAuthHeaders = Boolean(req.headers?.authorization || req.headers?.cookie);
+    const hasAuthHeaders = hasAuthCredentialHeader(req);
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     const { user } = await getServerUserWithFallback(req, sb).catch(() => ({ user: null }));
     if (spec.auth === 'required' && !user?.id) {

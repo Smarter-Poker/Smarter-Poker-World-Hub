@@ -12,7 +12,7 @@
  * intervals (`computeJitteredPollDelay`), never reads profiles directly,
  * never leaks answer keys, zero SSR-unsafe browser APIs, zero window.alert.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { computeJitteredPollDelay } from '../../../src/lib/trivia/realtimeJitter.mjs';
@@ -25,6 +25,55 @@ import {
     participantLabel,
     secondsUntil,
 } from '../../../src/components/trivia/tournaments/tournamentModel.mjs';
+
+const OVERLAY_ALIAS_SLUGS = new Set(['latest', 'matinee', 'nightly']);
+
+function resolveServerNowMs(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    const rawNum = Number(payload.serverNowMs ?? payload.server_now_ms);
+    if (Number.isFinite(rawNum) && rawNum > 1_000_000_000_000) return rawNum;
+    const rawTime = payload.serverTime ?? payload.server_time ?? null;
+    if (typeof rawTime === 'number' && Number.isFinite(rawTime) && rawTime > 1_000_000_000_000) {
+        return rawTime;
+    }
+    if (typeof rawTime === 'string' && rawTime.trim()) {
+        const parsed = Date.parse(rawTime.trim());
+        if (Number.isFinite(parsed) && parsed > 1_000_000_000_000) return parsed;
+    }
+    return null;
+}
+
+function isMatineeInstance(item) {
+    if (!item) return false;
+    return item.localStartTime === '13:00'
+        || String(item.scheduleKey || '').startsWith('matinee:')
+        || !isNightlySlot(item);
+}
+
+function eventStartTimeMs(item) {
+    const ms = Date.parse(item?.startsAt || item?.startTime || '');
+    return Number.isFinite(ms) ? ms : 0;
+}
+
+function pickTournamentForAlias(instances, alias) {
+    const list = Array.isArray(instances) ? instances.filter((item) => item && isValidTriviaUuid(item.tournamentId)) : [];
+    if (list.length === 0) return null;
+    const slotList = alias === 'matinee'
+        ? list.filter((item) => isMatineeInstance(item))
+        : alias === 'nightly'
+            ? list.filter((item) => !isMatineeInstance(item))
+            : list;
+    const pool = slotList.length > 0 ? slotList : list;
+    const bySoonest = (a, b) => eventStartTimeMs(a) - eventStartTimeMs(b);
+    const byNewest = (a, b) => eventStartTimeMs(b) - eventStartTimeMs(a);
+
+    return [...pool].filter((item) => ['live', 'held', 'settling'].includes(String(item.state || '').toLowerCase())).sort(bySoonest)[0]
+        || [...pool].filter((item) => String(item.state || '').toLowerCase() === 'registration').sort(bySoonest)[0]
+        || [...pool].filter((item) => String(item.state || '').toLowerCase() === 'scheduled').sort(bySoonest)[0]
+        || [...pool].filter((item) => String(item.state || '').toLowerCase() === 'settled').sort(byNewest)[0]
+        || [...pool].sort(bySoonest)[0]
+        || null;
+}
 
 function resolveSlotBadge(tournament) {
     if (!tournament) return 'Live Trivia';
@@ -87,32 +136,62 @@ export default function EmbedTriviaLiveBroadcast() {
 
     const isVertical = aspectParam === '9:16';
     const isDarkTheme = themeParam === 'dark';
-    const validId = isValidTriviaUuid(rawTournamentId) ? rawTournamentId.toLowerCase() : '';
+    const normalizedParam = rawTournamentId.toLowerCase();
+    const aliasSlug = OVERLAY_ALIAS_SLUGS.has(normalizedParam) ? normalizedParam : '';
+    const validId = isValidTriviaUuid(rawTournamentId) ? normalizedParam : '';
 
+    const [resolvedTournamentId, setResolvedTournamentId] = useState('');
     const [summary, setSummary] = useState(null);
     const [matchups, setMatchups] = useState([]);
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
     const [nowMs, setNowMs] = useState(0);
+    const serverOffsetMsRef = useRef(0);
+
+    const syncServerClock = useCallback((payload) => {
+        const serverNow = resolveServerNowMs(payload);
+        if (serverNow !== null) {
+            const offset = serverNow - Date.now();
+            serverOffsetMsRef.current = offset;
+            setNowMs(Date.now() + offset);
+        }
+    }, []);
 
     useEffect(() => {
-        setNowMs(Date.now());
+        setNowMs(Date.now() + serverOffsetMsRef.current);
         const tick = window.setInterval(() => {
-            setNowMs(Date.now());
+            setNowMs(Date.now() + serverOffsetMsRef.current);
         }, 1000);
         return () => window.clearInterval(tick);
     }, []);
 
+    const resolveActiveTournamentId = useCallback(async (signal) => {
+        if (validId) return validId;
+        if (!aliasSlug) return '';
+        const scheduleRes = await fetch('/api/trivia/nightly/schedule?days=7', { cache: 'no-store', signal });
+        const schedulePayload = await scheduleRes.json().catch(() => null);
+        if (!scheduleRes.ok || schedulePayload?.success !== true) {
+            throw new Error(schedulePayload?.error || 'broadcast_schedule_unavailable');
+        }
+        syncServerClock(schedulePayload);
+        const picked = pickTournamentForAlias(schedulePayload.instances, aliasSlug);
+        return picked?.tournamentId ? String(picked.tournamentId).toLowerCase() : '';
+    }, [aliasSlug, syncServerClock, validId]);
+
     const fetchBroadcastSnapshot = useCallback(async (signal) => {
-        if (!validId) return null;
+        const targetTournamentId = await resolveActiveTournamentId(signal);
+        if (!targetTournamentId) {
+            return { targetTournamentId: '', summaryPayload: null, bracketItems: [] };
+        }
         const summaryRes = await fetch(
-            `/api/trivia/nightly/summary?tournamentId=${encodeURIComponent(validId)}`,
+            `/api/trivia/nightly/summary?tournamentId=${encodeURIComponent(targetTournamentId)}`,
             { cache: 'no-store', signal },
         );
         const summaryPayload = await summaryRes.json().catch(() => null);
         if (!summaryRes.ok || summaryPayload?.success !== true) {
             throw new Error(summaryPayload?.error || 'broadcast_status_unavailable');
         }
+        syncServerClock(summaryPayload);
         const totalRounds = Number(summaryPayload?.field?.rounds || summaryPayload?.tournament?.format?.rounds || 1);
         const currentRound = Number(summaryPayload?.currentRound || 1);
         const targetRound = summaryPayload?.tournament?.state === 'settled'
@@ -122,7 +201,7 @@ export default function EmbedTriviaLiveBroadcast() {
         let bracketItems = [];
         try {
             const bracketRes = await fetch(
-                `/api/trivia/nightly/bracket?tournamentId=${encodeURIComponent(validId)}&round=${targetRound}&offset=0&limit=4`,
+                `/api/trivia/nightly/bracket?tournamentId=${encodeURIComponent(targetTournamentId)}&round=${targetRound}&offset=0&limit=4`,
                 { cache: 'no-store', signal },
             );
             const bracketPayload = await bracketRes.json().catch(() => null);
@@ -132,14 +211,14 @@ export default function EmbedTriviaLiveBroadcast() {
         } catch {
             // Keep prior bracket matchups if the secondary bracket read hiccups.
         }
-        return { summaryPayload, bracketItems };
-    }, [validId]);
+        return { targetTournamentId, summaryPayload, bracketItems };
+    }, [resolveActiveTournamentId, syncServerClock]);
 
     useEffect(() => {
         if (!router.isReady) return undefined;
-        if (!validId) {
+        if (!validId && !aliasSlug) {
             setLoading(false);
-            setLoadError('Provide A Valid Tournament ID In The Overlay URL.');
+            setLoadError('Provide A Valid Tournament ID Or Alias (latest, matinee, nightly) In The Overlay URL.');
             return undefined;
         }
         let stopped = false;
@@ -150,6 +229,16 @@ export default function EmbedTriviaLiveBroadcast() {
             try {
                 const snapshot = await fetchBroadcastSnapshot(controller.signal);
                 if (stopped || !snapshot) return;
+                if (!snapshot.summaryPayload) {
+                    setResolvedTournamentId('');
+                    setSummary(null);
+                    setMatchups([]);
+                    setLoadError('Waiting For Next Scheduled 1 PM Matinee Or 8 PM Nightly CT Event...');
+                    setLoading(false);
+                    timerId = window.setTimeout(poll, computeJitteredPollDelay(15000));
+                    return;
+                }
+                setResolvedTournamentId(snapshot.targetTournamentId);
                 setSummary(snapshot.summaryPayload);
                 setMatchups(snapshot.bracketItems);
                 setLoadError('');
@@ -175,7 +264,7 @@ export default function EmbedTriviaLiveBroadcast() {
             controller.abort();
             if (timerId) window.clearTimeout(timerId);
         };
-    }, [fetchBroadcastSnapshot, router.isReady, validId]);
+    }, [aliasSlug, fetchBroadcastSnapshot, router.isReady, validId]);
 
     const tournament = summary?.tournament || null;
     const slotBadge = resolveSlotBadge(tournament);
@@ -237,6 +326,8 @@ export default function EmbedTriviaLiveBroadcast() {
                 data-trivia-live-embed="true"
                 data-embed-aspect={isVertical ? '9:16' : '16:9'}
                 data-embed-theme={isDarkTheme ? 'dark' : 'transparent'}
+                data-embed-alias={aliasSlug || undefined}
+                data-resolved-tournament-id={resolvedTournamentId || undefined}
                 style={{
                     width: '100%',
                     maxWidth: isVertical ? '460px' : '1280px',

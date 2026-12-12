@@ -101,6 +101,7 @@ export default function TriviaResult({
     arcadeTicketCount = 0,
     dailyRank = null,
     beatPercentile = null,
+    dailyPercentile = null,
 }) {
     const safeTotal = Number.isFinite(totalQuestions) && totalQuestions > 0 ? totalQuestions : 0;
     const safeCorrect = Number.isFinite(correctCount) && correctCount > 0 ? correctCount : 0;
@@ -287,6 +288,7 @@ export default function TriviaResult({
                 cashedOut={cashedOut}
                 dailyRank={dailyRank}
                 beatPercentile={beatPercentile}
+                dailyPercentile={dailyPercentile}
                 subtitleNote={subtitleNote}
             >
                 {canReview ? (
@@ -347,10 +349,11 @@ export default function TriviaResult({
 
                 {safeTotal > safeCorrect ? (
                     <Link
-                        href="/hub/trivia/study"
+                        href="/hub/trivia/study?filter=due"
+                        data-drill-todays-misses="true"
                         className="result-action result-action--study-misses tc-word tc-ink--blue"
                     >
-                        Study Your Misses
+                        Drill Today's Misses
                     </Link>
                 ) : null}
 

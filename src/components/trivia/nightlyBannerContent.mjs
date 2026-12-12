@@ -22,10 +22,10 @@ export function nightlyBannerContent(event, nowMs) {
     if (!event) {
         return {
             state: 'standing',
-            label: 'Nightly Trivia | 8 PM CT',
-            line: 'Single Elimination Every Night At 8:00 PM CT',
+            label: 'Daily Tournaments | 1 PM Matinee & 8 PM Nightly CT',
+            line: 'Single Elimination Every Day At 1:00 PM Matinee & 8:00 PM Nightly CT',
             ctaHref: '/hub/trivia/tournaments',
-            ctaLabel: 'See The Nightly',
+            ctaLabel: 'See Daily Tournaments',
             dismissible: false,
         };
     }

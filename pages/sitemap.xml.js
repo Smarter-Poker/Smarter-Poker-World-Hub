@@ -410,6 +410,7 @@ const staticPages = [
   // and no chance of the two disagreeing (AEO phase 3, 2026-09-18).
   { path: '/hub/trivia/leaderboard', priority: '0.6', changefreq: 'daily' },
   { path: '/hub/trivia/quiz', priority: '0.8', changefreq: 'weekly' },
+  { path: '/hub/trivia/group-quiz', priority: '0.75', changefreq: 'weekly' },
   ...listPublicQuizTopics().map((topic) => ({
     path: `/hub/trivia/quiz/${topic.slug}`,
     priority: '0.75',

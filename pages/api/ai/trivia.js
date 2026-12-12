@@ -7,24 +7,75 @@
  * autonomous AI agents and interactive search assistants.
  */
 import { SITE_ORIGIN } from '../../../src/lib/seo/indexingService.mjs';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+
+const ALLOWED_CATEGORIES = new Set([
+  'all',
+  'gto_math',
+  'gto_scenarios',
+  'gto_theory',
+  'pot_odds',
+  'preflop',
+  'poker_history',
+  'icm_chip_ev',
+  'mtt_situations',
+  'cash_game_situations',
+  'rule_knowledge',
+  'famous_hands',
+  'player_profiles',
+  'tournament_facts',
+]);
+
+const ALLOWED_DIFFICULTIES = new Set([
+  'standard',
+  'easy',
+  'medium',
+  'hard',
+  'intermediate',
+  'expert',
+  'all',
+]);
+
+function normalizeQueryToken(raw, allowedSet, fallback) {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.trim().toLowerCase().slice(0, 40);
+  return allowedSet.has(cleaned) ? cleaned : fallback;
+}
 
 export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+  res.setHeader('Allow', 'GET, HEAD, OPTIONS');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(405).json({ success: false, error: 'method_not_allowed' });
+  }
 
   if (req.method === 'OPTIONS') {
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
     return res.status(204).end();
   }
 
-  const { category = 'all', difficulty = 'standard' } = req.query;
+  if (!applyRateLimit(req, res, { ...LIMITS.read, scope: 'ai-trivia' })) {
+    return undefined;
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+
+  if (req.method === 'HEAD') {
+    return res.status(200).end();
+  }
+
+  const category = normalizeQueryToken(req.query?.category, ALLOWED_CATEGORIES, 'all');
+  const difficulty = normalizeQueryToken(req.query?.difficulty, ALLOWED_DIFFICULTIES, 'standard');
 
   return res.status(200).json({
     success: true,
     product: 'Smarter.Poker Multiplayer Trivia & Brain Training',
-    category: String(category),
-    difficulty: String(difficulty),
+    category,
+    difficulty,
     pricing: 'Free Daily & Knowledge Modes; Optional VIP Or Diamond Entry For Competitive Modes',
     repository_size: '10,000+ Verified Strategic Questions',
     game_modes: [

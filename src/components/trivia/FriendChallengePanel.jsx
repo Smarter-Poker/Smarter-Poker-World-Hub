@@ -25,6 +25,8 @@ export default function FriendChallengePanel({
     const router = useRouter();
     const [stake, setStake] = useState(25);
     const [incoming, setIncoming] = useState(null);
+    const [loadingIncoming, setLoadingIncoming] = useState(false);
+    const [incomingError, setIncomingError] = useState('');
     const [myChallenges, setMyChallenges] = useState([]);
     const [created, setCreated] = useState(null);
     const [busy, setBusy] = useState('');
@@ -42,14 +44,19 @@ export default function FriendChallengePanel({
     const loadIncoming = useCallback(async (code) => {
         if (!code || !CHALLENGE_CODE_RE.test(code)) {
             setIncoming(null);
+            setLoadingIncoming(false);
+            setIncomingError('');
             return;
         }
+        setLoadingIncoming(true);
+        setIncomingError('');
         try {
             const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET' });
             const payload = await response.json().catch(() => ({}));
             if (response.ok && payload?.success && payload.challenge) {
                 setIncoming(payload.challenge);
                 setError('');
+                setIncomingError('');
                 if (typeof onChallengeLoaded === 'function') {
                     onChallengeLoaded({
                         challenge: payload.challenge,
@@ -58,10 +65,19 @@ export default function FriendChallengePanel({
                 }
             } else {
                 setIncoming(null);
-                if (payload?.error) setError('That Friend Challenge Link Is Expired Or Unavailable.');
+                const msg = payload?.error
+                    ? 'That Friend Challenge Link Is Expired Or Unavailable.'
+                    : 'Could Not Load That Friend Challenge Right Now. Please Retry.';
+                setIncomingError(msg);
+                setError(msg);
             }
         } catch {
             setIncoming(null);
+            const networkMsg = 'Network Error While Loading Friend Challenge. Check Your Connection And Retry.';
+            setIncomingError(networkMsg);
+            setError(networkMsg);
+        } finally {
+            setLoadingIncoming(false);
         }
     }, [onChallengeLoaded]);
 
@@ -313,6 +329,48 @@ export default function FriendChallengePanel({
                     <p className="trivia-console-copy tc-ink--silver" style={{ margin: 0 }}>
                         Confirm Your Stake Below And Tap Create Rematch Link. No Diamonds Are Charged Until You Confirm.
                     </p>
+                </div>
+            ) : null}
+
+            {loadingIncoming ? (
+                <div
+                    data-friend-challenge-loading="true"
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                        border: '1px solid #445e77',
+                        background: '#0a1829',
+                        padding: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                    }}
+                >
+                    <strong className="tc-ink--blue">Loading Friend Challenge {codeFromQuery}...</strong>
+                </div>
+            ) : null}
+
+            {!loadingIncoming && incomingError && codeFromQuery ? (
+                <div
+                    data-friend-challenge-error="true"
+                    role="alert"
+                    style={{
+                        border: '1px solid #f02849',
+                        background: '#0a1829',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                    }}
+                >
+                    <strong className="tc-ink--red">{incomingError}</strong>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        <TriviaGlassAction
+                            label="Retry Loading Challenge"
+                            ink="blue"
+                            onClick={() => void loadIncoming(codeFromQuery)}
+                        />
+                    </div>
                 </div>
             ) : null}
 

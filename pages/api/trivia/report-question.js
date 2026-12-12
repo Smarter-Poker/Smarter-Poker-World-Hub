@@ -28,6 +28,17 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const REASONS = ['wrong_answer', 'unclear', 'duplicate', 'offensive', 'broken', 'other'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+let cachedServiceClient = null;
+function getServiceClient() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !srKey) return null;
+  if (!cachedServiceClient) {
+    cachedServiceClient = createClient(url, srKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+  return cachedServiceClient;
+}
+
 export default async function handler(req, res) {
   try {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -37,13 +48,10 @@ export default async function handler(req, res) {
     }
     if (!applyRateLimit(req, res, LIMITS.write)) return;
 
-    const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-    const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-    if (!url || !srKey) {
-      return res.status(500).json({ error: 'Server misconfigured' });
+    const adm = getServiceClient();
+    if (!adm) {
+      return res.status(503).json({ error: 'Server configuration unavailable' });
     }
-
-    const adm = createClient(url, srKey, { auth: { persistSession: false } });
     const { user: authUser, error: uErr } = await getServerUserWithFallback(req, adm);
     if (uErr || !authUser?.id) {
       return res.status(401).json({ error: 'Authentication required' });

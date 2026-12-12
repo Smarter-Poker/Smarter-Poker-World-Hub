@@ -22,6 +22,35 @@ import {
 } from '../../lib/trivia/nightlyScheduleClient.mjs';
 
 const SEAT_TICKET_WINDOW_SECONDS = 60 * 60; // 60 minutes before lock
+const SEAT_TICKET_DISMISS_PREFIX = 'sp.trivia.seat-ticket-dismissed:';
+
+function readDismissedSeatTicket(tournamentId) {
+    if (!tournamentId || typeof window === 'undefined') return false;
+    try {
+        return window.sessionStorage?.getItem(`${SEAT_TICKET_DISMISS_PREFIX}${tournamentId}`) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function writeDismissedSeatTicket(tournamentId) {
+    if (!tournamentId || typeof window === 'undefined') return;
+    try {
+        window.sessionStorage?.setItem(`${SEAT_TICKET_DISMISS_PREFIX}${tournamentId}`, '1');
+    } catch {
+        // Ignore storage write errors.
+    }
+}
+
+function seatTicketMilestoneBucket(secondsRemaining) {
+    if (!Number.isFinite(secondsRemaining) || secondsRemaining <= 0) return '';
+    if (secondsRemaining <= 60) return 'Under 1 Minute Remaining';
+    if (secondsRemaining <= 300) return '5 Minutes Or Less Remaining';
+    if (secondsRemaining <= 600) return '10 Minutes Or Less Remaining';
+    if (secondsRemaining <= 900) return '15 Minutes Or Less Remaining';
+    if (secondsRemaining <= 1800) return '30 Minutes Or Less Remaining';
+    return 'Registration Closing Within The Hour';
+}
 
 function syncAppBadge(active) {
     if (typeof navigator === 'undefined') return;
@@ -69,6 +98,8 @@ export default function SeatTicketCountdownPill({
     enabled = true,
     event: eventOverride = null,
     nowMs: nowMsOverride = null,
+    onVisibilityChange = null,
+    placement = 'inline',
 }) {
     const [fetchedEvent, setFetchedEvent] = useState(null);
     const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -102,6 +133,13 @@ export default function SeatTicketCountdownPill({
     const effectiveNowMs = Number.isFinite(Number(nowMsOverride)) ? Number(nowMsOverride) : liveNowMs;
 
     useEffect(() => {
+        const tid = activeEvent?.tournamentId || '';
+        if (tid && readDismissedSeatTicket(tid)) {
+            setDismissedId(tid);
+        }
+    }, [activeEvent?.tournamentId]);
+
+    useEffect(() => {
         if (!activeEvent || Number.isFinite(Number(nowMsOverride))) return undefined;
         if (!['registration', 'scheduled'].includes(activeEvent.state)) return undefined;
         const timer = window.setInterval(() => setLiveNowMs(Date.now() + serverOffsetMs), 1000);
@@ -114,6 +152,12 @@ export default function SeatTicketCountdownPill({
     const isVisible = Boolean(model && dismissedId !== model.tournamentId);
 
     useEffect(() => {
+        if (typeof onVisibilityChange === 'function') {
+            onVisibilityChange(isVisible);
+        }
+    }, [isVisible, onVisibilityChange]);
+
+    useEffect(() => {
         syncAppBadge(isVisible);
         return () => {
             if (isVisible) syncAppBadge(false);
@@ -122,10 +166,19 @@ export default function SeatTicketCountdownPill({
 
     if (!isVisible || !model) return null;
 
-    return (
+    const milestoneText = seatTicketMilestoneBucket(model.secondsRemaining);
+    const handleDismiss = () => {
+        if (model.tournamentId) {
+            writeDismissedSeatTicket(model.tournamentId);
+            setDismissedId(model.tournamentId);
+        } else {
+            setDismissedId('dismissed');
+        }
+    };
+
+    const pillContent = (
         <aside
-            role="status"
-            aria-live="polite"
+            aria-label="Free Seat Ticket Reminder"
             data-seat-ticket-countdown-pill="true"
             data-seat-ticket-slot={model.slotLabel}
             className="smarterdesign"
@@ -136,15 +189,22 @@ export default function SeatTicketCountdownPill({
                 justifyContent: 'space-between',
                 gap: '10px',
                 padding: '10px 14px',
-                marginBottom: '12px',
+                marginBottom: placement === 'hub-top-band' ? '0' : '12px',
                 borderRadius: '10px',
                 background: 'rgba(10, 24, 41, 0.96)',
                 border: '1px solid #4ade80',
                 color: '#f2f7ff',
                 fontSize: '13px',
                 lineHeight: 1.4,
+                pointerEvents: 'auto',
+                width: '100%',
+                maxWidth: placement === 'hub-top-band' ? '520px' : undefined,
+                boxSizing: 'border-box',
             }}
         >
+            <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+                {`${model.eventShortName} Free Seat Ticket Ready. ${milestoneText}.`}
+            </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', flex: '1 1 220px' }}>
                 <span
                     style={{
@@ -161,7 +221,7 @@ export default function SeatTicketCountdownPill({
                 </span>
                 <span style={{ fontWeight: 600 }}>
                     {`${model.eventShortName} (${model.slotLabel}) Locks In `}
-                    <strong style={{ color: '#86daff', fontVariantNumeric: 'tabular-nums' }}>
+                    <strong role="timer" aria-live="off" style={{ color: '#86daff', fontVariantNumeric: 'tabular-nums' }}>
                         {model.clockText}
                     </strong>
                 </span>
@@ -192,7 +252,7 @@ export default function SeatTicketCountdownPill({
                 <button
                     type="button"
                     aria-label="Dismiss Seat Ticket Reminder"
-                    onClick={() => setDismissedId(model.tournamentId)}
+                    onClick={handleDismiss}
                     style={{
                         minHeight: '44px',
                         minWidth: '44px',
@@ -211,4 +271,25 @@ export default function SeatTicketCountdownPill({
             </div>
         </aside>
     );
+
+    if (placement === 'hub-top-band') {
+        return (
+            <div
+                style={{
+                    position: 'fixed',
+                    top: '54px',
+                    left: '12px',
+                    right: '12px',
+                    zIndex: 8895,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                }}
+            >
+                {pillContent}
+            </div>
+        );
+    }
+
+    return pillContent;
 }

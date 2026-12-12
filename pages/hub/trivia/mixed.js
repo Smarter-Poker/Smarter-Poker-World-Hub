@@ -36,9 +36,11 @@ import useTriviaTimer from '../../../src/hooks/useTriviaTimer';
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import {
     isTriviaAutoAdvanceEnabled,
+    isTriviaScreenShakeEnabled,
     TRIVIA_PREFERENCES_EVENT,
     TRIVIA_RUNTIME_SETTINGS_KEY,
 } from '../../../src/hooks/useTriviaPreferenceRuntime';
+import { recordSpacedReviewOutcome } from '../../../src/lib/trivia/spacedRepetition.mjs';
 import { busEmit } from '../../../src/engine/EventBus';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { shareResult } from '../../../src/lib/trivia/shareResult';
@@ -162,7 +164,7 @@ export default function MixedModePage() {
 
     const [totalCorrect, setTotalCorrect] = useState(0);
     const [streak, setStreak] = useState(0);
-    const [muted, setMuted] = useState(triviaAudio.isMuted());
+    const [muted, setMuted] = useState(false);
     const [diamondsEarned, setDiamondsEarned] = useState(0);
     const [capReached, setCapReached] = useState(false);
     const [earnedTodayCap, setEarnedTodayCap] = useState(0); // diamonds earned today (for cap display)
@@ -225,7 +227,10 @@ export default function MixedModePage() {
         }
     }, []);
 
-    useEffect(() => triviaAudio.onMuteChange(setMuted), []);
+    useEffect(() => {
+        setMuted(triviaAudio.isMuted());
+        return triviaAudio.onMuteChange(setMuted);
+    }, []);
 
     useEffect(() => {
         if (gameState !== 'playing' || !timer.isTimerRunning || showResult || timer.timeLeft <= 0) {
@@ -475,7 +480,24 @@ export default function MixedModePage() {
             triviaAudio.dramaticRevealWrong();
             triggerTriviaHaptic('wrong');
             busEmit.decisionIncorrect(totalCorrect);
-            if (!reduceMotion) busEmit.screenShake('light');
+            if (isTriviaScreenShakeEnabled()) busEmit.screenShake('light');
+            if (userId && q?.id) {
+                recordSpacedReviewOutcome(userId, q.id, false);
+            }
+            if (q?.id) {
+                const srsToken = accessToken || getAccessToken();
+                if (srsToken) {
+                    fetch('/api/trivia/study-srs', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${srsToken}`,
+                        },
+                        credentials: 'include',
+                        body: JSON.stringify({ action: 'seed_misses', questionIds: [q.id] }),
+                    }).catch(() => {});
+                }
+            }
         }
     }
 
@@ -1088,7 +1110,7 @@ export default function MixedModePage() {
                                             </span>
                                             <div className="trivia-play-topbar__badges">
                                                 {(() => {
-                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak, questionIndex: currentQuestionIndex });
+                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak, questionIndex: currentQuestionIndex, totalQuestions: 10 });
                                                     return (
                                                         <span
                                                             className={`trivia-play-topbar__badge tc-ink--${adaptiveTier.consoleInk}`}
@@ -1146,6 +1168,50 @@ export default function MixedModePage() {
                                             {currentQuestionIndex + 1 >= questions.length ? 'See Results' : 'Next Question'}
                                         </button>
                                     )}
+
+                                    {showResult && verdict?.communitySplit && Number(verdict.communitySplit.totalAnswers) > 0 && (() => {
+                                        const split = verdict.communitySplit;
+                                        const totalAnswers = Number(split.totalAnswers) || 0;
+                                        const correctPct = Math.max(0, Math.min(100, Math.round(Number(split.correctPct) || 0)));
+                                        const pcts = Array.isArray(split.displayOptionPcts) ? split.displayOptionPcts : [];
+                                        return (
+                                            <div
+                                                data-community-split="true"
+                                                aria-label="Live Community Answer Split"
+                                                style={{
+                                                    marginTop: '10px',
+                                                    padding: '10px 12px',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid #243951',
+                                                    background: '#040d18',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: '6px',
+                                                }}
+                                            >
+                                                <strong className="tc-ink--cyan" style={{ fontSize: '12px' }}>
+                                                    Field: {correctPct}% Correct ({totalAnswers} Answers)
+                                                </strong>
+                                                {pcts.length > 0 ? (
+                                                    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pcts.length}, minmax(0, 1fr))`, gap: '6px' }}>
+                                                        {pcts.map((pct, idx) => {
+                                                            const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+                                                            return (
+                                                                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px' }}>
+                                                                    <span className="tc-ink--silver" style={{ fontWeight: 700 }}>
+                                                                        {String.fromCharCode(65 + idx)}: {clamped}%
+                                                                    </span>
+                                                                    <div style={{ height: '5px', borderRadius: '999px', background: '#0e2236', overflow: 'hidden' }} aria-hidden="true">
+                                                                        <div style={{ width: `${Math.max(4, clamped)}%`, height: '100%', background: '#1981ec' }} />
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        );
+                                    })()}
 
                                     {showResult && verdict?.explanation && (
                                         <section className="trivia-challenge-explanation" aria-labelledby="mixed-explanation-title">

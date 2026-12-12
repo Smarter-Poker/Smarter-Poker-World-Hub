@@ -52,7 +52,8 @@ import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/tr
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
-import { consumeGuestQuizHandoff } from '../../../src/lib/trivia/guestQuizHandoff.mjs';
+// Read without consuming on mount (replaces one-shot consumeGuestQuizHandoff to avoid React 18 StrictMode double-consumption).
+import { clearGuestQuizHandoff, readGuestQuizHandoff } from '../../../src/lib/trivia/guestQuizHandoff.mjs';
 import { initTriviaRumTelemetry } from '../../../src/lib/trivia/triviaRumTelemetry.mjs';
 import {
     createAccountOperationScope,
@@ -223,7 +224,13 @@ export default function TriviaModePage() {
     const [dailyStatusError, setDailyStatusError] = useState(null);
     const [dailyLeaderboardState, setDailyLeaderboardState] = useState('loading');
     const [dailyLeaderboardError, setDailyLeaderboardError] = useState(null);
-    const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false);
+    const [todayChallengeBoard, setTodayChallengeBoard] = useState({
+        status: 'idle',
+        entries: [],
+        viewer: null,
+        totalPlayers: 0,
+    });
+    const [isOnline, setIsOnline] = useState(true);
     const [dailyResumeSeed, setDailyResumeSeed] = useState({
         questionIndex: 0,
         answers: [],
@@ -262,12 +269,37 @@ export default function TriviaModePage() {
     useEffect(() => initTriviaRumTelemetry('mode'), []);
 
     useEffect(() => {
-        if (mode !== 'daily' || !userId || authLoading) return;
-        const handoff = consumeGuestQuizHandoff();
-        if (handoff) {
-            setCarriedOverQuiz(handoff);
+        if (mode !== 'daily' || !router.isReady) return;
+        const stored = readGuestQuizHandoff();
+        if (stored) {
+            setCarriedOverQuiz(stored);
+            return;
         }
-    }, [mode, userId, authLoading]);
+        const rawTopic = Array.isArray(router.query?.quizTopic) ? router.query.quizTopic[0] : router.query?.quizTopic;
+        const rawScore = Array.isArray(router.query?.quizScore) ? router.query.quizScore[0] : router.query?.quizScore;
+        const rawTotal = Array.isArray(router.query?.quizTotal) ? router.query.quizTotal[0] : router.query?.quizTotal;
+        const parsedScore = Number.parseInt(String(rawScore ?? ''), 10);
+        const parsedTotal = Number.parseInt(String(rawTotal ?? ''), 10);
+        if (
+            typeof rawTopic === 'string'
+            && rawTopic.trim()
+            && Number.isInteger(parsedTotal)
+            && parsedTotal >= 1
+            && parsedTotal <= 100
+            && Number.isInteger(parsedScore)
+            && parsedScore >= 0
+            && parsedScore <= parsedTotal
+        ) {
+            const cleanTopic = rawTopic.trim().slice(0, 120);
+            setCarriedOverQuiz({
+                topicSlug: cleanTopic.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+                topicTitle: toTitleCase(cleanTopic.replace(/[-_]+/g, ' ')),
+                score: parsedScore,
+                total: parsedTotal,
+                source: 'query',
+            });
+        }
+    }, [mode, router.isReady, router.query?.quizTopic, router.query?.quizScore, router.query?.quizTotal]);
 
     const triggerConfettiCelebration = () => {
         setShowConfettiOverlay(true);
@@ -317,6 +349,7 @@ export default function TriviaModePage() {
     const firstDailyTodayRef = useRef(null);
 
     useEffect(() => {
+        setIsOnline(typeof navigator === 'undefined' || navigator.onLine !== false);
         const markOnline = () => setIsOnline(true);
         const markOffline = () => setIsOnline(false);
         window.addEventListener('online', markOnline);
@@ -518,7 +551,10 @@ export default function TriviaModePage() {
                 }
 
                 if (mode === 'daily') {
-                    await loadDailyLeaderboard();
+                    await Promise.all([
+                        loadDailyLeaderboard(),
+                        loadTodayChallengeBoard(Boolean(currentUserId)),
+                    ]);
                     if (!isCurrent()) return;
                 }
 
@@ -873,6 +909,40 @@ export default function TriviaModePage() {
         }
     }
 
+    async function loadTodayChallengeBoard(signedIn = Boolean(userId)) {
+        setTodayChallengeBoard((prev) => ({ ...prev, status: prev.entries.length > 0 ? prev.status : 'loading' }));
+        try {
+            const resp = signedIn
+                ? await authedFetch('/api/trivia/daily-leaderboard?limit=5', { method: 'GET', cache: 'no-store' })
+                : await fetch('/api/trivia/daily-leaderboard?limit=5', { method: 'GET', cache: 'no-store' });
+            if (!resp.ok) {
+                setTodayChallengeBoard((prev) => ({ ...prev, status: 'error' }));
+                return null;
+            }
+            const payload = await resp.json().catch(() => null);
+            const rawEntries = Array.isArray(payload?.entries)
+                ? payload.entries
+                : Array.isArray(payload?.leaderboard)
+                    ? payload.leaderboard
+                    : Array.isArray(payload?.top)
+                        ? payload.top
+                        : [];
+            const viewer = payload?.viewer && typeof payload.viewer === 'object' ? payload.viewer : null;
+            const totalPlayers = Number(payload?.totalFinishers ?? payload?.totalPlayers ?? viewer?.totalFinishers ?? viewer?.totalPlayers ?? rawEntries.length) || 0;
+            const next = {
+                status: 'ready',
+                entries: rawEntries.slice(0, 5),
+                viewer,
+                totalPlayers,
+            };
+            setTodayChallengeBoard(next);
+            return next;
+        } catch (_err) {
+            setTodayChallengeBoard((prev) => ({ ...prev, status: 'error' }));
+            return null;
+        }
+    }
+
     function getFallbackQuestions(count) {
         const fallbacks = [
             {
@@ -1039,6 +1109,10 @@ export default function TriviaModePage() {
             }
         }
 
+        if (mode === 'daily') {
+            clearGuestQuizHandoff();
+            setCarriedOverQuiz(null);
+        }
         setGameState('playing');
         } finally {
             if (startOperationRef.current === startOperation) {
@@ -1458,6 +1532,7 @@ export default function TriviaModePage() {
             // the player did not actually receive.
             timeBonusAwarded: 0,
             streak: newStreak,
+            dailyPercentile: useServerPayout && serverResult?.dailyPercentile ? serverResult.dailyPercentile : null,
             // New addictive game mechanics data. For server-graded runs the
             // authoritative pot is what the server actually paid, not the
             // client's running total.
@@ -1500,7 +1575,10 @@ export default function TriviaModePage() {
 
         // Reload daily leaderboard after completion
         if (mode === 'daily') {
-            await loadDailyLeaderboard();
+            await Promise.all([
+                loadDailyLeaderboard(),
+                loadTodayChallengeBoard(Boolean(userId)),
+            ]);
         }
 
         // Reload leaderboard for arcade
@@ -1576,7 +1654,11 @@ export default function TriviaModePage() {
                 }, resumedQuestions);
                 return;
             }
-            setGameState('playing');
+            if (mode === 'daily') {
+            clearGuestQuizHandoff();
+            setCarriedOverQuiz(null);
+        }
+        setGameState('playing');
         } catch (resumeError) {
             console.warn(`[Trivia ${mode}] Resume failed:`, resumeError?.message || resumeError);
             if (!accountOperationScopeRef.current.isCurrent(operationScope)
@@ -1977,7 +2059,10 @@ export default function TriviaModePage() {
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => setCarriedOverQuiz(null)}
+                                        onClick={() => {
+                                            clearGuestQuizHandoff();
+                                            setCarriedOverQuiz(null);
+                                        }}
                                         style={{
                                             minHeight: '44px',
                                             padding: '0 12px',
@@ -2068,6 +2153,7 @@ export default function TriviaModePage() {
                                 </div>
                             ) : null}
                             {mode === 'daily' ? (
+                                <>
                                 <DailyTriviaBroadcast
                                     art={modeArt}
                                     signedIn={Boolean(userId)}
@@ -2091,6 +2177,66 @@ export default function TriviaModePage() {
                                     onRetryLeaderboard={loadDailyLeaderboard}
                                     onBalanceChange={setUserDiamonds}
                                 />
+                                {todayChallengeBoard.status === 'ready' && (todayChallengeBoard.entries.length > 0 || todayChallengeBoard.viewer) ? (
+                                    <section
+                                        data-daily-challenge-leaderboard="true"
+                                        aria-label="Today's Daily Challenge Leaderboard"
+                                        style={{
+                                            marginTop: '14px',
+                                            padding: '14px 16px',
+                                            borderRadius: '10px',
+                                            border: '1px solid #445e77',
+                                            background: '#0a1829',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '10px',
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                            <h2 className="tc-label" style={{ margin: 0, color: '#86daff' }}>Today's Daily Challenge Leaderboard</h2>
+                                            {todayChallengeBoard.viewer && Number.isFinite(Number(todayChallengeBoard.viewer.rank)) ? (
+                                                <span className="tc-ink--green" style={{ fontSize: '12px', fontWeight: 700 }} data-daily-viewer-rank="true">
+                                                    {`Rank #${formatTriviaDisplayNumber(todayChallengeBoard.viewer.rank)}${todayChallengeBoard.totalPlayers > 0 ? ` of ${formatTriviaDisplayNumber(todayChallengeBoard.totalPlayers)}` : ''}${Number.isFinite(Number(todayChallengeBoard.viewer.topPct)) ? ` \u00b7 Top ${Math.round(Number(todayChallengeBoard.viewer.topPct))}% Today` : ''}`}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                        {todayChallengeBoard.entries.length > 0 ? (
+                                            <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                {todayChallengeBoard.entries.slice(0, 5).map((entry, idx) => {
+                                                    const isSelf = Boolean(userId && (entry.userId === userId || entry.user_id === userId));
+                                                    const rankNum = Number(entry.rank) || (idx + 1);
+                                                    const name = entry.username || entry.displayName || 'Player';
+                                                    const correctVal = entry.correctCount ?? entry.correct_count ?? entry.score ?? 0;
+                                                    const totalVal = entry.totalQuestions ?? entry.total_questions ?? 10;
+                                                    return (
+                                                        <li
+                                                            key={`${entry.userId || entry.user_id || name}-${rankNum}`}
+                                                            style={{
+                                                                display: 'flex',
+                                                                justifyContent: 'space-between',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                padding: '6px 10px',
+                                                                borderRadius: '6px',
+                                                                background: isSelf ? 'rgba(134, 218, 255, 0.12)' : '#040d18',
+                                                                border: isSelf ? '1px solid #86daff' : '1px solid #243951',
+                                                                fontSize: '13px',
+                                                            }}
+                                                        >
+                                                            <span style={{ color: '#f2f7ff', fontWeight: 700 }}>
+                                                                {`#${rankNum} ${name}${isSelf ? ' (You)' : ''}`}
+                                                            </span>
+                                                            <span className="tc-ink--cyan" style={{ fontWeight: 700 }}>
+                                                                {`${formatTriviaDisplayNumber(correctVal)}/${formatTriviaDisplayNumber(totalVal)}`}
+                                                            </span>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ol>
+                                        ) : null}
+                                    </section>
+                                ) : null}
+                                </>
                             ) : (
                                 <div className={isPhase9KnowledgeMode ? 'phase9-intro-layout' : undefined}>
                                     {/* The scene is passive. The one semantic
@@ -2280,6 +2426,7 @@ export default function TriviaModePage() {
                                 showDailyBonusRow={mode === 'daily'}
                                 dailyRank={resultDailyRank}
                                 beatPercentile={resultBeatPercentile}
+                                dailyPercentile={mode === 'daily' ? (result.dailyPercentile || todayChallengeBoard.viewer || null) : null}
                                 onSpinWheel={openPrizeWheel}
                                 showSpinButton={isPerfectScore && !showPrizeWheel && !wheelSpun}
                                 // Back To Trivia and Play Again print on the
@@ -2307,6 +2454,65 @@ export default function TriviaModePage() {
                             {mode === 'daily' && (
                                 <div className="daily-results-section">
                                     <NightlyInviteCard />
+                                    {todayChallengeBoard.status === 'ready' && (todayChallengeBoard.entries.length > 0 || todayChallengeBoard.viewer) ? (
+                                        <section
+                                            data-daily-challenge-leaderboard="true"
+                                            aria-label="Today's Daily Challenge Leaderboard"
+                                            style={{
+                                                marginBottom: '14px',
+                                                padding: '14px 16px',
+                                                borderRadius: '10px',
+                                                border: '1px solid #445e77',
+                                                background: '#0a1829',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: '10px',
+                                            }}
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                                <h2 className="tc-label" style={{ margin: 0, color: '#86daff' }}>Today's Daily Challenge Leaderboard</h2>
+                                                {todayChallengeBoard.viewer && Number.isFinite(Number(todayChallengeBoard.viewer.rank)) ? (
+                                                    <span className="tc-ink--green" style={{ fontSize: '12px', fontWeight: 700 }} data-daily-viewer-rank="true">
+                                                        {`Rank #${formatTriviaDisplayNumber(todayChallengeBoard.viewer.rank)}${todayChallengeBoard.totalPlayers > 0 ? ` of ${formatTriviaDisplayNumber(todayChallengeBoard.totalPlayers)}` : ''}${Number.isFinite(Number(todayChallengeBoard.viewer.topPct)) ? ` \u00b7 Top ${Math.round(Number(todayChallengeBoard.viewer.topPct))}% Today` : ''}`}
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                            {todayChallengeBoard.entries.length > 0 ? (
+                                                <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                    {todayChallengeBoard.entries.slice(0, 5).map((entry, idx) => {
+                                                        const isSelf = Boolean(userId && (entry.userId === userId || entry.user_id === userId));
+                                                        const rankNum = Number(entry.rank) || (idx + 1);
+                                                        const name = entry.username || entry.displayName || 'Player';
+                                                        const correctVal = entry.correctCount ?? entry.correct_count ?? entry.score ?? 0;
+                                                        const totalVal = entry.totalQuestions ?? entry.total_questions ?? 10;
+                                                        return (
+                                                            <li
+                                                                key={`${entry.userId || entry.user_id || name}-${rankNum}`}
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    justifyContent: 'space-between',
+                                                                    alignItems: 'center',
+                                                                    gap: '8px',
+                                                                    padding: '6px 10px',
+                                                                    borderRadius: '6px',
+                                                                    background: isSelf ? 'rgba(134, 218, 255, 0.12)' : '#040d18',
+                                                                    border: isSelf ? '1px solid #86daff' : '1px solid #243951',
+                                                                    fontSize: '13px',
+                                                                }}
+                                                            >
+                                                                <span style={{ color: '#f2f7ff', fontWeight: 700 }}>
+                                                                    {`#${rankNum} ${name}${isSelf ? ' (You)' : ''}`}
+                                                                </span>
+                                                                <span className="tc-ink--cyan" style={{ fontWeight: 700 }}>
+                                                                    {`${formatTriviaDisplayNumber(correctVal)}/${formatTriviaDisplayNumber(totalVal)}`}
+                                                                </span>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ol>
+                                            ) : null}
+                                        </section>
+                                    ) : null}
                                     {/* The daily-completion bonus is now a row in
                                         TriviaResult's reward breakdown
                                         (showDailyBonusRow) - rendering it here too

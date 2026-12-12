@@ -1438,6 +1438,8 @@ import './trivia-nightly-start-batch-fill.law.test.mjs';
 import './trivia-deep-audit-matinee-qa-hardening-laws-20261211.test.mjs';
 // 2026-12-12: Wave H master upgrade laws (DB indexes/telemetry/highlights/digest RPCs, PLO bank & SEO expansion, bracket tree, OBS overlay, spaced repetition, PvP rematch, guest handoff, RUM & preflight canary).
 import './trivia-master-wave-h-laws-20261211.test.mjs';
+// 2026-12-12: Wave I forensic hardening & upgrade laws (anti-leak display-remapped community splits, settled-only highlights, operator telemetry actions & 2-option fix, cross-device Study SRS + Leak Drill, Daily & Mode server leaderboards, cross-Hub readiness/countdown, playable offline SEO quizzes, OBS alias routes & a11y/hydration fixes).
+import './trivia-master-wave-i-laws-20261212.test.mjs';
 // 2026-12-08: OWASP ZAP scan. The resolved next stays at or above the patched floor (16.0.0 - 16.4.4 is
 // rated critical) and poweredByHeader stays false so getServerSideProps pages stop sending X-Powered-By.
 import './the-shipped-next-is-patched-and-unadvertised.law.test.mjs';

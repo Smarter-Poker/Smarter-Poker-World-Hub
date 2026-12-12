@@ -214,6 +214,7 @@ export default function TriviaHubPage({ modeAvailability }) {
         streak: 'loading',
     });
     const [menuOpen, setMenuOpen] = useState(false);
+    const [seatTicketPillVisible, setSeatTicketPillVisible] = useState(false);
     const playerDataRequestGuardRef = useRef(null);
     if (!playerDataRequestGuardRef.current) {
         playerDataRequestGuardRef.current = createTriviaLobbyAccountRequestGuard();
@@ -515,6 +516,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                     <NightlyCountdownBanner
                         enabled={modeAvailability?.tournaments === true}
                         signedIn={Boolean(userId)}
+                        suppressed={seatTicketPillVisible}
                     />
                     <TriviaLobby
                         userDiamonds={userDiamonds}
@@ -528,6 +530,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                         playerDataLoading={isLoading}
                         playerDataStatus={playerDataStatus}
                         onRetryPlayerData={() => loadUserData({ force: true })}
+                        onSeatTicketVisibilityChange={setSeatTicketPillVisible}
                         onDiamondsChange={(delta) => setUserDiamonds(prev => prev + delta)}
                         helpSummary={<HubPageSummary page="trivia" />}
                     />
@@ -701,7 +704,7 @@ export default function TriviaHubPage({ modeAvailability }) {
                                     {dailyCompleted ? 'Daily Trivia Complete' : 'Play Daily Trivia'}
                                 </Link>
                                 <Link
-                                    href="/hub/trivia/study"
+                                    href="/hub/trivia/study?filter=due"
                                     prefetch={false}
                                     style={{
                                         minHeight: 44,
