@@ -468,12 +468,13 @@ export default function DailyTournamentsPanel({ tournaments = [], onDayChange, o
           </div>
 
           {/* Structural Data Row */}
-          {(t.starting_stack || t.level_duration_minutes || t.late_registration) && (
+          {(t.starting_stack || t.level_duration_minutes || t.blind_levels || t.late_registration || t.rebuy_addon || t.bounty_amount > 0) && (
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'rgba(148,163,184,0.6)', marginTop: 8, padding: '6px 10px', background: 'rgba(0,0,0,0.2)', borderRadius: 6 }}>
               {t.starting_stack && <span><strong style={{ color: '#e2e8f0' }}>Stack:</strong> {t.starting_stack.toLocaleString?.() || t.starting_stack}</span>}
               {(t.level_duration_minutes || t.blind_levels) && <span><strong style={{ color: '#e2e8f0' }}>Blinds:</strong> {t.level_duration_minutes ? `${t.level_duration_minutes}m` : t.blind_levels}</span>}
               {t.late_registration && <span><strong style={{ color: '#e2e8f0' }}>Late Reg:</strong> {t.late_registration}</span>}
               {t.rebuy_addon && <span><strong style={{ color: '#e2e8f0' }}>Rules:</strong> {t.rebuy_addon}</span>}
+              {t.bounty_amount > 0 && <span><strong style={{ color: '#e2e8f0' }}>Bounty:</strong> ${Number(t.bounty_amount).toLocaleString()}</span>}
             </div>
           )}
 

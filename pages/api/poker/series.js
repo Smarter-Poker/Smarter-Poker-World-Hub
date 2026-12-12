@@ -516,16 +516,17 @@ async function handler(req, res) {
               const resolvedSingleVenueName = (rawPsVenue && rawPsVenue.toLowerCase() !== 'unknown')
                 ? rawPsVenue
                 : (linkedSingleVenue?.name || rawPsVenue || '');
+              const resolvedSingleEventCount = ps.total_events || ps.events_count || ps.event_count || 0;
               singleSeries = {
                 id: numericId,
                 source_table: 'poker_series',
                 source_id: ps.id,
                 name: ps.series_name || ps.name,
                 series_name: ps.series_name || ps.name,
-                short_name: ps.tour,
+                short_name: ps.short_name || ps.tour_code || ps.tour || null,
                 series_uid: ps.series_uid,
-                tour: ps.tour,
-                tour_code: ps.tour,
+                tour: ps.tour || ps.tour_code || null,
+                tour_code: ps.tour_code || ps.tour || null,
                 venue: resolvedSingleVenueName,
                 venue_name: resolvedSingleVenueName,
                 venue_id: resolvedSingleVenueId,
@@ -534,13 +535,21 @@ async function handler(req, res) {
                 state: ps.state || linkedSingleVenue?.state || null,
                 start_date: ps.start_date,
                 end_date: ps.end_date,
-                total_events: ps.event_count,
-                event_count: ps.event_count,
+                total_events: resolvedSingleEventCount,
+                event_count: resolvedSingleEventCount,
+                events_count: resolvedSingleEventCount,
+                buy_in_min: ps.buy_in_min ?? null,
+                buy_in_max: ps.buy_in_max ?? null,
                 total_guaranteed: ps.total_guaranteed,
                 main_event_buyin: ps.main_event_buyin,
                 main_event_guaranteed: ps.main_event_guaranteed || ps.total_guaranteed,
-                series_type: ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional',
+                series_type: ps.series_type || (ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional'),
                 source_url: ps.source_url,
+                scrape_url: ps.scrape_url || null,
+                website: ps.website || null,
+                schedule_pdf_url: ps.schedule_pdf_url || null,
+                structure_pdf_url: ps.structure_pdf_url || null,
+                is_featured: Boolean(ps.is_featured),
                 logo_url: ps.logo_url,
                 last_scraped: ps.last_scraped || null,
                 scrape_timestamp: ps.scrape_timestamp || null,
@@ -743,8 +752,8 @@ async function handler(req, res) {
         }
         if (tour) {
           const safeTour = tour.replace(/[()'",.;%_\\\[\]]/g, ' ').trim().slice(0, 50);
-          // poker_series has tour/series_name/short_name (there is no `name` column)
-          if (safeTour) psQuery = psQuery.or(`tour.ilike.%${safeTour}%,series_name.ilike.%${safeTour}%`);
+          // poker_series has tour/tour_code/series_name/short_name (there is no `name` column)
+          if (safeTour) psQuery = psQuery.or(`tour.ilike.%${safeTour}%,tour_code.ilike.%${safeTour}%,series_name.ilike.%${safeTour}%`);
         }
         if (search) {
           const safeSearch = search.replace(/[()'",.;%_\\\[\]]/g, ' ').trim().slice(0, 100);
@@ -814,15 +823,17 @@ async function handler(req, res) {
           const resolvedVenueName = (ps.venue_name && String(ps.venue_name).trim())
             ? ps.venue_name
             : (linkedVenue?.name || ps.venue_name || '');
+          const resolvedEventCount = ps.total_events || ps.events_count || ps.event_count || 0;
           const newEntry = {
             id: toPokerSeriesRouteId(ps.id),
             source_table: 'poker_series',
             source_id: ps.id,
             name: ps.series_name || ps.name,
             series_name: ps.series_name || ps.name,
-            short_name: ps.tour,
+            short_name: ps.short_name || ps.tour_code || ps.tour || null,
             series_uid: uid,
-            tour: ps.tour,
+            tour: ps.tour || ps.tour_code || null,
+            tour_code: ps.tour_code || ps.tour || null,
             venue: resolvedVenueName,
             venue_name: resolvedVenueName,
             venue_id: resolvedVenueId,
@@ -831,14 +842,22 @@ async function handler(req, res) {
             state: ps.state || linkedVenue?.state || null,
             start_date: ps.start_date,
             end_date: ps.end_date,
-            total_events: ps.event_count,
-            event_count: ps.event_count,
+            total_events: resolvedEventCount,
+            event_count: resolvedEventCount,
+            events_count: resolvedEventCount,
+            buy_in_min: ps.buy_in_min ?? null,
+            buy_in_max: ps.buy_in_max ?? null,
             total_guaranteed: ps.total_guaranteed,
             main_event_guaranteed: ps.main_event_guaranteed,
             main_event_buyin: ps.main_event_buyin,
-            is_new: ps.event_count === 0 || !ps.event_count,
-            series_type: (ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional'),
+            is_new: resolvedEventCount === 0,
+            series_type: ps.series_type || (ps.tier === 'A' ? 'major' : ps.tier === 'B' ? 'circuit' : 'regional'),
             source_url: ps.source_url,
+            scrape_url: ps.scrape_url || null,
+            website: ps.website || null,
+            schedule_pdf_url: ps.schedule_pdf_url || null,
+            structure_pdf_url: ps.structure_pdf_url || null,
+            is_featured: Boolean(ps.is_featured),
             logo_url: ps.logo_url || null,
             // When the source was last read. Without these the directory's
             // freshness stamp could only see the legacy tournament_series

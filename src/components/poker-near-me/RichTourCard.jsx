@@ -89,7 +89,7 @@ function RichTourCard({ venue, isFavorited, onFavorite, onNavigate }) {
     });
 
     // Fetch live schedule (current/next stop)
-    const scheduleKey = tourCode ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(tourCode)}&all_stops=true` : null;
+    const scheduleKey = tourCode ? `/api/poker/tour-schedule?tour_code=${encodeURIComponent(tourCode)}&all_stops=true&pdf_detail=true` : null;
     const { data: scheduleData } = useSWR(scheduleKey, url => fetch(url).then(r => r.json()).catch(() => null), {
         revalidateOnFocus: false,
         dedupingInterval: 300_000,
