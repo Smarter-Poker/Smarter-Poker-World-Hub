@@ -4710,7 +4710,7 @@ def load_missing_venues(venue_ids: list = None) -> list | None:
         offset = 0
         while True:
             batch = sb_get_checked("venue_daily_tournaments",
-                f"?select=venue_id&is_active=eq.true&limit=1000&offset={offset}")
+                f"?select=venue_id&is_active=eq.true&order=id.asc&limit=1000&offset={offset}")
             if batch is None:
                 log(f"  [VENUE LOAD ERR] existing tournament page failed at offset {offset}")
                 return None
@@ -5317,7 +5317,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
     # ── Step 1: Query incomplete venues from DB ──────────────────────────
     log("\n[1/5] Querying incomplete venues...")
-    params = (
+    base_params = (
         "?select=venue_name,venue_id,best_scrape_url,source_url,scrape_fail_count,"
         "scrape_completeness_score,flags,tournament_name,buy_in,game_type,day_of_week,"
         "event_date,start_time,format,guaranteed,starting_stack,level_duration_minutes,"
@@ -5328,13 +5328,23 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         "&is_active=eq.true"
         "&scrape_completeness_score=lt.60"
         "&human_verified=eq.false"
-        "&order=scrape_completeness_score.asc"
-        "&limit=500"
+        "&order=scrape_completeness_score.asc,id.asc"
     )
-    incomplete = sb_get_checked("venue_daily_tournaments", params)
-    if incomplete is None:
-        log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
-        return False
+    incomplete = []
+    enrich_offset = 0
+    MAX_ENRICH_COHORT = 2000
+    while len(incomplete) < MAX_ENRICH_COHORT:
+        page = sb_get_checked("venue_daily_tournaments", f"{base_params}&limit=500&offset={enrich_offset}")
+        if page is None:
+            log("  [ENRICH READ ERR] incomplete-record cohort could not be verified")
+            return False
+        if not page:
+            break
+        incomplete.extend(page)
+        if len(page) < 500:
+            break
+        enrich_offset += 500
+    incomplete = incomplete[:MAX_ENRICH_COHORT]
     log(f"  Found {len(incomplete)} records with score < 60")
 
     if not incomplete:
@@ -5466,7 +5476,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
 
             # Each detail page may enrich only the single exact tournament it
             # identifies. Never merge multiple events into a venue-wide patch.
-            for dl in unique_details[:15]:
+            for dl in unique_details[:25]:
                 detail_url = f"https://www.pokeratlas.com{dl}"
                 try:
                     dhtml = session_mgr.fetch_page(detail_url, timeout=15000, wait_until="domcontentloaded")
@@ -5535,6 +5545,7 @@ def run_enrichment_pass(dry_run: bool = False) -> bool:
         # make_rec writes. The NULL-only filter matched nothing daemon-written.
         "&or=(event_date.is.null,event_date.eq.1970-01-01)"
         "&is_active=eq.true"
+        "&order=id.asc"
         "&limit=300"
     )
     recurring = sb_get_checked("venue_daily_tournaments", recurring_params)
@@ -6061,7 +6072,7 @@ def _run_cycles(args, guard: ShutdownGuard, past_sweep, daemon_mode: bool):
         if not stopped_by_signal and daemon_mode and not getattr(args, "dry_run", False) and not getattr(args, "venue_id", None):
             try:
                 log("  Starting automatic post-cycle tournament detail enrichment pass...")
-                run_enrichment_pass(session_mgr)
+                run_enrichment_pass(dry_run=False)
             except Exception as enrich_err:
                 log(f"  [ENRICH WARN] post-cycle enrichment skipped: {enrich_err}")
 
