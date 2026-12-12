@@ -243,6 +243,8 @@ test('MessageBubble renders uploaded images, videos and GIFs full-sized with a 1
         '../../lib/accountingMessage.mjs': accountingMessage,
         '../../lib/unionEco.mjs': unionEco,
         '../../lib/messenger/messageMedia.mjs': messageMedia,
+        // An attachment's signed source (2026-12-11, lane X3); outside storage here.
+        '../../lib/messenger/useMessageAttachmentSrc': { useMessageAttachmentSrc: u => ({ src: u || null, status: u ? 'ready' : 'unavailable' }) },
         '../../lib/messenger/liveInvite.mjs': liveInvite,
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,
@@ -447,6 +449,8 @@ test('MessageBubble renders desktop actions, aspect-ratio reservation, and acces
         '../../lib/accountingMessage.mjs': accountingMessage,
         '../../lib/unionEco.mjs': unionEco,
         '../../lib/messenger/messageMedia.mjs': messageMedia,
+        // An attachment's signed source (2026-12-11, lane X3); outside storage here.
+        '../../lib/messenger/useMessageAttachmentSrc': { useMessageAttachmentSrc: u => ({ src: u || null, status: u ? 'ready' : 'unavailable' }) },
         '../../lib/messenger/liveInvite.mjs': liveInvite,
         '../../lib/messenger/callReceipt.mjs': callReceipt,
         '../../lib/messenger/reliabilityIncident.mjs': reliabilityIncident,

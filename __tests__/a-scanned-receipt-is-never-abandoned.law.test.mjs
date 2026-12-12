@@ -297,5 +297,8 @@ test('W-2G and dealer-document uploads go to the allowlisted bucket, reads and d
     assert.match(storage, /export async function removeBankrollObject/);
     const remover = storage.slice(storage.indexOf('export async function removeBankrollObject'), storage.indexOf('export function isRetryableUploadError'));
     assert.doesNotMatch(remover, /throw /, 'a storage object that will not delete must not block deleting the record');
-    assert.match(storage, /\\\/storage\\\/v1\\\/object\\\/public\\\/\(\[\^\/\]\+\)\\\/\(\.\+\)\$/, 'the bucket is read from the URL, so old images objects still delete');
+    // 2026-12-11 (lane X3): the bucket is still read from the URL, through the
+    // shared parser that also reads a private (authenticated) address.
+    assert.match(remover, /bankrollStorageRef\(/, 'the bucket is read from the URL, so old images objects still delete');
+    assert.match(remover, /\.from\(ref\.bucket\)\.remove\(\[ref\.path\]\)/);
 });

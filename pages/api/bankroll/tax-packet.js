@@ -15,6 +15,11 @@ import { guardBankrollRequest, taxPacketRequest } from '../../../src/lib/bankrol
 import { checkServerFeatureAccess } from '../../../src/lib/gates/serverFeatureGate';
 import { fetchAllRows } from '../../../src/lib/bankroll/ledgerReport.mjs';
 import { buildTaxPacket, renderTaxPacketPdf } from '../../../src/lib/bankroll/taxPacket.mjs';
+import { signOwnedBankrollFile } from '../../../src/lib/bankroll/privateFiles.mjs';
+
+// W-2G images stored privately (2026-12-11) are linked from the PDF through a
+// signed address that lasts a week; only files under the caller's own folder.
+const PACKET_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 // A whole year's ledger is read and a PDF built in this lambda.
 const PACKET_LIMIT = { max: 6, windowMs: 60_000, scope: ':bankroll-tax-packet' };
@@ -75,6 +80,11 @@ export default async function handler(req, res) {
       console.warn('[tax-packet] read failed:', readError?.message || readError);
       return res.status(500).json({ success: false, error: 'Could not read your records for the tax packet' });
     }
+
+    w2gForms = await Promise.all((w2gForms || []).map(async (form) => ({
+      ...form,
+      file_url: await signOwnedBankrollFile(getSupabase(), user.id, form.file_url, PACKET_LINK_TTL_SECONDS),
+    })));
 
     const packet = buildTaxPacket({ rows, w2gForms, gigs, year });
 

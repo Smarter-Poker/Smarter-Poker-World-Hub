@@ -1449,6 +1449,7 @@ import './hand-history-raw-readers-are-accounted-for.law.test.mjs';
 import './messenger-media-is-signed-not-public.test.mjs';
 import './caller-owned-routes-act-as-the-caller.test.mjs';
 import './browser-uploads-stay-in-the-uploaders-folder.test.mjs';
+import './security-backlog-x3.test.mjs';
 // 2026-12-08 (W3H): store, gift, intro-price and social-reward gates need a mailbox-proven email.
 import './store-gates-need-a-mailbox-proven-email.test.mjs';
 // 2026-12-08 (W3H): a password change mails the account's own address.
