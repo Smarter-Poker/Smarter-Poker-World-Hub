@@ -1,5 +1,5 @@
 -- =======================================================================
--- 20261212023500_academy_no_diamond_multiplier.sql
+-- 20261212030623_academy_no_diamond_multiplier.sql
 -- =======================================================================
 -- TIER:        1
 -- AUTHOR:      Poker Academy Lane A (Integrity, Rewards & Analytics Guard, 2026-12-12)

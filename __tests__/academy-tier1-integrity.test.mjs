@@ -3,7 +3,7 @@
  * ===========================================================================
  * Verifies all three Tier 1 Lane A invariants:
  *   1. Flat 1x Diamond rewards on all `academy_*` action keys in
- *      `public.award_diamonds_v2` (migration 20261212023500) + catalog totals
+ *      `public.award_diamonds_v2` (migration 20261212030623) + catalog totals
  *      (max 590 Diamonds / $5.90 USD, never multiplied).
  *   2. Synthetic / CI / loopback analytics guard (`isSyntheticAnalyticsRequest`)
  *      protecting `/api/training/academy/telemetry` and `/api/training/academy/tutor`
@@ -106,8 +106,8 @@ function makeRes() {
 // 1. Flat 1x Diamond multiplier exemption for all Academy action keys
 // ===========================================================================
 
-test('1a. migration 20261212023500 pins all academy_* action keys to 1x and passes every SQL lint', () => {
-  const rel = 'supabase/migrations/20261212023500_academy_no_diamond_multiplier.sql';
+test('1a. migration 20261212030623 pins all academy_* action keys to 1x and passes every SQL lint', () => {
+  const rel = 'supabase/migrations/20261212030623_academy_no_diamond_multiplier.sql';
   const sql = read(rel);
 
   assert.match(sql, /\bBEGIN;/);
