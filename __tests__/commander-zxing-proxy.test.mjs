@@ -16,4 +16,10 @@ test('World Hub proxies /zxing/:path* to Club Commander so proxied iPad ID PDF41
     'https://commander.smarter.poker/zxing/:path*',
     '/zxing/:path* must forward to https://commander.smarter.poker/zxing/:path*',
   );
+  const tesseractShadow = rewrites.find((r) => r.source === '/tesseract/:path*');
+  assert.equal(
+    tesseractShadow,
+    undefined,
+    'World Hub serves its own /tesseract/* assets locally; vercel.json must not shadow them with an external rewrite',
+  );
 });
