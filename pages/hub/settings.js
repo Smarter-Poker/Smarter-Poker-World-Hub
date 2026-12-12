@@ -36,6 +36,7 @@ import { broadcastSyncDebounced, listenBroadcast, BROADCAST_TAB_ID } from '../..
 import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service';
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
+import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
     readRailOptIn,
@@ -172,6 +173,7 @@ export default function SettingsPage() {
     const [loadingAvatars, setLoadingAvatars] = useState(true);
 
     const [showDevicesModal, setShowDevicesModal] = useState(false);
+    const [openSignOutEverywhere, setOpenSignOutEverywhere] = useState(false);
     const [connectedDevices, setConnectedDevices] = useState([]);
     const [loadingMFA, setLoadingMFA] = useState(false);
 
@@ -336,6 +338,12 @@ export default function SettingsPage() {
         if (sectionParam && validSections.includes(sectionParam)) {
             setActiveSection(sectionParam);
         }
+        // "Not You? Sign Out Everywhere" from a new-sign-in notice: open the
+        // confirmation on the Account tab. It never signs out by itself.
+        if (params.get('protect') === 'sign-out-everywhere') {
+            setActiveSection('account');
+            setOpenSignOutEverywhere(true);
+        }
     }, []);
 
     // Update URL when section changes (without page reload)
@@ -343,6 +351,9 @@ export default function SettingsPage() {
         if (typeof window === 'undefined') return;
         const url = new URL(window.location.href);
         url.searchParams.set('section', activeSection);
+        // The notice's one-time "open the Sign Out Everywhere confirmation"
+        // flag is read on mount; a refresh must not reopen it.
+        url.searchParams.delete('protect');
         window.history.replaceState({}, '', url.toString());
     }, [activeSection]);
 
@@ -1400,6 +1411,13 @@ export default function SettingsPage() {
                                         Connected Devices
                                     </button>
                                 </div>
+
+                                {user?.id && (
+                                    <SignInDevicesCard
+                                        openConfirm={openSignOutEverywhere}
+                                        onSignedOutEverywhere={handleLogout}
+                                    />
+                                )}
                             </div>
                         )}
 
