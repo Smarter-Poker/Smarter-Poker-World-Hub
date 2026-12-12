@@ -1385,7 +1385,7 @@ export async function runPhase8Wave22FortressCanary({
 
   // 57. Phase 17: Root Organization JSON-LD sameAs social profiles & knowsAbout entity authority
   {
-    const r = await fetchImpl(`${origin}/about`);
+    const r = await fetchImpl(`${origin}/`);
     const h = r.status === 200 ? await r.text() : '';
     const hasBsky = h.includes('bsky.app/profile/smarterpoker.bsky.social');
     const hasReddit = h.includes('reddit.com/r/SmarterPoker');

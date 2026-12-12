@@ -239,6 +239,7 @@ export default function DailyTournaments() {
     const [sortBy, setSortBy] = useState('start_time');
     const [lateRegOpenOnly, setLateRegOpenOnly] = useState(false);
     const [gradeFilter, setGradeFilter] = useState('all'); // 'all' | 'A' | 'B'
+    const [timeSlotFilter, setTimeSlotFilter] = useState('all'); // 'all' | 'morning' | 'afternoon' | 'nightly'
     const [visibleCount, setVisibleCount] = useState(60);
     const [plannedEvents, setPlannedEvents] = useState([]);
     const distanceUnit = useDistanceUnit();
@@ -352,6 +353,9 @@ export default function DailyTournaments() {
         if (q.grade === 'A' || q.grade === 'B') {
             setGradeFilter(q.grade);
         }
+        if (q.slot === 'morning' || q.slot === 'afternoon' || q.slot === 'nightly') {
+            setTimeSlotFilter(q.slot);
+        }
         if (typeof q.buyin === 'string' && q.buyin) {
             const matchedRange = BUYIN_RANGES.find((r) => r.label === q.buyin);
             if (matchedRange) setSelectedBuyin(matchedRange);
@@ -362,7 +366,7 @@ export default function DailyTournaments() {
     // Sync active filters into URL query string while preserving unknown params (utm_*, ref, etc.)
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade'];
+        const OWNED_KEYS = ['day', 'state', 'type', 'game', 'minGtd', 'sort', 'q', 'lateReg', 'buyin', 'grade', 'slot'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -377,13 +381,14 @@ export default function DailyTournaments() {
         if (debouncedSearch) nextQuery.q = debouncedSearch;
         if (lateRegOpenOnly) nextQuery.lateReg = '1';
         if (gradeFilter && gradeFilter !== 'all') nextQuery.grade = gradeFilter;
+        if (timeSlotFilter && timeSlotFilter !== 'all') nextQuery.slot = timeSlotFilter;
         if (selectedBuyin && (selectedBuyin.min !== null || selectedBuyin.max !== null)) nextQuery.buyin = selectedBuyin.label;
         const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
         if (changed) {
             router.replace({ pathname: '/hub/daily-tournaments', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter]);
+    }, [urlHydrated, selectedDay, selectedState, selectedType, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, selectedBuyin, gradeFilter, timeSlotFilter]);
 
     // Natural-language search parsing ("PLO under $200 in Florida", "biggest guarantee")
     const smartSearchParsed = useMemo(
@@ -556,6 +561,7 @@ export default function DailyTournaments() {
         setDistanceFilter('all');
         setLateRegOpenOnly(false);
         setGradeFilter('all');
+        setTimeSlotFilter('all');
         setVisibleCount(60);
     };
 
@@ -612,7 +618,17 @@ export default function DailyTournaments() {
         if (lateRegOpenOnly) {
             list = list.filter((t) => {
                 const win = describeLateRegWindow(t, t.timezone);
-                return win?.status === 'open';
+                return win?.status === 'late_reg_open' || win?.status === 'open';
+            });
+        }
+        if (timeSlotFilter !== 'all') {
+            list = list.filter((t) => {
+                const mins = parseTimeToMinutes(t.start_time);
+                if (!Number.isFinite(mins) || mins >= 9999) return false;
+                if (timeSlotFilter === 'morning') return mins < 720;
+                if (timeSlotFilter === 'afternoon') return mins >= 720 && mins < 1020;
+                if (timeSlotFilter === 'nightly') return mins >= 1020;
+                return true;
             });
         }
         const distanceMap = new Map();
@@ -649,11 +665,11 @@ export default function DailyTournaments() {
             list.sort((a, b) => parseTimeToMinutes(a.start_time) - parseTimeToMinutes(b.start_time));
         }
         return list;
-    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter]);
+    }, [tournaments, distanceFilter, userLocation, selectedGameType, minGuaranteed, sortBy, lateRegOpenOnly, smartSearchParsed, gradeFilter, timeSlotFilter]);
 
     useEffect(() => {
         setVisibleCount(60);
-    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, distanceFilter]);
+    }, [selectedDay, selectedState, selectedType, selectedBuyin, selectedGameType, minGuaranteed, sortBy, debouncedSearch, lateRegOpenOnly, gradeFilter, timeSlotFilter, distanceFilter]);
 
     const handleExportCsv = useCallback(() => {
         if (typeof window === 'undefined' || !Array.isArray(sortedTournaments) || sortedTournaments.length === 0) return;
@@ -1033,6 +1049,20 @@ export default function DailyTournaments() {
                             Subscribe Calendar
                         </a>
 
+                        <label htmlFor="dt-time-slot-filter" className="dt-sr-only">Time Of Day</label>
+                        <select
+                            id="dt-time-slot-filter"
+                            data-testid="daily-time-slot-filter"
+                            className="pnm-filter-select"
+                            value={timeSlotFilter}
+                            onChange={(e) => setTimeSlotFilter(e.target.value)}
+                        >
+                            <option value="all">All Start Times</option>
+                            <option value="morning">Morning (Before 12 PM)</option>
+                            <option value="afternoon">Afternoon (12 PM - 5 PM)</option>
+                            <option value="nightly">Nightly (5 PM+)</option>
+                        </select>
+
                         <label htmlFor="dt-grade-filter" className="dt-sr-only">Structure Grade</label>
                         <select
                             id="dt-grade-filter"
@@ -1058,7 +1088,7 @@ export default function DailyTournaments() {
 
                         <PrintScheduleButton label="Print Schedule" />
 
-                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all') ? (
+                        {(searchQuery || selectedState || selectedType || selectedBuyin.min !== null || selectedBuyin.max !== null || selectedGameType !== 'all' || minGuaranteed || sortBy !== 'start_time' || distanceFilter !== 'all' || lateRegOpenOnly || gradeFilter !== 'all' || timeSlotFilter !== 'all') ? (
                             <button className="pnm-filter-select pnm-clear-btn" onClick={clearFilters}>
                                 Clear
                             </button>
@@ -1198,6 +1228,35 @@ export default function DailyTournaments() {
                         context="daily-tournaments"
                         redirectPath="/hub/daily-tournaments"
                     />
+                </div>
+                <div
+                    data-testid="daily-submit-schedule-cta"
+                    style={{
+                        maxWidth: 1120,
+                        margin: '20px auto 0',
+                        padding: '14px 18px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(56, 189, 248, 0.3)',
+                        background: 'rgba(15, 23, 42, 0.85)',
+                        color: '#e2e8f0',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                    }}
+                >
+                    <div>
+                        <strong style={{ color: '#ffffff', fontSize: '14px' }}>Missing A Nightly Tournament Or Local Room?</strong>
+                        <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#cbd5e1' }}>
+                            Help Keep Every US Casino, Card Room, And Charity Schedule Up To Date.
+                        </p>
+                    </div>
+                    <Link href="/hub/poker-near-me/venues" legacyBehavior>
+                        <a style={{ display: 'inline-flex', alignItems: 'center', minHeight: '44px', padding: '0 14px', borderRadius: '8px', background: '#0369a1', color: '#ffffff', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}>
+                            Browse All US Rooms
+                        </a>
+                    </Link>
                 </div>
                 <FaqSection faqs={DAILY_TOURNAMENTS_FAQS} />
                 </main>
@@ -2013,6 +2072,9 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         {Number(t.starting_stack) > 0 && <span className="tag">{Number(t.starting_stack).toLocaleString()} Chips</span>}
                         {Number(t.level_duration_minutes) > 0 && <span className="tag">{Number(t.level_duration_minutes)}m Levels</span>}
                         {t.late_registration && <span className="tag">Late Reg: {t.late_registration}</span>}
+                        {t.rebuy_addon && <span className="tag" data-testid="daily-rebuy-tag">Rebuy/Addon: {t.rebuy_addon}</span>}
+                        {Number(t.entries_to_cover) > 0 && <span className="tag" data-testid="daily-cover-tag">{Number(t.entries_to_cover)} To Cover</span>}
+                        {Number(t.fee_pct) > 0 && <span className="tag" data-testid="daily-fee-tag">{Number(t.fee_pct).toFixed(0)}% Fee</span>}
                         {t.venueType && t.venueType !== 'Unknown' && <span className="tag venue-type">{formatVenueType(t.venueType)}</span>}
                         {(() => {
                             const grade = gradeTournamentStructure(t);

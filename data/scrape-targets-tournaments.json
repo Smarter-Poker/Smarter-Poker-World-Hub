@@ -1859,6 +1859,66 @@
       "pa_name": "Shark Tank Poker Club",
       "tournament_url": "https://www.pokeratlas.com/poker-room/shark-tank-poker-club-columbus/tournaments",
       "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Oaklawn Racing Casino Resort",
+      "city": "Hot Springs",
+      "state": "AR",
+      "pa_slug": "oaklawn-racing-casino-resort-hot-springs",
+      "pa_name": "Oaklawn Racing Casino Resort",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/oaklawn-racing-casino-resort-hot-springs/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Southland Casino Hotel",
+      "city": "West Memphis",
+      "state": "AR",
+      "pa_slug": "southland-casino-west-memphis",
+      "pa_name": "Southland Casino Hotel",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/southland-casino-west-memphis/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Bally's Dover Casino Resort",
+      "city": "Dover",
+      "state": "DE",
+      "pa_slug": "ballys-dover-dover",
+      "pa_name": "Bally's Dover",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/ballys-dover-dover/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "Hollywood Casino Hotel & Raceway Bangor",
+      "city": "Bangor",
+      "state": "ME",
+      "pa_slug": "hollywood-casino-bangor",
+      "pa_name": "Hollywood Casino Bangor",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/hollywood-casino-bangor/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "WarHorse Casino Lincoln",
+      "city": "Lincoln",
+      "state": "NE",
+      "pa_slug": "warhorse-casino-lincoln",
+      "pa_name": "WarHorse Casino Lincoln",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/warhorse-casino-lincoln/tournaments",
+      "match_score": 1.0
+    },
+    {
+      "venue_id": null,
+      "venue_name": "WarHorse Casino Omaha",
+      "city": "Omaha",
+      "state": "NE",
+      "pa_slug": "warhorse-casino-omaha",
+      "pa_name": "WarHorse Casino Omaha",
+      "tournament_url": "https://www.pokeratlas.com/poker-room/warhorse-casino-omaha/tournaments",
+      "match_score": 1.0
     }
   ],
   "count": 201

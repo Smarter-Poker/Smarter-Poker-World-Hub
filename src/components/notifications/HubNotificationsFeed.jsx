@@ -50,8 +50,15 @@
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { persistNotificationReads, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
+import {
+    LONG_PRESS_MS,
+    LONG_PRESS_MOVE_PX,
+    resolveNotificationMuteTarget,
+    fetchMutedNotificationTypes,
+    setNotificationTypeEnabled,
+} from '../../lib/notificationTypeMute.mjs';
 import SEOHead from '../../components/seo/SEOHead';
-import { ThumbsUp, Heart, MessageCircle, AtSign, UserPlus, UserCheck, Eye, Radio, Spade, Bell, Share2, Star, Trophy, Banknote, ShieldCheck, Users, Megaphone, Gift, TrendingUp, Zap, Trash2, X } from 'lucide-react';
+import { ThumbsUp, Heart, MessageCircle, AtSign, UserPlus, UserCheck, Eye, Radio, Spade, Bell, BellOff, MoreHorizontal, Share2, Star, Trophy, Banknote, ShieldCheck, Users, Megaphone, Gift, TrendingUp, Zap, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/router';
 import toast from '../../stores/toastStore';
 import { useState, useEffect, useId, useRef, useCallback } from 'react';
@@ -134,6 +141,12 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const processingReadIds = useRef(new Set());
     const failedReadIds = useRef(new Set());
     const touchStartRef = useRef({ x: 0, y: 0, id: null });
+    const longPressTimerRef = useRef(null);
+    const suppressNextClickRef = useRef(false);
+    const [actionSheetNotif, setActionSheetNotif] = useState(null);
+    const [mutedTypeKeys, setMutedTypeKeys] = useState(() => new Set());
+    const [mutingTypeKey, setMutingTypeKey] = useState(null);
+    const [undoMute, setUndoMute] = useState(null);
     // 🔲 Hide our own chrome when we are not the page. Two ways that happens:
     // the caller renders us inside the popup (`embedded`), or some surface
     // still frames this URL in an iframe. The iframe check is unchanged; it is
@@ -181,6 +194,100 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             .catch(err => console.warn('[Notifications] prefs load failed:', err?.message || err));
         return () => { cancelled = true; };
     }, []);
+
+    // Load currently muted per-type notification preferences so the long-press
+    // action sheet accurately offers "Don't Receive" vs "Turn On".
+    useEffect(() => {
+        const au = getAuthUser();
+        if (!au?.id) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const token = await getAccessToken();
+                if (!token || cancelled) return;
+                const muted = await fetchMutedNotificationTypes(token);
+                if (!cancelled) setMutedTypeKeys(muted);
+            } catch (_) {
+                /* default-on fallback; explicit toggle still persists authoritatively */
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [user?.id]);
+
+    const clearLongPressTimer = useCallback(() => {
+        if (longPressTimerRef.current) {
+            clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => () => clearLongPressTimer(), [clearLongPressTimer]);
+
+    useEffect(() => {
+        if (!actionSheetNotif) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setActionSheetNotif(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [actionSheetNotif]);
+
+    const openActionSheet = useCallback((notif) => {
+        clearLongPressTimer();
+        setActionSheetNotif(notif);
+    }, [clearLongPressTimer]);
+
+    const startLongPress = useCallback((notif, e) => {
+        clearLongPressTimer();
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY, id: notif.id };
+        longPressTimerRef.current = setTimeout(() => {
+            longPressTimerRef.current = null;
+            suppressNextClickRef.current = true;
+            try { navigator.vibrate?.(15); } catch (_) { /* unsupported */ }
+            setActionSheetNotif(notif);
+        }, LONG_PRESS_MS);
+    }, [clearLongPressTimer]);
+
+    const moveLongPress = useCallback((e) => {
+        if (!longPressTimerRef.current) return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        const dx = Math.abs(touch.clientX - touchStartRef.current.x);
+        const dy = Math.abs(touch.clientY - touchStartRef.current.y);
+        if (dx > LONG_PRESS_MOVE_PX || dy > LONG_PRESS_MOVE_PX) {
+            clearLongPressTimer();
+        }
+    }, [clearLongPressTimer]);
+
+    const handleToggleNotificationType = useCallback(async (target, nextEnabled) => {
+        if (!target?.key || mutingTypeKey) return;
+        setMutingTypeKey(target.key);
+        try {
+            const token = await getAccessToken();
+            await setNotificationTypeEnabled(target.key, nextEnabled, token);
+            setMutedTypeKeys((prev) => {
+                const next = new Set(prev);
+                if (nextEnabled) next.delete(target.key);
+                else next.add(target.key);
+                return next;
+            });
+            setActionSheetNotif(null);
+            if (!nextEnabled) {
+                setUndoMute({ key: target.key, label: target.label });
+                toast.success(`Turned Off ${target.label} Notifications`);
+            } else {
+                setUndoMute(null);
+                toast.success(`Turned On ${target.label} Notifications`);
+            }
+        } catch (err) {
+            console.warn('[Notifications] type mute failed:', err?.message || err);
+            toast.error('Could Not Update Notification Preference');
+        } finally {
+            setMutingTypeKey(null);
+        }
+    }, [mutingTypeKey]);
 
     const handleSetPushEnabled = useCallback(async (val) => {
         const next = !!val;
@@ -842,6 +949,62 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     )}
                 </header>
 
+                {undoMute && (
+                    <div
+                        role="status"
+                        data-testid="notif-mute-undo-bar"
+                        style={{
+                            maxWidth: 680,
+                            margin: '8px auto 0',
+                            padding: '10px 14px',
+                            background: '#1C1E21',
+                            color: '#FFFFFF',
+                            borderRadius: 10,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                            fontSize: 13,
+                            fontWeight: 500,
+                        }}
+                    >
+                        <span>{`Turned Off ${undoMute.label} Notifications`}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <button
+                                type="button"
+                                disabled={mutingTypeKey === undoMute.key}
+                                onClick={() => handleToggleNotificationType(undoMute, true)}
+                                style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#4599FF',
+                                    fontWeight: 700,
+                                    fontSize: 13,
+                                    cursor: 'pointer',
+                                    padding: '2px 6px',
+                                }}
+                            >
+                                Undo
+                            </button>
+                            <button
+                                type="button"
+                                aria-label="Dismiss Notice"
+                                onClick={() => setUndoMute(null)}
+                                style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#B0B3B8',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    padding: 2,
+                                }}
+                            >
+                                <X size={15} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 {/* Notifications List — [Audit#17] tap anywhere to dismiss open swipes */}
                 <div
                     className="notifications-list"
@@ -959,6 +1122,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
                             // Navigate to page detail or user profile
                             const handleClick = () => {
+                                if (suppressNextClickRef.current) {
+                                    suppressNextClickRef.current = false;
+                                    return;
+                                }
                                 // [Audit#18] Mark as read on click-through
                                 if (!n.read) markAsRead(n.id);
                                 // [Audit#17] Dismiss any open swipe
@@ -1093,12 +1260,22 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     {/* Main notification row */}
                                     <div
                                         onClick={handleClick}
+                                        onTouchStart={(e) => startLongPress(n, e)}
+                                        onTouchMove={moveLongPress}
+                                        onTouchEnd={clearLongPressTimer}
+                                        onTouchCancel={clearLongPressTimer}
+                                        onContextMenu={(e) => {
+                                            e.preventDefault();
+                                            openActionSheet(n);
+                                        }}
                                         style={{
                                             padding: 16, display: 'flex', gap: 12, alignItems: 'flex-start',
                                             background: n.read ? C.card : 'rgba(24, 119, 242, 0.08)',
                                             cursor: isClickable ? 'pointer' : 'default',
                                             position: 'relative', zIndex: 2,
                                             transition: 'background 0.2s ease',
+                                            WebkitTouchCallout: 'none',
+                                            userSelect: 'none',
                                         }}
                                     >
                                         {/* Avatar with Lucide action badge */}
@@ -1206,11 +1383,29 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 </div>
                                             )}
                                         </div>
-                                        {/* Unread dot + delete button */}
+                                        {/* Unread dot + options + delete button */}
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 4 }}>
                                             {!n.read && (
                                                 <div style={{ width: 12, height: 12, borderRadius: '50%', background: C.blue }} />
                                             )}
+                                            <button
+                                                type="button"
+                                                aria-label="Notification Options"
+                                                title="Notification Options"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    openActionSheet(n);
+                                                }}
+                                                style={{
+                                                    background: 'none', border: 'none', cursor: 'pointer',
+                                                    padding: 4, borderRadius: '50%', display: 'flex',
+                                                    opacity: 0.65, transition: 'opacity 0.2s'
+                                                }}
+                                                onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
+                                                onMouseLeave={(e) => e.currentTarget.style.opacity = '0.65'}
+                                            >
+                                                <MoreHorizontal size={18} color={C.textSec} />
+                                            </button>
                                             <button
                                                 onClick={(e) => { 
                                                     e.stopPropagation(); 
@@ -1223,7 +1418,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 }}
                                                 onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
                                                 onMouseLeave={(e) => e.currentTarget.style.opacity = '0.4'}
-                                                title="Delete notification"
+                                                title="Delete Notification"
                                             >
                                                 <X size={16} color={C.textSec} />
                                             </button>
@@ -1249,6 +1444,157 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
                 {/* Bottom padding for mobile nav — CSS .notifications-page handles 70px clearance for non-iframe */}
                 <div style={{ height: isInIframe ? 20 : 0 }} />
+
+                {actionSheetNotif && (() => {
+                    const muteTarget = resolveNotificationMuteTarget(actionSheetNotif);
+                    const isMuted = muteTarget ? mutedTypeKeys.has(muteTarget.key) : false;
+                    const busy = muteTarget && mutingTypeKey === muteTarget.key;
+                    return (
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="Notification Options"
+                            data-testid="notif-action-sheet"
+                            onClick={() => setActionSheetNotif(null)}
+                            style={{
+                                position: 'fixed',
+                                inset: 0,
+                                zIndex: 10050,
+                                background: 'rgba(0, 0, 0, 0.5)',
+                                display: 'flex',
+                                alignItems: 'flex-end',
+                                justifyContent: 'center',
+                                padding: 12,
+                            }}
+                        >
+                            <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                    width: '100%',
+                                    maxWidth: 480,
+                                    background: C.card,
+                                    borderRadius: 16,
+                                    padding: '16px 14px 14px',
+                                    boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
+                                }}
+                            >
+                                <div style={{
+                                    fontSize: 13,
+                                    color: C.textSec,
+                                    padding: '0 6px 12px',
+                                    borderBottom: `1px solid ${C.border}`,
+                                    marginBottom: 8,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                }}>
+                                    {actionSheetNotif.actor_name || actionSheetNotif.title || 'Notification'}
+                                </div>
+
+                                {muteTarget && (
+                                    <button
+                                        type="button"
+                                        disabled={Boolean(busy)}
+                                        onClick={() => handleToggleNotificationType(muteTarget, isMuted)}
+                                        style={{
+                                            width: '100%',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 12,
+                                            padding: '12px 10px',
+                                            borderRadius: 10,
+                                            border: 'none',
+                                            background: 'transparent',
+                                            cursor: busy ? 'wait' : 'pointer',
+                                            textAlign: 'left',
+                                            color: C.text,
+                                        }}
+                                    >
+                                        <span style={{
+                                            width: 36,
+                                            height: 36,
+                                            borderRadius: '50%',
+                                            background: '#E4E6EB',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0,
+                                        }}>
+                                            {isMuted ? <Bell size={18} color={C.text} /> : <BellOff size={18} color={C.text} />}
+                                        </span>
+                                        <span style={{ flex: 1 }}>
+                                            <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>
+                                                {isMuted
+                                                    ? `Turn On ${muteTarget.label} Notifications`
+                                                    : `Don't Receive ${muteTarget.label} Notifications`}
+                                            </span>
+                                            <span style={{ display: 'block', fontSize: 12, color: C.textSec, marginTop: 2 }}>
+                                                {isMuted
+                                                    ? 'Resume Receiving These Notifications.'
+                                                    : 'Stop Receiving These Notifications. You Can Re-Enable Anytime In Settings.'}
+                                            </span>
+                                        </span>
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        const targetId = actionSheetNotif.id;
+                                        setActionSheetNotif(null);
+                                        handleDelete(targetId, e);
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 12,
+                                        padding: '12px 10px',
+                                        borderRadius: 10,
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        textAlign: 'left',
+                                        color: C.text,
+                                    }}
+                                >
+                                    <span style={{
+                                        width: 36,
+                                        height: 36,
+                                        borderRadius: '50%',
+                                        background: '#E4E6EB',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        flexShrink: 0,
+                                    }}>
+                                        <Trash2 size={18} color={C.text} />
+                                    </span>
+                                    <span style={{ fontSize: 15, fontWeight: 600 }}>Remove This Notification</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setActionSheetNotif(null)}
+                                    style={{
+                                        width: '100%',
+                                        marginTop: 8,
+                                        padding: '11px 12px',
+                                        borderRadius: 10,
+                                        border: 'none',
+                                        background: '#E4E6EB',
+                                        color: C.text,
+                                        fontSize: 15,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })()}
             </div>
     </PageTransition>
     );
