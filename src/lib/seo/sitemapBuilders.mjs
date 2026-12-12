@@ -43,6 +43,8 @@ import { POKER_POSITIONS, POSITIONS_AS_OF, positionPath } from '../../content/le
 import { POKER_STAKES, STAKES_AS_OF, stakePath } from '../../content/learn/stakes.js';
 import { FAMOUS_HANDS, FAMOUS_HANDS_AS_OF, famousHandPath } from '../../content/learn/famousHands.js';
 import { POKER_ROADMAPS, ROADMAPS_AS_OF, roadmapPath } from '../../content/learn/roadmaps.js';
+import { TRAINING_LIBRARY } from '../../data/TRAINING_LIBRARY.js';
+import { PLO_MATCHUP_SPOTS, PUSH_FOLD_SPOTS } from '../../content/tools/ploAndPushFoldSpots.mjs';
 import { US_POKER_STATES, STATES_AS_OF, stateGuidePath } from '../../content/guides/states.js';
 import { PLAYER_ARCHETYPES, PLAYER_TYPES_AS_OF, playerTypePath } from '../../content/learn/playerTypes.js';
 import { BOARD_TEXTURES, BOARD_TEXTURES_AS_OF, boardTexturePath } from '../../content/learn/boardTextures.js';
@@ -243,6 +245,8 @@ export const TOOLS_PAGES = [
   { path: '/tools/home-game-director', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/preflop-ranges', priority: '0.9', changefreq: 'weekly' },
   ...PREFLOP_POSITIONS.map((pos) => ({ path: `/tools/preflop-ranges/${pos}`, priority: '0.85', changefreq: 'monthly' })),
+  ...PLO_MATCHUP_SPOTS.map((spot) => ({ path: `/tools/plo-matchups/${spot.slug}`, priority: '0.8', changefreq: 'monthly' })),
+  ...PUSH_FOLD_SPOTS.map((spot) => ({ path: `/tools/push-fold/${spot.slug}`, priority: '0.8', changefreq: 'monthly' })),
   { path: '/tools/embeds', priority: '0.8', changefreq: 'monthly' },
 ];
 
@@ -384,6 +388,13 @@ export const STATIC_PAGES = [
   { path: '/hub/training/gto-news', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/training/gto-preloader', priority: '0.65', changefreq: 'monthly' },
   { path: '/hub/training/gto-vs-exploitative', priority: '0.8', changefreq: 'monthly' },
+  { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
+  { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
+  ...TRAINING_LIBRARY.map((game) => ({
+    path: `/hub/training/drills/${game.id}`,
+    priority: '0.78',
+    changefreq: 'monthly',
+  })),
   { path: '/hub/training/hand-comparison', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/hand-lab', priority: '0.75', changefreq: 'weekly' },
   { path: '/hub/training/icm-simulator', priority: '0.75', changefreq: 'weekly' },
@@ -448,6 +459,7 @@ export const COMPARE_PAGES = [
   { path: '/compare/best-free-pko-bounty-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/finder', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
 ];
 
 export const AUTHORITY_PAGES = [

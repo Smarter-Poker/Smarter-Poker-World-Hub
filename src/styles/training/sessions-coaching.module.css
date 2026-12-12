@@ -630,3 +630,114 @@ dl.list, .list dd { margin: 0; }
   padding: 0 !important;
   color: var(--sd-ice, #86daff) !important;
 }
+
+.coachSeoGuide {
+  margin-top: 24px;
+  padding: 22px 20px;
+  border-radius: 8px;
+  background: #0a1a2b;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  color: var(--sd-text, #e4e6eb);
+  display: grid;
+  gap: 18px;
+}
+
+.coachSeoHeader {
+  display: grid;
+  gap: 6px;
+}
+
+.coachSeoEyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sd-ice, #00d4ff);
+}
+
+.coachSeoHeading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--sd-text, #e4e6eb);
+  line-height: 1.3;
+}
+
+.coachSeoLead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--sd-silver, #94a3b8);
+}
+
+.coachSeoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.coachSeoCard {
+  padding: 14px;
+  border-radius: 6px;
+  background: #071321;
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  display: grid;
+  gap: 6px;
+}
+
+.coachSeoCardTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sd-ice, #38bdf8);
+}
+
+.coachSeoCardBody {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sd-text, #e2e8f0);
+}
+
+.coachSeoLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.coachSeoLink {
+  color: var(--sd-ice, #38bdf8);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.coachSeoFaqList {
+  display: grid;
+  gap: 12px;
+}
+
+.coachSeoFaqHeading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--sd-text, #e4e6eb);
+}
+
+.coachSeoFaqItem {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #040d18;
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  display: grid;
+  gap: 6px;
+}
+
+.coachSeoFaqQuestion {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sd-ice, #38bdf8);
+  line-height: 1.4;
+}

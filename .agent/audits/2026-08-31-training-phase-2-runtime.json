@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "generatedBy": "scripts/merge-training-route-runtime-inventory.mjs",
   "baseUrl": "http://127.0.0.1:3047",
-  "generatedAt": "2026-12-11T18:08:33.842Z",
+  "generatedAt": "2026-12-12T06:42:52.524Z",
   "frozenInvariants": {
     "globalHeader": "unchanged",
     "canonicalGames": 107
@@ -30,20 +30,29 @@
       "failed": 0,
       "bypassCsp": true,
       "note": "Added 2026-12-11 for /hub/training/academy/study-group only, against a development server with the inspecting browser ignoring the Content-Security-Policy (webpack development modules use eval, which the enforced policy refuses). Every other result is unchanged."
+    },
+    {
+      "offset": 32,
+      "uniquePaths": 1,
+      "jobs": 2,
+      "passed": 2,
+      "failed": 0,
+      "bypassCsp": true,
+      "note": "Added 2026-12-12 for /hub/training/drills/cash-001 (/hub/training/drills/[gameId]) only, against a development server with the inspecting browser ignoring the Content-Security-Policy (webpack development modules use eval, which the enforced policy refuses). Every other result is unchanged."
     }
   ],
   "scope": {
-    "routeTemplates": 108,
+    "routeTemplates": 109,
     "canonicalGames": 107,
-    "uniquePaths": 320,
+    "uniquePaths": 321,
     "viewports": [
       "desktop",
       "mobile"
     ],
-    "jobs": 640
+    "jobs": 642
   },
   "summary": {
-    "passed": 640,
+    "passed": 642,
     "failed": 0,
     "scanlineElements": 0,
     "overflowFailures": 0,
@@ -3905,6 +3914,34 @@
         "search": "",
         "title": "Custom Poker Drill Builder | Smarter.Poker",
         "bodyTextLength": 2293,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/drills/cash-001",
+      "template": "/hub/training/drills/[gameId]",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "desktop",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/drills/cash-001",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/drills/cash-001",
+      "responseStatus": 200,
+      "durationMs": 1889,
+      "metrics": {
+        "pathname": "/hub/training/drills/cash-001",
+        "search": "",
+        "title": "Preflop Blueprint Free GTO Drill | Smarter.Poker",
+        "bodyTextLength": 6780,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,
@@ -12865,6 +12902,34 @@
         "search": "",
         "title": "Custom Poker Drill Builder | Smarter.Poker",
         "bodyTextLength": 2189,
+        "horizontalOverflowPx": 0,
+        "brokenImages": [],
+        "errorOverlay": false,
+        "scanlines": 0,
+        "headerCandidates": 0
+      },
+      "pageErrors": [],
+      "consoleErrors": [],
+      "screenshot": null,
+      "failureReasons": [],
+      "passed": true
+    },
+    {
+      "path": "/hub/training/drills/cash-001",
+      "template": "/hub/training/drills/[gameId]",
+      "source": "route-template",
+      "gameId": null,
+      "productionSafe": true,
+      "viewport": "mobile",
+      "requestedUrl": "http://127.0.0.1:3047/hub/training/drills/cash-001",
+      "finalUrl": "http://127.0.0.1:3047/hub/training/drills/cash-001",
+      "responseStatus": 200,
+      "durationMs": 1876,
+      "metrics": {
+        "pathname": "/hub/training/drills/cash-001",
+        "search": "",
+        "title": "Preflop Blueprint Free GTO Drill | Smarter.Poker",
+        "bodyTextLength": 6676,
         "horizontalOverflowPx": 0,
         "brokenImages": [],
         "errorOverlay": false,

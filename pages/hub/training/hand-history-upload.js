@@ -10,6 +10,7 @@
 // TRAIN-CSS-TOKENS-BATCH4-4 — hex sweep batch 4: literals routed to --sp-* tokens
 // TRAIN-CSS-GRADIENT-ADOPT-18 — gradient hex routed to rgba(var(--sp-*-rgb), 1)
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { trainThisHandHref } from '../../../src/lib/training/pioV31GameIds.mjs';
 import { motion, AnimatePresence } from 'framer-motion';
 import SEOHead from '../../../src/components/seo/SEOHead';
@@ -38,6 +39,37 @@ import at from '../../../src/styles/training/analysis-tools.module.css';
 import hh from '../../../src/styles/training/hand-history-upload.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 const trainingFetch = createBoundedTrainingFetch(authedFetch);
+
+const HHU_SEO_FAQS = Object.freeze([
+  {
+    q: 'Which Online Poker Hand History Formats Can I Upload For Free Replay And Audit?',
+    a: 'Hand History Upload Parses Standard Text, Log, And Hand History Exports From PokerStars, GGPoker, ClubGG, Americas Cardroom And Winning Poker Network, Ignition, Bovada, And 888poker. You Can Also Describe Any Live Casino Hand In Plain English Inside The Natural-Language Spot Entry Panel.',
+  },
+  {
+    q: 'Why Do Some Uploaded Hands Show Replay Only Instead Of A GTO Grade Or EV Loss?',
+    a: 'Smarter.Poker Enforces Provenance-Complete Exact-Node Auditing. A Hand Receives A Numeric Accuracy Grade And Measured Big Blind EV Loss Only When Every Hero Decision Matches A Validated PioSOLVER Tree Node On The Server. Unmatched Multiway Or Non-Standard Stack Spots Stay Replay-Only So You Never Study Fabricated Numbers.',
+  },
+  {
+    q: 'How Does The Replay Logged Hand Plus 9 Sister Spots Launcher Accelerate Leak Fixes?',
+    a: 'After Auditing Or Selecting A Tough Decision, The Replay Sister-Spots Engine Pairs Your Exact Anchor Spot With Up To 9 Validated PioSOLVER Sister Boards Sharing The Same Street And Stack Depth Bucket. Drilling Your Mistake Alongside Closely Related Textures Locks In Underlying Range Principles Instead Of Memorizing One Isolated Board.',
+  },
+]);
+
+const HHU_FAQ_SCHEMA = Object.freeze({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': 'https://smarter.poker/hub/training/hand-history-upload#faq',
+  url: 'https://smarter.poker/hub/training/hand-history-upload',
+  inLanguage: 'en-US',
+  mainEntity: HHU_SEO_FAQS.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.a,
+    },
+  })),
+});
 // TRAIN-WIRE-EMPTY-7b — adoption: shared empty-state primitive
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1041,11 +1073,62 @@ export default function HandHistoryUploadPage() {
   const [activeView, setActiveView] = useState('upload'); // 'upload' | 'history'
   const [nlSpotText, setNlSpotText] = useState('');
   const [nlSpotResult, setNlSpotResult] = useState(null);
+  const [replayHandId, setReplayHandId] = useState('');
+  const [replayPos, setReplayPos] = useState('BTN');
+  const [replayStreet, setReplayStreet] = useState('flop');
+  const [replayStack, setReplayStack] = useState(100);
+  const [replayBusy, setReplayBusy] = useState(false);
+  const [replayAuthNeeded, setReplayAuthNeeded] = useState(false);
+  const [replayError, setReplayError] = useState('');
+  const [replayResult, setReplayResult] = useState(null);
 
   const handleParseLiveNlSpot = (e) => {
     e.preventDefault();
     setNlSpotResult(parseLivePokerNaturalLanguage(nlSpotText));
   };
+
+  const handleLoadReplaySisterSpots = useCallback(async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const token = getAccessToken();
+    if (!token) {
+      setReplayAuthNeeded(true);
+      setReplayError('');
+      setReplayResult(null);
+      return;
+    }
+    setReplayBusy(true);
+    setReplayAuthNeeded(false);
+    setReplayError('');
+    try {
+      const targetHandId = replayHandId.trim() || (parsedHands[0]?.id ? String(parsedHands[0].id) : '');
+      const payloadBody = {
+        heroPosition: replayPos,
+        street: replayStreet,
+        stackDepth: Number(replayStack) || 100,
+      };
+      if (targetHandId) payloadBody.handId = targetHandId;
+      const res = await trainingFetch('/api/training/replay-hand-drill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payloadBody),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.status === 401) {
+        setReplayAuthNeeded(true);
+        setReplayResult(null);
+        return;
+      }
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || 'Could Not Load Validated Sister Spots Right Now.');
+      }
+      setReplayResult(json);
+    } catch (err) {
+      setReplayError(err?.message || 'Unable To Load Sister Spots Right Now.');
+      setReplayResult(null);
+    } finally {
+      setReplayBusy(false);
+    }
+  }, [parsedHands, replayHandId, replayPos, replayStreet, replayStack]);
 
 
 
@@ -1223,8 +1306,14 @@ export default function HandHistoryUploadPage() {
           names the mechanism rather than the job a player came to do. */}
       <SEOHead
         title="Upload A Hand History And Get It Graded"
-        description="Import A Hand From PokerStars, GGPoker, ACR Or 888, Replay It Street By Street, And See Where Your Line Left Value. Grades And EV Come Only From An Exact Node Server Audit, So A Hand That Cannot Be Matched Is Shown Without A Score Rather Than With A Guess."
+        description="Import Poker Hand Histories From PokerStars, GGPoker, ACR, Or 888, Replay Every Street, And Review Provenance-Complete Exact-Node Server Audits Free."
         canonical="/hub/training/hand-history-upload"
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(HHU_FAQ_SCHEMA).replace(/</g, '\\u003c'),
+        }}
       />
       <div className={at.shell}>
         <TrainingPageHead slug="training-hand-history-upload" note="Replay Every Hand · Grade Only Provenance-Complete Server Audits" backHref={backHref} backLabel={isPaSource ? "Back To Personal Assistant" : "Training"} />
@@ -1419,6 +1508,193 @@ export default function HandHistoryUploadPage() {
                 )}
               </section>
 
+              {/* Token-Guarded Replay Logged Hand + 9 Sister Spots Launcher */}
+              <section
+                className={`sd-panel ${at.panel}`}
+                data-hhu-replay-sister-spots="true"
+                aria-labelledby="hhu-replay-sister-heading"
+              >
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                    PioSOLVER 3.8.0 Validated Sister Boards
+                  </p>
+                  <h2 id="hhu-replay-sister-heading" className={at.sectionTitle} style={{ margin: 0 }}>
+                    Replay Logged Hand + 9 Sister Spots
+                  </h2>
+                  <p className={at.small} style={{ margin: 0 }}>
+                    Pair Any Audited Hand ID Or Custom Seat, Street, And Stack Depth With Up To 9 Validated PioSOLVER Sister Spots In One Focused Arena Session.
+                  </p>
+                </div>
+
+                <form onSubmit={handleLoadReplaySisterSpots} style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+                      <span>Audited Hand ID (Optional)</span>
+                      <input
+                        type="text"
+                        value={replayHandId}
+                        onChange={(e) => setReplayHandId(e.target.value)}
+                        placeholder="UUID Or Hand #"
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          background: '#071321',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+                      <span>Hero Position</span>
+                      <select
+                        value={replayPos}
+                        onChange={(e) => setReplayPos(e.target.value)}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          background: '#071321',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      >
+                        {['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'].map((pos) => (
+                          <option key={pos} value={pos}>{pos}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+                      <span>Target Street</span>
+                      <select
+                        value={replayStreet}
+                        onChange={(e) => setReplayStreet(e.target.value)}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          background: '#071321',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      >
+                        <option value="flop">Flop</option>
+                        <option value="turn">Turn</option>
+                        <option value="river">River</option>
+                      </select>
+                    </label>
+                    <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94a3b8' }}>
+                      <span>Effective Stack (BB)</span>
+                      <select
+                        value={replayStack}
+                        onChange={(e) => setReplayStack(Number(e.target.value))}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.28)',
+                          background: '#071321',
+                          color: '#E4E6EB',
+                          fontSize: 13,
+                        }}
+                      >
+                        {[20, 40, 60, 100, 150, 200].map((bb) => (
+                          <option key={bb} value={bb}>{bb}BB</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="submit"
+                      className="sd-button sd-primary"
+                      disabled={replayBusy}
+                    >
+                      {replayBusy ? 'Loading Validated Sister Spots...' : 'Load Logged Hand + 9 Sister Spots'}
+                    </button>
+                    {replayResult?.drillLaunchHref && (
+                      <Link
+                        href={replayResult.drillLaunchHref}
+                        className="sd-button"
+                        style={{ textDecoration: 'none', color: '#22C55E', borderColor: '#22C55E' }}
+                      >
+                        Launch Replay + {replayResult.sisterCount || 0} Sister Spots In Arena
+                      </Link>
+                    )}
+                  </div>
+                </form>
+
+                {replayAuthNeeded && (
+                  <div
+                    role="status"
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      background: '#071321',
+                      border: '1px solid rgba(56, 189, 248, 0.3)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      fontSize: 13,
+                      color: '#E4E6EB',
+                    }}
+                  >
+                    <span>Sign In To Load Your Logged Hand And 9 Validated PioSOLVER Sister Spots.</span>
+                    <Link
+                      href="/auth/login?redirect=/hub/training/hand-history-upload"
+                      className="sd-button sd-primary"
+                      style={{ textDecoration: 'none', fontSize: 12 }}
+                    >
+                      Sign In To Launch
+                    </Link>
+                  </div>
+                )}
+
+                {replayError && (
+                  <p role="alert" style={{ margin: 0, fontSize: 13, color: '#EF4444' }}>
+                    {replayError}
+                  </p>
+                )}
+
+                {replayResult && (
+                  <div
+                    role="status"
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 6,
+                      background: '#040d18',
+                      border: '1px solid rgba(34, 197, 94, 0.35)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13, color: '#22C55E' }}>
+                      Loaded Anchor Spot ({replayResult.anchorSpot?.heroPosition || replayPos} · {String(replayResult.anchorSpot?.street || replayStreet).toUpperCase()} · {replayResult.anchorSpot?.stackDepth || replayStack}BB) With {countLabel(replayResult.sisterCount || 0, 'Sister Spot')}
+                    </strong>
+                    {Array.isArray(replayResult.sisterSpots) && replayResult.sisterSpots.length > 0 ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        {replayResult.sisterSpots.map((spot) => (
+                          <Link
+                            key={spot.id}
+                            href={spot.drillHref}
+                            className="sd-button"
+                            style={{ textDecoration: 'none', fontSize: 12, padding: '5px 10px' }}
+                          >
+                            {(spot.board || []).join(' ') || spot.street.toUpperCase()} ({spot.stackDepth}BB)
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                        No Validated Sister Boards Matched That Exact Street And Stack Bucket Yet. Launch Your Anchor Spot Directly Above.
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
+
               {/* Stats Summary */}
               {stats && (
                 <motion.div
@@ -1475,6 +1751,104 @@ export default function HandHistoryUploadPage() {
               )}
             </> /* end activeView === 'upload' */
           )}
+
+          {/* Server-Rendered Educational Methodology & FAQ Guide */}
+          <section
+            data-hhu-seo-guide="true"
+            aria-labelledby="hhu-methodology-heading"
+            style={{
+              marginTop: 24,
+              padding: '22px 20px',
+              borderRadius: 8,
+              background: '#0a1a2b',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              color: '#E4E6EB',
+              display: 'grid',
+              gap: 18,
+            }}
+          >
+            <header style={{ display: 'grid', gap: 6 }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF' }}>
+                Provenance-Audited Hand History Review
+              </p>
+              <h2 id="hhu-methodology-heading" style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#E4E6EB', lineHeight: 1.3 }}>
+                How Exact-Node Hand History Auditing Converts Raw Sessions Into Structured GTO Drills
+              </h2>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: '#94a3b8' }}>
+                Reviewing Poker Hand Histories Works Only When Grading Reflects Real Game Tree Math Instead Of Arbitrary Heuristic Guesses. Smarter.Poker Combines Multi-Site Hand Parsing, Strict Server-Side Exact-Node Verification, Session Street Hotspots, And One-Click Sister-Spot Drilling So Every Leak You Uncover Feeds Directly Into Repeatable Muscle Memory.
+              </p>
+            </header>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  1. Multi-Site Parsing And Natural-Language Input
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Drop Single Or Bulk Hand History Files From PokerStars, GGPoker, ClubGG, ACR, Ignition, Bovada, And 888poker For Instant Street-By-Street Replay. Live Casino Players Who Do Not Have Text Logs Can Enter Plain-English Hand Descriptions To Jump Straight Into Pro Spot Lab Or Targeted Arena Practice.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  2. Zero-Hallucination Exact-Node Grading
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Every Audited Hero Decision Is Verified Against Validated PioSOLVER 3.8.0 Artifacts On The Server Before Earning A Best, Correct, Inaccuracy, Mistake, Or Blunder Tier And Measured Big Blind EV Loss. Hands Outside Supported Exact Trees Remain Transparent Replay-Only Entries Without Invented Grades.
+                </p>
+              </article>
+
+              <article style={{ padding: 14, borderRadius: 6, background: '#071321', border: '1px solid rgba(56, 189, 248, 0.18)', display: 'grid', gap: 6 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#38BDF8' }}>
+                  3. Signed Drill Packs And 9 Sister Spots
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                  Turn Your Worst Audited Hands Into Shareable 15-Hand Signed Drill Packs Or Pair Your Logged Hand With Up To 9 Validated Sister Boards Matching Your Exact Street And Stack Bucket. Practicing Related Textures Side By Side Builds Durable Intuition Across Dry, Paired, Monotone, And Connected Runouts.
+                </p>
+              </article>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <Link href="/hub/training/spot-lab" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Inspect Boards In Pro Spot Lab
+              </Link>
+              <Link href="/hub/training/weakness-scanner" style={{ color: '#00D4FF', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Open Weakness Scanner
+              </Link>
+              <Link href="/hub/personal-assistant/leaks" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Track Persistent Leaks
+              </Link>
+              <Link href="/hub/training/custom-solve" style={{ color: '#38BDF8', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>
+                Queue Custom PioSOLVER Spots
+              </Link>
+            </div>
+
+            <div style={{ display: 'grid', gap: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#E4E6EB' }}>
+                Frequently Asked Questions
+              </h3>
+              {HHU_SEO_FAQS.map((faq) => (
+                <article
+                  key={faq.q}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 6,
+                    background: '#040d18',
+                    border: '1px solid rgba(56, 189, 248, 0.16)',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
+                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#38BDF8', lineHeight: 1.4 }}>
+                    {faq.q}
+                  </h4>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#e2e8f0' }}>
+                    {faq.a}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
         </div>
         <HubPageSummary page="training-hand-history-upload" />
       </div>
