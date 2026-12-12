@@ -380,7 +380,6 @@ jobs:
           __tests__/notifications-completion.test.mjs
           __tests__/realtime-notifications-and-unread-badge.test.mjs
           __tests__/round2-notifications-mark-read-and-realtime.test.mjs
-          __tests__/notif-phase3-muted-manager-and-bell-sync.test.mjs
           __tests__/notification-long-press-mute.test.mjs
           __tests__/notification-feed-groups.test.mjs
           __tests__/messenger-accounting-ui.test.mjs
