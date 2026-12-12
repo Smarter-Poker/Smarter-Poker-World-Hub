@@ -93,14 +93,106 @@ def init_worker(voice, model_dir):
     _state.update(voice=voice, pipelines=pipelines)
 
 
-def synthesize(text, lang):
+def compute_sentence_timings(chunk_lengths, sentences, pauses=None, sample_rate=SAMPLE_RATE, edge_silence_s=EDGE_SILENCE_S):
+    """Exact [start_ms, end_ms] integer millisecond spans for each synthesized sentence chunk."""
+    if len(chunk_lengths) != len(sentences):
+        raise ValueError('chunk_lengths and sentences must have the same length')
+    if not sentences:
+        return [], int(round(2 * edge_silence_s * 1000.0))
+    cursor = int(edge_silence_s * sample_rate)
+    timings = []
+    last_index = len(sentences) - 1
+    for index, (length, sentence) in enumerate(zip(chunk_lengths, sentences)):
+        start_ms = int(round(cursor * 1000.0 / sample_rate))
+        if timings and start_ms < timings[-1][1]:
+            start_ms = timings[-1][1]
+        cursor += int(length)
+        end_ms = int(round(cursor * 1000.0 / sample_rate))
+        if end_ms <= start_ms:
+            end_ms = start_ms + 1
+        timings.append([start_ms, end_ms])
+        if index < last_index:
+            cursor += int(pause_after(sentence, pauses) * sample_rate)
+        else:
+            cursor += int(edge_silence_s * sample_rate)
+    return timings, int(round(cursor * 1000.0 / sample_rate))
+
+
+def timings_sidecar_path(out_dir, lang, file_hash):
+    return os.path.join(out_dir, lang, file_hash + '.timings.json')
+
+
+def write_timings_sidecar(out_dir, lang, file_hash, timings, duration_ms):
+    path = timings_sidecar_path(out_dir, lang, file_hash)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    partial = path + '.part.json'
+    payload = {
+        'hash': file_hash,
+        'lang': lang,
+        'sample_rate': SAMPLE_RATE,
+        'duration_ms': int(duration_ms),
+        'sentences': timings,
+    }
+    with open(partial, 'w', encoding='utf-8') as handle:
+        json.dump(payload, handle, separators=(',', ':'))
+        handle.write('\n')
+    os.replace(partial, path)
+    return path
+
+
+def write_combined_timings(out_dir, index_path=None):
+    """Merge existing timings.json and per-hash *.timings.json sidecars into one map."""
+    target = index_path or os.path.join(out_dir, 'timings.json')
+    combined = {}
+    if os.path.exists(target):
+        try:
+            with open(target, encoding='utf-8') as handle:
+                existing = json.load(handle)
+            if isinstance(existing, dict):
+                for file_hash, spans in existing.items():
+                    if re.fullmatch(r'[0-9a-f]{8,128}', str(file_hash)) and isinstance(spans, list) and spans:
+                        combined[file_hash] = spans
+        except Exception:  # noqa: BLE001 - preserve fresh sidecars if index was corrupt
+            pass
+    for lang in ('en', 'es'):
+        lang_dir = os.path.join(out_dir, lang)
+        if not os.path.isdir(lang_dir):
+            continue
+        for name in sorted(os.listdir(lang_dir)):
+            if not name.endswith('.timings.json'):
+                continue
+            sidecar = os.path.join(lang_dir, name)
+            try:
+                with open(sidecar, encoding='utf-8') as handle:
+                    data = json.load(handle)
+                file_hash = data.get('hash') if isinstance(data, dict) else None
+                spans = data.get('sentences') if isinstance(data, dict) else None
+                if re.fullmatch(r'[0-9a-f]{8,128}', str(file_hash or '')) and isinstance(spans, list) and spans:
+                    combined[file_hash] = spans
+            except Exception:  # noqa: BLE001 - ignore malformed sidecar
+                continue
+    if not combined:
+        return None
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+    partial = target + '.part.json'
+    ordered = {key: combined[key] for key in sorted(combined)}
+    with open(partial, 'w', encoding='utf-8') as handle:
+        json.dump(ordered, handle, separators=(',', ':'))
+        handle.write('\n')
+    os.replace(partial, target)
+    return target
+
+
+def synthesize_with_timings(text, lang):
     import numpy as np
     import torch
     pipeline, voice_pack = _state['pipelines'][lang]
     speed = float(_state['voice']['speed'])
+    sentences = split_sentences(text)
     pieces = [np.zeros(int(EDGE_SILENCE_S * SAMPLE_RATE), dtype=np.float32)]
+    chunk_lengths = []
     with torch.inference_mode():
-        for sentence in split_sentences(text):
+        for sentence in sentences:
             audio = [result.audio.numpy() for result in pipeline(sentence, voice=voice_pack, speed=speed, split_pattern=None)
                      if result.audio is not None]
             if not audio:
@@ -110,10 +202,18 @@ def synthesize(text, lang):
             loud = np.nonzero(np.abs(chunk) > 0.003)[0]
             if loud.size:
                 chunk = chunk[max(0, loud[0] - 240):loud[-1] + 480]
+            chunk_lengths.append(int(len(chunk)))
             pieces.append(chunk)
             pieces.append(np.zeros(int(pause_after(sentence) * SAMPLE_RATE), dtype=np.float32))
     pieces[-1] = np.zeros(int(EDGE_SILENCE_S * SAMPLE_RATE), dtype=np.float32)
-    return np.concatenate(pieces)
+    samples = np.concatenate(pieces)
+    timings, _ = compute_sentence_timings(chunk_lengths, sentences)
+    return samples, timings
+
+
+def synthesize(text, lang):
+    samples, _ = synthesize_with_timings(text, lang)
+    return samples
 
 
 def run_ffmpeg(args):
@@ -169,12 +269,14 @@ def render_job(job):
     if job.get('helping') and published(job):
         return {'hash': job['hash'], 'lang': job['lang'], 'skipped': True, 'helping': True}
     started = time.time()
-    samples = synthesize(job['text'], job['lang'])
+    samples, timings = synthesize_with_timings(job['text'], job['lang'])
     synth_s = time.time() - started
     os.makedirs(os.path.dirname(target), exist_ok=True)
     encode(samples, target)
+    duration_ms = int(round(len(samples) * 1000.0 / SAMPLE_RATE))
+    write_timings_sidecar(out_dir, job['lang'], job['hash'], timings, duration_ms)
     return {'hash': job['hash'], 'lang': job['lang'], 'helping': bool(job.get('helping')), 'audio_s': len(samples) / SAMPLE_RATE,
-            'synth_s': synth_s, 'total_s': time.time() - started, 'words': len(job['text'].split())}
+            'synth_s': synth_s, 'total_s': time.time() - started, 'words': len(job['text'].split()), 'timings': timings}
 
 
 def worker_init(voice, model_dir, out_dir, base):
@@ -224,6 +326,7 @@ def main():
     parser.add_argument('--workers', type=int, default=os.cpu_count() or 1)
     parser.add_argument('--limit', type=int, default=0)
     parser.add_argument('--stats', default='', help='write per-file timing JSON here')
+    parser.add_argument('--timings-out', default='', help='optional path for combined sentence timings JSON')
     parser.add_argument('--help-shards', default='', help='plan directory: after this shard, help with the others')
     parser.add_argument('--base', default='', help='public bucket URL, needed with --help-shards')
     args = parser.parse_args()
@@ -267,6 +370,7 @@ def main():
                'realtime_x': round(audio / wall, 2) if wall else 0,
                'words_per_s': round(words / audio, 2) if audio else 0}
     print(json.dumps(summary), flush=True)
+    write_combined_timings(args.out, args.timings_out or None)
     if args.stats:
         with open(args.stats, 'w', encoding='utf-8') as handle:
             json.dump({'summary': summary, 'files': results}, handle, indent=1)

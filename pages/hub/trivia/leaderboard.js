@@ -38,6 +38,32 @@ const SOLO_BOARD = 'solo';
 const TOURNAMENT_BOARD = 'tournament';
 const SEASON_BOARD = 'nightly_season';
 const PVP_ELO_BOARD = 'pvp_elo';
+const EVENT_SLOT_FILTERS = [
+    { id: 'all', label: 'All Events' },
+    { id: 'matinee', label: '1 PM Matinee' },
+    { id: 'nightly', label: '8 PM Nightly' },
+];
+
+function isMatineeScheduleEvent(event) {
+    if (!event) return false;
+    return event.localStartTime === '13:00'
+        || String(event.scheduleKey || '').startsWith('matinee:')
+        || /\bmatinee\b|1:00\s*pm|1\s*pm/i.test(String(event.name || ''));
+}
+
+function isDoubleHeaderEntry(entry, doubleHeaderNames) {
+    if (!entry) return false;
+    if (entry.doubleHeader === true || entry.isDoubleHeader === true || entry.double_header === true) return true;
+    if (Number(entry.matineeEvents || entry.matinee_events || 0) > 0 && Number(entry.nightlyEvents || entry.nightly_events || 0) > 0) {
+        return true;
+    }
+    if (Number(entry.slotsPlayed || entry.slots_played || 0) >= 2) return true;
+    if (doubleHeaderNames && doubleHeaderNames.size > 0) {
+        const key = String(entry.displayName || '').trim().toLowerCase();
+        if (key && doubleHeaderNames.has(key)) return true;
+    }
+    return false;
+}
 
 function titleName(name) {
     return String(name || '').replace(/(^|[\s_.-])(\p{Ll})/gu, (match, lead, letter) => lead + letter.toUpperCase());
@@ -236,8 +262,10 @@ export default function TriviaLeaderboard() {
     const [period, setPeriod] = usePersistedState('sp-filters-trivia-leaderboard-period', 'all');
     const [mode, setMode] = usePersistedState('sp-filters-trivia-leaderboard-mode-v2', 'daily');
     const [entrantScope, setEntrantScope] = usePersistedState('sp-filters-trivia-leaderboard-entrants-v2', 'all');
+    const [eventSlot, setEventSlot] = usePersistedState('sp-filters-trivia-leaderboard-slot-v1', 'all');
     const [page, setPage] = useState(1);
     const [rows, setRows] = useState([]);
+    const [doubleHeaderNames, setDoubleHeaderNames] = useState(() => new Set());
     const [pvpViewer, setPvpViewer] = useState(null);
     const [seasonMeta, setSeasonMeta] = useState(null);
     const [tournament, setTournament] = useState(null);
@@ -261,15 +289,16 @@ export default function TriviaLeaderboard() {
     const validMode = TRIVIA_SCORE_MODES.some((option) => option.id === mode) ? mode : 'daily';
     const validPeriod = TRIVIA_PERIOD_FILTERS.some((option) => option.id === period) ? period : 'all';
     const validScope = entrantScope === 'human' ? 'human' : 'all';
+    const validEventSlot = eventSlot === 'matinee' || eventSlot === 'nightly' ? eventSlot : 'all';
     const currentUserId = user?.id || null;
     const requestPage = validBoard === TOURNAMENT_BOARD ? page : 1;
 
-    useEffect(() => { setPage(1); }, [validBoard, validMode, validPeriod, validScope]);
+    useEffect(() => { setPage(1); }, [validBoard, validEventSlot, validMode, validPeriod, validScope]);
 
     useEffect(() => {
         let cancelled = false;
         let channel = null;
-        const tournamentQuery = `${validScope}:${requestPage}`;
+        const tournamentQuery = `${validScope}:${validEventSlot}:${requestPage}`;
 
         if (validBoard === TOURNAMENT_BOARD && !online) {
             setIsLoading(false);
@@ -299,10 +328,17 @@ export default function TriviaLeaderboard() {
         async function loadTournament() {
             if (!online) throw new Error('offline');
             const schedule = await readJson(await authedFetch('/api/trivia/nightly/schedule?days=14'));
-            const event = latestResultsEvent(schedule.instances);
+            const allInstances = Array.isArray(schedule.instances) ? schedule.instances : [];
+            const slotFilteredInstances = validEventSlot === 'matinee'
+                ? allInstances.filter((item) => isMatineeScheduleEvent(item))
+                : validEventSlot === 'nightly'
+                    ? allInstances.filter((item) => !isMatineeScheduleEvent(item))
+                    : allInstances;
+            const event = latestResultsEvent(slotFilteredInstances);
             if (!event?.tournamentId) {
                 if (!cancelled) {
                     setRows([]);
+                    setDoubleHeaderNames(new Set());
                     setTournament(null);
                     setTournamentSettled(false);
                     setTournamentTotal(0);
@@ -315,13 +351,47 @@ export default function TriviaLeaderboard() {
             const url = `/api/trivia/nightly/results?tournamentId=${encodeURIComponent(event.tournamentId)}&offset=${offset}&limit=${PAGE_SIZE}${kind}`;
             const results = await readJson(await authedFetch(url));
             if (cancelled) return;
-            setRows(Array.isArray(results.items) ? results.items : []);
+            const items = Array.isArray(results.items) ? results.items : [];
+            setRows(items);
             setTournament(event);
             setTournamentSettled(results.settled === true);
             setTournamentTotal(Math.max(0, Number(results.total) || 0));
             setPartial(false);
             setLoadedAt(new Date());
             lastTournamentQuery.current = tournamentQuery;
+
+            // Detect same-day Double-Header players when companion slot is also settled.
+            const companion = event.localDate
+                ? allInstances.find((other) => (
+                    other?.tournamentId
+                    && other.tournamentId !== event.tournamentId
+                    && other.localDate === event.localDate
+                    && (other.state === 'settled' || other.settled === true)
+                ))
+                : null;
+            if (companion?.tournamentId && items.length > 0) {
+                try {
+                    const compUrl = `/api/trivia/nightly/results?tournamentId=${encodeURIComponent(companion.tournamentId)}&offset=0&limit=100&kind=human`;
+                    const compResults = await readJson(await authedFetch(compUrl));
+                    if (!cancelled && Array.isArray(compResults?.items)) {
+                        const companionSet = new Set(
+                            compResults.items
+                                .map((row) => String(row?.displayName || '').trim().toLowerCase())
+                                .filter(Boolean),
+                        );
+                        const overlap = new Set();
+                        for (const row of items) {
+                            const key = String(row?.displayName || '').trim().toLowerCase();
+                            if (key && companionSet.has(key)) overlap.add(key);
+                        }
+                        setDoubleHeaderNames(overlap);
+                    }
+                } catch {
+                    if (!cancelled) setDoubleHeaderNames(new Set());
+                }
+            } else {
+                setDoubleHeaderNames(new Set());
+            }
         }
 
         async function loadPvpElo() {
@@ -343,14 +413,22 @@ export default function TriviaLeaderboard() {
         async function loadSeason() {
             if (!online) throw new Error('offline');
             const includeHorses = validScope === 'human' ? 'false' : 'true';
-            const url = `/api/trivia/championship?includeHorses=${includeHorses}&limit=100`;
+            const slotQuery = validEventSlot !== 'all' ? `&slot=${encodeURIComponent(validEventSlot)}` : '';
+            const url = `/api/trivia/championship?includeHorses=${includeHorses}&limit=100${slotQuery}`;
             const response = currentUserId
                 ? await authedFetch(url)
                 : await fetch(url, { credentials: 'include', cache: 'no-store' });
             const payload = await readJson(response);
             if (cancelled) return;
             const eventStatus = payload.eventStatus || {};
-            setRows(Array.isArray(payload.items) ? payload.items : []);
+            const rawItems = Array.isArray(payload.items) ? payload.items : [];
+            const filteredItems = validEventSlot === 'matinee'
+                ? rawItems.filter((item) => item?.slotKey === 'matinee' || Number(item?.matineeEvents || 0) > 0 || !item?.slotKey)
+                : validEventSlot === 'nightly'
+                    ? rawItems.filter((item) => item?.slotKey === 'nightly' || Number(item?.nightlyEvents || 0) > 0 || !item?.slotKey)
+                    : rawItems;
+            setRows(filteredItems);
+            setDoubleHeaderNames(new Set());
             setPvpViewer(null);
             setSeasonMeta({
                 month: payload.month || null,
@@ -424,7 +502,7 @@ export default function TriviaLeaderboard() {
             if (debounceTimer) window.clearTimeout(debounceTimer);
             if (channel) supabase.removeChannel(channel);
         };
-    }, [currentUserId, online, reloadKey, requestPage, validBoard, validMode, validPeriod, validScope]);
+    }, [currentUserId, online, reloadKey, requestPage, validBoard, validEventSlot, validMode, validPeriod, validScope]);
 
     const soloPage = useMemo(
         () => paginateRankedScores(
@@ -524,13 +602,32 @@ export default function TriviaLeaderboard() {
                                             </fieldset>
                                         </div>
                                     ) : validBoard === TOURNAMENT_BOARD || validBoard === SEASON_BOARD ? (
-                                        <fieldset className="trivia-progress-filter trivia-progress-filter--entrants">
-                                            <legend className="tc-label">Entrants</legend>
-                                            <div className="trivia-progress-filter__options">
-                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'human'} onClick={() => setEntrantScope('human')}>Humans</button>
-                                                <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'all'} onClick={() => setEntrantScope('all')}>All Entrants</button>
-                                            </div>
-                                        </fieldset>
+                                        <div className="trivia-progress-filter-bank">
+                                            <fieldset className="trivia-progress-filter trivia-progress-filter--entrants">
+                                                <legend className="tc-label">Entrants</legend>
+                                                <div className="trivia-progress-filter__options">
+                                                    <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'human'} onClick={() => setEntrantScope('human')}>Humans</button>
+                                                    <button type="button" className="tc-word trivia-progress-filter__option" aria-pressed={validScope === 'all'} onClick={() => setEntrantScope('all')}>All Entrants</button>
+                                                </div>
+                                            </fieldset>
+                                            <fieldset className="trivia-progress-filter trivia-progress-filter--slot" data-leaderboard-slot-filter="true">
+                                                <legend className="tc-label">Event Slot</legend>
+                                                <div className="trivia-progress-filter__options">
+                                                    {EVENT_SLOT_FILTERS.map((option) => (
+                                                        <button
+                                                            key={option.id}
+                                                            type="button"
+                                                            className="tc-word trivia-progress-filter__option"
+                                                            data-slot-filter-option={option.id}
+                                                            aria-pressed={validEventSlot === option.id}
+                                                            onClick={() => setEventSlot(option.id)}
+                                                        >
+                                                            {option.label}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </fieldset>
+                                        </div>
                                     ) : null}
 
                                     {stale ? <section className="trivia-progress-notice trivia-progress-notice--warning" role="status"><p>{online ? 'Live Updates Paused. The Last Verified Board Remains Visible.' : 'Offline. The Last Verified Board Remains Visible.'}</p></section> : null}
@@ -602,10 +699,17 @@ export default function TriviaLeaderboard() {
                                                                 <tbody>
                                                                     {pageRows.map((entry, index) => {
                                                                         const isCurrent = entry.participantId === currentUserId;
+                                                                        const showDoubleHeader = isDoubleHeaderEntry(entry, doubleHeaderNames);
                                                                         return (
                                                                             <tr key={`${entry.participantId || entry.displayName}-${entry.rank}-${index}`} data-rank-tier={rankTier(entry.rank)} data-current-player={isCurrent ? 'true' : 'false'}>
                                                                                 <td className="trivia-progress-table__rank" data-label="Rank">{rankLabel(entry.rank)}</td>
-                                                                                <th className="trivia-progress-table__player" scope="row" data-label="Player"><span>{titleName(entry.displayName)}{isCurrent ? <span className="trivia-progress-table__you">You</span> : null}</span></th>
+                                                                                <th className="trivia-progress-table__player" scope="row" data-label="Player">
+                                                                                    <span>
+                                                                                        {titleName(entry.displayName)}
+                                                                                        {isCurrent ? <span className="trivia-progress-table__you">You</span> : null}
+                                                                                        {showDoubleHeader ? <span className="trivia-progress-table__you" data-double-header-badge="true">Double-Header</span> : null}
+                                                                                    </span>
+                                                                                </th>
                                                                                 <td className="trivia-progress-table__entrant" data-label="Entrant">{entry.participantKind === 'horse' ? 'House Player' : 'Human'}</td>
                                                                                 <td className="trivia-progress-table__score trivia-progress-table__num" data-label="Points">{formatTriviaDisplayNumber(entry.points)} Pts</td>
                                                                                 <td className="trivia-progress-table__accuracy trivia-progress-table__num" data-label="Wins / Payout">{`${formatTriviaDisplayNumber(entry.wins || 0)}W · ${formatTriviaDisplayNumber(entry.totalPayout || 0)} Diamonds`}</td>
@@ -621,10 +725,17 @@ export default function TriviaLeaderboard() {
                                                                 <tbody>
                                                                     {pageRows.map((entry, index) => {
                                                                         const isCurrent = validBoard === SOLO_BOARD && entry.user_id === currentUserId;
+                                                                        const showDoubleHeader = validBoard === TOURNAMENT_BOARD && isDoubleHeaderEntry(entry, doubleHeaderNames);
                                                                         return (
                                                                             <tr key={`${entry.identity || entry.displayName}-${entry.rank}-${index}`} data-rank-tier={rankTier(entry.rank)} data-current-player={isCurrent ? 'true' : 'false'}>
                                                                                 <td className="trivia-progress-table__rank" data-label="Rank">{rankLabel(entry.rank)}</td>
-                                                                                <th className="trivia-progress-table__player" scope="row" data-label="Player"><span>{titleName(entry.displayName)}{isCurrent ? <span className="trivia-progress-table__you">You</span> : null}</span></th>
+                                                                                <th className="trivia-progress-table__player" scope="row" data-label="Player">
+                                                                                    <span>
+                                                                                        {titleName(entry.displayName)}
+                                                                                        {isCurrent ? <span className="trivia-progress-table__you">You</span> : null}
+                                                                                        {showDoubleHeader ? <span className="trivia-progress-table__you" data-double-header-badge="true">Double-Header</span> : null}
+                                                                                    </span>
+                                                                                </th>
                                                                                 {validBoard === TOURNAMENT_BOARD ? <td className="trivia-progress-table__entrant" data-label="Entrant">{entry.participantKind === 'horse' ? 'House Player' : 'Human'}</td> : null}
                                                                                 <td className="trivia-progress-table__score trivia-progress-table__num" data-label="Score">{formatTriviaDisplayNumber(entry.score)}</td>
                                                                                 <td className="trivia-progress-table__accuracy trivia-progress-table__num" data-label={validBoard === SOLO_BOARD ? 'Accuracy' : 'Payout'}>{validBoard === SOLO_BOARD ? (entry.accuracy === null ? 'Not Available' : `${entry.accuracy}%`) : tournamentPayoutLabel(entry, tournamentSettled)}</td>

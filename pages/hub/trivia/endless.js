@@ -37,6 +37,7 @@ import TriviaErrorBoundary from '../../../src/components/trivia/TriviaErrorBound
 import TriviaAnswerOption from '../../../src/components/trivia/TriviaAnswerOption';
 import TriviaCardText from '../../../src/components/trivia/TriviaCardText';
 import { preloadTriviaDeckAhead } from '../../../src/lib/trivia/preloadTriviaCards';
+import { getAdaptiveDifficultyTier } from '../../../src/lib/trivia/adaptiveDifficulty.mjs';
 import TriviaQuestionProgress from '../../../src/components/trivia/TriviaQuestionProgress';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import useTriviaSessionShell from '../../../src/hooks/useTriviaSessionShell';
@@ -1837,6 +1838,20 @@ export default function EndlessModePage() {
                                                 <span className="trivia-play-topbar__count trivia-challenge-progress-label">
                                                     Question {formatTriviaDisplayNumber(currentIndex + 1)} Of {formatTriviaDisplayNumber(questions.length)}
                                                 </span>
+                                                {(() => {
+                                                    const adaptiveTier = getAdaptiveDifficultyTier({ streak: hotStreak, questionIndex: currentIndex });
+                                                    return (
+                                                        <div className="trivia-play-topbar__badges">
+                                                            <span
+                                                                className={`trivia-play-topbar__badge tc-ink--${adaptiveTier.consoleInk}`}
+                                                                data-adaptive-tier={adaptiveTier.id}
+                                                                title={adaptiveTier.subtitle}
+                                                            >
+                                                                {adaptiveTier.label}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                             <TriviaQuestionProgress
                                                 total={questions.length}

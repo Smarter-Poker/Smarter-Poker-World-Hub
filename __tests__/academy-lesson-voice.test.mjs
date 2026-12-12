@@ -21,6 +21,7 @@ import { join } from 'node:path';
 
 import * as voice from '../src/lib/academy/lessonVoice.mjs';
 import * as coordinatorModule from '../src/lib/academy/academyMediaCoordinator.mjs';
+import * as commuteModeModule from '../src/lib/academy/commuteMode.mjs';
 import * as readAlongModule from '../src/lib/academy/readAlong.mjs';
 import * as readAlongDomModule from '../src/lib/academy/readAlongDom.mjs';
 import * as readerPrefetchModule from '../src/lib/academy/readerPrefetch.mjs';
@@ -238,10 +239,11 @@ const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.
 
 function loadBar() {
   return compile('src/components/training/academy/LessonVoiceBar.jsx', (name) => {
-    if (name === 'lucide-react') return { Pause: () => null, Volume2: () => null };
+    if (name === 'lucide-react') return { Headphones: () => null, Pause: () => null, Volume2: () => null };
     if (name.endsWith('.module.css')) return new Proxy({}, { get: (_, k) => (k === '__esModule' ? false : String(k)) });
     if (name.endsWith('/lessonVoice.mjs')) return voice;
     if (name.endsWith('/academyMediaCoordinator.mjs')) return coordinatorModule;
+    if (name.endsWith('/commuteMode.mjs')) return commuteModeModule;
     // The read-along and the next-page prefetch (academy-reader-read-along.test.mjs).
     if (name.endsWith('/readAlong.mjs')) return readAlongModule;
     if (name.endsWith('/readAlongDom.mjs')) return readAlongDomModule;

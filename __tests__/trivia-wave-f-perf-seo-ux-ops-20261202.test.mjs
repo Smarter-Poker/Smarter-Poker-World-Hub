@@ -45,9 +45,11 @@ test('F1: --suite=8pm executes all 4 endpoints, 10-check preflight canary, and A
     }
 
     const preflightIds = buildPreflightSpecs('https://smarter.poker').map((s) => s.id);
-    assert.equal(preflightIds.length, 10);
+    assert.equal(preflightIds.length, 14);
     assert.ok(preflightIds.includes('og_tool_card'));
     assert.ok(preflightIds.includes('sitemap_trivia_quiz'));
+    assert.ok(preflightIds.includes('embed_quiz_no_xfo'));
+    assert.ok(preflightIds.includes('plo_seo_quiz_topic'));
 
     for (const rel of [
         'src/lib/trivia/pvpApiHandler.js',
@@ -63,9 +65,9 @@ test('F1: --suite=8pm executes all 4 endpoints, 10-check preflight canary, and A
     }
 });
 
-test('F2: 30 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score challenge OG & IndexNow', () => {
+test('F2: 32 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score challenge OG & IndexNow', () => {
     const topics = listPublicQuizTopics();
-    assert.equal(topics.length, 30);
+    assert.equal(topics.length, 32);
 
     const newSlugs = [
         'river-bluff-catching',
@@ -87,7 +89,7 @@ test('F2: 30 SEO quiz topics, ?format=md mirrors, 4-level BreadcrumbList, score 
     assert.ok(DEFAULT_PRIORITY_PATHS.includes('/hub/trivia/tournaments'));
 
     const libMd = formatQuizLibraryMarkdown(topics);
-    assert.match(libMd, /Total Topics:\*\* 30/);
+    assert.match(libMd, /Total Topics:\*\* 32/);
 
     const quizIndexSrc = readText('pages/hub/trivia/quiz/index.js');
     assert.match(quizIndexSrc, /formatQuizLibraryMarkdown/);

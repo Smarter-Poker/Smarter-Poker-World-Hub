@@ -23,8 +23,11 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import PageTransition from '../../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import TriviaGame from '../../../src/components/trivia/TriviaGame';
-import TriviaResult from '../../../src/components/trivia/TriviaResult';
 import LeaderboardDisplay from '../../../src/components/trivia/LeaderboardDisplay';
+const TriviaResult = dynamic(
+    () => import('../../../src/components/trivia/TriviaResult'),
+    { ssr: false },
+);
 import { TRIVIA_MODES, calculateDiamonds, CATEGORY_MAPPINGS, DAILY_DIAMOND_CAPS } from '../../../src/lib/trivia/triviaEngine';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { latestVerifiedUsernames } from '../../../src/lib/trivia/publicLeaderboardNames.mjs';
@@ -49,6 +52,8 @@ import { getRecentlySeenIds, fetchRandomQuestionPool } from '../../../src/lib/tr
 import useServerGradedRun from '../../../src/hooks/useServerGradedRun';
 import { createSoloJourneyTracker } from '../../../src/lib/trivia/soloJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import { consumeGuestQuizHandoff } from '../../../src/lib/trivia/guestQuizHandoff.mjs';
+import { initTriviaRumTelemetry } from '../../../src/lib/trivia/triviaRumTelemetry.mjs';
 import {
     createAccountOperationScope,
     isStaleAccountOperation,
@@ -59,9 +64,23 @@ import {
 // qs=5 legacy un-audited) are excluded from rotation here too.
 const MIN_QUALITY_SCORE = 6;
 
-// Phase 1 Enhancement Imports
-import PrizeWheel from '../../../src/components/trivia/PrizeWheel';
-import { useCelebrations } from '../../../src/components/trivia/CelebrationEffects';
+// Phase 1 Enhancement Imports (lazy-loaded overlays to keep First-Load JS lean)
+const PrizeWheel = dynamic(
+    () => import('../../../src/components/trivia/PrizeWheel'),
+    { ssr: false },
+);
+const ConfettiExplosion = dynamic(
+    () => import('../../../src/components/trivia/CelebrationEffects').then((m) => m.ConfettiExplosion),
+    { ssr: false },
+);
+const PerfectScoreCelebration = dynamic(
+    () => import('../../../src/components/trivia/CelebrationEffects').then((m) => m.PerfectScoreCelebration),
+    { ssr: false },
+);
+const AchievementToast = dynamic(
+    () => import('../../../src/components/trivia/CelebrationEffects').then((m) => m.AchievementToast),
+    { ssr: false },
+);
 import { getStreakTier, calculateRewardWithMultiplier } from '../../../src/config/triviaStreakSystem';
 
 // Phase 2 Enhancement Imports
@@ -222,12 +241,54 @@ export default function TriviaModePage() {
     // The lobby's scene art is optional: until (or unless) it loads, the lobby
     // prints its live rows alone rather than a broken picture.
 
-    // Phase 1: Prize wheel and celebration states
+    // Phase 1: Prize wheel and celebration states (lazy overlay mounts)
     const [showPrizeWheel, setShowPrizeWheel] = useState(false);
     const [wheelSpun, setWheelSpun] = useState(false);
     const [isPerfectScore, setIsPerfectScore] = useState(false);
     const [arcadeInventory, setArcadeInventory] = useState({ streakShield: 0, freeEntry: 0, status: 'idle' });
-    const celebrations = useCelebrations();
+    const [showConfettiOverlay, setShowConfettiOverlay] = useState(false);
+    const [showPerfectOverlay, setShowPerfectOverlay] = useState(false);
+    const [celebrationAchievement, setCelebrationAchievement] = useState(null);
+    const [carriedOverQuiz, setCarriedOverQuiz] = useState(null);
+    const perfectOverlayTimerRef = useRef(null);
+
+    useEffect(() => () => {
+        if (perfectOverlayTimerRef.current) {
+            clearTimeout(perfectOverlayTimerRef.current);
+            perfectOverlayTimerRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => initTriviaRumTelemetry('mode'), []);
+
+    useEffect(() => {
+        if (mode !== 'daily' || !userId || authLoading) return;
+        const handoff = consumeGuestQuizHandoff();
+        if (handoff) {
+            setCarriedOverQuiz(handoff);
+        }
+    }, [mode, userId, authLoading]);
+
+    const triggerConfettiCelebration = () => {
+        setShowConfettiOverlay(true);
+    };
+    const triggerPerfectCelebration = () => {
+        const reducedMotion = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reducedMotion) {
+            setShowPerfectOverlay(true);
+            if (perfectOverlayTimerRef.current) clearTimeout(perfectOverlayTimerRef.current);
+            perfectOverlayTimerRef.current = setTimeout(() => {
+                perfectOverlayTimerRef.current = null;
+                setShowPerfectOverlay(false);
+            }, 4000);
+        }
+        setShowConfettiOverlay(true);
+    };
+    const triggerAchievementCelebration = (ach) => {
+        setCelebrationAchievement(ach);
+    };
 
     // Server-resolved prize-wheel outcome ({ prizeId, prizeAmount }) - the wheel
     // only animates to it, it never decides or credits anything itself.
@@ -312,6 +373,10 @@ export default function TriviaModePage() {
             setShowPrizeWheel(false);
             setIsPerfectScore(false);
             setWheelError(null);
+            setShowConfettiOverlay(false);
+            setShowPerfectOverlay(false);
+            setCelebrationAchievement(null);
+            setCarriedOverQuiz(null);
             setDailyResumeSeed(null);
             setArcadeInventory({ streakShield: 0, freeEntry: 0, status: 'idle' });
         }
@@ -1185,9 +1250,9 @@ export default function TriviaModePage() {
 
         // Trigger celebration effects
         if (isPerfect) {
-            celebrations.triggerPerfect();
+            triggerPerfectCelebration();
         } else if (effCorrectCount > 0) {
-            celebrations.triggerConfetti();
+            triggerConfettiCelebration();
         }
 
         // Daily streaks can consume a server-owned streak shield, so calendar
@@ -1349,7 +1414,7 @@ export default function TriviaModePage() {
                 const newlyUnlocked = checkNewUnlocks(stats, prevUnlocked);
                 if (newlyUnlocked.length > 0) {
                     localStorage.setItem(storageKey, JSON.stringify([...prevUnlocked, ...newlyUnlocked.map(a => a.id)]));
-                    celebrations.triggerAchievement(newlyUnlocked[0]);
+                    triggerAchievementCelebration(newlyUnlocked[0]);
                 }
             } catch (e) { console.warn('[Trivia] Achievement check failed:', e); }
         }
@@ -1889,6 +1954,46 @@ export default function TriviaModePage() {
 
                     {gameState === 'ready' && (
                         <div className="ready-screen">
+                            {mode === 'daily' && carriedOverQuiz ? (
+                                <div
+                                    data-guest-quiz-handoff-banner="true"
+                                    role="status"
+                                    style={{
+                                        marginBottom: '12px',
+                                        padding: '10px 14px',
+                                        border: '1px solid #4ade80',
+                                        borderRadius: '8px',
+                                        background: '#0a1829',
+                                        color: '#f2f7ff',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <span className="tc-label" style={{ color: '#4ade80' }}>
+                                        {`Your ${carriedOverQuiz.score}/${carriedOverQuiz.total} ${carriedOverQuiz.topicTitle} Score Carried Over - Ready For Today's Daily!`}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setCarriedOverQuiz(null)}
+                                        style={{
+                                            minHeight: '44px',
+                                            padding: '0 12px',
+                                            borderRadius: '6px',
+                                            border: '1px solid #445e77',
+                                            background: '#040d18',
+                                            color: '#bdd0e2',
+                                            fontSize: '12px',
+                                            fontWeight: 700,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        Dismiss
+                                    </button>
+                                </div>
+                            ) : null}
                             {(() => {
                                 const rawTarget = Array.isArray(router.query?.targetScore) ? router.query.targetScore[0] : router.query?.targetScore;
                                 const parsedTarget = Number(rawTarget);
@@ -2279,10 +2384,19 @@ export default function TriviaModePage() {
                         />
                     )}
 
-                    {/* Celebration Effects - called as a function (not <Component/>)
-                        so React doesn't see a new component type each render and
-                        unmount/remount the confetti mid-celebration */}
-                    {celebrations.CelebrationComponents()}
+                    {/* Celebration Effects - dynamically loaded on demand to keep First-Load JS lean */}
+                    {showConfettiOverlay ? (
+                        <ConfettiExplosion onComplete={() => setShowConfettiOverlay(false)} />
+                    ) : null}
+                    {showPerfectOverlay ? (
+                        <PerfectScoreCelebration onClose={() => setShowPerfectOverlay(false)} />
+                    ) : null}
+                    {celebrationAchievement && !showPerfectOverlay ? (
+                        <AchievementToast
+                            achievement={celebrationAchievement}
+                            onClose={() => setCelebrationAchievement(null)}
+                        />
+                    ) : null}
                     </TriviaConsole>
                 </main>
                 <TriviaKeyboardShortcutsModal />

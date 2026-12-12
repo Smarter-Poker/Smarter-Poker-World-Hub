@@ -1,0 +1,273 @@
+import React from 'react';
+import Link from 'next/link';
+import SEOHead from '../../src/components/seo/SEOHead';
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
+import { createClient } from '../../src/lib/supabaseServerClient';
+import {
+  US_STATE_REGISTRY,
+  getActiveDailyTournamentStates,
+  dailyTournamentsStatePath,
+} from '../../src/lib/seo/usDailyTournamentStates.mjs';
+
+const PAGE_PATH = '/daily-tournaments';
+const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
+
+const FAQS = [
+  {
+    q: 'How Many U.S. Daily And Nightly Poker Tournaments Does Smarter.Poker Track?',
+    a: 'Smarter.Poker Tracks Thousands Of Active Daily And Nightly Poker Tournaments Across Hundreds Of U.S. Casinos, Card Rooms, And Poker Clubs Nationwide, Including Buy-Ins, Start Times, Guarantees, Game Types, Formats, And Venue Links.',
+  },
+  {
+    q: 'Which States Have The Most Daily And Nightly Poker Tournaments?',
+    a: 'Nevada (Las Vegas And Reno), California, Washington, Texas, Florida, Michigan, Oregon, Arizona, Pennsylvania, And Ohio Host The Highest Volume Of Weekly And Nightly Live Poker Tournaments In The United States.',
+  },
+  {
+    q: 'Is Smarter.Poker Free To Browse Nightly Poker Schedules And Tournament Series?',
+    a: 'Yes. Browsing Every U.S. Daily Tournament Schedule, Traveling Poker Tour, And 2027 Tournament Series Hub On Smarter.Poker Is 100% Free With Zero Paywalls.',
+  },
+];
+
+export async function getServerSideProps({ res }) {
+  res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
+
+  const stateCountsMap = new Map();
+  let totalTournaments = 0;
+  let totalVenues = 0;
+
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
+    const key = requireServiceRoleKey('pages/daily-tournaments/index');
+    const supabase = createClient(url, key);
+
+    const { data: activeVenues } = await supabase
+      .from('poker_venues')
+      .select('id, state')
+      .eq('is_active', true)
+      .not('state', 'is', null)
+      .limit(2000);
+
+    const stateByVenueId = new Map();
+    for (const v of activeVenues || []) {
+      const code = String(v.state || '').trim().toUpperCase();
+      if (code.length === 2) stateByVenueId.set(Number(v.id), code);
+    }
+
+    const venueSet = new Set();
+    const stateVenuesMap = new Map();
+    const PAGE_SIZE = 1000;
+    for (let offset = 0; offset < 12000; offset += PAGE_SIZE) {
+      const { data: rows, error } = await supabase
+        .from('venue_daily_tournaments')
+        .select('venue_id')
+        .eq('is_active', true)
+        .or('is_suppressed.is.null,is_suppressed.eq.false')
+        .range(offset, offset + PAGE_SIZE - 1);
+      if (error || !rows || rows.length === 0) break;
+      for (const r of rows) {
+        const vid = Number(r.venue_id);
+        const st = stateByVenueId.get(vid);
+        if (!st) continue;
+        totalTournaments += 1;
+        venueSet.add(vid);
+        stateCountsMap.set(st, (stateCountsMap.get(st) || 0) + 1);
+        if (!stateVenuesMap.has(st)) stateVenuesMap.set(st, new Set());
+        stateVenuesMap.get(st).add(vid);
+      }
+      if (rows.length < PAGE_SIZE) break;
+    }
+    totalVenues = venueSet.size;
+
+    const byCode = new Map(US_STATE_REGISTRY.map((s) => [s.code, s]));
+    const states = Array.from(stateCountsMap.entries())
+      .map(([code, count]) => {
+        const meta = byCode.get(code);
+        if (!meta) return null;
+        return {
+          code: meta.code,
+          slug: meta.slug,
+          name: meta.name,
+          tournaments: count,
+          venues: stateVenuesMap.get(code)?.size || 0,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.tournaments - a.tournaments || a.name.localeCompare(b.name));
+
+    return {
+      props: {
+        states,
+        totalTournaments,
+        totalVenues,
+        totalStates: states.length,
+      },
+    };
+  } catch {
+    const fallbackStates = getActiveDailyTournamentStates().map((s) => ({
+      code: s.code,
+      slug: s.slug,
+      name: s.name,
+      tournaments: 0,
+      venues: 0,
+    }));
+    return {
+      props: {
+        states: fallbackStates,
+        totalTournaments: 0,
+        totalVenues: 0,
+        totalStates: fallbackStates.length,
+      },
+    };
+  }
+}
+
+export default function UsDailyTournamentsDirectory({
+  states = [],
+  totalTournaments = 0,
+  totalVenues = 0,
+  totalStates = 0,
+}) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${PAGE_URL}#page`,
+        url: PAGE_URL,
+        name: 'U.S. Daily And Nightly Poker Tournaments By State',
+        description:
+          'Browse Every Listed Daily And Nightly Live Poker Tournament Across The United States By State With Buy-Ins, Start Times, Guarantees, And Venue Details.',
+      },
+      {
+        '@type': 'ItemList',
+        name: 'U.S. States With Active Daily And Nightly Poker Tournaments',
+        numberOfItems: states.length,
+        itemListElement: states.map((s, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: `${s.name} Daily & Nightly Poker Tournaments`,
+          url: `https://smarter.poker${dailyTournamentsStatePath(s)}`,
+        })),
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: FAQS.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker/' },
+          { '@type': 'ListItem', position: 2, name: 'Daily Tournaments By State', item: PAGE_URL },
+        ],
+      },
+    ],
+  };
+
+  return (
+    <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
+      <SEOHead
+        title="U.S. Daily & Nightly Poker Tournaments"
+        description="Browse Every Active U.S. Daily And Nightly Live Poker Tournament By State. Live Buy-Ins, Start Times, Guarantees, Game Types, And Venue Schedules Across America."
+        canonical={PAGE_PATH}
+        ogImage="/api/og/tool-card?tool=venues&title=U.S.+Daily+%26+Nightly+Poker+Tournaments&subtitle=Every+Active+State+Schedule%2C+Buy-Ins+%26+Guarantees&badge=Live+U.S.+Directory"
+        jsonLd={jsonLd}
+      />
+      <UniversalHeader pageDepth={1} />
+      <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
+        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16 }}>
+          <Link href="/" style={{ color: '#38bdf8' }}>Smarter.Poker</Link>{' / '}
+          <span>U.S. Daily &amp; Nightly Poker Tournaments</span>
+        </nav>
+
+        <header style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.28)', padding: 24, marginBottom: 24 }}>
+          <p style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#38bdf8', margin: '0 0 8px' }}>
+            Complete National Live Schedule
+          </p>
+          <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '0 0 12px', color: '#f8fafc' }}>
+            U.S. Daily &amp; Nightly Poker Tournaments By State
+          </h1>
+          <p style={{ fontSize: 16, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 16px' }}>
+            Explore Every Active Nightly And Daily Live Poker Tournament Across The United States With Start Times, Buy-Ins, Guarantees, Venue Types, And Direct Links To Room Schedules, Traveling Tours, And Major Series.
+          </p>
+          {totalTournaments > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+              <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{totalTournaments.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>Active Nightly &amp; Daily Schedules</div>
+              </div>
+              <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{totalVenues.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>Hosting Poker Rooms</div>
+              </div>
+              <div style={{ background: '#071321', border: '1px solid rgba(56,189,248,0.35)', padding: '10px 16px' }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: '#38bdf8' }}>{totalStates}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>Active U.S. States</div>
+              </div>
+            </div>
+          ) : null}
+        </header>
+
+        <section aria-labelledby="states-directory" style={{ marginBottom: 28 }}>
+          <h2 id="states-directory" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
+            Select A U.S. State To View All Nightly Poker Tournaments
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+            {states.map((s) => (
+              <Link
+                key={s.code}
+                href={dailyTournamentsStatePath(s)}
+                style={{
+                  display: 'block',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.24)',
+                  padding: 16,
+                  textDecoration: 'none',
+                  color: '#f8fafc',
+                }}
+              >
+                <div style={{ fontSize: 17, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
+                  {s.name} ({s.code})
+                </div>
+                <div style={{ fontSize: 13, color: '#cbd5e1' }}>
+                  {s.tournaments > 0
+                    ? `${s.tournaments.toLocaleString()} Tournaments · ${s.venues} Venues`
+                    : 'View Live Daily Schedule'}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="related-hubs" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
+          <h2 id="related-hubs" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+            Explore All U.S. Poker Tours, Series &amp; Live Schedules
+          </h2>
+          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
+            <li><Link href="/hub/daily-tournaments" style={{ color: '#38bdf8' }}>Interactive Daily Tournament Finder (Filter By Buy-In, Day &amp; Guarantee)</Link></li>
+            <li><Link href="/hub/poker-tours" style={{ color: '#38bdf8' }}>All U.S. Traveling Poker Tours (WSOP, WPT, WSOPC, MSPT, RGPS, PGT &amp; More)</Link></li>
+            <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>
+            <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Major Poker Tournament Series Schedule Hubs</Link></li>
+            <li><Link href="/hub/tournaments/this-weekend" style={{ color: '#38bdf8' }}>Live Poker Tournaments This Weekend</Link></li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="daily-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
+          <h2 id="daily-faq" style={{ fontSize: 22, color: '#f8fafc', marginTop: 0 }}>U.S. Daily Poker Tournaments FAQ</h2>
+          {FAQS.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+
+        <SmarterAccountUnlockGate variant="video-drill" />
+      </main>
+    </div>
+  );
+}

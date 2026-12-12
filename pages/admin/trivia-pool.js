@@ -22,6 +22,10 @@ const AdminPreflightAndLinterPanel = dynamic(
     () => import('../../src/components/trivia/admin/AdminPreflightAndLinterPanel'),
     { ssr: false },
 );
+const AdminTelemetryAndDigestPanel = dynamic(
+    () => import('../../src/components/trivia/admin/AdminTelemetryAndDigestPanel'),
+    { ssr: false },
+);
 
 const ADMIN_POOL_PATH = '/admin/trivia-pool';
 
@@ -117,6 +121,7 @@ const WORKBENCH_TABS = [
     { id: 'calibration', label: 'Empirical Difficulty Calibration' },
     { id: 'reports', label: 'Player Reports' },
     { id: 'watchdog', label: 'Ops Watchdog' },
+    { id: 'telemetry', label: 'Telemetry & Digest' },
 ];
 
 const THIN_CATEGORY_PILLS = [
@@ -2348,6 +2353,14 @@ export default function TriviaPoolDashboard({
                         <AdminPlayerReportsPanel
                             fetchWithAuth={adminPanelFetchWithAuth}
                             onTriaged={refreshPoolStatus}
+                        />
+                    </section>
+                )}
+
+                {activeTab === 'telemetry' && (
+                    <section className="sd-panel" style={{ padding: 20 }}>
+                        <AdminTelemetryAndDigestPanel
+                            fetchWithAuth={adminPanelFetchWithAuth}
                         />
                     </section>
                 )}
