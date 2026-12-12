@@ -1162,7 +1162,7 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                             <span>{badgeLabel}</span>
                                                         </div>
                                                         {/* Series Name lives inside header col when logo present */}
-                                                        <h4 className="tour-card-name" style={{ margin: 0 }}>{seriesName}</h4>
+                                                        <h3 className="tour-card-name" style={{ margin: 0 }}>{seriesName}</h3>
                                                     </div>
                                                 </div>
                                             </div>
