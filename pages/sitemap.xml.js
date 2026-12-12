@@ -44,6 +44,8 @@ import { POKER_FORMULAS, FORMULAS_AS_OF, formulaPath } from '../src/content/lear
 import { TOURNAMENT_STAGES, TOURNAMENT_STAGES_AS_OF, tournamentStagePath } from '../src/content/learn/tournamentStages';
 import { POKER_LEAKS, LEAKS_AS_OF, leakPath } from '../src/content/learn/leaks';
 import { HUD_STATS, HUD_STATS_AS_OF, hudStatPath } from '../src/content/learn/hudStats';
+import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
+import { PLO_MATCHUP_SPOTS, PUSH_FOLD_SPOTS } from '../src/content/tools/ploAndPushFoldSpots.mjs';
 import { EDITORIAL_AUTHORS, AUTHORS_AS_OF, authorPath } from '../src/content/authors';
 import { POKER_TRAVEL_CORRIDORS, CORRIDORS_AS_OF, corridorGuidePath } from '../src/content/guides/corridors';
 import { POKER_ROOMS_BY_GAME, BY_GAME_AS_OF, byGameGuidePath } from '../src/content/guides/byGame';
@@ -194,6 +196,7 @@ const staticPages = [
   { path: '/compare/best-free-pko-bounty-calculators', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-poker-preflop-charts-and-range-trainers', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/compare/best-free-online-poker-clubs-with-friends', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
+  { path: '/compare/finder', priority: '0.9', changefreq: 'monthly', lastmod: COMPARE_AS_OF },
   { path: '/search', priority: '0.8', changefreq: 'weekly' },
   { path: '/verification-methodology', priority: '0.7', changefreq: 'monthly' },
   { path: '/editorial-standards', priority: '0.75', changefreq: 'monthly' },
@@ -216,6 +219,23 @@ const staticPages = [
   { path: '/hub/poker-academy', priority: '0.9', changefreq: 'weekly' },
   { path: '/es/poker-academy', priority: '0.88', changefreq: 'weekly' },
   { path: '/pt/poker-academy', priority: '0.88', changefreq: 'weekly' },
+  { path: '/es/herramientas-poker', priority: '0.88', changefreq: 'weekly' },
+  { path: '/pt/ferramentas-poker', priority: '0.88', changefreq: 'weekly' },
+  ...PLO_MATCHUP_SPOTS.map((spot) => ({
+    path: `/tools/plo-matchups/${spot.slug}`,
+    priority: '0.8',
+    changefreq: 'monthly',
+  })),
+  ...PUSH_FOLD_SPOTS.map((spot) => ({
+    path: `/tools/push-fold/${spot.slug}`,
+    priority: '0.8',
+    changefreq: 'monthly',
+  })),
+  ...TRAINING_LIBRARY.map((game) => ({
+    path: `/hub/training/drills/${game.id}`,
+    priority: '0.78',
+    changefreq: 'monthly',
+  })),
   { path: '/research/2027-us-live-poker-room-and-tournament-index', priority: '0.88', changefreq: 'monthly' },
   { path: '/hub/poker-academy/lessons', priority: '0.88', changefreq: 'weekly' },
   { path: '/hub/poker-academy/lessons/meet-the-cards', priority: '0.82', changefreq: 'monthly' },

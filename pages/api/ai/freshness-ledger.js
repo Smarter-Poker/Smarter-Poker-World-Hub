@@ -41,7 +41,7 @@ export function buildFreshnessLedger(venueStats = SNAPSHOT_VENUE_STATS) {
       usStatesAuditedCount: US_POKER_STATES.length,
       pokerAcademyCoursesCount: 20,
       pokerAcademyLessonsCount: 100,
-      ragCitationChunksCount: 135,
+      ragCitationChunksCount: 141,
     },
     statutoryRakeAndTaxVerification: {
       usFederalW2GThresholdVerifiedAt: '2026-11-24',

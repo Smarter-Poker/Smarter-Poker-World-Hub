@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import CompareMiniTryout from '../../src/components/seo/CompareMiniTryout';
 
 const PAGE_PATH = '/compare/best-free-plo-trainers-and-calculators';
 const PAGE_URL = `https://smarter.poker${PAGE_PATH}`;
@@ -25,7 +26,7 @@ const OPTIONS = [
     price: '100% Free Forever (Browser + Mobile, Zero Login Required)',
     variants: 'PLO4, PLO5, PLO6, PLO8 (Omaha Hi-Lo)',
     highlight: 'Complete Free Browser Suite Combining PLO4/PLO5/PLO6/PLO8 Hand-Class Taxonomy, Exact 2-Hole + 3-Board Wrap Out Enumeration, Multiway 2-6 Player Equity Simulations, PLO GTO Drills, And A Pot-Limit Max Bet Calculator.',
-    ctaHref: '/hub/training/equity-calculator',
+    ctaHref: '/hub/training/equity-calculator?src=compare-plo-trainers',
     ctaLabel: 'Open Free PLO Equity & Wrap Calculator',
   },
   {
@@ -147,6 +148,8 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
           </p>
         </header>
 
+        <CompareMiniTryout mode="plo" />
+
         <section aria-labelledby="plo-list" style={{ marginBottom: 28 }}>
           <h2 id="plo-list" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Top PLO Trainers &amp; Calculators Compared</h2>
           <div style={{ display: 'grid', gap: 12 }}>
@@ -175,9 +178,10 @@ export default function BestFreePloTrainersAndCalculatorsPage() {
         <section aria-label="More PLO Tools And Comparisons" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 style={{ fontSize: 19, color: '#f8fafc', marginTop: 0 }}>Related Free PLO Tools &amp; Guides</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
-            <li><Link href="/hub/training/equity-calculator" style={{ color: '#38bdf8' }}>Launch Free Multiway PLO Equity Calculator</Link></li>
-            <li><Link href="/tools/poker-odds-calculator" style={{ color: '#38bdf8' }}>Run PLO4, PLO5 &amp; PLO6 Poker Odds Calculator</Link></li>
-            <li><Link href="/hub/training" style={{ color: '#38bdf8' }}>Practice Free In The GTO Training Hub</Link></li>
+            <li><Link href="/hub/training/equity-calculator?src=compare-plo-trainers" style={{ color: '#38bdf8' }}>Launch Free Multiway PLO Equity Calculator</Link></li>
+            <li><Link href="/tools/poker-odds-calculator?src=compare-plo-trainers" style={{ color: '#38bdf8' }}>Run PLO4, PLO5 &amp; PLO6 Poker Odds Calculator</Link></li>
+            <li><Link href="/hub/training?src=compare-plo-trainers" style={{ color: '#38bdf8' }}>Practice Free In The GTO Training Hub</Link></li>
+            <li><Link href="/compare/finder?src=compare-plo-trainers" style={{ color: '#38bdf8' }}>Take The 4-Question Free Poker Tool Finder</Link></li>
             <li><Link href="/games/pot-limit-omaha" style={{ color: '#38bdf8' }}>Complete Pot-Limit Omaha Rules &amp; Strategy Guide</Link></li>
             <li><Link href="/compare/plo4-vs-plo5" style={{ color: '#38bdf8' }}>PLO4 Vs. PLO5 Equity &amp; Variance Comparison</Link></li>
             <li><Link href="/compare/smarter-poker-vs-plo-mastermind" style={{ color: '#38bdf8' }}>Head-To-Head: Smarter.Poker Vs. PLO Mastermind</Link></li>

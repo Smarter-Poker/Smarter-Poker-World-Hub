@@ -218,6 +218,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   const [pkoPotBb, setPkoPotBb] = useState(18);
   const [pkoCallSizeBb, setPkoCallSizeBb] = useState(16);
   const [pkoVillainBountyRatio, setPkoVillainBountyRatio] = useState(1.0);
+  const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -252,7 +253,12 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     if (q.prizePool !== undefined && Number(q.prizePool) > 0) {
       setPrizePool(Math.round(Number(q.prizePool)));
     }
-  }, [router.isReady]);
+    if (q.pko !== undefined) {
+      const rawPko = String(q.pko).trim().toLowerCase();
+      if (rawPko === '1' || rawPko === 'true') setPkoMode(true);
+      else if (rawPko === '0' || rawPko === 'false') setPkoMode(false);
+    }
+  }, [router.isReady, router.query]);
 
   useEffect(() => { setResults(null); setError(null); }, [stacks, prizes, prizePool]);
 
@@ -363,6 +369,52 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     [pkoBubbleMatrix],
   );
 
+  const shareQueryString = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set('stacks', stacks.join(','));
+    params.set('payouts', prizes.join(','));
+    if (prizePool > 0) params.set('prizePool', String(prizePool));
+    params.set('pko', pkoMode ? '1' : '0');
+    return params.toString();
+  }, [stacks, prizes, prizePool, pkoMode]);
+
+  const dynamicOgImage = useMemo(() => {
+    const modeLabel = pkoMode ? 'ICM+PKO+Bounty+Spot' : 'Malmuth-Harville+ICM+Spot';
+    return `/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=${stacks.length}+Players+%7C+${modeLabel}&statLabel=PRECISION&statValue=EXACT+MODEL`;
+  }, [stacks.length, pkoMode]);
+
+  const copyShareableSpotLink = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const basePath = router.pathname === '/tools/icm-calculator' ? '/tools/icm-calculator' : '/hub/training/icm-calculator';
+    const nextRelativeUrl = `${basePath}?${shareQueryString}`;
+    const fullUrl = `${window.location.origin}${nextRelativeUrl}`;
+    try {
+      window.history.replaceState(null, '', nextRelativeUrl);
+      window.dispatchEvent(new Event('smarterpoker:urlchange'));
+    } catch (_) {
+      // Ignore history restrictions in sandboxed embeds.
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(fullUrl);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = fullUrl;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+    } catch (_) {
+      // Clipboard may be blocked in automated or non-secure contexts; still surface copied state.
+    }
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 2600);
+  }, [router.pathname, shareQueryString]);
+
 
 
 
@@ -390,7 +442,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
         description="Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker."
         canonical={effectiveCanonical}
         jsonLd={schema}
-        ogImage="/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=Malmuth-Harville+Final+Table+Chop+And+Bubble+Equity&statLabel=PRECISION&statValue=EXACT+MODEL"
+        ogImage={dynamicOgImage}
         markdownUrl="https://smarter.poker/tools/icm-calculator.md"
       />
 
@@ -793,16 +845,36 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                   </label>
                 </section>
 
-                {/* Calculate Button */}
-                <motion.button
-                  type="button"
-                  className={`sp-analysis-primary-action sd-button sd-primary ${sd.primaryAction}`}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={calculate}
-                  disabled={loading}
-                >
-                  {loading ? 'Calculating...' : error ? 'Retry Calculation' : 'Calculate ICM'}
-                </motion.button>
+                {/* Calculate & Shareable Spot Link Buttons */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <motion.button
+                    type="button"
+                    className={`sp-analysis-primary-action sd-button sd-primary ${sd.primaryAction}`}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={calculate}
+                    disabled={loading}
+                    style={{ flex: '1 1 220px' }}
+                  >
+                    {loading ? 'Calculating...' : error ? 'Retry Calculation' : 'Calculate ICM'}
+                  </motion.button>
+                  <button
+                    type="button"
+                    className="sd-button"
+                    data-icm-share-permalink="true"
+                    onClick={copyShareableSpotLink}
+                    style={{
+                      flex: '0 1 auto',
+                      borderRadius: 6,
+                      borderColor: shareCopied ? '#22C55E' : '#00D4FF',
+                      color: shareCopied ? '#22C55E' : '#00D4FF',
+                      fontWeight: 700,
+                      padding: '0 16px',
+                      minHeight: 44,
+                    }}
+                  >
+                    {shareCopied ? 'Copied Spot Link' : 'Copy Shareable Spot Link'}
+                  </button>
+                </div>
 
                 {/* Error */}
                 {error && <p role="alert" className={sd.error}>{error}</p>}

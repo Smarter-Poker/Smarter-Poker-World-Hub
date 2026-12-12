@@ -1581,6 +1581,97 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 64. Wave 19: Commercial compare + Training PvP Markdown mirrors return 200 text/markdown
+  {
+    const paths = [
+      '/compare/best-free-gto-wizard-alternatives.md',
+      '/compare/best-free-plo-trainers-and-calculators.md',
+      '/compare/best-free-pko-bounty-calculators.md',
+      '/hub/training/pvp-lobby.md',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const all200 = responses.every((r) => r.status === 200);
+    const allMarkdown = responses.every((r) => (r.headers.get('content-type') || '').toLowerCase().includes('text/markdown'));
+    record(
+      'wave19-compare-and-pvp-markdown-mirrors',
+      all200 && allMarkdown,
+      `statuses=${responses.map((r) => r.status).join(',')} markdownOk=${allMarkdown}`,
+    );
+  }
+
+  // 65. Wave 19: 107 GTO Drill Landers & Free Poker Tool Finder return 200 with application/ld+json
+  {
+    const paths = [
+      '/hub/training/drills/bluff-catcher',
+      '/hub/training/drills/cash-002',
+      '/compare/finder',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allLd = bodies.every((b) => /application\/ld\+json/i.test(b));
+    record(
+      'wave19-107-drill-landers-and-finder',
+      all200 && allLd,
+      `statuses=${responses.map((r) => r.status).join(',')} ldOk=${allLd}`,
+    );
+  }
+
+  // 66. Wave 19: ES/PT hubs & PLO/Push-Fold programmatic landers return 200 with ld+json + hreflang on ES/PT
+  {
+    const paths = [
+      '/es/herramientas-poker',
+      '/pt/ferramentas-poker',
+      '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
+      '/tools/push-fold/10bb-btn-push-fold',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allLd = bodies.every((b) => /application\/ld\+json/i.test(b));
+    const esHreflang = /hreflang=/i.test(bodies[0] || '');
+    const ptHreflang = /hreflang=/i.test(bodies[1] || '');
+    record(
+      'wave19-es-pt-and-plo-pushfold-landers',
+      all200 && allLd && esHreflang && ptHreflang,
+      `statuses=${responses.map((r) => r.status).join(',')} ldOk=${allLd} esHreflang=${esHreflang} ptHreflang=${ptHreflang}`,
+    );
+  }
+
+  // 67. Wave 19: Personal Assistant & Training pages emit FAQPage JSON-LD and s-maxage edge cache headers on Training
+  {
+    const paths = [
+      '/hub/personal-assistant',
+      '/hub/training/weakness-scanner',
+      '/hub/training/hand-history-upload',
+      '/hub/training/solutions',
+      '/hub/training/pvp-lobby',
+    ];
+    const responses = await Promise.all(paths.map((p) => fetchImpl(`${origin}${p}`)));
+    const bodies = await Promise.all(responses.map((r) => (r.status === 200 ? r.text() : Promise.resolve(''))));
+    const all200 = responses.every((r) => r.status === 200);
+    const allFaq = bodies.every((b) => /"@type"\s*:\s*"FAQPage"/.test(b));
+    const trainingCacheOk = responses
+      .slice(1)
+      .every((r) => (r.headers.get('cache-control') || '').toLowerCase().includes('s-maxage='));
+    record(
+      'wave19-training-edge-cache-and-ssr-depth',
+      all200 && allFaq && trainingCacheOk,
+      `statuses=${responses.map((r) => r.status).join(',')} faqOk=${allFaq} trainingCacheOk=${trainingCacheOk}`,
+    );
+  }
+
+  // 68. Wave 19: GET /api/cron/seo-indexnow fails closed with 401 when unauthenticated
+  {
+    const r = await fetchImpl(`${origin}/api/cron/seo-indexnow`);
+    const ok = r.status === 401;
+    record(
+      'wave19-cron-indexnow-fail-closed',
+      ok,
+      `status=${r.status}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
