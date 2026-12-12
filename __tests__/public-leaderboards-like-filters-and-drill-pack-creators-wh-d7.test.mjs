@@ -177,6 +177,8 @@ async function drillPack(body, { user = null } = {}) {
             verifyDrillPackToken: () => ({ ok: true, pack: { ...minted.at(-1) } }),
         },
         supabaseServerClient: { createClient: () => db },
+        // 2026-12-11: the creator's own profile is read with the creator's token.
+        callerSupabase: { callerSupabase: () => db },
         serverAuth: { getServerUserWithFallback: async () => (user ? { user: { id: user }, error: null } : { user: null, error: 'No token' }) },
     }, context);
     const res = response();

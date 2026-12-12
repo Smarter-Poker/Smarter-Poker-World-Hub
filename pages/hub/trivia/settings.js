@@ -482,7 +482,7 @@ export default function TriviaSettings() {
                                                         signedIn={Boolean(userId)}
                                                         onSignIn={() => router.push('/auth/login?redirect=/hub/trivia/settings')}
                                                     />
-                                                    <Link href="/hub/trivia/tournaments" className="tc-word tc-ink--blue">
+                                                    <Link href="/hub/trivia/tournaments" className="tc-word tc-ink--blue" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
                                                         1:00 PM CT Matinee & 8:00 PM CT Nightly Lobby
                                                     </Link>
                                                 </div>

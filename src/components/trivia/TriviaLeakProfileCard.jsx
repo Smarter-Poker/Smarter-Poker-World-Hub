@@ -13,8 +13,8 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
     const profile = useMemo(() => {
         const rows = (Array.isArray(categoryMastery) ? categoryMastery : []).map((row) => ({
             category: row.category,
-            answered: row.questions_answered ?? row.answered ?? row.total ?? 0,
-            correct: row.questions_correct ?? row.correct ?? 0,
+            answered: row.total_answered ?? row.questions_answered ?? row.answered ?? row.total ?? 0,
+            correct: row.correct_count ?? row.questions_correct ?? row.correct ?? 0,
             accuracy: row.accuracy,
             avgResponseMs: row.avg_response_ms ?? row.avgResponseMs ?? null,
         }));
@@ -25,6 +25,7 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
         <section
             aria-label="Personal Poker Leak Profile"
             data-trivia-leak-profile="true"
+            className="sd-panel"
             style={{
                 borderRadius: '12px',
                 border: '1px solid #445e77',
@@ -53,8 +54,8 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                             padding: '4px 10px',
                             borderRadius: '999px',
                             border: '1px solid #4ade80',
-                            background: 'rgba(20, 83, 45, 0.35)',
-                            color: '#86efac',
+                            background: 'rgba(74, 222, 128, 0.14)',
+                            color: '#4ade80',
                             fontSize: '12px',
                             fontWeight: 700,
                         }}
@@ -64,11 +65,43 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                 ) : null}
             </div>
 
+            {profile.hasData && Number.isFinite(profile.readinessScore) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div
+                        role="progressbar"
+                        aria-label="Arena Readiness Score"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={profile.readinessScore}
+                        style={{
+                            width: '100%',
+                            height: '8px',
+                            borderRadius: '999px',
+                            background: '#040d18',
+                            border: '1px solid #243951',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: `${profile.readinessScore}%`,
+                                height: '100%',
+                                background: profile.readinessScore >= 75 ? '#4ade80' : '#1981ec',
+                                borderRadius: '999px',
+                            }}
+                        />
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#bdd0e2' }}>
+                        {`${profile.categoriesAnalyzed} ${profile.categoriesAnalyzed === 1 ? 'Category' : 'Categories'} Analyzed Across ${profile.totalAnswered.toLocaleString('en-US')} Graded Questions`}
+                    </div>
+                </div>
+            ) : null}
+
             {profile.hasData ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
                     {profile.strongest ? (
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#050607', border: '1px solid rgba(74, 222, 128, 0.4)' }}>
-                            <div style={{ fontSize: '12px', color: '#86efac', fontWeight: 700 }}>Strongest Edge</div>
+                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid rgba(74, 222, 128, 0.45)' }}>
+                            <div style={{ fontSize: '12px', color: '#4ade80', fontWeight: 700 }}>Strongest Edge</div>
                             <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f2f7ff', marginTop: '2px' }}>
                                 {profile.strongest.label}
                             </div>
@@ -78,8 +111,8 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                         </div>
                     ) : null}
                     {profile.biggestLeak ? (
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#050607', border: '1px solid rgba(248, 113, 113, 0.45)' }}>
-                            <div style={{ fontSize: '12px', color: '#fca5a5', fontWeight: 700 }}>Biggest Leak</div>
+                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid rgba(255, 91, 110, 0.48)' }}>
+                            <div style={{ fontSize: '12px', color: '#ff5b6e', fontWeight: 700 }}>Biggest Leak</div>
                             <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f2f7ff', marginTop: '2px' }}>
                                 {profile.biggestLeak.label}
                             </div>
@@ -89,7 +122,7 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                         </div>
                     ) : null}
                     {profile.slowest ? (
-                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#050607', border: '1px solid rgba(134, 218, 255, 0.4)' }}>
+                        <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#040d18', border: '1px solid rgba(134, 218, 255, 0.45)' }}>
                             <div style={{ fontSize: '12px', color: '#86daff', fontWeight: 700 }}>Slowest Spot</div>
                             <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#f2f7ff', marginTop: '2px' }}>
                                 {profile.slowest.label}
@@ -106,11 +139,12 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                 <Link
                     href={profile.studyHref}
                     data-fix-biggest-leak-cta="true"
+                    className="sd-button sd-primary"
                     style={{
                         minHeight: '44px',
                         padding: '8px 14px',
                         borderRadius: '8px',
-                        background: '#0c55c0',
+                        background: '#0c4ea9',
                         border: '1px solid #86daff',
                         color: '#f2f7ff',
                         fontSize: '13px',
@@ -125,11 +159,12 @@ export default function TriviaLeakProfileCard({ categoryMastery = [], upheldRepo
                 <Link
                     href={profile.trainingHref}
                     data-leak-profile-training-cta="true"
+                    className="sd-button"
                     style={{
                         minHeight: '44px',
                         padding: '8px 14px',
                         borderRadius: '8px',
-                        background: '#050607',
+                        background: '#040d18',
                         border: '1px solid #445e77',
                         color: '#86daff',
                         fontSize: '13px',

@@ -144,3 +144,21 @@ export function getVenueOpenStatus(venue, now = new Date()) {
     is24Hours: false,
   };
 }
+
+/**
+ * Determine whether a venue is open at a specific local minute-of-day (0..1439),
+ * e.g. for "open after 9pm" (1260) natural-language discovery filters.
+ */
+export function isVenueOpenAtMinutes(venue, targetMinutes) {
+  if (!venue || !Number.isFinite(targetMinutes)) return false;
+  const mins = ((Math.round(targetMinutes) % 1440) + 1440) % 1440;
+  const rawHours = venue.hours || venue.hours_weekday || venue.hours_weekend || '';
+  const parsed = parseVenueHoursRange(rawHours);
+  if (!parsed) return false;
+  if (parsed.is24Hours) return true;
+  if (parsed.closed) return false;
+  if (parsed.overnight) {
+    return mins >= parsed.openMin || mins < parsed.closeMin;
+  }
+  return mins >= parsed.openMin && mins < parsed.closeMin;
+}

@@ -17,6 +17,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
 function getSupabase() {
@@ -43,10 +44,18 @@ export default async function handler(req, res) {
     if (authErr || !_authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 
     const userId = _authUser.id;
+    // [2026-12-11, security wave 2] The caller's own profile row is read and
+    // updated with the caller's token, not the service role. Live rules
+    // (2026-12-11): profiles_select (authenticated) and profiles_update
+    // (auth.uid() = id); authenticated may SELECT and UPDATE hendon_url and the
+    // three hendon_* stat columns. full_name is NOT readable by authenticated,
+    // so it is no longer selected (the route never used it). With the token,
+    // the update can only ever reach the caller's own row.
+    const db = callerSupabase(req);
 
     // ── GET: return current stats from DB ──
     if (req.method === 'GET') {
-        const { data: profile } = await getSupabase()
+        const { data: profile } = await db
             .from('profiles')
             .select('hendon_url, hendon_total_cashes, hendon_total_earnings, hendon_biggest_cash')
             .eq('id', userId)
@@ -70,9 +79,9 @@ export default async function handler(req, res) {
     const { hendonUrl, stats: clientStats } = req.body;
 
     // Validate hendon URL
-    const { data: profile } = await getSupabase()
+    const { data: profile } = await db
         .from('profiles')
-        .select('full_name, hendon_url')
+        .select('hendon_url')
         .eq('id', userId)
         .maybeSingle();
 
@@ -120,7 +129,7 @@ export default async function handler(req, res) {
     }
 
     {
-        const { error: updateError } = await getSupabase()
+        const { error: updateError } = await db
             .from('profiles')
             .update(updateData)
             .eq('id', userId);

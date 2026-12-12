@@ -398,6 +398,11 @@ export default function TriviaPoolDashboard({
         }
     }, []);
 
+    const adminPanelFetchWithAuth = useCallback(async (url, init) => {
+        const { response } = await fetchPoolWithTokenRefresh(url, init);
+        return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
+    }, []);
+
     useEffect(() => {
         if (!requiresClientAuth || byCat || error) return undefined;
         let cancelled = false;
@@ -2333,10 +2338,7 @@ export default function TriviaPoolDashboard({
                             </div>
                         ) : null}
                         <AdminPreflightAndLinterPanel
-                            fetchWithAuth={async (url, init) => {
-                                const { response } = await fetchPoolWithTokenRefresh(url, init);
-                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
-                            }}
+                            fetchWithAuth={adminPanelFetchWithAuth}
                         />
                     </section>
                 )}
@@ -2344,11 +2346,8 @@ export default function TriviaPoolDashboard({
                 {activeTab === 'reports' && (
                     <section className="sd-panel" style={{ padding: 20 }}>
                         <AdminPlayerReportsPanel
-                            fetchWithAuth={async (url, init) => {
-                                const { response } = await fetchPoolWithTokenRefresh(url, init);
-                                return response || new Response(JSON.stringify({ success: false, error: 'unauthenticated' }), { status: 401 });
-                            }}
-                            onTriaged={() => { void refreshPoolStatus(); }}
+                            fetchWithAuth={adminPanelFetchWithAuth}
+                            onTriaged={refreshPoolStatus}
                         />
                     </section>
                 )}

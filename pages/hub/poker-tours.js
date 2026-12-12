@@ -14,6 +14,7 @@ import TourCard from '../../src/components/poker-series/TourCard';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
+import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
@@ -1004,7 +1005,8 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
                     
 
                     {/* ─── MAIN CONTENT ─── */}
-                    <main className="pnm-main">
+                    <SkipToMainLink targetId="main-content" />
+                    <main id="main-content" className="pnm-main">
 
                         {/* ═══ MAP ═══ */}
                         <div className="tours-map-container">

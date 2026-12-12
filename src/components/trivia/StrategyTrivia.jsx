@@ -1156,7 +1156,7 @@ export default function StrategyTrivia({ mode }) {
         if (gameState !== 'playing' || !showResult || verdict?.wasCorrect !== true) return undefined;
         if (!isTriviaAutoAdvanceEnabled()) return undefined;
         const timer = window.setTimeout(() => {
-            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]')) {
+            if (typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]:not([data-reveal-dialog="true"])')) {
                 return;
             }
             void nextQuestion();
@@ -1615,6 +1615,7 @@ export default function StrategyTrivia({ mode }) {
                                 return (
                                     <TriviaConsoleDialog
                                         open={true}
+                                        isRevealDialog={true}
                                         onClose={nextQuestion}
                                         closeOnBackdrop={false}
                                         eyebrow={config.title}
