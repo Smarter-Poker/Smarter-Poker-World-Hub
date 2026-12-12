@@ -27,7 +27,7 @@ by `scripts/copy-tesseract-assets.mjs`), LiveKit (`livekit-client`,
 | `https://accounts.google.com/gsi/client` (script) | Google Identity Services (One Tap) | `src/components/seo/SmarterGoogleOneTap.jsx` via `GuestConversionBar` | Yes: signed-out visitors get One Tap | Google does not publish versioned GSI builds; no SRI possible. |
 | `https://us-assets.i.posthog.com/static/array.js`, `https://us.i.posthog.com` (script, connect) | PostHog analytics loader and ingestion | `src/lib/analytics.js` (snippet, lazy on first capture), `src/lib/guideAnalyticsConsent.mjs` (npm `posthog-js`, consent-gated) | Yes: activation funnel and SEO funnel metrics | The snippet loads PostHog's current `array.js`. Follow-up: move `src/lib/analytics.js` to the pinned npm `posthog-js` (already a dependency) and drop `us-assets` from `script-src`; not done here because the npm build lazy-loads its own extensions from the same host and needs a separate check. |
 | `https://commander.smarter.poker` (script, style, font) | Club Commander's own Next build (our app) | Proxied pages under `/commander/*` set an absolute asset prefix | Yes | Our own build; content-hashed chunk names. |
-| `https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js` (script) | jsQR QR decoder | Club Commander `pages/commander/player/[tableNumber].js` (`next/script`, proxied onto this origin) | Yes: table QR check-in | Pinned to 1.4.0. The CSP now allows this ONE file, not all of jsDelivr. Follow-up in the Commander repo: add `integrity` + `crossOrigin="anonymous"` to that `<Script>` (or bundle `jsqr` from npm). |
+| `https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js`, `https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js` (script) | jsQR QR decoder | Club Commander `pages/commander/player/[tableNumber].js` (`next/script`, proxied onto this origin — lives in `Smarter-Poker/smarter-poker-commander`, not World Hub) | Yes: table QR check-in | Pinned to 1.4.0; World Hub's CSP allows only these exact jsQR 1.4.0 paths on jsDelivr (both kept during Commander's transition). Note (2026-12-12): jsDelivr dynamically minifies `jsQR.min.js` on the fly with Terser and embeds `Do NOT use SRI with dynamically generated files!`; Commander is switching to the immutable npm file `https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js` with `integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx"` and `crossOrigin="anonymous"`. |
 | `https://fonts.googleapis.com` (style), `https://fonts.gstatic.com` (font) | Google Fonts CSS and files | Club Commander `pages/commander/dashboard.js` and `pages/commander/tablet/[tableNumber].js` (`@import`), `public/training-ui/index.html` | Yes, for those proxied/static pages only. Every World Hub page uses `next/font` (self-hosted). | Google Fonts CSS is generated per browser; SRI is not possible. Follow-up in the Commander repo: switch those two `@import`s to `next/font`. |
 | `https://*.supabase.co`, `wss://*.supabase.co` (connect) | Supabase database, auth, storage, realtime | Everywhere (npm `@supabase/supabase-js`) | Yes | Bundled npm client. |
 | `https://api.giphy.com` (connect), `https://media.giphy.com` (img) | GIPHY search and GIF images | Messenger and social GIF picker; search goes through `pages/api/messenger/gif-search.js` | Yes | API calls and images only, no script. |
@@ -50,5 +50,11 @@ by `scripts/copy-tesseract-assets.mjs`), LiveKit (`livekit-client`,
 No World Hub page now loads a fixed third-party file: everything outside is an
 evergreen vendor loader (YouTube, Meta, Reddit, Google Identity, PostHog), for
 which the vendor publishes no stable hash. The one fixed file reachable on this
-origin is Club Commander's jsQR 1.4.0; its SRI belongs in the Commander repo
-(follow-up above), and the CSP already narrows jsDelivr to that exact path.
+origin is Club Commander's jsQR 1.4.0 (loaded in the separate
+`Smarter-Poker/smarter-poker-commander` repository); its SRI belongs in the
+Commander repo (using immutable `jsQR.js` SHA-384
+`sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx` or
+bundling `jsqr` via npm, because jsDelivr dynamically generates `jsQR.min.js`),
+and the CSP already narrows jsDelivr to that exact path. `__tests__/wave3-csp-headers-redirect-pins.law.test.mjs`
+pins that no World Hub page or component adds an external CDN `<script>` without
+SHA-384 `integrity` and `crossOrigin="anonymous"`.

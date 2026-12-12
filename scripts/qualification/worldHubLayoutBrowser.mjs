@@ -619,6 +619,48 @@ try {
   await compactPage.screenshot({ path: join(evidence, `${activeCase}.png`) });
   results.push({ case: activeCase, controls: compactControls, scenario: 'both compact arrow centers receive pointer input and advance or return the active card', status: 'passed' });
   await compactContext.close();
+
+  // Regression guard (client_crash_log #3579, alert 455590, 2026-12-11):
+  // Aborting /cards/poker-arena.webp?v=approved-v5-20261201 must NEVER trip
+  // HubErrorBoundary ("3D Canvas Engine") or tear down the WebGL canvas.
+  activeCase = 'webgl-aborted-arena-frame-texture';
+  const abortContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const crashReports = [];
+  await abortContext.route('**/*', route => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname === '/api/client-crash-log') {
+      crashReports.push(route.request().postData() || 'crash');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+    }
+    if (reqUrl.origin !== origin) return route.abort();
+    if (reqUrl.pathname === '/cards/poker-arena.webp') return route.abort('failed');
+    return route.continue();
+  });
+  await abortContext.addInitScript(() => {
+    sessionStorage.setItem('sp_guest_conversion_bar_dismissed_v1', '1');
+  });
+  const abortPage = await abortContext.newPage();
+  lastPage = abortPage;
+  lastMeasurement = null;
+  const abortErrors = [];
+  abortPage.on('pageerror', error => abortErrors.push(error.message));
+  await abortPage.goto(origin + '/hub');
+  await abortPage.waitForFunction(() => window.__hubThree?.gl.domElement.isConnected && window.__hubProjectedCards().length === 2, { timeout: 15000 });
+  // Wait past the bounded retry window (400ms + 800ms) so terminal error state is exercised.
+  await abortPage.waitForTimeout(1600);
+  const abortState = await abortPage.evaluate(() => ({
+    canvasConnected: Boolean(window.__hubThree?.gl.domElement.isConnected),
+    fallbackShown: Boolean(document.querySelector('[data-hub-card-navigation]')),
+    projectedCards: window.__hubProjectedCards().map(c => c.src),
+  }));
+  assert.equal(abortState.canvasConnected, true, 'WebGL canvas must remain mounted when poker-arena.webp fails');
+  assert.equal(abortState.fallbackShown, false, 'HubErrorBoundary fallback must not trip on texture fetch failure');
+  assert.equal(abortState.projectedCards.length, 2, 'sibling 3D portal cards continue rendering');
+  assert.deepEqual(crashReports, [], 'no crash report may be emitted for a failed texture fetch');
+  assert.deepEqual(abortErrors, [], 'no uncaught pageerror on aborted WebGL texture');
+  results.push({ case: activeCase, state: abortState, scenario: 'aborted poker-arena.webp never crashes 3D Canvas Engine or trips HubErrorBoundary', status: 'passed' });
+  await abortContext.close();
+
   await writeFile(join(evidence, 'results.json'), JSON.stringify({ status: 'passed', observedAt: new Date().toISOString(), source: 'actual WorldHub, card components, approved header and styled-jsx GuestConversionBar; local guest/router fixture', results }, null, 2));
   console.log(`World Hub browser qualification passed: ${results.length} cases. Evidence: ${evidence}`);
 } catch (error) {

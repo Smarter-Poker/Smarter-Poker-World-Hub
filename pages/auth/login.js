@@ -37,6 +37,7 @@ import {
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
 import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 
@@ -170,16 +171,20 @@ export default function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.isReady]);
 
-  // Honor ?redirect= (or ?next=) param from useRequireAuth() or SEO CTAs,
-  // preserving internal query strings such as ?hand=<uuid>.
+  // Honor ?redirect= / ?next= / ?returnTo= / ?callbackUrl= param from
+  // useRequireAuth() or SEO CTAs, preserving internal query strings such as ?hand=<uuid>.
   const getRedirectUrl = useCallback(() => {
-    const raw = router.query.redirect ?? router.query.next;
+    const raw =
+      router.query.redirect ??
+      router.query.next ??
+      router.query.returnTo ??
+      router.query.callbackUrl;
     const r = Array.isArray(raw) ? raw[0] : raw;
     // Only allow internal redirects (prevent open redirect attacks).
     // '//evil.com' is protocol-relative and WOULD leave the site — block it.
     if (r && typeof r === 'string' && isSafeRelativePath(r)) return r;
-    return '/hub';
-  }, [router.query.redirect, router.query.next]);
+    return typeof safeRedirectPath === 'function' ? safeRedirectPath(r, '/hub') : '/hub';
+  }, [router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
 
   // /auth/callback with ?next= when this page was given somewhere to return
   // to (a club invite join page, a protected page), so a magic link or OAuth
@@ -187,10 +192,12 @@ export default function LoginPage() {
   // relative path.
   const callbackUrl = useCallback(() => {
     const base = `${window.location.origin}/auth/callback`;
-    if (!router.query.redirect && !router.query.next) return base;
+    if (!router.query.redirect && !router.query.next && !router.query.returnTo && !router.query.callbackUrl) {
+      return base;
+    }
     const target = getRedirectUrl();
     return `${base}?next=${encodeURIComponent(target)}`;
-  }, [getRedirectUrl, router.query.redirect, router.query.next]);
+  }, [getRedirectUrl, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
 
   // ── [2026-08-04] Server-side error visibility ────────────────────────────
   // Local-only errors were invisible after the tab closed and looked
@@ -220,7 +227,7 @@ export default function LoginPage() {
       if (user) {
         // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
         // If they explicitly navigated to /auth/login, let them see the form
-        if (router.query.redirect || router.query.next) {
+        if (router.query.redirect || router.query.next || router.query.returnTo || router.query.callbackUrl) {
           sessionStorage.setItem('just_authenticated', 'true');
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {

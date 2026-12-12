@@ -23,10 +23,17 @@ test('retired or cached unknown world URLs return 404 while valid worlds and ali
   const context = vm.createContext({ ORB_METADATA: { training: {} }, getOrbById: key => key === 'news' });
   vm.runInContext(fn, context);
   for (const key of ['diamond-arena', 'DIAMOND-ARENA', 'retired-card']) {
-    assert.equal((await context.getServerSideProps({ params: { orbId: key } })).notFound, true);
+    const res = { statusCode: 200 };
+    const result = await context.getServerSideProps({ params: { orbId: key }, res });
+    assert.equal(res.statusCode, 404, `${key} sets HTTP 404 status`);
+    assert.equal(result.props?.notFoundPage, true, `${key} renders Pages Router Custom404 without App Router inline RSC scripts`);
+    assert.notEqual(result.notFound, true, `${key} must not bounce through App Router /_not-found`);
   }
   for (const key of ['training', 'news', 'venues']) {
-    assert.ok((await context.getServerSideProps({ params: { orbId: key } })).props);
+    const res = { statusCode: 200 };
+    const result = await context.getServerSideProps({ params: { orbId: key }, res });
+    assert.equal(res.statusCode, 200, `${key} stays HTTP 200`);
+    assert.ok(result.props && !result.props.notFoundPage);
   }
 });
 test('the last traces of the standalone Diamond Arena stay removed', async () => {

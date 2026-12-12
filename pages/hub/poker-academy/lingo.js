@@ -24,6 +24,13 @@ import HubPageShell from '../../../src/components/ui/HubPageShell';
 import AcademyShellHeader from '../../../src/components/training/academy/AcademyShellHeader';
 import lingoStyles from '../../../src/components/training/academy/LingoHub.module.css';
 import { loadPhraseManifest, playPhrase, stopPhrase } from '../../../src/lib/academy/phraseVoice.mjs';
+import {
+  buildLingoDrillDeck,
+  createDrillState,
+  gradeDrillCard,
+  phraseKey,
+  revealDrillCard,
+} from '../../../src/lib/academy/lingoDrill.mjs';
 import { ACADEMY_PHASES, ACADEMY_PROVENANCE, ALL_COURSES, ALL_LESSONS } from '../../../src/content/academy/curriculum';
 import { ACADEMY_LINGO, LINGO_CATEGORIES, rankLingoResults } from '../../../src/content/academy/lingo';
 import {
@@ -42,11 +49,23 @@ export default function PokerAcademyBilingualLingoPage({
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [displayLang, setDisplayLang] = useState('bilingual');
+  const [viewMode, setViewMode] = useState('browse');
   const [mounted, setMounted] = useState(false);
+
+  const drillDeck = useMemo(
+    () => buildLingoDrillDeck(ACADEMY_LINGO, selectedCategory, { lessons: ALL_LESSONS }),
+    [selectedCategory]
+  );
+  const [drillState, setDrillState] = useState(() => createDrillState(drillDeck));
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    stopPhrase();
+    setDrillState(createDrillState(drillDeck));
+  }, [drillDeck]);
 
   // The recorded voice (public/academy/voice/phrases.json); playPhrase falls
   // back to the browser's speechSynthesis for a term with no recording yet.
@@ -58,6 +77,11 @@ export default function PokerAcademyBilingualLingoPage({
   const speakTerm = useCallback((key, text, lang) => {
     if (!text) return;
     playPhrase({ key, lang, text, speechLang: lang === 'es' ? 'es-ES' : 'en-US' });
+  }, []);
+
+  const handleSwitchMode = useCallback((nextMode) => {
+    stopPhrase();
+    setViewMode(nextMode);
   }, []);
 
   const filteredTerms = useMemo(() => {
@@ -328,22 +352,60 @@ export default function PokerAcademyBilingualLingoPage({
             </div>
 
             <div style={{ display: 'grid', gap: 10 }}>
-              <input
-                type="search"
-                aria-label="Search Poker Lingo In English Or Spanish"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)"
-                style={{
-                  minHeight: 44,
-                  padding: '0 14px',
-                  borderRadius: 6,
-                  background: '#06101F',
-                  border: '1px solid rgba(56, 189, 248, 0.34)',
-                  color: '#F8FAFC',
-                  fontSize: 'var(--academy-copy)',
-                }}
-              />
+              <div
+                role="group"
+                aria-label="Poker Lingo Study Mode"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+              >
+                {[
+                  { id: 'browse', label: 'Browse Dictionary' },
+                  { id: 'drill', label: 'Flashcard Drill' },
+                ].map((tab) => {
+                  const active = viewMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSwitchMode(tab.id)}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 14px',
+                        borderRadius: 6,
+                        border: active
+                          ? '1px solid #38BDF8'
+                          : '1px solid rgba(148, 163, 184, 0.28)',
+                        background: active ? 'rgba(56, 189, 248, 0.18)' : '#06101F',
+                        color: active ? '#F8FAFC' : '#CBD5E1',
+                        fontSize: 'var(--academy-detail)',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {viewMode === 'browse' && (
+                <input
+                  type="search"
+                  aria-label="Search Poker Lingo In English Or Spanish"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Any Term In English Or Spanish (Button, Ciega, Nuts, Straddle, ICM...)"
+                  style={{
+                    minHeight: 44,
+                    padding: '0 14px',
+                    borderRadius: 6,
+                    background: '#06101F',
+                    border: '1px solid rgba(56, 189, 248, 0.34)',
+                    color: '#F8FAFC',
+                    fontSize: 'var(--academy-copy)',
+                  }}
+                />
+              )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {['All', ...LINGO_CATEGORIES].map((cat) => (
@@ -373,68 +435,389 @@ export default function PokerAcademyBilingualLingoPage({
               </div>
             </div>
 
-            <div className={lingoStyles.grid} data-speech-audio="enabled">
-              {filteredTerms.map((entry) => {
-                const bi = BILINGUAL_LINGO_MAP[entry.slug];
-                return (
-                  <article
-                    key={entry.slug}
-                    id={`term-${entry.slug}`}
+            {viewMode === 'drill' ? (
+              <div
+                data-lingo-flashcard-drill="true"
+                style={{
+                  padding: '18px 16px',
+                  borderRadius: 8,
+                  background: '#0B1520',
+                  border: '1px solid rgba(56, 189, 248, 0.36)',
+                  display: 'grid',
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
                   >
-                    <header>
-                      <strong>{entry.term}</strong>
-                      <span>{entry.category}</span>
-                    </header>
-                    {(displayLang !== 'es' || !bi?.es?.shortDef) && (
-                      <p lang="en">{displayLang === 'es' && <strong>English Definition · </strong>}<AcademyCopy text={entry.shortDef} /></p>
-                    )}
-                    {displayLang !== 'en' && bi?.es && (
-                      <p lang="es">
-                        <strong>ES ({bi.es.label}):</strong> <AcademyCopy text={bi.es.shortDef} />
-                      </p>
-                    )}
-                    {displayLang === 'bilingual' && bi?.pt && (
-                      <p lang="pt">
-                        <strong>PT ({bi.pt.label}):</strong> <AcademyCopy text={bi.pt.shortDef} />
-                      </p>
-                    )}
-                    {(mounted || entry.glossarySlug) && (
-                      <footer>
-                        {mounted && (
-                          <div className={lingoStyles.speakGroup}>
+                    <strong style={{ fontSize: 'var(--academy-copy)', color: '#F8FAFC' }}>
+                      Mastered {drillState.knownCount} Of {drillState.total}
+                    </strong>
+                    <span style={{ fontSize: 'var(--academy-detail)', color: '#94A3B8', fontWeight: 700 }}>
+                      {selectedCategory} · {drillState.masteryPct}%
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Flashcard Drill Progress"
+                    aria-valuemin={0}
+                    aria-valuemax={drillState.total}
+                    aria-valuenow={drillState.knownCount}
+                    style={{
+                      height: 8,
+                      borderRadius: 4,
+                      background: '#06101F',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${drillState.masteryPct}%`,
+                        background: '#00D4FF',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {drillState.done || !drillState.currentCard ? (
+                  <div
+                    data-lingo-drill-complete="true"
+                    style={{
+                      padding: '18px 16px',
+                      borderRadius: 8,
+                      background: '#06101F',
+                      border: '1px solid rgba(56, 189, 248, 0.34)',
+                      display: 'grid',
+                      gap: 12,
+                    }}
+                  >
+                    <h3 style={{ margin: 0, fontSize: 'var(--academy-subheading)', fontWeight: 900, color: '#F8FAFC' }}>
+                      Flashcard Drill Complete
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#CBD5E1', lineHeight: 1.55 }}>
+                      Mastered {drillState.knownCount} Of {drillState.total} Poker Terms In {selectedCategory} Across {drillState.reviewedCount} Reviews.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopPhrase();
+                          setDrillState(createDrillState(drillDeck));
+                        }}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 16px',
+                          borderRadius: 6,
+                          border: 'none',
+                          background: '#00D4FF',
+                          color: '#06101F',
+                          fontSize: 'var(--academy-copy)',
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Practice Again
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSwitchMode('browse')}
+                        style={{
+                          minHeight: 44,
+                          padding: '0 16px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: '#0B1520',
+                          color: '#BAE6FD',
+                          fontSize: 'var(--academy-copy)',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Back To Dictionary
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  (() => {
+                    const card = drillState.currentCard;
+                    return (
+                      <div
+                        data-lingo-drill-card={card.slug}
+                        style={{
+                          padding: '18px 16px',
+                          borderRadius: 8,
+                          background: '#06101F',
+                          border: '1px solid rgba(56, 189, 248, 0.3)',
+                          display: 'grid',
+                          gap: 14,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <span style={{ fontSize: 'var(--academy-detail)', fontWeight: 800, color: '#38BDF8' }}>
+                            {card.category}
+                          </span>
+                          <span style={{ fontSize: 'var(--academy-detail)', color: '#94A3B8', fontWeight: 700 }}>
+                            {drillState.queue.length} Remaining In Deck
+                          </span>
+                        </div>
+
+                        <h3 style={{ margin: 0, fontSize: 'var(--academy-heading)', fontWeight: 900, color: '#F8FAFC', lineHeight: 1.25 }}>
+                          {card.term}
+                        </h3>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                          <button
+                            type="button"
+                            onClick={() => speakTerm(phraseKey('lingo-term', card.slug), card.term, 'en')}
+                            style={{
+                              minHeight: 44,
+                              padding: '0 14px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(56, 189, 248, 0.45)',
+                              background: '#0B1520',
+                              color: '#BAE6FD',
+                              fontSize: 'var(--academy-copy)',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Listen To Term
+                          </button>
+
+                          {!drillState.revealed && (
                             <button
                               type="button"
-                              className={lingoStyles.speakBtn}
-                              aria-label={`Hear English Pronunciation Of ${entry.term}`}
-                              onClick={() => speakTerm('lingo-term:' + entry.slug, entry.term, 'en')}
+                              onClick={() => setDrillState((prev) => revealDrillCard(prev))}
+                              style={{
+                                minHeight: 44,
+                                padding: '0 16px',
+                                borderRadius: 6,
+                                border: 'none',
+                                background: '#00D4FF',
+                                color: '#06101F',
+                                fontSize: 'var(--academy-copy)',
+                                fontWeight: 900,
+                                cursor: 'pointer',
+                              }}
                             >
-                              Hear EN
+                              Reveal Definition
                             </button>
-                            {bi?.es?.label && (
+                          )}
+                        </div>
+
+                        {drillState.revealed && (
+                          <div style={{ display: 'grid', gap: 12 }}>
+                            <div
+                              style={{
+                                padding: '14px',
+                                borderRadius: 6,
+                                background: '#0B1520',
+                                border: '1px solid rgba(148, 163, 184, 0.24)',
+                                display: 'grid',
+                                gap: 10,
+                              }}
+                            >
+                              <p style={{ margin: 0, fontSize: 'var(--academy-copy)', color: '#F8FAFC', lineHeight: 1.55 }}>
+                                <AcademyCopy text={card.shortDef} />
+                              </p>
+                              {card.example && (
+                                <p style={{ margin: 0, fontSize: 'var(--academy-detail)', color: '#CBD5E1', lineHeight: 1.5 }}>
+                                  <strong>Example:</strong> <AcademyCopy text={card.example} />
+                                </p>
+                              )}
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => speakTerm(phraseKey('lingo', card.slug), card.shortDef, 'en')}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: '0 14px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                                    background: '#06101F',
+                                    color: '#BAE6FD',
+                                    fontSize: 'var(--academy-detail)',
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Listen To Definition
+                                </button>
+                                {card.lessonHref && (
+                                  <Link
+                                    href={card.lessonHref}
+                                    style={{
+                                      minHeight: 44,
+                                      padding: '0 14px',
+                                      borderRadius: 6,
+                                      border: '1px solid rgba(56, 189, 248, 0.38)',
+                                      background: 'rgba(56, 189, 248, 0.14)',
+                                      color: '#F8FAFC',
+                                      fontSize: 'var(--academy-detail)',
+                                      fontWeight: 800,
+                                      textDecoration: 'none',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                    }}
+                                  >
+                                    {card.lessonTitle
+                                      ? `Open Lesson: ${card.lessonTitle}`
+                                      : 'Open Teaching Lesson'}
+                                  </Link>
+                                )}
+                                {card.glossarySlug && (
+                                  <Link
+                                    href={`/glossary/${card.glossarySlug}`}
+                                    style={{
+                                      minHeight: 44,
+                                      padding: '0 12px',
+                                      borderRadius: 6,
+                                      border: '1px solid rgba(148, 163, 184, 0.28)',
+                                      background: '#06101F',
+                                      color: '#CBD5E1',
+                                      fontSize: 'var(--academy-detail)',
+                                      fontWeight: 700,
+                                      textDecoration: 'none',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                    }}
+                                  >
+                                    Deep-Dive Strategy Entry
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  stopPhrase();
+                                  setDrillState((prev) => gradeDrillCard(prev, 'known'));
+                                }}
+                                style={{
+                                  minHeight: 44,
+                                  padding: '0 18px',
+                                  borderRadius: 6,
+                                  border: 'none',
+                                  background: '#00D4FF',
+                                  color: '#06101F',
+                                  fontSize: 'var(--academy-copy)',
+                                  fontWeight: 900,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Got It
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  stopPhrase();
+                                  setDrillState((prev) => gradeDrillCard(prev, 'again'));
+                                }}
+                                style={{
+                                  minHeight: 44,
+                                  padding: '0 18px',
+                                  borderRadius: 6,
+                                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                                  background: '#0B1520',
+                                  color: '#BAE6FD',
+                                  fontSize: 'var(--academy-copy)',
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Review Again
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+                )}
+              </div>
+            ) : (
+              <div className={lingoStyles.grid} data-speech-audio="enabled">
+                {filteredTerms.map((entry) => {
+                  const bi = BILINGUAL_LINGO_MAP[entry.slug];
+                  return (
+                    <article
+                      key={entry.slug}
+                      id={`term-${entry.slug}`}
+                    >
+                      <header>
+                        <strong>{entry.term}</strong>
+                        <span>{entry.category}</span>
+                      </header>
+                      {(displayLang !== 'es' || !bi?.es?.shortDef) && (
+                        <p lang="en">{displayLang === 'es' && <strong>English Definition · </strong>}<AcademyCopy text={entry.shortDef} /></p>
+                      )}
+                      {displayLang !== 'en' && bi?.es && (
+                        <p lang="es">
+                          <strong>ES ({bi.es.label}):</strong> <AcademyCopy text={bi.es.shortDef} />
+                        </p>
+                      )}
+                      {displayLang === 'bilingual' && bi?.pt && (
+                        <p lang="pt">
+                          <strong>PT ({bi.pt.label}):</strong> <AcademyCopy text={bi.pt.shortDef} />
+                        </p>
+                      )}
+                      {(mounted || entry.glossarySlug) && (
+                        <footer>
+                          {mounted && (
+                            <div className={lingoStyles.speakGroup}>
                               <button
                                 type="button"
                                 className={lingoStyles.speakBtn}
-                                aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
-                                onClick={() => speakTerm('lingo-es:' + entry.slug, bi.es.label, 'es')}
+                                aria-label={`Hear English Pronunciation Of ${entry.term}`}
+                                onClick={() => speakTerm('lingo-term:' + entry.slug, entry.term, 'en')}
                               >
-                                Hear ES
+                                Hear EN
                               </button>
-                            )}
-                          </div>
-                        )}
-                        {entry.glossarySlug && (
-                          <Link
-                            href={`/glossary/${entry.glossarySlug}`}
-                          >
-                            Deep-Dive Strategy Entry
-                          </Link>
-                        )}
-                      </footer>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
+                              {bi?.es?.label && (
+                                <button
+                                  type="button"
+                                  className={lingoStyles.speakBtn}
+                                  aria-label={`Hear Spanish Pronunciation Of ${entry.term}`}
+                                  onClick={() => speakTerm('lingo-es:' + entry.slug, bi.es.label, 'es')}
+                                >
+                                  Hear ES
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {entry.glossarySlug && (
+                            <Link
+                              href={`/glossary/${entry.glossarySlug}`}
+                            >
+                              Deep-Dive Strategy Entry
+                            </Link>
+                          )}
+                        </footer>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           <section
