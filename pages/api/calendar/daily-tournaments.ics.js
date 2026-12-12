@@ -98,11 +98,10 @@ export default async function handler(req, res) {
     }
 
     for (let i = 0; i < venueIds.length; i += 200) {
-      const slice = venueIds.slice(i, i + 200);
       const { data: rows } = await supabase
         .from('venue_daily_tournaments')
         .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type')
-        .in('venue_id', slice)
+        .in('venue_id', venueIds.slice(i, i + 200))
         .eq('is_active', true)
         .limit(500);
       for (const r of rows || []) {

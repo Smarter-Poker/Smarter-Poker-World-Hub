@@ -99,11 +99,10 @@ export async function getServerSideProps({ params, res }) {
 
     const seenSlots = new Set();
     for (let i = 0; i < cityVenueIds.length; i += 200) {
-      const slice = cityVenueIds.slice(i, i + 200);
       const { data: tRows } = await supabase
         .from('venue_daily_tournaments')
         .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type, source_url')
-        .in('venue_id', slice)
+        .in('venue_id', cityVenueIds.slice(i, i + 200))
         .eq('is_active', true)
         .limit(1000);
       for (const t of tRows || []) {
