@@ -69,6 +69,7 @@
 
 # Auth, sessions and the second factor.
 /src/lib/auth/
+/src/lib/security/
 /src/lib/auth-middleware.js
 /src/lib/serverAuth.js
 /src/lib/supabaseServerClient.js

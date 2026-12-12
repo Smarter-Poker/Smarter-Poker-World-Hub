@@ -27,9 +27,11 @@
  *     it write would let anyone on the internet overwrite last_run_at and
  *     poison the freshness signal.
  */
+import { refuseIfDecoy } from './security/decoyCredentials.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const TELEMETRY_TIMEOUT_MS = 8000;
+const CRON_ROUTE_PREFIX = '/api/cron';
 
 let _client = null;
 function getServiceClient() {
@@ -44,6 +46,10 @@ function getServiceClient() {
 
 export function withCronHealth(cronName, handler) {
   return async function cronHealthWrapped(req, res) {
+    // A planted decoy credential (src/lib/security/decoyCredentials.mjs) is
+    // refused here with the normal 401 and its use recorded; any other
+    // request goes on to the route's own authentication unchanged.
+    if (await refuseIfDecoy(req, res, `${CRON_ROUTE_PREFIX}/${cronName}`)) return undefined;
     const started = Date.now();
     let recorded = false;
 

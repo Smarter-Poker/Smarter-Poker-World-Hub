@@ -1599,5 +1599,7 @@ test('every guard in __tests__ is reachable by CI', () => {
         orphans.join('\n  '),
     );
 });
+// Decoy credentials are refused with the normal 401 and alerted once per source per hour.
+import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
